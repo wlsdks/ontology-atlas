@@ -29,7 +29,7 @@ pub enum Tool {
 }
 
 /// How much of a profile folder goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Step {
     /// `incremental` alone: the next build is slower, once.
     Incremental,

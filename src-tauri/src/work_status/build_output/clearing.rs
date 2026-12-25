@@ -1,5 +1,6 @@
+use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
@@ -7,9 +8,10 @@ use std::time::{Duration, Instant, SystemTime};
 use act_door::{Became, Offered, Record};
 use atlas_contract::{Budget, ByteSize, Halt};
 use build_output::{Step, next_of};
-use confined_files::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
+use confined_files::{ClearEnd, ClearStep, HeldProfile, HeldProfileError, repository_folder};
 use sha2::{Digest, Sha256};
 
+use super::super::asked_repository::AskedRepository;
 use super::super::git_read::open_regular_no_follow;
 use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
@@ -32,7 +34,8 @@ pub(crate) struct Folder {
 struct Press {
     of: BuildOutput,
     computer: Arc<dyn Computer>,
-    root: std::path::PathBuf,
+    root: PathBuf,
+    repository: PathBuf,
     step: Step,
     tally: Mutex<Tally>,
 }
@@ -63,6 +66,27 @@ impl From<Step> for ClearingStep {
             Step::Incremental => Self::Incremental,
             Step::WholeProfile => Self::WholeProfile,
         }
+    }
+}
+
+/// Too small to clear, or not to be deleted. The rule comes back every few minutes, and each folder it
+/// begins costs two lines in a log that keeps only its newest part.
+#[derive(Default)]
+pub(super) struct LeftAlone(HashMap<(PathBuf, Step), (SystemTime, Instant)>);
+
+impl LeftAlone {
+    /// Until a build uses the folder again, or for a day: its size changes with copies of it elsewhere.
+    const FOR: Duration = Duration::from_hours(24);
+
+    fn holds(&self, place: &Place, step: Step, last_used: SystemTime) -> bool {
+        let found = self.0.get(&(place.profile.clone(), step));
+        found.is_some_and(|(used, since)| *used == last_used && since.elapsed() < Self::FOR)
+    }
+
+    fn add(&mut self, place: &Place, step: Step, last_used: SystemTime) {
+        self.0.retain(|_, (_, since)| since.elapsed() < Self::FOR);
+        let folder = (place.profile.clone(), step);
+        self.0.insert(folder, (last_used, Instant::now()));
     }
 }
 
@@ -98,8 +122,12 @@ impl BuildOutput {
                     }),
             );
         }
+        if self.1.is_some() {
+            let now = self.now();
+            found.retain(|(place, last_used)| !now.left_alone.holds(place, step, *last_used));
+        }
         if found.is_empty() {
-            self.told_as_ended(root, ClearEnding::NothingToClear);
+            self.told_as_ended(&repository_folder(root), ClearEnding::NothingToClear);
             return Err(Halt::Refused(FolderNotCleared::NothingToClear));
         }
         found.sort_by_key(|(_, last_used)| *last_used);
@@ -107,6 +135,7 @@ impl BuildOutput {
             of: self.clone(),
             computer,
             root: root.to_path_buf(),
+            repository: repository_folder(root),
             step,
             tally: Mutex::default(),
         });
@@ -120,13 +149,16 @@ impl BuildOutput {
         })
     }
 
-    fn told_as_ended(&self, root: &Path, ending: ClearEnding) {
+    fn told_as_ended(&self, repository: &Path, ending: ClearEnding) {
         // A rule that finds nothing says nothing: what it or a press cleared before stands.
         if self.1.is_some() && ending == ClearEnding::NothingToClear {
             return;
         }
         let mut now = self.now();
-        let told = now.repositories.entry(root.to_path_buf()).or_default();
+        let told = now
+            .repositories
+            .entry(repository.to_path_buf())
+            .or_default();
         told.last_clear = Some(LastBuildOutputClear {
             ended_at: this_moment(),
             ending,
@@ -141,13 +173,16 @@ impl Folder {
         if self.press.of.phase() != Some(ClearPhase::Clearing) {
             return Err(FolderNotCleared::Stopped);
         }
-        if self.press.of.has_made_room(self.press.free()) {
+        if self.press.of.has_made_room(self.press.free_soon()) {
             return Err(FolderNotCleared::Stays);
         }
         self.check()
     }
 
     fn check(&self) -> Result<SystemTime, FolderNotCleared> {
+        if !self.press.is_wanted() {
+            return Err(FolderNotCleared::Stopped);
+        }
         let Press {
             root,
             step,
@@ -217,10 +252,16 @@ impl Folder {
             Err(refused) => {
                 if refused == FolderNotCleared::DeleteFailed {
                     self.press.count(|tally| tally.failed += 1);
+                    self.is_left_alone(seen);
                 }
                 Became::NotDone(refused)
             }
         }
+    }
+
+    fn is_left_alone(&self, seen: SystemTime) {
+        let mut now = self.press.of.now();
+        now.left_alone.add(&self.place, self.press.step, seen);
     }
 
     /// Bytes the disk gains when the step's folders go now.
@@ -245,8 +286,10 @@ impl Folder {
             return Err(FolderNotCleared::Stays);
         }
         let candidates = [sizes.candidate(self.place.clone(), seen)];
-        let clear =
-            next_of(*step, &candidates, SystemTime::now()).ok_or(FolderNotCleared::Stays)?;
+        let Some(clear) = next_of(*step, &candidates, SystemTime::now()) else {
+            self.is_left_alone(seen);
+            return Err(FolderNotCleared::Stays);
+        };
         let step = match step {
             Step::Incremental => ClearStep::Incremental { last_used: seen },
             Step::WholeProfile => ClearStep::WholeProfile,
@@ -283,6 +326,24 @@ impl Press {
         Some(volume.free)
     }
 
+    /// What will be free once the disk shows all that went.
+    fn free_soon(&self) -> Option<u64> {
+        let free = self.free()?;
+        let tally = self.tally();
+        let begun = tally.begun.map_or(0, |(_, free)| free);
+        Some(free.max(begun.saturating_add(tally.returned)))
+    }
+
+    /// Nobody watches a clear of the rule: that the person still wants it, and still grants the folder,
+    /// is asked again before each folder goes.
+    fn is_wanted(&self) -> bool {
+        let Some(keep) = self.of.1 else {
+            return true;
+        };
+        let asked = AskedRepository::from(self.root.to_string_lossy().into_owned());
+        self.of.still_keeps(&self.repository, keep) && asked.granted().is_ok()
+    }
+
     fn count(&self, count: impl FnOnce(&mut Tally)) {
         count(&mut self.tally());
     }
@@ -300,11 +361,11 @@ impl Press {
         let free = self.free().unwrap_or_default();
         let mut now = self.of.now();
         now.presses += 1;
-        now.is_the_rules = self.of.1.is_some();
-        now.clearing = Some(BuildOutputClearing {
+        let clearing = BuildOutputClearing {
             phase: ClearPhase::Clearing,
             step: self.step.into(),
-        });
+        };
+        now.clearing = Some((self.repository.clone(), clearing));
         if let Some((_, measuring)) = now.measuring.take() {
             measuring.store(true, Ordering::Relaxed);
         }
@@ -323,6 +384,7 @@ impl Drop for Press {
             of: self.of.clone(),
             computer: Arc::clone(&self.computer),
             root: self.root.clone(),
+            repository: self.repository.clone(),
             press,
             free_before,
             tally,
@@ -337,12 +399,12 @@ impl Drop for Press {
         }
         let mut now = self.of.now();
         if now.presses == press
-            && let Some(clearing) = &mut now.clearing
+            && let Some((_, clearing)) = &mut now.clearing
         {
             clearing.phase = ClearPhase::AwaitingSpace;
         }
         now.repositories
-            .entry(self.root.clone())
+            .entry(self.repository.clone())
             .or_default()
             .figure = None;
         drop(now);
@@ -357,7 +419,8 @@ impl Drop for Press {
 struct Ends {
     of: BuildOutput,
     computer: Arc<dyn Computer>,
-    root: std::path::PathBuf,
+    root: PathBuf,
+    repository: PathBuf,
     press: u64,
     free_before: u64,
     tally: Tally,
@@ -397,7 +460,7 @@ impl Ends {
     /// `None` for a press that was stopped before it cleared anything: there is nothing to say of it.
     fn tell(&self, ending: Option<ClearEnding>) {
         if let Some(ending) = ending {
-            self.of.told_as_ended(&self.root, ending);
+            self.of.told_as_ended(&self.repository, ending);
         }
         let mut now = self.of.now();
         if now.presses == self.press {

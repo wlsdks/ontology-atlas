@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::Amount;
 
@@ -50,10 +50,34 @@ impl Amount {
     }
 }
 
+/// What a person chose for one repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Rule {
+    pub(super) amount: Amount,
+    /// The worktree that was open then: the repository is reached only through a folder the person chose.
+    pub(super) folder: PathBuf,
+}
+
+impl Rule {
+    fn stored(&self) -> Value {
+        json!({ "keepFreeGb": self.amount.gigabytes(), "folder": self.folder })
+    }
+
+    /// A value nobody could have chosen is no rule.
+    fn read(stored: &Value) -> Option<Self> {
+        let gigabytes = stored.get("keepFreeGb")?.as_u64()?;
+        let is_it = |amount: &Amount| u64::from(amount.gigabytes()) == gigabytes;
+        Some(Self {
+            amount: Amount::ALL.into_iter().find(is_it)?,
+            folder: stored.get("folder")?.as_str()?.into(),
+        })
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct RuleFile {
     format: u32,
-    /// GB to keep free, by the repository's real path. One that is not here has no rule.
+    /// By the real path of what all worktrees of a repository share. One that is not here has no rule.
     #[serde(default)]
     repositories: BTreeMap<PathBuf, Value>,
     /// What a newer Atlas added, written back as found.
@@ -78,35 +102,35 @@ impl RuleStore {
     }
 
     /// Every repository with a rule. A file that is damaged or a newer Atlas's allows nothing.
-    pub(super) fn all(&self) -> io::Result<BTreeMap<PathBuf, Amount>> {
+    pub(super) fn all(&self) -> io::Result<BTreeMap<PathBuf, Rule>> {
         let _one = self.one();
         let Some(path) = &self.path else {
             return Ok(BTreeMap::new());
         };
         let file = read(path)?.own();
         let repositories = file.map(|file| file.into_inner().repositories);
-        let amounts = repositories.unwrap_or_default().into_iter();
-        Ok(amounts
-            .filter_map(|(root, amount)| Some((root, amount_of(&amount)?)))
+        let rules = repositories.unwrap_or_default().into_iter();
+        Ok(rules
+            .filter_map(|(of, stored)| Some((of, Rule::read(&stored)?)))
             .collect())
     }
 
-    pub(super) fn of(&self, root: &Path) -> io::Result<Option<Amount>> {
-        Ok(self.all()?.remove(root))
+    pub(super) fn of(&self, repository: &Path) -> io::Result<Option<Amount>> {
+        Ok(self.all()?.remove(repository).map(|rule| rule.amount))
     }
 
     /// `None` switches it off.
-    pub(super) fn set(&self, root: &Path, keeps_free: Option<Amount>) -> Result<(), StoredError> {
+    pub(super) fn set(&self, repository: &Path, rule: Option<Rule>) -> Result<(), StoredError> {
         let _one = self.one();
         let path = self.path.as_ref();
         let path = path.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
         let mut file = read(path)?.or_first(RuleFile::default)?;
         file.format = FORMAT;
-        match keeps_free {
-            Some(amount) => file
+        match rule {
+            Some(rule) => file
                 .repositories
-                .insert(root.to_path_buf(), amount.gigabytes().into()),
-            None => file.repositories.remove(root),
+                .insert(repository.to_path_buf(), rule.stored()),
+            None => file.repositories.remove(repository),
         };
         let bytes = serde_json::to_vec_pretty(&*file).map_err(io::Error::from)?;
         replace_stored(path, &mut file, &bytes).map(drop)
@@ -115,13 +139,6 @@ impl RuleStore {
     fn one(&self) -> MutexGuard<'_, ()> {
         self.one.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
-
-/// A value nobody could have chosen is no rule.
-fn amount_of(value: &Value) -> Option<Amount> {
-    let stored = value.as_u64()?;
-    let is_it = |amount: &Amount| u64::from(amount.gigabytes()) == stored;
-    Amount::ALL.into_iter().find(is_it)
 }
 
 fn read(path: &Path) -> io::Result<StoredRecord<RuleFile>> {
@@ -138,11 +155,14 @@ fn read(path: &Path) -> io::Result<StoredRecord<RuleFile>> {
 mod tests {
     use std::fs;
 
-    use serde_json::json;
-
     use super::*;
 
     const SHOP: &str = "/work/shop";
+
+    fn keeping(amount: Amount) -> Option<Rule> {
+        let folder = SHOP.into();
+        Some(Rule { amount, folder })
+    }
 
     fn store(folder: &tempfile::TempDir) -> RuleStore {
         RuleStore::in_folder(Some(folder.path().to_path_buf()))
@@ -153,7 +173,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let shop = Path::new(SHOP);
         assert_eq!(store(&folder).of(shop).unwrap(), None);
-        store(&folder).set(shop, Some(Amount::Gb200)).unwrap();
+        store(&folder).set(shop, keeping(Amount::Gb200)).unwrap();
         let next_start = store(&folder);
         assert_eq!(next_start.of(shop).unwrap(), Some(Amount::Gb200));
         assert_eq!(next_start.of(Path::new("/work/other")).unwrap(), None);
@@ -165,11 +185,17 @@ mod tests {
     fn what_nobody_could_have_chosen_is_no_rule() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join(FILE);
-        let amounts = json!({ "/a": 65535, "/b": "200", "/c": 200, "/d": -1, "/e": 0 });
-        let file = json!({ "format": 1, "repositories": amounts });
+        let of = |gigabytes: Value| json!({ "keepFreeGb": gigabytes, "folder": SHOP });
+        let mut rules =
+            json!({ "/a": of(65535.into()), "/b": of("200".into()), "/c": of(200.into()) });
+        rules["/d"] = of((-1).into());
+        rules["/e"] = json!({ "keepFreeGb": 200 });
+        rules["/f"] = 200.into();
+        let file = json!({ "format": 1, "repositories": rules });
         fs::write(&path, file.to_string()).unwrap();
         let all = store(&folder).all().unwrap();
-        assert_eq!(all, BTreeMap::from([(PathBuf::from("/c"), Amount::Gb200)]));
+        let chosen = keeping(Amount::Gb200).unwrap();
+        assert_eq!(all, BTreeMap::from([(PathBuf::from("/c"), chosen)]));
         for damaged in ["", "[]", "{\"format\":1,\"repositories\":[200]}"] {
             fs::write(&path, damaged).unwrap();
             assert!(store(&folder).all().unwrap().is_empty(), "{damaged}");
@@ -177,13 +203,15 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_atlass_file_allows_nothing_and_is_left_as_it_is() {
+    fn a_newer_rule_file_is_kept_as_it_is() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join(FILE);
-        let newer = json!({ "format": 2, "repositories": { SHOP: 200 } }).to_string();
+        let newer =
+            json!({ "format": 2, "repositories": { SHOP: { "keepFreeGb": 200, "folder": SHOP } } })
+                .to_string();
         fs::write(&path, &newer).unwrap();
         assert!(store(&folder).all().unwrap().is_empty());
-        let refused = store(&folder).set(Path::new(SHOP), Some(Amount::Gb100));
+        let refused = store(&folder).set(Path::new(SHOP), keeping(Amount::Gb100));
         assert!(matches!(refused, Err(StoredError::WrittenByNewerAtlas)));
         assert_eq!(fs::read_to_string(&path).unwrap(), newer);
     }
@@ -195,7 +223,7 @@ mod tests {
         let file = json!({ "format": 1, "repositories": {}, "tools": ["gradle"] });
         fs::write(&path, file.to_string()).unwrap();
         store(&folder)
-            .set(Path::new(SHOP), Some(Amount::Gb100))
+            .set(Path::new(SHOP), keeping(Amount::Gb100))
             .unwrap();
         let now: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(now["tools"], json!(["gradle"]));

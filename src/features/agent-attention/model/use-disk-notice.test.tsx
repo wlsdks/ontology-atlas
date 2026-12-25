@@ -11,10 +11,14 @@ const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
 
 let freeBytes: number | null = null;
+let isAnswering = true;
 beforeEach(() => {
   vi.useFakeTimers();
   tauri.isTauri.mockReturnValue(true);
-  tauri.invoke.mockImplementation(invokeOf({ build_output_runs_out: () => ({ freeBytes }), attention_notify: () => null }));
+  tauri.invoke.mockImplementation(invokeOf({ build_output_runs_out: () => {
+    if (!isAnswering) throw new Error('no answer');
+    return { freeBytes };
+  }, attention_notify: () => null }));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -38,7 +42,12 @@ it('says once that the disk runs out, and again only after there was room', asyn
   expect(notices()).toEqual([]);
   freeBytes = 61_900_000_000;
   await minutes(5);
-  expect(notices()).toEqual([{ title: '디스크 61 GB 남음', body: '더 비울 빌드 결과물이 없어요. 곧 빌드가 멈출 수 있어요.' }]);
+  expect(notices()).toEqual([{ title: '디스크 61 GB 남음', body: 'Atlas가 더 비울 수 있는 것이 없어요. 곧 빌드가 멈출 수 있어요.' }]);
+  isAnswering = false;
+  await minutes(2);
+  isAnswering = true;
+  await minutes(2);
+  expect(notices(), 'no answer is no room').toHaveLength(1);
   freeBytes = null;
   await minutes(2);
   freeBytes = 40_000_000_000;

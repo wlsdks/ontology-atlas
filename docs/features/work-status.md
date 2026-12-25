@@ -325,12 +325,13 @@ nothing is read while the page is hidden, and the amount is measured again each 
 
 **Clear by itself when space runs short**, the row under the note, is off until the person picks an
 amount from its list (below 100, 200 or 300 GB free; 25, 50 or 100 on a disk under 500 GB), which says
-first that it does not ask. It holds for this repository and all its worktrees. Atlas then looks at the disk each minute
+first that it does not ask. It holds for this repository, whichever of its worktrees is open, and ends when its folder leaves Atlas's list. Atlas then looks at the disk each minute
 while it is open, on any screen. Under the amount it clears what a press would, one folder at a time, what the
 next build needs least first, and ends once the amount is free. There is no **Clear** then; the line says when it
-last cleared and how much more is free, or **Disk checked just now**, or how long the disk could not be
-checked. Another amount, or **Off**, ends a clear of its own after the folder that goes now.
-When nothing is left to clear and less than half the amount is free, the free figure is amber, **Disk 61 GB
+last cleared and how much more is free, or **Watching the disk**, or how long the disk could not be
+checked, or that a clear failed or freed nothing. Another amount, or **Off**, ends a clear of its own before the next folder.
+Whole folders go only once the first step ended by itself and 30 seconds gave its space time to show.
+When Atlas can clear no more and less than half the amount is free, the free figure is amber, **Disk 61 GB
 left** stands in the toolbar on every tab in place of the ports, and one system notice goes out; the next only after
 the amount was free again. The notice follows **Show in Notification Center** in Settings. Without the rule that
 toolbar figure stands under a tenth of the disk.
@@ -626,7 +627,7 @@ took 1.6 s on this Mac. Spec:
 | Git listed no file names | `workStatus.field.failed`; the list stays |
 | Build output: no amount yet · clearing · nothing left · none at all | **Measuring build output** · **Clearing build output** · **No build output to clear** · **No Cargo build output**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
-| Atlas clears by itself: looked · could not look for 10 minutes · the choice was not kept | `workStatus.disk.rule.checked` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.rule.refused` in the row, and what stood before stands |
+| Atlas clears by itself: nothing to do yet · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |

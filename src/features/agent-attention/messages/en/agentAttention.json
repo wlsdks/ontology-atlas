@@ -27,7 +27,7 @@
     },
     "diskShort": {
       "title": "Disk {free} GB left",
-      "body": "No build output left to clear. Builds may stop soon."
+      "body": "Atlas can clear no more. Builds may stop soon."
     }
   },
   "settings": {

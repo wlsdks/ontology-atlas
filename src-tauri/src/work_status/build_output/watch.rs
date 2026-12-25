@@ -7,32 +7,36 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use act_door::{Door, RuleHalt};
-use atlas_contract::{Act, Budget, Halt, Moment};
+use atlas_contract::{Act, Budget, FailureCode, Halt, Moment};
 use build_output::{FreeBytes, KeepFree};
+use confined_files::repository_folder;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::super::asked_repository::AskedRepository;
 use super::super::operations::{BuildOutputClear, BuildOutputClearInput};
 use super::super::running::Running;
-use super::{BuildOutput, BuildOutputStep, FolderNotCleared, this_moment};
+use super::super::unread::Unread;
+use super::rule::Rule;
+use super::{BuildOutput, BuildOutputStep, ClearEnding, FolderNotCleared, this_moment};
 
 const EACH: Duration = Duration::from_mins(1);
-/// After a check that found nothing more to clear. The next look reads the size of every folder again,
-/// and none that is in use now is unused for its step's time much sooner.
-const AFTER_NOTHING_LEFT: Duration = Duration::from_mins(10);
+/// After a clear that could do no more: no folder in use now is unused for its step's time much sooner.
+const AFTER_NO_MORE: Duration = Duration::from_mins(10);
 
 /// What the watch knows of one repository with a rule.
 #[derive(Clone, Copy)]
 pub(super) struct Watched {
     /// When the disk last answered; when the watch began, before the first answer.
     pub(super) checked_at: Moment,
-    /// Nothing safe was left to clear with less than half the amount free, and the amount was not free
-    /// since: a person is told once, and not each time a build moves the figure over that half.
+    /// Atlas could clear no more with less than half the amount free, and the amount was not free since:
+    /// a person is told once, and not each time a build moves the figure over that half.
     pub(super) is_running_out: bool,
+    /// Less than the amount is free, and the last try did not help.
+    pub(super) has_failed: bool,
     looks_again_at: Option<Instant>,
 }
 
@@ -41,6 +45,7 @@ impl Watched {
         Self {
             checked_at: this_moment(),
             is_running_out: false,
+            has_failed: false,
             looks_again_at: None,
         }
     }
@@ -53,35 +58,30 @@ pub(crate) fn watch_from_now_on<R: Runtime>(app: &AppHandle<R>) {
         return;
     }
     let app = app.clone();
-    let watch = move || {
+    tauri::async_runtime::spawn(async move {
         while !build_output.is_quitting() {
-            let door = app.state::<Door>().inner().clone();
-            build_output.check_all(&door, &|| Running::of(&app));
-            build_output.wait_for_the_next_check();
+            let (checks, app) = (build_output.clone(), app.clone());
+            let check = tauri::async_runtime::spawn_blocking(move || {
+                let door = app.state::<Door>().inner().clone();
+                checks.check_all(&door, &|| Running::of(&app));
+            });
+            // One that broke off must not end those that follow.
+            if let Err(error) = check.await {
+                log::error!("a check of the rule for build output broke off: {error}");
+            }
+            // Over when a minute is, or as soon as a rule is set or Atlas quits.
+            tokio::time::timeout(EACH, build_output.0.wake.notified())
+                .await
+                .ok();
         }
-    };
-    let begun = std::thread::Builder::new()
-        .name("build-output-rule".into())
-        .spawn(watch);
-    if let Err(error) = begun {
-        log::warn!("the rule for build output is not watched: {error}");
-    }
+    });
 }
 
 impl BuildOutput {
     /// Has the watch look now and not in a minute, as when a rule was set.
-    pub(super) fn check_soon(&self, root: &Path) {
-        self.now().watched.remove(root);
-        *self.wakes() = true;
-        self.0.wake.notify_all();
-    }
-
-    fn wait_for_the_next_check(&self) {
-        let wakes = self.wakes();
-        let is_asleep = |wakes: &mut bool| !*wakes && !self.is_quitting();
-        let waited = self.0.wake.wait_timeout_while(wakes, EACH, is_asleep);
-        let (mut wakes, _) = waited.unwrap_or_else(PoisonError::into_inner);
-        *wakes = false;
+    pub(super) fn check_soon(&self, repository: &Path) {
+        self.now().watched.remove(repository);
+        self.0.wake.notify_one();
     }
 
     /// One check of every repository with a rule. A rule that could not be read allows nothing.
@@ -93,117 +93,97 @@ impl BuildOutput {
                 return;
             }
         };
-        self.now()
-            .watched
-            .retain(|root, _| rules.contains_key(root));
-        for (root, amount) in rules {
+        {
+            let watched = &mut self.now().watched;
+            watched.retain(|repository, _| rules.contains_key(repository));
+            // All at once: the age of a check that never comes then shows, whatever holds it up.
+            for repository in rules.keys() {
+                let known = watched.entry(repository.clone());
+                known.or_insert_with(Watched::from_now);
+            }
+        }
+        for (repository, rule) in rules {
             if self.is_quitting() {
                 return;
             }
-            self.check(
-                &root,
-                KeepFree::gigabytes(amount.gigabytes()),
-                door,
-                running,
-            );
+            self.check(&repository, &rule, door, running);
         }
     }
 
-    fn check(&self, root: &Path, keep: KeepFree, door: &Door, running: &dyn Fn() -> Running) {
-        let mut watched = {
-            let mut now = self.now();
-            *now.watched
-                .entry(root.to_path_buf())
-                .or_insert_with(Watched::from_now)
+    fn check(&self, repository: &Path, rule: &Rule, door: &Door, running: &dyn Fn() -> Running) {
+        let root = match self.granted_folder(repository, rule) {
+            Ok(root) => root,
+            Err(Unread::Ungranted) => return self.forget(repository),
+            Err(_) => return,
         };
-        // The grant is asked each time: a folder that was taken off the list is not touched.
-        let asked = || AskedRepository::from(root.to_string_lossy().into_owned());
-        if asked().granted().is_err() {
-            return;
-        }
-        let Some(free) = self.free_of(root) else {
+        let known = self.now().watched.get(repository).copied();
+        // Gone where the rule was changed meanwhile: the next check begins anew.
+        let (Some(mut watched), Some(free)) = (known, self.free_of(&root)) else {
             return;
         };
+        let keep = KeepFree::gigabytes(rule.amount.gigabytes());
         watched.checked_at = this_moment();
         if keep.holds(free) {
-            watched.is_running_out = false;
-            watched.looks_again_at = None;
+            watched = Watched::from_now();
         } else if watched.looks_again_at.is_none_or(|at| Instant::now() >= at)
             && !self.is_clearing()
         {
             // Told before a clear that can take minutes.
-            self.now().watched.insert(root.to_path_buf(), watched);
-            let running = running().keeping_free(keep);
-            let left = self.clear_until_free(root, keep, door, &Arc::new(running), &asked);
-            watched.checked_at = this_moment();
-            watched.looks_again_at = match left {
-                Left::Something => None,
-                Left::Nothing => Some(Instant::now() + AFTER_NOTHING_LEFT),
+            self.tell_watched(repository, watched);
+            let clear = Clear {
+                of: self,
+                repository,
+                root: &root,
+                keep,
             };
-            let free = self.free_of(root).unwrap_or(free);
-            watched.is_running_out |= left == Left::Nothing && keep.is_under_half(free);
+            let left = clear.until_free(door, &Arc::new(running().keeping_free(keep)));
+            watched.checked_at = this_moment();
+            watched.has_failed = left == Left::NotCleared;
+            watched.looks_again_at =
+                (left != Left::Something).then(|| Instant::now() + AFTER_NO_MORE);
+            let free = self.free_of(&root).unwrap_or(free);
+            watched.is_running_out |= left != Left::Something && keep.is_under_half(free);
         }
-        // Not where the rule was changed meanwhile: the next check begins anew.
-        if let Some(told) = self.now().watched.get_mut(root) {
+        self.tell_watched(repository, watched);
+    }
+
+    fn tell_watched(&self, repository: &Path, watched: Watched) {
+        if let Some(told) = self.now().watched.get_mut(repository) {
             *told = watched;
         }
     }
 
-    /// What the next build needs least goes first, everywhere, before any build starts over.
-    fn clear_until_free(
-        &self,
-        root: &Path,
-        keep: KeepFree,
-        door: &Door,
-        running: &Arc<Running>,
-        asked: &dyn Fn() -> AskedRepository,
-    ) -> Left {
-        for step in [BuildOutputStep::Incremental, BuildOutputStep::WholeProfile] {
-            let input = BuildOutputClearInput {
-                repository_path: asked(),
-                step,
-            };
-            let budget = Budget::of(BuildOutputClear::DEADLINE);
-            let ends = door.by_rule::<BuildOutputClear, _>(
-                running,
-                input,
-                &budget,
-                &(Box::new(|_| {}) as act_door::OnStep),
-            );
-            match ends {
-                Ok(())
-                | Err(RuleHalt::NotOffered(Halt::Refused(FolderNotCleared::NothingToClear))) => {}
-                Err(RuleHalt::NotOffered(_)) => return Left::Something,
-                Err(RuleHalt::Refused(refused)) => {
-                    log::warn!(
-                        "build output was not cleared by the rule: {}",
-                        refused.code()
-                    );
-                    return Left::Something;
-                }
-            }
-            self.until_space_shows();
-            let is_free = self.free_of(root).is_none_or(|free| keep.holds(free));
-            if is_free || self.is_quitting() || !self.still_keeps(root, keep) {
-                return Left::Something;
+    /// A folder of `repository` that the person grants now: the one a page opened last, or the one that
+    /// was open when the rule was set.
+    fn granted_folder(&self, repository: &Path, rule: &Rule) -> Result<PathBuf, Unread> {
+        let opened = self.now().opened.get(repository).cloned();
+        let mut refused = Unread::Ungranted;
+        for folder in opened.iter().chain([&rule.folder]) {
+            let asked = AskedRepository::from(folder.to_string_lossy().into_owned());
+            match asked.granted() {
+                Ok(root) if repository_folder(&root) == repository => return Ok(root),
+                // Another repository stands there now: the rule was not set for it.
+                Ok(_) | Err(Unread::Ungranted) => {}
+                Err(unread) => refused = unread,
             }
         }
-        Left::Nothing
+        Err(refused)
+    }
+
+    /// The rule goes with the grant: the same folder chosen again later starts without one.
+    fn forget(&self, repository: &Path) {
+        if self.0.rules.set(repository, None).is_err() {
+            log::warn!("the rule for build output of a folder off the list was not removed");
+        }
+        self.now().watched.remove(repository);
     }
 
     /// False once the person changed the rule: what follows is for the next check, by the new one.
-    fn still_keeps(&self, root: &Path, keep: KeepFree) -> bool {
-        let rule = self.0.rules.of(root);
+    pub(super) fn still_keeps(&self, repository: &Path, keep: KeepFree) -> bool {
+        let rule = self.0.rules.of(repository);
         rule.is_ok_and(|rule| {
             rule.is_some_and(|amount| KeepFree::gigabytes(amount.gigabytes()) == keep)
         })
-    }
-
-    /// A step that made room must not be followed by the next one because the disk shows it late.
-    fn until_space_shows(&self) {
-        while self.is_clearing() && !self.is_quitting() {
-            std::thread::sleep(self.0.settles_for / 30);
-        }
     }
 
     fn is_clearing(&self) -> bool {
@@ -216,11 +196,97 @@ impl BuildOutput {
     }
 }
 
-/// Whether the rule could still clear something for this repository.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// One clear of the rule, both steps of it.
+struct Clear<'a> {
+    of: &'a BuildOutput,
+    repository: &'a Path,
+    root: &'a Path,
+    keep: KeepFree,
+}
+
+impl Clear<'_> {
+    /// What the next build needs least goes first, everywhere, before any build starts over. Whole folders
+    /// go only after the first step ended by itself and the disk had its time to show it.
+    fn until_free(&self, door: &Door, running: &Arc<Running>) -> Left {
+        for step in [BuildOutputStep::Incremental, BuildOutputStep::WholeProfile] {
+            let stops = self.of.now().stops;
+            let began = this_moment();
+            let input = BuildOutputClearInput {
+                repository_path: self.root.to_string_lossy().into_owned().into(),
+                step,
+            };
+            let budget = Budget::of(BuildOutputClear::DEADLINE);
+            let on_step: act_door::OnStep = Box::new(|_| {});
+            let why = match door.by_rule::<BuildOutputClear, _>(running, input, &budget, &on_step) {
+                Ok(()) => None,
+                Err(RuleHalt::NotOffered(Halt::Refused(FolderNotCleared::NothingToClear))) => None,
+                Err(RuleHalt::NotOffered(Halt::Refused(refused))) => Some(refused.code()),
+                Err(RuleHalt::NotOffered(_)) => Some("late"),
+                Err(RuleHalt::Refused(refused)) => Some(refused.code()),
+            };
+            if let Some(why) = why {
+                if self.of.is_quitting() || self.of.is_clearing() {
+                    return Left::Something;
+                }
+                log::warn!("build output was not cleared by the rule: {why}");
+                return Left::NotCleared;
+            }
+            let ending = self.ending_once_space_shows(began);
+            let was_stopped = self.of.now().stops != stops;
+            if was_stopped || self.is_free() || self.of.is_quitting() || !self.is_kept() {
+                return Left::Something;
+            }
+            if matches!(
+                ending,
+                Some(ClearEnding::Failed | ClearEnding::FreeSpaceDidNotGrow)
+            ) {
+                return Left::NotCleared;
+            }
+        }
+        Left::Nothing
+    }
+
+    /// How the step ended; `None` where no folder went and none failed.
+    fn ending_once_space_shows(&self, began: Moment) -> Option<ClearEnding> {
+        let settles_for = self.of.0.settles_for;
+        let pause = settles_for / 30;
+        while self.of.is_clearing() && !self.of.is_quitting() {
+            std::thread::sleep(pause);
+        }
+        let last = {
+            let now = self.of.now();
+            now.repositories.get(self.repository)?.last_clear?
+        };
+        if last.ended_at < began {
+            return None;
+        }
+        // The page is told as soon as some space shows; the next step waits for the rest.
+        let since = Instant::now();
+        while since.elapsed() < settles_for && !self.is_free() && !self.of.is_quitting() {
+            std::thread::sleep(pause);
+        }
+        Some(last.ending)
+    }
+
+    fn is_free(&self) -> bool {
+        let free = self.of.free_of(self.root);
+        free.is_none_or(|free| self.keep.holds(free))
+    }
+
+    fn is_kept(&self) -> bool {
+        self.of.still_keeps(self.repository, self.keep)
+    }
+}
+
+/// How a clear of the rule ended without the amount free.
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Left {
+    /// The amount is free, or somebody ended it: the next check goes on.
     Something,
+    /// Every folder is in use, just used or too small.
     Nothing,
+    /// It was refused, nothing could be deleted, or free space did not grow.
+    NotCleared,
 }
 
 pub(super) type WatchedAll = HashMap<PathBuf, Watched>;

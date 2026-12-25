@@ -86,6 +86,10 @@
       "build_output_clear": {
         "title": "Atlas closed before it recorded how clearing build output ended",
         "look": "Your code is as it was. Anything left shows in Monitor, under Resources, once it has been unused for an hour."
+      },
+      "build_output_rule_set": {
+        "title": "Atlas closed before it recorded your choice to clear build output by itself",
+        "look": "Resources in Monitor shows what holds now, under the disk."
       }
     },
     "about": "About",

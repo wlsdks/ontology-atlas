@@ -36,6 +36,8 @@ describe('the line, the note and the button', () => {
     ['ruleClearing', ['clearing', 'slower', null]],
     ['ruleMissed', ['ruleMissed', 'stays', null]],
     ['ruleRunsOut', ['nothing', 'inUse', null]],
+    ['ruleFailed', ['failed', 'stays', null]],
+    ['ruleGainedNothing', ['noGain', 'stays', null]],
   ] satisfies [State, unknown[]][])('of %s', (state, expected) => {
     expect(drawn(state)).toEqual(expected);
   });
@@ -62,6 +64,7 @@ describe('the line, the note and the button', () => {
     const tone = (disk: Parameters<typeof diskFiguresOf>[0]) => diskFiguresOf(disk).tone;
     expect(tone(answers.ruleRunsOut)).toBe('low');
     expect(tone({ ...answers.ruleChecked, freeBytes: 90 * GB })).toBe('plain');
+    expect(tone({ ...answers.ruleGainedNothing, freeBytes: 90 * GB })).toBe('low');
     expect(tone({ ...answers.somethingToClear, freeBytes: 90 * GB })).toBe('low');
   });
 

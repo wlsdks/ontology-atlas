@@ -81,8 +81,11 @@ pub(crate) struct BuildOutputRuleTold {
     pub(super) choices: Vec<AmountKept>,
     /// When the disk was last asked, about once a minute; `null` before the first time.
     pub(super) checked_at: Option<Moment>,
-    /// Nothing safe is left to clear and less than half the amount is free.
+    /// Atlas can clear no more and less than half the amount is free, or was since the amount was free.
     pub(super) is_running_out: bool,
+    /// Less than the amount is free, and the last try did not help: it was refused, nothing could be
+    /// deleted, or free space did not grow.
+    pub(super) has_failed: bool,
 }
 
 #[wire(output)]

@@ -44,8 +44,11 @@ export const amountGb = (amount: AmountKept): number => GB_OF[amount];
 const LOW_SHARE = 0.1;
 const FULL_GB = 5;
 
-/** With a rule, once it has nothing left to clear; without one, under a tenth of the disk. */
-export const isLow = ({ freeBytes, diskBytes, rule }: OfferedDisk): boolean => (rule?.keepsFree ? rule.isRunningOut : freeBytes < diskBytes * LOW_SHARE);
+/** Under a tenth of the disk; with a rule that works, only once it can clear no more. */
+export function isLow({ freeBytes, diskBytes, rule }: OfferedDisk): boolean {
+  const isUnderTenth = freeBytes < diskBytes * LOW_SHARE;
+  return rule?.keepsFree ? rule.isRunningOut || (rule.hasFailed && isUnderTenth) : isUnderTenth;
+}
 
 /** Whole GB, cut and not rounded: they are the digits before the point in System Settings (994.61 GB). */
 export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
@@ -113,6 +116,7 @@ function ruledRow({ rule, clearing, lastClear }: OfferedDisk, canCleanUp: boolea
   if (clearing !== null) return { line: { key: 'clearing' }, note: costOf(clearing.step), button: null };
   const checkedAtMs = rule?.checkedAt ? Date.parse(rule.checkedAt) : null;
   if (checkedAtMs !== null && nowMs - checkedAtMs > MISSED_AFTER_MS) return { line: { key: 'ruleMissed', sinceMs: checkedAtMs }, note: 'stays', button: null };
+  if (rule?.hasFailed) return { line: { key: lastClear?.ending.kind === 'free-space-did-not-grow' ? 'noGain' : 'failed' }, note: 'stays', button: null };
   if (rule?.isRunningOut) return nothingRow(canCleanUp);
   const sizeGb = lastClear !== null && 'gainedBytes' in lastClear.ending ? gainedGb(lastClear.ending.gainedBytes) : 0;
   if (lastClear !== null && sizeGb > 0) return { line: { key: 'result', sizeGb, endedAt: lastClear.endedAt }, note: 'stays', button: null };

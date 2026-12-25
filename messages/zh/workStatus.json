@@ -453,8 +453,8 @@
       "stateOff": "关闭",
       "choice": "不足 {size} GB 时",
       "consent": "先清除下次构建最用不到的，不再询问。",
-      "whileOpen": "仅在此仓库、Atlas 打开时有效。",
-      "checked": "刚刚检查过磁盘",
+      "whileOpen": "在此仓库的所有工作树中、Atlas 打开时有效。清除较多时，下次构建会从头开始。",
+      "checked": "正在留意磁盘空间",
       "missed": "已有 {age} 未能检查磁盘",
       "refused": "无法保存所选的值"
     }

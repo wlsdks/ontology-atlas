@@ -292,9 +292,14 @@ choices: Array<AmountKept>,
  */
 checkedAt: Moment | null,
 /**
- * Nothing safe is left to clear and less than half the amount is free.
+ * Atlas can clear no more and less than half the amount is free, or was since the amount was free.
  */
-isRunningOut: boolean, };
+isRunningOut: boolean,
+/**
+ * Less than the amount is free, and the last try did not help: it was refused, nothing could be
+ * deleted, or free space did not grow.
+ */
+hasFailed: boolean, };
 
 export type BuildOutputRunsOutInput = Record<symbol, never>;
 

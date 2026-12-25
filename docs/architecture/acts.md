@@ -435,8 +435,10 @@ A **scope** is a named pure function in a rule crate, written once and table-tes
 It is no caller: nothing arrives over a transport, so there is no kind to forge and no cell to read. The code
 that watches for the rule calls `Door::by_rule`, which makes the offer and begins it in one step, through the
 same claims, second look and log. It compiles only for an act that declares `REMOVES_REMADE`, so a rule can
-remove nothing but what is made again. One act does, `build_output_clear`. What the rule may do is
-asked again before each change by the act's own look: `build_output` refuses once the amount is free. Record: `7367e8e8`.
+remove nothing but what is made again. One act does, `build_output_clear`. Nobody
+watches, so the act's own look asks before each change whether the person still wants it: `build_output`
+reads the rule and the grant again, and refuses once the amount is free. A stop or a failure of one step
+ends the rule's clear; it never goes on to a larger one. Record: `7367e8e8`.
 
 No act writes a caller rule in its own code, and no operation carries a list of
 callers.

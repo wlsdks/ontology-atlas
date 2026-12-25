@@ -9,7 +9,7 @@ const figure = (incrementalGb: number, wholeProfileGb: number, hasOutput = true)
   incrementalBytes: incrementalGb * GB, wholeProfileBytes: wholeProfileGb * GB, hasOutput, readAt: minutesAgo(0),
 });
 const rule = (keepsFree: AmountKept | null, patch: Partial<BuildOutputRuleTold> = {}): BuildOutputRuleTold => ({
-  keepsFree, choices: ['gb100', 'gb200', 'gb300'], checkedAt: keepsFree && minutesAgo(0), isRunningOut: false, ...patch,
+  keepsFree, choices: ['gb100', 'gb200', 'gb300'], checkedAt: keepsFree && minutesAgo(0), isRunningOut: false, hasFailed: false, ...patch,
 });
 const offered = (patch: Partial<Offered>): Offered => ({
   kind: 'offered', diskBytes: 994.6 * GB, freeBytes: 318.2 * GB, figure: null, isMeasuring: false, clearing: null, lastClear: null, rule: rule(null), ...patch,
@@ -37,5 +37,7 @@ export const buildOutputAnswers = () => ({
   ruleClearing: offered({ freeBytes: 196.3 * GB, clearing: { phase: 'clearing', step: 'incremental' }, rule: rule('gb200') }),
   ruleMissed: offered({ figure: figure(81.4, 153.7), rule: rule('gb200', { checkedAt: minutesAgo(25) }) }),
   ruleRunsOut: offered({ freeBytes: 61.2 * GB, figure: figure(0, 0), rule: rule('gb200', { isRunningOut: true }) }),
+  ruleFailed: offered({ freeBytes: 61.2 * GB, rule: rule('gb200', { hasFailed: true, isRunningOut: true }) }),
+  ruleGainedNothing: ended({ kind: 'free-space-did-not-grow' }, { freeBytes: 140.8 * GB, rule: rule('gb200', { hasFailed: true }) }),
   onAnotherSystem: { kind: 'not-offered', why: 'system' },
 }) satisfies Record<string, BuildOutputRead>;

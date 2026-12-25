@@ -20,6 +20,7 @@ export function useDiskNotice(): void {
   const isTold = useRef(false);
   const ask = useEffectEvent(async () => {
     const freeBytes = await readDiskRunningOut();
+    if (freeBytes === undefined) return;
     if (freeBytes === null) isTold.current = false;
     else if (!isTold.current && attention.systemNotification.read()) {
       isTold.current = await sendNotification(t('title', { free: Math.floor(freeBytes / BYTES_PER_GB) }), t('body'));

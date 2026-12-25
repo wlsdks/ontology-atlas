@@ -28,11 +28,14 @@ export async function setBuildOutputRule(repositoryPath: string, amount: Amount 
   return offered.kind === 'ok' ? press(offered.value) : offered;
 }
 
-/** Bytes free on a disk that runs out although Atlas clears by itself; `null` while none does. */
-export async function readDiskRunningOut(): Promise<number | null> {
+/**
+ * Bytes free on a disk that runs out although Atlas clears by itself; `null` while none does, `undefined`
+ * where that is not known.
+ */
+export async function readDiskRunningOut(): Promise<number | null | undefined> {
   if (!isWorkStatusAvailable()) return null;
   const reply = await call('build_output_runs_out', {});
-  return reply.kind === 'ok' ? reply.value.freeBytes : null;
+  return reply.kind === 'ok' ? reply.value.freeBytes : undefined;
 }
 
 /** Ends a clear after the folder that goes now. */

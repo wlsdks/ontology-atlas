@@ -279,7 +279,7 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
     const lines = {
       measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
       endedWithMore: "resultShort", endedWithNothingMore: "result", freeSpaceDidNotGrow: "noGain", failed: "failed", nothingToClear: "nothing",
-      ruleChecked: "ruleChecked", ruleCleared: "result", ruleClearing: "clearing", ruleMissed: "ruleMissed", ruleRunsOut: "nothing",
+      ruleChecked: "ruleChecked", ruleCleared: "result", ruleClearing: "clearing", ruleMissed: "ruleMissed", ruleRunsOut: "nothing", ruleFailed: "failed", ruleGainedNothing: "noGain",
     } satisfies Record<keyof typeof offered, string>;
     const cut = () => disk(page).evaluate((block) => {
       const room = block.getBoundingClientRect();
@@ -368,7 +368,7 @@ test("an amount is picked, kept and switched off again, and Clear is there witho
   await expect(list).toContainText("without asking");
   await list.getByRole("option", { name: "Below 200 GB" }).click();
   await expect(rule).toContainText("Clear by itself below 200 GB free");
-  await expect(diskLine(page)).toHaveText("Disk checked just now");
+  await expect(diskLine(page)).toHaveText("Watching the disk");
   await expect(diskAct(page)).toHaveCount(0);
   await page.getByTestId("monitor-tab-worktrees").click();
   await page.getByTestId("monitor-tab-resources").click();

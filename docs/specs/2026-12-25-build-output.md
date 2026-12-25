@@ -230,3 +230,9 @@ None.
   hold two amounts. **Stop** and **Check again** are gone while the rule is on. A stopped rule would begin again a minute
   later, so another amount or **Off** is what ends its clear; and Atlas looks again each minute, so a press to look adds nothing.
   The rule is no second kind of caller: `Door::by_rule` compiles only for an act whose output is made again.
+- 2026-12-25: the security review of the rule ran it on made-up repositories. **Off** in the seconds before the first folder's
+  turn did not end a clear, and a clear that was stopped, or whose space showed late or never, went on to whole folders.
+  Now the rule and the grant are asked again before each folder, and whole folders go only after the first step ended by
+  itself, 30 seconds passed and free space grew. The rule belongs to the repository, whichever worktree is open, and goes with
+  the grant. A try that did not help is told in the block, and a folder too small to clear is not begun again for a day,
+  because each try costs two lines of a log that keeps only its newest part.
