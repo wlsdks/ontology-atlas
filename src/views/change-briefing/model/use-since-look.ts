@@ -6,13 +6,15 @@ import type { MergedSinceLook, MergedSinceRead, WhichLook } from '@/shared/contr
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { gitReleaseSpan, type ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 
+async function askMergedSince(vaultPath: string, projectSlug: string, which: WhichLook): Promise<MergedSinceRead> {
+  const reply = await call('merged_since', { vaultPath, projectSlug, which });
+  if (reply.kind === 'failed') throw new Error(reply.failure.code);
+  return reply.value;
+}
+
 const mergedSince = (vaultPath: string, projectSlug: string, which: WhichLook): GitQuestion<MergedSinceRead> => ({
   key: `merged-since:${which}:${projectSlug}`,
-  async ask() {
-    const reply = await call('merged_since', { vaultPath, projectSlug, which });
-    if (reply.kind === 'failed') throw new Error(reply.failure.code);
-    return { value: reply.value };
-  },
+  ask: async () => ({ value: await askMergedSince(vaultPath, projectSlug, which) }),
   isSame: (shown, next) => JSON.stringify(shown) === JSON.stringify(next),
 });
 
@@ -45,7 +47,7 @@ async function readSpan(root: string, project: string, which: WhichLook, vaultPa
   const data = await gitReleaseSpan(root, project, span.snapshot, span.base, span.tip);
   if (data?.status !== 'stale') return { data, tip: span.tip };
   /* The branch moved after the bookmark was read: the same list is asked for as it stands now. */
-  const { value } = await mergedSince(vaultPath, project, which).ask();
+  const value = await askMergedSince(vaultPath, project, which);
   const start = value.kind === 'read' && value.since.start.kind === 'kept' ? value.since.start : null;
   if (value.kind !== 'read' || start === null || start.base !== span.base) return { data, tip: span.tip };
   return { data: await gitReleaseSpan(root, project, start.snapshot, start.base, value.since.tip), tip: value.since.tip };

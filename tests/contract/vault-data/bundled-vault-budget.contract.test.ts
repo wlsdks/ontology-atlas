@@ -27,10 +27,10 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-// 2026-12-25, the documents of Teach the AI: total 1,279,858 bytes. `pnpm build:first-load out
-// en/download` reads 765 KB raw, 246 KB brotli, against 765 KB, 245 KB on 2026-12-24 with 21 KB
-// less of this data: a sample's data loads only when it is shown.
-const AGGREGATE_BUDGET_BYTES = 1.23 * 1024 * 1024;
+// 2026-12-25, the documents of Merged since the last look: total 1,291,614 bytes. `pnpm
+// build:first-load out en/download` reads 766 KB raw, 247 KB brotli, against 765 KB, 246 KB with
+// 12 KB less of this data: a sample's data loads only when it is shown.
+const AGGREGATE_BUDGET_BYTES = 1.24 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {
