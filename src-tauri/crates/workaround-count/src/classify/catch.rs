@@ -17,10 +17,9 @@ pub(crate) struct CatchHit {
 }
 
 pub(crate) fn hits(root: Node, source: &str) -> Vec<CatchHit> {
-    let rules = catch_rules();
     let mut out = Vec::new();
     for node in descendants(root) {
-        for (id, test) in &rules {
+        for (id, test) in catch_rules() {
             let at = match test {
                 CatchTest::PromiseCatch {
                     returns,
@@ -30,7 +29,7 @@ pub(crate) fn hits(root: Node, source: &str) -> Vec<CatchHit> {
             };
             if let Some(at) = at {
                 out.push(CatchHit {
-                    shape: id.clone(),
+                    shape: id.to_owned(),
                     line: at,
                 });
                 break;

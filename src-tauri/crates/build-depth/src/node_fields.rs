@@ -1,5 +1,6 @@
 //! The fields of a node the depth checks read: its kind, its `path:` and the references it lists.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use vault_document::LoadedDocument;
 
 /// The node's `kind:`, trimmed; empty when it has none.
@@ -25,30 +26,33 @@ pub(crate) fn refs_of<'a>(document: &'a LoadedDocument, keys: &[&str]) -> Vec<&'
         .collect()
 }
 
+/// The name of the `## ` heading `line` is, or `None` for any other line.
+fn section_heading(line: &str) -> Option<&str> {
+    let name = line.strip_prefix("##")?;
+    name.starts_with(char::is_whitespace).then(|| name.trim())
+}
+
 /// The text under the `## heading` of `body`, up to the next `## ` heading or the end; empty
-/// when there is none. The heading matches in any letter case.
+/// when there is none. The heading matches in any letter case; a line of a code block is none.
 pub(crate) fn section_of<'a>(body: &'a str, heading: &str) -> &'a str {
-    let mut start: Option<usize> = None;
+    let mut fences = CodeFences::default();
+    let mut start = None;
     let mut offset = 0;
     for line in body.split_inclusive('\n') {
-        let text = line.trim_end_matches(['\n', '\r']);
-        let opens_section = text
-            .strip_prefix("##")
-            .is_some_and(|rest| rest.chars().next().is_some_and(char::is_whitespace));
-        if let Some(from) = start {
-            if opens_section {
-                return body.get(from..offset).unwrap_or("");
+        let name = match fences.read(line) {
+            FencedLine::Outside => section_heading(line),
+            FencedLine::Mark | FencedLine::Code => None,
+        };
+        match (start, name) {
+            (Some(start), Some(_)) => return body.get(start..offset).unwrap_or_default(),
+            (None, Some(name)) if name.eq_ignore_ascii_case(heading) => {
+                start = Some(offset + line.len());
             }
-        } else if opens_section
-            && text
-                .strip_prefix("##")
-                .is_some_and(|rest| rest.trim().eq_ignore_ascii_case(heading))
-        {
-            start = Some(offset + text.len());
+            _ => {}
         }
         offset += line.len();
     }
-    start.map_or("", |from| body.get(from..).unwrap_or(""))
+    start.map_or_default(|start| body.get(start..).unwrap_or_default())
 }
 
 /// Wording a node uses for a subject it only outlined; read under `## Uncertainty` alone.
@@ -66,4 +70,20 @@ pub(crate) fn project_of(documents: &[LoadedDocument]) -> Option<&LoadedDocument
     documents
         .iter()
         .find(|document| kind_of(document) == "project")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_heading_shown_in_a_code_block_neither_opens_nor_ends_a_section() {
+        let body = "```md\n## Uncertainty\nan example\n```\n\n## Uncertainty\nread in part\n\n```md\n## Excludes\n```\nand not run\n\n## Excludes\nnothing\n";
+        assert_eq!(
+            section_of(body, "uncertainty"),
+            "read in part\n\n```md\n## Excludes\n```\nand not run\n\n"
+        );
+        assert_eq!(section_of(body, "Excludes"), "nothing\n");
+        assert_eq!(section_of(body, "Includes"), "");
+    }
 }

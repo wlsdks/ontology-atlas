@@ -1,5 +1,6 @@
-//! What a plan tells the agent to do next: run the call, narrow it, or read the warnings first, and
-//! the call to send. A call that is costly or warned about comes with a safer one.
+//! What a plan tells the agent to do next: run the call, or narrow it first. Only a walk gets
+//! cheaper with other arguments; any other operation reads the whole graph once whatever it is
+//! sent, so asking for a narrower call would keep an agent from ever running it.
 
 use serde::Serialize;
 
@@ -45,18 +46,14 @@ fn without_types_name_the_usual_two(arguments: &mut PlannedArguments) {
     }
 }
 
-/// The call narrowed the way its operation can be narrowed: fewer hops, fewer rows, the usual
-/// relations only.
-fn narrowed(target: Operation, suggested: &SuggestedCall) -> SuggestedCall {
+/// `suggested` with fewer hops and the usual relations only, when that is another call that costs
+/// less; `None` for a call that costs the same however it is written.
+fn narrowed(target: Operation, suggested: &SuggestedCall) -> Option<SuggestedCall> {
     let mut narrower = suggested.arguments().clone();
     let arguments = &mut narrower;
-    match target {
+    let (reach, ceiling) = match target {
         Operation::Walk(WalkOperation::Path | WalkOperation::ExplainRelation) => {
-            if let Some(hops) = arguments.count("maxHops") {
-                let fewer = hops.saturating_sub(1).clamp(1, SAFER_HOPS_CEILING);
-                set_count(arguments, "maxHops", fewer);
-            }
-            without_types_name_the_usual_two(arguments);
+            ("maxHops", SAFER_HOPS_CEILING)
         }
         Operation::Walk(
             WalkOperation::Reachability
@@ -64,43 +61,34 @@ fn narrowed(target: Operation, suggested: &SuggestedCall) -> SuggestedCall {
             | WalkOperation::BlastRadius
             | WalkOperation::Subgraph,
         ) => {
-            if let Some(depth) = arguments.count("depth") {
-                let shallower = depth.saturating_sub(1).clamp(1, SAFER_DEPTH_CEILING);
-                set_count(arguments, "depth", shallower);
-            }
-            without_types_name_the_usual_two(arguments);
             let limit = lowered(arguments, "limit", SAFER_LIMIT, SAFER_LIMIT);
             set_count(arguments, "limit", limit);
+            ("depth", SAFER_DEPTH_CEILING)
         }
-        _ => {
-            let limit = lowered(arguments, "limit", SAFER_LIMIT, SAFER_LIMIT);
-            set_count(arguments, "limit", limit);
-        }
+        _ => return None,
+    };
+    if let Some(steps) = arguments.count(reach) {
+        set_count(arguments, reach, steps.saturating_sub(1).clamp(1, ceiling));
     }
-    SuggestedCall::of(suggested.operation(), &narrower)
+    without_types_name_the_usual_two(arguments);
+    let narrower = SuggestedCall::of(suggested.operation(), &narrower);
+    (narrower != *suggested).then_some(narrower)
 }
 
 impl ExecutionAdvice {
-    pub fn of(
-        target: Operation,
-        cost: CostClass,
-        warnings: &[String],
-        suggested: SuggestedCall,
-    ) -> Self {
-        let costly = cost == CostClass::High;
-        let warned = !warnings.is_empty();
-        let should_run = !costly && !warned;
+    pub fn of(target: Operation, cost: CostClass, suggested: SuggestedCall) -> Self {
+        let safer_query = (cost == CostClass::High)
+            .then(|| narrowed(target, &suggested))
+            .flatten();
+        let should_run = safer_query.is_none();
         let (next_step, recommendation) = if should_run {
             ("run", "Run suggestedQuery as planned.")
-        } else if costly {
+        } else {
             (
                 "narrow",
                 "Narrow the query before running it; reduce depth/hops, add relation types, or lower limit.",
             )
-        } else {
-            ("review", "Review warnings before running suggestedQuery.")
         };
-        let safer_query = (!should_run).then(|| narrowed(target, &suggested));
         Self {
             should_run,
             next_step,

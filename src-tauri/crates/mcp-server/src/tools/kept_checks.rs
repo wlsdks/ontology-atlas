@@ -82,14 +82,15 @@ pub struct KeptChecks {
 
 impl KeptChecks {
     /// The checks of `documents` asked with `asked`: the kept ones when they were made from these
-    /// very reads (the cache's, not copies that remember their bodies, which would keep the text), asked the same, and every path they looked at is as it was; else those `make`
-    /// returns, with the probes of the paths it asked about, kept for the next call.
-    pub fn checks(
+    /// very reads (the cache's, not copies that hold their bodies, which would keep the text),
+    /// asked the same, and every path they looked at is as it was; else those `make` returns, with
+    /// the probes of the paths it asked about, kept for the next call.
+    pub fn checks<Error>(
         &self,
         documents: &[LoadedDocument],
         asked: ChecksAsked,
-        make: impl FnOnce(&ChecksAsked) -> (Checks, SourceProbes),
-    ) -> Arc<Checks> {
+        make: impl FnOnce(&ChecksAsked) -> Result<(Checks, SourceProbes), Error>,
+    ) -> Result<Arc<Checks>, Error> {
         let stale = {
             let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
             let current = kept.as_ref().filter(|kept| {
@@ -98,7 +99,7 @@ impl KeptChecks {
                     && kept.probes.still_hold()
             });
             if let Some(current) = current {
-                return Arc::clone(&current.checks);
+                return Ok(Arc::clone(&current.checks));
             }
             kept.take()
         };
@@ -106,7 +107,7 @@ impl KeptChecks {
         // ones are made, so the two are not held at once.
         drop(stale);
         self.made.fetch_add(1, Ordering::Relaxed);
-        let (checks, probes) = make(&asked);
+        let (checks, probes) = make(&asked)?;
         let checks = Arc::new(checks);
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         *kept = Some(Kept {
@@ -115,7 +116,7 @@ impl KeptChecks {
             probes,
             checks: Arc::clone(&checks),
         });
-        checks
+        Ok(checks)
     }
 
     /// How many times the checks were made rather than reused.

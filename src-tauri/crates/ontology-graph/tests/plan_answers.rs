@@ -377,3 +377,23 @@ fn a_search_over_a_ring_of_cycles_is_counted_once_per_node_and_stops_when_nothin
     assert_eq!(planned["execution"]["nextStep"], "narrow");
     assert_eq!(planned["execution"]["saferQuery"]["maxHops"], 3);
 }
+
+#[test]
+fn a_call_that_costs_the_same_however_it_is_written_is_run() {
+    let large = vault(600, |number| vec![(number + 1) % 600]);
+    for target in ["overview", "match_nodes"] {
+        let planned = plan(&large, target, call("query_plan"));
+        assert_eq!(planned["execution"]["shouldRun"], true, "{target}");
+        assert_eq!(planned["execution"]["nextStep"], "run", "{target}");
+        assert!(planned["execution"].get("saferQuery").is_none(), "{target}");
+    }
+    let one_hop_of_the_usual_relations = QueryRequest {
+        from: Some(slug(0)),
+        to: Some(slug(15)),
+        max_hops: Some(1),
+        types: Some(vec!["depends_on".to_string()]),
+        ..call("query_plan")
+    };
+    let planned = plan(&large, "path", one_hop_of_the_usual_relations);
+    assert_eq!(planned["execution"]["shouldRun"], true);
+}

@@ -2,6 +2,8 @@
 //! family's reader runs; the other params are that test's words. A row whose test this crate
 //! does not know reads nothing, and `tests/classify_shapes.rs` fails on it.
 
+use std::sync::LazyLock;
+
 use serde::Deserialize;
 
 use crate::{ShapeFamily, ShapeId, ShapeRow, shapes};
@@ -136,49 +138,44 @@ pub fn read(row: &ShapeRow) -> Result<ReadRow, String> {
 }
 
 /// Every row this crate can read, in `shapes.json` order.
-pub fn rows() -> Vec<ReadRow> {
-    shapes().iter().filter_map(|row| read(row).ok()).collect()
-}
+static ROWS: LazyLock<Vec<ReadRow>> =
+    LazyLock::new(|| shapes().iter().filter_map(|row| read(row).ok()).collect());
 
 /// The lint rules that fold into this shape.
-pub fn fold_rules(shape: &str) -> Vec<String> {
-    rows()
-        .into_iter()
+pub fn fold_rules(shape: &str) -> &'static [String] {
+    ROWS.iter()
         .find(|row| row.id == shape)
-        .map_or_default(|row| row.fold_rules)
+        .map_or_default(|row| row.fold_rules.as_slice())
 }
 
 /// The timer rows in the order their tests run ([`TimerTest::precedence`]), then file order.
-pub fn timer_rules() -> Vec<(ShapeId, TimerTest)> {
-    let mut timers: Vec<(ShapeId, TimerTest)> = rows()
-        .into_iter()
-        .filter_map(|row| match row.rule {
-            Rule::Timer(test) => Some((row.id, test)),
-            _ => None,
-        })
-        .collect();
-    timers.sort_by_key(|(_, test)| test.precedence());
-    timers
+pub fn timer_rules() -> &'static [(&'static str, &'static TimerTest)] {
+    static TIMERS: LazyLock<Vec<(&str, &TimerTest)>> = LazyLock::new(|| {
+        let mut timers: Vec<(&str, &TimerTest)> = ROWS
+            .iter()
+            .filter_map(|row| match &row.rule {
+                Rule::Timer(test) => Some((row.id.as_str(), test)),
+                _ => None,
+            })
+            .collect();
+        timers.sort_by_key(|(_, test)| test.precedence());
+        timers
+    });
+    &TIMERS
 }
 
 /// The catch rows, in `shapes.json` order.
-pub fn catch_rules() -> Vec<(ShapeId, CatchTest)> {
-    rows()
-        .into_iter()
-        .filter_map(|row| match row.rule {
-            Rule::Catch(test) => Some((row.id, test)),
-            _ => None,
-        })
-        .collect()
+pub fn catch_rules() -> impl Iterator<Item = (&'static str, &'static CatchTest)> {
+    ROWS.iter().filter_map(|row| match &row.rule {
+        Rule::Catch(test) => Some((row.id.as_str(), test)),
+        _ => None,
+    })
 }
 
 /// The comment rows, in `shapes.json` order.
-pub fn comment_rules() -> Vec<(ShapeId, CommentTest)> {
-    rows()
-        .into_iter()
-        .filter_map(|row| match row.rule {
-            Rule::Comment(test) => Some((row.id, test)),
-            _ => None,
-        })
-        .collect()
+pub fn comment_rules() -> impl Iterator<Item = (&'static str, &'static CommentTest)> {
+    ROWS.iter().filter_map(|row| match &row.rule {
+        Rule::Comment(test) => Some((row.id.as_str(), test)),
+        _ => None,
+    })
 }

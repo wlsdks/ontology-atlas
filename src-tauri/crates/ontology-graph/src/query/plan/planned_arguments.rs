@@ -51,7 +51,7 @@ impl ArgumentValue {
 }
 
 /// Named values in the order they were first put.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlannedArguments(Vec<(&'static str, ArgumentValue)>);
 
 impl PlannedArguments {
@@ -114,7 +114,7 @@ const SUGGESTED_ORDER: [&str; 17] = [
 ];
 
 /// A call an agent can send as it is: the operation and the arguments that were set.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SuggestedCall {
     operation: &'static str,
     arguments: PlannedArguments,

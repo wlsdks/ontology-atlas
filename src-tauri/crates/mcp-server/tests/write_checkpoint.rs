@@ -210,6 +210,46 @@ fn a_preview_asks_nothing_and_leaves_no_audit_line() {
 }
 
 #[test]
+fn a_tool_that_previews_without_confirm_asks_nothing_until_it_is_confirmed() {
+    let mut client = Client::with_consent(r#"{"elicitation":{}}"#);
+    let written = |digit: char, dependencies: &str| {
+        let uid = "11111111-1111-4111-8111-111111111111".replace('1', &digit.to_string());
+        format!("---\nuid: {uid}\nkind: element\ntitle: Note\n{dependencies}---\n\nText.\n")
+    };
+    let notes = [
+        ("a.md", written('2', "dependencies:\n  - b\n")),
+        ("b.md", written('3', "")),
+    ];
+    for (name, text) in &notes {
+        std::fs::write(client.vault.path().join(name), text).expect("a note");
+    }
+    let previews = [
+        ("delete_concept", r#"{"slug":"a"}"#),
+        ("rename_concept", r#"{"oldSlug":"a","newSlug":"c"}"#),
+        ("merge_concepts", r#"{"fromSlug":"b","intoSlug":"a"}"#),
+        (
+            "remove_relation",
+            r#"{"from":"a","to":"b","type":"depends_on"}"#,
+        ),
+    ];
+    for (id, (tool, arguments)) in (2_u32..).zip(previews) {
+        client.live.send(&call(id, tool, arguments));
+        let answer = client.next();
+        assert_eq!(answer["id"], id, "{tool} answers and asks nothing");
+        assert!(!failed(&answer), "{tool}: {}", text_of(&answer));
+    }
+    for (name, text) in &notes {
+        assert_eq!(client.file(name).as_ref(), Some(text), "a preview wrote");
+    }
+    client.live.send(&call(
+        9,
+        "remove_relation",
+        r#"{"from":"a","to":"b","type":"depends_on","confirm":true}"#,
+    ));
+    assert_eq!(client.next()["method"], "elicitation/create");
+}
+
+#[test]
 fn a_real_write_tool_has_no_dry_run_argument_so_nothing_skips_the_question_that_way() {
     let mut client = Client::with_consent(r#"{"elicitation":{}}"#);
     client.live.send(&call(
