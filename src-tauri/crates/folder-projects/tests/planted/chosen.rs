@@ -18,7 +18,7 @@ fn allow(asked: &[PathBuf]) {
 }
 
 fn may_open(place: &Path) -> bool {
-    place.canonicalize().is_ok_and(|real| real == place)
+    confined_files::real_path(place).is_ok_and(|real| real == place)
 }
 
 /// The places below `top` that were let open, each once.

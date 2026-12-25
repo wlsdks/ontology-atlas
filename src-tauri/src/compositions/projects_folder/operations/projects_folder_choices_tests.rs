@@ -8,7 +8,7 @@ use crate::test_folder::TestFolder;
 
 #[test]
 fn projects_folder_choices_tells_a_folder_with_the_projects_that_open_with_it_alone() {
-    let folder = TestFolder::canonical("projects-folder-choices");
+    let folder = TestFolder::plain("projects-folder-choices");
     let (desk, dev) = projects_in(&folder);
     let told = || {
         let budget = Budget::of(Duration::from_secs(5));

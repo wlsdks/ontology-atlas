@@ -23,7 +23,7 @@ fn after_reopening(desk: &Desk, in_front: &Path) -> OpenedSeen {
 
 #[test]
 fn projects_folder_reopen_opens_what_was_chosen_with_the_one_in_front_and_nothing_for_any_other() {
-    let folder = TestFolder::canonical("projects-folder-reopen");
+    let folder = TestFolder::plain("projects-folder-reopen");
     let (desk, dev) = projects_in(&folder);
     let (shop, blog) = (dev.join("shop"), dev.join("blog"));
     assert_eq!(after_reopening(&desk, &shop).opened, None, "not chosen yet");

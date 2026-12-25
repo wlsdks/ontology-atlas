@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn the_one_project_of_a_folder_is_kept_only_once_it_was_opened() {
         for is_opened in [false, true] {
-            let folder = TestFolder::canonical("chosen-projects-as-one");
+            let folder = TestFolder::plain("chosen-projects-as-one");
             let scope = grants_of(&folder);
             plant(&folder, "one/shop");
             let desk = desk();
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn a_picked_folder_takes_the_grants_of_its_projects_with_it() {
-        let folder = TestFolder::canonical("chosen-projects");
+        let folder = TestFolder::plain("chosen-projects");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         let dev = said(&folder.join("dev"));
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_project_that_cannot_be_taken_keeps_the_choice() {
-        let folder = TestFolder::canonical("chosen-projects-kept");
+        let folder = TestFolder::plain("chosen-projects-kept");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         let dev = said(&folder.join("dev"));
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn everything_forgotten_leaves_no_choice() {
-        let folder = TestFolder::canonical("chosen-projects-none");
+        let folder = TestFolder::plain("chosen-projects-none");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         assert_eq!(forget_everything(&desk), Ok(()));
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn what_was_left_out_is_granted_neither_now_nor_after_a_restart() {
-        let folder = TestFolder::canonical("chosen-projects-left-out");
+        let folder = TestFolder::plain("chosen-projects-left-out");
         // The picked folder became a repository, and a part of one was added by hand.
         find_repositories_with(|path| path.ancestors().nth(1).map(Path::to_path_buf));
         let scope = grants_of(&folder);
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn a_project_with_a_row_of_its_own_outlives_the_picked_folder_and_goes_with_that_row() {
-        let folder = TestFolder::canonical("chosen-projects-own-row");
+        let folder = TestFolder::plain("chosen-projects-own-row");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         let [dev, shop] = ["dev", "dev/shop"].map(|name| said(&folder.join(name)));
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn what_atlas_keeps_of_a_project_whose_disk_is_away_goes_with_the_folder() {
-        let folder = TestFolder::canonical("chosen-projects-away");
+        let folder = TestFolder::plain("chosen-projects-away");
         let scope = grants_of(&folder);
         opened(&folder);
         drop(scope);
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn a_folder_that_a_newer_atlas_s_record_names_stays_on_the_list() {
-        let folder = TestFolder::canonical("chosen-projects-newer");
+        let folder = TestFolder::plain("chosen-projects-newer");
         let _scope = grants_of(&folder);
         let desk = opened(&folder);
         let record = folder.join("records/chosen-projects.json");
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_row_above_a_picked_folder_records_neither_the_folder_nor_its_projects() {
-        let folder = TestFolder::canonical("chosen-projects-below-a-row");
+        let folder = TestFolder::plain("chosen-projects-below-a-row");
         let scope = grants_of(&folder);
         plant(&folder, "home/dev/secret");
         plant(&folder, "home/dev/shop");
@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn a_project_s_own_grant_goes_with_its_own_row() {
-        let folder = TestFolder::canonical("chosen-projects-twice");
+        let folder = TestFolder::plain("chosen-projects-twice");
         let scope = grants_of(&folder);
         plant(&folder, "dev/shop");
         picked_alone(&folder.join("dev/shop"));
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     fn a_map_with_a_row_of_its_own_in_a_project_keeps_its_grant_when_the_folder_goes() {
-        let folder = TestFolder::canonical("chosen-projects-map-row");
+        let folder = TestFolder::plain("chosen-projects-map-row");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         std::fs::create_dir_all(folder.join("dev/shop/atlas")).unwrap();
@@ -452,7 +452,7 @@ mod tests {
     #[test]
     fn what_atlas_keeps_by_the_old_place_of_a_project_goes_too_unless_a_row_is_there() {
         for has_a_row in [false, true] {
-            let folder = TestFolder::canonical("chosen-projects-old-place");
+            let folder = TestFolder::plain("chosen-projects-old-place");
             let _scope = grants_of(&folder);
             let desk = opened(&folder);
             let [dev, shop] = ["dev", "dev/shop"].map(|name| said(&folder.join(name)));
@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn a_look_does_not_outlive_a_folder_whose_record_is_damaged() {
-        let folder = TestFolder::canonical("chosen-projects-damaged");
+        let folder = TestFolder::plain("chosen-projects-damaged");
         let _scope = grants_of(&folder);
         let desk = opened(&folder);
         std::fs::write(folder.join("records/chosen-projects.json"), "{").unwrap();
@@ -492,7 +492,7 @@ mod tests {
         let damaged = |_: &str| "{".to_string();
         let changes: [&dyn Fn(&str) -> String; 2] = [&newer, &damaged];
         for change in changes {
-            let folder = TestFolder::canonical("chosen-projects-unknown");
+            let folder = TestFolder::plain("chosen-projects-unknown");
             let scope = grants_of(&folder);
             plant(&folder, "home/dev/secret");
             plant(&folder, "home/dev/shop");
@@ -514,7 +514,7 @@ mod tests {
 
     #[test]
     fn what_atlas_keeps_of_a_project_s_map_goes_with_the_folder() {
-        let folder = TestFolder::canonical("chosen-projects-maps");
+        let folder = TestFolder::plain("chosen-projects-maps");
         let _scope = grants_of(&folder);
         let desk = opened(&folder);
         for map in ["dev/shop/atlas", "dev/blog/docs/ontology"] {
@@ -534,7 +534,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_link_at_a_project_s_place_takes_nothing_of_the_folder_it_leads_to() {
-        let folder = TestFolder::canonical("chosen-projects-link");
+        let folder = TestFolder::plain("chosen-projects-link");
         let scope = grants_of(&folder);
         std::fs::create_dir_all(folder.join("notes/atlas")).unwrap();
         picked_alone(&folder.join("notes"));
@@ -564,7 +564,7 @@ mod tests {
     fn a_picked_folder_inside_a_folder_opened_alone_takes_nothing_of_it() {
         // The first map reads the folder's code, the second reads none.
         for map in ["mono/atlas", "mono/notes"] {
-            let folder = TestFolder::canonical("chosen-projects-inside");
+            let folder = TestFolder::plain("chosen-projects-inside");
             let scope = grants_of(&folder);
             plant(&folder, "mono/apps/x");
             plant(&folder, "mono/apps/y");
@@ -582,7 +582,7 @@ mod tests {
 
     #[test]
     fn a_picked_folder_in_a_leaving_project_is_not_recorded_where_its_choice_was_lost() {
-        let folder = TestFolder::canonical("chosen-projects-lost-inside");
+        let folder = TestFolder::plain("chosen-projects-lost-inside");
         let scope = grants_of(&folder);
         plant(&folder, "home/a/sub/one");
         plant(&folder, "home/a/sub/secret");
@@ -605,7 +605,7 @@ mod tests {
 
     #[test]
     fn a_project_opened_alone_before_keeps_its_code_while_its_map_has_a_row() {
-        let folder = TestFolder::canonical("chosen-projects-own-code");
+        let folder = TestFolder::plain("chosen-projects-own-code");
         let scope = grants_of(&folder);
         std::fs::create_dir_all(folder.join("dev/plain/atlas")).unwrap();
         std::fs::write(folder.join("dev/plain/package.json"), "{}").unwrap();
@@ -642,7 +642,7 @@ mod tests {
 
     #[test]
     fn a_map_that_stays_is_told_to_lose_the_code_its_folder_s_choice_granted() {
-        let folder = TestFolder::canonical("chosen-projects-told");
+        let folder = TestFolder::plain("chosen-projects-told");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         std::fs::create_dir_all(folder.join("dev/shop/atlas")).unwrap();
@@ -659,7 +659,7 @@ mod tests {
 
     #[test]
     fn a_project_that_its_folder_has_open_is_told_to_lose_nothing_with_its_own_row() {
-        let folder = TestFolder::canonical("chosen-projects-told-own");
+        let folder = TestFolder::plain("chosen-projects-told-own");
         let scope = grants_of(&folder);
         std::fs::create_dir_all(folder.join("dev/shop/atlas")).unwrap();
         plant(&folder, "dev/shop");
@@ -677,7 +677,7 @@ mod tests {
 
     #[test]
     fn a_damaged_record_is_forgotten_with_every_folder() {
-        let folder = TestFolder::canonical("chosen-projects-anew");
+        let folder = TestFolder::plain("chosen-projects-anew");
         let _scope = grants_of(&folder);
         let desk = opened(&folder);
         let record = folder.join("records/chosen-projects.json");

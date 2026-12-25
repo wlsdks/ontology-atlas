@@ -46,7 +46,7 @@ pub(crate) mod crash {
     use crate::test_folder::TestFolder;
 
     pub(crate) fn change_scene(door: Door) -> Scene {
-        let folder = TestFolder::canonical("projects-folder-change");
+        let folder = TestFolder::plain("projects-folder-change");
         let (desk, dev) = projects_in(&folder);
         let mut catalogue = CatalogueBuilder::with_door(door);
         catalogue.act::<ProjectsFolderChange>(desk);
