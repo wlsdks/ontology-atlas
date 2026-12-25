@@ -6,17 +6,44 @@
 //! or no (`.claude/rules/surface-exceptions.md`).
 
 #[cfg(target_os = "macos")]
+use std::time::{Duration, Instant};
+
+#[cfg(target_os = "macos")]
 use crate::system_calls::macos::window_list::{Bounds, ScreenWindow, on_screen};
 
-/// `None` where Atlas does not look: on another system, and in a run out of sight, which stands for
-/// a window in view whatever is before it.
-#[tauri::command(async)]
-pub(crate) fn window_covered() -> Option<bool> {
+#[cfg(target_os = "macos")]
+const LOOK_EVERY: Duration = Duration::from_secs(1);
+/// So a page that rests and shows again moves again before a person has looked at it.
+#[cfg(target_os = "macos")]
+const LOOK_EVERY_COVERED: Duration = Duration::from_millis(250);
+/// The most an answer is held back, so one whose page is gone does not look for ever.
+#[cfg(target_os = "macos")]
+const HELD_FOR: Duration = Duration::from_secs(30);
+
+/// Answers once it differs from what the page knows, or after thirty seconds. Looking costs a
+/// tenth of carrying an answer to the page, so the looks are made here. `None` where Atlas does not
+/// look: on another system, and in a run out of sight, which stands for a window in view whatever is
+/// before it.
+#[tauri::command]
+pub(crate) async fn window_covered(known: Option<bool>) -> Option<bool> {
     #[cfg(target_os = "macos")]
     if !crate::webview_verify::stays_out_of_sight() {
-        let windows = crate::blocking::in_place(on_screen);
-        return Some(is_covered(&windows, i64::from(std::process::id())));
+        let asked = Instant::now();
+        loop {
+            let windows = crate::blocking::in_place(on_screen);
+            let covered = is_covered(&windows, i64::from(std::process::id()));
+            if known != Some(covered) || asked.elapsed() >= HELD_FOR {
+                return Some(covered);
+            }
+            tokio::time::sleep(if covered {
+                LOOK_EVERY_COVERED
+            } else {
+                LOOK_EVERY
+            })
+            .await;
+        }
     }
+    let _ = known;
     None
 }
 

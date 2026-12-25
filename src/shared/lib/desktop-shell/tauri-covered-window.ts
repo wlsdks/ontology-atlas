@@ -2,17 +2,17 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
-const LOOK_EVERY_MS = 1000;
-/** While the page rests, so one that shows again moves again before a person has looked at it. */
-const LOOK_EVERY_RESTING_MS = 250;
 /**
  * A page that comes back reads everything again, which costs more than going on for a few seconds:
  * a person who steps between two windows never makes it rest.
  */
 const RESTS_AFTER_MS = 10_000;
 
-/** `src-tauri/src/app_shell/covered_window.rs`; `null` where Atlas does not look. */
-const readCovered = () => invoke<boolean | null>('window_covered');
+/**
+ * `src-tauri/src/app_shell/covered_window.rs`: answers when it is no longer as `known`, or after
+ * thirty seconds; `null` where Atlas does not look.
+ */
+const readCovered = (known: boolean | null) => invoke<boolean | null>('window_covered', { known });
 
 /**
  * Makes the page hidden to itself once other windows hid all of it for ten seconds. macOS calls a
@@ -28,9 +28,8 @@ export function restWhileCovered(): void {
   const system = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState')?.get;
   if (!system) return;
   let isResting = false;
-  let coveredSinceMs: number | null = null;
-  let next: CancelDelay | undefined;
-  /** Moves whenever looking starts or stops, so a late answer finds itself out of date. */
+  let soon: CancelDelay | undefined;
+  /** Moves whenever asking starts or stops, so a late answer finds itself out of date. */
   let round = 0;
 
   const systemState = () => system.call(document) as DocumentVisibilityState;
@@ -45,25 +44,32 @@ export function restWhileCovered(): void {
     if (systemState() === 'visible') document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
   };
 
-  const look = async (mine: number) => {
-    const covered = await readCovered().catch((failure: unknown) => {
-      // Nothing asks again until focus moves, so the page works on as it did before; the app's log says why.
-      if (mine === round) rest(false);
-      throw failure;
-    });
-    if (mine !== round || covered === null) return;
-    if (covered) coveredSinceMs ??= performance.now();
-    else coveredSinceMs = null;
-    rest(coveredSinceMs !== null && performance.now() - coveredSinceMs >= RESTS_AFTER_MS);
-    if (mine === round) next = pollAgain(() => void look(mine), isResting ? LOOK_EVERY_RESTING_MS : LOOK_EVERY_MS);
+  const stop = () => {
+    round += 1;
+    soon?.();
+    rest(false);
+  };
+
+  const follow = async (mine: number) => {
+    let known: boolean | null = null;
+    while (mine === round) {
+      const covered: boolean | null = await readCovered(known).catch((failure: unknown) => {
+        // Nothing asks again until focus moves, so the page works on as it did before; the app's log says why.
+        if (mine === round) stop();
+        throw failure;
+      });
+      if (mine !== round || covered === null) return;
+      if (covered === known) continue;
+      known = covered;
+      soon?.();
+      if (covered) soon = pollAgain(() => rest(true), RESTS_AFTER_MS);
+      else rest(false);
+    }
   };
 
   const begin = () => {
-    round += 1;
-    next?.();
-    coveredSinceMs = null;
-    rest(false);
-    if (!document.hasFocus() && systemState() === 'visible') void look(round);
+    stop();
+    if (!document.hasFocus() && systemState() === 'visible') void follow(round);
   };
   window.addEventListener('focus', begin);
   window.addEventListener('blur', begin);

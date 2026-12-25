@@ -9,8 +9,6 @@ let hasFocus: boolean;
 let covered: boolean | null;
 let asked: number;
 let refuses: boolean;
-/** Holds the answers back while set, as a slow look does. */
-let held: Array<() => void> | null;
 const heard = vi.fn(() => document.visibilityState);
 const states = () => heard.mock.results.map(({ value }) => value);
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -29,7 +27,6 @@ describe('a page behind other windows', () => {
     hasFocus = false;
     covered = true;
     asked = 0;
-    held = null;
     refuses = false;
     vi.spyOn(Document.prototype, 'visibilityState', 'get').mockImplementation(() => system);
     vi.spyOn(document, 'hasFocus').mockImplementation(() => hasFocus);
@@ -40,12 +37,15 @@ describe('a page behind other windows', () => {
         add(type, listener);
       });
     }
-    mockIPC(async () => {
+    // As Rust does: it answers what is new, looks again each quarter second, and gives up holding after thirty.
+    mockIPC(async (_command, args) => {
+      const { known } = args as { known: boolean | null };
       asked += 1;
-      if (refuses) throw new Error('refused');
-      const answer = covered;
-      if (held) await new Promise<void>((resolve) => held?.push(resolve));
-      return answer;
+      for (let waited = 0; ; waited += 250) {
+        if (refuses) throw new Error('refused');
+        if (covered !== known || waited >= 30_000) return covered;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
     });
   });
   afterEach(() => {
@@ -74,6 +74,7 @@ describe('a page behind other windows', () => {
     await pass(260);
     expect([document.visibilityState, document.hidden]).toEqual(['visible', false]);
     expect(states()).toEqual(['hidden', 'visible']);
+    expect(asked).toBe(3);
     // Shown for one look, so the ten seconds begin again.
     covered = true;
     await pass(9_900);
@@ -84,12 +85,8 @@ describe('a page behind other windows', () => {
     start();
     await pass(10_100);
     expect(document.hidden).toBe(true);
-    held = [];
-    await pass(260);
     turn(true);
     expect(document.hidden).toBe(false);
-    for (const answer of held) answer();
-    held = null;
     const before = asked;
     await pass(60_000);
     expect(document.hidden).toBe(false);
