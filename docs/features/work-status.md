@@ -89,7 +89,9 @@ terminals on the right, under
 Between runs Atlas keeps one file per task in `started-work/` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
 Sessions started elsewhere are folded at the list's foot, to look at, and one that
-waits stands among the tasks and says where to answer. The line at the
+waits stands among the tasks and says where to answer. A Claude Code that stands
+in a task's folder is that task's; one that stands elsewhere and only ran a
+command there changes neither the task's row nor its Continue. The line at the
 list's foot opens Resources, with Timeline and Worktrees beside it.
 
 On Windows and Linux Atlas starts no terminal: the page says so and keeps the

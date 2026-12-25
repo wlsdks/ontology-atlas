@@ -67,9 +67,9 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inT
     const inRepository = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.hosted === null && row.agent.tool !== 'atlas');
     const here = inRepository.length > 0 ? inRepository : elsewhere.filter((row) => row.agent.worktreeId === task.id);
     here.forEach((row) => ofTask.add(row));
-    // The board puts who needs the person first and an ended session last.
+    // The board puts who needs the person first and an ended session last. One that stands elsewhere and ran a command here says nothing of the task.
     const hasJustEnded = nowMs < (endedAtMs[task.id] ?? -Infinity) + READ_BEFORE_END_MS;
-    const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null) ?? null);
+    const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null && !row.agent.isVisitor) ?? null);
     return { kind: 'task', key: task.id, task, session };
   });
   const others = listed.filter((row) => !ofTask.has(row));

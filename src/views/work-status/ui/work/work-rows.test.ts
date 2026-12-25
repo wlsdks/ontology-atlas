@@ -46,6 +46,16 @@ describe('workRowsOf', () => {
     expect(elsewhere).toEqual([]);
   });
 
+  it('takes no agent that only visits a task folder for the task, stopped or running, and lists it nowhere', () => {
+    const inOneFolder = { worktreeId: 'feat-sample-1', folder: '/sample/repo/.claude/worktrees/feat-sample-1' };
+    const visitor = sessionOf(1, { isVisitor: true, state: 'finished', group: 'finished', isListed: false });
+    expect(workRowsOf([task('one', 1, 10)], read([visitor]), {})).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [] });
+    const own = sessionOf(2, inOneFolder);
+    const { rows, elsewhere } = workRowsOf([task('one', 1, 10)], read([visitor, own]), {});
+    expect(rows.map(({ session }) => session?.key)).toEqual(['k2']);
+    expect(elsewhere).toEqual([]);
+  });
+
   it('lets an agent that has just ended wait no more, and shows one read there later', () => {
     const rowEnded = (agoMs: number) => workRowsOf([task('one', 1, 10)], read([sessionOf(1, asks(60_000))]), { one: FIXTURE_NOW_MS - agoMs });
     expect(rowEnded(1000)).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [] });

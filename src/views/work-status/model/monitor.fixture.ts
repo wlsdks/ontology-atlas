@@ -32,6 +32,7 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
       branch,
       worktreeId,
       folder: `/sample/repo/.claude/worktrees/${worktreeId}`,
+      isVisitor: false,
       worktreeIds: [worktreeId],
       group: 'working',
       state: 'working',

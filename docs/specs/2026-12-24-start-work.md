@@ -433,3 +433,5 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   agent's folder is gone. New pressed right after Enter wins over the start on its way, whose words come back if it is refused.
   Still open: a count on Needs you while the person is on another screen needs the session list read there, which `37ad7ca2`
   and `f251fdf5` leave out, so it becomes a slice with a record of its own.
+- 2026-12-25: an agent that stands in another folder and only runs commands in a task's is a visitor: the task's row, stage
+  and Continue stay as they were, and the list does not show it at the task's branch.

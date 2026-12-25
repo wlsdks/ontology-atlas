@@ -11,6 +11,7 @@ fn agent(pid: u32, started_at: i64, folder: &str) -> AgentProcess {
         tool: AgentTool::Codex,
         started_at: Some(started_at),
         folder: PathBuf::from(folder),
+        stands_here: true,
         terminal: None,
     }
 }

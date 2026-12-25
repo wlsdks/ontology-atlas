@@ -83,7 +83,7 @@ export const lock = (session: typeof CLAUDE): WorktreeLock => ({
   state: "live", tool: "claudeCode", agentId: `a${session.pid}`, pid: session.pid, sessionStartedAt: session.start, lockedAt: (NOW_S - 1800) * 1000,
 });
 /** A Claude Code program in a worktree, and the terminal program it runs under (`null`: not known). */
-export const agentProcess = (session: typeof CLAUDE, terminal: TerminalProgram | null = null): WorktreeProcess => ({ pid: session.pid, tool: "claudeCode", startedAt: session.start, terminal });
+export const agentProcess = (session: typeof CLAUDE, terminal: TerminalProgram | null = null): WorktreeProcess => ({ pid: session.pid, tool: "claudeCode", startedAt: session.start, standsHere: true, terminal });
 export const working = (branch: string, session: typeof CLAUDE, root = REPO_ROOT) =>
   row(branch, { lock: lock(session), agentProcesses: [agentProcess(session)] }, root);
 
@@ -774,7 +774,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
   const root = options.root ?? REPO_ROOT;
   const nowS = Math.floor(nowMs / 1000);
   const pids = PICTURE_D_PIDS;
-  const at = (pid: number, agoS: number, terminal: TerminalProgram | null): WorktreeProcess => ({ pid, tool: "claudeCode", startedAt: nowS - agoS, terminal });
+  const at = (pid: number, agoS: number, terminal: TerminalProgram | null): WorktreeProcess => ({ pid, tool: "claudeCode", startedAt: nowS - agoS, standsHere: true, terminal });
   const agentRow = (branch: string, pid: number, agoS: number, terminal: TerminalProgram | null = "ghostty") =>
     row(branch, { lastCommitAt: nowS - 900, agentProcesses: [at(pid, agoS, terminal)] }, root);
 
@@ -927,7 +927,7 @@ export interface MonitorFour {
 export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   const nowS = Math.floor(nowMs / 1000);
   const worktree = (branch: string, pid: number, startedAgoS: number, terminal: TerminalProgram) =>
-    row(branch, { lastCommitAt: nowS - 900, agentProcesses: [{ pid, tool: "claudeCode", startedAt: nowS - startedAgoS, terminal }] }, root);
+    row(branch, { lastCommitAt: nowS - 900, agentProcesses: [{ pid, tool: "claudeCode", startedAt: nowS - startedAgoS, standsHere: true, terminal }] }, root);
   const changed = (files: [path: string, agoS: number][], more: Partial<ActivityRead> = {}): ActivityRead => ({
     commits: [], uncommitted: files.length, latestFile: files[0]?.[0] ?? null, onBase: false,
     files: files.map(([path, agoS]) => ({ path, changedAt: nowS - agoS, isNew: false })), ...more,

@@ -170,6 +170,8 @@ export interface RunningAgent {
   startedAtMs: number | null;
   /** Whether Claude Code's own list names its session; a program alone may still be loading or asking for trust. */
   isListed: boolean;
+  /** Its own session stands in no worktree here: `worktreeId` is only one it ran a command in. */
+  isVisitor: boolean;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
   branch: string | null;
@@ -540,6 +542,7 @@ interface Candidate {
   pid: number | null;
   startedAtMs: number | null;
   home: WorktreeRow;
+  isVisitor?: boolean;
   worktreeIds: Set<string>;
   session: AgentSessionRow | null;
   wait: RunningWait | null;
@@ -583,10 +586,12 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       const held = byKey.get(key);
       if (held) {
         held.worktreeIds.add(worktree.id);
+        if (held.isVisitor && process.standsHere) Object.assign(held, { home: worktree, isVisitor: false });
         continue;
       }
       const session = process.tool === 'claudeCode' ? (sessionsByPid.get(process.pid) ?? null) : null;
-      const home = (session && worktreeById.get(session.worktreeId)) || worktree;
+      const listedAt = session ? worktreeById.get(session.worktreeId) : undefined;
+      const home = listedAt ?? worktree;
       byKey.set(key, {
         key,
         tool: process.tool,
@@ -594,6 +599,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
         pid: process.pid,
         startedAtMs: process.startedAt === null ? null : process.startedAt * 1000,
         home,
+        isVisitor: !listedAt && !process.standsHere,
         worktreeIds: new Set([home.id, worktree.id]),
         session,
         wait: null,
@@ -716,6 +722,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     pid: candidate.pid,
     startedAtMs: candidate.startedAtMs,
     isListed: session !== null,
+    isVisitor: candidate.isVisitor === true,
     name,
     branch: home.branch,
     worktreeId: home.id,
@@ -827,6 +834,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     pid: null,
     startedAtMs,
     isListed: false,
+    isVisitor: false,
     name: remembered?.name ?? null,
     branch: worktree.branch,
     worktreeId: worktree.id,

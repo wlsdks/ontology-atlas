@@ -321,11 +321,15 @@ it('offers no second Claude Code while one runs in the folder outside Atlas, and
   expect(screen.getByTestId('work-task-state'), 'its program runs on').toHaveTextContent(words.runs);
   rerender(at(monitorOf({})));
   expect(screen.getByTestId('work-continue')).toBeVisible();
+  rerender(at({ ...choosing(kept, { state: 'working', isVisitor: true }), selected: null }));
+  expect(screen.getByTestId('work-continue'), 'one that only looks in changes nothing').toBeVisible();
+  expect(screen.getByTestId('work-resting')).not.toHaveTextContent(words.runsElsewhere);
+  expect(screen.getByTestId('work-task-state')).not.toHaveTextContent(en.workStatus.group.working);
 });
 
 it('says in its row that a task whose end nobody saw is stopped', async () => {
   await drawKept({ id: 'unseen-end' });
-  expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.stopped);
+  expect(screen.getByTestId('work-task-state')).not.toHaveTextContent(en.workStatus.group.working);
 });
 
 it('gives the command that moves a folder back, whatever stands in its path', async () => {

@@ -42,7 +42,9 @@ function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
   };
 }
 
-const claude = (pid: number, terminal: WorktreeRow['agentProcesses'][number]['terminal'] = null) => ({ pid, tool: 'claudeCode' as const, startedAt: (NOW - 60 * MIN) / 1000, terminal });
+const claude = (pid: number, terminal: WorktreeRow['agentProcesses'][number]['terminal'] = null) => ({ pid, tool: 'claudeCode' as const, startedAt: (NOW - 60 * MIN) / 1000, standsHere: true, terminal });
+/** An agent that stands elsewhere and ran a command here. */
+const visiting = (pid: number) => ({ ...claude(pid), standsHere: false });
 
 const left = (pid: number, patch: Partial<LeftAgent> = {}): LeftAgent => ({ pid, tool: 'claudeCode', startedAt: (NOW - 60 * MIN) / 1000, lastHereMs: NOW - 2 * S, program: 'ended', ...patch });
 
@@ -584,6 +586,21 @@ describe('asks', () => {
   it('tells an outside agent waiting where to answer, with no choice', () => {
     const agent = only({ worktrees: [worktree('a', { agentProcesses: [claude(10, 'iterm')] })], sessions: [session(10, 'a', [step('AskUserQuestion', NOW - 20 * S, null, { tool: 'AskUserQuestion' })], { state: 'waitingAnswer', steps: { recent: [], background: [], question: 'Which branch?', contextTokens: null } })] });
     expect(agent.ask).toEqual({ kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', terminal: 'iterm', folder: '/repo/.claude/worktrees/a', question: 'Which branch?', push: null, step: null, sinceMs: null });
+  });
+});
+
+describe('an agent that ran a command in a folder it does not stand in', () => {
+  it('stands in its own folder, also when the list was not read, and is a visitor where it has none here', () => {
+    const both = [worktree('task', { agentProcesses: [visiting(10)] }), worktree('home', { agentProcesses: [claude(10)] })];
+    expect(only({ worktrees: both })).toMatchObject({ worktreeId: 'home', isVisitor: false, worktreeIds: ['task', 'home'] });
+    expect(only({ worktrees: both.toReversed() })).toMatchObject({ worktreeId: 'home', isVisitor: false });
+    expect(only({ worktrees: [both[0]!] })).toMatchObject({ worktreeId: 'task', isVisitor: true });
+  });
+
+  it('is no visitor where its own list names it, wherever its commands run', () => {
+    const trees = [worktree('task', { agentProcesses: [visiting(10)] }), worktree('home')];
+    expect(only({ worktrees: trees, sessions: [session(10, 'home', [])] })).toMatchObject({ worktreeId: 'home', isVisitor: false });
+    expect(only({ worktrees: trees, sessions: [session(10, 'task', [])] })).toMatchObject({ worktreeId: 'task', isVisitor: false });
   });
 });
 

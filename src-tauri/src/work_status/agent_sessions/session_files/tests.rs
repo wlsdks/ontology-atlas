@@ -1282,6 +1282,7 @@ mod steps_lease {
             tool: AgentTool::ClaudeCode,
             started_at: SESSIONS[0].1,
             folder: plants.repo.clone(),
+            stands_here: true,
             terminal: None,
         };
         let mut guard = READER.lock().expect("the reader");
