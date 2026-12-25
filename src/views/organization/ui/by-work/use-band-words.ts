@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
+import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import type { OverviewAnswer, OverviewClaim, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { holderOf, standingAnswers, useClaimAge } from '@/widgets/organization-claim';
 
@@ -19,12 +20,10 @@ export interface RecordWords {
   answerLabel: (says: string, answer: string) => string;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
 /** The words the bands and the comparison share: names in a row, days, answers, who stands behind a document. */
 export function useBandWords({ documents, holderUnread, titleOf, relationLabel, answerLabel }: RecordWords) {
   const t = useTranslations('organization');
-  const format = useFormatter();
+  const dayWords = useDayWords();
   const locale = useLocale();
   const ageOf = useClaimAge();
   return useMemo(() => {
@@ -32,14 +31,11 @@ export function useBandWords({ documents, holderUnread, titleOf, relationLabel, 
     const list = (names: readonly string[]) => names.join(comma);
     const today = todayStamp();
     const day = (stamp: string) => {
-      const date = new Date(`${stamp}T00:00:00`);
-      if (Number.isNaN(date.getTime())) return t('compare.noDate');
-      return format.dateTime(date, stamp.slice(0, 4) === today.slice(0, 4)
-        ? { month: 'short', day: 'numeric' }
-        : { year: 'numeric', month: locale === 'en' ? 'short' : 'numeric', day: 'numeric' });
+      const said = dayWords(stamp);
+      return said === stamp ? t('compare.noDate') : said;
     };
     const answer = (says: string, { answer: text, to }: Pick<OverviewAnswer, 'answer' | 'to'>) =>
-      (to ? text || titleOf(to) : DAY.test(text) ? day(text) : answerLabel(says, text));
+      (to ? text || titleOf(to) : answerLabel(says, dayWords(text)));
     /** The answers a relation stands on, in the order each was first given. */
     const answers = (slug: string, says: string) => comparedAnswers(standingAnswers(documents.get(slug), says), today);
     /** Text a finding names: a document's title, a day, or the words as written. */
@@ -65,11 +61,11 @@ export function useBandWords({ documents, holderUnread, titleOf, relationLabel, 
             relationLabel,
             nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
             holderUnread: t('unread.holder'),
-            ruledOut: (date) => t('ruledOut', { date }),
+            ruledOut: (date) => t('ruledOut', { date: dayWords(date) }),
           })),
       titleOf,
     };
-  }, [ageOf, answerLabel, documents, format, holderUnread, locale, relationLabel, t, titleOf]);
+  }, [ageOf, answerLabel, dayWords, documents, holderUnread, locale, relationLabel, t, titleOf]);
 }
 
 export type BandWords = ReturnType<typeof useBandWords>;

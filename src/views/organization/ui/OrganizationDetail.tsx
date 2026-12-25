@@ -13,6 +13,7 @@ import { Button, controlClass, useToast } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { ruledOutOn } from '@/shared/lib/organization/ruled-out';
+import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine, ownSummary, StepMark } from '@/widgets/organization-claim';
@@ -244,9 +245,10 @@ function RelationBlock({
 }) {
   const t = useTranslations('organization');
   const format = useFormatter();
+  const dayWords = useDayWords();
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
   const why = (reason: CertaintyReason) => (reason.kind === 'differ'
-    ? t('steps.why.differ', { answers: reason.answers.join(', ') })
+    ? t('steps.why.differ', { answers: reason.answers.map(dayWords).join(', ') })
     : t(reason.fresh ? 'steps.why.fresh' : 'steps.why.stale', {
       voices: reason.voices,
       date: format.dateTime(new Date(`${reason.newest}T00:00:00`), { month: 'short', day: 'numeric' }),
@@ -256,7 +258,7 @@ function RelationBlock({
   const fact = factName(relation.says);
   const retiredWords = (answer: OverviewAnswer) => {
     switch (answer.retired) {
-      case 'ruledOut': return t('ruledOut', { date: ruledOutOn(answer) });
+      case 'ruledOut': return t('ruledOut', { date: dayWords(ruledOutOn(answer)) });
       case 'replaced': return t('replaced');
       case 'ended': return t('ended');
       case 'history': return t('history');
@@ -284,7 +286,7 @@ function RelationBlock({
       </h3>
       {relation.answers.map((answer, index) => {
         const words = retiredWords(answer);
-        const value = relation.says === 'state' && t.has(`states.${answer.answer}`) ? t(`states.${answer.answer}`) : answer.answer;
+        const value = relation.says === 'state' && t.has(`states.${answer.answer}`) ? t(`states.${answer.answer}`) : dayWords(answer.answer);
         const mark = markOf(certainty, slug, relation.says, answer);
         return (
           <div key={`${answer.to ?? answer.answer}\u0000${index}`} data-testid="organization-answer" data-standing={answer.standing} className="flex min-w-0 flex-col gap-1.5">

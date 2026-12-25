@@ -1,3 +1,4 @@
+import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import type { OverviewClaim, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { holderOf } from '../model/standing-answers';
@@ -11,6 +12,7 @@ export function ClaimLine({ claim, documents, titleOf }: {
   documents: ReadonlyMap<string, OverviewDocument>;
   titleOf: (slug: string) => string;
 }) {
+  const dayWords = useDayWords();
   const age = useClaimAge()(claim.when);
   const holder = claim.by ? holderOf(documents, claim.by) : '';
   return (
@@ -22,7 +24,7 @@ export function ClaimLine({ claim, documents, titleOf }: {
             {titleOf(claim.by)}{holder ? ` · ${holder}` : ''}
           </span>
         ) : null}
-        <span data-testid="organization-claim-when" className="tabular-nums">{claim.when}{age ? ` · ${age}` : ''}</span>
+        <span data-testid="organization-claim-when" className="tabular-nums">{dayWords(claim.when)}{age ? ` · ${age}` : ''}</span>
       </div>
       <p data-testid="organization-claim-quote" className="break-words text-body text-[color:var(--color-text-secondary)]">
         “{claim.quote}”
