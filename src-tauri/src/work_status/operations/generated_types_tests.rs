@@ -13,10 +13,7 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let page = PageTypes::new("WorkStatusOperations")
-        .import::<Reading>("./reading")
-        // A plain command answers it, as its bytes go through a channel.
-        .shared::<crate::app_shell::terminal::Attached>();
+    let page = PageTypes::new("WorkStatusOperations").import::<Reading>("./reading");
     let generated = with_listed(page).text(COMMAND);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
