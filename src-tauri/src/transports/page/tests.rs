@@ -400,24 +400,25 @@ fn names_of(catalogue: &Catalogue) -> Vec<&'static str> {
 /// The names of the generated maps, by which the page may call. Nothing stands behind one the
 /// catalogue lost: the page would read `Command … not found`.
 fn names_the_page_may_call() -> Vec<String> {
-    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src");
-    let in_folder = |folder: &str| {
-        std::fs::read_dir(page.join(folder))
+    let in_folder = |folder: std::path::PathBuf| {
+        std::fs::read_dir(folder)
             .expect("a folder of the page")
             .map(|entry| entry.expect("an entry").path())
     };
-    let of_features = in_folder("features").map(|folder| folder.join("contract.ts"));
-    let mut names: Vec<_> = in_folder("shared/contract")
-        .filter(|file| file.extension().is_some_and(|ending| ending == "ts"))
-        .chain(of_features.filter(|file| file.is_file()))
-        .flat_map(|file| {
-            let text = std::fs::read_to_string(&file).expect("a generated file is text");
-            text.lines()
-                .filter_map(|line| line.trim_start().split_once(": { kind: '"))
-                .map(|(name, _)| name.to_string())
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let of_features = in_folder(Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/features"))
+        .map(|folder| folder.join("contract.ts"));
+    let mut names: Vec<_> =
+        in_folder(Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/shared/contract"))
+            .filter(|file| file.extension().is_some_and(|ending| ending == "ts"))
+            .chain(of_features.filter(|file| file.is_file()))
+            .flat_map(|file| {
+                let text = std::fs::read_to_string(&file).expect("a generated file is text");
+                text.lines()
+                    .filter_map(|line| line.trim_start().split_once(": { kind: '"))
+                    .map(|(name, _)| name.to_string())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
     names.sort_unstable();
     names
 }

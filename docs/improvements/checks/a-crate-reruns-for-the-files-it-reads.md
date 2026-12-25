@@ -34,15 +34,20 @@ The seconds add up every test's own time, so the wait on the clock is shorter.
 
 ## It fell behind in three days, and what holds it now
 
-By 25 December new tests had climbed in seven files nobody declared, so the app's crate, whose 3,671
-tests take the longest, counted all 15,486 files again. Each run said so, 254 times in the logs of
-two days, but the line was addressed to nobody. The files are declared now, and a declaration may name
-files by pattern: `src/features/*/contract.ts` in place of all page code. A test in
-`scripts/ci/rust-impact.test.mjs`, which every pull request that touches Rust already runs, is red
-while a crate climbs somewhere undeclared.
+By 25 December the app's crate, whose 3,671 tests take the longest, started them all again after every
+commit, for two reasons:
 
-Of the last 150 merges 68 leave the app's key as it was (calculated from their file lists); before it was
-none. In a copy that held only the declared files, 3,942 of 15,486, all 3,914 tests of the app and two
+- new tests had climbed in seven files nobody declared, so it counted all 15,486 files. Each run said so,
+  254 times in the logs of two days, but the line was addressed to nobody;
+- three tests that start Git also read recorded answers, so its key held the commit. Their Git runs in
+  temporary folders. An independent review found this one, after we had counted without it.
+
+Both kinds are declared now. A declaration may name files by pattern, `src/features/*/contract.ts` in
+place of all page code, and a folder it leaves out has to be listed with the statement that climbs to it.
+`tests/contract/ci-gates/rust-reads-declared.contract.test.ts`, which every pull request runs, is red
+while a crate climbs somewhere undeclared or holds the commit.
+
+REUSE In a copy that held only the declared files, 3,942 of 15,486, all 3,914 tests of the app and two
 more crates passed.
 
 ## What we compared it with
