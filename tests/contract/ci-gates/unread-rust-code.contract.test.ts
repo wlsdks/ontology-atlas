@@ -43,9 +43,10 @@ const FOR_TESTS: Record<string, string> = {
   'name-match: of_body': 'a document body ranked without a folder behind it',
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
-  'turn-engine: SessionRows': 'the answer to session/list, held to the goldens until the protocol runner reads it (S16)',
-  'turn-engine: TurnEnded': 'the answer to session/prompt, held to the goldens until the protocol runner reads it (S16)',
-  'turn-engine: takes_system_prompt': 'what an agent says of itself, held to the goldens until the protocol runner reads it (S16)',
+  'turn-engine: extend_deadlines': 'the client after the computer slept, held to its rules until the conversation actor drives it (S16)',
+  'turn-engine: listed_files': 'the files a question names, held to the goldens until the judge is asked from Rust (S16)',
+  'turn-engine: pass_deadlines': 'a call without an answer, held to its rules until the conversation actor drives it (S16)',
+  'turn-engine: set_option': 'a setting a program offers, held to the recordings of real programs until the conversation actor drives it (S16)',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
