@@ -16,6 +16,7 @@ import { ruledOutOn } from '@/shared/lib/organization/ruled-out';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine, ownSummary, StepMark } from '@/widgets/organization-claim';
+import { PROMISE_OUTCOMES } from '@/widgets/organization-hand-form';
 import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
@@ -32,6 +33,13 @@ const DETAIL_BLOCK = 'border border-transparent px-3';
  * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
  */
 const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
+
+/** A promise nobody has said is done or dropped, as the crate reads it (`is_closed_state`). */
+function isOpenPromise(document: OverviewDocument): boolean {
+  if (document.type !== 'commitment') return false;
+  const state = document.relations.find((relation) => relation.says === 'state');
+  return !state?.answers.some((answer) => answer.standing && (PROMISE_OUTCOMES as readonly string[]).includes(answer.answer));
+}
 
 export interface DetailMarks {
   /** The relation the selected row is about, scrolled to and marked. */
@@ -54,6 +62,7 @@ export function OrganizationDetail({
   certainty,
   rulingBlockedReason,
   onRule,
+  onRecordOutcome,
   onShowDocument,
   back,
 }: {
@@ -67,6 +76,8 @@ export function OrganizationDetail({
   certainty: CertaintyIndex;
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
+  /** Asks how this promise ended; the page holds the form, so a new read of the folder never takes it away. */
+  onRecordOutcome: () => void;
   onShowDocument: (slug: string) => void;
   /** Present when the document was opened from the meeting brief or the report, which it returns to. */
   back?: { to: 'brief' | 'report'; onBack: () => void };
@@ -115,13 +126,23 @@ export function OrganizationDetail({
             {back.to === 'brief' ? t('meeting.backToBrief') : t('report.back')}
           </button>
         ) : null}
-        <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
-          <OrganizationTypeGlyph type={document.type} />
-          <span>{t(`types.${document.type}`)}</span>
-        </p>
-        <h2 data-testid="organization-detail-title" className="break-words text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-          {document.title || document.slug}
-        </h2>
+        <div className="flex min-w-0 items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
+              <OrganizationTypeGlyph type={document.type} />
+              <span>{t(`types.${document.type}`)}</span>
+            </p>
+            <h2 tabIndex={-1} data-testid="organization-detail-title" className="break-words outline-none text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+              {document.title || document.slug}
+            </h2>
+          </div>
+          {/* Beside the title, which stays in view when the document opens on an answer further down. */}
+          {rootPath && isOpenPromise(document) ? (
+            <Button size="sm" variant="outline" className="flex-none" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={onRecordOutcome}>
+              {t('promise.record')}
+            </Button>
+          ) : null}
+        </div>
       </div>
       <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
         {summary ? <p data-testid="organization-detail-summary" className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{summary}</p> : null}

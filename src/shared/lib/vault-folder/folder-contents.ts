@@ -2,7 +2,7 @@ import type { FolderContents, FolderShape } from '../open-vault/open-vault-proto
 import type { VaultMapSummary } from '../open-vault/tree-facts-protocol';
 
 /** What a listed folder's row keeps of a read. */
-export type RecordedFolderContents = Pick<FolderContents, 'docCount' | 'conceptCount' | 'organizationDocumentCount' | 'sourceCount' | 'folderKind'> & { mapSummary: VaultMapSummary };
+export type RecordedFolderContents = Pick<FolderContents, 'docCount' | 'conceptCount' | 'organizationDocumentCount' | 'taughtJobCount' | 'sourceCount' | 'folderKind'> & { mapSummary: VaultMapSummary };
 
 /**
  * What the open folder holds, as Rust counts it with every revision of its rows: the rail, the
@@ -21,6 +21,7 @@ const NOTHING: FolderContents = {
   docCount: 0,
   conceptCount: 0,
   organizationDocumentCount: 0,
+  taughtJobCount: 0,
   sourceCount: 0,
   folderKind: null,
   shape: { map: false, wiki: false, organization: false, organizationDocuments: false, sources: false },

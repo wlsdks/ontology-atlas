@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type KeyboardEvent, type Ref } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale } from 'use-intl';
 
@@ -22,6 +22,7 @@ import { SectionHeading } from '@/shared/ui/layout/section-heading';
 
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
 import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
+import { ClosePromiseDialog, type OpenPromise } from '@/widgets/organization-hand-form';
 
 import { useClaimsRead } from '../model/use-claims-read';
 import { useKeepNote } from '../model/use-keep-note';
@@ -39,6 +40,10 @@ type TodayState = 'no-folder' | 'nothing-read' | 'loading' | 'reading' | 'failed
 
 /** The risk open in place, by what it is about, so a re-read that keeps it keeps it open. */
 const riskKey = (risk: OrganizationRisk) => `${risk.kind}\u0000${risk.about.map((about) => about.slug).join('|')}`;
+
+/** The open promise a risk is about, whose ending can be recorded; `null` for any other risk. */
+const promiseOf = (risk: OrganizationRisk, today: OrganizationToday): OpenPromise | null =>
+  today.promises.find((promise) => promise.commitment.slug === risk.about[0]?.slug)?.commitment ?? null;
 
 /** Two columns from this width of the page's own column; one below it. */
 const COLUMNS = '@[60rem]/today:grid-cols-[minmax(0,11fr)_minmax(0,7fr)] @[60rem]/today:gap-x-16';
@@ -110,6 +115,19 @@ export function TodayPage() {
     if (await copyText(askText(risk, words))) toast.show(t('today.risks.copied'), 'info');
   }, [t, toast, words]);
 
+  // The folder is kept with the promise: one switched under the form closes it.
+  const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise } | null>(null);
+  const recordingOf = (risk: OrganizationRisk) => {
+    const promise = today && rootPath ? promiseOf(risk, today) : null;
+    return promise && rootPath ? () => setEnding({ rootPath, promise }) : null;
+  };
+  /** The promise has left the day: what is now first takes its place, and the focus. */
+  const recorded = () => {
+    setEnding(null);
+    setOpenKey(null);
+    focusIntent.focus(() => leadOpenRef.current ?? document.getElementById('main'));
+  };
+
   const state: TodayState = vaultLoading
     ? 'loading'
     : mode === 'no-folder'
@@ -180,16 +198,26 @@ export function TodayPage() {
                 <RiskCompactList risks={today.risks} open={openIndex} words={words} onOpen={open} />
                 <div className="pt-6"><StepKey words={words} narrow /></div>
               </nav>
-              <RiskDetail risk={openRisk} today={today} index={openIndex} documents={claims} words={words} onClose={close} onCopy={() => void copyAsk(openRisk)} />
+              <RiskDetail risk={openRisk} today={today} index={openIndex} documents={claims} words={words} onClose={close} onCopy={() => void copyAsk(openRisk)} onRecord={recordingOf(openRisk)} />
             </div>
           ) : today ? (
             <>
             {today.sourcesUnread.length > 0 ? <UnreadHeadline sources={today.sourcesUnread} rootPath={rootPath} words={words} /> : null}
-            <TodayDay today={today} words={words} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpen={open} onCopy={(risk) => void copyAsk(risk)} />
+            <TodayDay today={today} words={words} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpen={open} onCopy={(risk) => void copyAsk(risk)} recordingOf={recordingOf} />
             </>
           ) : null}
         </div>
       </main>
+      {ending && ending.rootPath === rootPath ? (
+        <ClosePromiseDialog
+          promise={ending.promise}
+          roles={roles}
+          rootPath={ending.rootPath}
+          onChanged={read.reread}
+          onRecorded={recorded}
+          onClose={() => setEnding(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -204,13 +232,14 @@ function TodayStart({ rootPath, title }: { rootPath: string | null; title: strin
  * The day at rest: the two columns; on a day with nothing, one column of the sentence, the next five
  * days, and one line each for what might break and whom to ask.
  */
-function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy }: {
+function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy, recordingOf }: {
   today: OrganizationToday;
   words: TodayWords;
   leadOpenRef: Ref<HTMLButtonElement>;
   rowsRef: Ref<HTMLElement>;
   onOpen: (index: number) => void;
   onCopy: (risk: OrganizationRisk) => void;
+  recordingOf: (risk: OrganizationRisk) => (() => void) | null;
 }) {
   const { t } = words;
   const [lead, ...rest] = today.risks;
@@ -252,7 +281,7 @@ function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy }: {
         <section ref={rowsRef} aria-labelledby="today-risks" data-testid="today-risks" className="flex min-w-0 flex-col [grid-area:risks]">
           <SectionHeading id="today-risks" title={t('today.risks.title')} count={today.risks.length} />
           <div className="flex min-w-0 flex-col gap-4">
-            <RiskLead risk={lead} today={today} words={words} openRef={leadOpenRef} onOpen={() => onOpen(0)} onCopy={() => onCopy(lead)} />
+            <RiskLead risk={lead} today={today} words={words} openRef={leadOpenRef} onOpen={() => onOpen(0)} onCopy={() => onCopy(lead)} onRecord={recordingOf(lead)} />
             {rest.length > 0 ? <RiskRows risks={rest} offset={1} words={words} onOpen={onOpen} /> : null}
           </div>
           <div className="pt-6"><StepKey words={words} /></div>

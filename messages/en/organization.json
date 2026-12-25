@@ -611,6 +611,7 @@
       "undone": "Undone",
       "showIt": "Show it",
       "missing": {
+        "outcome": "Choose what happened to the promise first.",
         "relation": "Choose the relation first.",
         "name": "Type the measure's name first.",
         "value": "Type a number first.",
@@ -881,5 +882,23 @@
     "showAll": "Show all ({count})",
     "showFewer": "Show fewer",
     "waitingList": "Sources not yet read"
+  },
+  "promise": {
+    "record": "Record the outcome",
+    "title": "What happened to “{title}”?",
+    "done": "It is done",
+    "dropped": "It was dropped",
+    "when": "Day you heard or saw it",
+    "sentenceHelp": "The promise leaves Today, and this is kept as a dated note. You can undo it.",
+    "recordedDone": "{title}: recorded as done",
+    "recordedDropped": "{title}: recorded as dropped",
+    "undoUnsaved": "The note is open with unsaved words. Save or discard them, then undo.",
+    "refusal": {
+      "newerState": "That is before its last record, on {date}. Choose that day or later.",
+      "recordedAhead": "The promise’s last record is dated {date}, which is still to come. Correct that date in its file first.",
+      "alreadyClosed": "The outcome of this promise was already recorded in the meantime. Nothing was written.",
+      "notADocument": "This promise’s document cannot be read. Try again once the page has been read again.",
+      "claimsLayout": "This promise’s document is written in a way a new line cannot be added to. Open the file to check it."
+    }
   }
 }

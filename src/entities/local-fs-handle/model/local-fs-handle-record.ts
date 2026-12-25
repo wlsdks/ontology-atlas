@@ -20,8 +20,9 @@ export interface LocalFsHandleRecord {
   docCount?: number;
   /** The map's census (`MAP_CONCEPT_KINDS`). */
   conceptCount?: number;
-  /** An organization folder's own things, from the same read: its documents, and the files under `sources/`. */
+  /** An organization folder's own things, from the same read: its documents, the jobs taught to the AI, and the files under `sources/`. */
   organizationDocumentCount?: number;
+  taughtJobCount?: number;
   sourceCount?: number;
   /** `code` or `fde` from the same read; absent for an empty folder or an older record. */
   folderKind?: 'code' | 'fde';

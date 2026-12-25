@@ -50,7 +50,7 @@ export function basisReady(basis: HandBasis | null, by: string | null): boolean 
 }
 
 /** An answer a form still waits for: its line under `organization.map.hand.missing`. */
-export type MissingAnswer = 'relation' | 'name' | 'value' | 'when' | 'basis' | 'by' | 'sentence' | 'sentenceLong';
+export type MissingAnswer = 'outcome' | 'relation' | 'name' | 'value' | 'when' | 'basis' | 'by' | 'sentence' | 'sentenceLong';
 
 /** What "how you know" still lacks, or `null`. */
 export function missingBasis(basis: HandBasis | null, by: string | null): MissingAnswer | null {

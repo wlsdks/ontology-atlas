@@ -173,9 +173,10 @@ export const DECLARED_CLIMBS = {
   },
   'src-tauri/src/transports/page/tests.rs': {
     why: 'looks in the page\'s folder for the generated contracts alone',
-    climbs: ['let of_features = in_folder(Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/features")) .map(|folder| folder.join("contract.ts"))'],
+    // Joined in two steps: `src/features` in one literal would start the app's tests for any page file.
+    climbs: ['let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src")'],
     reads: ['src/features/*/contract.ts', 'src/shared/contract'],
-    notRead: ['src/features'],
+    notRead: ['src'],
   },
   'src-tauri/src/vault/index.rs': {
     why: 'climbs only in temporary folders: between granted ones, and to where a record is kept',

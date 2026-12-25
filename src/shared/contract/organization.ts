@@ -6,6 +6,8 @@ export interface OrganizationOperations {
   organization_job: { kind: 'fetch'; input: OrganizationJobInput; output: JobRules; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What an agent program answered to one request so far: results, questions and refused lines. */
   organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
+  /** The file of a taught job as it would read under another name; it writes nothing. */
+  organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-title-shape' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What to send to an agent program to try or do a job, with every case masked. */
   organization_job_request: { kind: 'fetch'; input: OrganizationJobRequestInput; output: JobPrompt; code: 'job-missing' | 'job-name' | 'job-sentence' | 'job-unreadable' | 'jobs-unreadable' | 'no-cases' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The jobs a person taught the AI in one folder, and the files that do not read as one. */
@@ -212,6 +214,15 @@ cases: Array<number>,
  */
 disagree: Array<number>, };
 
+/**
+ * The page saves `after` over `before`, and to undo that, `before` over `after`.
+ */
+export type JobRenamed = {
+/**
+ * The new name as the file has it: on one line, with identity numbers masked.
+ */
+name: string, before: string, after: string, };
+
 export type JobRules = { jobPath: string, name: string,
 /**
  * The entries that stand, in the order they were kept. The first of a job Atlas made is the
@@ -265,6 +276,12 @@ run: string,
 lines: Array<string>, };
 
 export type OrganizationJobInput = { vaultPath: AskedVault, jobPath: string, };
+
+export type OrganizationJobRenamedInput = { vaultPath: AskedVault, jobPath: string,
+/**
+ * As the person typed it.
+ */
+name: string, };
 
 export type OrganizationJobRequestInput = { vaultPath: AskedVault, ask: JobAsk, };
 

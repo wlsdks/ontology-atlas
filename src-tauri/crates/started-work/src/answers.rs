@@ -83,6 +83,8 @@ pub enum Refusal {
     TerminalsRun,
     /// Git lists no such folder any more.
     FolderGone,
+    /// The disk did not take the change, so nothing changed.
+    NotSaved,
     NoTerminal {
         reason: String,
     },
@@ -176,12 +178,14 @@ pub struct StartedTask {
     pub session: Uuid,
     /// The top of the repository it was started in.
     pub repository: PathBuf,
-    /// The first line of what was typed.
+    /// The first line of what was typed; of a task that came back, the few words that were kept of it.
     pub title: String,
+    /// The name the person gave it.
+    pub name: Option<String>,
     pub branch: String,
     pub folder: PathBuf,
-    /// The commit the branch began at.
-    pub commit: String,
+    /// The commit the branch began at, unless Git no longer says so.
+    pub commit: Option<String>,
     pub started_at: i64,
     pub phase: Phase,
     /// What earlier failed tries of the same box made and could not take away.
@@ -194,12 +198,23 @@ pub struct StartedTask {
     pub can_continue: bool,
     /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,
-    /// Continue opened Claude Code without the first message, since that may have been sent, and
-    /// Claude Code did not go on with the task's first conversation.
-    pub conversation_not_found: bool,
+    pub conversation: ConversationState,
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and of a
     /// conversation that was not found and is not known to have begun.
     pub unsent: Option<String>,
+}
+
+/// What a person has to know of a task's conversation before they go on with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConversationState {
+    Usual,
+    /// Continue opened Claude Code without the first message, since that may have been sent, and
+    /// Claude Code did not go on with the task's first conversation.
+    NotFound,
+    /// An earlier Atlas ended before any agent was opened here: the set-up may be unfinished, and the
+    /// message is gone.
+    NeverBegan,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -262,17 +277,16 @@ mod tests {
 
     use super::*;
 
-    /// The page's types are `src/shared/lib/started-work/started-work-link.ts`.
-    #[test]
-    fn the_page_reads_these_names() {
-        let task = StartedTask {
+    fn full_task() -> StartedTask {
+        StartedTask {
             id: Uuid::nil(),
             session: Uuid::max(),
             repository: "/shop".into(),
             title: "fix".into(),
+            name: Some("mine".into()),
             branch: "fix".into(),
             folder: "/shop-worktrees/fix".into(),
-            commit: "c".into(),
+            commit: Some("c".into()),
             started_at: 1,
             phase: Phase::Failed {
                 ended: SetUpEnd::Stopped,
@@ -297,11 +311,16 @@ mod tests {
             }],
             can_continue: false,
             holds_message: true,
-            conversation_not_found: false,
+            conversation: ConversationState::NeverBegan,
             unsent: Some("fix it".into()),
-        };
+        }
+    }
+
+    /// The page's types are `src/shared/lib/started-work/started-work-link.ts`.
+    #[test]
+    fn the_page_reads_these_names() {
         let answer = StartAnswer::WithoutAgent {
-            task,
+            task: full_task(),
             why: UnopenedAgent::TooManyTerminals { most: 12 },
         };
         let told = json!({
@@ -312,6 +331,7 @@ mod tests {
                 "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
                 "repository": "/shop",
                 "title": "fix",
+                "name": "mine",
                 "branch": "fix",
                 "folder": "/shop-worktrees/fix",
                 "commit": "c",
@@ -332,7 +352,7 @@ mod tests {
                 }],
                 "canContinue": false,
                 "holdsMessage": true,
-                "conversationNotFound": false,
+                "conversation": "neverBegan",
                 "unsent": "fix it",
             },
         });

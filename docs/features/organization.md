@@ -128,15 +128,17 @@ plan, the answer's shape and the hand test that set its order live in
   move. The first risk is drawn large: its kind, how late in the past-due red
   only when a promise is past its day, its title, the sentence, for a promise
   one line of whose it is, its parties and its day, the answers it rests on
-  each with its step mark, and two actions: What it rests on, and Copy what to
-  ask when a seat to ask exists. The rest are rows: number, step mark (the
+  each with its step mark, and its actions: What it rests on, Copy what to
+  ask when a seat to ask exists, and for an open promise **Record the outcome**
+  ("Recording how a promise ended"). The rest are rows: number, step mark (the
   map's not-known mark where no answer stands), the kind over the whole
   sentence, so the row grows with it, and whom to ask (two seats by name and
   the rest as a count). A row opens the risk
   in place, the list at the left and the detail at the right, where each
   answer it rests on shows the claims and quotes behind it with
-  Organization's own claim line and Open in Organization goes to the
-  document (`?document=&says=`). Escape or Close shuts it and gives the focus
+  Organization's own claim line, Open in Organization goes to the
+  document (`?document=&says=`) and scrolls to the first answer the risk rests
+  on, and an open promise carries Record the outcome here too. Escape or Close shuts it and gives the focus
   back to the row.
 - **Promises.** One line of days with today marked and each open promise a
   square at its due day, then one row per promise: what, and under it from
@@ -426,7 +428,8 @@ agent made carries the same Remove and the same marks as one made by hand. Two
 forms make something new, through the commands below
 (`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`);
 a third, on Measures, adds a measure's value the same way ("Adding a value
-by hand").
+by hand"), and a fourth says how a promise ended ("Recording how a promise
+ended").
 
 - **Add** at the stage's top right (Add by hand on the empty stage), or
   a double press on empty ground, opens a compact form at the pressed place
@@ -539,8 +542,9 @@ by hand").
 - **Undo** takes back what one call wrote (the note and a created document
   removed, the claim and the log entry cut out) only while every one of those
   files is still the version the call left; otherwise nothing changes. The
-  read log only grows and every read adds to it, so it is held only to the
-  entry the call added still sitting where it was written. When a later file
+  read log is held only to the entry the call added, found by its text, which
+  names the call's own note: other reads add entries and another Undo takes one
+  out, so two writes can be undone in either order. When a later file
   of one call fails, the earlier ones are taken back, last first, stopping at
   the first that cannot be (`organization-hand-half-written` names what is
   left), so a claim never loses the note it cites.
@@ -713,7 +717,9 @@ claims it ruled out and the date; Undo hands exactly those to
 of the same relation. When one of them is no longer as the ruling left it,
 nothing is restored and a toast says so. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
-Show in Finder selects the document's file. A goal's detail lists its
+Show in Finder selects the document's file. An open promise has Record the
+outcome beside its title, which stays in view ("Recording how a promise
+ended"). A goal's detail lists its
 measures under what it says, one row each as Measures lists them: the name and
 a small run chart, then the latest value with its day, the target in Measures'
 words, and the verdict's mark and word. Rows have one height, and a row opens
@@ -1278,6 +1284,38 @@ does not stand yet.
 Numbers are JSON numbers (`14`, `11.2`). A golden answer for a fixture folder
 whose goals give every verdict and every caution is
 `src-tauri/crates/organization-documents/tests/fixtures/organization-measures.json`.
+
+### Recording how a promise ended
+
+**Record the outcome** stands on an open promise in three places: Today's first
+risk, the risk opened in place, and the promise's own document on
+Organization. A promise is open while no standing `state` claim says `done` or
+`dropped`. The press opens a form that asks what happened to the promise by
+name (It is done, It was dropped; neither chosen beforehand), how the person
+knows it (I was told, by which of the folder's roles, or I saw it), the day
+they heard or saw it, today unless changed, and one sentence. A line beside the
+greyed Record says the first answer still missing. Closing the form with a
+sentence typed asks first.
+
+Record goes through `organization_add_relation` with `says: state` and `to:
+done` or `dropped` (`hand_write/closed_promise.rs`): the note
+`sources/notes/<when>-<n>.md`, a `state` claim quoting it, and the read log,
+through the same judge as a relation. Earlier claims stay in the file. The
+promise leaves Today's risks and promises, the next risk takes the first
+place and the focus, and Organization keeps the document open with its new
+state marked. A toast names the promise and offers **Undo**, which puts the
+three files back while each is still what the write left; a refusal that can
+pass (unsaved words in the note, a folder changing meanwhile) offers it again.
+The page holds the form, so a new read of the folder never takes it away with
+what was typed.
+
+| code (`organization-hand-…`) | when |
+|---|---|
+| `not-a-promise` | the document is not a commitment |
+| `not-an-end` | the state is neither `done` nor `dropped` |
+| `already-closed` | another writer recorded an outcome first; the page reads again and the form no longer offers Record |
+| `newer-state` | the day is before the promise's last recorded state; the detail is that day, which the form names. When that day is still to come, no day fits, and the form says to correct it in the file |
+| the others | as for a relation |
 
 ### Adding a value by hand
 

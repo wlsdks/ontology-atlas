@@ -220,7 +220,7 @@ Website: none. Windows and Linux: `macOnly`, with the list and the three views a
 | Claude Code ended by itself | `agentEnded` over the shell | `continue`, or type in the shell |
 | Working, waiting, quiet | Monitor's state, up to 10 s late | open it |
 | No file changed | `pane.none` | nothing to do |
-| Ended; stopped | `ended`; `stopped` | `continue`, `takeOff` |
+| Ended; left from an earlier run | `ended`; `stopped`, `stoppedHere` | `continue`, `takeOff` |
 | No commit; Git refused | `fail.noCommit`; `fail.folder`, or `fail.leftover` naming what is left. The text stays | try again |
 | Setup hook failed | `fail.setup`; the agent starts all the same | read the lines |
 | Claude Code or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
@@ -370,3 +370,7 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   ten seconds.
 - 2026-12-25: the owner could not tell the screen's parts apart. The list, the task's head and the strips now stand on
   `--color-frame`, lighter than the terminal. The value fits Graphite only, so in slice 3b each theme needs its own.
+- 2026-12-25: the first half of slice 3 is built: the kept line, Continue after a restart and Rename. The rail waits for the
+  second half. `stopped` no longer says when: the owner allowed a start time in the line and no stop time, and after a crash
+  nothing on the disk knows it. A line without a conversation id is of a start that Atlas died in, and the next run names
+  what it left. The commit a branch began at is read from Git's own history of the branch, so it is not in the line.

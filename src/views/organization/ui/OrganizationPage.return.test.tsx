@@ -59,8 +59,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (orig
   return { ...(await original<object>()), nativeOrganizationRule: (root: string, { slug, shown }: { slug: string; shown: string[] }) => write(root, slug).then(() => { ruledAs.shown = shown; return { claims: ['b', 'b2', 'c'], on: '2026-11-25' }; }), nativeOrganizationRestore: (root: string, slug: string) => (restoreRefused.with ? Promise.reject(restoreRefused.with) : write(root, slug)) };
 });
 vi.mock('./OrganizationMeeting', () => ({ OrganizationMeeting: ({ room }: { room: string[] }) => <p data-testid="room">{room.join(',')}</p> }));
-vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule }: { document: { slug: string }; onRule: (relation: object, answer: object) => void }) => (
-    <p data-testid="detail" onDoubleClick={() => onRule({ says: 'in', answers: [{ answer: 'a', to: null, standing: true, claimIds: ['a'] }, { answer: 'b', to: null, standing: true, claimIds: ['b', 'b2'] }, { answer: 'c', to: null, standing: false, claimIds: ['c'] }] }, { answer: 'a', to: null })}>{document.slug}</p>
+vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule, onRecordOutcome }: { document: { slug: string }; onRule: (relation: object, answer: object) => void; onRecordOutcome: () => void }) => (
+    <p data-testid="detail" onContextMenu={onRecordOutcome} onDoubleClick={() => onRule({ says: 'in', answers: [{ answer: 'a', to: null, standing: true, claimIds: ['a'] }, { answer: 'b', to: null, standing: true, claimIds: ['b', 'b2'] }, { answer: 'c', to: null, standing: false, claimIds: ['c'] }] }, { answer: 'a', to: null })}>{document.slug}</p>
   ) }));
 
 import { OrganizationPage } from './OrganizationPage';
@@ -159,4 +159,19 @@ it('names the file it could not read on the chart, and never calls work held by 
   expect(line).toContain('(1)');
   expect(line).toContain('·');
   overview.problems = before;
+});
+
+it('keeps the form of a promise with what was typed when a new read moves the detail to another document', () => {
+  const page = visit({ view: 'list' });
+  fireEvent.click(screen.getByTestId('organization-everything'));
+  const promise = overview.documents.find(({ type }: { type: string }) => type === 'commitment').title;
+  fireEvent.click(screen.getAllByRole('option').find((row) => row.textContent?.includes(promise))!);
+  const detail = screen.getByTestId('detail').textContent;
+  fireEvent.contextMenu(screen.getByTestId('detail'));
+  fireEvent.change(screen.getByTestId('close-promise-sentence'), { target: { value: 'The key arrived.' } });
+  fireEvent.click(screen.getAllByRole('option', { hidden: true })[0]);
+  expect(screen.getByTestId('detail').textContent).not.toBe(detail);
+  expect(screen.getByRole('dialog').textContent).toContain(promise);
+  expect(screen.getByTestId('close-promise-sentence')).toHaveProperty('value', 'The key arrived.');
+  page.unmount();
 });

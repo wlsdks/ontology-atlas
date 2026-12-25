@@ -283,8 +283,11 @@ function DoorRecentVaultRow({
   /* A folder not reached has no count to trust, whatever it last held. */
   const counts = unreached ? null : row.counts;
   const contents = folderCountsLabel(counts, t);
-  const number = counts?.organization?.documents ?? counts?.conceptCount ?? null;
-  const unit = number === null ? null : t(counts?.organization ? 'organizationUnit' : 'conceptUnit', { count: number });
+  const organization = counts?.organization;
+  // A folder of taught jobs alone is not one of 0 documents.
+  const isOfJobs = organization !== undefined && organization.documents === 0 && organization.jobs > 0;
+  const number = isOfJobs ? organization.jobs : organization?.documents ?? counts?.conceptCount ?? null;
+  const unit = number === null ? null : t(isOfJobs ? 'jobUnit' : organization ? 'organizationUnit' : 'conceptUnit', { count: number });
   const forgettable = !row.isCurrent;
   const forget = useArmedPress(() => onForget(row.record), () => removalNote(row.record));
   const openAriaLabel = [t('openFolder', { name: row.name }), row.path, contents, when, row.kind ? t(`kind.${row.kind}`) : null, unreached ? t('state.unknown') : null]

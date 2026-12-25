@@ -9,7 +9,7 @@ use confined_files::{is_same_folder, remove_empty_folder};
 use hardened_git::{GitOutput, GitRunError, PersonsWorktree, add_persons_worktree};
 
 use crate::answers::{Left, SetUp, SetUpEnd};
-use crate::git::{Git, listed_folders};
+use crate::git::{CREATED, Git, listed_folders};
 use crate::last_lines::LastLines;
 use crate::project::{Project, is_something_at};
 
@@ -49,8 +49,7 @@ impl Made {
 /// and the hook run.
 ///
 /// An app that dies in here, or whose quit does not wait long enough, leaves what is made by then.
-/// Whoever keeps a line of a task has to write the repository, the branch, the folder and the
-/// starting commit before this call: with them a later run can name it, and tell it from used work.
+/// The line kept of a task is written before this call, so that a later run can name what is left.
 ///
 /// `turn` holds [`claims`]. The repository is held for the branch alone: the checkout and the hook take
 /// minutes, and from there on nothing is changed but what this start made, its folder and its branch.
@@ -69,7 +68,7 @@ pub(crate) fn make(
     let made = make_branch(&turn, &git, project, branch);
     if !made.as_ref().is_some_and(GitOutput::success) {
         // Without an answer the branch may be there, and may be this start's.
-        let is_unsure = made.is_none() && has_branch(&git, branch);
+        let is_unsure = made.is_none() && git.has_branch(branch);
         let mut said = LastLines::default();
         said.hear(&made.map_or_else(Vec::new, |made| made.stderr));
         return Made::NotMade {
@@ -130,7 +129,7 @@ pub(crate) fn make(
         said,
         left: Left {
             folder: is_something_at(&folder).then_some(folder),
-            branch: has_branch(&git, branch).then(|| branch.to_string()),
+            branch: git.has_branch(branch).then(|| branch.to_string()),
         },
     }
 }
@@ -139,7 +138,7 @@ pub(crate) fn make(
 /// on. It follows no other, so a push goes nowhere unasked.
 fn make_branch(turn: &Turn, git: &Git, project: &Project, branch: &str) -> Option<GitOutput> {
     const MUST_NOT_EXIST: &str = "";
-    let reason = format!("branch: Created from {}", project.from.name);
+    let reason = format!("{CREATED}{}", project.from.name);
     git.change(
         turn,
         &[
@@ -176,12 +175,4 @@ fn take_away(turn: &Turn, git: &Git, project: &Project, branch: &str, folder: &P
             &["update-ref", "-d", &reference, &project.from.commit],
         );
     }
-}
-
-/// Any answer but a plain "no such branch" leaves it open, and what may be there is named.
-fn has_branch(git: &Git, branch: &str) -> bool {
-    const ABSENT: i32 = 1;
-    let reference = format!("refs/heads/{branch}");
-    let answer = git.run(&["show-ref", "--verify", "--quiet", &reference]);
-    answer.is_none_or(|answer| answer.code != Some(ABSENT))
 }
