@@ -414,12 +414,12 @@ fn switched_to_asking_a_program_without_a_lasting_allow_goes_on() {
 /// As Codex 2.18.0 tells its history: the call first, and its exit in an update without a status.
 #[test]
 fn a_refused_command_is_told_from_one_that_failed_or_was_stopped() {
-    let states = [
+    let exits = [
         (json!(null), CallState::Refused),
         (json!(1), CallState::Failed),
         (json!(-1), CallState::Failed),
     ];
-    for (code, state) in states {
+    for (code, expected) in exits {
         for is_at_once in [false, true] {
             let (mut chat, _) = asking_turn();
             let status = if is_at_once { "pending" } else { "failed" };
@@ -437,7 +437,7 @@ fn a_refused_command_is_told_from_one_that_failed_or_was_stopped() {
             chat.updates(exit);
             let calls = chat.calls_shown();
             let shown = calls.iter().find(|call| call.title == "ls").unwrap();
-            assert_eq!(shown.state, state, "{code} {is_at_once}");
+            assert_eq!(shown.state, expected, "{code} {is_at_once}");
         }
     }
 }
