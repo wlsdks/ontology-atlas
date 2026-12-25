@@ -193,6 +193,9 @@ people. At most it passes on the lesson, in a sentence their agent can act on.
 | **C. A board in Harness**, each piece moving from Edit to After merge along the path it already draws | One picture, where the owner asked for it | A third list of the same branches. Atlas cannot tell commit, check and review apart, so most cards would stand in one column | Rejected |
 | **D. Atlas conducts:** it limits how many build, orders the merges and merges them | The most, if it worked | Every agent must obey it, also those it did not start; it needs write rights in every repository; one wrong merge costs more than all the waiting. An earlier plan of this kind, of 2026-11-22, was never built | Rejected. Look again when most agents are started from Atlas |
 
+**Later, 2026-12-25.** The owner asked for the first part of D alone: when heavy work may start, with no merging
+and no order. [Atlas shares the computer](share-the-computer.md) looks at that part again. The rest of D stays rejected.
+
 ## The first slice
 
 **In Monitor, the Worktrees tab becomes the list of work.** It asks Git one more question, about the
@@ -249,7 +252,7 @@ A rule we recommend to others must have worked here. The state on 2026-12-24:
 |---|---|---|
 | Leave to CI what CI repeats | Being redesigned. One repair merged about 6 minutes after its pull request opened, another branch's local checks alone took about 35. One case each. | Wait over 50 merges, and how often CI fails on something a local run would have caught |
 | Small pieces, at most four joined (`32da0cde`) | Decided today | Its own check on 2027-01-07 |
-| Heavy steps take turns | Built, and the load still reached 94 | Which builds go around it. Until then we recommend no such rule. |
+| Heavy steps take turns | Built, and the load still reached 94 | Which builds go around it: [those agents type themselves, nearly half](share-the-computer.md). We still recommend no such rule until its test. |
 | Each worktree has its own temporary names and scratch folder | Not repaired | No test breaks another worktree for two weeks |
 | Name the lines a merge dropped | A command exists; 4 of the 23 merges it named were false alarms | Whether it names the two dropped tests |
 | Remove merged work at once | Works | Nothing. It is why "merged today" cannot be read from folders. |
