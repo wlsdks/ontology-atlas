@@ -4,6 +4,12 @@
  * `security` lens. `review-facts.mjs` reads the same patterns.
  */
 
+import { fileURLToPath } from 'node:url';
+
+import { appSource, areaCrates } from '../area-crates.mjs';
+
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+
 export const rules = [
   {
     order: 436,
@@ -12,7 +18,7 @@ export const rules = [
     matches: [
       /^mcp\/src\/index\.js$/,
       /^src-tauri\/crates\/mcp-server\/src\/.+\.rs$/,
-      /^src-tauri\/src\/.+\.rs$/,
+      appSource(areaCrates(ROOT)),
       /^src-tauri\/capabilities\/.+\.json$/,
       /^src-tauri\/tauri(?:\.[a-z0-9-]+)?\.conf\.json$/,
       /^src-tauri\/Cargo\.lock$/,

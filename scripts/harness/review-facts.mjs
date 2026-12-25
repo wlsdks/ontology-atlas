@@ -121,6 +121,23 @@ function siblingTests(cwd, path) {
   return out;
 }
 
+/**
+ * What a change adds to the app crate, by top module: its new shipped files and the lines it gains.
+ * Every line there is compiled again after each change of any other.
+ */
+export function appCrateGrowth(files) {
+  const modules = new Map();
+  for (const { path, status, added, removed } of files) {
+    const module = /^src-tauri\/src\/([^/.]+)(?:\/|\.rs$)/.exec(path)?.[1];
+    if (!module || !path.endsWith('.rs') || /(?:^|[/_])tests?(?:\/|\.rs$)/.test(path)) continue;
+    const row = modules.get(module) ?? { module, newFiles: 0, lines: 0 };
+    row.newFiles += status === 'A' ? 1 : 0;
+    row.lines += added - removed;
+    modules.set(module, row);
+  }
+  return [...modules.values()].filter((row) => row.newFiles > 0 || row.lines > 0);
+}
+
 export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = process.cwd(), env = process.env } = {}) {
   const git = gitRunner(cwd, env);
   const mergeBase = git(['merge-base', base, head]).trim();
@@ -137,7 +154,7 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
   const diffs = parseUnifiedDiff(git(['diff', '-M', '--unified=0', mergeBase, head]));
   const show = (rev, path) => (path ? git(['show', `${rev}:${path}`], { allowFail: true }) : null);
 
-  const facts = { base, head, files: [], exports: [], dependencies: [], untested: [], comments: [], security: [], weakened: [] };
+  const facts = { base, head, files: [], exports: [], dependencies: [], untested: [], comments: [], security: [], weakened: [], appCrate: [] };
   const changed = new Set();
   const texts = [];
 
@@ -200,6 +217,7 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
   }
 
   facts.weakened = weakenedChecks(texts);
+  facts.appCrate = appCrateGrowth(facts.files);
 
   for (const file of facts.files) {
     if (file.status === 'D' || isTestFile(file.path)) continue;
@@ -247,6 +265,8 @@ export function formatFacts(facts) {
   section('fail-first', facts.failFirst ?? []);
   section('weaker checks', facts.weakened);
   section('security', facts.security);
+  section('app crate grew', facts.appCrate.map(({ module, newFiles, lines }) =>
+    `${module}: ${lines >= 0 ? '+' : ''}${lines} lines, ${newFiles} new files; what needs no window starts as a crate`));
   section('dependencies', facts.dependencies.map((d) => {
     if (d.kind === 'unpinned-action') return `${d.path}: uses ${d.name} is not pinned to a 40-hex SHA`;
     if (d.kind === 'added') return `${d.path}: + ${d.field} ${d.name}@${d.to}`;

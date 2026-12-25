@@ -256,7 +256,7 @@ pub fn module_marks(module: &Module) -> Marks {
 /// `ports.rs` may be about a network's ports, as that of `work_status/load/` is.
 pub fn one_kind_of_line_offences(workspace: &Path) -> Vec<String> {
     let mut read: Vec<PathBuf> = service_crates::all_files(workspace);
-    let services = service_crates::folders(workspace);
+    let services = service_crates::folders(workspace, "service");
     let is_of_a_service = |file: &Path| {
         let mut sources = services.iter().map(|(_, folder)| folder.join("src"));
         sources.any(|source| file.parent() == Some(&source))
