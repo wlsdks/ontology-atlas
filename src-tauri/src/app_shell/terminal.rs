@@ -174,3 +174,6 @@ mod tests {
         assert_eq!(refused.unwrap_err(), "terminal-not-supported");
     }
 }
+
+#[cfg(test)]
+mod generated_types_tests;

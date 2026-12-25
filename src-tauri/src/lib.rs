@@ -21,7 +21,7 @@ use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::{acp, connectors};
 use atlas_contract::coded_error;
-use connected_code::{code_reader, harness_source};
+use connected_code::code_reader;
 #[cfg(test)]
 use git_calls::test_git;
 use granted_vault as vault;
@@ -43,6 +43,7 @@ use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
+use work_screen::{harness_conflicts, work_status};
 // The stand-in programs of the tests, under the name they had here.
 #[cfg(all(test, unix))]
 use test_git_settings as test_program;
@@ -58,7 +59,6 @@ mod compositions;
 mod features;
 mod git;
 mod gray_area;
-mod harness_conflicts;
 #[cfg(test)]
 mod keychain_scan;
 mod llm;
@@ -80,7 +80,8 @@ mod unsafe_confined;
 mod update_install;
 mod update_offer;
 mod webview_verify;
-mod work_status;
+#[cfg(test)]
+mod work_screen_tests;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
@@ -202,6 +203,40 @@ fn register_operations<R: tauri::Runtime>(
             app.state::<started_work::StartedWork>().inner().clone(),
         ),
     );
+}
+
+/// The conversations with agents, as Work status asks after them.
+struct HostedByAtlas<R: tauri::Runtime>(tauri::AppHandle<R>);
+
+impl<R: tauri::Runtime> work_status::running::AtlasAgents for HostedByAtlas<R> {
+    fn hosted_agents(&self) -> Vec<work_status::running::HostedAgent> {
+        let hosted = self.0.state::<AcpSessions>().hosted_agents().into_iter();
+        let as_told = hosted.map(|agent| work_status::running::HostedAgent {
+            key: agent.key,
+            runtime_id: agent.runtime_id,
+            folder: agent.folder,
+        });
+        as_told.collect()
+    }
+
+    fn ended_lately(&self) -> Vec<machine_calls::process_key::ProcessKey> {
+        self.0.state::<AcpSessions>().ended_lately()
+    }
+
+    fn open_task_folders(&self) -> Vec<(std::path::PathBuf, String)> {
+        let started = self.0.try_state::<started_work::StartedWork>();
+        started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
+    }
+}
+
+fn needs_of_running<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> work_status::running::NeedsOfRunning {
+    work_status::running::NeedsOfRunning {
+        agents: Arc::new(HostedByAtlas(app.clone())),
+        #[cfg(not(windows))]
+        turns_of_an_offer: app_shell::act_door::turns_of_an_offer(),
+    }
 }
 
 fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
@@ -987,6 +1022,7 @@ pub fn run() {
         .expect("error while building ontology-atlas desktop app");
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
+    app.manage(needs_of_running(app.handle()));
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.

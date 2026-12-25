@@ -86,6 +86,7 @@ members = [
   "crates/git-calls",
   "crates/git-review",
   "crates/source-library",
+  "crates/work-screen",
   "crates/vault-archives",
   "crates/agent-harness",
   "crates/vault-agent",
@@ -175,8 +176,6 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
-# A path as Git takes it, for a test's fix (`src/acp/session/fix_scope/fixture.rs`).
-dunce = "1.0"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder" }
@@ -211,7 +210,7 @@ vault-agent = { path = "crates/vault-agent", features = ["typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
-# Whether a fact could be read, with its TypeScript declaration (`work_status/operations/`).
+# Whether a fact could be read, with its TypeScript declaration.
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
 # One state of a quit for each test thread.
 actor-kit = { path = "crates/actor-kit", features = ["test-hooks"] }
@@ -219,6 +218,9 @@ actor-kit = { path = "crates/actor-kit", features = ["test-hooks"] }
 machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
 # One reading of load made from a process table a test writes.
 machine-facts = { path = "crates/machine-facts", features = ["test-hooks"] }
+work-screen = { path = "crates/work-screen", features = ["test-hooks"] }
+# Acts pressed as the page does it.
+test-acts = { path = "crates/test-acts" }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -291,10 +293,8 @@ act-door = { path = "crates/act-door" }
 actor-kit = { path = "crates/actor-kit" }
 # The first on the runtime every command runs on.
 command-pool = { path = "crates/command-pool" }
-# What an operation is declared with (`src/work_status/operations.rs`).
+# What an operation is declared with (`src/organization/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
-# Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
-build-output = { path = "crates/build-output" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # Whether what an agent asks for goes without the person.
@@ -302,7 +302,7 @@ turn-judge = { path = "crates/turn-judge" }
 # What the check of a document tells the conversation (`src/lib.rs`).
 turn-engine = { path = "crates/turn-engine" }
 agent-protocol = { path = "crates/agent-protocol" }
-# The one owner of which processes run, for everything that shows them (`src/work_status/`).
+# The one owner of which processes run, for everything that shows them.
 machine-facts = { path = "crates/machine-facts" }
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
@@ -327,6 +327,7 @@ git-calls = { path = "crates/git-calls" }
 git-review = { path = "crates/git-review" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
+work-screen = { path = "crates/work-screen" }
 # The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
 vault-archives = { path = "crates/vault-archives" }
 # A moment as RFC 3339 text: `lib.rs` names it `rfc3339`.
@@ -363,8 +364,6 @@ automation-flow = { path = "crates/automation-flow" }
 # from and where it puts its concepts. Both are workspace crates.
 map-layout = { path = "crates/map-layout" }
 map-model = { path = "crates/map-model" }
-# Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
-worktree-conflicts = { path = "crates/worktree-conflicts" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
@@ -387,10 +386,6 @@ folder-projects = { path = "crates/folder-projects" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
-# Half an emoji in a line Claude Code wrote (`session_files/records.rs`).
-whole-characters = { path = "crates/whole-characters" }
-# What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`).
-secret-text = { path = "crates/secret-text" }
 # The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
 # server writes with. A workspace crate whose dependencies are all linked above; no new crate.
 vault-edit = { path = "crates/vault-edit" }
@@ -398,10 +393,6 @@ url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's
 # `app_data_dir` uses; the same dirs 7 tauri already resolves.
 dirs = "7"
-# Erases the arguments and environment of another program after its script's name is taken
-# (`work_status/load/script_name.rs`), in writes the compiler may not drop. Already linked through
-# rustls; Apache-2.0 OR MIT.
-zeroize = { version = "1", default-features = false }
 
 # Unix process-group termination also clears descendants of failed ACP probes.
 # libc is already in the resolved dependency graph.

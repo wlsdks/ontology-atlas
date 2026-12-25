@@ -15,6 +15,7 @@
 //! - [`terminal_profiles`]: the folders below it where a terminal manager keeps a Claude profile each.
 //! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
+//! - `open_files` (Unix): how many files this program may have open.
 //! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
@@ -39,6 +40,8 @@ mod no_resources;
 mod no_source;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod one_tree;
+#[cfg(unix)]
+pub mod open_files;
 #[cfg(any(target_os = "linux", test))]
 mod proc_stat;
 pub mod process_key;

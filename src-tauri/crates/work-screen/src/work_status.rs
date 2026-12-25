@@ -1,0 +1,160 @@
+//! Work status: which agent session holds which worktree of a chosen repository, read from Git,
+//! from the pids that worktree locks name, from the working folders of agent programs, and from
+//! Claude Code's own session list; while visible, from macOS's file-change notices and from the
+//! memory, CPU and listening ports of the person's programs. Two things act, each on a press:
+//! `cleanup` fetches and removes merged worktrees and branches, and `dev_server_stop` sends one
+//! `SIGTERM` to a dev server Atlas did not start. Nothing
+//! else here writes, and any other process signalled is one Atlas started.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
+
+mod activity;
+mod agent_processes;
+mod agent_roll;
+mod agent_sessions;
+mod asked_repository;
+#[cfg(test)]
+pub(crate) mod atlas_in_tests;
+pub mod build_output;
+mod cleanup;
+mod command_line;
+#[cfg(test)]
+mod contract_samples;
+mod dev_server_stop;
+mod field;
+mod file_pulse;
+mod fingerprint;
+mod git_read;
+mod lease;
+mod load;
+pub mod operations;
+mod process_signal;
+pub mod running;
+#[cfg(test)]
+mod seeded_random;
+mod step_trail;
+mod switch;
+mod tracked_files;
+mod unread;
+mod worktrees;
+
+use std::path::PathBuf;
+
+use atlas_contract::{Budget, Fetch};
+use tauri::{AppHandle, Runtime};
+
+#[cfg(test)]
+pub(crate) use agent_sessions::start_no_program;
+pub use agent_sessions::{begun_among, holds_conversation};
+#[cfg(target_os = "macos")]
+pub use agent_sessions::{config_homes, every_home, list_choice_in, may_ask, when_switched};
+#[cfg(feature = "test-hooks")]
+pub use process_signal::{SignalSender, Stops};
+use running::HostedAgent;
+
+fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
+    agents.iter().map(|agent| agent.key.pid()).collect()
+}
+
+/// Which Claude Code sessions stand in the worktree of the open folder, for Git's bar: each one's
+/// state and that worktree's id, nothing else. The read, its pace and its switch are
+/// `work_status_agent_sessions`'s; `None` while one runs, until the person's choice to read is here,
+/// while the running programs are not known and outside a repository the open folder's grant reaches.
+#[tauri::command(async)]
+pub fn git_agents_here(
+    app: AppHandle,
+    vault_path: String,
+    read_serial: Option<u64>,
+) -> Option<agent_sessions::AgentsHere> {
+    actor_kit::blocking::in_place(|| {
+        agents_for_git(&running::Running::of(&app), &vault_path, read_serial)
+    })
+}
+
+fn agents_for_git(
+    running: &running::Running,
+    vault_path: &str,
+    read_serial: Option<u64>,
+) -> Option<agent_sessions::AgentsHere> {
+    // First of all: no process is listed either for a read the person has not switched on.
+    if !agent_sessions::list_is_on() {
+        return None;
+    }
+    let top = open_worktree(vault_path)?;
+    let budget = Budget::of(<operations::WorkStatusAgentSessions as Fetch>::DEADLINE);
+    let agents = running
+        .agents_outside(&running.agent_pids(), &budget)
+        .ok()?;
+    agent_sessions::agents_here(
+        &top,
+        &agent_processes::of_now(agents)?,
+        running.data_folder.as_deref()?,
+        read_serial,
+    )
+}
+
+/// The top of the worktree around the open folder, admitted as Git's own commands admit it.
+fn open_worktree(vault_path: &str) -> Option<PathBuf> {
+    let vault = granted_vault::GrantedVault::named_or_code(vault_path).ok()?;
+    git_calls::repo::top_without_git(&vault)
+}
+
+/// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the
+/// program, and the last list leaves memory.
+#[tauri::command(async)]
+pub fn work_status_set_agent_sessions_read<R: tauri::Runtime>(app: tauri::AppHandle<R>, on: bool) {
+    actor_kit::blocking::in_place(|| {
+        agent_sessions::set_reading(on);
+        #[cfg(target_os = "macos")]
+        if let Some(choice) = tauri::Manager::try_state::<agent_sessions::ListChoice>(&app) {
+            choice.follow();
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = &app;
+    });
+}
+
+/// The person switched the steps read on or off (on by default, on the page). Off holds in Rust: the session
+/// files are read without tool names, inputs or results, and every step held leaves memory.
+#[tauri::command(async)]
+pub fn work_status_set_steps_read(on: bool) {
+    actor_kit::blocking::in_place(|| {
+        agent_sessions::set_steps_read(on);
+    });
+}
+
+/// The person switched session names on or off. Off holds in Rust: the list is read without
+/// names and the names held leave memory at once; on, they return with the next list read.
+#[tauri::command(async)]
+pub fn work_status_set_session_names(on: bool) {
+    actor_kit::blocking::in_place(|| {
+        agent_sessions::set_names(on);
+    });
+}
+
+/// Work status was hidden: the watcher stops, and the counts wait for it to be shown again. Rust
+/// also ends a watcher nobody asked for in 10 s, so a page that vanished leaves none running.
+#[tauri::command(async)]
+pub fn work_status_pause_file_pulse() {
+    actor_kit::blocking::in_place(|| {
+        file_pulse::stop_watching();
+    });
+}
+
+/// The person switched the file-change pulse on or off. Off stops the watcher, drops every count,
+/// and holds in Rust, so no ask starts it again.
+#[tauri::command(async)]
+pub fn work_status_set_file_pulse(on: bool) {
+    actor_kit::blocking::in_place(|| {
+        file_pulse::set_watching(on);
+    });
+}
+
+/// Load is read now (switched on and the screen visible) or not. Off holds in Rust and drops every
+/// reading and offer held, so the first figures after it have no CPU rate.
+#[tauri::command]
+pub async fn work_status_set_load<R: Runtime>(app: AppHandle<R>, on: bool) {
+    running::switch_load(&app, on).await;
+}

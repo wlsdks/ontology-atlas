@@ -23,9 +23,8 @@ use crate::compositions::task_asks::tests::ask_answer_scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
-use crate::work_status::build_output::tests::{clearing_scene, rule_scene};
-use crate::work_status::cleanup::tests::through_the_door::{put_back_scene, removal_scene};
-use crate::work_status::dev_server_stop::tests::stop_scene;
+use crate::work_screen_tests::scenes::{clearing_scene, rule_scene};
+use crate::work_screen_tests::scenes::{put_back_scene, removal_scene, stop_scene};
 use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 use crate::workarounds::operations;
@@ -194,6 +193,7 @@ impl NextAtlas {
         ));
         app.manage(crate::projects_folder());
         app.manage(door.clone());
+        app.manage(crate::needs_of_running(app.handle()));
         let mut catalogue = CatalogueBuilder::with_door(door);
         crate::register_operations(app.handle(), &mut catalogue);
         Self {

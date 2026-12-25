@@ -7,7 +7,7 @@ before changing a file in this directory — nothing else surfaces them.
 - `.claude/rules/surfaces.md` and `.claude/rules/surface-exceptions.md` —
   `src-tauri/src/**`, the capability and `tauri*.json` files, and every crate
   that opens a folder, reads source or runs Git (their `paths:` list them)
-- `.claude/rules/surface-exceptions-workshop.md` — `src-tauri/src/work_status/`,
+- `.claude/rules/surface-exceptions-workshop.md` — `src-tauri/crates/work-screen/src/work_status/`,
   `system_calls/`, `child_process/`, `crates/git-calls/` and `crates/machine-calls/`
 - `.claude/rules/architecture.md` — `src-tauri/src/**`, `src-tauri/crates/**` ("Code explains itself")
 

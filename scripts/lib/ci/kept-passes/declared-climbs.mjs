@@ -21,7 +21,7 @@ export const DECLARED_CLIMBS = {
   'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
     why: 'looks for the ids of agent programs in the shipped source of the app crate, of `agent-hosting` and of the page',
     climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
-    reads: ['src', 'src-tauri/src', 'src-tauri/crates/agent-hosting/src'],
+    reads: ['src', 'src-tauri/src', 'src-tauri/crates/agent-hosting/src', 'src-tauri/crates/work-screen/src'],
     notRead: ['tests'],
   },
   [`${boundary}/src/absorbed_file.rs`]: {
@@ -202,10 +202,13 @@ export const DECLARED_CLIMBS = {
       'let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &map)',
     ],
   },
-  'src-tauri/src/work_status/load/tests.rs': {
+  'src-tauri/crates/work-screen/src/work_status/load/tests.rs': {
     why: 'searches the Rust sources of the app and of every crate',
-    climbs: ['while let Some(path) = unread.pop()'],
-    reads: ['src-tauri/crates'],
+    climbs: [
+      'let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")',
+      'while let Some(path) = unread.pop()',
+    ],
+    reads: ['src-tauri/src', 'src-tauri/crates'],
     notRead: ['src', 'tests'],
   },
   'src-tauri/crates/workarounds/src/count/tests.rs': {

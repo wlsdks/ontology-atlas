@@ -126,7 +126,7 @@ touched. Nobody but a person changes consent, sends anything off the computer, r
 work, closes a breaker or raises a ceiling. Atlas never answers an agent started elsewhere and never
 chooses a lasting allow. A run's ledger is a vault file and holds the session ids of the run's own
 task agents; an outside agent's session id still never leaves Rust
-(`work_status/agent_sessions.rs:5-6`).
+(`work-screen/src/work_status/agent_sessions.rs:5-6`).
 
 **Why it needed the owner.** It is the list of what Atlas does without a press.
 

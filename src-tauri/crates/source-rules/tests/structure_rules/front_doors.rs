@@ -12,10 +12,10 @@
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` lends the first, and
-//! `git-review` beside it; the root the two modules of the second, and no other module writes their
-//! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness` and
-//! `agent-hosting` too, `workarounds` whole, and those of `vault-agent`, whose turn of a model
-//! `src/llm.rs` lends.
+//! `git-review` beside it; the root `code_reader` of the second, and no other module writes their
+//! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness`,
+//! `agent-hosting` and `work-screen` too, `workarounds` whole, and those of `vault-agent`, whose turn of
+//! a model `src/llm.rs` lends.
 
 use std::collections::BTreeSet;
 
@@ -64,15 +64,11 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 9] = [
+const LENT: [(&str, Option<&str>, &str); 10] = [
     ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
     ("git_calls", Some("git"), "`crate::git`"),
     ("git_review", Some("git"), "`crate::git`"),
-    (
-        "connected_code",
-        None,
-        "`crate::harness_source` or `crate::code_reader`",
-    ),
+    ("connected_code", None, "`crate::code_reader`"),
     (
         "source_library",
         None,
@@ -92,6 +88,11 @@ const LENT: [(&str, Option<&str>, &str); 9] = [
         "vault_agent",
         Some("llm"),
         "`crate::llm`, `crate::vault_agent_tools`, `crate::jev` or `crate::agent_setup`",
+    ),
+    (
+        "work_screen",
+        None,
+        "`crate::work_status` or `crate::harness_conflicts`",
     ),
     ("workarounds", None, "`crate::workarounds`"),
 ];

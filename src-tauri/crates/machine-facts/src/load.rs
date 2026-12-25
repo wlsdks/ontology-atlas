@@ -262,9 +262,9 @@ impl Server<'_> {
     }
 }
 
-/// Every server but the agent programs themselves. What is a server is ruled here and again in the app
-/// crate, for the rows of the page (`work_status/load/ports.rs`). This rule must stay the wider: a
-/// server only the other one knows would have no folder and no script.
+/// Every server but the agent programs themselves. What is a server is ruled here and again in
+/// `work-screen`, for the rows of the page (`work_status/load/ports.rs`). This rule must stay the
+/// wider: a server only the other one knows would have no folder and no script.
 fn servers<'a>(
     listed: &'a [Listed<'a>],
     processes: &'a [ProcessLoad],

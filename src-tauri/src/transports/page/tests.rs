@@ -13,12 +13,13 @@ use atlas_contract::{
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponse, InvokeResponseBody};
 use tauri::test::MockRuntime;
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{PageTransport, catalogue_of};
 use crate::acp::session::AcpSessions;
 
 pub(crate) mod acts;
+#[cfg(unix)]
 mod streams;
 
 /// The process has one page mint, so every transport here shares it.
@@ -277,6 +278,7 @@ impl Page {
             .manage(streams::Shelves::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
+        app.manage(crate::needs_of_running(app.handle()));
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
             .build()
             .unwrap();

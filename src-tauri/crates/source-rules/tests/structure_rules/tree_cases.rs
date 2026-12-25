@@ -511,7 +511,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "git_review",
         ),
         (
-            "src/connectors.rs",
+            "src/automations.rs",
             "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
             "connected_code",
         ),
@@ -521,7 +521,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "source_library",
         ),
         (
-            "src/work_status/running.rs",
+            "src/gray_area/rpc.rs",
             "use vault_archives::undo_commands::end_open_turns;",
             "vault_archives",
         ),
@@ -531,7 +531,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "agent_harness",
         ),
         (
-            "src/work_status/running.rs",
+            "src/gray_area/rpc.rs",
             "use agent_hosting::acp::session::AcpSessions;",
             "agent_hosting",
         ),
@@ -541,9 +541,14 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "vault_agent",
         ),
         (
-            "src/work_status/worktrees.rs",
+            "src/open_vault/edit.rs",
             "use workarounds::fix_worktree::located;",
             "workarounds",
+        ),
+        (
+            "src/act_crash_tests.rs",
+            "use work_screen::work_status::operations;",
+            "work_screen",
         ),
     ] {
         only(
@@ -558,9 +563,9 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
     assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
     assert_eq!(of("src/automations.rs", "use crate::git::run_local;"), NONE);
     let of_the_root = "use crate::workarounds::fix_worktree::located;";
-    assert_eq!(of("src/work_status/worktrees.rs", of_the_root), NONE);
+    assert_eq!(of("src/open_vault/edit.rs", of_the_root), NONE);
     let of_the_crate = "use crate::acp::session::AcpSessions;";
-    assert_eq!(of("src/work_status/running.rs", of_the_crate), NONE);
+    assert_eq!(of("src/gray_area/rpc.rs", of_the_crate), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";
     assert_eq!(of("src/automations.rs", counted), NONE);
 }

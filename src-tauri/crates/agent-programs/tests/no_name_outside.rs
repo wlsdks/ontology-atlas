@@ -92,7 +92,7 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs",
     "src-tauri/crates/agent-hosting/src/acp/session/registry.rs",
     "src-tauri/crates/agent-hosting/src/acp/session/start.rs",
-    "src-tauri/src/work_status/worktrees.rs",
+    "src-tauri/crates/work-screen/src/work_status/worktrees.rs",
     "src/features/acp-doctor/ui/use-agent-doctor.tsx",
     "src/features/acp-session/model/quiet-turn/quiet-session.ts",
     "src/features/acp-session/model/turns/told-work.ts",
@@ -122,8 +122,9 @@ fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     let mut found = Vec::new();
     for (folder, endings) in [
         ("src-tauri/src", &["rs"][..]),
-        ("src-tauri/crates/agent-hosting/src", &["rs"][..]),
-        ("src", &["ts", "tsx"][..]),
+        ("src-tauri/crates/agent-hosting/src", &["rs"]),
+        ("src-tauri/crates/work-screen/src", &["rs"]),
+        ("src", &["ts", "tsx"]),
     ] {
         for file in sources(&root.join(folder), endings) {
             let source = fs::read_to_string(&file).expect("a source file");

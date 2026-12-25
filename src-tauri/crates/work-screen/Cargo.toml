@@ -1,0 +1,87 @@
+[package]
+name = "work-screen"
+version = "0.1.0"
+description = "What the Work screen shows and does: which agent works in which worktree, what this computer spends on it, which branches collide, and what a press clears"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[features]
+# A made-up disk and the processes of a test in place of this computer's, for tests of what stands on
+# this crate. No build that ships asks for it.
+test-hooks = ["machine-calls/test-hooks"]
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+act-door = { path = "../act-door" }
+actor-kit = { path = "../actor-kit" }
+agent-accounts = { path = "../agent-accounts" }
+answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
+build-output = { path = "../build-output" }
+confined-files = { path = "../confined-files" }
+connected-code = { path = "../connected-code" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+machine-calls = { path = "../machine-calls" }
+machine-facts = { path = "../machine-facts" }
+rfc3339-time = { path = "../rfc3339-time" }
+secret-text = { path = "../secret-text" }
+started-work = { path = "../started-work" }
+whole-characters = { path = "../whole-characters" }
+worktree-conflicts = { path = "../worktree-conflicts" }
+# The commands stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+base64 = "0.23"
+log = "0.4"
+notify-debouncer-full = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
+unicode-segmentation = "1"
+uuid = { version = "1", features = ["serde", "v4"] }
+# Erases the arguments and environment of another program after its script's name is taken
+# (`work_status/load/script_name.rs`), in writes the compiler may not drop.
+zeroize = { version = "1", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+control-tower = { path = "../control-tower" }
+tower-watch = { path = "../tower-watch" }
+
+[dev-dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
+tempfile = "3"
+test-acts = { path = "../test-acts" }
+test-folder = { path = "../test-folder" }
+test-git-settings = { path = "../test-git-settings" }
+time = { version = "0.3.47", default-features = false, features = ["std"] }
+tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+machine-facts = { path = "../machine-facts", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

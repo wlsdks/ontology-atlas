@@ -25,16 +25,10 @@ pub(crate) fn raise_open_file_limit() {
     );
 }
 
-/// The soft limit on open files now; `None` in `Rlimit` stands for no limit.
-pub(crate) fn soft_open_file_limit() -> u64 {
-    rustix::process::getrlimit(Resource::Nofile)
-        .current
-        .unwrap_or(libc::RLIM_INFINITY)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{raise_open_file_limit, soft_open_file_limit};
+    use super::raise_open_file_limit;
+    use machine_calls::open_files::soft_open_file_limit;
     use notify_debouncer_full::notify::{Event, RecursiveMode, Watcher, recommended_watcher};
     use std::path::{Path, PathBuf};
     use std::process::Command;

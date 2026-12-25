@@ -98,7 +98,7 @@ newer_case = "a_newer_usage_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "session-list.json"
-owner = "ontology_atlas::work_status::agent_sessions::list_choice"
+owner = "work_screen::work_status::agent_sessions::list_choice"
 written_by = ["ListChoice::write"]
 kind = "record"
 consent = true
@@ -190,7 +190,7 @@ newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "build-output-rule.json"
-owner = "ontology_atlas::work_status::build_output::rule"
+owner = "work_screen::work_status::build_output::rule"
 written_by = ["RuleStore::set"]
 kind = "record"
 consent = true
