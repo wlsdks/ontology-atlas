@@ -49,6 +49,8 @@ function Making({ startedAt }: { startedAt: number }) {
 export interface TaskSpell {
   doing: AgentDoing;
   sinceMs: number | null;
+  /** Continue opened it, and it was given nothing to do yet. */
+  isReopened: boolean;
 }
 
 /** Longer than Claude Code takes to load and Monitor to read its list, so by then it asks something. */
@@ -100,6 +102,7 @@ export function TaskState({ task, session, isStopping, stayedListed, endedAtMs, 
   const format = useFormatter();
   const placeWords = usePlaceWords();
   const elsewhere = runsElsewhere(task, session) ? session : null;
+  const isAtRest = session?.agent.state === 'finished' || session?.agent.state === 'idle';
   const said = () => {
     if (stayedListed) return <span className="truncate">{t('startWork.stayedListed')}</span>;
     if (isStopping) return <span className="truncate">{t('startWork.stopping')}</span>;
@@ -119,6 +122,7 @@ export function TaskState({ task, session, isStopping, stayedListed, endedAtMs, 
     }
     if (spell.doing === 'starts') return <Starting sinceMs={spell.sinceMs} nowMs={nowMs} />;
     if (spell.doing === 'runs') return <span className="truncate">{t('startWork.runs')}</span>;
+    if (spell.isReopened && isAtRest) return <span className="truncate">{t('startWork.reopened')}</span>;
     return session ? <SessionState session={session} workingSinceMs={spell.sinceMs} nowMs={nowMs} /> : <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{task.branch}</span>;
   };
   return <span data-testid="work-task-state" className={LINE_CLASS}>{said()}</span>;

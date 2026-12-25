@@ -20,6 +20,7 @@ export const twoFolders = (of?: Parameters<typeof readOfTwoFolders>[0]): FieldGe
 /** The dot in `column` and `row` of a plate's grid. */
 export const dotAt = (column: number, row: number, plate = 0) => plate * 600 + row * 30 + column;
 
-export const lightOf = (dot: number, patch: Partial<FieldLight> = {}): FieldLight => ({ dot, path: `folder-0/file-${dot}.ts`, hands: [], uncommitted: [], isNew: false, isFolder: false, ...patch });
+export const lightOf = (dot: number, patch: Partial<FieldLight> = {}): FieldLight => ({ dot, path: `folder-0/file-${dot}.ts`, uncommitted: [], isNew: false, isFolder: false, ...patch });
 
-export const openedBy = (pid: number, readAtMs: number) => ({ pid, subagent: null, readAtMs, changedAtMs: null });
+/** Files not committed in `worktreeId`, last written at `changedAtMs`. */
+export const changedIn = (worktreeId: string, changedAtMs: number) => ({ worktreeId, changedAtMs });

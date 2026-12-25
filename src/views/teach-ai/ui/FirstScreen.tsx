@@ -1,19 +1,16 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { Button, Textarea } from '@/shared/ui';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 
-import type { WorkRun } from '../model/job-work';
 import type { FirstScreen as FirstState, TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { RunRepair } from './RunRepair';
-import { ConnectAgent, FIELD_GROUND, holdsFocus, NotRead, StopButton, TERTIARY, useSentLine, Warning } from './teach-parts';
+import { ConnectAgent, FIELD_GROUND, holdsFocus, NotRead, StopButton, TERTIARY, useDeclinedWords, useSentLine, Warning, Working } from './teach-parts';
 import { useRunFailure } from './use-run-failure';
-import { useSeconds } from './use-seconds';
 
 const EXAMPLES = ['quotes', 'report', 'expenses', 'customers'] as const;
 
@@ -28,7 +25,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding }: {
 }) {
   const t = useTranslations('teachAi');
   const tTrouble = useTranslations('acpChat.trouble');
-  const locale = useLocale();
+  const declinedWords = useDeclinedWords();
   const sent = useSentLine(agent, 'teaching');
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -88,9 +85,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding }: {
         {trouble ? (
           <div className="flex min-w-0 flex-col gap-1 pt-4">
             <Warning role="alert">
-              {trouble.kind === 'refused' ? t('first.refused', { reason: trouble.stop.why, instead: trouble.stop.instead ?? '' }).trim()
-                : trouble.kind === 'needs' ? t('first.needs', { thing: trouble.thing, josa: locale === 'ko' ? josa(trouble.thing, 'subject') : '' })
-                  : failure?.sentence}
+              {trouble.kind === 'failed' ? failure?.sentence : declinedWords(trouble)}
             </Warning>
             <FailureDetails label={tTrouble('details')} raw={failure?.raw} className="pl-6.5" />
           </div>
@@ -111,16 +106,5 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding }: {
         <NotRead paths={notRead} className="pt-5" />
       </div>
     </div>
-  );
-}
-
-function Working({ run }: { run: WorkRun }) {
-  const t = useTranslations('teachAi');
-  const seconds = useSeconds(run.startedAt);
-  return (
-    <p className="flex min-w-0 items-center gap-2.5 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
-      <span aria-hidden className="motion-writing-dot" />
-      {run.downloadedMb !== null ? t('downloading', { mb: run.downloadedMb }) : t('first.working', { seconds })}
-    </p>
   );
 }

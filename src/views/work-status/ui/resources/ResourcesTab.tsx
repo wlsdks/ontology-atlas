@@ -47,9 +47,6 @@ function useCause({ judgement: { verdict, cause, queueTimes } }: Monitor['load']
   };
 }
 
-/** Px the panel of the ports stands out to the left of what is above it. */
-const PORTS_OUTDENT = 8;
-
 /** What holds this computer's cores, memory, disk and ports now, a clear of build output, and a stop for a server a session started. */
 export function ResourcesTab({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus');
@@ -97,8 +94,8 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
         free={memory ? String(totalGb - Math.round(memory.used)) : ''}
         note={cause?.of === 'memory' ? cause.words : null} />
       <div className={cn('flex gap-6', small ? 'mt-2' : 'mt-3.5')}>
-        <div className={cn('flex flex-none flex-col', small ? 'gap-4' : 'gap-5')} style={{ width: RESOURCE_FORM[size].ports - PORTS_OUTDENT }}>
-          <div className="flex-none empty:hidden"><DiskBlock monitor={monitor} /></div>
+        <div className={cn('flex flex-none flex-col', small ? 'gap-4' : 'gap-5')} style={{ width: RESOURCE_FORM[size].ports }}>
+          <div className="peer flex-none empty:hidden"><DiskBlock monitor={monitor} /></div>
           <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} begunAfterMs={load.begunAfterMs} notRead={namesGone ? reading : t('bar.unread', { what: t('bar.ports') })} size={size} selected={selected} focusPort={focusPort} offersStand={offersStand} dim={dim} nowMs={nowMs} />
         </div>
         <ProgramList sample={latest} sessions={sessions} size={size} selected={selected} areCoresPending={!withCores && !failed} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />

@@ -349,7 +349,7 @@ keyboard focus to its opener, including when a native pointer click did not focu
   undone. Adding opens one blocking dialog that searches what this machine already registers and
   takes a by-hand entry.
   A row wears a service's own mark **only where that service's published brand guideline was read
-  and permits monochrome use to show an integration** — GitHub. Simple Icons is CC0, but CC0
+  and permits monochrome use to show an integration** — GitHub, in white or black only. Simple Icons is CC0, but CC0
   waives copyright and not trademark, so every other service falls back to the generic connector
   glyph rather than to an assumption that nobody would mind. The mark follows what runs: the
   host of the address, or the image a container runs, has to be the service's own. A name, a

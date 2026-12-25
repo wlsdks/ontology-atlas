@@ -216,6 +216,13 @@ describe('where on the map the changes landed', () => {
     expect([reach.notLookedAt, reach.offMap].map(list => list.map(entry => entry.commit))).toEqual([[unread], [outside]]);
   });
 
+  it('does not say what a commit without a parent in the clone changed, and takes an empty commit for one in a whole history', () => {
+    const bare = change('feat: the oldest here', { paths: [] });
+    const reachOf = (isHistoryCut: boolean) => buildChangeDigest([bare], noConcepts, new Set(), () => true, isHistoryCut).reach;
+    expect([reachOf(true).notLookedAt.length, reachOf(true).offMap.length]).toEqual([1, 0]);
+    expect([reachOf(false).notLookedAt.length, reachOf(false).offMap.length]).toEqual([0, 1]);
+  });
+
   it('counts the changes that touched each recorded concept, most first, and those that touched none', () => {
     const one = change('fix(map): one', { paths: ['src/map/a.ts'] });
     const two = change('fix(map): two', { paths: ['src/map/a.ts', 'src/library/b.ts'] });

@@ -230,7 +230,7 @@ fn read_listing(identity: &Identity) -> Result<Listing, String> {
     })
 }
 
-fn is_shallow(identity: &Identity) -> bool {
+pub(super) fn is_shallow(identity: &Identity) -> bool {
     text_git(&identity.root, &["rev-parse", "--is-shallow-repository"]).as_deref() == Ok("true")
 }
 
@@ -323,7 +323,8 @@ fn receipt_for(current: &Identity, snapshot: &str) -> Result<ReleaseReceipt, &'s
         .ok_or("stale")
 }
 
-/// The list that issued `snapshot` still describes the repository, and named both ends of a span:
+/// The read since the last look issued this very span, or the list that issued `snapshot` still
+/// describes the repository and named both ends of it:
 /// `tip` a tagged commit or the read branch's tip, `base` a tagged commit or the first commit.
 pub(super) fn span_issued(
     current: &Identity,
@@ -331,6 +332,9 @@ pub(super) fn span_issued(
     base: Option<&str>,
     tip: &str,
 ) -> Result<(), &'static str> {
+    if super::briefing::since_look::is_issued(current, snapshot, base, tip) {
+        return Ok(());
+    }
     let receipt = receipt_for(current, snapshot)?;
     let issued = |hash: &str| receipt.commits.contains(hash);
     if !(issued(tip) || tip == current.head) || base.is_some_and(|b| !issued(b)) {

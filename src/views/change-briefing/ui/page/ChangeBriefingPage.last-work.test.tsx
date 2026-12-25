@@ -120,12 +120,12 @@ describe('the last work on Merged', () => {
 describe('the tab Review opens on', () => {
   const selected = () => screen.getAllByRole('tab').filter((tab) => tab.getAttribute('aria-selected') === 'true').map((tab) => tab.dataset.testid);
 
-  it('is Merged where nothing is to review, with the last work first, and no other tab is drawn before it', async () => {
+  it('is Merged where nothing is to review, with the period first, and no other tab is drawn before it', async () => {
     await openChanges({ operations: { last_work: () => ({ kind: 'found', work: WORK }) } });
     await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
     const work = await screen.findByTestId('last-work');
     expect(selected()).toEqual(['changes-tab-merged']);
-    expect(work.compareDocumentPosition(screen.getByTestId('change-digest-title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(work.compareDocumentPosition(screen.getByTestId('change-digest-title')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('stays the one a person chose, and does not move when a work arrives', async () => {

@@ -20,7 +20,8 @@ tests that failed there had nothing to do with the change; the full machine had 
 A local run takes the changed tests and the tests nearest to each changed file: those that import it,
 or else those of its first importers that have any. Each keeps its own pass, reused only while
 everything the test reads is the same. Of the Rust tests it takes the changed crates and app modules,
-and the direct users of a changed file with macOS code, since a pull request may start no Mac. The
+and the direct users of a changed file with macOS code, since a pull request may start no Mac; since
+25 December of a using module [only the part that uses it](a-user-of-a-change-tests-its-own-part.md). The
 last line says what CI runs instead; `--wide` runs it here. The code is in
 `scripts/lib/ci/local-run.mjs`.
 

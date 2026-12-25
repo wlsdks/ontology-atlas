@@ -194,6 +194,9 @@ uuid = { version = "1", features = ["serde", "v4"] }
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 # 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
+# Reads a project's own Codex settings the way Codex does, before its question is left out. Tauri
+# already brings this version; MIT OR Apache-2.0.
+toml = "1.2.3"
 # sha2 0.11 picks the ARMv8 SHA-256 instructions at run time (0.10 did only with `asm`): 6.5x
 # measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
 # `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.

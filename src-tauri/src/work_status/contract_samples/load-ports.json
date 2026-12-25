@@ -64,7 +64,6 @@
       "ports": [
         3000
       ],
-      "processes": 1,
       "script": "vite.js",
       "startedAt": 1766397540,
       "stopPid": 311,
@@ -81,7 +80,6 @@
         5432,
         5433
       ],
-      "processes": 1,
       "script": null,
       "startedAt": null,
       "stopPid": null,
@@ -100,7 +98,6 @@
         8080,
         8081
       ],
-      "processes": 2,
       "script": "serve-built-folder.mjs",
       "startedAt": 1766395920,
       "stopPid": null,

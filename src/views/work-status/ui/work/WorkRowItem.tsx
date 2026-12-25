@@ -52,7 +52,7 @@ export function WorkRowItem({ row, name, hue, chosen, first, isInFront, reposito
   const { session } = row;
   const waits = waitsForPerson(session);
   const canGoOn = !waits && !continuesThere && row.kind === 'task' && row.task.canContinue && hasEnded(row.task) && !runsElsewhere(row.task, session);
-  const isUnseen = row.kind === 'task' && !hasEnded(row.task) && spell.doing === 'rests' && session?.agent.state === 'finished';
+  const isUnseen = row.kind === 'task' && !hasEnded(row.task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
   const isAskedInFull = waits && !isInFront && (first || chosen);
   return (
     <li

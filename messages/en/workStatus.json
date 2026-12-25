@@ -181,16 +181,15 @@
       "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
       "sentUnchecked": "Atlas asked the server on :{port} to stop, but could not check whether it did.",
       "memory": "About {memory} comes back.",
-      "step": "Session {number} is running {command} now.",
+      "step": "Session {number} is running <code>{command}</code> now.",
       "stopping": "Stopping…",
       "again": "Session {number} started :{port} again.",
-      "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again.",
-      "bodyShort": "Session {number} keeps working."
+      "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again."
     },
     "cancel": "Cancel"
   },
   "live": {
-    "status": "Every 5 seconds while Work is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+    "status": "Every 5 seconds while Work is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {
@@ -352,13 +351,10 @@
     "newSteps": "{count, plural, one {# new step} other {# new steps}}"
   },
   "field": {
-    "label": "{files} files; {read} read and {changed} not committed by agents at work",
+    "label": "{files} files; {changed} not committed where agents work",
     "oneFile": "One dot is one file",
     "manyFiles": "One dot is {count} files",
-    "window": "last {minutes} minutes",
     "knownFrom": "steps known from {time}",
-    "recent": "Last minute",
-    "read": "Read",
     "changed": "Not committed",
     "other": "Other",
     "moreFiles": "and {count} more",
@@ -369,7 +365,6 @@
     "number": "Session number",
     "twice": "Changed in two worktrees",
     "seeTwice": "{count, plural, one {See # file} other {See # files}}",
-    "stepsOff": "Only files not committed: Atlas does not read what each agent is doing.",
     "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}",
     "headingOne": "Files session {number} works in",
     "leftOut": "{count, plural, one {# worktree is} other {# worktrees are}} not drawn in full: too many file names or uncommitted files.",
@@ -420,9 +415,10 @@
     "outsideAgentShort": "Outside this repository",
     "macos": "macOS",
     "openFor": "running {age}",
+    "openForShort": "{age}",
     "openDays": "over {days, plural, one {# day} other {# days}}",
     "morePorts": "+{count}",
-    "processes": "{count} programs"
+    "apps": "Apps and macOS"
   },
   "disk": {
     "heading": "Disk {total} GB",
@@ -627,6 +623,7 @@
     "starting": "Starting",
     "lookThere": "Look at its terminal",
     "runs": "Running",
+    "reopened": "Opened again",
     "agentEndedUnsent": "Claude Code ended, and your first message was not sent yet. Continue starts with that message.",
     "notFound": "No conversation to go on with was found, so a new one is open. Write there what to do.",
     "notFoundUnsent": "The earlier conversation was not found here. Your first message is below. Copy it and send it if you still need it.",

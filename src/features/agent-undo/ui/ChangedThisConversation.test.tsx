@@ -324,6 +324,25 @@ describe('Changed this conversation', () => {
     expect(screen.queryByTestId('agent-undo-all')).toBeNull();
   });
 
+  it('stays open for a press made the moment it is drawn', async () => {
+    tauri.invoke.mockResolvedValueOnce(rename);
+    const pressed = new Promise<void>((resolve) => {
+      const drawn = new MutationObserver(() => {
+        const reopen = screen.queryByTestId('agent-undo-reopen');
+        if (!reopen) return;
+        drawn.disconnect();
+        reopen.click();
+        resolve();
+      });
+      drawn.observe(document.body, { childList: true, subtree: true });
+    });
+    const view = show(true);
+    await waitFor(() => pressed);
+    await act(async () => {});
+    view.rerender(box(true));
+    expect(screen.getByTestId('agent-undo-all')).toBeInTheDocument();
+  });
+
   it('holds every Undo while a turn runs, and shows nothing for a conversation that changed nothing', async () => {
     tauri.invoke.mockResolvedValueOnce(rename);
     const { unmount } = show(true);

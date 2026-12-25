@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -7,12 +7,14 @@ import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
+import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
+import { isAtRest } from '../model/job-work';
 import { useCopyRules } from '../model/use-copy-rules';
 import { useJobActs, useJobFiles } from '../model/use-job-acts';
 import { useKeepRules } from '../model/use-keep-rules';
@@ -69,6 +71,14 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const isOver = useOverflow(strip, works?.length ?? 0);
   const hasJobs = works !== null && works.length > 0;
   const tab = isFirst || !work ? NEW_JOB : work.id;
+  // At rest the panel ends with its content; it grows to the window's foot when work begins in the same job.
+  const atRest = shown === 'job' && work !== null && isAtRest(work);
+  const [stood, setStood] = useState({ tab, atRest });
+  const { hostRef, capture } = useSwapHeight(stood);
+  if (stood.tab !== tab || stood.atRest !== atRest) {
+    setStood({ tab, atRest });
+    if (stood.tab === tab) capture();
+  }
   const isNewListed = listsNewJob(isFirst, first);
   const hasMenu = hasJobs && (needsMenu(works.length, isOver) || notRead.length > 1);
   const leave = (event: KeyboardEvent) => {
@@ -115,9 +125,10 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
         ) : (
           <div className={cn('flex min-h-0 flex-1 flex-col px-5 pb-6 md:px-10', hasJobs ? 'pt-5' : 'pt-6')}>
             <div
+              ref={hostRef}
               {...(hasJobs ? { id: `teach-tabpanel-${tab}`, role: 'tabpanel', 'aria-labelledby': `teach-tab-${tab}` } : {})}
               data-testid="teach-panel-frame"
-              className="min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]"
+              className={cn('relative flex-none overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]', atRest ? 'flex max-h-full flex-col' : 'h-full')}
             >
               {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} />
                 : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} />}

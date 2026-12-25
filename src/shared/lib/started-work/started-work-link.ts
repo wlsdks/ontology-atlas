@@ -249,6 +249,10 @@ export interface StartedWorkLink {
    * Git has not finished is cleared and the row fails; a finished folder stays, without an agent.
    */
   end(task: string): Promise<Told<EndAnswer>>;
+  /** Removes its kept line, so no restart lists it, while the row can still be put back. */
+  setAside(task: string): Promise<Told<null>>;
+  /** Writes the line that `setAside` removed. */
+  putBack(task: string): Promise<Told<null>>;
   /** Forgets the task, its message and its kept line; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
 }

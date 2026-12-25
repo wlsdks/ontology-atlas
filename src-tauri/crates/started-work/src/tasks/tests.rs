@@ -999,6 +999,7 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
         .collect();
     assert_eq!(kinds, [TerminalKind::Claude, TerminalKind::Shell]);
     assert_eq!(desk.work.take_off(task.id), Err(Refusal::TerminalsRun));
+    assert_eq!(desk.work.set_aside(task.id), Err(Refusal::TerminalsRun));
 
     assert_eq!(desk.work.end(&Turns::of_the_app(), task.id), Ok(OVER));
     let row = desk.row(task.id);
