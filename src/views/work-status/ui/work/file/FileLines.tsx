@@ -6,7 +6,7 @@ import type { Line } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
 
-import { numberOf, type Block, type LineRange } from '../../../model/work/file-lines';
+import { numberOf, wrapIndentOf, type Block, type LineRange } from '../../../model/work/file-lines';
 import { ADDED_CLASS, REMOVED_CLASS } from '../Lines';
 import { FOCUS_CLASS } from '../work-classes';
 
@@ -22,13 +22,14 @@ const FOLD_CLASS = 'flex h-9 w-full items-center gap-2.75 pl-11.5 pr-4.5 font-sa
 const LineRow = memo(function LineRow({ line, columns, isWhole }: { line: Line; columns: string; isWhole: boolean }) {
   const t = useTranslations('workStatus.startWork.file');
   const { change, text, cut } = line;
+  const wrapIndent = wrapIndentOf(text);
   return (
     <div data-line={numberOf(line)} data-change={change} className={cn('grid min-h-4.5 gap-x-[1ch] px-4.5', columns, isWhole ? '' : GROUND[change])}>
       <span className="select-none text-right text-[color:var(--color-text-tertiary)]">{numberOf(line)}</span>
       <span aria-hidden className={cn('select-none', change === 'added' && ADDED_CLASS, change === 'removed' && REMOVED_CLASS)}>{SIGN[change]}</span>
       <span className={cn('whitespace-pre-wrap pl-[1ch] break-keep wrap-anywhere', INK[change])}>
         {change === 'same' ? null : <span className="sr-only select-none">{t(change)} </span>}
-        {text}
+        <span className="block" style={{ paddingLeft: `${wrapIndent}ch`, textIndent: `-${wrapIndent}ch` }}>{text}</span>
         {cut === null ? null : <span className="block select-none whitespace-normal font-sans text-label leading-code text-[color:var(--color-text-tertiary)]">{t('restOfLine', { count: cut })}</span>}
       </span>
     </div>

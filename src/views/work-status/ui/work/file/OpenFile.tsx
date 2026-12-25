@@ -9,6 +9,7 @@ import { FOCUS_CLASS } from '../work-classes';
 import { FileHead } from './FileHead';
 import { FileLines } from './FileLines';
 import { FileSentence } from './FileSentence';
+import { MoreBelow } from './MoreBelow';
 import { useCover } from './use-cover';
 import type { OpenFileView } from './use-open-file';
 
@@ -72,7 +73,7 @@ export function OpenFile({ view }: { view: OpenFileView }) {
   return (
     <div data-open-file onClick={holdKeyboard} onKeyDown={view.onKeyDown} className={cn('flex min-h-0 flex-none flex-col', terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)] pb-2.5' : 'max-h-[calc(100%-14.5rem)]')}>
       <article ref={boxRef} data-testid="work-open-file" data-path={path} style={cover ? { height: cover.height } : undefined} className="pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-elevated)]">
-        <FileHead path={path} sum={sum} how={how} found={found} hasKeyboard={view.hasKeyboard} hasOthers={view.hasOthers} onShowNew={() => view.onReadAgain(topNow())} onClose={view.onClose} />
+        <FileHead path={path} sum={sum} how={how} found={found} hasKeyboard={view.hasKeyboard} hasOthers={view.hasOthers} onAnswer={view.onAnswer} onShowNew={() => view.onReadAgain(topNow())} onClose={view.onClose} />
         <div
           ref={textRef}
           role="region"
@@ -82,7 +83,7 @@ export function OpenFile({ view }: { view: OpenFileView }) {
           data-testid="work-file-text"
           onScroll={() => keepTop.current()}
           style={cover ? { height: cover.text } : undefined}
-          className={cn('min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:none]', cover ? 'flex-none' : 'mb-3.5', FOCUS_CLASS)}
+          className={cn('min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:none]', cover && 'flex-none', FOCUS_CLASS)}
         >
           <div ref={bodyRef} className="font-terminal text-terminal leading-code [font-variant-ligatures:none] [tab-size:2]">
             {how?.kind === 'renamed' && file ? (
@@ -94,6 +95,7 @@ export function OpenFile({ view }: { view: OpenFileView }) {
             {blocks ? <FileLines blocks={blocks} isWhole={how?.kind === 'new' || how?.kind === 'deleted'} onOpenFold={view.onOpenFold} /> : <FileSentence answer={answer} onAgain={() => view.onReadAgain(null)} />}
           </div>
         </div>
+        <MoreBelow key={path} textRef={textRef} bodyRef={bodyRef} />
         <p id={keysId} hidden>{t('keys')}</p>
       </article>
     </div>

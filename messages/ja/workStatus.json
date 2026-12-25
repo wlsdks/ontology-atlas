@@ -766,6 +766,8 @@
       "showNew": "新しい内容を見る",
       "noLonger": "今は変更がありません",
       "folderGone": "この仕事のフォルダがなくなりました",
+      "below": "下に変更された行があと{count, number}行",
+      "answer": "ターミナルを押すと答えられます",
       "lastRead": "読んでいたファイル",
       "otherFiles": "ほかのファイル",
       "closeKey": "閉じる",

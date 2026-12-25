@@ -766,6 +766,8 @@
       "showNew": "새로 보기",
       "noLonger": "이제 바뀐 곳이 없어요",
       "folderGone": "이 일의 폴더가 없어졌어요",
+      "below": "아래에 바뀐 줄 {count, number}개 더",
+      "answer": "터미널을 누르면 답할 수 있어요",
       "lastRead": "읽던 파일",
       "otherFiles": "다른 파일",
       "closeKey": "닫기",

@@ -104,7 +104,7 @@ it('stays beside the typing while the agent rests, and closes in the event of th
   enter();
   expect(text()).toBeNull();
   expect(terminal(), 'the typing is not disturbed').toHaveFocus();
-  expect(fileRow('src/b.ts')).toHaveTextContent('last read');
+  expect(fileRow('src/b.ts')).toHaveTextContent('last opened');
 });
 
 it.each([
@@ -212,5 +212,42 @@ it('does not stand over a task that asks as the person comes to it', async () =>
   rerender(screenOf(ASKS));
   fireEvent.click(document.querySelector('[data-row-button="first"]')!);
   expect(text()).toBeNull();
-  expect(fileRow('src/b.ts')).toHaveTextContent('last read');
+  expect(fileRow('src/b.ts')).toHaveTextContent('last opened');
+});
+
+it('says how to answer while the agent asks and the file has the keyboard, and a press gives the terminal the keyboard', async () => {
+  const { rerender } = await openFile(RESTS);
+  expect(screen.getByTestId('work-file-keys')).toBeInTheDocument();
+  expect(screen.queryByTestId('work-file-answer')).toBeNull();
+  rerender(screenOf(ASKS));
+  expect(screen.queryByTestId('work-file-keys')).toBeNull();
+  const answer = screen.getByRole('button', { name: 'Click the terminal to answer' });
+  expect(fireEvent.mouseDown(answer), 'the keyboard stays in the file until the press ends, or the button would be gone under it').toBe(false);
+  fireEvent.click(answer, { detail: 1 });
+  expect(text()).toBeNull();
+  expect(terminal()).toHaveFocus();
+});
+
+it('sends no key still held from that press on to the question', async () => {
+  await openFile(ASKS);
+  fireEvent.click(screen.getByTestId('work-file-answer'), { detail: 0 });
+  expect(terminal()).toHaveFocus();
+  fireEvent.keyDown(terminal(), { key: 'Enter', repeat: true });
+  expect(terminals.get('t-first')!.reached).toEqual([]);
+  fireEvent.keyDown(terminal(), { key: 'Enter' });
+  expect(terminals.get('t-first')!.reached).toEqual(['Enter']);
+});
+
+it('says how to answer in place of a later change, which comes back once the agent rests', async () => {
+  const { rerender } = await openFile(RESTS);
+  lists.now = listOf({ ...files, files: files.files.map((file) => ({ ...file, changedAt: '2026-12-25T00:00:09.000Z' })) });
+  rerender(screenOf(ASKS));
+  await waitFor(() => expect(fileRow('src/b.ts')).toBeInTheDocument());
+  await act(async () => undefined);
+  expect(screen.getByTestId('work-file-answer')).toBeInTheDocument();
+  expect(screen.queryByText('Changed again while you read')).toBeNull();
+  expect(screen.queryByTestId('work-file-show-new')).toBeNull();
+  rerender(screenOf(RESTS));
+  expect(await screen.findByText('Changed again while you read')).toBeInTheDocument();
+  expect(screen.queryByTestId('work-file-answer')).toBeNull();
 });

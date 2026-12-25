@@ -49,7 +49,7 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       await page.keyboard.press("Escape");
       await expect(file(page)).toHaveCount(0);
       await expect(terminal(page)).toBeFocused();
-      await expect(rowOf(page, "src/total.mjs")).toContainText("last read");
+      await expect(rowOf(page, "src/total.mjs")).toContainText("last opened");
       expect(await typed(page), "the Escape was the file's").toBe("");
       expect(await resizes(page)).toBe(before);
       expect(await stored(page)).not.toContain("FREE_SHIPPING_OVER");
@@ -96,7 +96,7 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       await setSessions(page, world.sessionAs("waitingApproval"));
       await expect.poll(inSight).toBe(linesAsked);
 
-      await terminal(page).focus();
+      await page.getByRole("button", { name: "Click the terminal to answer" }).click();
       await expect(file(page)).toHaveCount(0);
       await expect(terminal(page)).toBeFocused();
       expect(await typed(page), "the turn answers nothing").toBe("");
@@ -134,6 +134,82 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
     });
   });
 }
+
+test.describe("a changed file longer than its place", () => {
+  failOnConsoleNoise();
+
+  test("counts the changed lines below what is in sight, down to none", async ({ page }) => {
+    const { task } = await openShop(page, { width: 1440, height: 900 });
+    await written(page, task, { changes: LONG_WORLD.changes(task.id), files: LONG_WORLD.files });
+    await rowOf(page, "src/total.mjs").click();
+    await expect(text(page).locator("[data-change=added]")).toHaveCount(2);
+    const below = page.getByTestId("work-file-below");
+    await expect(below, "a file that is all in sight").toBeEmpty();
+    await rowOf(page, "src/long.ts").click();
+    /** Counted anew from the drawing: 63 changed lines, less those that stand above the foot. */
+    const left = () => text(page).evaluate((element) => {
+      const edge = element.getBoundingClientRect().bottom;
+      return [...element.querySelectorAll("[data-change=added], [data-change=removed]")].filter((row) => row.getBoundingClientRect().bottom > edge + 1).length;
+    });
+    await expect(below).toHaveText(/^\d+ more changed lines below$/);
+    const first = await left();
+    expect(first).toBeGreaterThan(20);
+    await expect(below).toHaveText(`${first} more changed lines below`);
+    const [words, box, place] = [(await below.locator("span").boundingBox())!, (await file(page).boundingBox())!, (await text(page).boundingBox())!];
+    expect(words.x - box.x).toBe(67);
+    expect([words.y >= place.y + place.height - 1, words.y + words.height <= box.y + box.height + 1], "in the foot").toEqual([true, true]);
+    await expect(below).not.toHaveAttribute("role", "status");
+
+    await text(page).evaluate((element) => { element.scrollTop += 180; });
+    await expect(below).toHaveText(`${first - 10} more changed lines below`);
+    const end = (rows: number) => text(page).evaluate((element, up) => { element.scrollTop = element.scrollHeight - element.clientHeight - up * 18; }, rows);
+    await end(1);
+    await expect(below).toHaveText("1 more changed line below");
+    await end(0);
+    await expect(below).toBeEmpty();
+  });
+
+  test("starts a wrapped line past its own indent", async ({ page }) => {
+    await openShop(page, { width: 1040, height: 720 });
+    await rowOf(page, "src/total.mjs").click();
+    const line = text(page).locator("[data-line='5']");
+    await expect(line).toBeVisible();
+    const at = await line.evaluate((row) => {
+      const words = document.createTreeWalker(row.lastElementChild!, NodeFilter.SHOW_TEXT).nextNode() as Text;
+      const xOf = (index: number) => {
+        const range = document.createRange();
+        range.setStart(words, index);
+        range.setEnd(words, index + 1);
+        return range.getBoundingClientRect();
+      };
+      const [start, first] = [xOf(0), xOf(2)];
+      const all = Array.from({ length: words.length }, (_, index) => xOf(index));
+      const wrapped = all.find(({ top }) => top > first.top + 9)!;
+      return { letter: first.width, indent: first.left - start.left, wrapped: wrapped.left - start.left };
+    });
+    expect(at.indent / at.letter).toBeCloseTo(2, 1);
+    expect(at.wrapped / at.letter, "two letters past the indent").toBeCloseTo(4, 1);
+  });
+
+  test("lets the later word of a row give way where two do not fit", async ({ page }) => {
+    const { task } = await openShop(page, { width: 1440, height: 900 });
+    const [long, short] = ["src/a-name-that-takes-most-of-its-row.ts", "src/b.ts"];
+    const isNew = { how: { kind: "new" }, changedAt: null } as const;
+    await written(page, task, { changes: changesOf(task.id, [fileIn(long, TOTAL, isNew), fileIn(short, TOTAL, isNew)]), files: { [long]: textOf(TOTAL, isNew), [short]: textOf(TOTAL, isNew) } });
+    const seen = async (path: string) => {
+      const row = (await rowOf(page, path).boundingBox())!;
+      const words = await rowOf(page, path).getByTestId("work-file-word").evaluateAll((all) => all.map((word) => ({ says: word.textContent, y: word.getBoundingClientRect().y })));
+      return words.filter(({ y }) => y < row.y + row.height - 6).map(({ says }) => says);
+    };
+    for (const [path, words] of [[short, ["new file", "last opened"]], [long, ["new file"]]] as const) {
+      await rowOf(page, path).click();
+      await expect(text(page)).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(file(page)).toHaveCount(0);
+      expect(await seen(path)).toEqual(words);
+    }
+  });
+});
 
 const SENTENCES = [
   ["cart.png", { kind: "image" }, "This is an image, so there is no text to show."],

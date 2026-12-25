@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import type { AgentSessionRow } from "../../src/shared/contract/work-status";
 import type { ChangedFile, FileText, Row, StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
@@ -6,7 +6,7 @@ import type { StartedTask } from "../../src/shared/lib/started-work/started-work
 
 import { monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
 import { inAtlas, taskOf, workRows } from "./work-screen-fixture";
-import { openWorkStatus, setPulse, setTold, type OpenOptions } from "./work-status-bridge";
+import { bridgeCalls, openWorkStatus, setPulse, setTold, type OpenOptions } from "./work-status-bridge";
 
 const SINCE = "a".repeat(40);
 const CHANGED_AT = "2026-12-25T06:20:00.000Z";
@@ -86,7 +86,14 @@ export async function openShop(page: Page, options: Partial<OpenOptions> & { wid
   if (hasAgent) await workRows(page).first().getByText(/finished|끝/).first().waitFor();
   await workRows(page).first().getByRole("button").first().click();
   // One panel stands at a time in a narrow window.
-  if ((await page.getByTestId("work-result").count()) === 0) await page.keyboard.press("Meta+Alt+KeyB");
+  if ((await page.getByTestId("work-result").count()) === 0) {
+    const resizes = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "terminal_resize").length;
+    if (hasAgent) await page.getByTestId("work-agent").locator(".xterm-screen").waitFor();
+    const before = await resizes();
+    await page.keyboard.press("Meta+Alt+KeyB");
+    // The panel narrows the terminal; a file that opens afterwards must not.
+    if (hasAgent) await expect.poll(resizes).toBeGreaterThan(before);
+  }
   await page.getByTestId("work-changes").waitFor();
   if (hasAgent) await page.getByTestId("work-agent").locator(".xterm-screen").waitFor();
   return { task, sessionAs: (state) => monitorWorld(nowMs, [{ ...SAMPLE, state, ...(state === "waitingApproval" ? { steps: [{ words: ["git", "commit"], startedAgoS: 5, endedAgoS: null }] } : {}) }]).sessions };

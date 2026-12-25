@@ -20,6 +20,7 @@ const IMAGE = /\.(png|jpe?g|gif|webp|avif|heic|ico|bmp|tiff?|icns)$/i;
 
 const ROW_CLASS = 'grid w-full flex-none grid-cols-[minmax(0,1fr)_2.75rem_2.75rem_4.5rem] items-center gap-x-1 px-4 text-left text-label leading-label tabular-nums';
 const FILE_CLASS = 'min-w-0 truncate font-terminal text-code leading-code text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]';
+const WORD_CLASS = 'flex-none text-[color:var(--color-text-tertiary)]';
 const SAID_CLASS = 'flex min-h-10 flex-none items-center px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]';
 
 const lastOf = (path: string) => path.split('/').at(-1) ?? path;
@@ -62,13 +63,18 @@ function FileRow({ file, name, isNow, most, isInPart, presses }: { file: Changed
   const [isOpen, isLast] = [path === presses.openPath, path === presses.lastPath];
   const uncounted = (why: NotCounted) => (why === 'secret-name' ? { word: t('notRead'), why: t('noText') } : { word: t('notCounted'), why: t('notCountedWhy') });
   const instead = lines.kind === 'counted' ? null : lines.kind === 'binary' ? { word: t(IMAGE.test(path) ? 'image' : 'binary'), why: undefined } : uncounted(lines.why);
-  const note = how.kind === 'deleted' ? t('deleted') : isLast ? words('lastRead') : isNow ? t('now') : null;
+  const became = how.kind === 'deleted' ? t('deleted') : how.kind === 'new' ? words('new') : how.kind === 'renamed' ? words('renamed') : null;
+  const [first, ...later] = [became, isLast ? words('lastRead') : null, isNow ? t('now') : null].filter((word) => word !== null);
   return (
     <li data-testid="work-file" data-path={path}>
       <button type="button" aria-pressed={isOpen} onClick={() => presses.press(path)} className={cn(ROW_CLASS, 'h-6 transition-colors', isInPart && 'pl-8.5', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
-        <span className="flex min-w-0 gap-2" title={how.kind === 'renamed' ? `${how.before} → ${path}` : path}>
-          <span className={cn(FILE_CLASS, (isOpen || isLast) && 'text-[color:var(--color-text-primary)]')}>{name}</span>
-          {note ? <span className="flex-none text-[color:var(--color-text-tertiary)]">{note}</span> : null}
+        {/* One line high: a later word that does not fit wraps out of sight, before the name is cut for it. */}
+        <span className="flex h-4.5 min-w-0 flex-wrap gap-x-2 overflow-hidden" title={how.kind === 'renamed' ? `${how.before} → ${path}` : path}>
+          <span className="flex min-w-0 max-w-full gap-2">
+            <span className={cn(FILE_CLASS, (isOpen || isLast) && 'text-[color:var(--color-text-primary)]')}>{name}</span>
+            {first ? <span data-testid="work-file-word" className={WORD_CLASS}>{first}</span> : null}
+          </span>
+          {later.map((word) => <span key={word} data-testid="work-file-word" className={WORD_CLASS}>{word}</span>)}
         </span>
         {instead ? <span className="col-span-2 truncate text-right text-[color:var(--color-text-tertiary)]" title={instead.why}>{instead.word}</span> : <Figures sum={linesOf(file)} most={most} />}
       </button>

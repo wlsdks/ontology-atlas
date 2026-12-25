@@ -164,3 +164,16 @@ it('opens every file: the rest of a place at a press, and a file out of sight wi
   const row = screen.getAllByTestId('work-file').find(({ dataset }) => dataset.path === hidden)!;
   expect(within(row).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 });
+
+it('says of a file what became of it, then that it was open last, then that it changed just now', () => {
+  const read = changesIn([{ of: folder('src'), files: [
+    counted('src/new.ts', 9, 0, { how: { kind: 'new' }, changedAt: new Date(NOW - 5_000).toISOString() }),
+    counted('src/moved.ts', 1, 1, { how: { kind: 'renamed', before: 'src/old.ts' }, changedAt: null }),
+    counted('src/gone.ts', 0, 4, { how: { kind: 'deleted' }, changedAt: null }),
+  ] }]);
+  const { rerender } = render(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/new.ts' }));
+  const words = () => screen.getAllByTestId('work-file').map((row) => within(row).queryAllByTestId('work-file-word').map(({ textContent }) => textContent));
+  expect(words()).toEqual([['new file', 'last opened', 'just now'], ['deleted'], ['renamed']]);
+  rerender(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/gone.ts' }));
+  expect(words()).toEqual([['new file', 'just now'], ['deleted', 'last opened'], ['renamed']]);
+});

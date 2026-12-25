@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { rowsOf, same } from './file.fixture';
-import { blocksOf, lineOnTop, linesIn, numberOf, sumOfRows, type Block } from './file-lines';
+import { blocksOf, lineOnTop, linesIn, numberOf, sumOfRows, type Block, countBelow, wrapIndentOf } from './file-lines';
 
 const drawn = (blocks: readonly Block[]) => blocks.map((block) => (block.is === 'line' ? numberOf(block.line) : block.is === 'fold' ? `${block.from}-${block.to}` : `gap ${block.count}`));
 
@@ -39,4 +39,16 @@ it('finds the line that was on top by its text nearest the old number, else by t
   expect(numberOf(lineOnTop(lines, { ...top, text: 'gone' })!), 'its text is no longer there').toBe(5);
   expect(numberOf(lineOnTop(lines, { ...top, text: null })!)).toBe(5);
   expect(lineOnTop([], { ...top, text: null })).toBeNull();
+});
+
+it.each([
+  ['return x;', 2], ['    return x;', 6], ['\treturn x;', 4], ['\t  return x;', 6], [' '.repeat(40) + 'x', 26], ['', 2],
+])('starts the wrapped rest of %j two letters past its own indent', (text, letters) => {
+  expect(wrapIndentOf(text)).toBe(letters);
+});
+
+it('counts the changed lines that do not wholly stand above the edge', () => {
+  const bottoms = [18, 36, 90, 108];
+  expect([0, 36, 89, 90, 108].map((edge) => countBelow(bottoms.length, (at) => bottoms[at]!, edge))).toEqual([4, 2, 2, 1, 0]);
+  expect(countBelow(0, () => 0, 10)).toBe(0);
 });

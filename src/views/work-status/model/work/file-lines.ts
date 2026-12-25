@@ -67,3 +67,24 @@ export function lineOnTop(lines: readonly Line[], top: TopLine): Line | null {
   const nearest = (among: readonly Line[]) => among.reduce<Line | null>((best, line) => (best && far(best) <= far(line) ? best : line), null);
   return (top.text === null ? null : nearest(side.filter(({ text }) => text === top.text))) ?? nearest(side) ?? nearest(lines);
 }
+
+const TAB_LETTERS = 2;
+const MOST_INDENT = 24;
+
+/** Where the rest of a wrapped line starts, in letters: past the line's own indent, so it reads as no new line. */
+export function wrapIndentOf(text: string): number {
+  const indent = /^[ \t]*/.exec(text)![0];
+  const letters = [...indent].reduce((sum, each) => sum + (each === '\t' ? TAB_LETTERS : 1), 0);
+  return Math.min(letters, MOST_INDENT) + 2;
+}
+
+/** How many of `length` rows, whose bottoms only grow, reach below `edge`. */
+export function countBelow(length: number, bottomOf: (at: number) => number, edge: number): number {
+  let [from, to] = [0, length];
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (bottomOf(middle) > edge) to = middle;
+    else from = middle + 1;
+  }
+  return length - from;
+}

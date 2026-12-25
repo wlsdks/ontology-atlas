@@ -189,6 +189,10 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
         holdsKey.current = byKey;
         close();
       },
+      onAnswer: asks(agent) && keyboard === 'file' && terminalId !== null ? (byKey: boolean) => {
+        holdsKey.current = byKey;
+        desk.terminal(terminalId).focus();
+      } : null,
       onOpenFold: ({ from, to }: LineRange) => {
         if (open) keptFiles.keep(id, open, [...open.opened, { from, to }]);
         textRef.current?.focus({ preventScroll: true });

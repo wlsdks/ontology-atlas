@@ -766,6 +766,8 @@
       "showNew": "查看新内容",
       "noLonger": "现在已没有更改",
       "folderGone": "此任务的文件夹已不存在",
+      "below": "下方还有 {count, number} 行更改",
+      "answer": "点按终端即可回答",
       "lastRead": "上次阅读",
       "otherFiles": "其他文件",
       "closeKey": "关闭",

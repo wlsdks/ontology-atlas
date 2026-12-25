@@ -59,7 +59,8 @@ terminals on the right, under
   before and after, `Esc` closes. Typing beside it works while the agent has
   finished; Enter closes it. While the agent works, asks or its state is not
   known, turning to the terminal closes it, so nobody answers a question whose
-  top is covered. The text stays as it was read until **Show the change** is pressed. It
+  top is covered; the file's head says so, as a button. Its foot counts the changed
+  lines below what is in sight. The text stays as it was read until **Show the change** is pressed. It
   shows up to 3,000 changed lines, and a file that may hold a secret gets a
   sentence instead. The text is held in memory only and dropped when it closes.
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
