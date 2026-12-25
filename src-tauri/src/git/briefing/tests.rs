@@ -147,6 +147,16 @@ fn root_commit_compares_against_an_empty_tree_without_writing_objects() {
     assert_eq!(objects(), before);
 }
 #[test]
+fn a_secret_written_out_in_a_file_is_hidden_in_its_patch() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.write("notes.txt", "first\nAPI_KEY=swordfish\n");
+    f.commit(START, "root");
+    let patch = f.patch(&f.read(START, START + 10), "notes.txt").patch;
+    assert!(patch.contains("+first\n+API_KEY=••••\n"), "{patch}");
+    assert!(!patch.contains("swordfish"));
+}
+#[test]
 fn retains_touch_evidence_when_changes_are_reverted() {
     let f = Fixture::new();
     let _scope = f.grant();

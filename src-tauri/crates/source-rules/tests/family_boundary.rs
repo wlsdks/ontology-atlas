@@ -533,7 +533,12 @@ const FAMILY: [(&str, &[&str]); 53] = [
     ),
     (
         "changed-file",
-        &["atlas-contract", "confined-files", "task-changes"],
+        &[
+            "atlas-contract",
+            "confined-files",
+            "secret-text",
+            "task-changes",
+        ],
     ),
     ("control-tower", &["atlas-contract"]),
     // It starts no program, not even Git: nobody chose the folders it looks at.

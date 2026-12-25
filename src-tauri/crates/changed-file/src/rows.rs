@@ -135,6 +135,9 @@ fn row(change: Change, (before, after): (Option<u32>, Option<u32>), line: &[u8])
         line => (line, LineEnd::NoNewline),
     };
     let mut text = String::from_utf8_lossy(line).into_owned();
+    if let Some(masked) = secret_text::without_secrets(&text) {
+        text = masked;
+    }
     let cut_at = text.char_indices().nth(LONGEST_LINE).map(|(at, _)| at);
     let cut = cut_at.map(|at| {
         let rest = text.split_off(at);
