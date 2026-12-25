@@ -1,5 +1,6 @@
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,7 +18,7 @@ use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
 use crate::pseudo_terminal::{AtlasSide, Start, start};
-use crate::{Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State};
+use crate::{Agent, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State};
 
 /// Terminals whose program ended are kept with their last output, the newest this many.
 const MOST_ENDED: usize = MOST_TERMINALS;
@@ -54,6 +55,10 @@ struct Terminal {
     /// The terminal's own thread closes it, and nobody keeps it open longer than a listing takes.
     side: Weak<AtlasSide>,
     before_the_first_line: OnceLock<BeforeTheFirstLine>,
+    /// A line went to the shell that Claude Code left behind.
+    typed_since_the_agent: AtomicBool,
+    /// What the program was last told its place is, which it draws for.
+    size: Mutex<Size>,
     carried: Carried,
 }
 
@@ -62,8 +67,18 @@ impl Terminal {
         self.carried.flow().life() == Life::Ended
     }
 
+    fn has_ended_agent(&self) -> bool {
+        matches!(self.carried.flow().agent(), Some(Agent::Left(_)))
+    }
+
     fn note_a_first_line(&self, text: &str) {
-        if self.kind != Kind::Shell || !text.contains(['\r', '\n']) {
+        if !text.contains(['\r', '\n']) {
+            return;
+        }
+        if self.kind != Kind::Shell {
+            if self.has_ended_agent() {
+                self.typed_since_the_agent.store(true, Ordering::Relaxed);
+            }
             return;
         }
         if let Some(side) = self.side.upgrade() {
@@ -152,6 +167,16 @@ impl Terminals {
         Ok(self.find(id)?.carried.change(show))
     }
 
+    /// The size the program draws for, so that a page that comes draws what is held at that one: at
+    /// another, a program that goes back over its own lines leaves them in pieces.
+    pub fn size(&self, id: &str) -> Result<Size, Refusal> {
+        Ok(*self
+            .find(id)?
+            .size
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner))
+    }
+
     /// The page of `attach` listens no more, and the program runs on without it. A page that was
     /// attached since stays.
     pub fn detach(&self, id: &str, attach: u32) -> Result<(), Refusal> {
@@ -168,7 +193,13 @@ impl Terminals {
     }
 
     pub fn resize(&self, id: &str, size: Size) -> Result<(), Refusal> {
-        self.find(id)?.carried.change(|flow| flow.resize(size));
+        // A pane that is folded away has no size, and its program keeps the last one.
+        if size.cols == 0 || size.rows == 0 {
+            return Ok(());
+        }
+        let terminal = self.find(id)?;
+        *terminal.size.lock().unwrap_or_else(PoisonError::into_inner) = size;
+        terminal.carried.change(|flow| flow.resize(size));
         Ok(())
     }
 
@@ -188,8 +219,8 @@ impl Terminals {
 
     /// Whether a program runs in a plain terminal beside the person's shell: in front, behind or
     /// paused. A shell they started inside it is one, as from here it looks like a script. None when
-    /// it cannot be told, and always for Claude Code, whose state is [`Listed::agent`]. A no is
-    /// answered at once; anything else after [`PROMPT_LIMIT`], as a prompt may run a helper.
+    /// it cannot be told. Claude Code's own terminal says no once it ended and nobody typed a line
+    /// there since; what else it does is [`Listed::agent`]. A no is answered at once; anything else after [`PROMPT_LIMIT`], as a prompt may run a helper.
     pub fn runs_a_program(&self, id: &str) -> Result<Option<bool>, Refusal> {
         self.runs_a_program_for(id, PROMPT_LIMIT)
     }
@@ -197,7 +228,9 @@ impl Terminals {
     fn runs_a_program_for(&self, id: &str, limit: Duration) -> Result<Option<bool>, Refusal> {
         let terminal = self.find(id)?;
         if terminal.kind != Kind::Shell {
-            return Ok(None);
+            let is_left = terminal.has_ended_agent()
+                && !terminal.typed_since_the_agent.load(Ordering::Relaxed);
+            return Ok((is_left || terminal.has_ended()).then_some(false));
         }
         let until = Instant::now() + limit;
         // A loop may stand between two of its programs at any one look.
@@ -311,6 +344,8 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
         root: key,
         side: Arc::downgrade(&side),
         before_the_first_line: OnceLock::new(),
+        typed_since_the_agent: AtomicBool::new(false),
+        size: Mutex::new(opening.size),
         carried,
     });
     let carrying = Arc::clone(&terminal);

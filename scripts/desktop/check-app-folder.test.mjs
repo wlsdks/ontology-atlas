@@ -49,14 +49,6 @@ describe("appFolderProblems", () => {
     assert.match(problems.join("\n"), /sitemap\.xml is a file only the website serves/);
   });
 
-  it("holds the Work screen only in a test build", () => {
-    const { folder, put } = makeAppFolder();
-    put("assets/map-b2.js", 'import("./WorkScreen-f6.js")');
-    put("assets/WorkScreen-f6.js");
-    assert.match(appFolderProblems(folder, {}).join("\n"), /assets\/WorkScreen-f6\.js is the code of a screen only a test build holds/);
-    assert.deepEqual(appFolderProblems(folder, { ATLAS_PUBLIC_WORK_SCREEN: "on" }), []);
-  });
-
   it("refuses the code of the website's download page even when a chunk names it", () => {
     const { folder, put } = makeAppFolder();
     put("assets/index-a1.js", `import("./map-b2.js");import("./download-e5.js");const mark="/logo.png",icons="/acp-icons/",row=\`/brand/mascot-\${name}-row-128.png\`;`);

@@ -19,5 +19,6 @@
   "restart": "重启",
   "waiting": "有未保存的文字：{name}",
   "waitingSeveral": "有未保存的文字：{name} 等另外 {count, number} 个",
-  "waitingOpen": "继续写"
+  "waitingOpen": "继续写",
+  "notKept": "“工作”中的 {count} 个任务在重新打开 Atlas 后不会在列表中。文件夹和分支会保留。"
 }

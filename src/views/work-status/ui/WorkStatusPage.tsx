@@ -38,14 +38,15 @@ import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
+import type { UnusableFolder } from './work/WorkScreen';
 import { WorktreesTab } from './worktrees/WorktreesTab';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
-/** Work, in place of the Sessions tab: only a test build holds it (`vite.config.ts`), so a stable build has no such file. */
-const WorkScreen = import.meta.env.ATLAS_PUBLIC_WORK_SCREEN === 'on' ? lazy(() => import('./work/WorkScreen')) : null;
+/** In place of the Sessions tab on a Mac. Loaded when it is first shown, since it brings the terminal with it. */
+const WorkScreen = lazy(() => import('./work/WorkScreen'));
 const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
 
 /** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
@@ -112,34 +113,41 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
     </main>
   );
 
+  /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
+  const beside = (page: ReactNode, says: string) =>
+    search.view === undefined ? <StartedTasks root={root ?? ''} vaultRoot={vaultRoot} search={search} chooseButton={chooseButton} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const readAgain = () => setReadAttempt(attempt => attempt + 1);
   const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
   if (!root || isUngranted(status) || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
+    return beside(
+      stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />),
+      root ? t('startWork.cannot.ungranted', { folder: folderName(snapshot?.root || root) }) : t('startWork.cannot.none'),
+    );
   }
   const folder = folderName(snapshot?.root || root);
-  if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
+  if (status === 'git-missing') return beside(stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />), t('startWork.cannot.gitMissing'));
   // A read that failed and a folder that is not a repository both end in choosing the folder again.
   const chooseAgain = { label: connect('chooseOther'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
   if (status === 'unreadable') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />), t('startWork.cannot.unread', { folder }));
   }
   const againAction = { label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' };
   if (status === 'late') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton), t('startWork.cannot.unread', { folder }));
   }
   if (status === 'git-refused') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton), t('startWork.cannot.unread', { folder }));
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
+    return beside(stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />), t('startWork.cannot.none'));
   }
   if (status === 'not-repository') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />), t('startWork.cannot.notRepository', { folder }));
   }
 
   return (
@@ -155,8 +163,15 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       isStopped={failure === 'stopped'}
       isChosenHere={chosen !== null}
       chooseButton={chooseButton}
+      onChooseFolder={choose}
     />
   );
+}
+
+/** The tasks Atlas started, where no repository can be read. Nothing else is read, and none of the folder's name is said of them. */
+function StartedTasks({ unusable, chooseButton, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; chooseButton: ReactNode; onChooseFolder: () => void }) {
+  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false });
+  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={chooseButton} onChooseFolder={onChooseFolder} unusable={unusable} /></Suspense>;
 }
 
 /** The system whose missing reads leave this tab with nothing to draw but that fact. */
@@ -173,7 +188,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -186,14 +201,14 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  if (WorkScreen && tab === 'sessions' && monitor.platform === 'macos') {
+  if (tab === 'sessions' && monitor.platform === 'macos') {
     const notice = isStopped || heldSinceMs !== null ? (
       <div className="px-3 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
+    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} onChooseFolder={onChooseFolder} /></Suspense>;
   }
   return (
     <main
@@ -250,7 +265,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
           <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
         ) : (
           <>
-            {WorkScreen && tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
+            {tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
             {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
             {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
             {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}

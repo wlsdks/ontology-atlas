@@ -51,7 +51,8 @@ Other screens in the app read the same folder, among them **Wiki** (source
 documents and wiki pages), **Harness** (what an agent reads in your
 repository and what checks its work), **Review** (what to recheck after an
 agent's work, and merged changes), **Git**, **Needs you** (what only you
-can decide) and **Monitor** (which agent works where).
+can decide) and **Work** (hand a task to an agent, and see
+which agent works where).
 
 ## For a customer's organization (FDE)
 
