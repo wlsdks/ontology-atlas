@@ -1328,17 +1328,19 @@ fn space_that_shows_late_costs_no_whole_folder() {
     let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
     let oldest = built(&desk.other().join("target/debug"), 9 * HOUR);
     desk.set_rule(&json!("gb100")).unwrap();
-    // Four `incremental` files are enough, and the disk shows one of them for half the wait.
+    // Four `incremental` files are enough, and the disk shows one of them for most of the wait. The
+    // last look comes when the wait is over, so however slow this computer is, it sees all four.
     with_free(&desk, 96);
     let computer = Arc::clone(&desk.computer);
     *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
-        let shows_all_at = Instant::now() + SETTLES_FOR / 2;
+        let shows_all_at = Instant::now() + SETTLES_FOR * 9 / 10;
         *computer.stuck_at.lock().unwrap() = Some((97_000_000_000, Some(shows_all_at)));
     }));
     desk.check();
     *desk.computer.at_size.lock().unwrap() = None;
     assert!(!newer.join("incremental").exists());
     assert!(newer.join("deps").exists() && oldest.join("deps").exists());
+    assert_eq!(desk.build_output.now().presses, 1, "no second step began");
     assert_eq!(desk.rule()["hasFailed"], false);
 }
 
