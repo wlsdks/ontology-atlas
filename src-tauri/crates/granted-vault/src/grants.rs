@@ -265,7 +265,9 @@ pub(crate) struct GrantRecords {
 /// its data folder with no `records`: nothing is granted then, and until it runs each folder is
 /// [`Standing::Unread`].
 pub(crate) fn initialize(records: Option<GrantRecords>, repository_of: RepositoryOf) {
-    let _ = REPOSITORY_OF.set(repository_of);
+    if REPOSITORY_OF.set(repository_of).is_err() {
+        log::error!("a second launch names a repository lookup: the first one stays");
+    }
     let Some(records) = records else {
         with_registry(|registry| registry.is_read = true);
         return;
