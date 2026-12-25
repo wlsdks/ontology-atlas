@@ -209,23 +209,29 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
         let _ = std::fs::write(&part, body);
         let _ = std::fs::rename(&part, &out);
     };
-    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW_LABEL) else {
-        return done("\"no window\"".into());
-    };
     let text = |name: &str| act[name].as_str().unwrap_or_default().to_string();
     let number = |name: &str| act[name].as_f64().unwrap_or_default();
     let op = text("op");
+    // The menu bar is there without a window too.
+    if op == "menu-bar" {
+        let (pressed_in, id) = (app.clone(), format!("ontology-atlas-tray-{}", text("chars")));
+        let _ = app.run_on_main_thread(move || crate::app_shell::tray::pressed(&pressed_in, &id));
+        return done("1".into());
+    }
+    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW_LABEL) else {
+        return done("\"no window\"".into());
+    };
+    if op == "close" {
+        // As its red button does, so the app is asked first.
+        let _ = window.close();
+        return done("1".into());
+    }
     if op == "eval" {
         let _ = window.eval_with_callback(text("js"), done);
         return;
     }
     if op == "size" {
         let _ = window.set_size(tauri::LogicalSize::new(number("x"), number("y")));
-        return done("1".into());
-    }
-    if op == "menu-bar" {
-        let (pressed_in, id) = (app.clone(), format!("ontology-atlas-tray-{}", text("chars")));
-        let _ = app.run_on_main_thread(move || crate::app_shell::tray::pressed(&pressed_in, &id));
         return done("1".into());
     }
     let (x, y) = (number("x"), number("y"));
