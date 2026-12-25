@@ -24,7 +24,7 @@ describe('mono font stack', () => {
 
     const stack = match![1].split(',').map((part) => part.trim());
     const monoIndex = stack.findIndex((part) => part.includes('--font-jetbrains'));
-    const koreanIndex = stack.findIndex((part) => part.includes('--font-pretendard'));
+    const koreanIndex = stack.findIndex((part) => part === 'var(--font-pretendard)');
     const genericIndex = stack.findIndex((part) => /ui-monospace|^monospace$/.test(part));
 
     expect(monoIndex, 'the monospaced face still leads the stack').toBe(0);
