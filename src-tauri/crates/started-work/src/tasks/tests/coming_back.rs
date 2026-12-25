@@ -385,7 +385,7 @@ fn a_field_of_another_build_neither_hides_a_work_nor_is_lost() {
     let row = stopped(&mut desk, "fix login");
     let file = desk.at(&format!("home/kept/{}.json", row.session));
     let mut line = line_of(&desk, row.session);
-    line["account"] = json!("work");
+    line["reviewer"] = json!("work");
     assert_eq!(line.get("name"), None);
     fs::write(&file, line.to_string()).unwrap();
     desk.restart();
@@ -629,7 +629,7 @@ fn a_work_set_aside_is_not_listed_after_a_restart_and_one_put_back_is_as_it_was(
     let row = stopped(&mut desk, "fix login");
     let file = desk.at(&format!("home/kept/{}.json", row.session));
     let mut line = line_of(&desk, row.session);
-    line["account"] = json!("work");
+    line["later"] = json!("work");
     fs::write(&file, line.to_string()).unwrap();
 
     desk.work.set_aside(row.id).unwrap();

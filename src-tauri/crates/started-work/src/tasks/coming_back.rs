@@ -4,7 +4,7 @@ use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Path, PathBuf, Phase, PoisonError, StartedWork,
     Task, Uuid,
 };
-use crate::answers::{LostLine, OtherConversation, Place, Refusal};
+use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::masked_words::without_secrets;
@@ -67,6 +67,9 @@ impl StartedWork {
             })
             .map(Task::brought_back)
             .collect();
+        for account in kept.iter().filter_map(|task| task.account.as_ref()) {
+            self.accounts.is_of_a_task(&account.folder);
+        }
         held.tasks.splice(0..0, kept);
         held.lost = lost;
         held.is_brought_back = true;
@@ -314,6 +317,11 @@ impl Task {
             message: None,
             branch: line.branch,
             folder: line.worktree,
+            account_is_there: line.account.is_none(),
+            has_begun: line.has_begun,
+            conversation: InTheAccount::NotSeen,
+            account_check: None,
+            account: line.account,
             commit: None,
             started_at: line.started_at,
             phase: Phase::Ready,
@@ -339,10 +347,12 @@ impl Task {
         );
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
+        line.account.clone_from(&self.account);
         if self.is_agent_opened {
             line.conversations = self.conversations().collect();
         }
         line.started_at = self.started_at;
+        line.has_begun = self.has_begun;
         line
     }
 

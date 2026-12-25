@@ -373,7 +373,8 @@
       "notFinished": "로그인이 끝나지 않아서 추가하지 않았어요.",
       "same": "이미 목록에 있는 계정으로 로그인됐어요: {name}. 브라우저에서 계정을 바꾼 뒤 다시 로그인해 주세요.",
       "title": "{agent} 계정 추가",
-      "useName": "추가: {address}"
+      "useName": "추가: {address}",
+      "hereWhat": "Atlas는 로그인 정보를 읽거나 복사하지 않아요."
     },
     "usage": {
       "fiveHour": "5시간",

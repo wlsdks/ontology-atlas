@@ -92,7 +92,7 @@ pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
-pub use own_log::{Durable, OwnLog, OwnLogRefused};
+pub use own_log::{Durable, InTurn, OwnLog, OwnLogRefused, lock_in_turn};
 pub use place::{Place, repository_folder};
 pub use plain_file::FileIdentity;
 #[cfg(windows)]

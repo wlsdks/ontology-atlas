@@ -516,8 +516,21 @@
     "startSwitched": "変わったアカウントで開始",
     "pickOne": "このプロジェクトで使っていたアカウントがリストにありません。",
     "gone": "{whose, select, computer {ターミナルのアカウント} other {{name}のアカウント}}のフォルダがないため、続けられません",
+    "noConversation": "この会話はこのアカウントのフォルダにありません",
+    "checking": "アカウントを確認中",
+    "notStarted": "まだ開始していません。入力した内容は残っています。",
+    "notChecked": "アカウントを確認できなかったため、開始しませんでした",
+    "otherAccount": "{listed, select, none {このアカウント} other {{listed}}}ではなく{now, select, none {別のアカウント} other {{now}}}でサインインしているため、開始しませんでした",
+    "keyUsed": "Claude Codeがこのサインインより先に{name, select, none {別のキー} apiKeyHelper {設定のapiKeyHelper} other {{name}}}を使うため、開始しませんでした",
+    "noProgram": "プログラム`claude`が見つかりませんでした",
+    "tooOld": "アカウントを確認できるのはClaude Code 2.1.317からです。開始しませんでした",
+    "scriptDecides": "`claude`が別のフォルダを開くスクリプトのため、開始しませんでした",
+    "removed": "この会話はClaude Codeにもうありません。続けると新しい会話を始めます。",
+    "tryAgain": "もう一度試す",
     "goneKept": "この仕事のフォルダとブランチはそのままです。",
-    "manage": "アカウントを管理"
+    "manage": "アカウントを管理",
+    "usageFiveHour": "5時間{percent, number}%",
+    "usageWeekly": "週間{percent, number}%"
   },
   "startWork": {
     "screen": "作業",

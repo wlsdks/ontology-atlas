@@ -373,7 +373,8 @@
       "notFinished": "The sign-in did not finish, so nothing was added.",
       "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again.",
       "title": "Add a {agent} account",
-      "useName": "Add {address}"
+      "useName": "Add {address}",
+      "hereWhat": "Atlas neither reads nor copies the sign-in."
     },
     "usage": {
       "fiveHour": "5-hour",

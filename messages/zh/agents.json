@@ -373,7 +373,8 @@
       "notFinished": "登录没有完成，因此没有添加任何内容。",
       "same": "浏览器登录的是已在列表中的账户：{name}。请在浏览器中切换账户，然后重新登录。",
       "title": "添加 {agent} 账户",
-      "useName": "添加：{address}"
+      "useName": "添加：{address}",
+      "hereWhat": "Atlas 既不读取也不复制登录信息。"
     },
     "usage": {
       "fiveHour": "5 小时",

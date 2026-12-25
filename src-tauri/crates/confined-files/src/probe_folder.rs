@@ -8,6 +8,7 @@
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
@@ -52,6 +53,12 @@ impl ProbeFolder {
 
     pub fn path(&self) -> &Path {
         &self.root
+    }
+
+    /// When the folder itself was made; a rename keeps it. `None` on a disk that does not say.
+    pub fn made_at(&self) -> Option<SystemTime> {
+        let facts = std::fs::metadata(literal_path(&self.root)).ok()?;
+        facts.created().ok()
     }
 
     fn at(&self, relative: &str) -> PathBuf {

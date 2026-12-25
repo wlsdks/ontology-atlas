@@ -516,8 +516,21 @@
     "startSwitched": "바뀐 계정으로 시작",
     "pickOne": "이 프로젝트에서 쓰던 계정이 목록에 없어요.",
     "gone": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 폴더가 없어서 이어갈 수 없어요",
+    "noConversation": "이 계정 폴더에 이 대화가 없어요",
+    "checking": "계정을 확인하는 중",
+    "notStarted": "아직 시작하지 않았어요. 적은 내용은 그대로 있어요.",
+    "notChecked": "계정을 확인하지 못해서 시작하지 않았어요",
+    "otherAccount": "{listed, select, none {이 계정} other {{listed}}} 대신 {now, select, none {다른 계정} other {{now}}}에 로그인되어 있어서 시작하지 않았어요",
+    "keyUsed": "Claude Code가 이 로그인보다 {name, select, none {다른 키} apiKeyHelper {설정의 apiKeyHelper} other {{name}}}를 먼저 써서 시작하지 않았어요",
+    "noProgram": "`claude` 프로그램을 찾지 못했어요",
+    "tooOld": "Claude Code 2.1.317부터 계정을 확인할 수 있어요. 시작하지 않았어요",
+    "scriptDecides": "`claude`가 다른 폴더를 여는 스크립트라서 시작하지 않았어요",
+    "removed": "이 대화가 Claude Code에 더는 없어요. 이어가면 새 대화를 시작해요.",
+    "tryAgain": "다시 시도",
     "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
-    "manage": "계정 관리"
+    "manage": "계정 관리",
+    "usageFiveHour": "5시간 {percent, number}%",
+    "usageWeekly": "주간 {percent, number}%"
   },
   "startWork": {
     "screen": "작업",
