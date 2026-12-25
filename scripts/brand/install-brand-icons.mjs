@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
-import { readMascotMotionRows, MASCOT_TRAY_TEMPLATES } from './build-brand-assets.mjs';
+import { readMascotMotionRows } from './build-brand-assets.mjs';
 
 const PNG = '.qa-scratch/brand/png';
 const ICONSET = '.qa-scratch/brand/AtlasIcon.iconset';
@@ -152,8 +152,5 @@ for (const [path, src] of COPY_PLAN) written.push(put(path, read(src)));
 for (const [state, spec] of Object.entries(readMascotMotionRows(process.cwd(), true))) {
   written.push(put(`public/brand/mascot-${state}-row.png`, readFileSync(spec.path)));
 }
-written.push(
-  put('src-tauri/icons/tray-template.png', readFileSync(MASCOT_TRAY_TEMPLATES.twoX.path)),
-);
 
 console.log(`[brand-install] installed ${written.length} assets\n${written.map((p) => `  ${p}`).join('\n')}`);

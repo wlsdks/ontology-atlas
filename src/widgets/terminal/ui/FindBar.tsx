@@ -2,6 +2,7 @@ import { SearchAddon } from '@xterm/addon-search';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { holdsCommandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { CloseButton } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
@@ -10,7 +11,7 @@ import type { OpenTerminal } from '../model/open-terminal';
 import { findOptions, findTerm } from '../screen/find';
 import type { TerminalTheme } from '../screen/themes';
 
-/** With Command, by the physical key, so that they work while the Korean source is on. */
+/** With Command, or Control, by the physical key, so that they work while the Korean source is on. */
 const AGAIN_KEYS = new Set(['KeyG']);
 
 /** Finds a word in everything the terminal still holds. Enter goes to the one before, as the newest line is last. */
@@ -56,7 +57,7 @@ export function FindBar({ terminal, theme, onClose }: { terminal: OpenTerminal; 
 
   function onKeyDown(event: KeyboardEvent) {
     if (isImeComposing(event)) return;
-    const isAgain = event.metaKey && AGAIN_KEYS.has(event.code);
+    const isAgain = holdsCommandKey(event) && AGAIN_KEYS.has(event.code);
     if (event.key !== 'Escape' && event.key !== 'Enter' && !isAgain) return;
     // Closing moves the focus while the key is still down; unstopped, the shell would get the Escape too.
     event.preventDefault();

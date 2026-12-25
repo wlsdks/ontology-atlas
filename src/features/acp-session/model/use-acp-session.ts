@@ -114,6 +114,15 @@ export interface UseAcpSessionOptions {
 }
 
 /**
+ * `shown`: the one line the transcript shows for a request the app wrote in full; whether it went.
+ * `take`: asked as the transcript takes the request, so whoever wrote it need not keep it; false where
+ * its words went back to the person, and then nothing is sent.
+ * `giveBack`: the agent turned out to rest, so whoever wrote the request keeps it for the next one. Only
+ * the app can end an agent under a request; one that the page holds itself is looked at before `take`.
+ */
+type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: () => void) => Promise<boolean>;
+
+/**
  * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one
  * does where that cannot be told. `commands` are the ones known by name. `end` ends the agent for a
  * person who was told so; `look` asks again, and lets it go once nothing runs.
@@ -489,6 +498,9 @@ export function useAcpSession({
   const isSetBackRef = useRef(false);
   /** The mode a person's own choice is being set to. */
   const chosenModeRef = useRef<string | null>(null);
+  const choosingModeRef = useRef<Promise<void> | null>(null);
+  /** The person's choice of a mode, from the press until the agent took it: until then the mode it is in proves nothing. */
+  const untilModeChosen = useCallback(() => (readAskBeforeEveryWrite() ? choosingModeRef.current : null), []);
   /** Nothing has been said in the conversation yet. */
   const isNewChatRef = useRef(false);
   /** The agent did not take an asking mode since the last request that reached it. */
@@ -1032,26 +1044,38 @@ export function useAcpSession({
   }, [rememberChoices, runtimeId, setChoices, vaultRoot]);
 
   const chooseMode = useCallback(async (modeId: string) => {
-    if (!modeKeepsGate(modeId)) return;
-    if (readAskBeforeEveryWrite() && !modeAsks(choicesRef.current, modeId)) return;
-    if (settingBackRef.current) await settingBackRef.current;
     const client = clientRef.current;
     const sessionId = sessionIdRef.current;
     if (!client || !sessionId) return;
+    const isHere = () => clientRef.current === client && sessionIdRef.current === sessionId;
+    const mayChoose = () => modeKeepsGate(modeId) && (!readAskBeforeEveryWrite() || modeAsks(choicesRef.current, modeId));
+    if (!mayChoose()) return;
     changingModeRef.current += 1;
     chosenModeRef.current = modeId;
+    const choose = async () => {
+      try {
+        if (settingBackRef.current) await settingBackRef.current;
+        // The setting may have gone on again meanwhile.
+        if (!isHere() || !mayChoose()) return;
+        const isTaken = await client.setMode(sessionId, modeId);
+        if (!isHere()) return;
+        const now = client.modeOf(sessionId);
+        if (now !== null) setChoices((previous) => applyCurrentMode(previous, now));
+        if (isTaken && now === modeId && rememberChoices) rememberSeenMode(sessionId, modeId);
+      } finally {
+        changingModeRef.current -= 1;
+        if (chosenModeRef.current === modeId) chosenModeRef.current = null;
+      }
+    };
+    const choosing = choose();
+    choosingModeRef.current = choosing;
     try {
-      const isTaken = await client.setMode(sessionId, modeId);
-      if (clientRef.current !== client || sessionIdRef.current !== sessionId) return;
-      const now = client.modeOf(sessionId);
-      if (now !== null) setChoices((previous) => applyCurrentMode(previous, now));
-      if (isTaken && now === modeId && rememberChoices) rememberSeenMode(sessionId, modeId);
+      await choosing;
     } finally {
-      changingModeRef.current -= 1;
-      if (chosenModeRef.current === modeId) chosenModeRef.current = null;
+      if (choosingModeRef.current === choosing) choosingModeRef.current = null;
     }
     // Asking may have been switched on while the agent changed.
-    void holdAskingMode();
+    if (isHere()) void holdAskingMode();
   }, [holdAskingMode, rememberChoices, setChoices]);
 
   /** The agent often says the failure in its own words too; the error says it once, also after a retry clears it. */
@@ -1093,12 +1117,13 @@ export function useAcpSession({
     finishTurn,
     untilAtRest,
     holdAskingMode,
+    untilModeChosen,
     isAskingNow,
     modeFailure,
     onPrompted,
     setStatusTracked,
     setApprovedOntologyWriteTracked,
-  }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, isAskingNow, keepDiagnostic, markEndedEarly, modeFailure, noteTurnUpdate, onPrompted, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, vaultRoot]);
+  }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, isAskingNow, keepDiagnostic, markEndedEarly, modeFailure, noteTurnUpdate, onPrompted, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, untilModeChosen, vaultRoot]);
   /**
    * Whether every write is to ask and the running program would not, or Rust did not say. A setting
    * switched on after an allow, and a file that another program wrote, both leave one so.
@@ -1157,13 +1182,8 @@ export function useAcpSession({
       endOwnTurn(turnSession);
     }
   }, [agentRests, turnSession]);
-  /**
-   * `shown`: the one line the transcript shows for a request the app wrote in full; whether it went.
-   * `take`: asked as the transcript takes the request, so whoever wrote it need not keep it; false where
-   * its words went back to the person, and then nothing is sent.
-   */
-  const send = useCallback(
-    (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean): Promise<boolean> => sendInternal(text, undefined, shown, author, take),
+  const send = useCallback<SendRequest>(
+    (text, shown, author, take) => sendInternal(text, undefined, shown, author, take),
     [sendInternal],
   );
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard, shown?: string) => sendInternal(text, guard, shown), [sendInternal]);

@@ -3,6 +3,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, t
 import { cn } from "@/shared/lib/cn";
 
 import { CodeLineText } from "../authored-text/code-line-text";
+import { rootFontPx } from "../tokens/root-font-size";
 import { linesHeight } from "./lines-height";
 
 export interface ChangedLine {
@@ -17,6 +18,8 @@ export interface ChangedLine {
 const PART = 30;
 /** How far outside the window a part is drawn: a fling's worth, so nobody meets the empty box. */
 const NEAR = 1200;
+/** `--leading-code`, in parts of the root's letters. */
+const TERMINAL_LINE = 18 / 16;
 
 const INK: Record<ChangedLine["kind"], string> = {
   same: "text-[color:var(--color-text-tertiary)]",
@@ -44,7 +47,7 @@ const SIGN = {
  * lines apart from: signs alone, and the numbers it had. Numbers, signs and the words only a screen reader
  * hears are left out of a copy.
  */
-export const ChangedLines = memo(function ChangedLines({ lines, labels, columns, measured = false }: {
+export const ChangedLines = memo(function ChangedLines({ lines, labels, columns, measured = false, besideTerminal = false }: {
   lines: readonly ChangedLine[];
   /** Heard before a changed line's text. */
   labels: { added: string; removed: string };
@@ -52,6 +55,8 @@ export const ChangedLines = memo(function ChangedLines({ lines, labels, columns,
   columns: number;
   /** Wraps at a readable measure, for prose; the bands still run to the edge. */
   measured?: boolean;
+  /** In the letters and rows of a terminal it stands over. */
+  besideTerminal?: boolean;
 }) {
   const parts = useMemo(() => {
     const cut: (readonly ChangedLine[])[] = [];
@@ -60,11 +65,11 @@ export const ChangedLines = memo(function ChangedLines({ lines, labels, columns,
   }, [lines]);
   const isOneKind = lines.every((line) => line.kind === "added") || lines.every((line) => line.kind === "removed");
   return (
-    <div data-testid="changed-lines" className="font-mono text-body leading-[var(--git-code-line-h)] [font-variant-ligatures:none] [tab-size:2]">
+    <div data-testid="changed-lines" className={cn("[font-variant-ligatures:none] [tab-size:2]", besideTerminal ? "font-terminal text-terminal leading-code [--git-code-line-h:var(--leading-code)] [&_[data-line=removed]]:text-[color:var(--color-text-secondary)]" : "font-mono text-body leading-[var(--git-code-line-h)]")}>
       {parts.map((part, index) => {
         const rows = () => part.map((line, at) => <Line key={at} line={line} labels={labels} measured={measured} isOneKind={isOneKind} />);
         return parts.length === 1 ? rows() : (
-          <Part key={index} height={linesHeight(part, columns)}>
+          <Part key={index} height={linesHeight(part, columns, besideTerminal ? TERMINAL_LINE * rootFontPx() : undefined)}>
             {rows}
           </Part>
         );

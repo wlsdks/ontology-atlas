@@ -29,6 +29,11 @@ pub fn note(line: &str) {
     }
 }
 
+/// Writes down how the menu bar item and its menu would look.
+pub fn menu_bar(looks: &str) {
+    let _ = std::fs::write(format!("{}/menu-bar", *DIR), looks);
+}
+
 /// Stands in for the Trash: moves the file to `trash` in the walk's folder, under a name nothing has
 /// there. A refusal leaves the file where it is, as the system's does.
 pub fn to_trash(file: &std::path::Path) -> Result<PathBuf, String> {
@@ -216,6 +221,11 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
     }
     if op == "size" {
         let _ = window.set_size(tauri::LogicalSize::new(number("x"), number("y")));
+        return done("1".into());
+    }
+    if op == "menu-bar" {
+        let (pressed_in, id) = (app.clone(), format!("ontology-atlas-tray-{}", text("chars")));
+        let _ = app.run_on_main_thread(move || crate::app_shell::tray::pressed(&pressed_in, &id));
         return done("1".into());
     }
     let (x, y) = (number("x"), number("y"));

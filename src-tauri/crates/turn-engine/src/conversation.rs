@@ -197,6 +197,8 @@ impl Conversation {
         let phase = Phase::Broken {
             trouble: trouble.clone(),
         };
+        // Before the turn ends, which forgets the calls that still run.
+        self.cut_off_allowed_calls();
         self.end_turn(TurnOutcome::Failed { trouble }, phase.clone());
         self.close_every_ask();
         self.publish_changed(Change::Phase { phase });

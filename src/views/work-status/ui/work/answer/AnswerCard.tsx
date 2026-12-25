@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
+import { cn } from '@/shared/lib/cn';
+import { scrollEdgeMask } from '@/shared/lib/overlays/use-scroll-edges';
+import { IconButton } from '@/shared/ui';
+import type { OpenTerminal } from '@/widgets/terminal';
+
+import { NO_DRAFT, type Draft, type TaskAsksState } from '../../../model/work/task-asks';
+import { useAnswerGuard } from '../../ask/use-answer-guard';
+import { FOCUS_CLASS } from '../work-classes';
+import { AboutAsked, AskedThing } from './AskedThing';
+import { useTitleOf } from './asked-words';
+import { Decide } from './Decide';
+import { Questions } from './Questions';
+import { linesBelow, useAnswerCover, useBelow } from './use-answer-cover';
+
+const CODE_KINDS: ReadonlySet<TaskAsk['what']['kind']> = new Set(['command', 'write', 'edit']);
+/** Less than this below is the rounding of a row. */
+const SEEN_TO_THE_END_PX = 2;
+
+export interface AnswerCardProps {
+  ask: TaskAsk;
+  draft?: Draft;
+  press: TaskAsksState['presses'][string] | undefined;
+  /** Which of how many requests of the task it is. */
+  at: number;
+  count: number;
+  terminal: OpenTerminal;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+  /** What was written for the request before this one and never sent. */
+  unsent: ReactNode;
+  onTurn: (to: 1 | -1) => void;
+  onFold: () => void;
+  onShift: (px: number) => void;
+  onDraft: (change: Partial<Draft>) => void;
+  onAnswer: (answer: GivenAnswer) => void;
+}
+
+/** One request with its answers, over the top of the terminal that shows the same question. */
+export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, titleRef, unsent, onTurn, onFold, onShift, onDraft, onAnswer }: AnswerCardProps) {
+  const t = useTranslations('workStatus.answerHere');
+  const title = useTitleOf()(ask);
+  const [head, body, foot, text] = [useRef<HTMLElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLElement>(null), useRef<HTMLDivElement>(null)];
+  const isCode = CODE_KINDS.has(ask.what.kind);
+  const cover = useAnswerCover(terminal, { head, body, foot }, isCode);
+  const below = useBelow(text, cover);
+  const isCut = cover?.isCut ?? false;
+  const goesOn = isCut && below > SEEN_TO_THE_END_PX;
+  const guard = useAnswerGuard(`${ask.id} ${cover?.height}`);
+  const [saysWordsWait, setSaysWordsWait] = useState(false);
+  const sending = press === undefined || press === 'failed' || press === 'unknown' ? null : press;
+  const shift = cover?.shift ?? 0;
+  useEffect(() => onShift(shift), [onShift, shift]);
+  return (
+    <section aria-labelledby="work-ask-title" data-is={ask.what.kind} style={cover ? { height: cover.height } : undefined} className="motion-swap-in pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-frame)]">
+      <header ref={head} className="flex flex-none items-center gap-3 pb-1.5 pl-4.5 pr-2 pt-2.5">
+        <h3 ref={titleRef} id="work-ask-title" tabIndex={-1} data-testid="work-ask-title" className="min-w-0 text-body leading-body wrap-anywhere text-[color:var(--color-text-secondary)] outline-none">{title}</h3>
+        <p data-testid="work-ask-same" className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{count > 1 ? null : t('same')}</p>
+        {count > 1 ? (
+          <span data-testid="work-ask-page" className="flex flex-none items-center gap-0.5 text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
+            <span className="pr-1">{t('page', { at: at + 1, count })}</span>
+            <IconButton size="sm" label={t('previous')} hoverInk="strong" disabled={at === 0} data-testid="work-ask-previous" onClick={() => onTurn(-1)}><ChevronLeft size={14} aria-hidden /></IconButton>
+            <IconButton size="sm" label={t('next')} hoverInk="strong" disabled={at === count - 1} data-testid="work-ask-next" onClick={() => onTurn(1)}><ChevronRight size={14} aria-hidden /></IconButton>
+          </span>
+        ) : null}
+        <IconButton size="sm" label={t('fold')} hoverInk="strong" data-testid="work-ask-fold" onClick={onFold}><ChevronUp size={14} aria-hidden /></IconButton>
+      </header>
+      <div
+        ref={text}
+        role={isCut ? 'region' : undefined}
+        tabIndex={isCut ? 0 : undefined}
+        aria-label={isCut ? title : undefined}
+        data-testid="work-ask-text"
+        style={cover ? { height: cover.text, ...(goesOn && !isCode ? scrollEdgeMask('bottom') : null) } : undefined}
+        className={cn('flex-none overflow-x-hidden overflow-y-auto overscroll-contain px-4.5 [scrollbar-width:none]', FOCUS_CLASS)}
+      >
+        <div ref={body} className="pb-3">
+          {ask.what.kind === 'choice' ? <Questions questions={ask.what.questions} draft={draft} isSending={sending !== null} onChange={onDraft} /> : <AskedThing what={ask.what} />}
+        </div>
+      </div>
+      <footer ref={foot} className={cn('grid flex-none gap-2.5 px-4.5 pb-3', isCut && 'border-t border-[color:var(--color-divider)] pt-2')}>
+        {unsent}
+        {isCut ? <p data-testid="work-ask-below" className={cn('text-body leading-body tabular-nums', goesOn ? 'text-[color:var(--color-status-warning)]' : 'invisible')}>{isCode ? t('moreLines', { count: linesBelow(below) }) : t('goesOn')}</p> : null}
+        <AboutAsked ask={ask} />
+        <Decide ask={ask} draft={draft} sending={sending} guard={guard} trouble={press === 'failed' || press === 'unknown' ? press : null} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); onDraft(change); }} onAnswer={onAnswer} />
+      </footer>
+    </section>
+  );
+}

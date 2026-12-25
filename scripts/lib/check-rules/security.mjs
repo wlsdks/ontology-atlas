@@ -67,6 +67,7 @@ export const rules = [
       /^src\/views\/library\/model\/.+\.tsx?$/,
       /^src\/shared\/lib\/library\/use-cited-passage\.ts$/,
       /^src\/views\/project-detail\/ui\/ProjectDetailPage\.tsx$/,
+      /^src\/views\/work-status\/(?:ui\/work\/answer\/PlanText\.tsx|model\/work\/plan-letters\.ts)$/,
       /^src\/views\/project-detail\/model\/project-lead\.ts$/,
       /^src\/views\/change-briefing\/ui\/sources\/OriginalSourceBody\.tsx$/,
       /^src\/widgets\/(?:analysis-workbench\/ui\/AnalysisWorkbench|full-detail\/ui\/FullDetail(?:BodyEdit)?)\.tsx$/,

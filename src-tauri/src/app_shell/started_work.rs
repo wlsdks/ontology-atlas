@@ -176,7 +176,7 @@ pub(crate) async fn started_work_take_off(
 #[cfg(test)]
 mod tests {
     /// The grant, the search path and the base branch are the app's own, joined in `lib.rs`.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn a_granted_repository_starts_from_monitors_branch_and_another_folder_is_refused() {
         use super::*;

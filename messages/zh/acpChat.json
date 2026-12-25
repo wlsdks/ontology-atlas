@@ -94,7 +94,7 @@
       "rejectWrite": "已拒绝，不会写入任何内容。",
       "rejectNamed": "已拒绝，不会向“{name}”写入任何内容。",
       "correct": "已拒绝。输入框中已起草一条修正请求，尚未发送。",
-      "always": "本次对话中后续都允许。",
+      "always": "已设为始终允许。",
       "failed": "回答未能发送，请再点一次。"
     },
     "taskReview": {
@@ -196,11 +196,11 @@
       "execute": "想运行",
       "unknown": "此工具没有说明它想做什么"
     },
-    "allowAlwaysTool": "本次对话中一直允许此工具",
-    "allowAlwaysDirectory": "本次对话中一直允许此文件夹",
-    "allowAlwaysUnknown": "本次对话中一直允许",
-    "scopeHint": "涵盖：{names}",
-    "scopeUnknownHint": "此工具没有说明授权涵盖的范围。仅允许一次更稳妥。",
+    "allowAlwaysTool": "始终允许此工具",
+    "allowAlwaysDirectory": "始终允许此文件夹",
+    "allowAlwaysUnknown": "始终允许",
+    "scopeHint": "涵盖：{names}。本次对话结束后可能仍然有效。",
+    "scopeUnknownHint": "此工具没有说明授权涵盖的范围，而且本次对话结束后可能仍然有效。仅允许一次更稳妥。",
     "removals": {
       "title": "本轮连同这一项将删除 {count} 个概念",
       "body": "以防智能体被要求清空文件夹，一轮中超过五次的删除会等待你的回答。",
@@ -406,6 +406,10 @@
       "title": "无法启动智能体",
       "hint": "“智能体设置”会显示此智能体的状态，下方按钮可以打开它。",
       "door": "打开智能体设置"
+    },
+    "stillRuns": {
+      "title": "智能体尚未结束",
+      "hint": "Atlas 已要求它结束，但无法确认它是否已结束，因此没有在旁边启动另一个。点击下方的“再试一次”即可立即结束它。"
     },
     "tooMany": {
       "title": "Atlas 中已有 40 个智能体在运行",

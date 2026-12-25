@@ -806,14 +806,16 @@ row fails.
 
 | Question | Measure | A large effect | None |
 |---|---|---|---|
-| Is work inside an area quicker? | one changed line in each area to its built tests, the median of the areas | a quarter of *before*, or less | more than three quarters |
-| Is a real change quicker? | the last 20 landed changes that touch the app's Rust, drawn before the measurement: the app built again, then the tests of what each touched | 30 % less at the median, or better | less than 10 % |
+| Is work inside an area quicker? | one changed line in each area to its built tests, the median of the areas | a tenth of *before*, or less | more than three quarters |
+| Is a real change quicker? | the last 20 landed changes that touch the app's Rust, drawn before the measurement: the app built again, then the tests of what each touched | a tenth of *before* at the median, or less | less than 10 % saved |
 | Is a feature cheaper to add and to take out? | the change trial once more, by an agent that built none of this | fewer files edited outside the feature, and no more tokens | the same or more |
 | What did it cost? | a build from nothing; the app's start and its size | — | more than 5 % dearer stops the series |
 | Is anything lost? | tests by name, commands and operations by name, a walk of each moved area | — | one is missing |
 
 The replay over lines in [layers.md](layers.md) 4.4 warns of the likely limit: with every crate of the workspace counted,
 a typical change compiles as much as before.
+The owner asks for nine tenths less (2026-12-26). The crates alone do not promise that for a real change, so what else
+it takes is looked for before the remaining areas are cut, and a result between the two marks is reported as what it is.
 
 ### What a slice that moves a family must show
 
@@ -1625,9 +1627,13 @@ pass the door (S10).
   - The lists come from `agent-programs`. A chat opens for a program with a file there and for no other, so the
     file is written only after the run of the installed app that used to be asked of its list.
   - At most 40 agents run in conversations the app holds, and an end is asked first and forced only when it is
-    asked again. The page asks the second time by itself, and that is the decision: a person who pressed End
-    wants it ended. Until it has ended the conversation is held and marked as ending: no turn, no allow of the
+    asked again. The page asks the second time by itself where a person pressed, and only there: a person who
+    pressed End wants it ended. Until it has ended the conversation is held and marked as ending: no turn, no allow of the
     judge and no reloaded page takes it up, and the page that was ending it can go without leaving it to run.
+  - S16's switch waits for the repairs of a second look at these acts, for what it found shows only with the switch
+    on: the panel starts no chat while the app does not say which programs it holds; a request made while an agent is being
+    ended keeps its words; only a person's press forces an end; and nothing starts beside an agent whose end is
+    not known. What is left is a limit: the crash of a page is heard on macOS alone (lifecycle.md 7).
   - Held, as S17a: the turn socket and the turn tools, until the first named reader. That is a bot's planner
     (S22), or a named set of facts for an agent in a conversation. The rules that only they could break wait
     with them.

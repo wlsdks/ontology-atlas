@@ -23,8 +23,13 @@ const ANEW: &str = "anew";
 /// The line goes over to the spare conversation.
 const SPARE: &str = "next";
 
-/// The two stops, by Ctrl+Z and from outside, as a shell tells them.
-const PAUSED: [u8; 2] = [146, 145];
+/// The two stops, by Ctrl+Z and from outside, as a shell tells them: 128 and the signal, whose number
+/// is each system's own.
+pub(crate) const PAUSED: [u8; 2] = if cfg!(target_os = "macos") {
+    [146, 145]
+} else {
+    [148, 147]
+};
 
 pub(crate) struct AgentMarks {
     name: Uuid,
@@ -186,11 +191,19 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_is_told_by_the_numbers_of_this_system_s_two_stops() {
+        assert_eq!(
+            PAUSED.map(i32::from),
+            [128 + libc::SIGTSTP, 128 + libc::SIGSTOP]
+        );
+    }
+
+    #[test]
     fn each_step_is_told_and_leaves_the_output_wherever_it_is_cut() {
         for (step, agent) in [
             ("runs", Agent::Running),
-            ("146", Agent::Paused),
-            ("145", Agent::Paused),
+            (&PAUSED[0].to_string(), Agent::Paused),
+            (&PAUSED[1].to_string(), Agent::Paused),
             ("0", Agent::Left(0)),
             ("127", Agent::Left(127)),
         ] {
@@ -223,7 +236,7 @@ mod tests {
         assert_eq!(marks.agent(), Agent::Running);
         assert!(!marks.is_spare());
         assert_eq!(marks.take_from(drawn(name, "next").as_bytes()), b"");
-        for step in ["146", "runs", "1"] {
+        for step in [&PAUSED[0].to_string(), "runs", "1"] {
             marks.take_from(drawn(name, step).as_bytes());
             assert!(marks.began_anew() && marks.is_spare(), "{step}");
         }

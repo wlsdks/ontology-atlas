@@ -588,7 +588,7 @@ fn remove_says_that_a_node_copy_in_use_stayed() {
     crate::test_program::place_program(&bin.join("node"));
     let mut command = std::process::Command::new(bin.join("node"));
     crate::child_process::no_console::hide_console(&mut command);
-    command.args(["-c", "read -r _"]);
+    command.stdout(std::process::Stdio::null());
     let mut running = command.stdin(std::process::Stdio::piped()).spawn().unwrap();
     let kept = computer.remove();
     let still_offered = computer.facts().removes.node;

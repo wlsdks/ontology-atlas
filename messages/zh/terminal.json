@@ -1,5 +1,6 @@
 {
   "leaveHint": "按 Command 和分号离开终端。",
+  "leaveHintLinux": "按 Ctrl、Shift 和分号离开终端。",
   "ended": "程序已结束。",
   "problem": "终端出现问题，刚才输入的内容可能没有送达。",
   "drop": "松开即可输入路径",

@@ -362,7 +362,7 @@ changes of 14 days, replayed over lines:
 
 The last two rows are what it does not buy: 108 of the 175 changes also edit a crate beside the app, and an edit loop that tests one crate
 is as long either way. It pays when the app is built, and it lets areas leave without waiting for `git`. These are lines and
-not seconds; the first crates that leave this way are measured. Known practice agrees:
+not seconds; the first crates that left this way are measured below. Known practice agrees:
 [how a large Rust workspace is laid out](../research/2026-12-25-how-a-large-rust-workspace-is-laid-out.md).
 
 *What holds it.* The edges between area crates stand on one list that only shrinks: `area_edges` in
@@ -422,9 +422,10 @@ A move changes paths and visibility only; an edit is another pull request. A ste
 nothing later stands on it; after that they come back last in, first out.
 
 **Would make us switch.** The pilot, `model-calls`, passed: 8 % of the app's instructions for one changed line, and 0.8 % more for a
-build from nothing. The next test is `git-calls`: if one changed line in `git/recheck.rs` and a build of the app is not
-cheaper than before it left, the shape buys only that areas leave side by side; then the order stays and no more small crates are
-made. A build from nothing more than 5 % dearer than before S38 stops the series. The figure is written here.
+build from nothing. `git-calls` was the next test: if one changed line in `git/recheck.rs` and a build of the app were not
+cheaper than before it left, the order would stay and no more small crates be made. On 2026-12-26 it passed, by little: 64.2 to
+61.4 thousand million compiler instructions (medians of three, 4.4 % less), with `granted-vault` out in the same comparison, so
+its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series; not measured since the pilot.
 
 ### 4.5 Where the three largest parts live
 

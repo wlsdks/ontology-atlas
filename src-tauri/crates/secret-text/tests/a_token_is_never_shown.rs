@@ -3,9 +3,9 @@
 use proptest::prelude::*;
 use secret_text::{mask_secrets, patch_without_secrets, without_secrets};
 
-/// What a command, a settings file or a program puts beside a token. None but an option ends in a
-/// letter: a token glued to another word is a part of that word.
-const PIECES: [&str; 46] = [
+/// What a command, a settings file or a program puts beside a token. None but an option and an
+/// escaped character ends in a letter: a token glued to another word is a part of that word.
+const PIECES: [&str; 51] = [
     "https://",
     ":x-oauth-basic@host/",
     ":@host/",
@@ -49,6 +49,11 @@ const PIECES: [&str; 46] = [
     "Authorization: Bearer ",
     "max_tokens: ",
     "let ",
+    "me%3A",
+    "?next=%2Fa%3Ftoken%3D",
+    "%20",
+    "\\n",
+    "\\t",
     "é",
     "한",
     "🙂",

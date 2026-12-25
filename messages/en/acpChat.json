@@ -94,7 +94,7 @@
       "rejectWrite": "Denied. Nothing is written.",
       "rejectNamed": "Denied. Nothing is written to “{name}”.",
       "correct": "Denied. A correction request is drafted in the composer, not sent.",
-      "always": "Allowed for the rest of this chat.",
+      "always": "Always allowed.",
       "failed": "The answer was not sent. Press it again."
     },
     "taskReview": {
@@ -196,11 +196,11 @@
       "execute": "wants to run",
       "unknown": "this tool did not say what it wants to do"
     },
-    "allowAlwaysTool": "Allow this tool for the rest of this chat",
-    "allowAlwaysDirectory": "Allow this folder for the rest of this chat",
-    "allowAlwaysUnknown": "Allow for the rest of this chat",
-    "scopeHint": "Covers: {names}",
-    "scopeUnknownHint": "This tool did not say what the grant covers. Allowing once is the safer choice.",
+    "allowAlwaysTool": "Always allow this tool",
+    "allowAlwaysDirectory": "Always allow this folder",
+    "allowAlwaysUnknown": "Always allow",
+    "scopeHint": "Covers: {names}. It may last beyond this chat.",
+    "scopeUnknownHint": "This tool did not say what the grant covers, and it may last beyond this chat. Allowing once is the safer choice.",
     "removals": {
       "title": "This turn has removed {count, plural, one {# concept} other {# concepts}} with this one",
       "body": "More than five removals in one turn wait for you, in case the agent was told to empty the folder.",
@@ -406,6 +406,10 @@
       "title": "The agent could not be started",
       "hint": "Agent setup shows what state this agent is in. The button below opens it.",
       "door": "Open Agent setup"
+    },
+    "stillRuns": {
+      "title": "The agent has not ended yet",
+      "hint": "Atlas asked it to end and cannot tell that it did, so it starts no other beside it. Press \"Try again\" below to end it at once."
     },
     "tooMany": {
       "title": "Forty agents already run in Atlas",

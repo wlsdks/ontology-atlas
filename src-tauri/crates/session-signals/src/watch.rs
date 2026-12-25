@@ -11,7 +11,7 @@ pub enum Signal {
     /// The session of this process began, ended or changed its state.
     Changed { settings: PathBuf, process: u32 },
     /// The `sessions` folder itself came, went or was put in another's place, and nothing was told
-    /// of the files in it. It is watched again only by a new `Watch`.
+    /// of the files in it, or the system stopped watching it. It is watched again only by a new `Watch`.
     FolderReplaced { settings: PathBuf },
     /// Notices may have been lost, of any folder.
     SomeMissed,
@@ -78,8 +78,22 @@ impl Watch {
 }
 
 fn signals_of(places: &Places, event: &notify::Result<Event>) -> Vec<Signal> {
-    let Ok(event) = event else {
-        return vec![Signal::SomeMissed];
+    let event = match event {
+        Ok(event) => event,
+        // Windows says so of a folder whose files went a moment before it, and its watch is over.
+        Err(error) => {
+            let of_folders = error.paths.iter().filter_map(|path| places.get(path));
+            let ended: Vec<Signal> = of_folders
+                .flatten()
+                .cloned()
+                .map(|settings| Signal::FolderReplaced { settings })
+                .collect();
+            return if ended.is_empty() {
+                vec![Signal::SomeMissed]
+            } else {
+                ended
+            };
+        }
     };
     if event.need_rescan() {
         return vec![Signal::SomeMissed];
@@ -189,7 +203,17 @@ mod tests {
     }
 
     #[test]
-    fn a_lost_notice_and_an_error_are_told_as_missed() {
+    fn an_error_of_a_watched_folder_ends_its_watch() {
+        let places = Places::from([("/real".into(), vec!["/own".into(), "/work".into()])]);
+        let error = notify::Error::generic("gone").add_path("/real".into());
+        let ended = ["/own", "/work"].map(|settings| Signal::FolderReplaced {
+            settings: settings.into(),
+        });
+        assert_eq!(signals_of(&places, &Err(error)), ended);
+    }
+
+    #[test]
+    fn a_lost_notice_and_an_error_of_no_folder_are_told_as_missed() {
         let lost = Event::new(EventKind::Other).set_flag(Flag::Rescan);
         for event in [Ok(lost), Err(notify::Error::generic("broken"))] {
             assert_eq!(signals_of(&Places::new(), &event), [Signal::SomeMissed]);

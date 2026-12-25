@@ -187,6 +187,12 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
     );
+    compositions::task_asks::operations::register(
+        catalogue,
+        &compositions::task_asks::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+        ),
+    );
 }
 
 fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
@@ -513,6 +519,30 @@ pub fn run() {
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
+                if let Ok(data_folder) = app.path().app_data_dir() {
+                    app_shell::control_tower::watch_from_now_on(
+                        app.handle(),
+                        app_shell::control_tower::Sources {
+                            settings: work_status::config_homes,
+                            may_ask: work_status::may_ask,
+                            lists: work_status::every_home,
+                            chosen: vault::chosen_folders,
+                            worktrees_of: |folder| {
+                                let worktrees = git::worktree_folders(folder).into_iter();
+                                worktrees.map(|(folder, _)| folder).collect()
+                            },
+                            when_switched: work_status::when_switched,
+                            open_folder: |app| {
+                                app.state::<open_vault::HeldFolders>()
+                                    .folder_of(MAIN_WINDOW_LABEL)
+                            },
+                            when_opened: |app, tell| {
+                                app.state::<open_vault::HeldFolders>().when_changed(tell);
+                            },
+                            data_folder,
+                        },
+                    );
+                }
             }
 
             #[cfg(desktop)]

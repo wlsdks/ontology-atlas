@@ -8,7 +8,7 @@ export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";
 export { useHeldSession, type UseSession } from "./model/held/use-held-session";
-export { useIsInApp } from "./model/held/programs-in-app";
+export { useHeldBy } from "./model/held/programs-in-app";
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
@@ -60,6 +60,7 @@ export {
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
+export { lastBreakOf, proposedLines } from "./model/permissions/proposed-lines";
 export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
 export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";

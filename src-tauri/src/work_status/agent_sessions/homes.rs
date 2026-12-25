@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use agent_accounts::Accounts;
 use uuid::Uuid;
 
+#[cfg(target_os = "macos")]
 use machine_calls::terminal_profiles::terminal_profile_homes;
 
 /// Claude Code cuts a longer folder name and adds a hash of the whole.
@@ -28,6 +29,7 @@ pub(crate) fn config_homes() -> Vec<PathBuf> {
         homes.push(configured);
     }
     homes.extend(Accounts::of_the_app().folders());
+    #[cfg(target_os = "macos")]
     homes.extend(terminal_profile_homes(&home));
     let mut seen = std::collections::HashSet::new();
     homes.retain(|path| seen.insert(path.clone()));
@@ -82,14 +84,21 @@ pub(crate) fn project_folders(homes: &[PathBuf], cwd: &str) -> Vec<PathBuf> {
     folders
 }
 
-/// Whether the config home `home` holds one of these conversations of a working folder. Its file is not
-/// opened.
+/// Those of `sessions` whose conversation of a working folder one of `homes` holds. No file is opened.
+pub(crate) fn conversations_held(homes: &[PathBuf], cwd: &Path, sessions: &[Uuid]) -> Vec<Uuid> {
+    let folders = project_folders(homes, &cwd.to_string_lossy());
+    let is_held = |session: &&Uuid| {
+        folders.iter().any(|folder| {
+            let file = std::fs::symlink_metadata(folder.join(format!("{session}.jsonl")));
+            file.is_ok_and(|file| file.is_file())
+        })
+    };
+    sessions.iter().filter(is_held).copied().collect()
+}
+
+/// Whether the config home `home` holds one of these conversations of a working folder.
 pub(crate) fn holds_conversation(home: &Path, cwd: &Path, sessions: &[Uuid]) -> bool {
-    let folders = project_folders(&[home.to_path_buf()], &cwd.to_string_lossy());
-    folders.iter().any(|folder| {
-        let mut files = sessions.iter().map(|id| folder.join(format!("{id}.jsonl")));
-        files.any(|file| std::fs::symlink_metadata(file).is_ok_and(|file| file.is_file()))
-    })
+    !conversations_held(&[home.to_path_buf()], cwd, sessions).is_empty()
 }
 
 /// A folder that is itself no link.
@@ -111,6 +120,8 @@ mod tests {
         std::fs::write(project.join(format!("{one}.jsonl")), "").unwrap();
         assert!(holds_conversation(&home, cwd, &[other, one]));
         assert!(!holds_conversation(&home, cwd, &[other]));
+        let homes = [home.join("no-home"), home.to_path_buf()];
+        assert_eq!(conversations_held(&homes, cwd, &[other, one]), [one]);
         let elsewhere = Path::new("/code/shop-worktrees/other");
         assert!(!holds_conversation(&home, elsewhere, &[one]));
     }

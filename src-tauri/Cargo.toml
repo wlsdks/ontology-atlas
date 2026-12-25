@@ -447,15 +447,20 @@ tauri-plugin-notification = "2.8.1"
 # for the menu-bar item (`NSLocale`, one more feature of the same crate) and the window buttons on
 # the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). A discarded
 # file goes to the Trash through `NSFileManager`, one more feature again, and the system's rewriting of
-# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The native
-# file panels come from `rfd`, which enables its own AppKit panel features.
+# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
+# menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
+# `NSDateFormatter`, which tray-icon and tao link already. The native file panels come from `rfd`,
+# which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
+# Who waits, and the watch that keeps it true, for the menu bar.
+control-tower = { path = "crates/control-tower" }
+tower-watch = { path = "crates/tower-watch" }
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }
