@@ -82,6 +82,21 @@ export const DECLARED_CLIMBS = {
     climbs: [],
     notRead: ['src-tauri/crates'],
   },
+  'src-tauri/crates/connected-code/build.rs': {
+    why: 'links the Windows manifest of the app into the test programs of the crate',
+    climbs: ['let app = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2)'],
+    reads: ['src-tauri/app_manifest.rs', 'src-tauri/windows-app-manifest.xml'],
+  },
+  'src-tauri/crates/git-calls/build.rs': {
+    why: 'links the Windows manifest of the app into the test programs of the crate',
+    climbs: ['let app = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2)'],
+    reads: ['src-tauri/app_manifest.rs', 'src-tauri/windows-app-manifest.xml'],
+  },
+  'src-tauri/crates/granted-vault/build.rs': {
+    why: 'links the Windows manifest of the app into the test programs of the crate',
+    climbs: ['let app = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2)'],
+    reads: ['src-tauri/app_manifest.rs', 'src-tauri/windows-app-manifest.xml'],
+  },
   'src-tauri/crates/open-folder/build.rs': {
     why: 'hashes the sources of crates it is built from, which its key holds (`ROW_MAKERS`)',
     climbs: ['let crates = here.join("..")'],
