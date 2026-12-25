@@ -1,6 +1,8 @@
-import { spelledOut, type ProposedChange } from '@/features/acp-session';
 import { alignLinesQuadratic, type AlignedRow } from '@/shared/lib/align-lines';
 import type { ChangedLine } from '@/shared/ui/changed-lines/changed-lines';
+
+import { spelledOut } from './command-shown';
+import type { ProposedChange } from './proposed-change';
 
 /** Unchanged lines kept on each side of a changed one, as Git keeps them. */
 const LINES_AROUND = 3;
@@ -13,7 +15,7 @@ const lineOf = (kind: 'same' | 'removed' | 'added', text: string): ChangedLine =
   ({ kind, old: null, new: null, pieces: [{ text: spelledOut(text), marked: false }] });
 
 /** The lines a card draws for one change, a removed run before the added run that takes its place. */
-export function proposedLines({ before, after }: ProposedChange): ChangedLine[] {
+export function proposedLines({ before, after }: Pick<ProposedChange, 'before' | 'after'>): ChangedLine[] {
   const now = linesOf(before ?? '');
   const next = linesOf(after);
   const rows = alignLinesQuadratic(now, next);

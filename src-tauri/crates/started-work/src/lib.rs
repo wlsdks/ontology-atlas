@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod answers;
+mod asks;
 mod branch_name;
 mod git;
 mod kept_lines;
@@ -27,8 +28,12 @@ pub use answers::{
     OtherConversation, Phase, Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask,
     StartingPoint, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
 };
+pub use asks::{
+    AskId, AskedOption, AskedQuestion, AskingTask, AskingTerminal, Field, TaskAsk, Wanted,
+};
 pub use git::{BaseLine, FindBase};
 pub use tasks::{
     Ask, OwnStatusLine, Settings, Standing, StartedWork, TaskFolder, TaskFolders, signed_in,
 };
 pub use terminal_host::Size;
+pub use terminal_host::asks::{Answer, Answered};

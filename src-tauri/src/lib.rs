@@ -170,6 +170,12 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
     );
+    compositions::task_asks::operations::register(
+        catalogue,
+        &compositions::task_asks::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+        ),
+    );
 }
 
 fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {

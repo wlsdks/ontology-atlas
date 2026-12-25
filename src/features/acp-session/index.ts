@@ -60,6 +60,7 @@ export {
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
+export { proposedLines } from "./model/permissions/proposed-lines";
 export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
 export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";

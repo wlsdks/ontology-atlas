@@ -8,6 +8,7 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
+import { asks as agentAsks } from '../../model/work/open-file';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { useLowDisk } from '../resources/use-low-disk';
@@ -176,10 +177,16 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     const typedIn = inSight.find((id) => id === desk.focused());
     if (typedIn) desk.terminal(typedIn).focus();
   });
+  const fileView = file.view;
+  const focusFile = () => {
+    const text = fileView?.textRef.current ?? null;
+    text?.focus({ preventScroll: true });
+    return text !== null;
+  };
   const onFocus = ({ target }: FocusEvent<HTMLElement>) => {
     // The page's own focus on arrival stands on a heading, which nobody types in.
     if (target.tabIndex < 0) return;
-    desk.keepFocus(target.closest('[data-open-file]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null));
+    desk.keepFocus(target.closest('[data-open-file], [data-work-ask]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null));
     file.onFocusMoved(target);
   };
   const onBlur = ({ relatedTarget }: FocusEvent<HTMLElement>) => {
@@ -274,7 +281,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
         {elsewhere ? (
           <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
         ) : task && shown ? (
-          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={file.view && <OpenFile view={file.view} />} />
+          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} goesOn={agent !== null && agent.isListed === true && !agentAsks(agent)} />
         ) : isShown ? (
           // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
           <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">

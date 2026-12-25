@@ -40,9 +40,17 @@ terminals on the right, under
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
   shows the agent's own note and the length, never a part. Where nothing names
-  the request it says to answer in the terminal. A press opens its terminal, where it is
-  answered. While the hand or the keyboard is in the list no row moves or grows,
+  the request it says to answer in the terminal. A press opens its terminal. While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
+- **Answer here.** What the agent asks stands over the top of its terminal, whole:
+  a command one step a line, an edit as changed lines, a file's text, a plan, or
+  its questions with their options and a line for an own answer. **Allow once**,
+  **Deny** and what it should do instead, or **Send answer**. The same question
+  stands in the terminal and one answer counts; any key or click there takes it
+  back, and half-written words stay to be copied. Buttons take no press in the
+  first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
+  over an open changed file, it is one line. What an agent beside the main
+  conversation asks is answered in the terminal alone.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
 - **Changed files.** Above the terminals stand the files the task changed since

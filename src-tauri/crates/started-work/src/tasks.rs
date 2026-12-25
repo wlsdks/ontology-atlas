@@ -1,12 +1,13 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use act_door::Turns;
 use agent_accounts::{Account, AccountId, Accounts};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
+use terminal_host::asks::AsksChanged;
 use terminal_host::{SignIns, Size, Terminals};
 use uuid::Uuid;
 
@@ -20,7 +21,7 @@ use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Project, left_out};
-use crate::terminals::{self, At, Conversation};
+use crate::terminals::{self, At, Conversation, Told};
 
 mod coming_back;
 mod folders;
@@ -95,6 +96,8 @@ pub struct StartedWork {
     sign_ins: SignIns,
     most_time: Duration,
     held: Arc<Shared>,
+    /// Whom a request of an agent is told to; nobody until the app listens.
+    tells_asks: Arc<OnceLock<AsksChanged>>,
 }
 
 #[derive(Default)]
@@ -215,7 +218,24 @@ impl StartedWork {
             sign_ins,
             most_time: MOST_TIME,
             held: Arc::default(),
+            tells_asks: Arc::default(),
         }
+    }
+
+    pub(crate) fn host(&self) -> &Terminals {
+        &self.host
+    }
+
+    pub(crate) fn tells_asks(&self) -> &OnceLock<AsksChanged> {
+        &self.tells_asks
+    }
+
+    /// The task `terminal` is one of, and its folder.
+    pub(crate) fn task_of(&self, terminal: &str) -> Option<(Uuid, PathBuf)> {
+        let held = self.held();
+        let mut tasks = held.tasks.iter();
+        let task = tasks.find(|task| task.terminals.iter().any(|one| one == terminal))?;
+        Some((task.id, task.folder.clone()))
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -523,7 +543,10 @@ impl StartedWork {
             session,
             message,
             way.conversation,
-            status_line,
+            Told {
+                status_line,
+                asks: self.tells_asks.get().cloned(),
+            },
         )?;
         let mut held = self.held();
         held.own(id, &terminal);
