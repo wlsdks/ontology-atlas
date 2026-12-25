@@ -86,6 +86,21 @@ impl Choices {
         Ok(folders)
     }
 
+    /// The folder whose choice has an open project at `place` or around it; of several, the nearest one
+    /// round it, then the one that holds the most. O(kept projects).
+    pub(crate) fn around(&self, place: &Path) -> Option<PathBuf> {
+        let folders = self.all().ok()?;
+        let round = folders.into_iter().filter_map(|kept| {
+            let depth = (kept.open())
+                .filter(|project| place.starts_with(project))
+                .map(|project| project.components().count())
+                .max()?;
+            let open = kept.open().count();
+            Some((depth, open, kept.folder))
+        });
+        round.max().map(|(_, _, folder)| folder)
+    }
+
     /// Changes the choice in `folder` and answers it. What waits here goes before what the disk holds,
     /// which is older; `open` is what the person sees where the disk cannot be read either.
     pub(crate) fn change(

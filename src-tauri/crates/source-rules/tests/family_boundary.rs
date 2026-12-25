@@ -478,9 +478,17 @@ const FAMILY: [(&str, &[&str]); 55] = [
         ],
     ),
     ("map-layout", &["libm"]),
+    // `atlas-contract` for the small map the page is answered with, `libm` for its places.
     (
         "map-model",
-        &["answer-format", "map-layout", "open-folder", "serde"],
+        &[
+            "answer-format",
+            "atlas-contract",
+            "libm",
+            "map-layout",
+            "open-folder",
+            "serde",
+        ],
     ),
     (
         "map-analysis-record",

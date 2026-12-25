@@ -36,16 +36,26 @@ pub const FOLDER_UNREADABLE: &str = "folder-unreadable";
 
 /// O(files), and the bytes of at most `MAX_BYTES` of notes.
 pub fn read_listed_folder(root: VaultRoot) -> Result<ListedFolder, &'static str> {
+    let read = of_listed_folder(root, |folder, contents| ListedFolder::Read {
+        contents: contents.clone(),
+        map_summary: map_summary(&FolderRows::of(folder)),
+    })?;
+    Ok(read.unwrap_or(ListedFolder::OverCap))
+}
+
+/// What `answer` takes from a folder that is read for it and then let go; `None` past the bounds.
+/// O(files), and the bytes of at most `MAX_BYTES` of notes.
+pub fn of_listed_folder<Answer>(
+    root: VaultRoot,
+    answer: impl FnOnce(&OpenFolder, &FolderContents) -> Answer,
+) -> Result<Option<Answer>, &'static str> {
     if !is_small_enough(&root)? {
-        return Ok(ListedFolder::OverCap);
+        return Ok(None);
     }
     let mut folder = OpenFolder::new(root, 0);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
-    let contents = folder.contents().ok_or(FOLDER_UNREADABLE)?.clone();
-    Ok(ListedFolder::Read {
-        contents,
-        map_summary: map_summary(&FolderRows::of(&folder)),
-    })
+    let contents = folder.contents().ok_or(FOLDER_UNREADABLE)?;
+    Ok(Some(answer(&folder, contents)))
 }
 
 fn is_small_enough(root: &VaultRoot) -> Result<bool, &'static str> {

@@ -5,18 +5,22 @@ use folder_projects::{Desk, Needs};
 
 use crate::test_folder::TestFolder;
 
+pub(crate) fn needs() -> Needs {
+    Needs {
+        home: || None,
+        may_open: |_| true,
+        allow: |_| {},
+        allow_as_one: |_| {},
+    }
+}
+
 pub(crate) fn projects_in(folder: &TestFolder) -> (Desk, PathBuf) {
     for project in ["shop", "blog"] {
         let git = folder.join("dev").join(project).join(".git");
         std::fs::create_dir_all(&git).unwrap();
         std::fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
     }
-    let desk = Desk::new(Needs {
-        home: || None,
-        may_open: |_| true,
-        allow: |_| {},
-        allow_as_one: |_| {},
-    });
+    let desk = Desk::new(needs());
     std::fs::create_dir_all(folder.join("records")).unwrap();
     desk.keep_in(&folder.join("records"));
     desk.begin(&folder.join("dev"));

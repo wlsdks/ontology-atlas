@@ -224,6 +224,14 @@ impl Desk {
         }
     }
 
+    /// Looks through the folder that is open, whichever was picked last, so that the person chooses from
+    /// it anew; nothing where none is.
+    pub fn begin_choosing(&self) {
+        if let Ok(open) = self.open_state() {
+            self.look(&open.kept.folder.clone(), Some(open.kept), false);
+        }
+    }
+
     /// Ends the look with what it has; its last answer is still told.
     pub fn stop(&self) {
         self.held().is_stopped.store(true, Ordering::Relaxed);
@@ -329,12 +337,15 @@ impl Desk {
         kept.ok_or(NotOpened::NotChosenBefore)
     }
 
-    /// As [`Self::reopen`], of a folder the page remembers by its name, on a thread of its own. What is
-    /// open then has a new number, and is what it was where no choice is kept for `folder`.
-    pub fn begin_reopening(&self, folder: PathBuf) {
+    /// As [`Self::reopen`], of the folder whose choice has the project at `in_front`, or one around it,
+    /// on a thread of its own. What is open then has a new number, and is what it was where no choice
+    /// has it.
+    pub fn begin_reopening(&self, in_front: PathBuf) {
         let desk = self.clone();
         std::thread::spawn(move || {
-            if desk.reopen_as(&folder, false).is_err() {
+            let folder = desk.choices.around(&in_front);
+            let reopened = folder.map(|folder| desk.reopen_as(&folder, false));
+            if !matches!(reopened, Some(Ok(()))) {
                 desk.held().open_number += 1;
             }
         });
@@ -504,6 +515,13 @@ impl Desk {
             number: held.open_number,
             opened: newer.map(|open| open.told(held.is_open_looked_at())),
         }
+    }
+
+    /// Whether the project at `path` is open, in place or not.
+    pub fn has_open(&self, path: &Path) -> Result<(), NotOpened> {
+        let held = self.held();
+        let is_open = (held.open.as_ref()).is_some_and(|open| open.kept.is_open(path));
+        is_open.then_some(()).ok_or(NotOpened::NotListed)
     }
 
     /// Follows what moved in the open folder, once a look through it has ended.

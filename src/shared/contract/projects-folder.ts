@@ -4,11 +4,15 @@
 export interface ProjectsFolderOperations {
   /** Lets Atlas open the picked folder as one, or the one project in or around it. */
   projects_folder_as_one: { kind: 'fetch'; input: ProjectsFolderAsOneInput; output: AsOne; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+  /** Looks through the folder whose projects are open, for the person to choose anew. */
+  projects_folder_choose: { kind: 'cue'; input: ProjectsFolderChooseInput; output: null; code: never };
   /** Looks through the picked folder again, as after the person allowed it. */
   projects_folder_look_again: { kind: 'cue'; input: ProjectsFolderLookAgainInput; output: null; code: never };
+  /** The map of one open project, drawn small. */
+  projects_folder_map: { kind: 'fetch'; input: ProjectsFolderMapInput; output: ProjectMap; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
   /** The projects of a picked folder that are open together, where that is newer than the page's answer. */
   projects_folder_opened: { kind: 'query'; input: ProjectsFolderOpenedInput; output: OpenedSeen; code: never };
-  /** Opens the projects that were open in a folder picked before, as after a restart. */
+  /** Opens the projects that were chosen together with the one in front, as after a restart. */
   projects_folder_reopen: { kind: 'cue'; input: ProjectsFolderReopenInput; output: null; code: never };
   /** What is newer of the look through the picked folder than the answer the page has. */
   projects_folder_seen: { kind: 'query'; input: ProjectsFolderSeenInput; output: Seen; code: never };
@@ -145,6 +149,16 @@ isHere: boolean,
  */
 isTicked: boolean, facts: Facts, };
 
+export type ProjectMap = {
+/**
+ * The folder of its map; `null` for a project without one.
+ */
+map: string | null,
+/**
+ * `null` without a map, and for one too large to be read beside others.
+ */
+small: SmallMap | null, };
+
 /**
  * Each path is one the look or the open choice told.
  */
@@ -154,7 +168,15 @@ export type ProjectsFolderAsOneInput = Record<symbol, never>;
 
 export type ProjectsFolderChangeInput = { change: ProjectsChange, };
 
+export type ProjectsFolderChooseInput = Record<symbol, never>;
+
 export type ProjectsFolderLookAgainInput = Record<symbol, never>;
+
+export type ProjectsFolderMapInput = {
+/**
+ * Of an open project, as the page was told it.
+ */
+path: string, };
 
 export type ProjectsFolderOpenedInput = {
 /**
@@ -164,9 +186,9 @@ after: number, };
 
 export type ProjectsFolderReopenInput = {
 /**
- * A folder picked before, as the answer to its pick spells it.
+ * The place of the project in front, or of a folder in it, such as its map.
  */
-folder: string, };
+inFront: string, };
 
 export type ProjectsFolderSeenInput = {
 /**
@@ -185,6 +207,29 @@ number: number,
  * `null` where nothing newer is known.
  */
 look: Look | null, isOver: boolean, };
+
+/**
+ * Between the middles of two marks.
+ */
+export type SmallLine = { x1: number, y1: number, x2: number, y2: number, };
+
+/**
+ * Bounded, however large the folder is. Without a mark, the folder holds no map.
+ */
+export type SmallMap = { project: SmallMark | null, domains: Array<SmallMark>, capabilities: Array<SmallMark>,
+/**
+ * From what holds to what is held.
+ */
+holds: Array<SmallLine>,
+/**
+ * One of the two domains needs the other.
+ */
+needs: Array<SmallLine>, };
+
+/**
+ * A disc round `x`, `y`.
+ */
+export type SmallMark = { x: number, y: number, radius: number, };
 
 export type Stage = { "kind": "names" } | { "kind": "facts" } | { "kind": "done", ended: Ended, };
 

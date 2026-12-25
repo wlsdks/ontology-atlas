@@ -10,6 +10,7 @@ mod domain_order;
 mod graph;
 mod model;
 mod rows;
+mod small;
 pub mod wire;
 
 pub use graph::{Concept, ConceptKind, GraphChange, MapGraph, Relation, RelationType, Splice};
@@ -18,3 +19,4 @@ pub use model::{
     MapDomain, MapGround, MapModel, MapProject, StatedKind, StatedRelation,
 };
 pub use rows::MapRows;
+pub use small::{SMALL_MAP_REACH, SmallLine, SmallMap, SmallMark};

@@ -514,7 +514,7 @@ fn a_folder_brought_back_by_its_name_is_never_opened_as_one() {
             wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over && seen.look.is_some()));
         matches!(seen.look, Some(folder_projects::Look::Nothing { .. }))
     };
-    desk.begin_reopening(dev.clone());
+    desk.begin_reopening(dev.join("api"));
     assert!(is_nothing(&desk));
     assert_eq!(desk.allow_as_one(), Err(NotOpened::NotListed));
     // To look again is no pick.

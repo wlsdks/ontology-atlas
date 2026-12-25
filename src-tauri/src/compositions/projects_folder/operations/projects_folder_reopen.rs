@@ -9,14 +9,14 @@ pub(crate) struct ProjectsFolderReopen;
 
 #[wire(input)]
 pub(crate) struct ProjectsFolderReopenInput {
-    /// A folder picked before, as the answer to its pick spells it.
-    folder: Text<4096>,
+    /// The place of the project in front, or of a folder in it, such as its map.
+    in_front: Text<4096>,
 }
 
 impl Operation for ProjectsFolderReopen {
     const NAME: &'static str = "projects_folder_reopen";
     const SUMMARY: &'static str =
-        "Opens the projects that were open in a folder picked before, as after a restart.";
+        "Opens the projects that were chosen together with the one in front, as after a restart.";
 }
 
 impl Cue for ProjectsFolderReopen {
@@ -27,7 +27,7 @@ impl Cue for ProjectsFolderReopen {
 
 impl Gives<ProjectsFolderReopen> for Desk {
     fn give(&self, input: ProjectsFolderReopenInput) -> Result<(), Infallible> {
-        self.begin_reopening(PathBuf::from(input.folder.as_str()));
+        self.begin_reopening(PathBuf::from(input.in_front.as_str()));
         Ok(())
     }
 }
