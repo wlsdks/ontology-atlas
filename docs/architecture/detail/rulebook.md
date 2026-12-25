@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 146 enforced, 5 ratcheted, 63 planned, 17 review, 45 withdrawn
+276 rows: 149 enforced, 6 ratcheted, 59 planned, 17 review, 45 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -32,11 +32,11 @@ from its rows:
 | SER | 10 | 0 | 0 | 0 | 1 | 11 |
 | CFG | 4 | 0 | 5 | 0 | 0 | 9 |
 | TEST | 9 | 0 | 0 | 3 | 3 | 15 |
-| ERR | 8 | 0 | 3 | 1 | 1 | 13 |
+| ERR | 9 | 0 | 2 | 1 | 1 | 13 |
 | LIFE | 4 | 0 | 2 | 2 | 0 | 8 |
 | OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
-| STATE | 1 | 0 | 5 | 0 | 0 | 6 |
+| STATE | 2 | 0 | 4 | 0 | 0 | 6 |
 | PAGE | 8 | 1 | 1 | 3 | 9 | 22 |
 | JOINT | 1 | 0 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
@@ -46,8 +46,8 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 12 | 0 | 3 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
-| test | 19 | 0 | 6 | 0 | 0 | 25 |
-| ratchet | 1 | 4 | 4 | 0 | 7 | 16 |
+| test | 20 | 0 | 5 | 0 | 0 | 25 |
+| ratchet | 1 | 5 | 3 | 0 | 7 | 16 |
 
 ---
 
@@ -157,7 +157,7 @@ commit.
 | R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` does not say its unit: name it `timeout_ms`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review | review | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`source-rules/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
-| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13; a ratchet until it reaches zero | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the app crate and the page planned, S17; ratchet until zero | touched |
+| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13; a ratchet until it reaches zero | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); ratcheted for the app crate and the page: the files that still name one by its id are listed there, and the list only shrinks | touched |
 | R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`source-rules/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`source-rules/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`source-rules/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
@@ -480,9 +480,9 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T8 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T8] `listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" | enforced (`source-rules/tests/structure_rules/operations.rs`, `feature_folders.rs`) | all |
 | T9 | [ai-extension.md 6](../ai-extension.md) | suite over each act's examples | "[T9] make it two calls: the caller must see the offer" | planned, S17 | all |
 | T10 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T10] <the slug and the file to add it to>" | planned, S17 | all |
-| T11 | [ai-extension.md 6](../ai-extension.md) | suite | "[T11] <the part and the case>" | planned, S17 | all |
+| T11 | [ai-extension.md 6](../ai-extension.md) | suite | "[T11] <the part and the case>" | enforced (`agent-programs/tests/every_program.rs`) | all |
 | T12 | [ai-extension.md 6](../ai-extension.md) | suite | "[T12] <the row and the golden>" | planned, S23 | all |
-| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] x.rs:7 names `claude`: ask the `Adapter`, and write it in the program's file of `agent-programs`" | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the rest planned, S17 | new, then touched |
+| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] x.rs:7 names `claude`: ask the `Adapter`, and write it in the program's file of `agent-programs`" | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); ratcheted for the app crate and the page, there too | new, then touched |
 | T14 | [ai-extension.md 6](../ai-extension.md) | suite (`playbook:check`) | "[T14] <the name and the nearest three real names>" | planned, S23 | all |
 | T15 | [ai-extension.md 6](../ai-extension.md) | suite | "[T15] <the extra file>" | enforced for `pnpm operation:new` (`scripts/catalogue/operation-new.test.mjs`); each later scaffold brings its own case | all |
 | T16 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T16] declare it as an operation: `pnpm operation:new`"; for one in `app_shell/`, "[T16] … is a new shell command" | enforced (`source-rules/tests/structure_rules.rs`) | all |
@@ -511,7 +511,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: a count of long files asks for splits by length; R-SIZE-1 is held by review | none |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the app's own logs of acts became one, that of the door; the two in a vault are public contracts and stay | none |
 | R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a committed list of names) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`source-rules/tests/structure_rules.rs`); a line that joins either is refused by the package check | all |
-| R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R12] lists of agent programs outside `agent-programs` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S17; from about 29 | all |
+| R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet | "[R12] [R-NAME-15] a program's name is used outside its adapter: …" | ratcheted, as a list of files and not a number (`agent-programs/tests/no_name_outside.rs`): 26 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |
 | R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the count held nothing by itself; the generated types refuse a wrong typed fake | none |

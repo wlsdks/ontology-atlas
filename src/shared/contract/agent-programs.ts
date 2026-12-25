@@ -1,0 +1,8 @@
+// Generated from the crate `agent-programs`; do not edit. Regenerate with
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-programs --test every_program`.
+
+/** What the page asks of each agent program Atlas has a recording of; no other is in it. */
+export const AGENT_PROGRAMS = [
+  {"askingMode":"default","asksInARunningTurn":true,"command":"claude","id":"claude-acp","name":"Claude","opensInAskingMode":false,"provider":"Anthropic","readsServersFrom":null,"settingsMakeItAsk":true,"signInCommand":null,"signsInApp":true,"tellsModeChangesFirst":true},
+  {"askingMode":"read-only","asksInARunningTurn":false,"command":"codex","id":"codex-acp","name":"Codex","opensInAskingMode":true,"provider":"OpenAI","readsServersFrom":"codex-config","settingsMakeItAsk":false,"signInCommand":"codex login","signsInApp":false,"tellsModeChangesFirst":false},
+] as const;
