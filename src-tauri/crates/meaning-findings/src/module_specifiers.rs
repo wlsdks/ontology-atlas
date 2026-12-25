@@ -52,14 +52,20 @@ static GO_IMPORT_BLOCK: LazyLock<Regex> =
 static GO_NEXT_IMPORT: LazyLock<Regex> = LazyLock::new(|| pattern(r"\n[ \t]*import(?-u:\b)"));
 static GO_QUOTED: LazyLock<Regex> = LazyLock::new(|| pattern(r#""([^"\n]+)""#));
 
-/// Whether the line that holds `at` is a comment from its start. A `#` line is one too: a C
-/// `#include` has a pattern of its own.
+/// Whether `line`, up to a statement, is a block comment's first line or one inside it, not ended.
+fn is_open_block_comment(line: &str) -> bool {
+    (line.starts_with("/*") || line.starts_with('*')) && !line.contains("*/")
+}
+
+/// Whether a comment opens the line that holds `at` and still runs there. A `#` line is one too: a C
+/// `#include` has a pattern of its own, and `#name` is a private field.
 fn is_on_a_comment_line(text: &str, at: usize) -> bool {
     let before = text.get(..at).unwrap_or_default();
     let line = before.rsplit('\n').next().unwrap_or_default().trim_start();
-    ["//", "/*", "*", "#"]
-        .iter()
-        .any(|mark| line.starts_with(mark))
+    if let Some(after) = line.strip_prefix('#') {
+        return after.is_empty() || after.starts_with([' ', '\t', '!', '#']);
+    }
+    line.starts_with("//") || is_open_block_comment(line)
 }
 
 /// The names of a Python import list, without `as` and what follows it, comments and brackets.
@@ -168,6 +174,20 @@ mod tests {
         assert!(found.iter().any(|name| name == "./kept"), "{found:?}");
         for gone in ["order", "cart", "seat", "gone"] {
             assert!(!found.iter().any(|name| name.contains(gone)), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn an_import_after_a_closed_comment_or_in_a_private_field_brings_its_module_in() {
+        for text in [
+            "/* eslint-disable import/first */ import { place } from './order'",
+            " */ import { place } from './order'",
+            "  #lazy = () => import('./order');",
+        ] {
+            assert!(
+                module_specifiers(text).iter().any(|name| name == "./order"),
+                "{text}"
+            );
         }
     }
 

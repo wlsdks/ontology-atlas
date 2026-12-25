@@ -511,8 +511,8 @@ impl Census {
         (!paths.is_empty()).then_some(KeptReason::HoldsWorktree { paths, more })
     }
 
-    /// Why a worktree without a commit of its own stays: who works there or what is not committed
-    /// goes before `otherwise`.
+    /// Why a worktree without a commit of its own stays: who works there, what is not committed, or
+    /// that Git did not say, goes before `otherwise`.
     fn without_work(&self, worktree: &Path, otherwise: KeptReason) -> KeptReason {
         if !worktree.exists() {
             return KeptReason::FolderGone;
@@ -520,9 +520,9 @@ impl Census {
         let path = normalize(&worktree.to_string_lossy());
         self.held(&path)
             .or_else(|| {
-                self.files(&path, &[])
-                    .err()
-                    .filter(|reason| *reason == KeptReason::Uncommitted)
+                self.files(&path, &[]).err().filter(|reason| {
+                    matches!(reason, KeptReason::Uncommitted | KeptReason::GitStopped)
+                })
             })
             .unwrap_or(otherwise)
     }
@@ -611,7 +611,7 @@ impl Census {
             is_changed,
             ignored,
             ..
-        } = FilesNow::read(worktree).ok_or(KeptReason::Uncommitted)?;
+        } = FilesNow::read(worktree).ok_or(KeptReason::GitStopped)?;
         if is_changed && self.on(Guard::Uncommitted) {
             return Err(KeptReason::Uncommitted);
         }

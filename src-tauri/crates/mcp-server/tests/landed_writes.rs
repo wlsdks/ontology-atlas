@@ -212,6 +212,15 @@ fn a_landed_write_answers_success_and_leaves_its_line_when_the_vault_cannot_be_r
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+#[test]
+fn a_note_saved_while_the_vault_is_checked_is_read_again_and_not_answered_as_a_failure() {
+    let mut vault = Vault::start(&[("notes.md", NOTES), ("other.md", OTHER)], &[]);
+    vault.plant("orders/vault-read", "other");
+    let answer = vault.call("validate_vault", &json!({}));
+    assert_eq!(orders_left(&vault), [""; 0]);
+    assert!(!answer.is_error, "{}", answer.body);
+}
+
 const SHOP: &str = "---\nuid: 44444444-4444-4444-8444-444444444444\nslug: shop\nkind: project\ntitle: Shop\ndomains: [domains/sales]\n---\n\nA shop.\n";
 const SALES: &str = "---\nuid: 55555555-5555-4555-8555-555555555555\nslug: domains/sales\nkind: domain\ntitle: Sales\n---\n\nSelling.\n";
 

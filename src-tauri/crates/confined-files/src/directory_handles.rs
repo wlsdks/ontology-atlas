@@ -342,9 +342,22 @@ fn is_not_offered(error: rustix::io::Errno) -> bool {
 }
 
 /// Takes the name `to` with an empty file, which fails when anything holds it, and renames `from`
-/// over that file of our own.
+/// over that file of our own. A program that wrote into it meanwhile keeps the name. One that
+/// writes between that look and the rename is not seen, and a stop there leaves the empty file:
+/// such a disk has no step that does both at once.
 fn claim_then_rename_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
-    drop(create_new_file_at(parent, to, 0o600)?);
+    rename_over_claimed_at(parent, from, to, &create_new_file_at(parent, to, 0o600)?)
+}
+
+fn rename_over_claimed_at(
+    parent: &impl AsFd,
+    from: &CStr,
+    to: &CStr,
+    claimed: &File,
+) -> io::Result<()> {
+    if claimed.metadata()?.len() > 0 {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
     rustix::fs::renameat(parent, from, parent, to).map_err(|error| {
         if let Err(left) = remove_file_at(parent, to) {
             log::warn!("could not remove the empty file that held a name: {left}");
@@ -429,6 +442,22 @@ mod tests {
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
         assert_eq!(read("second").as_deref(), Some("two"));
         assert_eq!((read("first"), read("third")), (None, Some("one".into())));
+    }
+
+    #[test]
+    fn a_name_another_program_wrote_into_after_it_was_claimed_is_left_to_that_program() {
+        let folder = scratch("claimed");
+        let parent = File::open(folder.as_path()).unwrap();
+        std::fs::write(folder.join("first"), "one").unwrap();
+        let claimed = create_new_file_at(&parent, c"second", 0o600).unwrap();
+        std::fs::write(folder.join("second"), "theirs").unwrap();
+        let taken = rename_over_claimed_at(&parent, c"first", c"second", &claimed).unwrap_err();
+        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        assert_eq!(
+            (read("first"), read("second")),
+            ("one".into(), "theirs".into())
+        );
     }
 
     #[test]

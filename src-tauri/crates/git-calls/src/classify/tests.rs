@@ -57,7 +57,7 @@ fn classify_git_error_names_a_pull_that_cannot_reconcile() {
 /// The class each text gets, in the order the tests run.
 #[test]
 fn the_class_order_is_pinned() {
-    let cases: [(&str, &str, &str); 13] = [
+    let cases: [(&str, &str, &str); 17] = [
         (
             "! [rejected] main -> main (non-fast-forward)",
             "push",
@@ -84,12 +84,32 @@ fn the_class_order_is_pinned() {
             "local-changes",
         ),
         (
+            "error: Your local changes to the following files would be overwritten by merge:\n\tmerge/conflicts.rs\n\tgpg/sign.rs\nPlease commit your changes or stash them before you merge.\nAborting",
+            "pull",
+            "local-changes",
+        ),
+        (
+            "error: Pulling is not possible because you have unmerged files.\nfatal: Exiting because of an unresolved conflict.",
+            "pull",
+            "pull-conflict",
+        ),
+        (
+            "error: unable to unlink old 'src/conflicts.rs': Permission denied",
+            "pull",
+            "git-command-failed",
+        ),
+        (
             "There is no tracking information for the current branch.",
             "pull",
             "no-upstream",
         ),
         ("fatal: repository not found", "fetch", "remote-unreachable"),
         ("fatal: Authentication failed", "push", "remote-auth"),
+        (
+            "remote: Permission to shop/app.git denied to ann.",
+            "push",
+            "remote-auth",
+        ),
         (
             "git@host: Permission denied (publickey).\nfatal: Could not read from remote repository.",
             "push",

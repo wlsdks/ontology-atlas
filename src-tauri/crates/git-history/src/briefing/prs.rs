@@ -163,21 +163,35 @@ fn candidates(message: &str) -> Vec<u64> {
     }
     numbers
 }
+
+/// Whether `integration` is the commit that brought `merge` into the branch: it holds it, and its
+/// first parent does not. A question Git did not answer proves neither.
 fn introduced(root: &Path, merge: &str, integration: &str) -> bool {
-    if !valid_hash(merge) || !valid_hash(integration) {
-        return false;
-    }
-    if text_git(root, &["merge-base", "--is-ancestor", merge, integration]).is_err() {
+    if !valid_hash(merge)
+        || !valid_hash(integration)
+        || is_ancestor(root, merge, integration) != Some(true)
+    {
         return false;
     }
     let Ok(parents) = text_git(root, &["rev-list", "--parents", "-n", "1", integration]) else {
         return false;
     };
     match parents.split_whitespace().nth(1) {
-        Some(parent) => text_git(root, &["merge-base", "--is-ancestor", merge, parent]).is_err(),
+        Some(parent) => is_ancestor(root, merge, parent) == Some(false),
         None => true,
     }
 }
+
+/// `None` when Git did not answer.
+fn is_ancestor(root: &Path, commit: &str, of: &str) -> Option<bool> {
+    let question = ["merge-base", "--is-ancestor", commit, of];
+    match exit_code_of_git(root, &question, READ_DEADLINE) {
+        Ok(0) => Some(true),
+        Ok(1) => Some(false),
+        Ok(_) | Err(_) => None,
+    }
+}
+
 /// GitHub's own limit for one lookup, and the most the lookup may take with its wait.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const LOOKUP_DEADLINE: Duration = Duration::from_secs(20);
@@ -450,6 +464,26 @@ pub async fn git_briefing_pull_descriptions(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_question_git_does_not_answer_is_no_proof_that_a_commit_brought_a_change_in() {
+        let scratch = shown_changes::test_support::Scratch::new("introduced");
+        let start = scratch.git(&["rev-parse", "HEAD"]);
+        scratch.commit("two.md", "two");
+        let change = scratch.git(&["rev-parse", "HEAD"]);
+        scratch.commit("three.md", "three");
+        let later = scratch.git(&["rev-parse", "HEAD"]);
+        let root = scratch.work.as_path();
+        assert!(introduced(root, &change, &change));
+        assert!(!introduced(root, &change, &later));
+        assert!(!introduced(root, &later, &change));
+
+        // The parent's own object is gone, so whether it held the change is not known.
+        let (folder, file) = start.split_at(2);
+        std::fs::remove_file(root.join(".git/objects").join(folder).join(file)).unwrap();
+        assert!(!introduced(root, &change, &change));
+    }
     #[test]
     fn rate_limit_stops_further_network_calls_and_marks_unchecked_commits() {
         let commits: Vec<_> = ["a", "b"]

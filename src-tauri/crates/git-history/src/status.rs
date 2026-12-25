@@ -8,8 +8,8 @@ use hardened_git::OperationInProgress;
 use serde::Serialize;
 
 use super::repo::{
-    divergence_counts, find_repo_root, get_current_branch, get_head_short_hash, get_remote_url,
-    get_upstream_ref, holds_git_data, is_head_detached, read_head, unfinished, vault_pathspec,
+    CheckedOutBranch, checked_out_ref, find_repo_root, get_head_short_hash, get_remote_url,
+    get_upstream_ref, holds_git_data, read_head, unfinished, vault_pathspec,
 };
 use super::runner::run_git;
 use granted_vault::GrantedVault;
@@ -108,10 +108,27 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
         let changes = get_folder_changes(&repo_root, &pathspec)?;
         let staged_outside = staged_outside_vault(&repo_root, &pathspec)?;
-        let upstream = get_upstream_ref(&repo_root)?;
-        let (ahead, behind) = match upstream.as_deref() {
-            Some(_) => divergence_counts(&repo_root)?,
-            None => (None, None),
+        let checked_out = checked_out_ref(&repo_root)?;
+        let now = match &checked_out {
+            Some(branch) => CheckedOutBranch::read(&repo_root, branch)?,
+            None => None,
+        };
+        // As `get_current_branch` answers: `HEAD` on a detached head, nothing before the first commit.
+        let branch = match (&checked_out, &now) {
+            (Some(full), Some(_)) => {
+                Some(full.strip_prefix("refs/heads/").unwrap_or(full).to_string())
+            }
+            (Some(_), None) => None,
+            (None, _) => Some("HEAD".to_string()),
+        };
+        let (head_hash, head_short_hash) = match &now {
+            Some(now) => (Some(now.head.clone()), Some(now.short_head.clone())),
+            None => (read_head(&repo_root)?, get_head_short_hash(&repo_root)?),
+        };
+        let (upstream, ahead, behind) = match now {
+            Some(now) => (now.upstream, now.ahead, now.behind),
+            // A branch may follow another before its first commit.
+            None => (get_upstream_ref(&repo_root)?, None, None),
         };
         let only_here = read_only_here(&repo_root, &pathspec, ahead);
 
@@ -119,7 +136,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             initialized: true,
             holds_git_data: false,
             repo_root: Some(repo_root.to_string_lossy().into_owned()),
-            branch: get_current_branch(&repo_root)?,
+            branch,
             upstream,
             changed_count: changes.rows.len(),
             uncompared: changes.uncompared,
@@ -131,9 +148,9 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             ahead_without_merges: only_here.without_merges,
             ahead_in_folder: only_here.in_folder,
             has_origin: get_remote_url(&repo_root, "origin")?.is_some(),
-            detached: is_head_detached(&repo_root)?,
-            head_short_hash: get_head_short_hash(&repo_root)?,
-            head_hash: read_head(&repo_root)?,
+            detached: checked_out.is_none(),
+            head_short_hash,
+            head_hash,
             operation: unfinished(&repo_root)?.map(OperationInProgress::name),
         })
     })

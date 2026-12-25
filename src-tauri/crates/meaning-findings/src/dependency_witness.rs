@@ -108,11 +108,13 @@ impl WitnessRead {
 
 fn read_witness(source: &dyn SourceFiles, place: &RepositoryPath) -> Option<WitnessRead> {
     let absolute = source.root().join(&place.below_root);
-    if source.kind(&absolute).ok()? != Some(EntryKind::File) {
-        return None;
-    }
     let path = place.written.as_str();
-    match source.read_text(&absolute) {
+    let read = match source.kind(&absolute) {
+        Ok(Some(EntryKind::File)) => source.read_text(&absolute),
+        Ok(_) => return None,
+        Err(refused) => Err(refused),
+    };
+    match read {
         Ok(text) => Some(WitnessRead::Text {
             path: path.to_string(),
             below_root: place.below_root.clone(),
@@ -490,7 +492,7 @@ mod tests {
             .iter()
             .find(|document| document.slug() == "screen")
             .expect("the screen's note");
-        dependency_witness_findings(
+        let codes = dependency_witness_findings(
             screen,
             &DiskSource::new(&root, 1024 * 1024),
             &cited,
@@ -498,7 +500,16 @@ mod tests {
         )
         .iter()
         .map(|finding| finding.code)
-        .collect()
+        .collect();
+        // A folder a test closed is opened, or its files outlive the test.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+
+            let open = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(real.join("repository/app/wiring"), open).expect("open");
+        }
+        codes
     }
 
     #[cfg(unix)]
@@ -510,15 +521,18 @@ mod tests {
     fn a_file_that_cannot_be_opened_leaves_the_edge_unjudged_and_is_no_proof_against_it() {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let closed = |repository: &Path| {
-            let wiring = repository.join("app/wiring/w.ts");
-            std::fs::set_permissions(wiring, std::fs::Permissions::from_mode(0o000))
-                .expect("close");
-        };
-        assert_eq!(
-            unwitnessed_when("Wired in `app/wiring/w.ts`.", closed),
-            ["dependency-unjudged"]
-        );
+        for closed in ["app/wiring/w.ts", "app/wiring"] {
+            let close = |repository: &Path| {
+                let closed = repository.join(closed);
+                std::fs::set_permissions(closed, std::fs::Permissions::from_mode(0o000))
+                    .expect("close");
+            };
+            assert_eq!(
+                unwitnessed_when("Wired in `app/wiring/w.ts`.", close),
+                ["dependency-unjudged"],
+                "{closed}"
+            );
+        }
     }
 
     #[test]

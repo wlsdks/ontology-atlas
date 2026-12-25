@@ -116,8 +116,7 @@ fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
     for argument in [
         // First, as its answer is kept once Git gave it.
         "--absolute-git-dir",
-        "@{u}",
-        "HEAD...@{upstream}",
+        "for-each-ref",
         "get-url",
         "symbolic-ref",
     ] {
@@ -337,6 +336,8 @@ fn status_claims_no_commits_only_here_on_a_detached_head_or_a_branch_with_no_com
     scratch.git(&["config", "branch.fresh.remote", "origin"]);
     scratch.git(&["config", "branch.fresh.merge", "refs/heads/main"]);
     let status = git_status(scratch.vault()).unwrap();
+    assert_eq!((&status.branch, status.detached), (&None, false));
+    assert_eq!(status.upstream.as_deref(), Some("origin/main"));
     assert_eq!(
         (
             status.ahead_hashes,

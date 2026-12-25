@@ -374,6 +374,22 @@ pub fn my_reading_of(text: &str) -> String {
     text_to_the_end_under(text, MY_READING)
 }
 
+/// Whether an agent's write leaves a person's own section as it is on disk. The section is compared
+/// below its heading and below the first line that spells it, in code or not: a fence that
+/// was never closed makes code of all below it, and what a person wrote there is still theirs.
+pub(crate) fn keeps_the_end_under(heading: &str, on_disk: &str, written: &str) -> bool {
+    let below_the_spelling = |text: &str| {
+        let document = Document::from_text(text);
+        let body = document.body();
+        let lines = body.lines().map(str::trim_end);
+        let is_above = |line: &&str| line.strip_prefix("## ").map(str::trim) != Some(heading);
+        let below: Vec<&str> = lines.skip_while(is_above).skip(1).collect();
+        below.join("\n")
+    };
+    text_to_the_end_under(on_disk, heading) == text_to_the_end_under(written, heading)
+        && below_the_spelling(on_disk).trim_end() == below_the_spelling(written).trim_end()
+}
+
 /// The body of any file from its first `## <heading>` line to the end, LF line ends, trailing
 /// whitespace dropped: a person's own section, whatever headings they wrote under it.
 pub(crate) fn text_to_the_end_under(text: &str, heading: &str) -> String {

@@ -161,6 +161,23 @@ fn a_secret_deep_in_an_ignored_folder_keeps_its_worktree() {
 }
 
 #[test]
+fn a_worktree_git_cannot_read_is_not_told_as_one_with_uncommitted_changes() {
+    let repo = Repo::new("unread-index");
+    let path = repo.main.join(".claude/worktrees/feat-one");
+    repo.git(&["worktree", "add", "-q", "-b", "feat/one", &arg(&path)]);
+    assert_eq!(
+        reason_of(&repo, "branch:feat/one"),
+        Some(KeptReason::NoWork)
+    );
+    let index = git_in(&path, &["rev-parse", "--absolute-git-dir"]) + "/index";
+    fs::write(index, "no index").unwrap();
+    assert_eq!(
+        reason_of(&repo, "branch:feat/one"),
+        Some(KeptReason::GitStopped)
+    );
+}
+
+#[test]
 fn a_file_beside_gits_records_of_worktrees_stops_nothing() {
     let repo = Repo::new("stray-record");
     repo.merged_worktree("feat/one");
