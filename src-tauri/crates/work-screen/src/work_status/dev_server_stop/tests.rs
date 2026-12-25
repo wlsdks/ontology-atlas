@@ -11,12 +11,13 @@ use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
 
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END};
-use crate::work_status::acts_in_tests::{Acts, Told};
+use crate::work_status::atlas_in_tests::MINT;
 use crate::work_status::atlas_in_tests::{Conversations, app_with};
 use crate::work_status::load::fake_mac::{FakeMac, MIB, started_at};
 use crate::work_status::operations::ServerStop;
 use crate::work_status::process_signal::{SignalSender, Stops};
 use crate::work_status::running::{HostedAgent, Running};
+use test_acts::{Acts, Told};
 
 const NAME: &str = "server_stop";
 const SESSION: u32 = 20;
@@ -43,7 +44,7 @@ impl Atlas {
         let mut catalogue = CatalogueBuilder::with_door(door.clone());
         catalogue.act::<ServerStop>(domain);
         Self {
-            acts: Acts::of(catalogue, Builder::new_multi_thread()),
+            acts: Acts::of(catalogue, Builder::new_multi_thread(), || MINT.caller()),
             door,
             hosted,
             _app: app,

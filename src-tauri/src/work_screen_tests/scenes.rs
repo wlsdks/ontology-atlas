@@ -17,12 +17,13 @@ use tokio::runtime::Builder;
 use super::{PERSON, app, git, process, repository_in};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
-use crate::transports::page::tests::pressed::Acts;
+use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
 use crate::work_status::build_output::stand_in::{built, on_a_made_up_disk};
 use crate::work_status::operations;
 use crate::work_status::running::Running;
 use crate::work_status::{SignalSender, Stops};
+use test_acts::Acts;
 
 pub(super) const REMOVAL: &str = "work_status_cleanup";
 #[cfg(target_os = "macos")]
@@ -105,7 +106,7 @@ impl Atlas {
         let door = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
         let catalogue = acts_behind(door.clone(), &running);
         Self {
-            acts: Acts::of(catalogue, Builder::new_multi_thread()),
+            acts: Acts::of(catalogue, Builder::new_multi_thread(), || MINT.caller()),
             door,
             running,
             _app: app,

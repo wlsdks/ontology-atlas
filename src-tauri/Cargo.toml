@@ -61,12 +61,14 @@ members = [
   "crates/wire-shape",
   "crates/iso-time",
   "crates/rfc3339-time",
+  "crates/command-pool",
   "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/source-rules",
   "crates/test-folder",
+  "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
   "crates/agent-protocol",
@@ -209,6 +211,8 @@ machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
 # One reading of load made from a process table a test writes.
 machine-facts = { path = "crates/machine-facts", features = ["test-hooks"] }
 work-screen = { path = "crates/work-screen", features = ["test-hooks"] }
+# Acts pressed as the page does it.
+test-acts = { path = "crates/test-acts" }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -287,6 +291,8 @@ vault-index = { path = "crates/vault-index" }
 act-door = { path = "crates/act-door" }
 # Where a command waits, and what a quit waits for (`src/blocking.rs`).
 actor-kit = { path = "crates/actor-kit" }
+# The first on the runtime every command runs on.
+command-pool = { path = "crates/command-pool" }
 # What an operation is declared with (`src/organization/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Every listing, signal and measure of this computer's processes.

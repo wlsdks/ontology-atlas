@@ -65,6 +65,7 @@ tower-watch = { path = "../tower-watch" }
 [dev-dependencies]
 tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
 tempfile = "3"
+test-acts = { path = "../test-acts" }
 test-folder = { path = "../test-folder" }
 test-git-settings = { path = "../test-git-settings" }
 time = { version = "0.3.47", default-features = false, features = ["std"] }

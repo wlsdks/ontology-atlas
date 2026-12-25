@@ -10,13 +10,14 @@ use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
 
 use super::*;
-use crate::work_status::acts_in_tests::{Acts, Told};
+use crate::work_status::atlas_in_tests::MINT;
 use crate::work_status::cleanup::removal::{Merged, MergedSeen, remove};
 use crate::work_status::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
 use crate::work_status::running::Running as Domain;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::EnforcedScope;
+use test_acts::{Acts, Told};
 
 const REMOVAL: &str = "work_status_cleanup";
 const PUT_BACK: &str = "work_status_cleanup_put_back";
@@ -42,7 +43,7 @@ impl Atlas {
         catalogue.act::<WorkStatusCleanup>(domain.clone());
         catalogue.act::<WorkStatusCleanupPutBack>(domain.clone());
         Self {
-            acts: Acts::of(catalogue, pool),
+            acts: Acts::of(catalogue, pool, || MINT.caller()),
             turns,
             domain,
             _app: app,

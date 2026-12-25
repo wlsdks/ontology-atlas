@@ -1,35 +1,43 @@
-//! Acts asked and pressed as the page does it.
+//! Acts asked and pressed as the page does it. Only tests link it, by a dev-dependency or behind a
+//! `test-hooks`.
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, OnStep};
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test ends where what it asked for does not come"
+)]
+
+use act_door::{Caller, Catalogue, CatalogueBuilder, Dispatched, OnStep};
 use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::JoinHandle;
 
-use super::atlas_in_tests::MINT;
-
 /// The answer, or the code of the refusal.
-pub(crate) type Told = Result<Value, &'static str>;
+pub type Told = Result<Value, &'static str>;
 
-pub(crate) struct Acts {
+pub struct Acts {
     catalogue: Catalogue,
-    pub(crate) pool: Runtime,
+    pub pool: Runtime,
+    /// The process has one mint of callers, and whoever asks here holds it.
+    page: fn() -> Caller,
 }
 
 impl Acts {
-    pub(crate) fn of(catalogue: CatalogueBuilder, mut pool: Builder) -> Self {
+    pub fn of(catalogue: CatalogueBuilder, mut pool: Builder, page: fn() -> Caller) -> Self {
         Self {
             catalogue: catalogue.build().unwrap(),
             pool: pool.enable_time().build().unwrap(),
+            page,
         }
     }
 
-    pub(crate) fn ask(&self, name: &str, asked: &Value) -> Dispatched {
+    pub fn ask(&self, name: &str, asked: &Value) -> Dispatched {
         self.catalogue
-            .dispatch(&MINT.caller(), name, asked)
+            .dispatch(&(self.page)(), name, asked)
             .unwrap()
     }
 
-    pub(crate) fn offer(&self, name: &str, input: &Value) -> Told {
+    pub fn offer(&self, name: &str, input: &Value) -> Told {
         let asked = self.ask(name, &json!({ "ask": "offer", "input": input }));
         let Dispatched::Pending(offer) = asked else {
             panic!("an offer is read off the thread that asks")
@@ -39,7 +47,7 @@ impl Acts {
         Ok(serde_json::from_str(&answer.into_string()).unwrap())
     }
 
-    pub(crate) fn press_telling(&self, offer: &Value, on_step: OnStep) -> JoinHandle<Told> {
+    pub fn press_telling(&self, offer: &Value, on_step: OnStep) -> JoinHandle<Told> {
         let asked = json!({ "ask": "press", "id": offer["id"] });
         let Dispatched::Acting(press) = self.ask(offer["act"].as_str().unwrap(), &asked) else {
             panic!("a press waits for its transport")
@@ -51,7 +59,7 @@ impl Acts {
         })
     }
 
-    pub(crate) fn pressed(&self, offer: &Value) -> Told {
+    pub fn pressed(&self, offer: &Value) -> Told {
         let press = self.press_telling(offer, Box::new(|_| {}));
         self.pool.block_on(press).unwrap()
     }

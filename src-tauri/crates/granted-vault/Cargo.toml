@@ -31,6 +31,7 @@ agent-undo = { path = "../agent-undo" }
 analysis-archive-format = { path = "../analysis-archive-format" }
 answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
+command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
 folder-answers = { path = "../folder-answers" }
 folder-projects = { path = "../folder-projects" }
