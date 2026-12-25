@@ -60,6 +60,17 @@ newer_case = "a_newer_last_places_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "merged-looks/1/merged-looks.json"
+owner = "ontology_atlas::vault::merged_looks"
+written_by = ["LooksStore::save", "initialize"]
+kind = "derived"
+format = 1
+format_field = "v"
+cap = "64 folders, 16 branches a folder"
+newer_case = "a_newer_merged_looks_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "agent-undo/<vault key>/conversations/<conversation>.json"
 owner = "agent_undo::undo_store"
 written_by = ["UndoStore::write_record"]

@@ -121,6 +121,20 @@ fn what_is_no_commit_is_refused_and_a_damaged_file_reads_as_none() {
 }
 
 #[test]
+fn a_newer_merged_looks_file_is_kept_as_it_is() {
+    let (folder, store) = store();
+    let newer = folder.path().join("merged-looks/2/merged-looks.json");
+    let theirs = br#"{"v":2,"looks":[]}"#;
+    std::fs::create_dir_all(newer.parent().unwrap()).unwrap();
+    std::fs::write(&newer, theirs).unwrap();
+    let root = Path::new("/map");
+    assert_eq!(store.read(root, &line('0'), NINE), None);
+    store.write(root, seen('a'), NINE).unwrap();
+    store.forget(root).unwrap();
+    assert_eq!(std::fs::read(&newer).unwrap(), theirs);
+}
+
+#[test]
 fn the_oldest_folders_go_first() {
     let (_folder, store) = store();
     for at in 0..=FOLDERS_KEPT as u64 {
