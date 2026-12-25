@@ -38,7 +38,7 @@ export interface LocalFsHandleRecord {
   choice?: FolderOfProjects;
 }
 
-export interface FolderOfProjects {
+interface FolderOfProjects {
   folder: string;
   name: string;
   /** How many open with it. */
