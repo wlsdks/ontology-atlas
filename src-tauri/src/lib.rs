@@ -16,6 +16,7 @@
 #[cfg(unix)]
 use ::confined_files::directory_handles;
 use ::confined_files::verbatim;
+use atlas_contract::coded_error;
 use std::io::Write;
 use std::sync::Arc;
 use tauri::{Manager, RunEvent};
@@ -35,7 +36,6 @@ mod automations;
 mod blocking;
 mod child_process;
 mod code_reader;
-mod coded_error;
 mod compositions;
 #[cfg(unix)]
 mod confined_files;

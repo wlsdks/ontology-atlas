@@ -7,7 +7,7 @@
 use std::fmt;
 
 /// Whitespace in the detail is squeezed so multi-line stderr stays one line.
-pub(crate) fn coded(code: &str, detail: impl fmt::Display) -> String {
+pub fn coded(code: &str, detail: impl fmt::Display) -> String {
     let squeezed = squeeze(&detail.to_string());
     if squeezed.is_empty() {
         code.to_string()
@@ -16,7 +16,7 @@ pub(crate) fn coded(code: &str, detail: impl fmt::Display) -> String {
     }
 }
 
-pub(crate) fn squeeze(text: &str) -> String {
+pub fn squeeze(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
