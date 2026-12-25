@@ -470,6 +470,12 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         "use crate::llm as up;",
         "use model_calls::http as wire;",
         "use model_calls::{logged::Network, verify};",
+        "fn key() { let _ = ::model_calls::secrets::read_secret(\"openai\"); }",
+        "use ::model_calls::{logged::Network, verify};",
+        "use model_calls as wire;",
+        "use {model_calls as wire};",
+        "use model_calls::{self as wire};",
+        "extern crate model_calls;",
         "use super::super::{self as llm_tree};",
     ] {
         let found = planted("rounds.rs", anchor, &format!("{door}\n{anchor}"));

@@ -16,6 +16,16 @@ use model_calls::secrets::{
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!model_calls::secrets::KEYS_STAND_IN);
 
+/// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
+/// say that a key is saved, and lose it on quitting.
+pub(crate) fn refuse_a_store_in_memory() {
+    let is_in_memory = model_calls::secrets::KEYS_STAND_IN;
+    assert!(
+        !is_in_memory,
+        "this build is for tests and keeps no keys: start the app with `pnpm desktop:dev`"
+    );
+}
+
 /// An empty key is rejected; erasing goes through `secret_clear`.
 /// Async: a Keychain prompt waits on the person and must not freeze the window.
 #[tauri::command]

@@ -221,7 +221,14 @@ pub(super) fn named_paths(file: &str, source: &str) -> Vec<String> {
         let head = ["crate::", "super::", "self::", "model_calls::"]
             .into_iter()
             .find(|head| starts_with(&chars, at, head));
-        let after_ident = at > 0 && (is_ident(chars[at - 1]) || chars[at - 1] == ':');
+        let before_colons = at
+            .checked_sub(2)
+            .filter(|&two| chars[two..at] == [':', ':']);
+        // `::model_calls::…` is the crate itself; after a name, the colons lead into another path.
+        let from_the_root = head == Some("model_calls::")
+            && before_colons.is_some_and(|two| two == 0 || !is_ident(chars[two - 1]));
+        let after_ident =
+            at > 0 && !from_the_root && (is_ident(chars[at - 1]) || chars[at - 1] == ':');
         let before: String = chars[at.saturating_sub(3)..at].iter().collect();
         let in_visibility = before.ends_with("in ");
         if head.is_none() || after_ident || in_visibility {
@@ -256,6 +263,16 @@ fn transport_posts(source: &str) -> usize {
         - source.matches("Call::post(").count()
 }
 
+/// Whether `source` names the crate `model_calls` whole, as `use model_calls as m` does.
+fn crate_renamed(source: &str) -> bool {
+    let code = without_comments(source);
+    code.match_indices("model_calls").any(|(at, name)| {
+        let after = &code[at + name.len()..];
+        let is_the_whole_word = !code[..at].ends_with(is_ident) && !after.starts_with(is_ident);
+        is_the_whole_word && !after.trim_start().starts_with("::")
+    })
+}
+
 /// Where the tree could reach the network, or a key, other than through `send_logged`.
 pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
     let mut problems = Vec::new();
@@ -264,6 +281,10 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
             if source.contains(network) {
                 problems.push(format!("{file} names {network}"));
             }
+        }
+        // Under another name its paths could not be told from a module's own.
+        if crate_renamed(source) {
+            problems.push(format!("{file} gives model_calls another name"));
         }
         // A transport asked to post anywhere else skips the line's host and body checks.
         if transport_posts(source) > 0 {
