@@ -550,6 +550,26 @@ fn a_reload_ends_an_idle_agent_and_keeps_the_one_mid_prompt() {
     );
 }
 
+#[test]
+fn an_agent_the_app_speaks_to_outlives_a_reload_of_its_page_and_not_its_window() {
+    let sessions = AcpSessions::default();
+    let of_the_app = NewSession {
+        runtime_id: "claude-acp".to_string(),
+        key: ProcessKey::fixture(87),
+        page: sessions.page_of("main"),
+        held_by: super::registry::HeldBy::App,
+        vault_root: PathBuf::from("/vault"),
+        fix: None,
+    };
+    let held = sessions.insert_session("held".to_string(), of_the_app, tokio::io::sink());
+    held.unwrap();
+    for (gone, ends) in [(PageGone::Reloaded, false), (PageGone::Closed, true)] {
+        let ending = sessions.orphan_window("main", gone).unwrap();
+        assert_eq!(sessions.end_each(ending, |_| Ok(())), Ok(()));
+        assert_eq!(sessions.contains("held"), !ends);
+    }
+}
+
 /// A closed window has no page to come back, so each of its agents ends at once, waiting or
 /// working; another window's agent is untouched. One whose end failed is orphaned, so its next
 /// request tries again.
