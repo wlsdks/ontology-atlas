@@ -84,19 +84,39 @@ fn own_number(text: &str, before: &str, chain: &Chain) -> Option<Found> {
         .or_else(|| card(text, chain))
 }
 
-/// `text` without the characters that show nothing and change nothing a reader of these languages
-/// sees: zero-width spaces, soft hyphens, marks of direction, tags and the marks that choose a rare
-/// form of a character. A joiner and U+FE0F stay, since emoji are built with them.
+/// Whether `character` shows nothing and changes nothing a reader of these languages sees: a
+/// zero-width space, a soft hyphen, a mark of direction, a tag, or a mark that chooses a rare form.
+fn is_hidden(character: char) -> bool {
+    matches!(
+        character,
+        '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}' | '\u{200E}' | '\u{200F}'
+            | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}'
+            | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}' | '\u{E0100}'..='\u{E01EF}'
+    )
+}
+
+/// `text` without its hidden characters. U+FE0F and a joiner between two letters or signs of
+/// another script stay, since emoji and some scripts are written with them; a joiner beside a digit
+/// or an ASCII character shows nothing, and would hide a number from the masks.
 pub(crate) fn without_hidden(text: &str) -> String {
-    let is_hidden = |character: char| {
-        matches!(
-            character,
-            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}' | '\u{200E}' | '\u{200F}'
-                | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}'
-                | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}' | '\u{E0100}'..='\u{E01EF}'
-        )
+    let is_other_script = |beside: Option<char>| {
+        beside.is_some_and(|character| !character.is_ascii() && !character.is_numeric())
     };
-    text.replace(is_hidden, "")
+    let mut shown = String::with_capacity(text.len());
+    let mut characters = text
+        .chars()
+        .filter(|&character| !is_hidden(character))
+        .peekable();
+    while let Some(character) = characters.next() {
+        let is_joiner = matches!(character, '\u{200C}' | '\u{200D}');
+        if !is_joiner
+            || (is_other_script(shown.chars().next_back())
+                && is_other_script(characters.peek().copied()))
+        {
+            shown.push(character);
+        }
+    }
+    shown
 }
 
 /// Whether a character may stand in an address written in ASCII.
@@ -885,6 +905,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_joiner_that_makes_an_emoji_or_a_word_stays() {
+        for text in [
+            "\u{1F468}\u{200D}\u{1F469}",
+            "\u{645}\u{6CC}\u{200C}\u{62E}",
+        ] {
+            assert_eq!(without_hidden(text), text);
+        }
+    }
+
+    #[test]
     fn a_phone_number_and_an_address_are_masked_and_the_words_around_them_stay() {
         for number in [
             "010-1234-5678",
@@ -894,6 +924,8 @@ mod tests {
             "010 - 1234 - 5678",
             "010\u{2013}1234\u{2013}5678",
             "\u{FF10}\u{FF11}\u{FF10}-1234-5678",
+            "010-12\u{200D}34-56\u{200C}78",
+            "010-\u{200D}\u{200C}1234-5678",
             "011-123-4567",
             "02-123-4567",
             "(02) 1234-5678",
