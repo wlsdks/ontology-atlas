@@ -142,11 +142,11 @@ async fn carry<R: Runtime>(
     attachment: Arc<Attachment>,
     frames: Channel<Response>,
 ) {
-    loop {
+    let is_heard = loop {
         match attachment.next().await {
             Ok(Some(frame)) => {
                 if frames.send(Response::new(frame)).is_err() {
-                    break;
+                    break false;
                 }
                 continue;
             }
@@ -157,9 +157,13 @@ async fn carry<R: Runtime>(
             }
             Err(Unwritten::Panicked) => log::error!("the present of {stream} panicked"),
         }
+        break true;
+    };
+    // The place is free before the page hears the end: it may ask at once. This aborts the task it
+    // runs in, which takes hold only at an await, and none follows.
+    app.state::<PageStreams>().close(&place);
+    if is_heard {
         // A window that is gone hears no end.
         let _ = frames.send(told(END));
-        break;
     }
-    app.state::<PageStreams>().close(&place);
 }
