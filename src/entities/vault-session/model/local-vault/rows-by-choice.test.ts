@@ -19,8 +19,14 @@ it('stands by one that is there, and by a lost one only where all are lost', () 
   expect(rowsByChoice([web, api], [dev], new Set([web, api]))[0]!.id).toBe(web.id);
 });
 
-it('leaves a project alone that opens by itself, and a folder beside one', () => {
+it('takes with the last row every choice that would be left without one', () => {
+  const inside = { folder: '/dev/web', open: ['/dev/web'] };
+  expect(pathsOf(rowsByChoice([web, api], [dev, inside], new Set())[0]!)).toEqual(['/dev', '/dev/web', '/dev/web/atlas', '/dev/api']);
+  // One project alone is a row by its own name, and its choice goes with it all the same.
+  expect(rowsByChoice([web], [inside], new Set())[0]!.choice).toMatchObject({ folder: '/dev/web', count: 1, alsoIn: [] });
+});
+
+it('leaves a folder beside a project alone', () => {
   const beside = record('/dev/web-old');
-  expect(rowsByChoice([web, beside], [{ folder: '/dev', open: ['/dev/web'] }], new Set())).toEqual([web, beside]);
   expect(rowsByChoice([beside], [dev], new Set())).toEqual([beside]);
 });

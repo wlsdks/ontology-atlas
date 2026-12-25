@@ -13,24 +13,27 @@ const isIn = (place: string, project: string) => place === project || place.star
  * single lost project never makes the folder look lost. `records` is newest first. O(records · open projects).
  */
 export function rowsByChoice(records: readonly LocalFsHandleRecord[], choices: readonly FolderChoice[], missing: ReadonlySet<LocalFsHandleRecord>): LocalFsHandleRecord[] {
+  const has = ({ open }: FolderChoice, root: string) => open.some((project) => isIn(root, project));
   const of = new Map<FolderChoice, LocalFsHandleRecord[]>();
-  const alone: (LocalFsHandleRecord | FolderChoice)[] = [];
+  const rows: (LocalFsHandleRecord | FolderChoice)[] = [];
   for (const record of records) {
     const root = record.desktopRootPath;
-    // The folder alone, opened as one, is a row of its own.
-    const choice = root === undefined ? undefined : choices.find(({ open }) => open.length > 1 && open.some((project) => isIn(root, project)));
-    if (choice === undefined) alone.push(record);
+    // The folder itself, opened as one, is a row of its own.
+    const choice = root === undefined ? undefined : choices.find((one) => has(one, root));
+    if (choice === undefined) rows.push(record);
     else if (of.has(choice)) of.get(choice)!.push(record);
     else {
       of.set(choice, [record]);
-      alone.push(choice);
+      rows.push(choice);
     }
   }
-  return alone.map((one) => {
+  const without = choices.filter((one) => !of.has(one));
+  return rows.map((one) => {
     if (!('open' in one)) return one;
     const members = of.get(one)!;
     const name = one.folder.split(/[\\/]/).filter(Boolean).at(-1) ?? one.folder;
-    return { ...(members.find((record) => !missing.has(record)) ?? members[0]!), choice: { folder: one.folder, name, count: one.open.length, records: members } };
+    const alsoIn = without.filter((other) => members.some(({ desktopRootPath }) => has(other, desktopRootPath!))).map(({ folder }) => folder);
+    return { ...(members.find((record) => !missing.has(record)) ?? members[0]!), choice: { folder: one.folder, name, count: one.open.length, alsoIn, records: members } };
   });
 }
 
@@ -46,8 +49,11 @@ export async function listFolders(): Promise<LocalFsHandleRecord[]> {
   return rowsByChoice(records, choices, new Set(members.filter((_, at) => places[at] === 'missing')));
 }
 
+/** The picked folders whose choice goes with a row. */
+export const foldersOf = ({ choice }: LocalFsHandleRecord): readonly string[] => (choice ? [choice.folder, ...choice.alsoIn] : []);
+
 /** The stored records a row stands for. */
 export const recordsOf = (record: LocalFsHandleRecord): readonly LocalFsHandleRecord[] => record.choice?.records ?? [record];
 
 /** Every place that leaves the list with a row. */
-export const pathsOf = (record: LocalFsHandleRecord): string[] => [...(record.choice ? [record.choice.folder] : []), ...recordsOf(record).flatMap(({ desktopRootPath }) => desktopRootPath ?? [])];
+export const pathsOf = (record: LocalFsHandleRecord): string[] => [...foldersOf(record), ...recordsOf(record).flatMap(({ desktopRootPath }) => desktopRootPath ?? [])];

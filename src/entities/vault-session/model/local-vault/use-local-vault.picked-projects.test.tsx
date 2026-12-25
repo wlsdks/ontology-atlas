@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   listed: [] as unknown[],
   open: [] as string[],
   gone: [] as string[],
+  put: [] as string[],
 }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: async () => null }));
 vi.mock('@/shared/config/several-projects', () => ({ SEVERAL_PROJECTS: true }));
@@ -33,7 +34,7 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async (path: string) => !mocks.gone.includes(path) }));
 vi.mock('@/entities/local-fs-handle', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  putLocalFsHandle: async () => {},
+  putLocalFsHandle: async ({ desktopRootPath }: { desktopRootPath: string }) => void mocks.put.push(desktopRootPath),
   getLocalFsHandle: async () => mocks.listed[0] ?? null,
   listRecentLocalFsHandles: async () => mocks.listed,
   touchLocalFsHandle: async () => {},
@@ -55,6 +56,7 @@ beforeEach(() => {
   mocks.listed = [];
   mocks.open = [];
   mocks.gone = [];
+  mocks.put = [];
 });
 const hook = () => renderHook(() => useLocalVaultInternal()).result;
 
@@ -110,4 +112,6 @@ it.each([
   await waitFor(() => expect(mocks.opens.map(({ rootPath }) => rootPath)).toEqual([front]));
   expect(result.current.awaitingVaultChoice).toBe(false);
   expect(result.current.recentVaults).toHaveLength(1);
+  // What is read of the replacement is written with its own record.
+  expect(mocks.put).toEqual(gone.length > 0 ? [front] : []);
 });
