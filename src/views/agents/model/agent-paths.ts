@@ -261,14 +261,18 @@ export const FEATURED_RUNTIME_IDS: readonly string[] = [
   'opencode',
   'goose',
   'amp-acp',
-  'kimi',
+  'kimi-code',
 ];
 
-/** Name, description or id, case-insensitive: people remember one or the other. */
-export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label' | 'description'>, query: string): boolean {
+/**
+ * The agents whose name or id holds what was typed, whatever its case. Only when none does is the maker's
+ * line read, so that a maker's name finds its agent; read always, "co" would find every "coding agent".
+ */
+export function matchingAgents<Agent extends { label: string; runtime: Pick<AcpRuntimeStatus, 'id' | 'label' | 'description'> }>(agents: readonly Agent[], query: string): Agent[] {
   const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return `${runtime.label} ${runtime.description} ${runtime.id}`.toLowerCase().includes(needle);
+  const holding = (textOf: (agent: Agent) => string) => agents.filter((agent) => textOf(agent).toLowerCase().includes(needle));
+  const named = holding(({ label, runtime }) => `${label} ${runtime.label} ${runtime.id}`);
+  return named.length > 0 ? named : holding(({ runtime }) => runtime.description);
 }
 
 /**

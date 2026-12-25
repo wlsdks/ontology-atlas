@@ -9,14 +9,14 @@ import type { ChatAgentEntry } from '../../model/chat-agents';
 import { ExternalLink } from '../agent-actions';
 import type { useCheckOf } from './detail-parts';
 
-/** A sheet of reading about one agent over the page: its title, and Close beside it. */
-export function AgentDialog({ open, title, testId, onClose, children }: { open: boolean; title: string; testId: string; onClose: () => void; children: ReactNode }) {
+/** A sheet about one agent over the page: its title, and Close beside it. */
+export function AgentDialog({ open, title, mark, testId, onClose, onExited, children }: { open: boolean; title: string; mark?: ReactNode; testId: string; onClose: () => void; onExited?: () => void; children: ReactNode }) {
   const t = useTranslations('agents.chat');
   const titleId = useId();
   return (
-    <Dialog open={open} onClose={onClose} size="md" labelledBy={titleId} testId={testId} initialFocus="container" className="max-h-[calc(100dvh-4rem)] overflow-y-auto px-6 py-5">
-      <div className="flex items-baseline justify-between gap-6">
-        <h2 id={titleId} className="min-w-0 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</h2>
+    <Dialog open={open} onClose={onClose} onExited={onExited} size="md" labelledBy={titleId} testId={testId} initialFocus="container" className="max-h-[calc(100dvh-4rem)] overflow-y-auto px-6 py-5">
+      <div className="flex items-center justify-between gap-6">
+        <h2 id={titleId} className="flex min-w-0 items-center gap-3 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{mark}{title}</h2>
         <TextPress data-testid={`${testId}-close`} onClick={onClose}>{t('close')}</TextPress>
       </div>
       {children}
@@ -27,12 +27,10 @@ export function AgentDialog({ open, title, testId, onClose, children }: { open: 
 const RULE = 'border-t border-[color:var(--color-divider)] pt-4';
 
 /** What an agent is, as detection read it, and the presses that are not needed every day. */
-export function DetailsDialog({ entry, open, remove, toMcp, onClose }: {
+export function DetailsDialog({ entry, open, remove, onClose }: {
   entry: ChatAgentEntry;
   open: boolean;
   remove?: ReactNode;
-  /** For an agent without a chat here: the way to its MCP page, or null where Atlas writes no file for it. */
-  toMcp?: ReactNode;
   onClose: () => void;
 }) {
   const t = useTranslations('agents.chat');
@@ -50,12 +48,9 @@ export function DetailsDialog({ entry, open, remove, toMcp, onClose }: {
   ] as const;
   return (
     <AgentDialog open={open} title={chats ? t('detailsOf', { agent: entry.label }) : entry.label} testId="agents-details" onClose={onClose}>
-      {chats ? null : (
-        <div className="mt-2 grid gap-3 break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-          {/* The registry writes this line in English for every language; here it says what an unfamiliar name is. */}
-          {runtime.description ? <p lang="en" data-testid="agents-chat-description">{runtime.description}</p> : null}
-          <p>{t('noChat')} {toMcp ? t('noChatMcp') : t('mcpNone')}</p>
-        </div>
+      {/* The registry writes this line in English for every language; here it says what an unfamiliar name is. */}
+      {chats || !runtime.description ? null : (
+        <p lang="en" data-testid="agents-chat-description" className="mt-2 break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">{runtime.description}</p>
       )}
       <dl data-testid="agents-chat-facts" className={cn('mt-5 grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] gap-y-2', !chats && RULE)}>
         {rows.map((row) => row.value === null ? null : (
@@ -75,7 +70,6 @@ export function DetailsDialog({ entry, open, remove, toMcp, onClose }: {
         </p>
       ) : null}
       <div className="mt-5 flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-2 empty:hidden">
-        {toMcp}
         {runtime.website ? <ExternalLink href={runtime.website} className={textPressClass()}>{t('website')}</ExternalLink> : null}
         {remove ? <span className="ml-auto">{remove}</span> : null}
       </div>

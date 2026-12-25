@@ -357,3 +357,29 @@ fn an_installed_adapter_wins_over_npx() {
         "the installed adapter must be found"
     );
 }
+
+/// The screen tells a person to start such a copy by its path, so the person's own program must never read as one.
+#[test]
+fn a_program_in_the_apps_own_folder_is_told_from_the_persons_own() {
+    let managed = test_bin("app-data").join("managed-node").join("bin");
+    let files: HashSet<PathBuf> = [managed.join("grok"), test_bin("muse")].into();
+    let path_env = test_path_env();
+    let dirs = empty_dirs();
+    let (is_exec, list, read) = probe_with(&files, &dirs);
+    let probe = FsProbe {
+        is_executable: &is_exec,
+        list_dir: &list,
+        read_text: &read,
+        login_ok: &|_, _, _, _| None,
+    };
+    let out = detect_runtimes(
+        None,
+        Some(path_env.as_os_str()),
+        &probe,
+        Some(&managed),
+        None,
+    );
+    let of = |id: &str| out.iter().find(|r| r.id == id).unwrap();
+    assert!(of("grok-build").cli_path.is_some() && of("grok-build").cli_in_app);
+    assert!(of("muse-code").cli_path.is_some() && !of("muse-code").cli_in_app);
+}

@@ -38,6 +38,11 @@ export function markOf(runtime: AcpRuntimeStatus | null, client: AgentClient | n
   return bundled ? { icon: bundled.icon, ink: runtime?.brandInk ?? bundled.brandInk } : { icon: null, ink: null };
 }
 
+/** `~/…` for a path under the home folder, so its last names stay in view. */
+export function homeRelative(path: string): string {
+  return path.replace(/^\/Users\/[^/]+(?=\/)/, '~');
+}
+
 /** A link out of the app, as a chip, or as `className` draws it. */
 export function ExternalLink({ href, children, testId, className }: { href: string; children: ReactNode; testId?: string; className?: string }) {
   return (
@@ -53,6 +58,18 @@ export function ExternalLink({ href, children, testId, className }: { href: stri
       </span>
       {children}
     </a>
+  );
+}
+
+/** The text a press runs, writes or copies. An absolute path outruns a narrow column: it wraps, as a sideways scroll would hide its end. */
+export function EntryText({ children, testId = 'agents-mcp-entry' }: { children: string; testId?: string }) {
+  return (
+    <pre
+      data-testid={testId}
+      className="atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
+    >
+      {children}
+    </pre>
   );
 }
 

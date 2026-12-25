@@ -43,7 +43,7 @@ async function show(calls: Parameters<typeof scriptedAgentAccounts>[0] = {}, cod
   const agents = codex === null ? [claude] : [claude, { ...claude, id: 'codex-acp', label: 'Codex', state: codex, cliPath: '/usr/local/bin/codex' }];
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
-      <AgentsBoard list={chatAgentListOf(agents, [], true)} finding={false} mcpClients={new Set()} above={null} onOpenChat={vi.fn()} onOpenMcp={vi.fn()} onRuntimesChanged={vi.fn()} />
+      <AgentsBoard list={chatAgentListOf(agents, [], true)} finding={false} query="" folder={{ text: null, folderOpen: false }} above={null} onOpenChat={vi.fn()} onRuntimesChanged={vi.fn()} />
     </IntlProvider>,
   );
   await settle();
