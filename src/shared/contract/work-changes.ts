@@ -4,6 +4,8 @@
 export interface WorkChangesOperations {
   /** Which files each started task of a repository changed, and which other task changes the same part. */
   started_work_changes: { kind: 'fetch'; input: StartedWorkChangesInput; output: StartedWorkChangesOutput; code: never };
+  /** What a started task changed in one file, line by line, or why its text is not shown. */
+  started_work_file: { kind: 'fetch'; input: StartedWorkFileInput; output: StartedWorkFileOutput; code: never };
 }
 
 /**
@@ -14,6 +16,13 @@ export type AskedMap = { openId: number, revision: number,
  * The page's count of the times it had Git read again.
  */
 look: number, };
+
+/**
+ * A size in bytes; its field ends in `Bytes`.
+ */
+export type ByteSize = number;
+
+export type Change = "same" | "added" | "removed";
 
 export type ChangedFile = {
 /**
@@ -34,11 +43,53 @@ place: Count, };
  */
 export type Count = number;
 
+export type Encoding = "utf8" | "not-utf8";
+
 export type Extent = "whole" | "at-least";
+
+export type FileRead = { "kind": "read", file: FileText, } | { "kind": "no-longer-changed" } | { "kind": "keeps-changing" } | { "kind": "not-read", why: NotRead, };
+
+export type FileText = {
+/**
+ * The commit it is compared with, as in the list.
+ */
+since: string, how: How,
+/**
+ * When it last changed on disk; null for one that is gone.
+ */
+changedAt: Moment | null, shows: Shows, };
 
 export type How = { "kind": "new" } | { "kind": "edited" } | { "kind": "deleted" } | { "kind": "renamed", before: string, };
 
 export type Kind = "code" | "tests" | "docs";
+
+export type Line = {
+/**
+ * Its number in the file as it was, from 1; null for an added one.
+ */
+before: number | null,
+/**
+ * Its number in the file as it is; null for a removed one.
+ */
+after: number | null, change: Change,
+/**
+ * Its first 2,000 characters.
+ */
+text: LineText,
+/**
+ * How many more characters it has; null for a line that is here whole.
+ */
+cut: Count | null, end: LineEnd, };
+
+/**
+ * How the line ends in the file it is shown from.
+ */
+export type LineEnd = "lf" | "crlf" | "no-newline";
+
+/**
+ * One line without its end.
+ */
+export type LineText = string;
 
 export type Lines = { "kind": "counted", added: Count, removed: Count, } | { "kind": "binary" } | { "kind": "not-counted", why: NotCounted, };
 
@@ -68,9 +119,13 @@ sharedWith: Array<SharedWith>, };
 
 export type PlaceOf = { "kind": "concept", concept: string, note: string, } | { "kind": "module-of", concept: string, note: string, folder: string, } | { "kind": "folder", folder: string, };
 
+export type Row = { "kind": "line", line: Line, } | { "kind": "gap", rows: Count, };
+
 export type SharedWith = { task: TaskId, shares: Shares, };
 
 export type Shares = { "kind": "files", paths: Array<string>, } | { "kind": "part" };
+
+export type Shows = { "kind": "rows", rows: Array<Row>, added: Count, removed: Count, encoding: Encoding, } | { "kind": "empty" } | { "kind": "only-name" } | { "kind": "only-mode" } | { "kind": "image" } | { "kind": "binary" } | { "kind": "too-many-lines", changed: Count, limit: Count, } | { "kind": "too-large", limitBytes: ByteSize, } | { "kind": "withheld", why: Withheld, };
 
 export type StartedWorkChangesInput = {
 /**
@@ -87,6 +142,22 @@ export type StartedWorkChangesOutput = { "kind": "read",
  * Those on the list, the first started first.
  */
 tasks: Array<TaskChanges>, map: MapRead, } | { "kind": "unread", why: Unread, };
+
+export type StartedWorkFileInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * The id the task has in the list of started work.
+ */
+task: string,
+/**
+ * As `started_work_changes` gave it, from the top of the repository.
+ */
+path: string, };
+
+export type StartedWorkFileOutput = { "kind": "asked", answer: FileRead, } | { "kind": "no-such-task" } | { "kind": "unread", why: Unread, };
 
 export type TaskChanges = { task: TaskId, read: TaskRead, };
 
@@ -113,3 +184,8 @@ places: Array<Place>, } | { "kind": "not-read", why: NotRead, };
 export type Total = { files: Count, added: Count, removed: Count, extent: Extent, };
 
 export type Unread = "not-supported-here" | "not-granted" | "no-repository";
+
+/**
+ * Why no text of the file is sent.
+ */
+export type Withheld = "secret-name" | "login-file" | "unclear-name" | "link" | "not-a-file" | "from-secret" | "unknown-origin" | "filter" | "converted";

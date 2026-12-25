@@ -12,7 +12,7 @@ use crate::compositions::work_changes::reads::{Reads, locked};
 
 pub(crate) struct StartedWorkChanges;
 
-const LONGEST_PATH: usize = 4096;
+pub(super) const LONGEST_PATH: usize = 4096;
 /// How long Git may read of the deadline; the map's answer comes after it.
 const GIT_READS: Duration = Duration::from_secs(15);
 
@@ -101,7 +101,7 @@ impl Fetches<StartedWorkChanges> for Reads {
                 shared: &repository.shared,
                 main_line: &repository.main_line,
                 tasks: &tasks,
-                holds_secret: &self.holds_secret,
+                holds_secret: self.secret.of_the_list,
                 limits: Limits {
                     whole_question: budget.share(GIT_READS).left()?,
                     ..Limits::default()
@@ -131,7 +131,7 @@ impl Fetches<StartedWorkChanges> for Reads {
     }
 }
 
-fn asked_of(task: TaskFolder) -> Asked {
+pub(super) fn asked_of(task: TaskFolder) -> Asked {
     Asked {
         task: task.id.to_string(),
         worktree: match task.stands {
