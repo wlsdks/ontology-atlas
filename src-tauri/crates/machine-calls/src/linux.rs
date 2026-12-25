@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use crate::proc_stat;
 use crate::process_key::{ProcessKey, StartTime};
-use crate::processes::{ProcessRecord, Unlisted};
+use crate::processes::{ProcessRecord, SessionTerminal, Unlisted};
 use crate::signal;
 
 pub(crate) fn own_uid() -> u32 {
@@ -45,10 +45,10 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
 }
 
-pub(crate) fn on_terminal(device: u32) -> Vec<u32> {
+pub(crate) fn on_terminal(terminal: SessionTerminal) -> Vec<u32> {
     let is_on_it = |pid: &u32| {
         stat_line(*pid)
-            .is_ok_and(|line| proc_stat::parse(&line).is_some_and(|stat| stat.terminal == device))
+            .is_ok_and(|line| proc_stat::parse(&line).is_some_and(|stat| stat.is_on(terminal)))
     };
     let running = process_ids().unwrap_or_default();
     running.into_iter().filter(is_on_it).collect()
@@ -63,6 +63,8 @@ pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None
 }
 
+/// The kernel cuts a program's name at 15 bytes, also inside a letter.
 pub(crate) fn stat_line(pid: u32) -> io::Result<String> {
-    std::fs::read_to_string(format!("/proc/{pid}/stat"))
+    let line = std::fs::read(format!("/proc/{pid}/stat"))?;
+    Ok(String::from_utf8_lossy(&line).into_owned())
 }

@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::process_key::ProcessKey;
-use crate::processes::{Listed, ProcessRecord, Processes, Unlisted};
+use crate::processes::{Listed, ProcessRecord, Processes, SessionTerminal, Unlisted};
 use crate::resources::{
     ComputerUse, CpuTicks, Memory, ProgramArguments, Resources, Unmeasured, Usage,
 };
@@ -290,9 +290,12 @@ impl Processes for ScriptedProcesses {
         (record.name == "login").then_some(record.parent)
     }
 
-    fn on_terminal(&self, device: u32) -> Vec<u32> {
+    fn on_terminal(&self, terminal: SessionTerminal) -> Vec<u32> {
         let script = self.script();
-        let on = script.terminals.iter().filter(|(_, on)| *on == device);
+        let on = script
+            .terminals
+            .iter()
+            .filter(|(_, on)| *on == terminal.device);
         on.map(|(pid, _)| *pid).collect()
     }
 

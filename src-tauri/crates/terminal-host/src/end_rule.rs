@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::{ProcessRecord, Processes, Unlisted};
+use machine_calls::processes::{ProcessRecord, Processes, SessionTerminal, Unlisted};
 use machine_calls::signal::Signal;
 
 /// Takes in the programs whose parent ended: launchd, or the init of Linux.
@@ -45,8 +45,12 @@ impl Ending {
         first.extend(
             roots
                 .iter()
-                .filter_map(|root| root.device)
-                .flat_map(|device| computer.on_terminal(device)),
+                .filter_map(|root| {
+                    let leader = root.key.pid();
+                    let device = root.device?;
+                    Some(SessionTerminal { device, leader })
+                })
+                .flat_map(|terminal| computer.on_terminal(terminal)),
         );
         self.add_under(&running, first);
         Ok(())

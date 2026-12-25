@@ -33,7 +33,7 @@ const HOOK_WAITS: u64 = 24 * 60 * 60;
 /// folder first, as `zsocket` finds no name with a Korean letter in it. It ends well whatever happens, or
 /// Claude Code would tell the person of a hook that failed.
 const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; zmodload zsh/net/socket || exit 0
-atlas_asked=$(</dev/stdin); case $atlas_asked in (*'"agent_id":'*) exit 0 ;; esac
+atlas_asked=$(/bin/cat); case $atlas_asked in (*'"agent_id":'*) exit 0 ;; esac
 cd -q -- "$1" && zsocket asks || exit 0; print -rn -u $REPLY -- "$atlas_asked"; IFS= read -r -u $REPLY atlas_answer && print -r -- "$atlas_answer"; exit 0"#;
 
 /// Of one terminal. Claude Code asks for a few at once at most, as for two web pages.
