@@ -11,7 +11,10 @@ export const MENU_BAR_SOURCES = 'assets/brand/menu-bar';
 export const MENU_BAR_ICONS = 'src-tauri/icons/menu-bar';
 const PIXELS = 44;
 
-/** Each state's name and its picture's bytes. */
+/**
+ * Each state's name and its picture's bytes.
+ * @returns {Promise<[string, Buffer][]>}
+ */
 export async function menuBarIcons(root = process.cwd()) {
   const sources = readdirSync(join(root, MENU_BAR_SOURCES)).filter((file) => file.endsWith('.svg')).sort();
   return Promise.all(

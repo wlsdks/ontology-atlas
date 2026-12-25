@@ -262,7 +262,8 @@ session list, and on macOS Work reads it:
   ([the decision](../records/decisions/2026-12-19-for-you-reads-claude-sessions-37ad7ca2-e4bc-4da2-a0af-a31c35a8afaa.md)),
   while the session-list switch is on and a Claude Code process is seen: once
   in ten seconds, or a second after such a process appears or ends, one read
-  serving both and never two at once. With neither page visible, nothing runs.
+  serving both and never two at once. With neither page visible, no page asks;
+  [the menu bar](menu-bar.md) asks for itself.
   A state can therefore show up to ten seconds late.
   While the processes are not read just now nothing is asked: the answer is
   `refused`, the sessions shown stay, and the reads menu and Needs you say that
