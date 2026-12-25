@@ -10,12 +10,13 @@ use std::path::Path;
 use super::documents::ReadDocument;
 use super::scope::excerpt_source_path;
 use super::string;
-use crate::git::{
-    RecheckDiffRequest, code_dates, find_repo_root, git_recheck_causes, git_recheck_diffs,
-    lone_local_git_read, note_dates,
+use git_calls::repo::find_repo_root;
+use git_calls::runner::lone_local_git_read;
+use git_review::{
+    RecheckDiffRequest, code_dates, git_recheck_causes, git_recheck_diffs, note_dates,
 };
-use crate::rfc3339::Timestamp;
-use crate::vault::BoundSource;
+use granted_vault::BoundSource;
+use rfc3339_time::Timestamp;
 
 #[cfg(test)]
 mod tests;

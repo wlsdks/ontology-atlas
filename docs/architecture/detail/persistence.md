@@ -44,7 +44,7 @@ What was not held (MEASURED at `7cfd84fb46`, production text of each file, lower
 |---|---|---|
 | plain `fs::write(` (no temporary, no flush) | 8 | 12 |
 | `from_utf8_lossy` | 28 | 60 |
-| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:889`, `gray_area/rpc.rs:202`, `vault-agent/src/agent_setup.rs:125`, `vault-agent/src/agent_setup/stable_copy.rs:162`) | |
+| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:889`, `gray-area/src/rpc.rs:202`, `vault-agent/src/agent_setup.rs:125`, `vault-agent/src/agent_setup/stable_copy.rs:162`) | |
 
 What a flush costs on this Mac (MEASURED: 200 appends of one 200-byte line, Python, in the
 scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to the disk

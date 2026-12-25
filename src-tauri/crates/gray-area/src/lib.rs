@@ -1,19 +1,44 @@
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take owned arguments"
+//! Gray area: whether the documents a person chose still say what the connected code does. The bundled
+//! MCP server reads both sides, Git dates them, and the answer is evidence with no verdict.
+//!
+//! A check only reads: it writes nothing into the vault or the code, and stops at fixed counts and sizes.
+#![deny(unsafe_code)]
+#![cfg_attr(
+    test,
+    expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "a test makes its repository with the plain Git"
+    )
 )]
+
+#[cfg(test)]
+use test_git_settings as _;
+
 mod changed_code;
+pub mod commands;
 mod documents;
 mod left_out;
-pub(crate) mod operations;
-pub(crate) mod reads;
+pub mod operations;
+pub mod reads;
+#[expect(
+    clippy::disallowed_types,
+    reason = "the one module that starts a program, the bundled MCP server"
+)]
 mod rpc;
-pub(crate) mod scope;
+mod scope;
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_types,
+    unsafe_code,
+    reason = "the one module that makes a system call with no safe wrapper, on the program `rpc` starts"
+)]
+mod system_calls;
 
-use crate::git::verify_identity;
-use crate::vault::{BoundSource, GrantedVault, resolve_binding, resolve_binding_metadata};
 use changed_code::read_drift;
 use documents::ReadDocument;
+use git_calls::repo::verify_identity;
+use granted_vault::{BoundSource, GrantedVault, resolve_binding};
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
@@ -403,47 +428,10 @@ fn read_evidence(
     let mut identity = serde_json::to_vec(&basis).map_err(|_| "reader_unavailable")?;
     identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "reader_unavailable")?);
     Ok(json!({
-        "contract":"grayAreaEvidence:v1","leftOut":checked.left_out(),"snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
+        "contract":"grayAreaEvidence:v1","leftOut":checked.left_out(),"snapshotId":digest(&identity),"measuredAt":rfc3339_time::now_text(),"basis":basis,
         "nodes":documents,"edges":edges,"imports":imports,"drift":drift.rows,"recordedReads":recorded_reads,"witnesses":witnesses,
         "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":unresolved,"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":reads_limited,"recordedReadsTotal":reads_total,"dates":drift.dates,"undated":drift.undated,"limits":limits}
     }))
-}
-
-/// The evidence of one check. A document whose `uid` does not tell it apart is left out and named
-/// under `leftOut`, in the answer and beside the `code` of a refusal it may have caused.
-#[tauri::command(async)]
-pub fn read_gray_area_evidence(
-    vault_path: String,
-    project_slug: String,
-    selected_uids: Vec<String>,
-    expected_binding_digest: String,
-) -> Result<Value, Value> {
-    crate::blocking::in_place(|| {
-        let vault = opened_vault(&vault_path).map_err(Value::String)?;
-        let binding = resolve_binding(&vault, &project_slug).map_err(Value::String)?;
-        same_folder(&binding).map_err(Value::String)?;
-        if binding.binding_digest != expected_binding_digest {
-            return Err(json!("binding_changed"));
-        }
-        // Taken before the notes may be copied, so words saved in between never pass as the ones read.
-        let body_digest = vault_digest(&vault).map_err(Value::String)?;
-        let checked = CheckedVault::of(&vault).map_err(Value::String)?;
-        read_evidence(
-            &vault_path,
-            &checked,
-            project_slug,
-            selected_uids,
-            binding,
-            body_digest,
-        )
-        .map_err(|code| {
-            if checked.left_out().is_empty() {
-                Value::String(code)
-            } else {
-                json!({"code":code,"leftOut":checked.left_out()})
-            }
-        })
-    })
 }
 
 /// Whether the import scan left files out: it stopped at the cap while the inventory holds more
@@ -493,63 +481,8 @@ fn check_basis(
     }
     Ok(true)
 }
-#[tauri::command(async)]
-pub fn check_gray_area_evidence(
-    vault_path: String,
-    basis: EvidenceBasis,
-    witnesses: Vec<Value>,
-) -> Result<bool, String> {
-    crate::blocking::in_place(|| check_basis(&vault_path, &basis, &witnesses))
-}
-
-#[tauri::command(async)]
-pub fn preview_gray_area_scope(
-    vault_path: String,
-    project_slug: String,
-    selected_source_path: Option<String>,
-    expected_binding_digest: Option<String>,
-) -> Result<Value, Value> {
-    crate::blocking::in_place(|| {
-        let vault = opened_vault(&vault_path).map_err(Value::String)?;
-        let binding = resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
-        if let Some(reason) = binding.rejection() {
-            return Err(json!(format!("vault-root-rejected:{reason}")));
-        }
-        if selected_source_path.is_some() != expected_binding_digest.is_some()
-            || expected_binding_digest
-                .as_ref()
-                .is_some_and(|digest| digest != &binding.binding_digest)
-        {
-            return Err(json!("binding_changed"));
-        }
-        if let Some(selected) = selected_source_path
-            && !binding.is_at(&selected)
-        {
-            return Err(json!("source_selection_mismatch"));
-        }
-        if let Err(error) = binding.granted() {
-            if error != "source-root-not-granted" {
-                return Err(Value::String(error));
-            }
-            let explained = crate::vault::explain_refusal(error);
-            let (code, detail) = explained
-                .split_once(": ")
-                .map_or((explained.as_str(), None), |(code, detail)| {
-                    (code, Some(detail))
-                });
-            return Err(
-                json!({"code":code,"detail":detail,"sourcePath":binding.path_text(),"bindingDigest":binding.binding_digest}),
-            );
-        }
-        same_folder(&binding).map_err(Value::String)?;
-        Ok(
-            json!({"projectSlug":project_slug,"sourcePath":binding.path_text(),"sourceId":binding.source_id,"bindingDigest":binding.binding_digest,"maxFiles":MAX_FILES}),
-        )
-    })
-}
-
 #[cfg(all(test, unix))]
-#[path = "gray_area/tests.rs"]
+#[path = "tests.rs"]
 #[expect(
     clippy::unwrap_used,
     reason = "test helpers unwrap, and Clippy does not read a `cfg(all(test, unix))` module as tests"
@@ -565,6 +498,9 @@ mod unix_tests;
 )]
 mod unsupported_platform_tests {
     use super::*;
+    use crate::commands::{
+        check_gray_area_evidence, preview_gray_area_scope, read_gray_area_evidence,
+    };
     use std::fs;
 
     #[test]
@@ -579,12 +515,12 @@ mod unsupported_platform_tests {
                 .as_nanos()
         ));
         fs::create_dir(&root).unwrap();
-        let root = crate::vault::GrantedVault::named(root.to_str().unwrap()).unwrap();
+        let root = granted_vault::GrantedVault::named(root.to_str().unwrap()).unwrap();
         fs::create_dir(root.join(".ontology-atlas")).unwrap();
         let source = b"export const untouched = true;\n";
         fs::write(root.join("source.ts"), source).unwrap();
         let source_id =
-            ::project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
+            project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root.to_string_lossy(),"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         let sidecar = json!({"contractVersion":1,"bindings":[binding]}).to_string();
         fs::write(root.join(".ontology-atlas/project-sources.json"), &sidecar).unwrap();

@@ -16,6 +16,7 @@
 //! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness` and
 //! `work-screen` too, `workarounds` whole, and those of `vault-agent`, whose turn of a model
 //! `src/llm.rs` lends.
+//! `gray-area` it lends to none: the root alone wires it.
 
 use std::collections::BTreeSet;
 
@@ -63,7 +64,7 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 9] = [
+const LENT: [(&str, Option<&str>, &str); 10] = [
     ("git_calls", Some("git"), "`crate::git`"),
     ("git_review", Some("git"), "`crate::git`"),
     (
@@ -97,6 +98,7 @@ const LENT: [(&str, Option<&str>, &str); 9] = [
         "`crate::work_status` or `crate::harness_conflicts`",
     ),
     ("workarounds", None, "`crate::workarounds`"),
+    ("gray_area", None, "for nothing of `gray-area`"),
 ];
 
 fn is_of(file: &File, module: &str) -> bool {

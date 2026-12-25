@@ -2694,6 +2694,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "gray-area"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "git-review",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "ontology-graph",
+ "project-source",
+ "rfc3339-time",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "vault-document",
+ "vault-index",
+]
+
+[[package]]
 name = "gtk"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4469,6 +4500,7 @@ dependencies = [
  "git-calls",
  "git-review",
  "granted-vault",
+ "gray-area",
  "hardened-git",
  "icu_collator",
  "icu_provider",
@@ -4489,7 +4521,6 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "once_cell",
- "ontology-graph",
  "open-folder",
  "organization-documents",
  "project-source",

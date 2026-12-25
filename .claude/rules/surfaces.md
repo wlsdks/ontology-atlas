@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,git-review,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-validation,work-screen,workarounds,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-validation,work-screen,workarounds,worktree-conflicts}/**"
   - "src-tauri/crates/terminal-host/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
@@ -52,7 +52,7 @@ fork.
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | the folder-handle shape over native commands; the remembered record carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | runs Git for the whole repository around the vault: reads its changes and history, and writes only what a press names (`surface-exceptions.md`, "Git"); on a press, starts Git in the untracked project above an Atlas-made folder (seventeenth exception below) |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | API keys live only in the OS keychain |
-| Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | local folder confirmation and secure bounded reads are macOS-only |
+| Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/crates/gray-area/src/` | local folder confirmation and secure bounded reads are macOS-only |
 | Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/crates/granted-vault/src/location.rs` | the native picker grants read-only source access, not vault write access; Atlas keeps the pick across launches in its own record in app data, refuses it again at each launch, and drops it when its path no longer resolves to itself |
 | Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/crates/agent-harness/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | scans allow-listed harness files, dot directories included (second exception below) |
 | Code reader | `src/shared/lib/project-source/tauri-code-reader.ts`, `src-tauri/crates/connected-code/src/code_reader/` | reads the bound code folder, which lies outside the vault folder |

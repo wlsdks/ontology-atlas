@@ -1,9 +1,9 @@
 use super::*;
-use crate::test_folder::TestFolder;
-use crate::vault::EnforcedScope;
+use granted_vault::EnforcedScope;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use test_folder::TestFolder;
 
 /// `repo` as Atlas holds it. Git gets the plain spelling, since on Windows it refuses the long one.
 fn git(repo: &Path, at: &str, args: &[&str]) {
@@ -39,7 +39,7 @@ fn repo(root: &TestFolder, name: &str) -> PathBuf {
         "2026-11-01T00:00:00+09:00",
         &["init", "-q", "-b", "main"],
     );
-    crate::verbatim::canonicalize(&at).unwrap()
+    confined_files::verbatim::canonicalize(&at).unwrap()
 }
 
 const COUPON: &str = "export function redeem(input: string) {\n  return input.trim();\n}\n";
@@ -76,9 +76,9 @@ struct Opened<'a> {
 
 impl<'a> Opened<'a> {
     fn new(vault: &'a Path, code: &'a Path) -> Self {
-        crate::test_git::connect(vault, &[("shop", code)]);
-        crate::vault::find_repositories_with(|folder| {
-            crate::git::find_repo_root(folder).ok().flatten()
+        git_calls::test_git::connect(vault, &[("shop", code)]);
+        granted_vault::find_repositories_with(|folder| {
+            git_calls::repo::find_repo_root(folder).ok().flatten()
         });
         // The repository around the vault needs no pick: opening the vault grants its source.
         let picked: &[&Path] = if vault.starts_with(code) {

@@ -815,14 +815,14 @@ format_of = "Rust, whose panic message each line is"
 [[file]]
 place = "scratch"
 path = "atlas-source-namespace-<name>/.captured-input"
-owner = "ontology_atlas::gray_area::rpc"
+owner = "gray_area::rpc"
 written_by = ["snapshot_descriptor"]
 kind = "scratch"
 
 [[file]]
 place = "scratch"
 path = "atlas-source-namespace-<name>/<document>.md"
-owner = "ontology_atlas::gray_area::left_out"
+owner = "gray_area::left_out"
 written_by = ["ReadableCopy::put"]
 kind = "scratch"
 

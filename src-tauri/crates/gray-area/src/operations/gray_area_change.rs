@@ -2,11 +2,11 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
-use crate::git::verify_identity;
-use crate::gray_area::changed_code::{ChangeRead, ChangedSince, read_change};
-use crate::gray_area::reads::Reads;
-use crate::vault::resolve_binding;
-use crate::vault::{AskedVault, GrantedVault, VaultRefused};
+use git_calls::repo::verify_identity;
+use crate::changed_code::{ChangeRead, ChangedSince, read_change};
+use crate::reads::Reads;
+use granted_vault::resolve_binding;
+use granted_vault::{AskedVault, GrantedVault, VaultRefused};
 
 /// Read when a finding opens, since Git looks for secrets in everything between the two commits.
 pub(crate) struct GrayAreaChange;
