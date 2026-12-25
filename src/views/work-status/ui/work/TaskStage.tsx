@@ -19,7 +19,7 @@ import { StageStrip } from './StageStrip';
 import { TaskMark } from './TaskMark';
 import { TaskBox } from './TaskBox';
 import { lostPlaceOf, usePlaceWords } from './use-place-words';
-import { useRefusalWords } from './use-refusal-words';
+import { isAboutPlace, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
 const QUIET_CLASS = 'flex-none text-[color:var(--color-text-secondary)]';
@@ -179,7 +179,9 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const t = useTranslations('workStatus.startWork');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
-  const refused = state.refusal?.task === task.id ? wordsOf(state.refusal.why) : null;
+  const lost = hasEnded(task) ? lostPlaceOf(task) : null;
+  const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
+  const refused = refusal === null || (lost && isAboutPlace(refusal)) ? null : wordsOf(refusal);
   if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
   const isAnswered = isListed || (shown !== null && state.answered.has(shown.id));
@@ -201,7 +203,6 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const hasBegun = hasAnswered || task.fromEarlierRun === null;
   const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : shown?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
 
-  const lost = ended ? lostPlaceOf(task) : null;
   const place = lost && placeWords(task, lost);
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!} word={t('copyCommand')} />
     : place.next === 'chooseFolder' ? <Button size="xs" variant="primary" data-testid="work-choose-folder" className="flex-none" onClick={onChooseFolder}>{t('chooseFolder')}</Button>

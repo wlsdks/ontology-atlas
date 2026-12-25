@@ -28,6 +28,7 @@ vi.mock('./desk', async () => {
     list: async () => ({ is: 'done', value: listed }),
     lost: async () => ({ is: 'done', value: unreadLines }),
     rename: async () => ({ is: 'refused', why: { is: 'tooLong', most: 80, count: 93 } }),
+    continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
   return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
@@ -369,6 +370,16 @@ it('says of a missing folder that it may have been moved, where it belongs and w
   await drawKept({ place: { is: 'there' } });
   expect(screen.getByTestId('work-continue')).toBeVisible();
   expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
+});
+
+it.each([{ where: 'its page', terminals: [] }, { where: 'the strip under its last terminal', terminals: [{ ...startedTask.terminals[0]!, isRunning: false }] }])('says once that a folder is gone, on $where, and still why something else failed', async ({ terminals }) => {
+  const place = { is: 'gone', branchIsThere: true } as const;
+  await drawKept({ place, terminals, canContinue: false });
+  await act(() => workDesk.continueTask('first'));
+  expect(screen.getAllByText(words.place.gone)).toHaveLength(1);
+  expect(screen.queryByTestId('work-refused')).toBeNull();
+  await act(() => workDesk.forget('first'));
+  expect(screen.getByTestId('work-refused')).toHaveTextContent(words.fail.lineStays);
 });
 
 it('says nothing of a folder that is gone when its task is taken off', async () => {
