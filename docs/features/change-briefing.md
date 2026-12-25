@@ -54,7 +54,8 @@ The last section of Merged is the last work that changed code (`src/views/change
 `last_work` in `src-tauri/src/git/briefing/last_work.rs`). On a branch ahead of the integration branch
 it is every commit the branch adds; on the integration branch, the newest first-parent commit or merge
 that changed a code file. Works of documents, tests, generated files or data alone are passed over and
-counted in the sentence under the title. With several connected code folders the newest work is shown.
+counted in the sentence under the title. A branch of several commits is titled by its name, with the
+newest commit in the line above; one commit is titled by itself. With several connected code folders the newest work is shown.
 
 - One rule says which concepts a changed file touches, here, on Merged and in the map's agent marks
   (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). It answers in this order: a
