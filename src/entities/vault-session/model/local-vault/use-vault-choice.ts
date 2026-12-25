@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SEVERAL_PROJECTS } from '@/shared/config/several-projects';
 import {
   CURRENT_LOCAL_FS_HANDLE_ID,
   deleteLocalFsHandle,
@@ -227,7 +226,7 @@ export function useVaultChoice({
       openChosen(async (pick) => {
         // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
         // drawn while the picker is up: nothing has been chosen yet.
-        if (SEVERAL_PROJECTS && !options.starter) {
+        if (!options.starter) {
           const projects = await pickProjectsFolder(pickerTitle);
           if (projects && mountedRef.current && pickerSequenceRef.current === pick) setPickedProjects({ ...projects, pick });
           return null;

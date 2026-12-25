@@ -212,11 +212,12 @@
     "detecting": "正在这台电脑上查找智能体…",
     "empty": {
       "title": "还没有 Claude 和 Codex",
-      "body": "只要有其中一个，就可以在此应用中与 AI 开始工作。"
+      "body": "只要有其中一个，就可以在此应用中与 AI 开始工作。",
+      "noneTitle": "在这台电脑上没有找到智能体",
+      "noneBody": "从 Claude 或 Codex 开始，或在下面选择你使用的智能体。"
     },
     "website": "网站",
     "signedIn": "已登录",
-    "toMcp": "打开 MCP 连接",
     "next": {
       "loginUnconfirmed": {
         "body": "打开对话即可知道是否已登录。如果卡住，连接检查会找出原因。"
@@ -252,20 +253,17 @@
       "none": "无",
       "program": "程序"
     },
-    "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。",
     "waiting": "请在浏览器中完成登录。",
     "waitingNext": "完成后会自动继续。",
     "stop": "停止",
     "others": "其他 {count} 个智能体",
     "more": "{agent} 对话的更多操作",
     "errorDetails": "错误内容",
-    "othersSome": "{names} 等",
     "check": "检查连接",
     "close": "关闭",
     "detailsOf": "{agent} 详细信息",
     "checkOf": "{agent} 连接检查",
     "noChat": "应用内暂无对话。",
-    "noChatMcp": "要在终端中使用此文件夹，请通过 MCP 连接。",
     "here": "在这台电脑上",
     "notYet": "尚未安装",
     "needs": "所需内容",
@@ -282,7 +280,36 @@
     "installFirst": "要在应用中对话，请先准备 {agent}。",
     "needsNodeFirst": "应用内对话需要 Node.js。准备时会一并安装。",
     "installFailed": "无法安装。",
-    "nothingInstalled": "没有安装任何新内容。停止的原因见错误内容。"
+    "nothingInstalled": "没有安装任何新内容。停止的原因见错误内容。",
+    "othersNote": "在这台电脑上没有找到。安装后即可连接这个文件夹。",
+    "cell": {
+      "install": "安装",
+      "installing": "正在安装…",
+      "failed": "未装成"
+    },
+    "terminalOnly": "仅在终端中使用",
+    "connectMcp": "连接 MCP",
+    "unlisted": "列表中没有的智能体",
+    "connect": {
+      "titleInstall": "安装并连接 {agent}",
+      "title": "连接 {agent}",
+      "titleUnlisted": "连接列表中没有的智能体",
+      "installStep": "1. 安装",
+      "folderStep": "2. 连接这个文件夹",
+      "notFound": "在这台电脑上没有找到",
+      "guide": "按照开发方的说明安装，然后重新查找。",
+      "unknown": "Atlas 无法判断这个智能体是否已安装。如果你已经在使用它，请从第 2 步开始。",
+      "keepsGoing": "关闭后仍会继续",
+      "failed": "安装未能完成。",
+      "failedWhy": "安装未能完成。这是停止的原因。",
+      "needsNode": "安装需要 Node.js。会先从下面的地址获取 Node.js，然后继续安装。",
+      "again": "重新安装",
+      "inApp": "它在此应用自己的文件夹中，因此在终端里要用这个路径运行，而不是用名称。",
+      "copyPath": "复制路径",
+      "add": "把它加入 {agent} 的 MCP 设置并重新启动，就可以在终端中读取这个文件夹。Atlas 无法确认你是否已加入。",
+      "addUnlisted": "把它加入智能体的 MCP 设置并重新启动，就可以在终端中读取这个文件夹。Atlas 无法确认你是否已加入。",
+      "holds": "其中是要启动的程序和这个文件夹的位置。许多智能体可以直接使用。如果配置文件格式不同，请用该格式写入相同的值。"
+    }
   },
   "mcp": {
     "lede": "连接一次，编程智能体在自己的终端里开始工作前就会先读这张地图。",

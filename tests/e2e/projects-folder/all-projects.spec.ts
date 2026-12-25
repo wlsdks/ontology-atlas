@@ -8,8 +8,6 @@ import { installLibraryWorkHarness } from '../library-work-harness';
 import { DEV, fakeProjectsFolder, MIXED, several, smallMap, type FakeFolder, type Presses } from './projects-folder-fixture';
 
 // The screen is in a build made with the switch alone, until tasks can be started in each project.
-test.skip(process.env.ATLAS_PUBLIC_SEVERAL_PROJECTS !== 'on', 'run with ATLAS_PUBLIC_SEVERAL_PROJECTS=on');
-
 const cells = (page: Page) => page.getByTestId('all-projects-project');
 const cell = (page: Page, name: string) => cells(page).filter({ has: page.getByText(name, { exact: true }) });
 const headline = (page: Page) => page.getByTestId('all-projects-headline');

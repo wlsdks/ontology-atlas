@@ -7,7 +7,7 @@ import {
   buildAgentRows,
   chatLaneOf,
   isConnectedByCommand,
-  matchesShelfQuery,
+  matchingAgents,
   mcpLaneOf,
   pathStateOf,
   wireOf,
@@ -224,11 +224,14 @@ describe('rows', () => {
     expect(rows.find((row) => row.id === 'gemini')?.chat.reason).toBe('noInAppChatYet');
   });
 
-  it('finds a shelf agent by name, description or id', () => {
-    const agent = { id: 'qwen-code', label: 'Qwen Code', description: 'Alibaba coding agent' };
-    expect(matchesShelfQuery(agent, 'qwen')).toBe(true);
-    expect(matchesShelfQuery(agent, 'ALIBABA')).toBe(true);
-    expect(matchesShelfQuery(agent, '  ')).toBe(true);
-    expect(matchesShelfQuery(agent, 'gemini')).toBe(false);
+  it('finds by name or id, and by the maker only when no name holds the word', () => {
+    const agent = (id: string, label: string, description: string) => ({ label, runtime: { id, label, description } });
+    const agents = [agent('qwen-code', 'Qwen Code', 'A coding agent by Alibaba'), agent('gemini', 'Gemini CLI', 'A coding agent by Google'), agent('codex-acp', 'Codex', 'A coding agent')];
+    const found = (query: string) => matchingAgents(agents, query).map((entry) => entry.label);
+    expect(found('QWEN')).toEqual(['Qwen Code']);
+    expect(found('alibaba')).toEqual(['Qwen Code']);
+    expect(found('co')).toEqual(['Qwen Code', 'Codex']);
+    expect(found('  ')).toHaveLength(3);
+    expect(found('nobody')).toEqual([]);
   });
 });

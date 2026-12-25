@@ -18,6 +18,7 @@ import {
   type VectorStatus,
 } from "../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
 import { seedFirstRunSeen } from "./first-run-seed";
+import { pickedFolderOpens } from "./picked-folder-opens";
 
 const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
 export const LIBRARY_WORK_MCP_BINARY = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
@@ -742,6 +743,7 @@ export async function installLibraryWorkHarness(
     },
     { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, tellsLeftRunning: options.leftRunning !== undefined, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
+  await pickedFolderOpens(page);
   // The folder is in no Git repository, so it has no sessions to list.
   writeRule.placed = options.placed ?? 'elsewhere';
   await fakeOperations(page, {

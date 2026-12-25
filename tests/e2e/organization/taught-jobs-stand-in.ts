@@ -7,6 +7,7 @@ import type { JobAnswer, JobEntry } from "../../../src/shared/contract/organizat
 import type { JobAnswerToKeep } from "../../../src/shared/lib/organization/taught-jobs";
 import { fakeOperations } from "../fake-operations";
 import type { LibraryWorkHarness } from "../library-work-harness";
+import { pickedFolderOpens } from "../picked-folder-opens";
 
 export const SHOP = "/Users/probe/Ontology Atlas/launch";
 export const OTHER = "/Users/probe/Ontology Atlas/bakery";
@@ -69,6 +70,7 @@ export async function standInForJobs(page: Page, harness: LibraryWorkHarness, wo
       return command === "organization_overview" ? held.__withTaughtJobs(answer) : answer;
     };
   }, { shop: SHOP, other: OTHER });
+  await pickedFolderOpens(page);
   await fakeOperations(page, {
     organization_jobs: async ({ vaultPath }) => {
       const files = await filesNow();

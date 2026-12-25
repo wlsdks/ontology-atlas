@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
+import type { PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 
 /**
@@ -17,7 +18,10 @@ const tauri = vi.hoisted(() => ({
     rootPath,
   })),
   getTauriVaultRootPath: vi.fn((h: { rootPath?: string }) => h?.rootPath),
-  pickTauriVaultDirectory: vi.fn(),
+}));
+const projects = vi.hoisted(() => ({
+  pickProjectsFolder: vi.fn(async (_title: string) => null as PickedProjects | null),
+  folderChoices: async () => ({ kind: 'ok', value: { choices: [] } }),
 }));
 
 const store = vi.hoisted(() => ({
@@ -37,6 +41,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri)
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), ...tauri }));
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => projects);
 vi.mock('@/entities/local-fs-handle', () => ({
   CURRENT_LOCAL_FS_HANDLE_ID: 'current',
   ...store,
@@ -216,33 +221,34 @@ describe('obsolete vault reads', () => {
 
   it('lets an explicit pending picker win over a delayed boot restore', async () => {
     const restoring = deferred<LocalFsHandleRecord | undefined>();
-    const picking = deferred<FileSystemDirectoryHandle>();
+    const picking = deferred<PickedProjects>();
     const started = deferred<void>();
     store.getLocalFsHandle.mockReturnValueOnce(restoring.promise);
-    tauri.pickTauriVaultDirectory.mockImplementationOnce(() => { started.resolve(); return picking.promise; });
+    projects.pickProjectsFolder.mockImplementationOnce(() => { started.resolve(); return picking.promise; });
     const hook = renderHook(() => useLocalVaultInternal());
     const b = record('B');
     let pending!: ReturnType<typeof hook.result.current.open>;
     await act(async () => { pending = hook.result.current.open(); await started.promise; });
     await act(async () => { restoring.resolve(record('A')); });
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
-    await act(async () => { picking.resolve(b.handle); expect((await pending).opened).toBe(true); });
-    expect(hook.result.current.handle).toBe(b.handle);
+    await act(async () => { picking.resolve({ folder: b.desktopRootPath!, isOpen: false }); await pending; });
+    expect(heldOpens.read, 'the folder of the last launch opened under the picker').not.toHaveBeenCalled();
+    await act(async () => { expect((await hook.result.current.openAt(b.desktopRootPath!, { isOfChoice: false })).opened).toBe(true); });
+    expect(hook.result.current.handle).toEqual(tauri.createTauriVaultHandle(b.desktopRootPath!));
     expect(heldOpens.read).toHaveBeenCalledTimes(1);
     hook.unmount();
   });
 
-  it.each(['open', 'openRecent'] as const)('does not report success from %s after close during recent-list readback', async (method) => {
+  it.each(['openAt', 'openRecent'] as const)('does not report success from %s after close during recent-list readback', async (method) => {
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     const started = deferred<void>();
     const delayed = deferred<LocalFsHandleRecord[]>();
     store.listRecentLocalFsHandles.mockImplementationOnce(() => { started.resolve(); return delayed.promise; });
     const a = record('A');
-    tauri.pickTauriVaultDirectory.mockResolvedValueOnce(a.handle);
     let pending!: ReturnType<typeof hook.result.current.open>;
     await act(async () => {
-      pending = method === 'open' ? hook.result.current.open() : hook.result.current.openRecent(a);
+      pending = method === 'openAt' ? hook.result.current.openAt(a.desktopRootPath!, { isOfChoice: false }) : hook.result.current.openRecent(a);
       await started.promise;
     });
     await act(async () => { await hook.result.current.close(); });

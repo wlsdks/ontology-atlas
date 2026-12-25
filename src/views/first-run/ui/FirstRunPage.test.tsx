@@ -769,6 +769,16 @@ describe('FirstRunPage', () => {
       expect(screen.getAllByTestId('recent-vault-row').map((row) => row.getAttribute('data-reachability'))).not.toContain('unknown');
     });
 
+    it('a picked folder of several projects is counted in projects, not in the concepts of one', async () => {
+      const web = { ...folder('web'), conceptCount: 125 };
+      mocks.vault.recentVaults = [{ ...web, choice: { folder: '/Users/me/dev', name: 'dev', count: 5, alsoIn: [], records: [web] } }];
+
+      render(<FirstRunPage />);
+
+      expect(await screen.findByTestId('recent-vault-name')).toHaveTextContent('dev');
+      expect(screen.getByTestId('recent-vault-count')).toHaveTextContent('5projectUnit:{"count":5}');
+    });
+
     it('a folder whose map holds no concepts says so, with no last map dated', async () => {
       mocks.vault.recentVaults = [{ ...folder('atlas'), mapSummary: await mapSummaryOf([]) }];
 

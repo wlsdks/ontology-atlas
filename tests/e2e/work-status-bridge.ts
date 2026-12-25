@@ -16,6 +16,7 @@ import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
 import { seedFirstRunSeen } from "./first-run-seed";
+import { pickedFolderOpens } from "./picked-folder-opens";
 
 /**
  * **Work status's desktop bridge, stubbed** — shared by every Work status spec.
@@ -640,6 +641,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     setTimeout(wrap, 0);
     document.addEventListener("DOMContentLoaded", wrap, { once: true });
   }, args);
+  if (!options.over) await pickedFolderOpens(page);
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {

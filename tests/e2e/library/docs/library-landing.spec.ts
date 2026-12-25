@@ -4,6 +4,7 @@ import { serveOpenFolderFromReads } from "../../fake-open-folder";
 import { expect, test, type Page } from "@playwright/test";
 
 import { FIRST_RUN_SEEN_ENTRIES, seedFirstRunSeen } from "../../first-run-seed";
+import { pickedFolderOpens } from "../../picked-folder-opens";
 
 /**
  * A wiki with pages and no `kind:` node lands on `/library`, not on an empty map. The desktop bridge
@@ -139,6 +140,7 @@ async function installDesktopBridge(page: Page) {
     },
     { files: { ...VAULT }, runtime: RUNTIME, rootPath: VAULT_ROOT },
   );
+  await pickedFolderOpens(page);
   await answerSourceText(page);
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);

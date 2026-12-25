@@ -12,7 +12,7 @@ import { markOf } from '../agent-actions';
  * The columns every plate and the line of heads above share: who the agent is, its account, the two limits, and the
  * dots at the edge. The narrower values hold below `xl`; both stand on the same text edge as the page's tabs.
  */
-const COLUMNS =
+export const COLUMNS =
   'grid grid-cols-[9.5rem_10.75rem_minmax(0,1fr)_minmax(0,1fr)_1rem] gap-x-6 px-6 xl:grid-cols-[13rem_14.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] xl:gap-x-10';
 /** `dense` is a plate of many accounts, `short` one no row of which has a figure. */
 const ROW_HEIGHT = { tall: 'min-h-22 xl:min-h-26', dense: 'min-h-22', short: 'min-h-16 xl:min-h-18' } as const;

@@ -279,8 +279,9 @@ function DoorRecentVaultRow({
   const organization = counts?.organization;
   // With no document it is counted in jobs, 0 among them, as its stage says.
   const isOfJobs = organization !== undefined && organization.documents === 0;
-  const number = isOfJobs ? organization.jobs : organization?.documents ?? counts?.conceptCount ?? null;
-  const unit = number === null ? null : t(isOfJobs ? 'jobUnit' : organization ? 'organizationUnit' : 'conceptUnit', { count: number });
+  // Several projects are counted as such: what the record counted is the one opened last.
+  const number = row.projects ?? (isOfJobs ? organization.jobs : organization?.documents ?? counts?.conceptCount ?? null);
+  const unit = number === null ? null : t(row.projects !== null ? 'projectUnit' : isOfJobs ? 'jobUnit' : organization ? 'organizationUnit' : 'conceptUnit', { count: number });
   const forgettable = !row.isCurrent;
   const forget = useArmedPress(() => onForget(row.record), () => removalNote(row.record));
   const openAriaLabel = [t('openFolder', { name: row.name }), row.place, contents, when, row.kind ? t(`kind.${row.kind}`) : null, unreached ? t('state.unknown') : null]
@@ -344,7 +345,7 @@ function DoorRecentVaultRow({
           ) : null}
         </span>
         <span className="grid justify-items-end @min-[27rem]/door-list:contents">
-          <span data-testid="recent-vault-count" className={cn('whitespace-nowrap text-right text-body-lg tabular-nums', counts ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
+          <span data-testid="recent-vault-count" className={cn('whitespace-nowrap text-right text-body-lg tabular-nums', number !== null ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
             {number ?? '—'}
             {unit ? <span className="ml-1 text-label text-[color:var(--color-text-tertiary)] @min-[27rem]/door-list:ml-0 @min-[27rem]/door-list:block">{unit}</span> : null}
           </span>

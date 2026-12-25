@@ -15,10 +15,9 @@ const mocks = vi.hoisted(() => ({
   put: [] as string[],
 }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: async () => null }));
-vi.mock('@/shared/config/several-projects', () => ({ SEVERAL_PROJECTS: true }));
 vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({
   pickProjectsFolder: async () => mocks.projects,
-  folderChoices: async () => ({ kind: 'ok', value: { choices: [{ folder: '/dev', open: mocks.open }] } }),
+  folderChoices: async () => ({ kind: 'ok', value: { choices: [{ folder: '/dev', open: mocks.open, moved: [] }] } }),
 }));
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
