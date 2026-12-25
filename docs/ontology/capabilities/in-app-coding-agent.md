@@ -18,7 +18,7 @@ Runs an external coding agent inside the app over a shared agent protocol, with 
 ## Includes
 - Starting, driving and stopping a session with a locally installed agent runtime.
 - A first-run runtime download shown as its own stage with a moving bar, the person's opening request held and sent when the download ends.
-- A working turn that says how many concepts and relations it has written so far while it builds a first map or reports a plan, and nothing of it otherwise (`src/widgets/acp-chat-panel/ui/chat-panel/composer/composer-notices.tsx:L57-L59`); after a build it offers reading a named batch of capabilities from the code as the next step.
+- A working turn that says how many concepts and relations it has written so far while it builds a first map or reports a plan, and nothing of it otherwise (`src/widgets/acp-chat-panel/ui/chat-panel/composer/composer-notices.tsx:L77-L79`); after a build it offers reading a named batch of capabilities from the code as the next step.
 - The vault handed in automatically as a server, the per-runtime permission gate, and the classification that decides which requests are writes.
 - Capturing what the session did so it can be reviewed afterwards.
 

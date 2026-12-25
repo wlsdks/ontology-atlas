@@ -454,7 +454,7 @@ describe('focused check suggestions', () => {
     const subjects = [
       'scripts/registry-snapshots/build-acp-registry.mjs',
       'scripts/registry-snapshots/build-acp-registry.test.mjs',
-      'src-tauri/src/acp-registry.json',
+      'src-tauri/crates/agent-hosting/src/acp-registry.json',
     ];
     for (const subject of subjects) {
       assert.ok(
@@ -462,7 +462,7 @@ describe('focused check suggestions', () => {
         `${subject} must recommend the ACP registry check`,
       );
     }
-    for (const other of ['src-tauri/src/acp.rs', 'src-tauri/src/acp/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
+    for (const other of ['src-tauri/crates/agent-hosting/src/acp.rs', 'src-tauri/crates/agent-hosting/src/acp/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
       assert.ok(
         !commandNames(suggestFocusedChecks([other])).includes('pnpm acp:registry:check'),
         `${other} must not fail because someone else published a version`,
@@ -590,7 +590,7 @@ describe('focused check suggestions', () => {
       'src-tauri/crates/confined-files/src/source_probes.rs',
       'src-tauri/crates/mcp-server/tests/vault_integrity.rs',
       'src-tauri/crates/vault-index/src/lib.rs',
-      'src-tauri/src/acp/session.rs',
+      'src-tauri/crates/agent-hosting/src/acp/session.rs',
       'src-tauri/build.rs',
       'src-tauri/app_manifest.rs',
       'src-tauri/Cargo.lock',

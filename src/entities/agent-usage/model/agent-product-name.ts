@@ -1,4 +1,4 @@
-import registry from '@/src-tauri/src/acp-registry.json';
+import registry from '@/src-tauri/crates/agent-hosting/src/acp-registry.json';
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 
 /**

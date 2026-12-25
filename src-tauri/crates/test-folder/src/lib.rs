@@ -3,7 +3,7 @@
 //! when the test panics. It reads as the `PathBuf` it holds, so a helper that returned a path can
 //! return one of these and its callers keep their `join`, `&folder` and `folder.clone()`.
 //!
-//! Only ever a dev-dependency. It sets nothing for Git, so a test that runs none keeps the person's
+//! Only ever a dev-dependency, or behind a crate's `test-hooks`. It sets nothing for Git, so a test that runs none keeps the person's
 //! settings; one that does links `test-git-settings` too.
 
 #![expect(

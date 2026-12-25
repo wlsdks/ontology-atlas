@@ -690,7 +690,7 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
         lines_afterwards::offences(&planted(path, &declares)).len()
     };
     let clears = "ontology_atlas::work_status::operations::build_output_clear";
-    let ends = "ontology_atlas::acp::conversations::operations::agent_end";
+    let ends = "agent_hosting::acp::conversations::operations::agent_end";
     let adds = "ontology_atlas::notes::operations::note_add";
     for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (adds, 1, 1)] {
         assert_eq!(of(path, "REMOVES_REMADE"), remakes, "{path}");

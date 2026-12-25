@@ -3,7 +3,7 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
- * Tauri IPC bridge for ACP (`src-tauri/src/acp/`); the Rust code is the source of truth. Outside
+ * Tauri IPC bridge for ACP (`src-tauri/crates/agent-hosting/src/acp/`); the Rust code is the source of truth. Outside
  * Tauri, detection and start return null, send and stop are no-ops, path permissions return ask. The
  * path permission policy lives only in Rust; a second copy would drift.
  */

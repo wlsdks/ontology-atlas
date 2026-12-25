@@ -137,7 +137,7 @@ pub const LISTED: [(&str, &str); 55] = [
         "the `OATLAS_…` variables above, through one lookup",
     ),
     (
-        "ontology_atlas::acp::launch::runtime_environment",
+        "agent_hosting::acp::launch::runtime_environment",
         "the variables an agent program may inherit",
     ),
     (

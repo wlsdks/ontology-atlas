@@ -16,9 +16,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const OUT = join(ROOT, 'src-tauri', 'src', 'acp-registry.json');
+const OUT = join(ROOT, 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp-registry.json');
 /** Holds `INSTALLABLE_CLI`, the agent versions Atlas installs for a person. */
-const INSTALLED_VERSIONS = join(ROOT, 'src-tauri', 'src', 'acp', 'install', 'cli.rs');
+const INSTALLED_VERSIONS = join(ROOT, 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp', 'install', 'cli.rs');
 /** Icons are fetched and bundled at build time too: a CDN fetch on every launch is traffic the user never enabled. The registry publishes them for client UIs as identification marks. */
 const ICON_DIR = join(ROOT, 'public', 'acp-icons');
 const SOURCE = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
@@ -202,7 +202,7 @@ function normalize(raw, brandInk = {}) {
   };
 }
 
-/** npx's `--before` for the hardened runtimes (src-tauri/src/acp/launch/runtime_environment.rs); moves with the snapshot. */
+/** npx's `--before` for the hardened runtimes (src-tauri/crates/agent-hosting/src/acp/launch/runtime_environment.rs); moves with the snapshot. */
 export function withDependencyCutoff(normalized, committed, now = new Date()) {
   const bare = (snapshot) => JSON.stringify({ ...snapshot, npmDependencyCutoff: null });
   const kept = committed?.npmDependencyCutoff && bare(committed) === bare(normalized);
@@ -210,7 +210,7 @@ export function withDependencyCutoff(normalized, committed, now = new Date()) {
 }
 
 export function hardenedRuntimeIds() {
-  const rust = readFileSync(join(ROOT, 'src-tauri', 'src', 'acp', 'launch', 'runtime_environment.rs'), 'utf8');
+  const rust = readFileSync(join(ROOT, 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp', 'launch', 'runtime_environment.rs'), 'utf8');
   const list = /NPM_HARDENED_RUNTIMES: &\[&str\] = &\[([^\]]*)\]/.exec(rust)?.[1] ?? '';
   const ids = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   if (ids.length === 0) {
@@ -288,10 +288,10 @@ async function fetchIcon(agent) {
  * `claude-agent-acp` and `codex-acp`: a stale adapter ships unmeasured permission behaviour.
  */
 export function isolatedRuntimeIds() {
-  const rust = readFileSync(join(ROOT, 'src-tauri', 'src', 'acp', 'isolation.rs'), 'utf8');
+  const rust = readFileSync(join(ROOT, 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp', 'isolation.rs'), 'utf8');
   const start = rust.indexOf('ISOLATION: &[IsolationSpec]');
   if (start < 0) {
-    console.error('[acp-registry] could not find the ISOLATION table in src-tauri/src/acp/isolation.rs');
+    console.error('[acp-registry] could not find the ISOLATION table in src-tauri/crates/agent-hosting/src/acp/isolation.rs');
     process.exit(1);
   }
   const block = rust.slice(start, rust.indexOf('];', start));
@@ -350,7 +350,7 @@ async function main() {
   const check = process.argv.includes('--check');
   const rustSource = readFileSync(INSTALLED_VERSIONS, 'utf8');
   if (check && withLaunchedVersions(rustSource, JSON.parse(readFileSync(OUT, 'utf8')).agents) !== rustSource) {
-    console.error('[acp-registry] Atlas installs another version of an agent than the snapshot launches (src-tauri/src/acp/install/cli.rs).');
+    console.error('[acp-registry] Atlas installs another version of an agent than the snapshot launches (src-tauri/crates/agent-hosting/src/acp/install/cli.rs).');
     console.error('  Run node scripts/registry-snapshots/build-acp-registry.mjs, review the diff, and commit.');
     process.exit(1);
   }
@@ -456,7 +456,7 @@ async function main() {
   const verified = normalized.agents.filter((a) => a.verified).length;
   console.log(`[acp-registry] ${icons} icons → public/acp-icons/`);
   console.log(
-    `[acp-registry] ${normalized.agents.length} agents (${verified} verified) → src-tauri/src/acp-registry.json`,
+    `[acp-registry] ${normalized.agents.length} agents (${verified} verified) → src-tauri/crates/agent-hosting/src/acp-registry.json`,
   );
 }
 

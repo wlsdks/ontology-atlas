@@ -21,7 +21,7 @@ import ko from '../../../messages/ko.json';
  * is a subset of `CHECK_IDS`.
  */
 
-const DOCTOR_RS = readFileSync(join(process.cwd(), 'src-tauri', 'src', 'acp', 'doctor.rs'), 'utf8');
+const DOCTOR_RS = readFileSync(join(process.cwd(), 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp', 'doctor.rs'), 'utf8');
 
 /** Pulls just the strings out of `pub(crate) const <NAME>: &[&str] = &[ "a", "b" ];`. */
 function constList(name: string): string[] {

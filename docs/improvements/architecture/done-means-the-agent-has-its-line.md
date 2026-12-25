@@ -30,7 +30,7 @@ The conversation now reports what became of each line:
 - **never sent**, because the turn ended first: the act says so.
 
 The line also names the agent program and marks the project, without its path. The code is in
-`src-tauri/src/acp/conversations/operations/`.
+`src-tauri/crates/agent-hosting/src/acp/conversations/operations/`.
 
 ## What it saved
 

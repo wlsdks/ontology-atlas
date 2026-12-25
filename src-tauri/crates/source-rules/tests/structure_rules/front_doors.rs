@@ -14,8 +14,8 @@
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` with what stands below it
 //! lends the first, the root the two modules of the second, and no other module writes their names. The
-//! root lends the modules of `source-library`, `vault-archives` and `agent-harness` too, `workarounds`
-//! whole, and those of `vault-agent`, whose turn of a model `src/llm.rs` lends.
+//! root lends the modules of `source-library`, `vault-archives`, `agent-harness` and `agent-hosting` too,
+//! `workarounds` whole, and those of `vault-agent`, whose turn of a model `src/llm.rs` lends.
 
 use std::collections::BTreeSet;
 
@@ -36,7 +36,8 @@ const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it. A crate that leaves the
 /// app adds its line, with what `src/llm.rs` lent it.
-const TAKEN_BY_CRATES: [(&str, &[&str]); 2] = [
+const TAKEN_BY_CRATES: [(&str, &[&str]); 3] = [
+    ("agent-hosting", &["fetch", "http", "secrets"]),
     ("granted-vault", &["llm_audit", "meaning"]),
     (
         "vault-agent",
@@ -73,7 +74,8 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 7] = [
+const LENT: [(&str, Option<&str>, &str); 8] = [
+    ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
     ("git_calls", Some("git"), "`crate::git`"),
     (
         "connected_code",

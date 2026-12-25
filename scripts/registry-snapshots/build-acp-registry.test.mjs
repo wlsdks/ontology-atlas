@@ -59,7 +59,7 @@ test("the cutoff must postdate every hardened adapter's pinned release", () => {
 test("the hardened set is read from Rust and the committed snapshot carries a cutoff", () => {
   const hardened = hardenedRuntimeIds();
   assert.deepEqual([...hardened].sort(), ["claude-acp", "codex-acp"]);
-  const snapshot = JSON.parse(readFileSync("src-tauri/src/acp-registry.json", "utf8"));
+  const snapshot = JSON.parse(readFileSync("src-tauri/crates/agent-hosting/src/acp-registry.json", "utf8"));
   assert.ok(Number.isFinite(Date.parse(snapshot.npmDependencyCutoff)), "acp-registry.json has no npmDependencyCutoff");
   for (const id of hardened) {
     const launch = snapshot.agents.find((agent) => agent.id === id)?.launch;

@@ -377,15 +377,15 @@ newer_case = "a_newer_open_run_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "runtimes/node/<archive>"
-owner = "ontology_atlas::acp::install::node"
+owner = "agent_hosting::acp::install::node"
 written_by = ["ensure_managed_node"]
-also_written_by = ["ontology_atlas::acp::install::setup::run::run_node"]
+also_written_by = ["agent_hosting::acp::install::setup::run::run_node"]
 kind = "scratch"
 
 [[file]]
 place = "app-data"
 path = "runtimes/node/<version>/<platform>/"
-owner = "ontology_atlas::acp::install::node"
+owner = "agent_hosting::acp::install::node"
 written_by = ["install_node_steps"]
 kind = "derived"
 format_of = "Node.js"
@@ -393,7 +393,7 @@ format_of = "Node.js"
 [[file]]
 place = "app-data"
 path = "npx-cache-place/1/place.json"
-owner = "ontology_atlas::acp::launch::npx_cache::place"
+owner = "agent_hosting::acp::launch::npx_cache::place"
 written_by = ["remember"]
 kind = "derived"
 format = 1
@@ -402,14 +402,14 @@ newer_case = "a_newer_npx_cache_place_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "managed-node/bin/.<program>.installing"
-owner = "ontology_atlas::acp::install::cli"
+owner = "agent_hosting::acp::install::cli"
 written_by = ["AgentPackage::begin"]
 kind = "scratch"
 
 [[file]]
 place = "app-data"
 path = "agent-config/claude-acp/settings.json"
-owner = "ontology_atlas::acp::isolation"
+owner = "agent_hosting::acp::isolation"
 written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Claude Code"
@@ -417,7 +417,7 @@ format_of = "Claude Code"
 [[file]]
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-copies-no-sign-in"
-owner = "ontology_atlas::acp::isolation::copied_sign_in"
+owner = "agent_hosting::acp::isolation::copied_sign_in"
 written_by = ["end_copy"]
 kind = "record"
 newer_case = "a_newer_no_copy_mark_is_kept_as_it_is"
@@ -425,7 +425,7 @@ newer_case = "a_newer_no_copy_mark_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
-owner = "ontology_atlas::acp::isolation::sign_in"
+owner = "agent_hosting::acp::isolation::sign_in"
 written_by = ["mark_signed_in_here"]
 kind = "record"
 newer_case = "a_newer_sign_in_mark_is_kept_as_it_is"
@@ -433,7 +433,7 @@ newer_case = "a_newer_sign_in_mark_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "agent-config/codex-acp/config.toml"
-owner = "ontology_atlas::acp::isolation"
+owner = "agent_hosting::acp::isolation"
 written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Codex"
@@ -441,7 +441,7 @@ format_of = "Codex"
 [[file]]
 place = "app-data"
 path = "agent-config/codex-acp/auth.json"
-owner = "ontology_atlas::acp::isolation"
+owner = "agent_hosting::acp::isolation"
 written_by = ["prepare_isolated_config"]
 kind = "derived"
 format_of = "Codex"

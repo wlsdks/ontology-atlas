@@ -24,11 +24,11 @@ export const DAY_ONE_BINARY_BASE64: Record<string, string> = {
 
 /**
  * The real `acp_detect_runtimes` reports a state per registry agent, so an empty machine answers
- * `cli-missing` rows rather than `[]`. Rows come from `src-tauri/src/acp-registry.json`.
+ * `cli-missing` rows rather than `[]`. Rows come from `src-tauri/crates/agent-hosting/src/acp-registry.json`.
  */
 export function dayOneRuntimes(): unknown[] {
   const snapshot = JSON.parse(
-    readFileSync(path.resolve(import.meta.dirname, "../../../src-tauri/src/acp-registry.json"), "utf8"),
+    readFileSync(path.resolve(import.meta.dirname, "../../../src-tauri/crates/agent-hosting/src/acp-registry.json"), "utf8"),
   ) as {
     agents: Array<{
       id: string;

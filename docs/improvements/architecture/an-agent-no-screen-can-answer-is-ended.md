@@ -21,7 +21,7 @@ Atlas now remembers which window started each agent and which of its questions a
 agent that waits for an answer or has nothing to do is ended. One in the middle of its work may finish.
 It ends when it is done, or when it next asks. When a window closes, all its agents end.
 
-The rules are in `src-tauri/src/acp/session/ending.rs`. The file they came from had about 1,800 lines
+The rules are in `src-tauri/crates/agent-hosting/src/acp/session/ending.rs`. The file they came from had about 1,800 lines
 and several jobs, so it was split by job first.
 
 ## What it saved
