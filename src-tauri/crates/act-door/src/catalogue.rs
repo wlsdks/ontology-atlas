@@ -13,8 +13,10 @@ use serde_json::Value;
 use crate::caller::CallerKind;
 use crate::{Caller, Defect, Door, Failure};
 use acts::PendingPress;
+use streams::StreamAsk;
 
 pub(crate) mod acts;
+pub(crate) mod streams;
 #[cfg(test)]
 mod tests;
 
@@ -63,6 +65,7 @@ pub enum Dispatched {
     Answered(AnswerJson),
     Pending(PendingFetch),
     Acting(PendingPress),
+    Streaming(StreamAsk),
 }
 
 /// A fetch, or the offer of an act, whose input is decoded and whose read has not begun.

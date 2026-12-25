@@ -12,9 +12,9 @@ use crate::verdict::ReadIn;
 
 pub(super) const READ: &str = "read";
 pub(super) const SEARCH: &str = "search";
-/// Claude Code's search of file text, whose `pattern` is an expression and names no file.
+/// A search of file text, whose `pattern` is an expression and names no file.
 const TEXT_SEARCH: &str = "Grep";
-/// What Claude Code's shell tool takes. Any other argument could change what runs.
+/// What a shell tool takes. Any other argument could change what runs.
 const SHELL_ARGUMENTS: [&str; 5] = [
     "command",
     "description",
@@ -83,7 +83,7 @@ impl HostedCall<'_> {
         }
     }
 
-    /// A search can take its folder from another argument than the judged path: a Claude Glob uses
+    /// A search can take its folder from another argument than the judged path: a file search may use
     /// an absolute `pattern` as its root.
     fn arguments_stay_on_the_path(&self) -> bool {
         self.arguments.values().all(|told| {

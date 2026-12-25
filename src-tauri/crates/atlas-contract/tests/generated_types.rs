@@ -11,7 +11,7 @@ use std::path::Path;
 
 use atlas_contract::page_types::PageTypes;
 use atlas_contract::{
-    Act, DoorCode, FailureClass, FailureCode, Operation, OperationFailure, Query, Reading,
+    Act, DoorCode, FailureClass, FailureCode, Operation, OperationFailure, Query, Reading, Stream,
     lists_codes,
 };
 use ts_rs::TS;
@@ -181,4 +181,34 @@ fn acts_reach_the_page_in_a_map_of_their_own() {
     let module =
         "declare module '@/client' {\n  interface Acts {\n    /** Puts each book back. */\n";
     assert!(joined.contains(module), "{joined}");
+}
+
+#[test]
+fn streams_reach_the_page_in_a_map_of_their_own() {
+    struct ShelfBooks;
+
+    impl Operation for ShelfBooks {
+        const NAME: &'static str = "shelf_books";
+        const SUMMARY: &'static str = "Each book as it is put on the shelf.";
+    }
+
+    impl Stream for ShelfBooks {
+        const NEVER_WAITS: &'static str = "in memory";
+        type Input = Option<bool>;
+        type Snapshot = Vec<String>;
+        type Item = String;
+        type Failure = Infallible;
+
+        fn fold(present: &mut Vec<String>, item: String) {
+            present.push(item);
+        }
+    }
+
+    let types = PageTypes::new("ShelfOperations").stream::<ShelfBooks>();
+    assert_eq!(types.names(), ["shelf_books"]);
+    let text = types.text(COMMAND);
+    let row = "export interface ShelfStreams {\n  /** Each book as it is put on the shelf. */\n  \
+               shelf_books: { kind: 'stream'; input: boolean | null; snapshot: Array<string>; \
+               item: string; code: never };\n}\n";
+    assert!(text.contains(row), "{text}");
 }

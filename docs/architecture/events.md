@@ -205,6 +205,16 @@ Nothing in Atlas waits without a bound for a slower party.
 | Git processes | Q4 | dirty worktrees wait as a set, so a worktree is listed once however long it waits |
 | system notifications | one per agent per reason | a newer state replaces one not yet shown |
 
+**As built, a stream** (`src-tauri/crates/actor-kit/src/stream.rs`). Its owner folds each item into the
+present and keeps the newest items, at most four times Q27 for all readers together. Each attachment is sent
+to by its own task, so publishing sends nothing and waits for nobody. A snapshot is sent only when nothing is
+on its way. A marker takes the whole window, and stands for a snapshot over the cap as for an item: the page
+reads its body in parts of at most Q27, asked under the stream's own name, and Atlas holds that one body until
+it is acknowledged. So a stopped page costs its window and at most one body, and a window may hold 32 streams
+open; one more is refused as `atlas-defect`. An owner that is dropped ends its stream only after each attachment
+has been told what was published, and has acknowledged a body it was reading. A `fold` that panics ends the stream
+at once: its present is not whole, and nobody is told it.
+
 **R-EVT-9. A line being written to an agent when its deadline passes is `Unsettled`, never
 "failed".** *Held by.* A suite: a send whose write passes its deadline mid-line.
 

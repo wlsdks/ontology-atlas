@@ -104,6 +104,12 @@ impl Mandate {
         }
     }
 
+    /// `path` as the vault's own files name it; `None` outside the vault, and for the vault itself.
+    pub fn names_in_the_vault(&self, path: &str) -> Option<String> {
+        let names = self.0.folders.names_below_the_vault(path)?;
+        (!names.is_empty()).then(|| names.join("/"))
+    }
+
     pub(crate) const fn turn(&self) -> &TurnId {
         &self.0.turn
     }

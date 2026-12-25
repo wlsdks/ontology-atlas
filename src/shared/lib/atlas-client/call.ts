@@ -16,6 +16,10 @@ export interface Operations extends WorkStatusOperations, GrayAreaOperations, Gi
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
 export interface Acts {}
 
+/** Empty here, as `Acts`: each domain adds its generated map of streams. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
+export interface Streams {}
+
 /** An input as a caller holds it: its lists may be read-only. */
 export type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };
 

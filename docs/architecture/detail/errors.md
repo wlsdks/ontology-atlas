@@ -320,7 +320,7 @@ defect is a value with one arrival form.
 first commit. `expect_used` is not on for the workspace, so whether an `expect` in older code is right is held
 by review (er-2).
 
-**R-ERR-8. The app process unwinds, and a panic stops at one of four edges.**
+**R-ERR-8. The app process unwinds, and a panic stops at one of five edges.**
 
 | Edge | Catches a panic in | What the caller gets | What is logged |
 |---|---|---|---|
@@ -328,6 +328,7 @@ by review (er-2).
 | the door's own task | an act | before `perform`: `atlas-defect` (nothing happened). Inside it: `unknown`. The targets after it: `atlas-defect`; those before it keep their answer | the act log's last line of that target says the same word |
 | the restart guard | an actor | nothing directly: its topics say `Unknown(Restarted)`; past Q11 the actor is failed | one `error` log line per restart |
 | `run_blocking` | a blocking job | `atlas-defect` from the operation that asked | one `error` log line |
+| a stream's snapshot | writing the present as JSON | the end of its stream, and the attachment is gone | one `error` log line that names the stream |
 
 `panic.log` is still written by the existing hook. No other `catch_unwind` exists in a service
 crate.
@@ -341,7 +342,8 @@ crate.
   goes on (VERIFIED `crates/mcp-server/src/server.rs:29-34`).
 - **Locks.** No lock is shared between actors, so a panic poisons nothing another part reads. The
   two short locks that exist (the hub's table, the claim table) live in `actor-kit` behind one type
-  that recovers from poison, because their data is valid after any interrupted write. A bare `Mutex`
+  that recovers from poison, because their data is valid after any interrupted write. The present of a stream
+  is not: a `fold` that panics poisons it, and that stream has ended. A bare `Mutex`
   in a service crate is refused.
 
 *Why not `abort`.* It saves 1.7 MB and "takes the whole app down" for one bug (`Cargo.toml:386-388`).
@@ -355,7 +357,7 @@ never built. `unused_must_use`, which the build denies, already makes a dropped 
 `let _ =`, and whether the drop is right is a reviewer's question.
 
 **R-ERR-10. An error is logged once, at the edge where it stops being an error, and nowhere on the
-way.** The edges are the four of R-ERR-8, and a lane that turns a failed read into a miss.
+way.** The edges are the five of R-ERR-8, and a lane that turns a failed read into a miss.
 A function that returns an error does not log it.
 
 | Failure class | Level | Why |
@@ -476,7 +478,7 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 | "cannot tell" is not a failure | one failure form with a class "cannot tell"; an error | a failure can then promise "it did not happen" (R-ERR-1) |
 | seven failure classes | a retry flag per code; numeric statuses | one treatment and one retry rule per class (3.1) |
 | details, no text | a detail string; a message | four languages, and no stderr in a sentence (3.2) |
-| unwind, four edges | `abort`; catch at every call | one bug costs one ask or one actor (R-ERR-8; styles S29, S6) |
+| unwind, five edges | `abort`; catch at every call | one bug costs one ask or one actor (R-ERR-8; styles S29, S6) |
 | `Defect` as a value | `expect("reason")`; a deliberate panic | normal exits run; one arrival form (R-ERR-7) |
 
 **What would make us switch.** A measured case where the written mapping hides the cause a developer
