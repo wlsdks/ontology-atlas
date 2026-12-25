@@ -578,7 +578,8 @@ jobs:
       # (crates/tauri-bundler/src/bundle/linux/appimage/linuxdeploy.rs, `prepare_tools`). Seeding that cache with
       # files pinned here keeps the AppImage to bytes this workflow chose, and a changed file fails this step. A
       # newer bundler may look elsewhere and download again, so the repack requires the cache to hold these
-      # files alone. The GTK and GStreamer plugins are inside the CLI, which pnpm-lock.yaml pins; the appimage
+      # files alone, beside `libgsttauriasset.so`, which the bundler writes there from its own bytes. That one
+      # and the GTK and GStreamer plugins are inside the CLI, which pnpm-lock.yaml pins; the appimage
       # plugin would fetch its runtime, so that is pinned too.
       - name: Seed the AppImage tools pinned by SHA-256
         run: |
@@ -628,7 +629,8 @@ jobs:
           appdirs=("$bundle"/*.AppDir)
           images=("$bundle"/*.AppImage)
           [[ ${#appdirs[@]} == 1 && -d "${appdirs[0]}" && ${#images[@]} == 1 && -f "${images[0]}" ]] || { echo "expected one AppDir and one AppImage in $bundle" >&2; exit 1; }
-          [[ "$(cd "${APPIMAGE_TOOLS}/tauri" && find . -type f -print0 | sort -z | xargs -0 sha256sum)" == "$(cat "${APPIMAGE_TOOLS}/seeded")" ]] || { echo "the bundler used tools this workflow did not pin; revisit the seeding step" >&2; exit 1; }
+          seen="$(cd "${APPIMAGE_TOOLS}/tauri" && find . -type f -not -path ./gstreamer-1.0/x86_64/libgsttauriasset.so -print0 | sort -z | xargs -0 sha256sum)"
+          diff "${APPIMAGE_TOOLS}/seeded" - <<<"$seen" || { echo "the bundler used tools this workflow did not pin; revisit the seeding step" >&2; exit 1; }
           host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)
           for library in "${host_libraries[@]}"; do
             rm -f "${appdirs[0]}/usr/lib/$library"

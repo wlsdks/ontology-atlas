@@ -1,6 +1,7 @@
 /**
  * The library check the AppImage runs before the app: what it says, with which command, and that it
- * stays silent when nothing is missing. The app is a stand-in that prints what the loader prints.
+ * stays silent when nothing is missing. A stand-in for `env` prints what the loader prints: on Linux the
+ * loader would answer for the stand-in's own interpreter, whatever script stood in for the app.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -12,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), "name-missing-libraries.sh");
 /** All the check may run, so no dialog program of this computer opens a window during the test. */
-const TOOLS = ["bash", "cat", "dirname", "env", "readlink", "sed", "sort"];
+const TOOLS = ["bash", "cat", "dirname", "readlink", "sed", "sort"];
 const folders = [];
 after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
 
@@ -36,7 +37,12 @@ function run(loaderLines, osRelease, dialogs = [], { env = {}, dialogExit = {} }
   for (const tool of TOOLS) symlinkSync(["/usr/bin", "/bin"].map((bin) => join(bin, tool)).find((path) => existsSync(path)), join(folder, "tools", tool));
   copyFileSync(HOOK, join(folder, "hook.sh"));
   writeFileSync(join(folder, "os-release"), osRelease);
-  script(join(folder, "usr/bin/ontology-atlas"), `[ -n "$LD_TRACE_LOADED_OBJECTS" ] || exit 9\necho "$LD_PRELOAD" > "${folder}/preload"\ncat <<'LINES'\n${loaderLines.join("\n")}\nLINES`);
+  script(
+    join(folder, "tools/env"),
+    `for word in "$@"; do case "$word" in LD_PRELOAD=*) echo "\${word#LD_PRELOAD=}" > "${folder}/preload" ;; LD_TRACE_LOADED_OBJECTS=1) asked=1 ;; esac; done
+[ -n "$asked" ] && [[ "$word" == */usr/bin/ontology-atlas ]] || exit 9
+cat <<'LINES'\n${loaderLines.join("\n")}\nLINES`,
+  );
   for (const dialog of dialogs) script(join(folder, "tools", dialog), `printf '%s\\n' "$@" > "${folder}/shown-${dialog}"\nexit ${dialogExit[dialog] ?? 0}`);
   script(join(folder, "AppRun"), `set -e\nthis_dir="$(cd "$(dirname "$0")" && pwd)"\nsource "$this_dir/hook.sh"\necho started`);
   const result = spawnSync(join(folder, "AppRun"), {

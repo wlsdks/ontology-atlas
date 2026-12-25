@@ -1059,7 +1059,7 @@ function linuxBuildProblems(release: string): string[] {
   check(!/\/(?:master|main|continuous)\//.test(seed), "a tool comes from a moving address");
 
   const repack = commentless(stepNamed(block, "Repack the AppImage to use the host's libwayland"));
-  check(seed.includes('> "${APPIMAGE_TOOLS}/seeded"') && repack.includes('== "$(cat "${APPIMAGE_TOOLS}/seeded")" ]] ||'), "a tool the bundler downloaded itself goes unnoticed");
+  check(seed.includes('> "${APPIMAGE_TOOLS}/seeded"') && repack.includes('diff "${APPIMAGE_TOOLS}/seeded" - <<<"$seen" || {'), "a tool the bundler downloaded itself goes unnoticed");
   check(repack.includes("host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)") && repack.includes('rm -f "${appdirs[0]}/usr/lib/$library"'), "the repack does not remove the bundled libwayland client libraries");
   check(repack.includes('install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"') && repack.includes(`[[ "$(grep -c '^source .*name-missing-libraries\\.sh"$' "$apprun")" == 1 ]]`), "the AppImage ends without a word when the computer lacks a library");
   check(repack.includes('"${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage" --appdir'), "the repack does not use the pinned AppImage plugin");
@@ -1238,7 +1238,7 @@ describe("Linux release jobs", () => {
     ["the AppImage keeps the changed MCP program", linuxBuildProblems, (s) => plant(s, 'install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"', "true")],
     ["the AppImage's MCP program is not compared", linuxBuildProblems, (s) => plant(s, 'cmp "$mcp_program" ', "true ")],
     ["the AppImage keeps its bundled libwayland", linuxBuildProblems, (s) => plant(s, 'rm -f "${appdirs[0]}/usr/lib/$library"', "true")],
-    ["the bundler's own downloads go unnoticed", linuxBuildProblems, (s) => plant(s, '== "$(cat "${APPIMAGE_TOOLS}/seeded")" ]] ||', "!= x ]] ||")],
+    ["the bundler's own downloads go unnoticed", linuxBuildProblems, (s) => plant(s, 'diff "${APPIMAGE_TOOLS}/seeded" - <<<"$seen" ||', "true ||")],
     ["the repack drops the pinned runtime", linuxBuildProblems, (s) => plant(s, 'LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \\\n', "\\\n")],
     ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies some of the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],
     ["the AppImage loses its library check", linuxBuildProblems, (s) => plant(s, 'install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"', "true")],

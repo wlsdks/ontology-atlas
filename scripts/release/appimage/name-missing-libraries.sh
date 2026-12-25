@@ -18,7 +18,7 @@ atlas_opened_later() {
 atlas_missing_libraries() {
   local app="$1/usr/bin/ontology-atlas" folders="$1/usr/lib/:$1/usr/lib/x86_64-linux-gnu/" later
   later="$(atlas_opened_later)"
-  LC_ALL=C LD_TRACE_LOADED_OBJECTS=1 LD_PRELOAD="${LD_PRELOAD:+$LD_PRELOAD:}$later" \
+  env LC_ALL=C LD_TRACE_LOADED_OBJECTS=1 LD_PRELOAD="${LD_PRELOAD:+$LD_PRELOAD:}$later" \
     LD_LIBRARY_PATH="$folders${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$app" 2>&1 | sed -n \
     -e 's/^[[:space:]]*\([^[:space:]]*\) => not found.*$/\1/p' \
     -e "s/^ERROR: ld.so: object '\(libGLESv2\.so\.2\)' from LD_PRELOAD cannot be preloaded (cannot open.*\$/\1/p" | sort -u
