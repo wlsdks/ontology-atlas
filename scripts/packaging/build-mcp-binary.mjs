@@ -77,6 +77,10 @@ if (!PROGRAM_TARGET_TRIPLES.includes(triple)) {
 const manifest = path.join(root, 'src-tauri', 'Cargo.toml');
 if (!existsSync(manifest)) fail('src-tauri/Cargo.toml not found (run from the repository root)');
 
+const local = argv.includes('--local');
+const profile = local ? 'local' : 'release';
+if (local && triple !== hostTriple) fail('--local builds for this computer only; drop --target');
+
 const rustc = spawnSync('rustc', ['--version'], { encoding: 'utf-8' });
 if (rustc.error || rustc.status !== 0) {
   fail('Rust is required to build the MCP server.\n  Install it with rustup: https://rustup.rs');
@@ -87,9 +91,6 @@ const notice = toolchainNotice(
 );
 if (notice) console.warn(`⚠ ${notice}`);
 
-const local = argv.includes('--local');
-const profile = local ? 'local' : 'release';
-if (local && triple !== hostTriple) fail('--local builds for this computer only; drop --target');
 const placed = local ? programPath(root) : sidecarPath(root, triple);
 const usesStore = local && !process.env.CI && process.env.OATLAS_MCP_PROGRAM_STORE !== '0';
 const storeKey = usesStore ? programKey(root) : null;

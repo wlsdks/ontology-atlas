@@ -106,7 +106,7 @@ describe('Merged since the last look', () => {
   it('goes back one look and returns, with the focus on the way that is left', async () => {
     await open((which) => (which === 'latest' ? look(kept(), { hasBefore: true }) : look(kept(OLDER, ago(200 * HOUR)), { hasBefore: true })), { [BASE]: span([]), [OLDER]: WEEKEND });
     await screen.findByTestId('since-none');
-    const [earlier, later] = [screen.getByRole('button', { name: 'The look before' }), screen.getByRole('button', { name: 'The latest look' })];
+    const [earlier, later] = [await screen.findByRole('button', { name: 'The look before' }), screen.getByRole('button', { name: 'The latest look' })];
     expect(later).toBeDisabled();
     earlier.focus();
     fireEvent.click(earlier);
