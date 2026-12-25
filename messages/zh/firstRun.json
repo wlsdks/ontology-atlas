@@ -24,7 +24,14 @@
     "noPictureCounted": "{count} 个概念 · 下次打开后显示地图",
     "noConcepts": "还没有概念；文件里有了概念后会显示地图",
     "unreached": "无法访问这个文件夹 · 打开时会再次检查",
-    "drawn": "已画出 {total} 个中的 {drawn} 个"
+    "drawn": "已画出 {total} 个中的 {drawn} 个",
+    "organizationTip": "在列表中选择文件夹，即可看到里面有什么",
+    "noJob": "还没有教过工作",
+    "noJobNext": "打开文件夹，从第一项工作开始教",
+    "jobs": "教过的工作 {count} 项",
+    "moreJobs": "另有 {count} 项",
+    "documents": "组织文档",
+    "sources": "来源 {count} 个"
   },
   "example": {
     "title": "文件如何变成地图",
