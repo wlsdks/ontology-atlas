@@ -633,6 +633,9 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+      # A first process that reaps, as every Linux has: without one a program whose parent went stays a
+      # zombie, and a test that waits for it to be gone waits for ever.
+      options: --init
     # budget: 1500s (estimated: apt about 2 min; a cold check of the app crate took 1m17s on a
     # 17-core arm64 machine on 2026-12-11, so about 8 min on the 4-core runner; clippy reuses it, and
     # the Linux tests' debug build about as long again)
@@ -722,10 +725,15 @@ jobs:
         with:
           node-version: 24
 
+      # As a person with a home of their own: root may write in a folder that refuses everybody else,
+      # and several of these tests are about being refused.
       - name: Run the terminal tests on Linux
-        run: >-
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
-          -p terminal-host -p started-work -p machine-calls
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: setpriv --reuid=person --regid=person --init-groups env HOME=/home/person USER=person
+        run: |
+          useradd --create-home --shell /bin/bash person
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci \
+            -p terminal-host -p started-work -p machine-calls
 
       # The key store against a real Secret Service: GNOME Keyring's secrets component on a session
       # bus of its own (`dbus-run-session`) and libsecret's `secret-tool`, which the tests use to
