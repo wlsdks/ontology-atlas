@@ -18,7 +18,11 @@ fn prepared_before() -> (TestFolder, PathBuf) {
 }
 
 fn holding(dir: &Path, deletion: Deletion) -> KeychainStandIn {
-    KeychainStandIn::holding(&sign_in_items(dir)[0], 1, deletion)
+    KeychainStandIn::holding(
+        sign_in_items(dir).first().expect("a folder has a name"),
+        1,
+        deletion,
+    )
 }
 
 fn start(app_data: &Path) -> Result<PathBuf, String> {
