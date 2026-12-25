@@ -111,14 +111,14 @@ const CRATE_PROOF = /\bcargo (?:clippy|test)\b|\bpnpm rust:test\b/;
 const BUILDS_RUST = /\bcargo (?!fmt\b)|\bpnpm (?:rust:|mcp:|test:mcp|test:desktop|catalogue:check)/;
 
 /**
- * The checks of one run in three parts: `first`, the quick static ones and what failed last time, one
- * after another, since most red runs end there; then `rust` beside `rest`; then `alone`, the browser
- * and timing steps, which measure time and are not run beside a build.
+ * The checks of one run in three parts: `first`, the quick static ones, one after another; then `rust`
+ * beside `rest`, each in the order given, so what failed last time leads its lane; then `alone`, the
+ * browser and timing steps, which measure time and are not run beside a build.
  */
-export function sideBySide(entries, { recentFailures = new Set(), measuresTime = () => false } = {}) {
+export function sideBySide(entries, { measuresTime = () => false } = {}) {
   const parts = { first: [], rust: [], rest: [], alone: [] };
   for (const entry of entries) {
-    const tier = Math.min(...entry.members.map((member) => stepTier(member.command, { recentFailures })));
+    const tier = Math.min(...entry.members.map((member) => stepTier(member.command)));
     const part = measuresTime(entry.command) ? 'alone' : tier <= 1 ? 'first' : BUILDS_RUST.test(entry.command) ? 'rust' : 'rest';
     parts[part].push(entry);
   }

@@ -131,8 +131,8 @@ CI gets neither.
 
 **Rust beside the rest.** With two slots a local run starts two checks at a time: what
 Cargo builds in one lane, since those wait for each other's lock, and the other checks in
-the second. The quick static checks and what failed last time run before both, and
-browser and timing steps alone after them. The first failure ends what runs beside it,
+the second. The quick static checks run before both, what failed last time leads its
+lane, and browser and timing steps run alone at the end. The first failure ends what runs beside it,
 unless `--keep-going` is given.
 
 **What a run prints.** A step that passed prints its time, and only the tests that
