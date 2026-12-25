@@ -192,7 +192,7 @@ fn around<'t, 'l>(
 fn plain(lines: &[&str], room: &mut usize) -> Vec<String> {
     let lines = lines.get(..*room).unwrap_or(lines);
     *room -= lines.len();
-    lines.iter().map(|line| (*line).to_string()).collect()
+    lines.iter().map(|line| shown_line(line)).collect()
 }
 
 fn one_side(repo_root: &Path, conflict: &Conflict) -> Result<Content, Why> {
@@ -217,19 +217,21 @@ fn one_side(repo_root: &Path, conflict: &Conflict) -> Result<Content, Why> {
     })
 }
 
-/// The text to show. Hiding a secret moves no line, so the places of the marks still hold.
 fn as_text(bytes: Vec<u8>) -> Result<String, Why> {
     if bytes.contains(&0) {
         return Err(Why::Binary);
     }
-    let text = String::from_utf8(bytes)
-        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
-    Ok(secret_text::text_without_secrets(&text))
+    Ok(String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned()))
+}
+
+fn shown_line(line: &str) -> String {
+    secret_text::without_secrets(line).unwrap_or_else(|| line.to_string())
 }
 
 fn cut(text: &str) -> (Vec<String>, usize, usize) {
     let total = text.lines().count();
-    let lines = text.lines().take(MOST_SHOWN).map(str::to_string);
+    let lines = text.lines().take(MOST_SHOWN).map(shown_line);
     let lines: Vec<String> = lines.collect();
     let shown = lines.len();
     (lines, shown, total)
@@ -238,19 +240,45 @@ fn cut(text: &str) -> (Vec<String>, usize, usize) {
 /// The lines of one side beside those of the other, while there is text left `to_compare`.
 fn compared(own: &[&str], other: &[&str], to_compare: &mut usize) -> Vec<SideLine> {
     let equal: HashSet<&str> = other.iter().copied().collect();
+    let other: Vec<String> = other.iter().map(|line| shown_line(line)).collect();
+    let other: Vec<&str> = other.iter().map(String::as_str).collect();
+    let alike_as_shown: HashSet<&str> = other.iter().copied().collect();
     let each = own.iter().enumerate();
     each.map(|(at, line)| {
+        let shown = shown_line(line);
         let best = if equal.contains(line) {
-            Some(whole(line))
+            Some(whole(&shown))
+        } else if alike_as_shown.contains(shown.as_str()) {
+            Some(hidden_marked(&shown))
         } else {
-            nearest_alike(at, line, other, to_compare)
+            nearest_alike(at, &shown, &other, to_compare)
         };
         SideLine {
             alike: best.is_some(),
-            pieces: best.unwrap_or_else(|| whole(line)),
+            pieces: best.unwrap_or_else(|| whole(&shown)),
         }
     })
     .collect()
+}
+
+/// A line that differs from the other side's in what is hidden alone, which no words would show.
+fn hidden_marked(shown: &str) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    for (at, text) in shown.split(secret_text::MASK).enumerate() {
+        if at > 0 {
+            pieces.push(Piece {
+                text: secret_text::MASK.to_string(),
+                marked: true,
+            });
+        }
+        if !text.is_empty() {
+            pieces.push(Piece {
+                text: text.to_string(),
+                marked: false,
+            });
+        }
+    }
+    pieces
 }
 
 /// The words of `line` beside the line of `other` it shares most with, of two as like the nearer.

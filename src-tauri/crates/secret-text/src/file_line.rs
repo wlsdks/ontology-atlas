@@ -1,6 +1,7 @@
 //! What one line of a file shows without its secrets. A file is mostly code, where `token = next(it)`
 //! or `password: string` says nothing secret, so a name hides its value only where that is written
-//! out. `password: swordfish` stays: nothing tells it from a type or a variable.
+//! out. `password: swordfish` stays: nothing tells it from a type or a variable. So does a secret that
+//! is a call's argument, or that follows its name after a space alone.
 
 use super::{MASK, Named, is_secret_value, mask, words_of};
 
@@ -17,11 +18,6 @@ pub fn without_secrets(line: &str) -> Option<String> {
     (masked != line).then_some(masked)
 }
 
-/// The same of a whole text, whose lines keep their number and their ends.
-pub fn text_without_secrets(text: &str) -> String {
-    each_line(text, without_secrets)
-}
-
 /// The same of a patch as Git prints it, whose lines have a sign in front. A place's heading is a line
 /// of the file too, cut to Git's own length.
 pub fn patch_without_secrets(patch: &str) -> String {
@@ -33,7 +29,8 @@ pub fn patch_without_secrets(patch: &str) -> String {
         } else if is_in_a_place && line.starts_with(['+', '-', ' ']) {
             1
         } else {
-            is_in_a_place &= line.starts_with('\\');
+            // An empty line stands in a place too: `diff.suppressBlankEmpty` leaves out its sign.
+            is_in_a_place &= !line.starts_with("diff ");
             return None;
         };
         let (kept, text) = line.split_at_checked(shown_from)?;
@@ -129,6 +126,7 @@ struct Given<'a> {
     is_name_quoted: bool,
     /// `NAME=value` as a settings file or a shell has it.
     is_tight: bool,
+    is_equal: bool,
     /// Where the value begins, with its quote.
     value_at: usize,
 }
@@ -154,11 +152,11 @@ impl<'a> Given<'a> {
             (name, name_at, is_name_quoted) = typed;
         }
         let mut letters = line.get(..name_at)?.chars().rev();
+        // `is_hidden ? "password" : "text"`.
         let is_choice = is_name_quoted && !is_equal && {
-            let mut before = letters
-                .clone()
-                .skip_while(|c| c.is_whitespace() || "\"'".contains(*c));
-            before.next() == Some('?')
+            let quoted = named.get(..named.len() - 1)?;
+            let opens = quoted.rfind(['"', '\''])?;
+            quoted.get(..opens)?.trim_end().ends_with('?')
         };
         if is_choice {
             return None;
@@ -173,88 +171,113 @@ impl<'a> Given<'a> {
                 && !name.starts_with("data-"),
             is_name_quoted,
             is_tight: is_equal && !is_spaced,
+            is_equal,
             value_at: line.len() - value.len(),
         })
     }
 
-    /// Where the value stands that is hidden.
+    /// Where the value stands that is hidden. It is judged by its first letters alone, so a line of many
+    /// names costs no more than those for each.
     fn secret(&self) -> Option<(usize, usize)> {
+        const JUDGED: usize = 512;
         let value = self.line.get(self.value_at..)?;
-        // Before the value is read, so a long line of no secret name costs one look at each name.
         is_secret_value(self.name, "?").then_some(())?;
-        let is_capital = !self.name.contains(|c: char| c.is_ascii_lowercase());
-        let is_setting = is_capital && self.is_tight;
-        let (written, from, is_quoted) = match value.chars().next()? {
-            quote @ ('"' | '\'' | '`') => {
-                let text = value.get(1..)?;
-                let end = closing(text, quote).unwrap_or(text.trim_end().len());
-                let after = text.get(end + 1..).unwrap_or_default();
-                // `'oauth' | 'token'` is a type.
-                if after.trim_start().starts_with('|') && !is_setting {
-                    return None;
-                }
-                (text.get(..end)?, self.value_at + 1, true)
-            }
-            _ if is_setting && self.begins_the_line => {
-                let end = value.find(" #").unwrap_or(value.len());
-                (value.get(..end)?.trim_end(), self.value_at, false)
-            }
-            _ => {
-                let ends =
-                    |c: char| c.is_whitespace() || (!self.begins_the_line && "\"'`;&".contains(c));
-                let end = value.find(ends).unwrap_or(value.len());
-                (value.get(..end)?, self.value_at, false)
-            }
+        let near = value.get(..value.floor_char_boundary(JUDGED))?;
+        let quote = near
+            .chars()
+            .next()
+            .filter(|c| matches!(c, '"' | '\'' | '`'));
+        let from = self.value_at + usize::from(quote.is_some());
+        let value = value.get(usize::from(quote.is_some())..)?;
+        let near = near.get(usize::from(quote.is_some())..)?;
+        let end = |text: &str| self.end_of_value(text, quote);
+        let near_end = end(near);
+        let written = near.get(..near_end)?;
+        if let Some((scheme, rest)) = self.credentials(near, written, quote) {
+            let is_told = rest.len() >= 8 && !is_wording(rest) && !is_reference(rest, quote);
+            let from = from + scheme;
+            return is_told.then(|| {
+                (
+                    from,
+                    from + end_of_credentials(value.get(scheme..).unwrap_or_default()),
+                )
+            });
+        }
+        // `'oauth' | 'token'` is a type.
+        let after = near.get(near_end + 1..).unwrap_or_default();
+        if quote.is_some() && !self.is_setting() && after.trim_start().starts_with('|') {
+            return None;
+        }
+        self.gives_a_secret(written, quote).then(|| {
+            let is_whole = near_end < near.len() || near.len() == value.len();
+            (from, from + if is_whole { near_end } else { end(value) })
+        })
+    }
+
+    /// `API_KEY=…`, as a settings file or a shell has it and code hardly ever.
+    fn is_setting(&self) -> bool {
+        self.is_tight && !self.name.contains(|c: char| c.is_ascii_lowercase())
+    }
+
+    fn end_of_value(&self, text: &str, quote: Option<char>) -> usize {
+        if let Some(end) = quote.and_then(|quote| closing(text, quote)) {
+            return end;
+        }
+        let end = match quote {
+            Some(_) => None,
+            None if self.is_tight && self.begins_the_line => text.find(" #"),
+            None => text.find(|c: char| {
+                c.is_whitespace() || (!self.begins_the_line && "\"'`;&".contains(c))
+            }),
         };
-        let (written, from) = match self.credentials(value, written, from, is_quoted) {
-            Some(credentials) => {
-                return Some(credentials).filter(|(from, to)| {
-                    let text = self.line.get(*from..*to).unwrap_or_default();
-                    text.len() >= 8 && !is_wording(text) && !is_reference(text)
-                });
-            }
-            None => (written, from),
-        };
+        let text = text.get(..end.unwrap_or(text.len())).unwrap_or_default();
+        text.trim_end().len()
+    }
+
+    fn gives_a_secret(&self, written: &str, quote: Option<char>) -> bool {
+        let is_setting = self.is_setting();
         let has_digit = written.contains(|c: char| c.is_ascii_digit());
-        let is_told = if is_setting && (self.begins_the_line || is_quoted) {
+        let is_told = if is_setting && (self.begins_the_line || quote.is_some()) {
             !written.ends_with([',', ';']) || has_digit
-        } else if !written.is_ascii() || written.contains(char::is_whitespace) {
+        } else if !written.is_ascii() {
             false
-        } else if is_quoted {
+        } else if quote.is_some() {
+            let has_space = written.contains(char::is_whitespace);
+            let is_odd = has_digit || written.contains(['@', '#', '$', '%', '^', '&', '*']);
             written.len() >= 4
+                && (is_odd || !has_space)
                 && (self.begins_the_line || self.is_name_quoted || !is_wording(written))
         } else if self.begins_the_line {
-            let is_code = written.contains(['(', ')', '[', ']', '{', '}', '<', '>']);
+            let is_code = written.contains(['(', ')', '[', ']', '{', '}', '<', '>'])
+                || (self.is_equal && !self.is_tight && is_path(written));
             !is_code && !written.ends_with([',', ';']) && (self.is_tight || has_digit)
         } else {
+            let is_capital = !self.name.contains(|c: char| c.is_ascii_lowercase());
             let follows = |c: char| ";&?:/".contains(c) || (is_capital && c.is_whitespace());
             self.is_tight && has_digit && self.before.is_some_and(follows)
         };
-        let is_secret = is_told
+        is_told
             && !written.is_empty()
-            && !is_reference(written)
+            && !is_reference(written, quote)
             && !is_version(written)
-            && self.names_a_secret(written, is_setting && has_digit, is_setting);
-        is_secret.then_some((from, from + written.len()))
+            && self.names_a_secret(written, is_setting && has_digit, is_setting)
     }
 
-    /// The credentials after their scheme: `Authorization: Bearer …`.
-    fn credentials(
+    /// The length of the scheme and the credentials after it: `Authorization: Bearer …`.
+    fn credentials<'t>(
         &self,
-        value: &str,
-        written: &str,
-        from: usize,
-        is_quoted: bool,
-    ) -> Option<(usize, usize)> {
+        near: &'t str,
+        written: &'t str,
+        quote: Option<char>,
+    ) -> Option<(usize, &'t str)> {
         let is_header = self.name.to_ascii_uppercase().ends_with("AUTHORIZATION");
-        let text = if is_quoted { written } else { value };
+        let text = if quote.is_some() { written } else { near };
         let (scheme, rest) = text.split_once(' ').filter(|_| is_header)?;
         let is_scheme = ["bearer", "basic", "token"]
             .iter()
             .any(|known| known.eq_ignore_ascii_case(scheme));
-        let from = from + scheme.len() + 1;
-        let end = rest.find(|c: char| c.is_whitespace() || "\"'`,".contains(c));
-        is_scheme.then(|| (from, from + end.unwrap_or(rest.len())))
+        let rest = rest.get(..end_of_credentials(rest))?;
+        is_scheme.then_some((scheme.len() + 1, rest))
     }
 
     /// `KEY`, `AUTH` and a cookie name many things in code, so each needs more than its name.
@@ -273,10 +296,15 @@ impl<'a> Given<'a> {
             "LICENSE",
             "APP",
         ];
-        if !is_secret_value(self.name, value) {
+        /// The name of a thing about a secret: `API_KEY_HEADER`.
+        const ABOUT: [&str; 4] = ["LEN", "REF", "HEADER", "FIELD"];
+        let words = words_of(self.name);
+        let is_about = words
+            .last()
+            .is_some_and(|word| ABOUT.contains(&word.as_str()));
+        if is_about || !is_secret_value(self.name, value) {
             return false;
         }
-        let words = words_of(self.name);
         let is_key = |word: &String| matches!(word.as_str(), "KEY" | "KEYS");
         let is_cookie = |word: &String| matches!(word.as_str(), "COOKIE" | "COOKIES");
         let is_weak = |word: &String| matches!(word.as_str(), "AUTH" | "PASS");
@@ -299,8 +327,26 @@ impl<'a> Given<'a> {
     }
 }
 
+fn end_of_credentials(text: &str) -> usize {
+    text.find(|c: char| c.is_whitespace() || "\"'`,".contains(c))
+        .unwrap_or(text.len())
+}
+
+/// `self.token2`: a value that code reads elsewhere.
+fn is_path(text: &str) -> bool {
+    text.contains('.') && text.split('.').all(is_identifier)
+}
+
+fn is_identifier(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
 /// The name a text ends with, where it begins, and whether it stands in quotes.
 fn name_before(text: &str) -> Option<(&str, usize, bool)> {
+    let text = text.strip_suffix(']').unwrap_or(text);
     let bare = text.strip_suffix(['"', '\'']).unwrap_or(text);
     let of_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
     let name = bare.trim_end_matches(of_name);
@@ -343,23 +389,25 @@ fn is_wording(text: &str) -> bool {
 }
 
 /// A value that another place gives: `$NAME`, `${NAME}`, `$(command)`, `%NAME%`, `{{ name }}`, `<name>`.
-fn is_reference(value: &str) -> bool {
+fn is_reference(value: &str, quote: Option<char>) -> bool {
     let is_whole = |open, close| value.starts_with(open) && value.ends_with(close);
-    let named = |name: &str| {
-        name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-            && name
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-    };
     let first = value.split_whitespace().next().unwrap_or_default();
+    let named = first.strip_prefix('$').filter(|_| quote != Some('\''));
+    let is_argument = |name: &str| name.len() == 1 && "@*0123456789".contains(name);
     value.contains("${")
         || value.contains("{{")
         || value.starts_with("$(")
         || is_whole("{", "}")
         || is_whole("<", ">")
         || is_whole("%", "%")
-        || first.strip_prefix('$').is_some_and(named)
+        || named.is_some_and(|name| is_identifier(name) || is_argument(name))
         || value.starts_with("process.env.")
+}
+
+/// A password in an address that another place gives: `${pass}`, `<password>`, `%s`, `$PASS`.
+pub(super) fn is_filled_in(password: &str) -> bool {
+    let is_format = password.len() == 2 && password.starts_with('%');
+    is_format || password.starts_with('{') || is_reference(password, None)
 }
 
 /// `^9.0.2`, `0.18`, `>=1.2.0-beta.1`: a package may be named after what it handles.
@@ -367,11 +415,13 @@ fn is_version(value: &str) -> bool {
     const LONGEST: usize = 24;
     let number = value.trim_start_matches(['^', '~', '>', '<', '=', 'v']);
     let main = number.split(['-', '+']).next().unwrap_or_default();
-    value.len() <= LONGEST
-        && main.contains('.')
-        && main
-            .split('.')
-            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    let is_here = value.starts_with("workspace:");
+    is_here
+        || value.len() <= LONGEST
+            && main.contains('.')
+            && main
+                .split('.')
+                .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 #[cfg(test)]
@@ -391,6 +441,20 @@ mod tests {
                 "DB_PASSWORD=•••• # mine",
             ),
             ("DB_PASSWORD=\"correct horse", "DB_PASSWORD=\"••••"),
+            ("DB_PASSWORD='$ecretPass1'", "DB_PASSWORD='••••'"),
+            ("db_password=correct horse battery", "db_password=••••"),
+            (
+                "  \"password\": \"p@ss word 1\",",
+                "  \"password\": \"••••\",",
+            ),
+            (
+                "DATABASE_URL=postgres://shop:%40hunter2@db/shop",
+                "DATABASE_URL=postgres://shop:••••@db/shop",
+            ),
+            (
+                "os.environ[\"API_KEY\"] = \"abcd1234\"",
+                "os.environ[\"API_KEY\"] = \"••••\"",
+            ),
             ("\u{feff}# API_KEY=abcd1234", "\u{feff}# API_KEY=••••"),
             ("  - API_KEY=abcd1234", "  - API_KEY=••••"),
             ("  - password: hunter2", "  - password: ••••"),
@@ -486,6 +550,11 @@ mod tests {
             "-----BEGIN PRIVATE KEY-----",
             "type={secret ? 'password' : 'text'}",
             "data-token=\"--panel-width\"",
+            "t(is_held ? \"files.secret\" : \"files.noLines\")",
+            "token = self.token2",
+            "TOKEN=$1",
+            "  \"jsonwebtoken\": \"workspace:*\",",
+            "API_KEY_HEADER=\"X-Api-Key-2\"",
             "if token1 == \"abcd1234\" {",
             "TOKEN=\"$TOKEN\" run",
             "AUTH=none",
@@ -510,8 +579,24 @@ mod tests {
         assert!(shown.starts_with(heads), "{shown}");
         assert!(shown.contains("\n one\n-API_KEY=••••\n+API_KEY=••••"));
         assert!(shown.ends_with("\n\\ No newline at end of file"));
+        let unsigned = "@@ -1,3 +1,3 @@\n a\n\n-API_KEY=abcd1234\n";
+        assert!(patch_without_secrets(unsigned).ends_with("\n a\n\n-API_KEY=••••\n"));
         let comment = "@@ -1 +0,0 @@\n--- postgres://u:hunter2@db/x\n";
         let hidden = "@@ -1 +0,0 @@\n--- postgres://u:••••@db/x\n";
         assert_eq!(patch_without_secrets(comment), hidden);
+    }
+
+    /// Judging each value to its end took 12 s for half of this, and four times that for twice as much.
+    #[test]
+    fn a_long_line_of_names_costs_a_look_at_each() {
+        for part in ["password:", "Authorization:", "api_key=x1,", "token=\"a b "] {
+            let line = part.repeat(400_000 / part.len());
+            let begun = std::time::Instant::now();
+            without_secrets(&line);
+            let took = begun.elapsed();
+            assert!(took.as_secs() < 10, "{part}: {took:?}");
+        }
+        let long = format!("API_KEY=\"{}\";", "ab1/".repeat(500));
+        assert_eq!(without_secrets(&long).as_deref(), Some("API_KEY=\"••••\";"));
     }
 }

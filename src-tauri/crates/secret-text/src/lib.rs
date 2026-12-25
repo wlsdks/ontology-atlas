@@ -3,7 +3,7 @@
 
 mod file_line;
 
-pub use file_line::{patch_without_secrets, text_without_secrets, without_secrets};
+pub use file_line::{patch_without_secrets, without_secrets};
 
 /// What a secret-named value is shown as.
 pub const MASK: &str = "••••";
@@ -284,7 +284,7 @@ fn mask(text: &str, named: Named) -> String {
         let span = if bytes.get(index..).unwrap_or_default().starts_with(b"://") {
             url_password(bytes, index + 3, &mut quotes).filter(|span| {
                 let password = text.get(span.from..span.to).unwrap_or_default();
-                named == Named::Masked || !password.starts_with(['$', '{', '<', '%'])
+                named == Named::Masked || !file_line::is_filled_in(password)
             })
         } else if is_name_byte(byte_at(bytes, index))
             && (index == 0 || !is_name_byte(byte_at(bytes, index - 1)))

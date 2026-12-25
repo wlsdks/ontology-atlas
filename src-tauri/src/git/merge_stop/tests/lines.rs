@@ -177,7 +177,10 @@ fn a_secret_written_out_on_a_side_is_hidden() {
     let answer = lines(&planted, "a.txt");
     assert_eq!(answer["form"], "sides");
     let told = answer.to_string();
-    assert!(told.contains("API_KEY=••••"), "{told}");
+    let differs = json!([{"text": "API_KEY=", "marked": false}, {"text": "••••", "marked": true}]);
+    for side in ["ours", "theirs"] {
+        assert_eq!(answer["places"][0][side][0]["pieces"], differs, "{side}");
+    }
     assert!(
         !told.contains("swordfish") && !told.contains("hunter2"),
         "{told}"
