@@ -37,6 +37,7 @@ import {
   nativeOrganizationRule,
   organizationErrorCode,
   type OrganizationOverview,
+  type OrganizationRuling,
   type OverviewAnswer,
   type OverviewDocument,
   type OverviewRelation,
@@ -695,6 +696,26 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     }
   };
 
+  /** Takes back a ruling the document still holds, long after its message left; refused when its claims changed since. */
+  const putBack = async (slug: string, says: string, made: OrganizationRuling, from: 'list' | 'chart') => {
+    if (!rootPath || rulingBlockedReason || ruling) return;
+    if (from === 'list') {
+      setPicked(selection);
+      setHeldDetail({ slug, relation: says });
+    }
+    setRuling(true);
+    try {
+      await withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, made), slug);
+      await readNow();
+      focusIntent.focus(() => compareTitle(slug, says) ?? detailTitle(), { preventScroll: true });
+      toast.show(t('putBackToast'), 'success', undefined, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
+    } catch (error) {
+      await commandFailed(error);
+    } finally {
+      setRuling(false);
+    }
+  };
+
   // The folder is kept with the promise: one switched under the form closes it.
   const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise; from: 'band' | 'list' | 'chart' } | null>(null);
   const roles = useMemo(() => [...documents.values()].filter(({ type }) => type === 'role').map(({ slug, title }) => ({ slug, title: title || slug })), [documents]);
@@ -980,6 +1001,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(document.slug, relation, answer, 'chart')}
+                      onPutBack={(relation, made) => void putBack(document.slug, relation.says, made, 'chart')}
                       onRecordOutcome={() => askOutcome(document, 'chart')}
                       onShowDocument={onShowDocument}
                     />
@@ -1043,6 +1065,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, 'list')}
+                      onPutBack={(relation, made) => void putBack(selectedDocument.slug, relation.says, made, 'list')}
                       onRecordOutcome={() => askOutcome(selectedDocument, 'list')}
                       onShowDocument={showDocument}
                       back={fromView ? { to: 'brief', onBack: goBack } : undefined}

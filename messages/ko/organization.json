@@ -31,6 +31,8 @@
   "settle": "이게 맞아요",
   "ruledOutToast": "다른 답 {count}개를 제외했어요",
   "undo": "되돌리기",
+  "putBack": "제외 취소",
+  "putBackToast": "제외를 취소했어요",
   "ruledOut": "{date}에 제외함",
   "replaced": "바뀜",
   "ended": "없어짐",

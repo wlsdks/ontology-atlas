@@ -481,6 +481,7 @@ mod tests {
             retired: None,
             claims: Vec::new(),
             claim_ids: Vec::new(),
+            ruling: None,
         }
     }
 

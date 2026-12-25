@@ -31,6 +31,8 @@
   "settle": "This is right",
   "ruledOutToast": "{count, plural, one {Ruled out the other answer} other {Ruled out the other # answers}}",
   "undo": "Undo",
+  "putBack": "Put back",
+  "putBackToast": "Put the answer back",
   "ruledOut": "Ruled out {date}",
   "replaced": "Replaced",
   "ended": "No longer exists",
