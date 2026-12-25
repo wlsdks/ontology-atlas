@@ -91,6 +91,9 @@ struct Now {
 struct OfRepository {
     figure: Option<BuildOutputFigure>,
     last_clear: Option<LastBuildOutputClear>,
+    /// How many clears were told as ended: whether one ended since is no question for a clock that a
+    /// person may set back.
+    clears_ended: u64,
 }
 
 impl BuildOutput {
