@@ -7,7 +7,7 @@
 
 #[cfg(test)]
 mod another_writer;
-mod asked_vault;
+pub(crate) mod asked_vault;
 pub(crate) mod commands;
 mod connectors_change;
 mod create;
@@ -53,6 +53,8 @@ pub(crate) use grants::holds_a_vault_root;
 pub(crate) use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
 pub(crate) use grants::{is_source_granted, is_vault_granted};
+#[cfg(test)]
+pub(crate) use operations::asked_page_tests::Page as AskedPage;
 /// Whether the disk may be asked about a path that a file or the page names.
 pub(crate) use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.

@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
-import { rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { CATALOGUE_CHECK_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
 import { rustReadersOf } from './rust-named-paths.mjs';
 
@@ -26,6 +26,10 @@ const CRATE_FOLDER = /^src-tauri\/crates\/([^/]+)\//;
 const ROOT_MODULES = new Set(['lib', 'main']);
 /** Code or a condition for macOS alone. No pull request tests it; main's whole run does, up to four hours after the merge. */
 const MACOS_CODE = /\btarget_os\s*=\s*"macos"/;
+
+/** The parts of the catalogue's check that a run with both of these does anyway (17 s of 25, 2026-12-25). */
+const holdsCatalogueParts = (rows) => rows.some(({ command }) => command === 'pnpm test:contracts')
+  && rows.some(({ command }) => /^cargo test .*--test structure_rules\b/.test(command));
 
 const isUnitSweep = (row) => row.importGraph === true;
 
@@ -158,6 +162,9 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
     commands = commands.flatMap((row) => (row === rust ? here : [row]));
     leftToCi.push({ what: 'the Rust tests of the portable crates that use a changed one', where: 'Rust Checks' });
     leftToMain = 'the Rust tests of other app modules and of the other crates that use a changed one';
+  }
+  if (holdsCatalogueParts(commands)) {
+    commands = commands.map((row) => (row.command === CATALOGUE_CHECK_COMMAND ? { ...row, command: `${CATALOGUE_CHECK_COMMAND} -- --own` } : row));
   }
   return { ...suggestions, commands, leftToCi, leftToMain };
 }

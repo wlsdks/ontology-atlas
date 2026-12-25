@@ -12,28 +12,28 @@ fn permission_policy_reads_the_path_not_the_title() {
     let session_root = crate::verbatim::canonicalize(&vault).unwrap();
 
     assert_eq!(
-        permission_verdict(
+        place_in_vault(
             &session_root,
             Some(vault.join("notes.md").to_str().unwrap())
         ),
-        PermissionVerdict::AllowInsideVault
+        Placed::InVault
     );
     assert_eq!(
-        permission_verdict(
+        place_in_vault(
             &session_root,
             Some(outside.join("notes.md").to_str().unwrap())
         ),
-        PermissionVerdict::Ask,
+        Placed::Elsewhere,
         "a path outside the vault must ask"
     );
     assert_eq!(
-        permission_verdict(&session_root, Some("../escape.md")),
-        PermissionVerdict::Ask,
+        place_in_vault(&session_root, Some("../escape.md")),
+        Placed::Elsewhere,
         "a relative path climbing out is outside"
     );
     assert_eq!(
-        permission_verdict(&session_root, None),
-        PermissionVerdict::Ask,
+        place_in_vault(&session_root, None),
+        Placed::Elsewhere,
         "an unknown path must ask"
     );
 }
@@ -56,8 +56,8 @@ fn permission_policy_rejects_invalid_vault_roots_instead_of_allowing_everything(
         not_a_directory.as_path(),
     ] {
         assert_eq!(
-            permission_verdict(invalid_root, Some(outside.to_str().unwrap())),
-            PermissionVerdict::Ask,
+            place_in_vault(invalid_root, Some(outside.to_str().unwrap())),
+            Placed::Elsewhere,
             "invalid vault root {invalid_root:?} must not auto-allow any path"
         );
     }
@@ -80,8 +80,8 @@ fn permission_policy_rejects_a_session_root_replaced_by_an_outside_symlink() {
     std::os::unix::fs::symlink(&outside, &vault).unwrap();
 
     assert_eq!(
-        permission_verdict(&session_root, Some(secret.to_str().unwrap())),
-        PermissionVerdict::Ask,
+        place_in_vault(&session_root, Some(secret.to_str().unwrap())),
+        Placed::Elsewhere,
         "a root replaced by an outside link after session start must not be accepted"
     );
 }
@@ -102,8 +102,8 @@ fn a_symlink_inside_the_vault_pointing_out_is_not_inside() {
     std::os::unix::fs::symlink(&real, &trap).unwrap();
 
     assert_eq!(
-        permission_verdict(&session_root, Some(trap.to_str().unwrap())),
-        PermissionVerdict::Ask,
+        place_in_vault(&session_root, Some(trap.to_str().unwrap())),
+        Placed::Elsewhere,
         "a link inside the vault that points outside is outside"
     );
 }
@@ -122,8 +122,8 @@ fn a_parent_step_below_a_missing_directory_is_not_inside() {
     );
 
     assert_eq!(
-        permission_verdict(&session_root, Some(&climbing)),
-        PermissionVerdict::Ask,
+        place_in_vault(&session_root, Some(&climbing)),
+        Placed::Elsewhere,
         "a path whose `..` climbs out from under a missing directory is outside"
     );
 }
@@ -140,16 +140,10 @@ fn a_link_to_nothing_yet_inside_the_vault_is_not_inside() {
     let docs = session_root.join("docs");
     std::os::unix::fs::symlink("../../outside/planted.sh", docs.join("notes.md")).unwrap();
     std::os::unix::fs::symlink("../../outside-missing", docs.join("away")).unwrap();
-    let verdict = |path: std::path::PathBuf| permission_verdict(&session_root, path.to_str());
-    assert_eq!(verdict(docs.join("notes.md")), PermissionVerdict::Ask);
-    assert_eq!(
-        verdict(docs.join("away/planted.md")),
-        PermissionVerdict::Ask
-    );
-    assert_eq!(
-        verdict(docs.join("new.md")),
-        PermissionVerdict::AllowInsideVault
-    );
+    let verdict = |path: std::path::PathBuf| place_in_vault(&session_root, path.to_str());
+    assert_eq!(verdict(docs.join("notes.md")), Placed::Elsewhere);
+    assert_eq!(verdict(docs.join("away/planted.md")), Placed::Elsewhere);
+    assert_eq!(verdict(docs.join("new.md")), Placed::InVault);
 }
 
 /// Past Windows's `\\?\` `Path` takes only `\` between names; an agent's path with `/` there is
@@ -164,16 +158,16 @@ fn a_windows_path_with_slashes_past_its_verbatim_prefix_is_judged_as_the_file_it
     assert!(session_root.to_string_lossy().starts_with(r"\\?\"));
     let raw = |rest: &str| format!("{}\\{rest}", session_root.display());
     assert_eq!(
-        permission_verdict(&session_root, Some(&raw("docs/.git/config"))),
-        PermissionVerdict::AllowInsideVaultHidden
+        place_in_vault(&session_root, Some(&raw("docs/.git/config"))),
+        Placed::HiddenInVault
     );
     assert_eq!(
-        permission_verdict(&session_root, Some(&raw("docs/../../outside/x.md"))),
-        PermissionVerdict::Ask
+        place_in_vault(&session_root, Some(&raw("docs/../../outside/x.md"))),
+        Placed::Elsewhere
     );
     assert_eq!(
-        permission_verdict(&session_root, Some(&raw("docs/x.md"))),
-        PermissionVerdict::AllowInsideVault
+        place_in_vault(&session_root, Some(&raw("docs/x.md"))),
+        Placed::InVault
     );
 }
 
@@ -198,8 +192,8 @@ fn a_link_inside_the_vault_that_lands_in_a_dot_folder_is_hidden() {
         "agent/settings.json",
     ] {
         assert_eq!(
-            permission_verdict(&root, Some(root.join(edited).to_str().unwrap())),
-            PermissionVerdict::AllowInsideVaultHidden,
+            place_in_vault(&root, Some(root.join(edited).to_str().unwrap())),
+            Placed::HiddenInVault,
             "{edited} resolves into a dot folder"
         );
     }
@@ -214,12 +208,12 @@ fn a_plain_dot_path_is_hidden_and_an_ordinary_one_is_not() {
     let root = crate::verbatim::canonicalize(&vault).unwrap();
 
     assert_eq!(
-        permission_verdict(&root, Some(root.join(".env.local").to_str().unwrap())),
-        PermissionVerdict::AllowInsideVaultHidden
+        place_in_vault(&root, Some(root.join(".env.local").to_str().unwrap())),
+        Placed::HiddenInVault
     );
     assert_eq!(
-        permission_verdict(&root, Some(root.join("notes/a.md").to_str().unwrap())),
-        PermissionVerdict::AllowInsideVault
+        place_in_vault(&root, Some(root.join("notes/a.md").to_str().unwrap())),
+        Placed::InVault
     );
 }
 

@@ -16,6 +16,9 @@ it('tests the crate of every generated file, and writes each by the command it n
   const planned = commands(files, false);
   for (const crate of ['desk-care', 'ontology-atlas']) assert.ok(planned.at(-1).args.includes(crate), crate);
   assert.equal(commands(files, true).length, planned.length + 2);
+  const own = commands(files, false, true);
+  assert.deepEqual(own, planned.filter(({ args }) => !args.includes('structure_rules') && !args.includes('vitest')));
+  assert.equal(own.length, planned.length - 2);
   assert.throws(() => commands([file('hand')], false), /^Error: \[T5\] src\/shared\/contract\/hand\.ts names no command/);
   assert.throws(() => commands([], false), /no generated file/);
 });
