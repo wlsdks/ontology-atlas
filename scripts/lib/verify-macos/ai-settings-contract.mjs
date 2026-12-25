@@ -14,7 +14,7 @@ export const AI_SETTINGS_PAYLOAD_TIMEOUT_MS = 45000;
 /**
  * Polls the verifier waits for the page meant for browsers to leave the DOM before it reports the
  * window as a browser page. Must equal `BROWSER_PAGE_GRACE_POLLS` in
- * `src-tauri/src/webview_verify/ai_settings_verify.js`; the verifier test catches drift.
+ * `src-tauri/src/app_shell/webview_verify/ai_settings_verify.js`; the verifier test catches drift.
  */
 export const AI_SETTINGS_BROWSER_PAGE_GRACE_POLLS = 20;
 

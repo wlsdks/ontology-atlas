@@ -18,7 +18,7 @@ import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /**
  * The only caller of `open_vault_reach`, `open_vault_health` and `open_vault_changes`
- * (`src-tauri/src/open_vault/graph_answers.rs`). Each rejects with an `OpenVaultError` code, or
+ * (`src-tauri/crates/vault-screens/src/open_vault/graph_answers.rs`). Each rejects with an `OpenVaultError` code, or
  * `no-runtime` outside the app.
  */
 function ask<Answer>(command: string, args: { at: OpenVaultIdentity; question?: unknown }): Promise<Answer> {

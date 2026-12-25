@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
-use crate::system_calls::macos::window_list::{Bounds, ScreenWindow, on_screen};
+use crate::app_shell::system_calls::macos::window_list::{Bounds, ScreenWindow, on_screen};
 
 #[cfg(target_os = "macos")]
 const LOOK_EVERY: Duration = Duration::from_secs(1);
@@ -27,10 +27,10 @@ const HELD_FOR: Duration = Duration::from_secs(30);
 #[tauri::command]
 pub(crate) async fn window_covered(known: Option<bool>) -> Option<bool> {
     #[cfg(target_os = "macos")]
-    if !crate::webview_verify::stays_out_of_sight() {
+    if !super::webview_verify::stays_out_of_sight() {
         let asked = Instant::now();
         loop {
-            let windows = crate::blocking::in_place(on_screen);
+            let windows = actor_kit::blocking::in_place(on_screen);
             let covered = is_covered(&windows, i64::from(std::process::id()));
             if known != Some(covered) || asked.elapsed() >= HELD_FOR {
                 return Some(covered);
@@ -98,7 +98,7 @@ fn is_covered(windows: &[ScreenWindow], own: i64) -> bool {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::is_covered;
-    use crate::system_calls::macos::window_list::{Bounds, ScreenWindow};
+    use crate::app_shell::system_calls::macos::window_list::{Bounds, ScreenWindow};
 
     const OWN: i64 = 7;
 

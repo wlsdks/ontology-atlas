@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/library/import_undo.rs` by ts-rs; do not edit. Regenerate with
-// `ATLAS_WRITE_GOLDENS=1 cargo test --manifest-path src-tauri/Cargo.toml import_undo::tests::the_committed`.
+// Generated from `src-tauri/crates/source-library/src/library/import_undo.rs` by ts-rs; do not edit. Regenerate with
+// `ATLAS_WRITE_GOLDENS=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-library import_undo::tests::the_committed`.
 
 export type ImportUndoReport = { removed: Array<string>, kept: Array<KeptCopy>, };
 

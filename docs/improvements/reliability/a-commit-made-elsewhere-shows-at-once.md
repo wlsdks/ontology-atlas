@@ -23,7 +23,7 @@ Git writes `HEAD` and `logs/HEAD` in the checkout's own folder when a commit or 
 history. Every 1.5 seconds, while the window is visible, the app reads the time and size of those
 files. It opens none of them. When they changed and then stayed the same for one round, it looks at
 Git again. An automation that checks the map also has Git looked at again when it starts. The code is
-in `src-tauri/src/open_vault/history_stamp.rs` and `TauriVaultHistoryBridge.tsx`.
+in `src-tauri/crates/vault-screens/src/open_vault/history_stamp.rs` and `TauriVaultHistoryBridge.tsx`.
 
 ## What it saved
 

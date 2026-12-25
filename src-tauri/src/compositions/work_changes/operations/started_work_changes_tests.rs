@@ -77,7 +77,7 @@ impl Desk {
             work,
             places,
             crate::WHAT_IS_SECRET,
-            crate::git::is_picture,
+            crate::is_picture,
             SETTINGS.environment,
         );
         Self { root, reads }

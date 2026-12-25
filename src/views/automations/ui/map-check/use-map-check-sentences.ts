@@ -4,7 +4,7 @@ import { MAX_KEPT_FINDINGS } from '@/entities/library-round';
 import type { MapCheckFigures, MapCheckNotes, MapCheckOutcomeFacts } from '@/features/library-rounds';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 
-/** The wall time the check stops itself at (`src-tauri/src/automations/map_check.rs`). */
+/** The wall time the check stops itself at (`src-tauri/crates/automations/src/map_check.rs`). */
 const MAX_RUN_MINUTES = 5;
 
 export interface MapCheckSentences {

@@ -1,0 +1,71 @@
+[package]
+name = "session-reading"
+version = "0.1.0"
+description = "Claude Code's sessions in the worktrees of a repository: the session list, the steps out of the session files, and a command line without its secrets"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "hosted-sessions"
+cut_from = "work-screen"
+
+[lib]
+doctest = false
+
+[features]
+# A test reads the list without starting the program it comes from. No build that ships asks for it.
+test-hooks = []
+# The types of what it takes and answers, which `work-screen` writes down for the page.
+typescript = ["dep:ts-rs", "agents-at-work/typescript", "atlas-contract/typescript"]
+
+[dependencies]
+act-door = { path = "../act-door" }
+agent-accounts = { path = "../agent-accounts" }
+agents-at-work = { path = "../agents-at-work" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+git-calls = { path = "../git-calls" }
+machine-calls = { path = "../machine-calls" }
+machine-facts = { path = "../machine-facts" }
+rfc3339-time = { path = "../rfc3339-time" }
+secret-text = { path = "../secret-text" }
+whole-characters = { path = "../whole-characters" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+unicode-segmentation = "1"
+uuid = { version = "1", features = ["serde", "v4"] }
+# A test dependency only: no build that ships asks for `typescript`. MIT.
+ts-rs = { version = "12.0.1", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+control-tower = { path = "../control-tower" }
+tower-watch = { path = "../tower-watch" }
+
+[dev-dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+agents-at-work = { path = "../agents-at-work", features = ["test-hooks", "typescript"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+machine-facts = { path = "../machine-facts", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

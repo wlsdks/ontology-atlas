@@ -6,7 +6,7 @@ title: LLM provider adapter
 display_en: LLM provider adapter
 display_ko: LLM 공급자 어댑터
 domain: domains/agent-access
-path: src-tauri/src/llm/agent_turn/provider.rs
+path: src-tauri/crates/vault-agent/src/llm/agent_turn/provider.rs
 created_by: "agent:claude-code"
 ---
 
@@ -15,7 +15,7 @@ Shapes cloud and local model requests and responses into a common form used by t
 ## Includes
 - Normalized request, response and tool-call shapes for the supported providers.
 - Structural response validation: malformed roots or blocks fail with a bounded diagnostic and no executable calls from that response. Argument validation and approval remain separate.
-- The local conversation's bounded evidence reads and synthesis checks in `src-tauri/src/llm/agent_turn/provider/local.rs`.
+- The local conversation's bounded evidence reads and synthesis checks in `src-tauri/crates/vault-agent/src/llm/agent_turn/provider/local.rs`.
 - After a successful census explicitly reports zero documented and referenced concepts, the local adapter closes tools and explains that source inspection is unavailable in this conversation. Missing, erroneous, malformed and nonempty census results do not take that shortcut.
 
 ## Excludes

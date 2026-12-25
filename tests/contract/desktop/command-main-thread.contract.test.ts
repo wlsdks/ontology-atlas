@@ -27,12 +27,12 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
   {
-    file: 'library/source_picker.rs',
+    file: '../crates/source-library/src/library/source_picker.rs',
     fn: 'pick_source_files',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
   {
-    file: 'library/note_vault.rs',
+    file: '../crates/source-library/src/library/note_vault.rs',
     fn: 'pick_note_vault',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
@@ -42,7 +42,7 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSSavePanel must open on the main thread; the one text a screen holds is written when it closes',
   },
   {
-    file: 'harness_scopes/mod.rs',
+    file: '../crates/agent-harness/src/harness_scopes.rs',
     fn: 'pick_harness_scope_file',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
@@ -59,25 +59,25 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'app_shell/terminal.rs', fn: 'terminal_resize', because: 'keeps the size for the terminal\'s own thread' },
   { file: 'app_shell/terminal.rs', fn: 'terminal_drawn', because: 'counts down the bytes a page has not drawn' },
   { file: 'app_shell/terminal.rs', fn: 'terminals_list', because: 'reads the terminals held in memory' },
-  { file: 'acp/runtime.rs', fn: 'acp_install_progress', because: 'reads the last install event kept in memory' },
-  { file: 'acp/session.rs', fn: 'acp_fix_agent_start', because: 'reads the fix start kept with the session in memory' },
-  { file: 'acp/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },
-  { file: 'acp/runtime.rs', fn: 'acp_install_plan', because: 'formats the pinned install command' },
-  { file: 'open_vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
-  { file: 'automations/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
-  { file: 'open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
-  { file: 'open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
-  { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
-  { file: 'library/note_vault.rs', fn: 'stop_note_vault_scan', because: 'sets one flag' },
-  { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
-  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
-  { file: 'llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
-  { file: 'llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
-  { file: 'organization/hand.rs', fn: 'organization_relation_choices', because: 'reads a fixed table' },
-  { file: 'organization/map.rs', fn: 'organization_map_find', because: 'matches titles the page sent and reads no file' },
-  { file: 'update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
-  { file: 'update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
-  { file: 'vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
+  { file: '../crates/agent-hosting/src/acp/runtime.rs', fn: 'acp_install_progress', because: 'reads the last install event kept in memory' },
+  { file: '../crates/agent-hosting/src/acp/session.rs', fn: 'acp_fix_agent_start', because: 'reads the fix start kept with the session in memory' },
+  { file: '../crates/agent-hosting/src/acp/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },
+  { file: '../crates/agent-hosting/src/acp/runtime.rs', fn: 'acp_install_plan', because: 'formats the pinned install command' },
+  { file: '../crates/vault-screens/src/open_vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
+  { file: '../crates/automations/src/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
+  { file: '../crates/vault-screens/src/open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
+  { file: '../crates/vault-screens/src/open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
+  { file: '../crates/source-library/src/library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
+  { file: '../crates/source-library/src/library/note_vault.rs', fn: 'stop_note_vault_scan', because: 'sets one flag' },
+  { file: '../crates/source-library/src/library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
+  { file: '../crates/vault-agent/src/llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
+  { file: '../crates/vault-agent/src/llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
+  { file: '../crates/vault-agent/src/llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
+  { file: '../crates/vault-screens/src/organization/hand.rs', fn: 'organization_relation_choices', because: 'reads a fixed table' },
+  { file: '../crates/vault-screens/src/organization/map.rs', fn: 'organization_map_find', because: 'matches titles the page sent and reads no file' },
+  { file: 'app_shell/update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
+  { file: 'app_shell/update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
+  { file: '../crates/vault-agent/src/vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
 ];
 
 /**
@@ -86,7 +86,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
  */
 const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
   { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
-  { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
   { file: '../crates/granted-vault/src/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
 ];
 const MAIN_THREAD_DEBT_BASELINE = 3;
@@ -96,24 +96,24 @@ const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
 
 /**
  * `(async)` commands whose every call stays in the app's memory, so they run on the runtime's
- * worker as they are. Any other hands the worker on with `crate::blocking::in_place`, or with
+ * worker as they are. Any other hands the worker on with `actor_kit::blocking::in_place`, or with
  * `in_place_to_the_end` where a quit has to wait for it, before it waits: once as many commands wait as the runtime has workers, nothing else on it moves.
  * This file sees a wait only in the command's own file, one call deep. A wait in another file, or
  * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
  */
 const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = [
-  { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
-  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
-  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
-  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_parse', because: 'parses one record text' },
-  { file: 'open_vault/edit.rs', fn: 'vault_edit_text', because: 'edits the frontmatter of a text the page sent' },
-  { file: 'open_vault/edit.rs', fn: 'vault_edit_moved_text', because: 'rewrites a text the page sent for its new name' },
-  { file: 'open_vault/edit.rs', fn: 'vault_edit_description', because: 'edits the description of a text the page sent' },
-  { file: 'open_vault/edit.rs', fn: 'vault_edit_evidence_mark', because: 'marks the evidence of a text the page sent' },
-  { file: 'open_vault/edit.rs', fn: 'vault_edit_patch_preview', because: 'previews a patch over a text the page sent' },
-  { file: 'open_vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
+  { file: '../crates/source-library/src/library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive/record.rs', fn: 'meaning_transition_parse', because: 'parses one record text' },
+  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_text', because: 'edits the frontmatter of a text the page sent' },
+  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_moved_text', because: 'rewrites a text the page sent for its new name' },
+  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_description', because: 'edits the description of a text the page sent' },
+  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_evidence_mark', because: 'marks the evidence of a text the page sent' },
+  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_patch_preview', because: 'previews a patch over a text the page sent' },
+  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
   { file: '../crates/granted-vault/src/note_texts.rs', fn: 'read_note_texts', because: 'parses texts the page sent' },
-  { file: 'open_vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads the unknowns out of texts the page sent' },
+  { file: '../crates/vault-screens/src/open_vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads the unknowns out of texts the page sent' },
 ];
 
 /** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */
@@ -308,7 +308,7 @@ describe('a command that waits hands its async worker on', () => {
 
     expect(
       [...new Set(holding)],
-      'wrap the body in `crate::blocking::in_place(|| { … })`, or, when no call leaves memory, name the ' +
+      'wrap the body in `actor_kit::blocking::in_place(|| { … })`, or, when no call leaves memory, name the ' +
         'command under NEVER_WAIT_ON_A_WORKER with what it does',
     ).toEqual([]);
   });
@@ -335,10 +335,10 @@ describe('a command that waits hands its async worker on', () => {
     const handsOn = [
       '#[tauri::command(async)]',
       'pub fn read(path: String) -> Result<String, String> {',
-      '    crate::blocking::in_place(|| fs::read_to_string(path).map_err(|err| err.to_string()))',
+      '    actor_kit::blocking::in_place(|| fs::read_to_string(path).map_err(|err| err.to_string()))',
       '}',
     ].join('\n');
-    const holds = handsOn.replace('crate::blocking::in_place(|| ', '// in_place( only in a comment\n    (').replace('to_string()))', 'to_string())');
+    const holds = handsOn.replace('actor_kit::blocking::in_place(|| ', '// in_place( only in a comment\n    (').replace('to_string()))', 'to_string())');
 
     const builtPerPlatform = [
       holds.replace('#[tauri::command(async)]', '#[cfg(not(windows))]\n#[tauri::command(async)]'),

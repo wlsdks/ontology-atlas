@@ -129,6 +129,8 @@ mod tests {
         );
         for (text, line) in [
             ("a: b", "title: \"a: b\""),
+            // Our reader keeps what follows ` #`; other YAML readers take it for a comment.
+            ("step #2", "title: \"step #2\""),
             ("2026", "title: \"2026\""),
             ("true", "title: \"true\""),
             (" edge", "title: \" edge\""),

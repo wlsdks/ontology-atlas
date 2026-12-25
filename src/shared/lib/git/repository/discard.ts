@@ -5,7 +5,7 @@ import type { GitNoTick } from "./changes";
 import type { GitShownFile } from "./commit";
 import { inTurn } from "./turn-wait";
 
-/** Typed wrappers over `src-tauri/src/git/discard.rs` and `held_text.rs`, which own the contract. */
+/** Typed wrappers over `src-tauri/crates/git-review/src/discard.rs` and `held_text.rs`, which own the contract. */
 
 export type GitDiscardRefusal = "stagedApart" | "operation" | "nameTaken" | GitNoTick;
 

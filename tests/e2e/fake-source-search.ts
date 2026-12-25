@@ -4,7 +4,7 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
 
 /**
  * `search_source_units` and `close_source_search` for every faked app runtime, as
- * `src-tauri/src/source_search.rs` answers them: each file is asked of the app's own Rust matcher
+ * `src-tauri/crates/vault-screens/src/source_search.rs` answers them: each file is asked of the app's own Rust matcher
  * through `site-data serve` (`scripts/design/look/source-text-program.mjs`), a file that cannot be
  * read is named in `unread`, files are told of as they land, and a newer search or a close outdates this
  * one. Nothing here matches text. Every file is read again for every search: the fake keeps none.

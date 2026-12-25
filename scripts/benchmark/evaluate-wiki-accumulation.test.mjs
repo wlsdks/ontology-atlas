@@ -10,7 +10,7 @@ import { accumulationCases, distractors, negativeRetrieval } from '../../tests/f
 
 /** A saved oracle report, from the pages the app's Compile turn builds (its Rust golden test holds them). */
 async function savedReport() {
-  const recorded = JSON.parse(await readFile(new URL('../../src-tauri/src/llm/agent_turn/goldens/typescript/wiki-accumulation.json', import.meta.url), 'utf8'));
+  const recorded = JSON.parse(await readFile(new URL('../../src-tauri/crates/vault-agent/src/llm/agent_turn/goldens/typescript/wiki-accumulation.json', import.meta.url), 'utf8'));
   return {
     version: 1, mode: 'deterministic-oracle',
     corpusSha256: createHash('sha256').update(JSON.stringify({ accumulationCases, distractors, negativeRetrieval })).digest('hex'),

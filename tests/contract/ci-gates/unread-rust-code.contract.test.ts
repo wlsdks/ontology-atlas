@@ -16,6 +16,7 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
+  'build-output-clearing: on_a_made_up_disk': 'a clear on a disk of a made-up size, for the app\'s own tests of two acts at once',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
   'confined-files: check_modified_time': 'the rule of a changed time, which the planted writes hold to its millisecond',
   'confined-files: create_text_exclusive': 'the one call that makes a sidecar file, which the family boundary keeps out of read tools',
@@ -46,6 +47,11 @@ const FOR_TESTS: Record<string, string> = {
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
   'turn-engine: set_option': 'a setting a program offers, held to the recordings of real programs until the conversation actor sets one (S16)',
+  'test-folder: carried_out': 'what a write carried through a Windows junction; the crate is only ever a dev-dependency',
+  'test-folder: rewrite_keeping_its_time': 'an edit that the file\'s time does not show, for the tests of a remembered read',
+  'test-folder: swap_in_junction': 'puts a Windows junction where a folder stood, for the tests of a path that is swapped',
+  'test-folder: until_the_test_ends': 'the path of a made folder that goes when its test\'s thread ends',
+  'test-git-settings: until_flagged': 'a Git that waits for a file, for the tests of what happens beside it',
   'test-git-settings: place_program': 'places a small program under a name the kernel then tells of it; the crate is only ever a dev-dependency',
   'test-git-settings: git_that_never_finishes': 'a Git that hangs at one argument, for the tests of a deadline',
   'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
@@ -63,7 +69,7 @@ interface RustFile {
 }
 
 const WITHOUT_COMMENTS = /r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\.[^']*|[^'\\\n])'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
-const TEST_ITEM = /#\[cfg\((?:(?:all|any)\()?(?:test\b|feature = "test-hooks")[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:mod|fn|use|impl|struct|const|static)\b[^{;]*([{;])/;
+const TEST_ITEM = /#\[cfg\((?:all\((?:unix|target_os = "\w+"), )?(?:(?:all|any)\()?(?:test\b|feature = "test-hooks")[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:mod|fn|use|impl|struct|const|static)\b[^{;]*([{;])/;
 const REEXPORT = /^[ \t]*pub use [^;]*;/gm;
 const DERIVE_MACRO = /#\[proc_macro_derive\((\w+)[^\]]*\]\s*pub fn \w+/g;
 const ITEM = /^[ \t]*pub (?:const |async |unsafe |extern "C" )*(fn|struct|enum|const|trait|type|static) (\w+)/gm;

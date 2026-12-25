@@ -127,7 +127,7 @@ jobs:
         # On lines of their own, so a digest that fails ends the job instead of leaving an empty key.
         run: |
           mcp="$(node scripts/ci/program-inputs.mjs digest --program=mcp-server)"
-          layout="$(node scripts/ci/program-inputs.mjs digest --program=site-data)"
+          layout="$(node scripts/ci/program-inputs.mjs digest --program=site-data-beside-mcp)"
           rules="$(node scripts/ci/program-inputs.mjs digest --program=source-rules)"
           echo "mcp=$mcp" >> "$GITHUB_OUTPUT"
           echo "layout=$layout" >> "$GITHUB_OUTPUT"
@@ -181,8 +181,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}
           lookup-only: true
 
@@ -192,8 +192,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: pull-request-site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}
           lookup-only: true
 
@@ -245,8 +245,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}
           lookup-only: ${{ steps.impact.outputs.machines == '[]' }}
 
@@ -256,8 +256,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: pull-request-site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}
 
       # Cargo compiles for all of them at once: two calls side by side, or two profiles, would each
@@ -281,7 +281,7 @@ jobs:
           if [ "${#programs[@]}" -gt 0 ]; then node scripts/ci/build-helper-programs.mjs "${programs[@]}"; fi
           if [ "$RULES" = "true" ]; then node scripts/ci/source-rules.mjs --build; fi
           if [ "$MCP" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=mcp-server; fi
-          if [ "$LAYOUT" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=site-data; fi
+          if [ "$LAYOUT" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=site-data-beside-mcp; fi
           if [ "$RULES" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=source-rules; fi
           if [ "$SAVE" = "true" ]; then git rev-parse HEAD > src-tauri/target/local/compiled-from; fi
 
@@ -293,7 +293,7 @@ jobs:
           CARGO_PROFILE_LOCAL_INCREMENTAL: "false"
         run: |
           node scripts/ci/program-inputs.mjs check --program=mcp-server
-          node scripts/ci/program-inputs.mjs check --program=site-data
+          node scripts/ci/program-inputs.mjs check --program=site-data-beside-mcp
           node scripts/ci/program-inputs.mjs check --program=source-rules
 
       - name: Save our compiled crates
@@ -321,8 +321,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: ${{ steps.layout-program.outputs.cache-primary-key }}
 
       - name: Save the built rule tests
@@ -340,7 +340,7 @@ jobs:
           path: |
             src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
             src-tauri/binaries/ontology-atlas-mcp-goldens
-            src-tauri/target/local/site-data
+            src-tauri/target/debug/site-data
             src-tauri/binaries/source-rules
           if-no-files-found: error
           retention-days: 1
@@ -361,8 +361,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: ${{ steps.own-layout-program.outputs.cache-primary-key }}
 
       - name: Keep the rule tests for this pull request's later runs
@@ -444,8 +444,8 @@ jobs:
       # An artifact keeps no file mode, and a client refuses a program older than its sources.
       - name: Make the programs runnable after the checkout
         run: |
-          chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu src-tauri/binaries/ontology-atlas-mcp-goldens src-tauri/target/local/site-data
-          touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu src-tauri/binaries/ontology-atlas-mcp-goldens src-tauri/target/local/site-data
+          chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu src-tauri/binaries/ontology-atlas-mcp-goldens src-tauri/target/debug/site-data
+          touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu src-tauri/binaries/ontology-atlas-mcp-goldens src-tauri/target/debug/site-data
           chmod -R +x src-tauri/binaries/source-rules
 
       - name: Run the planned checks

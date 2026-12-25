@@ -15,7 +15,7 @@ export interface AgentClient {
   files: readonly string[];
   /** Where the tool documents that its config belongs, shown as the basis so a person can confirm "why is this file appearing" in the tool's own words. */
   docsUrl: string;
-  /** The bundled mark as `src-tauri/src/acp-registry.json` records it, one drawing per tool on both Agents tabs; a vendor's ink is data, not a design token. */
+  /** The bundled mark as `src-tauri/crates/agent-hosting/src/acp-registry.json` records it, one drawing per tool on both Agents tabs; a vendor's ink is data, not a design token. */
   icon: `/acp-icons/${string}.svg`;
   brandInk: string | null;
 }

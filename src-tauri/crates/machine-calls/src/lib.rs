@@ -9,17 +9,20 @@
 //! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
+//! - [`bundled_server`]: the MCP server beside the app's own program.
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
 //! - [`home`]: the person's home folder.
 //! - [`terminal_profiles`]: the folders below it where a terminal manager keeps a Claude profile each.
 //! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
+//! - `open_files` (Unix): how many files this program may have open.
 //! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
 
 #![deny(unsafe_code)]
 
+pub mod bundled_server;
 pub mod command_output;
 pub mod disk;
 pub mod home;
@@ -37,6 +40,8 @@ mod no_resources;
 mod no_source;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod one_tree;
+#[cfg(unix)]
+pub mod open_files;
 #[cfg(any(target_os = "linux", test))]
 mod proc_stat;
 pub mod process_key;

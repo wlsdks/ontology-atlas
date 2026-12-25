@@ -90,7 +90,7 @@ async function measureBefore(folder) {
 /** Builds the measurement, or runs it over `folder` and returns its JSON lines. */
 function runMeasurement(folder) {
   const output = execFileSync('cargo', [
-    'test', '--release', '--quiet', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'ontology-atlas', '--lib',
+    'test', '--release', '--quiet', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'vault-screens', '--lib',
     ...(folder ? ['--', '--ignored', '--nocapture', '--exact', 'source_search::tests::source_search_measured_over_a_folder'] : ['--no-run']),
   ], {
     env: {

@@ -7,7 +7,7 @@ import type { MapCheckFinding, MapCheckResult } from "../../src/shared/lib/autom
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../src/shared/lib/connectors/machine-approvals-format";
 import type { AnswerOf, OperationFakes } from "../helpers/fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
-import type { FinishedWork } from "../../src/shared/contract/git";
+import type { FinishedWork } from "../../src/shared/contract/git-history";
 import { installDesktopBridge } from "./rounds-desktop-bridge";
 
 /** The Rust side of a map check and of To recheck's own Git walk, answered in the page. */

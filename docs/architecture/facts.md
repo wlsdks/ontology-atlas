@@ -18,7 +18,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 **What runs today.** `machine-facts` owns the process table and load, each on one lane, and a lane reads when
 it is asked. Everything here on leases, the hub, topics, revisions and fact sheets waits with S08,
 `repository-state` and the Git lane with S07, and both are refused until a number reopens them; `agent-facts`
-and its resolver were not needed by S09, which keeps the last word of each source instead (`work_status/agent_sessions/` and
+and its resolver were not needed by S09, which keeps the last word of each source instead (`session-reading/src/agent_sessions/` and
 `agent_roll.rs` in the app crate). A rule marked *Withdrawn with* is the plan for
 that day, and holds nothing now.
 
@@ -27,11 +27,11 @@ that day, and holds nothing now.
 | Fault | Evidence |
 |---|---|
 | The page drives every read with its own timers | five timers (N6); 114 calls an idle minute, 126 with Sessions open (N17) |
-| One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work_status/mod.rs:84,114,143`, `agent_processes.rs:281-282` |
+| One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work-screen/src/work_status.rs:84,114,143`, `agent_processes.rs:281-282` |
 | Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:134` (`READER`), `file_pulse.rs:72` (`WATCHER`). Load's went in S05d: its reading names no repository |
-| Every read command takes one repository path | VERIFIED at `abd83933b4` `work_status/mod.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
-| A Git read can hang for ever | VERIFIED `work_status/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:185-248` |
-| One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED at `abd83933b4` `work_status/activity.rs:47,137,170` |
+| Every read command takes one repository path | VERIFIED at `abd83933b4` `work-screen/src/work_status.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
+| A Git read can hang for ever | VERIFIED `agents-at-work/src/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:185-248` |
+| One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED at `abd83933b4` `worktree-files/src/activity.rs:47,137,170` |
 | The page joins the facts and decides the state | audit finding 4 |
 | The lease existed, but only by accident | the file watcher stops when the page stops asking: VERIFIED `file_pulse.rs:35` (`ASK_LAPSE_MS`) |
 
@@ -90,7 +90,7 @@ a table names folders.
 **As built in S05d.** Load is the crate's second lane (`src-tauri/crates/machine-facts/src/load.rs`). A
 reading takes the owner's table, so a board ask with load lists once, and names processes only: no
 repository, worktree or page. The app crate joins one reading with each ask
-(`src-tauri/src/work_status/load.rs`), so an ask never empties another's. The lane exists only while
+(`src-tauri/crates/computer-load/src/load.rs`), so an ask never empties another's. The lane exists only while
 load is switched on; off drops it and waits until it is gone (R-FACT-7), four seconds at most, and
 no other starts before that. A table that does not come is no miss of load's own, so it adds no rest. The join says of
 each port whether its server may be stopped; the offer is made at the press, of a listing of its own.
@@ -214,7 +214,7 @@ suite.
 
 Every tower topic is keyed by `RepositoryId`, which Consent mints when a checkout is granted (core
 spec 3.6). That id does not exist, since S07 was to add it and is refused; owners key by the canonical granted root, which Rust
-already proves on every call (`work_status/mod.rs:62`). The key is never "the current repository":
+already proves on every call (`work-screen/src/work_status.rs:62`). The key is never "the current repository":
 Rust has no such thing. **R-FACT-11. Withdrawn with S07: A tower topic is keyed by `RepositoryId`, the canonical
 granted root until S07, never by "the current repository".** *Would be held by.* The type.
 
@@ -259,12 +259,12 @@ one renewal timer.
 
 | On 2026-12-21 | Becomes | Slice |
 |---|---|---|
-| `work_status/agent_processes.rs`, `load.rs`; the system calls, in `machine-calls` since S05b | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
+| `agents-at-work/src/agent_processes.rs`, `load.rs`; the system calls, in `machine-calls` since S05b | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
 | the page's timers as the thing that keeps a watcher alive | leases | S08, refused for now |
-| `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07, refused for now |
+| `work-screen/src/work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07, refused for now |
 | fourteen `work_status_*` commands (and four cleanup commands) | operations in the catalogue: fetches and three acts today, queries with S08 | S04, S05, S10; S08, refused for now |
 | the page's five timers and its joins (`running-board.ts`, `work-tracks.ts`, `use-for-you-sources.ts`) | the lease renewal, the page's store of fact sheets, and the resolver in Rust | S08, refused for now |
-| `work_status/agent_sessions/` | the last word of each source is held and told as of when (built); the two session lanes and `agent-facts` | S09; the rest with S08 |
+| `session-reading/src/agent_sessions/` | the last word of each source is held and told as of when (built); the two session lanes and `agent-facts` | S09; the rest with S08 |
 
 Every feature Running has today is kept through each slice: the same fields reach the page, first
 from the same commands answered out of the owners, then from the queries.

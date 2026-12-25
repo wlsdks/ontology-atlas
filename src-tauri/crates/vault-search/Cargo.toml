@@ -1,0 +1,49 @@
+[package]
+name = "vault-search"
+version = "0.1.0"
+description = "Search in an opened folder by its words and by its meaning: the background passes that keep its index and vectors, and the commands that ask them"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "vault"
+cut_from = "granted-vault"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from `granted-vault`, at its version.
+[dependencies]
+answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+granted-vault = { path = "../granted-vault" }
+model-calls = { path = "../model-calls" }
+vault-index = { path = "../vault-index" }
+# The commands stand beside what they call, and a pass tells the windows how far it is.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+serde = { version = "1", features = ["derive"] }
+log = "0.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+serde_json = "1.0.157"
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`). Those of `model-calls` plant embeddings.
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

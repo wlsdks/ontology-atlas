@@ -1,6 +1,6 @@
 //! Each rule over every crate finds its planted fault, and what is right passes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::app_crate::{self, Lists};
 use crate::front_doors;
@@ -24,8 +24,8 @@ fn of_places(places: &[&str]) -> Vec<String> {
 #[test]
 fn a_file_or_folder_named_for_a_kind_is_named() {
     only(
-        &of_places(&["crates/granted-vault/src/vectors/types.rs"]),
-        "[R-NAME-2] `crates/granted-vault/src/vectors/types.rs` is named for a kind: name it for what its types \
+        &of_places(&["crates/vault-search/src/vectors/types.rs"]),
+        "[R-NAME-2] `crates/vault-search/src/vectors/types.rs` is named for a kind: name it for what its types \
          describe",
     );
     for place in [
@@ -40,7 +40,7 @@ fn a_file_or_folder_named_for_a_kind_is_named() {
     }
     let right = [
         "crates/vault-edit/src/new_node.rs",
-        "src/acp/install/node/older.rs",
+        "crates/agent-hosting/src/acp/install/node/older.rs",
         "crates/granted-vault/src/operations/generated_types_tests.rs",
         "src/words_in_common.rs",
     ];
@@ -315,22 +315,23 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
         "#[cfg(test)] mod tests { fn f() { ::reqwest::Client::new() } }",
     ] {
         only(
-            &of("src/jev.rs", text),
-            "[T24] `src/jev.rs` names `reqwest`",
+            &of("src/app_shell/app_log.rs", text),
+            "[T24] `src/app_shell/app_log.rs` names `reqwest`",
         );
     }
     let headers =
         "use reqwest::header::{HeaderMap, LOCATION}; fn f() { reqwest::header::HeaderMap::new() }";
-    assert_eq!(of("src/update_install.rs", headers), NONE);
+    assert_eq!(of("src/app_shell/deep_link.rs", headers), NONE);
     assert_eq!(
         of("crates/model-calls/src/http.rs", "use reqwest::Client;"),
         NONE
     );
     let builder = "const _: fn(reqwest::ClientBuilder) = |_| {};";
-    assert_eq!(of("src/llm.rs", builder), NONE);
+    assert_eq!(of("src/app_shell/update_install.rs", builder), NONE);
     for (place, text) in [
-        ("src/llm.rs", "use reqwest::Client;"),
-        ("src/llm/verify.rs", builder),
+        ("src/app_shell/update_install.rs", "use reqwest::Client;"),
+        ("src/app_shell/update_offer.rs", builder),
+        ("src/lib.rs", builder),
         ("crates/turn-engine/src/lib.rs", "use reqwest::Client;"),
     ] {
         only(
@@ -341,34 +342,11 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
 }
 
 #[test]
-fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
-    let of = |place: &str, text: &str| front_doors::past_the_lenders(&[planted_file(place, text)]);
-    for text in [
-        "use model_calls::logged::send_logged;",
-        "fn f() { ::model_calls::secrets::read_secret(\"openai\") }",
-        "use model_calls as calls;",
-    ] {
-        only(
-            &of("src/jev.rs", text),
-            "[T24] `src/jev.rs` names `model_calls`",
-        );
-        for lender in [
-            "src/llm.rs",
-            "src/llm/verify.rs",
-            "src/secrets.rs",
-            "src/lib.rs",
-        ] {
-            assert_eq!(of(lender, text), NONE);
-        }
-    }
-}
-
-#[test]
 fn a_crate_takes_of_the_model_calls_what_its_line_names() {
     let of = |place: &str, text: &str| front_doors::past_its_line(&[planted_file(place, text)]);
     let (vault, review) = (
-        "crates/granted-vault/src/grants.rs",
-        "crates/git-review/src/briefing.rs",
+        "crates/vault-search/src/vectors.rs",
+        "crates/git-history/src/briefing.rs",
     );
     let whole = "model_calls under another name or whole";
     for (place, text, taken) in [
@@ -378,6 +356,11 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
             "model_calls::secrets",
         ),
         (review, "use model_calls::secrets;", "model_calls::secrets"),
+        (
+            "crates/agent-hosting/src/connectors.rs",
+            "use model_calls::requests::registry;",
+            "model_calls::requests::registry",
+        ),
         (
             review,
             "use granted_vault::model_calls::meaning;",
@@ -394,43 +377,62 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
     assert_eq!(of("crates/model-calls/tests/keys.rs", its_own), NONE);
 }
 
+/// A root of the app that lends as `src/lib.rs` does.
+const LENDS: &str = "use agent_hosting::{acp, connectors}; use granted_vault as vault;
+    use vault_agent::llm; use ::vault_screens::open_vault; use ::workarounds;
+    use git_calls::repo::find_repo_root; use machine_calls::home; mod app_shell;";
+
+fn areas() -> BTreeSet<String> {
+    let names = [
+        "agent_hosting",
+        "automations",
+        "connected_code",
+        "document_recheck",
+        "git_calls",
+        "git_review",
+        "granted_vault",
+        "gray_area",
+        "model_calls",
+        "vault_agent",
+        "vault_screens",
+        "work_screen",
+        "workarounds",
+    ];
+    names.map(String::from).into()
+}
+
 #[test]
 fn a_command_named_past_a_front_door_is_refused() {
-    let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)]);
-    for text in [
-        "fn f() { crate::git::commands::git_push_only() }",
-        "use crate::git::{commands, find_repo_root};",
-        "use crate::git; fn f() { git::commands::git_push_only() }",
-        "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
-    ] {
-        only(
-            &of("src/project_source/screen_tests.rs", text),
-            "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does",
-        );
-    }
-    only(
-        &of("src/jev.rs", "use crate::llm::commands::registry;"),
-        "[T24] `src/jev.rs` names `llm::commands`: only `lib.rs` does",
-    );
-    only(
-        &of(
-            "src/open_vault/operations.rs",
-            "use crate::git::reads::Reads;",
-        ),
-        "[T24] `src/open_vault/operations.rs` names `git::reads`: only `lib.rs` does",
-    );
-    assert_eq!(
-        of(
-            "src/git/operations/last_work_tests.rs",
-            "use crate::git::reads::Reads;"
-        ),
-        NONE
-    );
+    let lent = front_doors::lent(LENDS, &areas());
+    let names = [
+        "acp",
+        "connectors",
+        "find_repo_root",
+        "llm",
+        "open_vault",
+        "vault",
+        "workarounds",
+    ];
+    assert_eq!(lent, names.map(String::from).into());
+    let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)], &lent);
     for (text, past) in [
         (
             "fn f() { crate::vault::commands::pick_vault_directory(app) }",
             "vault::commands",
         ),
+        (
+            "use crate::vault::{commands, GrantedVault};",
+            "vault::commands",
+        ),
+        (
+            "use crate::vault; fn f() { vault::commands::pick_vault_directory(app) }",
+            "vault::commands",
+        ),
+        (
+            "#[cfg(test)] mod tests { fn f() { json!(crate::vault::commands::pick()) } }",
+            "vault::commands",
+        ),
+        ("use crate::llm::commands::registry;", "llm::commands"),
         (
             "use crate::vault::{GrantedVault, operations::register};",
             "vault::operations",
@@ -444,10 +446,15 @@ fn a_command_named_past_a_front_door_is_refused() {
             "use crate::open_vault::commands::open_vault_start;",
             "open_vault::commands",
         ),
+        ("use crate::acp::operations::register;", "acp::operations"),
+        (
+            "use crate::workarounds::operations;",
+            "workarounds::operations",
+        ),
     ] {
         only(
-            &of("src/jev.rs", text),
-            &format!("[T24] `src/jev.rs` names `{past}`: only `lib.rs` does"),
+            &of("src/app_shell/app_log.rs", text),
+            &format!("[T24] `src/app_shell/app_log.rs` names `{past}`: only `lib.rs` does"),
         );
     }
     for (text, door) in [
@@ -455,91 +462,76 @@ fn a_command_named_past_a_front_door_is_refused() {
             "use crate::vault as folders; fn f() { folders::commands::read(x) }",
             "vault",
         ),
-        ("fn f() { use crate::{git as g, llm}; }", "git"),
+        ("fn f() { use crate::{vault as v, llm}; }", "vault"),
         ("use crate::llm::{self as model};", "llm"),
         ("use crate::open_vault::*;", "open_vault"),
         ("use super::super::vault as folders;", "vault"),
+        ("use crate::connectors::*;", "connectors"),
     ] {
-        for place in ["src/jev.rs", "src/lib.rs"] {
+        for place in ["src/app_shell/app_log.rs", "src/lib.rs"] {
             only(
                 &of(place, text),
                 &format!("[T24] `{place}` takes `{door}` under another name or whole"),
             );
         }
     }
-    assert_eq!(
-        of(
-            "src/jev.rs",
-            "use crate::vault::initialize_undo_store as begin;"
-        ),
-        NONE
-    );
-    let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
+    let by_the_root = "fn f() { tauri::generate_handler![vault::commands::pick] }";
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
-    let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
-    assert_eq!(of("src/acp.rs", through_the_door), NONE);
-    let of_its_own = "use crate::open_vault::reads::Reads;";
-    assert_eq!(
-        of("src/open_vault/operations/folder_opened.rs", of_its_own),
-        NONE
-    );
+    for fine in [
+        "use crate::vault::initialize_undo_store as begin;",
+        "use crate::find_repo_root; use crate::vault::vectors::commands;",
+        "use crate::compositions::work_changes::reads::Reads;",
+    ] {
+        assert_eq!(of("src/app_shell/deep_link.rs", fine), NONE);
+    }
 }
 
 #[test]
-fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
-    let of = |place: &str, text: &str| front_doors::past_who_lends(&[planted_file(place, text)]);
-    for (place, text, library) in [
-        ("src/jev.rs", "use git_calls::runner::run_git;", "git_calls"),
-        ("src/jev.rs", "use git_calls as calls;", "git_calls"),
-        ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
-        (
-            "src/git/recheck.rs",
-            "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
-            "connected_code",
-        ),
-    ] {
-        only(
-            &of(place, text),
-            &format!("[T24] `{place}` names `{library}`"),
-        );
+fn the_root_alone_names_a_crate_cut_from_the_app() {
+    let areas = areas();
+    let of =
+        |place: &str, text: &str| front_doors::past_the_root(&[planted_file(place, text)], &areas);
+    for library in &areas {
+        for text in [
+            format!("use {library}::commands::one;"),
+            format!("use {library} as other;"),
+            format!("use {library}::*;"),
+            format!("fn f() {{ ::{library}::inner::one(p); }}"),
+            format!("#[cfg(test)] mod tests {{ use {library}::inner; }}"),
+        ] {
+            for place in ["src/app_shell/app_log.rs", "src/act_crash_tests.rs"] {
+                only(
+                    &of(place, &text),
+                    &format!("[T24] `{place}` names `{library}`"),
+                );
+            }
+            assert_eq!(of("src/lib.rs", &text), NONE);
+            assert_eq!(of("crates/work-screen/src/lib.rs", &text), NONE);
+        }
     }
-    let lent = "use git_calls::{repo, runner};";
-    for place in ["src/git.rs", "src/git/recheck.rs", "src/lib.rs"] {
-        assert_eq!(of(place, lent), NONE);
-    }
-    assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
-    assert_eq!(of("src/jev.rs", "use crate::git::run_local;"), NONE);
+    let lent =
+        "use crate::workarounds::fix_worktree::located; use crate::acp::session::AcpSessions;";
+    assert_eq!(of("src/app_shell/app_log.rs", lent), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";
-    assert_eq!(of("src/jev.rs", counted), NONE);
+    assert_eq!(of("src/app_shell/app_log.rs", counted), NONE);
 }
 
 #[test]
-fn the_vaults_crate_is_asked_by_the_name_the_root_gives_it() {
+fn another_crate_asks_of_the_vault_what_is_not_there_for_the_root() {
     let of = |place: &str, text: &str| front_doors::past_the_vault(&[planted_file(place, text)]);
-    for (place, text) in [
-        ("src/jev.rs", "use granted_vault::GrantedVault;"),
-        ("src/jev.rs", "use granted_vault as folders;"),
-        (
-            "src/jev.rs",
-            "fn f() { ::granted_vault::launch::initialize(a, b, c) }",
-        ),
-        (
-            "crates/model-calls/src/chat.rs",
-            "use granted_vault::launch::grant_launch_vault_root;",
-        ),
-        (
-            "crates/model-calls/src/chat.rs",
-            "use granted_vault::{GrantedVault, commands};",
-        ),
+    let chat = "crates/model-calls/src/chat.rs";
+    for text in [
+        "use granted_vault::launch::grant_launch_vault_root;",
+        "use granted_vault::{GrantedVault, commands};",
+        "use granted_vault as folders;",
     ] {
         only(
-            &of(place, text),
-            &format!("[T24] `{place}` goes past the door of `granted_vault`"),
+            &of(chat, text),
+            &format!("[T24] `{chat}` goes past the door of `granted_vault`"),
         );
     }
-    assert_eq!(of("src/lib.rs", "use granted_vault as vault;"), NONE);
     let through_the_door = "use granted_vault::{GrantedVault, SaveOver};";
-    assert_eq!(of("crates/model-calls/src/chat.rs", through_the_door), NONE);
+    assert_eq!(of(chat, through_the_door), NONE);
     let its_own = "use granted_vault::launch::GRANTS_STAND_IN;";
     assert_eq!(of("crates/granted-vault/tests/asks.rs", its_own), NONE);
 }

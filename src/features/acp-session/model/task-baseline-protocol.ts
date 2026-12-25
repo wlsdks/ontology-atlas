@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/acp/task_baseline.rs` by ts-rs; do not edit. Regenerate with
-// `TASK_BASELINE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml task_baseline::bindings`.
+// Generated from `src-tauri/crates/agent-hosting/src/acp/task_baseline.rs` by ts-rs; do not edit. Regenerate with
+// `TASK_BASELINE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting task_baseline::bindings`.
 
 /**
  * One note the page asks for: its slug, and its path below the vault as the page listed it.

@@ -1,4 +1,4 @@
-//! A folder shown in Finder, Explorer or a Linux file manager. The way to it stands above the vault, so
+//! A folder shown in Finder, Explorer or a Linux file manager, and a file opened as text. The way to it stands above the vault, so
 //! the root names it at launch; which folder may be shown is decided here, before it is asked.
 
 use std::path::Path;
@@ -9,6 +9,8 @@ pub struct FileBrowser {
     pub open: fn(&Path) -> Result<(), String>,
     /// Shows the folder selected in the one that holds it.
     pub select: fn(&Path) -> Result<(), String>,
+    /// Opens a file in the program this computer opens text with, and never runs it.
+    pub open_as_text: fn(&Path) -> Result<(), String>,
 }
 
 static FILE_BROWSER: OnceLock<FileBrowser> = OnceLock::new();
@@ -23,8 +25,12 @@ pub(super) fn open(folder: &Path) -> Result<(), String> {
     (of_the_launch()?.open)(folder)
 }
 
-pub(super) fn select(folder: &Path) -> Result<(), String> {
+pub fn select(folder: &Path) -> Result<(), String> {
     (of_the_launch()?.select)(folder)
+}
+
+pub fn open_as_text(file: &Path) -> Result<(), String> {
+    (of_the_launch()?.open_as_text)(file)
 }
 
 fn of_the_launch() -> Result<&'static FileBrowser, String> {

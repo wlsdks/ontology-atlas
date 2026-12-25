@@ -3,8 +3,8 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 /**
- * The only caller of the `read_source_*` commands (`src-tauri/src/source_text.rs`) and of the
- * source search (`src-tauri/src/source_search.rs`). Each takes the opened folder's path and the
+ * The only caller of the `read_source_*` commands (`src-tauri/crates/vault-screens/src/source_text.rs`) and of the
+ * source search (`src-tauri/crates/vault-screens/src/source_search.rs`). Each takes the opened folder's path and the
  * path inside it of each file, as the folder walk lists it. A call rejects with a code (`useSourceFailureReason` says it in words), or with `no-runtime` outside the app.
  */
 

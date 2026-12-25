@@ -98,7 +98,7 @@ newer_case = "a_newer_usage_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "session-list.json"
-owner = "ontology_atlas::work_status::agent_sessions::list_choice"
+owner = "session_reading::agent_sessions::list_choice"
 written_by = ["ListChoice::write"]
 kind = "record"
 consent = true
@@ -190,7 +190,7 @@ newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "build-output-rule.json"
-owner = "ontology_atlas::work_status::build_output::rule"
+owner = "build_output_clearing::build_output::rule"
 written_by = ["RuleStore::set"]
 kind = "record"
 consent = true
@@ -200,7 +200,7 @@ newer_case = "a_newer_rule_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "harness-improve/settings.json"
-owner = "ontology_atlas::harness_improve::runtime::store"
+owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]
 kind = "record"
 consent = true
@@ -211,7 +211,7 @@ newer_case = "a_newer_settings_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "harness-improve/<repository key>/ledger.json"
-owner = "ontology_atlas::harness_improve::runtime::store"
+owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_ledger"]
 kind = "record"
 format = 1
@@ -221,7 +221,7 @@ newer_case = "a_newer_improve_ledger_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "harness-improve/<repository key>/dismissed.json"
-owner = "ontology_atlas::harness_improve::runtime::store"
+owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_dismissed"]
 kind = "record"
 format = 1
@@ -231,7 +231,7 @@ newer_case = "a_newer_improve_dismissed_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "harness-improve/<repository key>/findings.json"
-owner = "ontology_atlas::harness_improve::runtime::store"
+owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_findings"]
 kind = "derived"
 format = 1
@@ -241,7 +241,7 @@ newer_case = "a_newer_improve_findings_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "harness-improve/<repository key>/state.json"
-owner = "ontology_atlas::harness_improve::runtime::store"
+owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_state"]
 kind = "derived"
 format = 1
@@ -251,7 +251,7 @@ newer_case = "a_newer_improve_state_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "harness-improve/<repository key>/versions/<time>-<number>-<name>"
-owner = "ontology_atlas::harness_improve::memory::writes"
+owner = "agent_harness::harness_improve::memory::writes"
 written_by = ["retire", "save_version"]
 kind = "record"
 cap = "90 days"
@@ -260,7 +260,7 @@ newer_case = "a_newer_saved_version_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "recheck-pending/<vault key>.json"
-owner = "ontology_atlas::git::recheck"
+owner = "document_recheck::recheck"
 written_by = ["Vault::write_pending", "recover_run"]
 kind = "record"
 format = 1
@@ -288,25 +288,25 @@ kind = "scratch"
 place = "app-data"
 base = "app_local_data_dir"
 path = "public-pr-copies/copies.json"
-owner = "ontology_atlas::git::briefing::prs::cache::confined"
+owner = "git_history::briefing::prs::cache::confined"
 written_by = ["Store::write_cancellable"]
 kind = "derived"
 format = 1
 format_field = "version"
 cap = "16 MiB, 400 copies"
 newer_case = "a_newer_pull_request_copies_pair_is_kept_as_it_is"
-told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
+told_apart_by = "git_history::briefing::prs::cache::confined"
 
 [[file]]
 place = "app-data"
 base = "app_local_data_dir"
 path = "public-pr-copies/lock"
-owner = "ontology_atlas::git::briefing::prs::cache::confined"
+owner = "git_history::briefing::prs::cache::confined"
 written_by = ["Store::open"]
 kind = "derived"
 format = 1
 newer_case = "a_newer_pull_request_copies_pair_is_kept_as_it_is"
-told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
+told_apart_by = "git_history::briefing::prs::cache::confined"
 
 [[file]]
 place = "app-data"
@@ -388,15 +388,15 @@ newer_case = "a_newer_open_run_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "runtimes/node/<archive>"
-owner = "ontology_atlas::acp::install::node"
+owner = "agent_hosting::acp::install::node"
 written_by = ["ensure_managed_node"]
-also_written_by = ["ontology_atlas::acp::install::setup::run::run_node"]
+also_written_by = ["agent_hosting::acp::install::setup::run::run_node"]
 kind = "scratch"
 
 [[file]]
 place = "app-data"
 path = "runtimes/node/<version>/<platform>/"
-owner = "ontology_atlas::acp::install::node"
+owner = "agent_hosting::acp::install::node"
 written_by = ["install_node_steps"]
 kind = "derived"
 format_of = "Node.js"
@@ -404,7 +404,7 @@ format_of = "Node.js"
 [[file]]
 place = "app-data"
 path = "npx-cache-place/1/place.json"
-owner = "ontology_atlas::acp::launch::npx_cache::place"
+owner = "agent_hosting::acp::launch::npx_cache::place"
 written_by = ["remember"]
 kind = "derived"
 format = 1
@@ -413,14 +413,14 @@ newer_case = "a_newer_npx_cache_place_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "managed-node/bin/.<program>.installing"
-owner = "ontology_atlas::acp::install::cli"
+owner = "agent_hosting::acp::install::cli"
 written_by = ["AgentPackage::begin"]
 kind = "scratch"
 
 [[file]]
 place = "app-data"
 path = "agent-config/claude-acp/settings.json"
-owner = "ontology_atlas::acp::isolation"
+owner = "agent_hosting::acp::isolation"
 written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Claude Code"
@@ -428,7 +428,7 @@ format_of = "Claude Code"
 [[file]]
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-copies-no-sign-in"
-owner = "ontology_atlas::acp::isolation::copied_sign_in"
+owner = "agent_hosting::acp::isolation::copied_sign_in"
 written_by = ["end_copy"]
 kind = "record"
 newer_case = "a_newer_no_copy_mark_is_kept_as_it_is"
@@ -436,7 +436,7 @@ newer_case = "a_newer_no_copy_mark_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
-owner = "ontology_atlas::acp::isolation::sign_in"
+owner = "agent_hosting::acp::isolation::sign_in"
 written_by = ["mark_signed_in_here"]
 kind = "record"
 newer_case = "a_newer_sign_in_mark_is_kept_as_it_is"
@@ -444,7 +444,7 @@ newer_case = "a_newer_sign_in_mark_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "agent-config/codex-acp/config.toml"
-owner = "ontology_atlas::acp::isolation"
+owner = "agent_hosting::acp::isolation"
 written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Codex"
@@ -452,7 +452,7 @@ format_of = "Codex"
 [[file]]
 place = "app-data"
 path = "agent-config/codex-acp/auth.json"
-owner = "ontology_atlas::acp::isolation"
+owner = "agent_hosting::acp::isolation"
 written_by = ["prepare_isolated_config"]
 kind = "derived"
 format_of = "Codex"
@@ -460,19 +460,19 @@ format_of = "Codex"
 [[file]]
 place = "app-data"
 path = "bin/<program>"
-owner = "ontology_atlas::agent_setup::stable_copy"
+owner = "vault_agent::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
-told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+told_apart_by = "vault_agent::agent_setup::stable_copy"
 newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "bin/<program>.version"
-owner = "ontology_atlas::agent_setup::stable_copy"
+owner = "vault_agent::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
-told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+told_apart_by = "vault_agent::agent_setup::stable_copy"
 newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
@@ -549,7 +549,7 @@ newer_case = "a_newer_project_sources_file_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "note-vault-copies.json"
-owner = "ontology_atlas::library::note_vault::copies_record"
+owner = "source_library::library::note_vault::copies_record"
 written_by = ["record_folder"]
 kind = "record"
 format = 1
@@ -570,7 +570,7 @@ newer_case = "a_newer_library_collections_file_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "analyses/<record>.md"
-owner = "ontology_atlas::analysis_archive"
+owner = "vault_archives::analysis_append"
 written_by = ["append_after_open"]
 kind = "record"
 format = "atlas-analysis/v1"
@@ -581,7 +581,7 @@ newer_case = "a_newer_analysis_record_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "meaning-transitions/<record>.md"
-owner = "ontology_atlas::meaning_transition_archive::append"
+owner = "vault_archives::meaning_transition_archive::append"
 written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 format = "atlas-meaning-transition/v2"
@@ -592,7 +592,7 @@ newer_case = "a_newer_meaning_transition_record_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "meaning-transitions/artifacts/<sha256>.artifact"
-owner = "ontology_atlas::meaning_transition_archive::append"
+owner = "vault_archives::meaning_transition_archive::append"
 written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 cap = "1,000,000 bytes"
@@ -601,7 +601,7 @@ newer_case = "a_newer_meaning_transition_artifact_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "undone/<run>/<path>"
-owner = "ontology_atlas::git::recheck"
+owner = "document_recheck::recheck"
 written_by = ["put_back"]
 kind = "record"
 newer_case = "a_newer_recheck_copy_is_kept_as_it_is"
@@ -703,7 +703,7 @@ cap = "one a run, gone with it"
 [[file]]
 place = "cache"
 path = "workaround-weeks/1/<folder key>.json"
-owner = "ontology_atlas::workarounds::count::kept_weeks"
+owner = "workarounds::count::kept_weeks"
 written_by = ["write"]
 kind = "derived"
 format = 1
@@ -815,14 +815,14 @@ format_of = "Rust, whose panic message each line is"
 [[file]]
 place = "scratch"
 path = "atlas-source-namespace-<name>/.captured-input"
-owner = "ontology_atlas::gray_area::rpc"
+owner = "gray_area::rpc"
 written_by = ["snapshot_descriptor"]
 kind = "scratch"
 
 [[file]]
 place = "scratch"
 path = "atlas-source-namespace-<name>/<document>.md"
-owner = "ontology_atlas::gray_area::left_out"
+owner = "gray_area::left_out"
 written_by = ["ReadableCopy::put"]
 kind = "scratch"
 

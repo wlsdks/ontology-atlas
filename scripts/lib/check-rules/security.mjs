@@ -20,8 +20,8 @@ export const rules = [
       /^src-tauri\/crates\/mcp-server\/src\/.+\.rs$/,
       appSource(areaCrates(ROOT)),
       // What went from the app to a foundation crate: writes in an open folder and
-      // the hash of what is copied, the home folder, terminal profiles, what a program printed, where a command waits.
-      /^src-tauri\/crates\/(?:confined-files\/src\/(?:copy_hashing|folder_entries)|machine-calls\/src\/(?:command_output|home|terminal_profiles)|actor-kit\/src\/blocking)\.rs$/,
+      // the hash of what is copied, the home folder, terminal profiles, the server beside the app, what a program printed, where a command waits.
+      /^src-tauri\/crates\/(?:confined-files\/src\/(?:copy_hashing|folder_entries)|machine-calls\/src\/(?:bundled_server|command_output|home|open_files|terminal_profiles)|actor-kit\/src\/blocking|command-pool\/src\/lib)\.rs$/,
       /^src-tauri\/capabilities\/.+\.json$/,
       /^src-tauri\/tauri(?:\.[a-z0-9-]+)?\.conf\.json$/,
       /^src-tauri\/Cargo\.lock$/,

@@ -1,0 +1,456 @@
+//! The app's door to `agent-undo`: the store lives in the app's data folder, keyed by vault, and
+//! every undo writes through the same confined writer a person's edit uses. The WebView names the
+//! vault and the conversation; only a granted vault is scanned or written.
+
+use std::collections::HashSet;
+
+use agent_undo::{
+    AgentWindow, ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter,
+};
+use confined_files::folded_name;
+
+use granted_vault::blocking::run_blocking;
+use granted_vault::{
+    Over, begin_turn, copied_files, ensure_vault_directory_blocking, remove_vault_entry_blocking,
+    store_of, stores_root, vault_path_exists_blocking, write_vault_bytes_blocking,
+};
+
+/// A reload never sends the end of a turn its page began. One the app holds `goes_on`.
+pub fn end_open_turns(goes_on: impl Fn(&str) -> bool) {
+    if let Ok(stores) = stores_root()
+        && let Err(error) = UndoStore::end_open_turns(stores, goes_on)
+    {
+        log::warn!("the undo store of a folder off the list could not be deleted: {error}");
+    }
+}
+
+/// Neither does a quit: what the agent wrote since its last group closed would be in no list and
+/// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
+pub fn end_open_turns_on_exit() {
+    actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), || {
+        end_open_turns(|_| false);
+    });
+}
+
+/// Puts files back through the person's confined writer, byte for byte and with the mode the
+/// file had: a note saved in another encoding comes back as it was.
+struct PersonWriter {
+    root_path: String,
+    /// Documents the page's editor holds unsaved words for, as `document_key` spells them.
+    unsaved: HashSet<String>,
+}
+
+/// A document as every spelling of it reads: without `.md`, and folded, since the disk may give a
+/// Korean name in parts where the editor has it whole.
+fn document_key(path: &str) -> String {
+    folded_name(path.strip_suffix(".md").unwrap_or(path))
+}
+
+impl VaultWriter for PersonWriter {
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        mode: Option<u32>,
+        replaces: Option<&[u8]>,
+    ) -> Result<(), String> {
+        if let Some((folder, _)) = path.rsplit_once('/') {
+            ensure_vault_directory_blocking(&self.root_path, folder)?;
+        }
+        write_vault_bytes_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            bytes,
+            mode,
+            replaces.map_or(Over::NewFile, Over::Bytes),
+        )
+    }
+
+    fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String> {
+        if !vault_path_exists_blocking(&self.root_path, path, "file")? {
+            return Ok(());
+        }
+        remove_vault_entry_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            Over::Bytes(replaces),
+        )
+    }
+
+    fn holds_unsaved_words(&self, path: &str) -> bool {
+        self.unsaved.contains(&document_key(path))
+    }
+}
+
+/// The snapshot a turn starts with. An error means the turn has no undo and asks for every write.
+/// `writes_through_app` says the agent writes through the app's own write commands (the API-key
+/// agent), so those writes are its own rather than a person's.
+#[tauri::command]
+pub async fn agent_undo_begin_turn(
+    root_path: String,
+    conversation_id: String,
+    writes_through_app: bool,
+) -> Result<TurnBegun, String> {
+    run_blocking(move || {
+        let (_, begun) = begin_turn(&root_path, &conversation_id, writes_through_app)?;
+        Ok(begun)
+    })
+    .await
+}
+
+/// Whether each path, absolute or below the vault, is a file the store copies.
+#[tauri::command]
+pub async fn agent_undo_tracks(root_path: String, paths: Vec<String>) -> Result<Vec<bool>, String> {
+    run_blocking(move || copied_files(&root_path, &paths)).await
+}
+
+fn window_of(agent_since_ms: i64, agent_at_work: bool) -> AgentWindow {
+    if agent_at_work {
+        AgentWindow::Since(agent_since_ms)
+    } else {
+        AgentWindow::QuietUntil(agent_since_ms)
+    }
+}
+
+#[tauri::command]
+pub async fn agent_undo_close_group(
+    root_path: String,
+    conversation_id: String,
+    turn_id: String,
+    join_latest: bool,
+    agent_since_ms: i64,
+    agent_at_work: bool,
+) -> Result<usize, String> {
+    run_blocking(move || {
+        let (store, _) = store_of(&root_path)?;
+        store
+            .close_group(
+                &conversation_id,
+                &turn_id,
+                join_latest,
+                window_of(agent_since_ms, agent_at_work),
+            )
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn agent_undo_end_turn(
+    root_path: String,
+    conversation_id: String,
+    turn_id: String,
+    join_latest: bool,
+    agent_since_ms: i64,
+    agent_at_work: bool,
+) -> Result<(), String> {
+    run_blocking(move || {
+        let (store, _) = store_of(&root_path)?;
+        store
+            .end_turn(
+                &conversation_id,
+                &turn_id,
+                join_latest,
+                window_of(agent_since_ms, agent_at_work),
+            )
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn agent_undo_changes(
+    root_path: String,
+    conversation_id: String,
+) -> Result<ConversationChanges, String> {
+    run_blocking(move || {
+        let (store, _) = store_of(&root_path)?;
+        store
+            .changes(&conversation_id)
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Puts back one write group, or with no `group_id` every group of the conversation still standing.
+/// `unsaved` names the documents the editor holds words for; a file a turn made stays under them.
+#[tauri::command]
+pub async fn agent_undo_undo(
+    root_path: String,
+    conversation_id: String,
+    group_id: Option<String>,
+    unsaved: Vec<String>,
+) -> Result<UndoOutcome, String> {
+    run_blocking(move || {
+        let (store, root) = store_of(&root_path)?;
+        let writer = PersonWriter {
+            root_path: root.to_string_lossy().into_owned(),
+            unsaved: unsaved.iter().map(|path| document_key(path)).collect(),
+        };
+        store
+            .undo(&conversation_id, group_id.as_deref(), &writer)
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use granted_vault::EnforcedScope;
+    use granted_vault::initialize_undo_store as initialize;
+
+    /// A rename that emptied a folder is put back through the person's writer, which must make the
+    /// folder again and delete the file the turn created.
+    #[test]
+    fn the_person_s_writer_puts_back_a_file_whose_folder_the_turn_removed() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo");
+        let stores = base.join("stores");
+        std::fs::create_dir_all(base.join("vault/notes")).unwrap();
+        let vault = confined_files::verbatim::canonicalize(base.join("vault")).unwrap();
+        std::fs::write(vault.join("notes/a.md"), "before\n").unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let store = UndoStore::new(&stores, &vault);
+        let turn = store.begin_turn("writer", false).unwrap().turn_id;
+        std::fs::remove_dir_all(vault.join("notes")).unwrap();
+        std::fs::write(vault.join("a.md"), "before\n").unwrap();
+        store
+            .end_turn("writer", &turn, false, AgentWindow::Unknown)
+            .unwrap();
+
+        let writer = PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+            unsaved: HashSet::new(),
+        };
+        let outcome = store.undo("writer", None, &writer).unwrap();
+        assert_eq!(outcome.restored.len(), 1);
+        assert_eq!(
+            std::fs::read_to_string(vault.join("notes/a.md")).unwrap(),
+            "before\n"
+        );
+        assert!(!vault.join("a.md").exists());
+    }
+
+    /// Bytes that are not UTF-8 and a `0600` mode come back as they were, through the confined
+    /// writer an undo uses.
+    #[cfg(unix)]
+    #[test]
+    fn the_person_s_writer_puts_back_exact_bytes_with_their_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-bytes");
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = confined_files::verbatim::canonicalize(base.join("vault")).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let writer = PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+            unsaved: HashSet::new(),
+        };
+        writer
+            .write(
+                "notes/latin.md",
+                &[0x63, 0x61, 0x66, 0xe9, 0x0a],
+                Some(0o600),
+                None,
+            )
+            .unwrap();
+        let path = vault.join("notes/latin.md");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            [0x63, 0x61, 0x66, 0xe9, 0x0a]
+        );
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    /// A save another program made after the undo looked at the file is kept: the write is refused
+    /// unless the file holds what it was told it replaces.
+    #[test]
+    fn the_person_s_writer_leaves_a_file_that_is_not_what_it_replaces() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let vault = confined_files::verbatim::canonicalize(base_temp.path()).unwrap();
+        std::fs::write(vault.join("a.md"), "saved meanwhile\n").unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let writer = PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+            unsaved: HashSet::new(),
+        };
+        for replaces in [Some(&b"the agent's\n"[..]), None] {
+            writer
+                .write("a.md", b"before\n", None, replaces)
+                .unwrap_err();
+            assert_eq!(
+                std::fs::read_to_string(vault.join("a.md")).unwrap(),
+                "saved meanwhile\n"
+            );
+        }
+        writer
+            .write("a.md", b"before\n", None, Some(b"saved meanwhile\n"))
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(vault.join("a.md")).unwrap(),
+            "before\n"
+        );
+    }
+
+    /// What a person saves, removes and creates while a turn is open stays after its undo. Each goes
+    /// through the command the page calls, which is what tells the store whose change it is.
+    #[test]
+    fn a_save_through_the_person_s_command_is_left_out_of_the_turn() {
+        use tauri::async_runtime::block_on;
+
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-person");
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = confined_files::verbatim::canonicalize(base.join("vault")).unwrap();
+        for name in ["saved.md", "removed.md"] {
+            std::fs::write(vault.join(name), "before\n").unwrap();
+        }
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        initialize(base.join("stores"));
+        let root_path = vault.to_string_lossy().into_owned();
+        let (store, _) = store_of(&root_path).unwrap();
+        let turn = store.begin_turn("saving", false).unwrap().turn_id;
+        let over = || granted_vault::SaveOver::Text("before\n".into());
+        block_on(granted_vault::write_vault_text_file_checked(
+            root_path.clone(),
+            "saved.md".into(),
+            "the person's\n".into(),
+            over(),
+        ))
+        .unwrap();
+        block_on(granted_vault::remove_vault_entry_checked(
+            root_path.clone(),
+            "./removed.md".into(),
+            over(),
+        ))
+        .unwrap();
+        let created = block_on(granted_vault::create_vault_text_file(
+            root_path.clone(),
+            "created.md".into(),
+            "the person's\n".into(),
+        ));
+        assert_eq!(created, Ok(true));
+        std::fs::write(vault.join("agent.md"), "the agent's\n").unwrap();
+        store
+            .end_turn("saving", &turn, false, AgentWindow::Unknown)
+            .unwrap();
+        let writer = PersonWriter {
+            root_path,
+            unsaved: HashSet::new(),
+        };
+        store.undo("saving", None, &writer).unwrap();
+        let left = |name: &str| std::fs::read_to_string(vault.join(name)).ok();
+        assert_eq!(left("saved.md").as_deref(), Some("the person's\n"));
+        assert_eq!(left("removed.md"), None);
+        assert_eq!(left("created.md").as_deref(), Some("the person's\n"));
+        assert_eq!(left("agent.md"), None, "the turn's own file is undone");
+    }
+
+    /// Every command that found the agent's bytes there and wrote nothing leaves them the turn's.
+    #[test]
+    fn a_refused_command_leaves_the_agent_s_files_the_turn_s_to_undo() {
+        use tauri::async_runtime::block_on;
+
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-refused");
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = confined_files::verbatim::canonicalize(base.join("vault")).unwrap();
+        for name in ["saved.md", "removed.md"] {
+            std::fs::write(vault.join(name), "before\n").unwrap();
+        }
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        initialize(base.join("stores"));
+        let root_path = vault.to_string_lossy().into_owned();
+        let (store, _) = store_of(&root_path).unwrap();
+        let turn = store.begin_turn("refusing", false).unwrap().turn_id;
+        for name in ["saved.md", "removed.md", "created.md"] {
+            std::fs::write(vault.join(name), "the agent's\n").unwrap();
+        }
+        let over = || granted_vault::SaveOver::Text("before\n".into());
+        block_on(granted_vault::write_vault_text_file_checked(
+            root_path.clone(),
+            "saved.md".into(),
+            "the person's\n".into(),
+            over(),
+        ))
+        .unwrap_err();
+        block_on(granted_vault::remove_vault_entry_checked(
+            root_path.clone(),
+            "removed.md".into(),
+            over(),
+        ))
+        .unwrap_err();
+        let created = block_on(granted_vault::create_vault_text_file(
+            root_path.clone(),
+            "created.md".into(),
+            "the person's\n".into(),
+        ));
+        assert_eq!(created, Ok(false));
+        store
+            .end_turn("refusing", &turn, false, AgentWindow::Unknown)
+            .unwrap();
+        store
+            .undo(
+                "refusing",
+                None,
+                &PersonWriter {
+                    root_path,
+                    unsaved: HashSet::new(),
+                },
+            )
+            .unwrap();
+        let left = |name: &str| std::fs::read_to_string(vault.join(name)).ok();
+        assert_eq!(left("saved.md").as_deref(), Some("before\n"));
+        assert_eq!(left("removed.md").as_deref(), Some("before\n"));
+        assert_eq!(left("created.md"), None);
+    }
+
+    /// The page lists what it was last told, and a turn whose last scan failed is on no list, so the
+    /// store asks once it has recorded that turn too.
+    #[test]
+    fn a_file_the_turn_made_stays_while_the_editor_holds_words_for_it() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-unsaved");
+        let stores = base.join("stores");
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = confined_files::verbatim::canonicalize(base.join("vault")).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let store = UndoStore::new(&stores, &vault);
+        let turn = store.begin_turn("writer", false).unwrap().turn_id;
+        // As some Mac tools write it: the syllables in parts.
+        let in_parts = "\u{1100}\u{1167}\u{11af}\u{110c}\u{1165}\u{11bc}.md";
+        std::fs::write(vault.join(in_parts), "made\n").unwrap();
+        std::fs::write(vault.join("other.md"), "made\n").unwrap();
+        store
+            .end_turn("writer", &turn, false, AgentWindow::Unknown)
+            .unwrap();
+
+        let writer = |unsaved: &[&str]| PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+            unsaved: unsaved.iter().map(|path| document_key(path)).collect(),
+        };
+        let held = store
+            .undo("writer", None, &writer(&["\u{acb0}\u{c815}"]))
+            .unwrap();
+        assert!(held.restored.is_empty());
+        let reasons: Vec<agent_undo::HeldBack> = held
+            .refused
+            .iter()
+            .flat_map(|group| group.files.iter().map(|file| file.reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            [agent_undo::HeldBack::Unsaved],
+            "no one edited the file itself"
+        );
+        assert!(vault.join(in_parts).exists() && vault.join("other.md").exists());
+
+        let done = store.undo("writer", None, &writer(&[])).unwrap();
+        assert_eq!(done.restored.len(), 1);
+        assert!(!vault.join(in_parts).exists());
+    }
+}

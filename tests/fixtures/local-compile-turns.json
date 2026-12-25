@@ -1,5 +1,5 @@
 {
-  "about": "Two local Compile turns as a browser spec and the app runner both use them: the folder, what the Library asks for, and what the model answers. `turn` has no brief or folder path, which the spec does not compare. A reply is a list of tool calls or a closing sentence; __READ_RECEIPT__ and __READ_CURSOR__ stand for what the last read_wiki_page reply gave. `src-tauri/src/llm/agent_turn/goldens/compile-streams.json` holds what the runner emits for each.",
+  "about": "Two local Compile turns as a browser spec and the app runner both use them: the folder, what the Library asks for, and what the model answers. `turn` has no brief or folder path, which the spec does not compare. A reply is a list of tool calls or a closing sentence; __READ_RECEIPT__ and __READ_CURSOR__ stand for what the last read_wiki_page reply gave. `src-tauri/crates/vault-agent/src/llm/agent_turn/goldens/compile-streams.json` holds what the runner emits for each.",
   "turns": [
     {
       "name": "records",

@@ -19,7 +19,7 @@ import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseI
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import type { RowChanges } from '../../model/recheck-changes';
-import type { CitedCode, CitedPlace } from '@/shared/contract/git';
+import type { CitedCode, CitedPlace } from '@/shared/contract/document-recheck';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { CitedByDocument } from '../../model/review-queue';
 import { useReviewQueue } from '../../model/use-review-queue';

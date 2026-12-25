@@ -3,7 +3,7 @@
  * Names, records and checks what a cached Rust program is built from, for the CI jobs that build one
  * program for a whole run (the plan job of `checks.yml`).
  *
- *   node scripts/ci/program-inputs.mjs digest --program=site-data|mcp-server|source-rules
+ *   node scripts/ci/program-inputs.mjs digest --program=site-data|site-data-beside-mcp|mcp-server|source-rules
  *       prints the digest of everything the program is built from (`programDigest`), its cache key
  *   node scripts/ci/program-inputs.mjs record --program=...
  *       after a build: compares what Cargo read with what the digest names, then writes the digest to
@@ -22,9 +22,9 @@ import { fileURLToPath } from 'node:url';
 
 import { serverBuildInputs } from '../../mcp/src/index.js';
 import { lockReachesProgram, programDigest, readsWholeLock, unnamedReads } from '../lib/packaging/program-inputs.mjs';
-import { SITE_DATA_CARGO_BUILD, siteDataBuildInputs, siteDataInputsDigest, siteDataProgramPath } from '../packaging/build-site-data.mjs';
+import { SITE_DATA_CARGO_BUILD, SITE_DATA_PROFILES, siteDataBuildInputs, siteDataInputsDigest, siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { CARGO_PACKAGE, hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
-import { builtMcpProgram, goldensProgram } from './build-helper-programs.mjs';
+import { builtLayoutProgram, builtMcpProgram, goldensProgram, helperBuilds } from './build-helper-programs.mjs';
 import { SOURCE_RULES, sourceRuleInputs, sourceRulePrograms } from './source-rules.mjs';
 
 /** What builds and places the programs in CI, beside `build-site-data.mjs`. */
@@ -48,7 +48,15 @@ export const PROGRAMS = Object.freeze({
     built: (root) => siteDataProgramPath(root),
     cargo: SITE_DATA_CARGO_BUILD,
     files: siteDataBuildInputs,
-    digest: (root) => siteDataInputsDigest(root, [HELPER_BUILD]),
+    digest: (root) => siteDataInputsDigest(root),
+  },
+  // The same program as the plan job of `checks.yml` builds it (`SITE_DATA_PROFILES`).
+  'site-data-beside-mcp': {
+    placed: (root) => siteDataProgramPath(root),
+    built: builtLayoutProgram,
+    cargo: helperBuilds({ layout: true })[0].args,
+    files: siteDataBuildInputs,
+    digest: (root) => siteDataInputsDigest(root, [HELPER_BUILD], SITE_DATA_PROFILES.besideMcp),
   },
   [CARGO_PACKAGE]: {
     placed: (root) => sidecarPath(root, hostProgramTriple()),

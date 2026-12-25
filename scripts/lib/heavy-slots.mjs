@@ -262,17 +262,42 @@ function worktreeName(cwd) {
   return path.basename(top.status === 0 && top.stdout.trim() ? top.stdout.trim() : cwd);
 }
 
+/** How long a stopped step's programs may take to end before they are ended without asking. */
+const STOPPING_MS = 10_000;
+
+/** Whether anything of the process group `leader` started still runs. */
+function groupLives(leader) {
+  try { process.kill(-leader, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+}
+
+/** Resolves when nothing of the group is left, so that no program of a stopped step runs on without a slot. */
+async function groupEnds(leader) {
+  const until = Date.now() + STOPPING_MS;
+  while (groupLives(leader)) {
+    if (Date.now() > until) try { process.kill(-leader, 'SIGKILL'); } catch { /* it just ended */ }
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
+}
+
 function runCommand(command, { cwd, env }) {
   return new Promise((resolve) => {
-    const child = spawn(command, { cwd, env, shell: true, stdio: 'inherit' });
+    // A group of its own: a signal to the shell alone would leave the compilers it started running.
+    const grouped = process.platform !== 'win32';
+    const child = spawn(command, { cwd, env, shell: true, stdio: 'inherit', detached: grouped });
     // Everything the step starts inherits this, so the person's own programs come before a build.
-    if (child.pid && !env.CI && process.platform !== 'win32' && !measuresTime(command)) {
+    if (child.pid && !env.CI && grouped && !measuresTime(command)) {
       try { setPriority(child.pid, YIELDING_PRIORITY); } catch { /* it already ended */ }
     }
-    const forward = (signal) => child.kill(signal);
+    let stopped = false;
+    const forward = (signal) => {
+      stopped = true;
+      if (!grouped) child.kill(signal);
+      else try { process.kill(-child.pid, signal); } catch { /* it already ended */ }
+    };
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, forward);
     child.on('error', () => resolve(1));
-    child.on('exit', (code, signal) => {
+    child.on('exit', async (code, signal) => {
+      if (stopped && grouped) await groupEnds(child.pid);
       for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(name, forward);
       resolve(code ?? 128 + (constants.signals[signal] ?? 0));
     });

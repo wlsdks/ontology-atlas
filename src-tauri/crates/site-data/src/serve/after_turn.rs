@@ -1,5 +1,5 @@
 //! Where a question's work goes once it took what it needs of the held folder: the app's split
-//! (`src-tauri/src/open_vault/pool.rs`), so a screen under test waits for what the app's would. The
+//! (`src-tauri/crates/vault-screens/src/open_vault/pool.rs`), so a screen under test waits for what the app's would. The
 //! thread that reads the lines is the folder's turn.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

@@ -47,7 +47,7 @@ S21 (the keeper) and S22 (runs). The hub waits with S08.
 What was right and is kept: one place refuses new blocking work at exit and gives running work
 3 s to finish its rename (VERIFIED `blocking.rs`, `app_shell/act_door.rs`); a Git runner with a deadline
 that ends the whole process group on Unix exists (`git/runner.rs:185-248`, through `hardened_git::run_git`, `crates/hardened-git/src/runner.rs:217-293`); the tool server starts with a
-cleared environment (VERIFIED `vault_agent_tools.rs:282`); one app instance
+cleared environment (VERIFIED `vault-agent/src/vault_agent_tools.rs:282`); one app instance
 (VERIFIED `lib.rs:205`).
 
 ## 2. Processes
@@ -57,7 +57,7 @@ cleared environment (VERIFIED `vault_agent_tools.rs:282`); one app instance
 | **Page** | drawing, input, the address, view state | the app process | reload, quit | a rule, a fact that is not in a fact sheet, a conversation |
 | **App process** | the dispatcher and the door; the hub; the lanes and fact owners; the turn engine; standing work; the open folder | the person | quit, update, crash | anything it could not read again from a file or a source, except the conversations in flight |
 | **Agent program of a conversation** | its own work | the engine, through `AgentLink` | its conversation ends; before the keeper: the app process ends | |
-| **Tool server** (one per conversation) | nothing between calls | for the API runner, the engine, as today (`src-tauri/src/vault_agent_tools.rs:280-283`); for the protocol runner, the agent program, from the configuration the engine hands it | its conversation ends | a link to the app other than its turn socket |
+| **Tool server** (one per conversation) | nothing between calls | for the API runner, the engine, as today (`src-tauri/crates/vault-agent/src/vault_agent_tools.rs:280-283`); for the protocol runner, the agent program, from the configuration the engine hands it | its conversation ends | a link to the app other than its turn socket |
 | **Keeper** (one per hosted agent; S20, S21) | the agent's pipes or terminal, its wait status, unacknowledged lines, a checkpoint | the door, inside the act that starts the agent | its agent has ended and the result was collected | section 6.2 |
 | **Outside agent** | its own work | the person, elsewhere | its own choice | Atlas only observes it |
 
@@ -356,7 +356,7 @@ run one.
 | **C. Straight to a keeper that holds the whole conversation** | − the judge would live outside the app: consent in a process that outlives it | 0 | −− the keeper before anything is visible | 0 | − |
 | **D. A runtime daemon that owns everything; the app is its client** | + survives everything | − a process when no agent runs; a second place for every rule | −− every command crosses a wire | 0 | −− every feature is designed twice |
 
-**Evidence.** Audit finding 1. Core spec 3.8 already decided one engine; `llm/agent_turn/` already
+**Evidence.** Audit finding 1. Core spec 3.8 already decided one engine; `vault-agent/src/llm/agent_turn/` already
 runs the API runner's loop in Rust, so two engines stand side by side today. D is what SOURCE runtime S9 describes for a product whose runtime also runs on another machine; Atlas has no such
 need, and `forbidden.md` forbids a server.
 

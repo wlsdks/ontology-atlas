@@ -2,7 +2,7 @@ import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-/** Bridge to `src-tauri/src/acp/doctor.rs`, the source of truth: it returns ids and measured facts only, and copy comes from i18n. App-only: a browser cannot spawn processes or read the keychain (`.claude/rules/surfaces.md`). */
+/** Bridge to `src-tauri/crates/agent-hosting/src/acp/doctor.rs`, the source of truth: it returns ids and measured facts only, and copy comes from i18n. App-only: a browser cannot spawn processes or read the keychain (`.claude/rules/surfaces.md`). */
 
 export async function diagnoseAgent(runtimeId: string): Promise<AcpCheck[]> {
   const invoke = nativeInvoke();

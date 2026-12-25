@@ -1,5 +1,5 @@
-use crate::webview_verify::{apply_verify_window_size, stays_out_of_sight};
-use crate::{MAIN_WINDOW_LABEL, write_verify_line};
+use super::webview_verify::{apply_verify_window_size, stays_out_of_sight, write_verify_line};
+use crate::MAIN_WINDOW_LABEL;
 use std::fs;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -289,10 +289,12 @@ fn show_main_window_unseen(app: &AppHandle) {
         if let Some(window) = main.get_webview_window(MAIN_WINDOW_LABEL)
             && let Ok(ns_window) = window.ns_window()
         {
-            crate::system_calls::macos::unseen_window::order_front_unseen(ns_window);
+            crate::app_shell::system_calls::macos::unseen_window::order_front_unseen(ns_window);
             let _ = window.with_webview(|platform_webview| {
-                crate::system_calls::macos::webview::keep_page_awake(&platform_webview);
-                crate::system_calls::macos::webview::ignore_window_occlusion(&platform_webview);
+                crate::app_shell::system_calls::macos::webview::keep_page_awake(&platform_webview);
+                crate::app_shell::system_calls::macos::webview::ignore_window_occlusion(
+                    &platform_webview,
+                );
             });
         }
     });
@@ -511,7 +513,7 @@ pub(crate) fn schedule_show_main_window(app: AppHandle) {
 #[cfg(target_os = "macos")]
 pub(crate) fn disable_webview_frame_rate_cap(window: &tauri::WebviewWindow) {
     let _ = window.with_webview(|platform_webview| {
-        crate::system_calls::macos::webview::lift_frame_rate_cap(&platform_webview);
+        crate::app_shell::system_calls::macos::webview::lift_frame_rate_cap(&platform_webview);
     });
 }
 

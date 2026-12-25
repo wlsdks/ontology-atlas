@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { programPath } from '../../mcp/src/index.js';
-import { SITE_DATA_CARGO_BUILD, siteDataProgramPath } from './build-site-data.mjs';
+import { SITE_DATA_PROFILES, siteDataProgramPath } from './build-site-data.mjs';
 import { shippedProgramProblem } from './check-shipped-program.mjs';
 import { cargoProgramPath, hostProgramTriple, sidecarPath } from './rust-mcp-program.mjs';
 
@@ -21,8 +21,8 @@ test('a local build never lands where a program that ships is built or packaged 
   assert.notEqual(built('local'), built('release'));
   const { externalBin } = JSON.parse(read('src-tauri/tauri.conf.json')).bundle;
   assert.deepEqual(externalBin.map((name) => path.join(ROOT, 'src-tauri', `${name}-${TRIPLE}`)), [sidecarPath(ROOT, TRIPLE).replace(/\.exe$/, '')]);
-  assert.ok(SITE_DATA_CARGO_BUILD.join(' ').includes('--profile local'));
-  assert.equal(path.dirname(siteDataProgramPath(ROOT)), path.join(ROOT, 'src-tauri', 'target', 'local'));
+  assert.deepEqual(SITE_DATA_PROFILES, { usual: 'dev', besideMcp: 'local' });
+  assert.equal(path.dirname(siteDataProgramPath(ROOT)), path.join(ROOT, 'src-tauri', 'target', 'debug'));
 });
 
 test('every command that packages the app builds the shipping program first', () => {

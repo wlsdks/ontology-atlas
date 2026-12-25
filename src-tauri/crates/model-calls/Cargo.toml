@@ -16,8 +16,9 @@ doctest = false
 
 [features]
 # The key store in memory in place of the system's, planted answers and what a test reads of a log,
-# for the tests of the app.
-test-hooks = []
+# for the tests of the app. Every area crate asks for them, so the stand-in window some of their tests open
+# comes with them: with Tauri built one way, the tests of all share one build of what stands below.
+test-hooks = ["tauri/test"]
 # A connection's name declares its TypeScript shape.
 typescript = ["dep:ts-rs"]
 
@@ -102,12 +103,14 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Secu
 zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 
 [dev-dependencies]
-tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
 # A pipe with a name at a file's place, and a look at a bare process id.
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 # A count as a person reads it, in what a measurement prints.
 answer-format = { path = "../answer-format" }
+# Whether a log line's date is text that every reader of a moment takes.
+rfc3339-time = { path = "../rfc3339-time" }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.

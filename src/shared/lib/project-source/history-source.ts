@@ -9,7 +9,7 @@ import type { ChangeBriefing } from "../git/tauri-change-briefing";
  * - `enclosing`: the project records no binding and the folder lies in a Git work tree, its top
  *   included. Opening the folder granted that work tree (`src-tauri/crates/granted-vault/src/grants.rs`), so it is
  *   read as a chosen repository is and asks for nothing new. The native side decides it
- *   (`src-tauri/src/git/enclosing.rs`).
+ *   (`src-tauri/crates/git-history/src/enclosing.rs`).
  * - `resolving`: the bound read found no binding and the work tree is still being asked for.
  * - `none`: nothing to read without a choice: no folder open, or a folder with no project and no
  *   such work tree.

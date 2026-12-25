@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/folder-answers/src/library/` by ts-rs; do not edit.
-// Regenerate with `LIBRARY_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml library::bindings`.
+// Regenerate with `LIBRARY_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas library_bindings`.
 
 import type { Splice } from './open-vault-protocol';
 

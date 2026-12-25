@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/open_vault/` by ts-rs; do not edit. Regenerate with
-// `OPEN_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::bindings`.
+// Generated from `src-tauri/crates/vault-screens/src/open_vault/` by ts-rs; do not edit. Regenerate with
+// `OPEN_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens open_vault::bindings`.
 
 /**
  * One open of one folder in one window, at one state of that folder. Every message carries it,

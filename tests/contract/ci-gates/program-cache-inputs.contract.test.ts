@@ -27,7 +27,7 @@ const checks = workflows.get("checks.yml")!;
 
 const PROGRAMS = [
   { program: "mcp-server", id: "mcp-program", key: "mcp-program-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.mcp }}", what: "MCP program", handed: ["src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "src-tauri/binaries/ontology-atlas-mcp-goldens"], records: ".inputs" },
-  { program: "site-data", id: "layout-program", key: "site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}", what: "layout program", handed: ["src-tauri/target/local/site-data"], records: ".inputs" },
+  { program: "site-data-beside-mcp", id: "layout-program", key: "site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}", what: "layout program", handed: ["src-tauri/target/debug/site-data"], records: ".inputs" },
   // One folder, which holds the records beside the programs.
   { program: "source-rules", id: "rule-tests", key: "source-rules-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.rules }}", what: "rule tests", handed: ["src-tauri/binaries/source-rules"], records: null },
 ] as const;

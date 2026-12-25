@@ -1,14 +1,16 @@
-//! The crate's `unsafe` stays in `system_calls/` on every host, that of `machine-calls` in its
+//! The crate's `unsafe` stays in `app_shell/system_calls/` on every host, that of `machine-calls` in its
 //! `macos` and `windows` modules and that of each crate cut from the app in its `system_calls`.
 //! `#![deny(unsafe_code)]` in `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
 //! `cfg(windows)` or `target_os = "linux"` is only compiled, so only linted, on its own lane.
 //! These tests read every `.rs` file under `src/`, whatever its `cfg`: the lint level is named
-//! only where the crate sets it, and the keyword appears only in `system_calls/`.
+//! only where the crate sets it, and the keyword appears only in that folder.
 
 use std::path::{Path, PathBuf};
 
 use crate::area_crates::area_crates;
 
+const OF_THE_APP: &str = "app_shell/system_calls/";
+/// Of each crate cut from the app.
 const CONFINED_FOLDER: &str = "system_calls/";
 
 /// The source with comments and string, byte-string, raw-string and character literals turned
@@ -200,7 +202,7 @@ fn f<'a>(x: &'a str) -> &'a str { x } // unsafe"##;
     );
 }
 
-/// `lib.rs` denies the lint for the crate and allows it on `mod system_calls` alone; `main.rs`
+/// `lib.rs` denies the lint for the crate and `app_shell/mod.rs` allows it on `mod system_calls` alone; `main.rs`
 /// forbids it. Naming it anywhere else, an `allow` above any item, reopens the crate.
 #[test]
 fn the_unsafe_code_lint_is_set_only_where_the_crate_confines_it() {
@@ -210,13 +212,15 @@ fn the_unsafe_code_lint_is_set_only_where_the_crate_confines_it() {
         without_spaces(code)
     };
     assert!(code_of("lib.rs").contains("#![deny(unsafe_code)]"));
-    assert!(code_of("lib.rs").contains("#[allow(unsafe_code)]modsystem_calls;"));
+    assert!(
+        code_of("app_shell/mod.rs").contains("#[allow(unsafe_code)]pub(crate)modsystem_calls;")
+    );
     assert!(code_of("main.rs").contains("#![forbid(unsafe_code)]"));
     let named: Vec<String> = sites(&sources, "unsafe_code")
         .into_iter()
         .map(|site| site.split(':').next().unwrap().to_string())
         .collect();
-    assert_eq!(named, ["lib.rs", "lib.rs", "main.rs"]);
+    assert_eq!(named, ["app_shell/mod.rs", "lib.rs", "main.rs"]);
 }
 
 #[test]
@@ -225,11 +229,11 @@ fn unsafe_code_is_written_only_under_system_calls() {
     let all = sites(&sources, "unsafe");
     let (inside, outside): (Vec<String>, Vec<String>) = all
         .into_iter()
-        .partition(|site| site.starts_with(CONFINED_FOLDER));
+        .partition(|site| site.starts_with(OF_THE_APP));
     assert!(!inside.is_empty(), "the confined folder is read");
     assert!(
         outside.is_empty(),
-        "[R-DOC-4] unsafe code outside {CONFINED_FOLDER}: {outside:?}"
+        "[R-DOC-4] unsafe code outside {OF_THE_APP}: {outside:?}"
     );
 }
 
@@ -305,13 +309,14 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
     let file_of = |site: &String| site.split(':').next().unwrap().to_string();
     let levels: Vec<String> = sites(&sources, "unsafe_code").iter().map(file_of).collect();
     assert_eq!(levels, ["lib.rs"; 2], "[R-DOC-4] a module reopens the lint");
-    let (inside, outside): (Vec<String>, Vec<String>) = sites(&sources, "unsafe")
-        .into_iter()
-        .partition(|site| site.starts_with(CONFINED_FOLDER));
-    assert!(!inside.is_empty(), "the confined folder is read");
+    let (inside, outside): (Vec<String>, Vec<String>) =
+        sites(&sources, "unsafe").into_iter().partition(|site| {
+            site.starts_with(CONFINED_FOLDER) || site.starts_with("system_calls.rs:")
+        });
+    assert!(!inside.is_empty(), "{name}: the confined module is read");
     assert!(
         outside.is_empty(),
-        "[R-DOC-4] unsafe code outside {name}'s {CONFINED_FOLDER}: {outside:?}"
+        "[R-DOC-4] unsafe code outside {name}'s `system_calls`: {outside:?}"
     );
 }
 
@@ -320,14 +325,10 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
 /// folder's `OnceLock`. Only the writers' own file is exempt, not the whole confined folder.
 #[test]
 fn each_environment_write_is_called_only_from_its_one_place() {
-    const WRITERS_FILE: &str = "system_calls/environment.rs";
+    const WRITERS_FILE: &str = "app_shell/system_calls/environment.rs";
     let sources = crate_sources();
-    let area_sources: Vec<_> = area_crates()
-        .iter()
-        .flat_map(|(name, _)| sources_under(&format!("crates/{name}/src")))
-        .collect();
-    let callers_in = |sources: &[(String, String)], writer: &str| -> Vec<(String, usize)> {
-        sites(sources, writer)
+    let callers_of = |writer: &str| -> Vec<(String, usize)> {
+        sites(&sources, writer)
             .into_iter()
             .filter(|site| !site.starts_with(WRITERS_FILE))
             .map(|site| {
@@ -336,7 +337,6 @@ fn each_environment_write_is_called_only_from_its_one_place() {
             })
             .collect()
     };
-    let callers_of = |writer: &str| callers_in(&sources, writer);
 
     let startup = callers_of("set_before_any_thread");
     let (_, lib) = sources
@@ -366,14 +366,20 @@ fn each_environment_write_is_called_only_from_its_one_place() {
         "[R-TEST-8] remove_before_any_thread runs once in lib.rs before line {first_thread_line}: {removed:?}"
     );
 
-    let tests = callers_of("set_test_index_folder");
-    let of_the_areas = callers_in(&area_sources, "set_test_index_folder");
-    assert!(!tests.is_empty(), "set_test_index_folder is called");
-    assert!(!of_the_areas.is_empty(), "granted-vault calls its own");
-    let tests = [tests, of_the_areas].concat();
+    let tests = sources_under("crates/test-folder/src");
+    let [(_, root)] = &tests[..] else {
+        panic!("test-folder is one file")
+    };
     assert!(
-        tests.iter().all(|(file, _)| file == "test_folder.rs"),
-        "[R-TEST-8] set_test_index_folder: {tests:?}"
+        !root.contains("pub fn set_test_index_folder"),
+        "[R-TEST-8] only the lock of `index_root` sets the index folder"
+    );
+    let (_, locked) = root.split_once("ROOT.get_or_init(").unwrap();
+    let (locked, _) = locked.split_once("})").unwrap();
+    let named = sites(&tests, "set_test_index_folder");
+    assert!(
+        named.len() == 2 && locked.contains("set_test_index_folder("),
+        "[R-TEST-8] set_test_index_folder: {named:?}"
     );
 }
 

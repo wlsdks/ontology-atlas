@@ -2,7 +2,7 @@
 /**
  * Launches an installed Linux app (the packaged `ontology-atlas`, or an AppImage file) with the WebView
  * verifier and requires the route it was told to open to render, as the Windows driver does: the app's
- * own verifier (`src-tauri/src/webview_verify/`) prints route arrival and a document report, and
+ * own verifier (`src-tauri/src/app_shell/webview_verify/`) prints route arrival and a document report, and
  * `launchProblems` judges them with `validateWebviewVerifyPayload`, so a map that drew no pixels fails.
  *
  * A CI container has no display and no session bus, so this script starts its own Xvfb, waits for the

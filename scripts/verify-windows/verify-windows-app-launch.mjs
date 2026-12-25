@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Launches the installed Windows app with the WebView verifier and requires the route it was told to open to
- * render. The verifier is the app's own (`src-tauri/src/webview_verify/`), which prints three kinds of line:
+ * render. The verifier is the app's own (`src-tauri/src/app_shell/webview_verify/`), which prints three kinds of line:
  *   [ontology-atlas-verify-vault] root=… granted=true       the fixture vault was granted for this launch
  *   [ontology-atlas-verify-route] route=… arrived=true      the window reached the route
  *   [ontology-atlas-webview-verify] {json}                  what the document holds (title, body text, markers)

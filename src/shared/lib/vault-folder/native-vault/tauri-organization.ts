@@ -3,7 +3,7 @@ import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 /**
- * The organization folder's commands (`src-tauri/src/organization/`). Every value here is what the
+ * The organization folder's commands (`src-tauri/crates/vault-screens/src/organization/`). Every value here is what the
  * crate `organization-documents` computes; the screen shows it and computes no rule of its own.
  */
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { FinishedWork } from '@/shared/contract/git';
+import type { FinishedWork } from '@/shared/contract/git-history';
 import { gitSourceBriefingPatch, type ChangeBriefingPatch } from '@/shared/lib/git/tauri-change-briefing';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 

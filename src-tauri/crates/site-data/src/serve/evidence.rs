@@ -1,4 +1,4 @@
-//! The faked runtime's answer to `open_vault/evidence.rs`, from the folder it holds and the history
+//! The faked runtime's answer to `vault-screens/src/open_vault/evidence.rs`, from the folder it holds and the history
 //! the caller made up. This program runs no Git: a line without a history is answered as the app
 //! answers for a folder in no repository. `open_vault_history` gives an open one history for every
 //! later line, which then names only the notes that differ from the last commit.

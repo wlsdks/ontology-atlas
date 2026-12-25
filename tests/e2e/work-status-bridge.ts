@@ -38,12 +38,21 @@ export const CLAUDE_LATER = { pid: 102, start: NOW_S - 2 * 3600 };
 /** The repository every row stands in unless a spec names another. */
 export const REPO_ROOT = "/Users/probe/repo";
 
-/** The clock of the answers in `src-tauri/src/work_status/contract_samples/`. */
+/** The clock of the answers in `src-tauri/crates/<crate>/src/contract_samples/`. */
 const SAMPLE_NOW_MS = 1_766_400_000_000;
 
+/** The crate that answers each sampled read. */
+const SAMPLED_BY = {
+  "step-trail": "session-reading",
+  field: "worktree-files",
+  "field-names": "worktree-files",
+  "field-lights": "worktree-files",
+  "load-ports": "computer-load",
+} as const;
+
 /** One full answer of a Monitor read, the same file Rust and TypeScript compare with, its times moved to `nowMs`. */
-function sampleAnswer<T>(name: "step-trail" | "field" | "field-names" | "field-lights" | "load-ports", nowMs = Date.now()): T {
-  const file = path.join(process.cwd(), "src-tauri/src/work_status/contract_samples", `${name}.json`);
+function sampleAnswer<T>(name: keyof typeof SAMPLED_BY, nowMs = Date.now()): T {
+  const file = path.join(process.cwd(), "src-tauri/crates", SAMPLED_BY[name], "src/contract_samples", `${name}.json`);
   return JSON.parse(readFileSync(file, "utf8"), (key, value: unknown) =>
     typeof value === "number" && /(?:At|Since)Ms$/.test(key) ? value - SAMPLE_NOW_MS + nowMs : value) as T;
 }
@@ -881,8 +890,8 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
     [idOf(PUSH_BRANCH)]: {
       commits: [{ hash: "a1b2c3d", subject: "fix(work-status): read config homes per session", at: nowS - 300 }, { hash: "b2c3d4e", subject: "test(work-status): cover a moved config home", at: nowS - 500 }],
       uncommitted: 3, latestFile: "src/shared/lib/work-status/sessions.ts", onBase: false,
-      files: files(["src/shared/lib/work-status/sessions.ts", "src-tauri/src/work_status/agent_sessions.rs", "docs/features/work-status.md"], 260),
-      unpushed: 2, behind: 0, committedFiles: ["src-tauri/src/work_status/agent_sessions.rs", "src/shared/lib/work-status/sessions.test.ts"], committedCount: 2,
+      files: files(["src/shared/lib/work-status/sessions.ts", "src-tauri/crates/session-reading/src/agent_sessions.rs", "docs/features/work-status.md"], 260),
+      unpushed: 2, behind: 0, committedFiles: ["src-tauri/crates/session-reading/src/agent_sessions.rs", "src/shared/lib/work-status/sessions.test.ts"], committedCount: 2,
     },
     "feat-obsidian-import": { commits: [], uncommitted: 2, latestFile: "messages/en/metadata.json", onBase: false, files: files(["messages/en/metadata.json", "messages/ko/metadata.json"], 760) },
     "feat-rust-map-layout": { commits: [], uncommitted: 6, latestFile: "src-tauri/src/map_layout/mod.rs", onBase: false, files: files(["src-tauri/src/map_layout/mod.rs", "src-tauri/src/map_layout/screen_source.rs", "src-tauri/src/map_layout/body_findings.rs", "src/widgets/ontology-map/layout.ts", "src/widgets/ontology-map/layout.test.ts", "docs/specs/2026-12-15-map-in-rust.md"], 20) },

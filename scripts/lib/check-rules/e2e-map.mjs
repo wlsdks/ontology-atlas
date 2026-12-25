@@ -27,7 +27,7 @@ export const rules = [
       /^src\/widgets\/ontology-map\/flat-graph\/(?:flat-layout-request|running-layout|scene)\.ts$/,
       /^src\/widgets\/ontology-map\/model\/(?:map-model|board\/hex-board-answer)\.ts$/,
       /^src\/widgets\/ontology-map\/ui\/world\/(?:lifecycle|assembly)\/(?!.*\.test\.)[\w-]+\.ts$/,
-      /^src-tauri\/src\/open_vault\/layout\.rs$/,
+      /^src-tauri\/crates\/vault-screens\/src\/open_vault\/layout\.rs$/,
       /^tests\/e2e\/fake-layout-command\.ts$/,
     ],
   },

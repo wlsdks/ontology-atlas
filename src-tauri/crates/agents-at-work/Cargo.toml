@@ -1,0 +1,66 @@
+[package]
+name = "agents-at-work"
+version = "0.1.0"
+description = "Which agents work in which folder, and what every part of the Work screen asks first: the repository a person granted, its worktrees as Git lists them, and this computer"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "hosted-sessions"
+cut_from = "work-screen"
+
+[lib]
+doctest = false
+
+[features]
+# Conversations a test writes down, a computer that is not this one, and what the samples of each answer
+# are held against. No build that ships asks for it.
+test-hooks = ["dep:serde_json", "machine-calls/test-hooks", "tauri/test"]
+# The types of what it takes and answers, which `work-screen` writes down for the page.
+typescript = ["dep:ts-rs", "atlas-contract/typescript"]
+
+[dependencies]
+act-door = { path = "../act-door" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+machine-calls = { path = "../machine-calls" }
+machine-facts = { path = "../machine-facts" }
+rfc3339-time = { path = "../rfc3339-time" }
+secret-text = { path = "../secret-text" }
+started-work = { path = "../started-work" }
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1.0.157", optional = true }
+unicode-segmentation = "1"
+# Erases the arguments and environment of another program after its script's name is taken
+# (`script_name.rs`), in writes the compiler may not drop.
+zeroize = { version = "1", default-features = false }
+# A test dependency only: no build that ships asks for `typescript`. MIT.
+ts-rs = { version = "12.0.1", optional = true }
+
+[dev-dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
+serde_json = "1.0.157"
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+machine-facts = { path = "../machine-facts", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

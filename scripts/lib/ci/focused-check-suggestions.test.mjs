@@ -138,7 +138,7 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['docs/ontology/capabilities/mcp-server.md']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
+      'pnpm rust:test -p mcp-server -p open-folder -p vault-document -p vault-screens',
       'pnpm docs-vault:build',
       'pnpm docs:language',
       'pnpm docs:links',
@@ -324,7 +324,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm rust:test -p ontology-atlas',
+      'pnpm rust:test -p agent-harness',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
       'pnpm typecheck',
     ]);
@@ -442,7 +442,7 @@ describe('focused check suggestions', () => {
   });
 
   it('routes an installed-app DOM probe change to the suite that evaluates the probe', () => {
-    const result = suggestFocusedChecks(['src-tauri/src/webview_verify/dom_marker_probe.js']);
+    const result = suggestFocusedChecks(['src-tauri/src/app_shell/webview_verify/dom_marker_probe.js']);
 
     assert.ok(
       result.commands.some((row) => row.command === 'pnpm test:desktop:check'),
@@ -454,7 +454,7 @@ describe('focused check suggestions', () => {
     const subjects = [
       'scripts/registry-snapshots/build-acp-registry.mjs',
       'scripts/registry-snapshots/build-acp-registry.test.mjs',
-      'src-tauri/src/acp-registry.json',
+      'src-tauri/crates/agent-hosting/src/acp-registry.json',
     ];
     for (const subject of subjects) {
       assert.ok(
@@ -462,7 +462,7 @@ describe('focused check suggestions', () => {
         `${subject} must recommend the ACP registry check`,
       );
     }
-    for (const other of ['src-tauri/src/acp.rs', 'src-tauri/src/acp/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
+    for (const other of ['src-tauri/crates/agent-hosting/src/acp.rs', 'src-tauri/crates/agent-hosting/src/acp/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
       assert.ok(
         !commandNames(suggestFocusedChecks([other])).includes('pnpm acp:registry:check'),
         `${other} must not fail because someone else published a version`,
@@ -544,7 +544,7 @@ describe('focused check suggestions', () => {
   });
 
   it('runs the native bridge tests for code split out of the crate root', () => {
-    for (const path of ['src-tauri/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs']) {
+    for (const path of ['src-tauri/crates/vault-screens/src/open_vault/edit.rs', 'src-tauri/src/app_shell/webview_verify.rs', 'src-tauri/crates/source-library/src/project_source/screen.rs']) {
       assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:desktop:bridge'), path);
     }
   });
@@ -564,7 +564,7 @@ describe('focused check suggestions', () => {
   it('names the Rust lint for Rust and Cargo changes, and for nothing else under src-tauri', () => {
     for (const path of [
       'src-tauri/src/lib.rs',
-      'src-tauri/src/git/briefing/tests.rs',
+      'src-tauri/src/app_shell/act_door/tests.rs',
       'src-tauri/build.rs',
       'src-tauri/app_manifest.rs',
       'src-tauri/Cargo.toml',
@@ -590,7 +590,7 @@ describe('focused check suggestions', () => {
       'src-tauri/crates/confined-files/src/source_probes.rs',
       'src-tauri/crates/mcp-server/tests/vault_integrity.rs',
       'src-tauri/crates/vault-index/src/lib.rs',
-      'src-tauri/src/acp/session.rs',
+      'src-tauri/crates/agent-hosting/src/acp/session.rs',
       'src-tauri/build.rs',
       'src-tauri/app_manifest.rs',
       'src-tauri/Cargo.lock',
@@ -617,14 +617,14 @@ describe('focused check suggestions', () => {
     assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/confined-files/Cargo.toml']), [
       'pnpm rust:test -p confined-files -p vault-index',
     ]);
-    assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
+    assert.deepEqual(crateTests(['src-tauri/src/app_shell/act_door/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
     ]);
     for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {
       assert.deepEqual(crateTests([path]), [], path);
     }
     assert.ok(
-      crateTests(['src-tauri/src/open_vault/edit.rs']).length === 0,
+      crateTests(['src-tauri/crates/vault-screens/src/open_vault/edit.rs']).length === 0,
       'test:desktop:bridge already runs every crate',
     );
     const manifests = { 'src-tauri/crates/folder/Cargo.toml': '[package]\nname = "declared-name"\n' };
@@ -664,9 +664,9 @@ describe('focused check suggestions', () => {
 
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
-    // The app's own tests name the whole `tests/fixtures/` folder.
+    // The tests of `agent-harness` name the whole `tests/fixtures/` folder.
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'pnpm rust:test -p ontology-atlas -p project-source',
+      'pnpm rust:test -p agent-harness -p project-source',
     ]);
     assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
     assert.deepEqual(crateTests(['src/features/any-feature/contract.ts']), ['pnpm rust:test -p ontology-atlas'], 'the types a feature writes');
@@ -1445,6 +1445,7 @@ describe('security surfaces', () => {
       'src-tauri/crates/granted-vault/src/watch/read_folders.rs',
       'src-tauri/crates/confined-files/src/folder_entries.rs',
       'src-tauri/crates/confined-files/src/copy_hashing.rs',
+      'src-tauri/crates/machine-calls/src/bundled_server.rs',
       'src-tauri/crates/machine-calls/src/command_output.rs',
       'src-tauri/crates/machine-calls/src/terminal_profiles.rs',
       'src-tauri/crates/machine-calls/src/home.rs',

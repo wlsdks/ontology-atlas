@@ -8,7 +8,7 @@ import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-p
  * `open_vault_start`, `open_vault_resync`, `open_vault_check` and every question about the folder
  * held, for a faked app runtime, and the watcher's batches, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/open-folder-program.mjs`). What the app keeps per window is kept here per
- * document, as `src-tauri/src/open_vault/session.rs` keeps it: the open the window holds, whose
+ * document, as `src-tauri/crates/vault-screens/src/open_vault/session.rs` keeps it: the open the window holds, whose
  * channel hears its messages. A reload forgets it. Nothing here makes a row.
  */
 export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check", ...HELD_FOLDER_QUESTIONS];

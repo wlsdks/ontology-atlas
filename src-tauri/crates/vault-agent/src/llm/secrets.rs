@@ -1,0 +1,69 @@
+//! The three commands that save, tell of and erase a model's key. The key store itself is
+//! `model_calls::secrets`'.
+
+use command_pool::run_blocking;
+pub use model_calls::secrets::SecretStatus;
+#[cfg(test)]
+use model_calls::secrets::{command_answers, read_secret, test_key_store};
+use model_calls::secrets::{secret_clear_blocking, secret_set_blocking, secret_status_blocking};
+
+/// An empty key is rejected; erasing goes through `secret_clear`.
+/// Async: a Keychain prompt waits on the person and must not freeze the window.
+#[tauri::command]
+pub async fn secret_set(provider: String, secret: String) -> Result<SecretStatus, String> {
+    run_blocking(move || secret_set_blocking(provider, secret)).await
+}
+
+#[tauri::command(async)]
+pub fn secret_status(provider: String) -> Result<SecretStatus, String> {
+    actor_kit::blocking::in_place(|| secret_status_blocking(provider))
+}
+
+/// Absent counts as success, but any other failure is reported.
+#[tauri::command]
+pub async fn secret_clear(provider: String) -> Result<SecretStatus, String> {
+    run_blocking(move || secret_clear_blocking(provider)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// It builds the store and touches no key.
+    #[test]
+    fn the_app_s_tests_reach_only_the_store_in_memory() {
+        const { assert!(model_calls::secrets::KEYS_STAND_IN) };
+        assert!(test_key_store().as_any().is::<keyring_core::mock::Store>());
+    }
+
+    /// Tauri runs a sync `async` command's body on a runtime worker; a key read there must
+    /// return, never panic, or Agents › Models never finishes loading.
+    #[test]
+    fn reading_a_key_on_a_runtime_worker_never_panics() {
+        let read = tauri::async_runtime::spawn(async {
+            let status = secret_status("anthropic".into()).map(|_| ());
+            let secret = read_secret("anthropic").map(|secret| secret.len());
+            (status, secret)
+        });
+        let joined = tauri::async_runtime::block_on(read);
+        assert!(joined.is_ok(), "a key read panicked on a runtime worker");
+    }
+
+    #[test]
+    fn empty_secret_is_rejected_so_saving_cannot_silently_erase() {
+        for empty in ["   ", ""] {
+            let saved =
+                tauri::async_runtime::block_on(secret_set("anthropic".into(), empty.into()));
+            assert_eq!(saved.unwrap_err(), "secret-empty");
+        }
+    }
+
+    #[test]
+    fn there_is_no_command_that_returns_the_whole_secret() {
+        assert_eq!(
+            command_answers(include_str!("secrets.rs")),
+            ["Result<SecretStatus,String>"; 3],
+            "set, status and clear answer with a status alone"
+        );
+    }
+}

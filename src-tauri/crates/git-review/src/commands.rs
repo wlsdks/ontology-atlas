@@ -1,0 +1,15 @@
+//! The commands of the page that ask Git, with the shapes of their answers. Only the app's root names
+//! them, to register them.
+//!
+//! A line takes a whole file, as a command is a function and two macros of Tauri's: what is no
+//! command there and no answer of one is `pub(super)` at most.
+
+pub use super::discard::*;
+pub use super::document::*;
+pub use super::held_text::*;
+pub use super::identity::*;
+pub use super::remote::*;
+pub use super::repository_changes::*;
+pub use super::repository_commit::*;
+pub use super::snapshot::*;
+pub use super::turn::*;

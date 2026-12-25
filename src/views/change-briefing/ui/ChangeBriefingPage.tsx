@@ -8,7 +8,7 @@ import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { cutHistories, useReviewMark } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
-import type { WhichLook } from '@/shared/contract/git';
+import type { WhichLook } from '@/shared/contract/git-history';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';

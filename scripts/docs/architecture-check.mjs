@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { appSource, areaCrates } from '../lib/area-crates.mjs';
+import { appSource, areaCrates, areaParts } from '../lib/area-crates.mjs';
 import { RUST_LINT_COMMAND } from '../lib/check-rules/desktop.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -293,11 +293,11 @@ function takesATurn(command, checks) {
 /**
  * Lines that joined a list of what the app crate still holds from before the catalogue. The Rust test
  * asks for the line of whatever the code has, so a line typed by hand would satisfy it. `before` is
- * the file at the merge base, or `null` when there is none to compare with. One module gone and one
- * new is a module renamed, and its edges are read under its new name; so is one area crate, which may
- * leave the app under another name than its working one.
+ * the file at the merge base, or `null` when there is none to compare with. One area crate gone and one
+ * new is a crate renamed, and its edges are read under its new name. A part of an area (`parts`: what each was cut
+ * from) is read as that area: an edge of it joins where the area had the same one, or inside the area.
  */
-export function joinedLines(before, after, checks) {
+export function joinedLines(before, after, checks, parts = {}) {
   if (before === null) return [];
   const [was, now] = [namesByList(before), namesByList(after)];
   const joined = (list, had = was[list] ?? []) => (now[list] ?? []).filter((name) => !had.includes(name));
@@ -307,18 +307,43 @@ export function joinedLines(before, after, checks) {
   };
   const underNewNames = (edges = [], names) => edges.map((edge) => edge.split(' -> ').map((name) => names[name] ?? name).join(' -> '));
   const crates = (edges = []) => [...new Set(edges.flatMap((edge) => edge.split(' -> ')))];
-  const modules = renamed(was.modules, now.modules);
-  const areas = renamed(crates(was.area_edges), crates(now.area_edges));
+  const areas = renamed(crates(was.area_edges), crates(now.area_edges).filter((name) => !(name in parts)));
+  const whole = (edge) => edge.split(' -> ').map((name) => parts[name] ?? name);
+  const hadWhole = new Set(underNewNames(was.area_edges, areas).map((edge) => whole(edge).join(' -> ')));
+  const opensNothing = (edge) => edge.split(' -> ').some((name) => name in parts) && (whole(edge)[0] === whole(edge)[1] || hadWhole.has(whole(edge).join(' -> ')));
   const hadAreas = /^area_edges = \[/m.test(before);
   const refused = (id, list, name, instead) => `[${id}] \`${name}\` joined \`${list}\` of ${LISTS}, which takes no new line: ${instead}`;
   return [
     ...joined('commands')
       .filter((name) => !takesATurn(name, checks))
       .map((name) => refused('R1', 'commands', name, 'declare it as an operation, `pnpm operation:new`; only a command that takes a repository\'s turn joins, which `--kind=act --changes=repository` writes')),
-    ...(Object.keys(modules).length > 0 ? [] : joined('modules')).map((name) => refused('T20', 'modules', name, 'a new domain starts as a crate, `pnpm operation:new -- --domain=<new>`')),
-    ...joined('edges', underNewNames(was.edges, modules)).map((edge) => refused('R11', 'edges', edge, 'pass the value in where the root calls, or put what both modules need in a crate')),
-    ...(hadAreas ? joined('area_edges', underNewNames(was.area_edges, areas)) : []).map((edge) => refused('R17', 'area_edges', edge, 'have the root pass it in, or put what both crates need in a crate below')),
+    ...(hadAreas ? joined('area_edges', underNewNames(was.area_edges, areas)) : []).filter((edge) => !opensNothing(edge)).map((edge) => refused('R17', 'area_edges', edge, 'have the root pass it in, or put what both crates need in a crate below')),
   ];
+}
+
+/**
+ * What a part of an area may not say or do, by the edges of shrinking-lists.toml: it names the area it
+ * was cut from, never another part, and no part or area names one that stands on it.
+ */
+export function partProblems(parts, areas, after) {
+  const refused = (what) => `[R17] ${what}`;
+  const named = Object.entries(parts).flatMap(([part, of]) => {
+    if (!areas.includes(of)) return [refused(`\`${part}\` states \`cut_from = "${of}"\`, which is no area crate: name the area it was cut from`)];
+    return of in parts ? [refused(`\`${part}\` states \`cut_from = "${of}"\`, itself a part of \`${parts[of]}\`: name \`${parts[of]}\``)] : [];
+  });
+  const areaOf = (name) => parts[name] ?? name;
+  const edges = (namesByList(after).area_edges ?? []).map((edge) => edge.split(' -> '));
+  const circles = [...new Set(Object.values(parts))].flatMap((area) => {
+    const inside = edges.filter((edge) => edge.every((name) => areaOf(name) === area));
+    const standsOn = (upper, lower, seen = new Set()) =>
+      inside.some(([from, to]) => from === upper && (to === lower || (!seen.has(to) && standsOn(to, lower, seen.add(to)))));
+    const closing = inside.filter(([from, to]) => standsOn(to, from));
+    const up = closing.filter(([from]) => from === area);
+    return up.length > 0
+      ? up.map(([, part]) => refused(`\`${area}\` names its part \`${part}\`, which stands on \`${area}\`: pass the value in from \`${part}\`, or put what both need in a part below`))
+      : closing.slice(0, 1).map(([from, to]) => refused(`the parts \`${from}\` and \`${to}\` of \`${area}\` stand on each other: put what both need in a part below`));
+  });
+  return [...named, ...circles];
 }
 
 /**
@@ -413,7 +438,7 @@ export function check(files, checks, lints, lists = { before: null, after: '' })
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
     .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...plannedRowProblems(rows, sliceStates(files[MIGRATION] ?? '')), ...reviewRowProblems(rows), ...joinedLines(lists.before, lists.after, checks), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
+  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...plannedRowProblems(rows, sliceStates(files[MIGRATION] ?? '')), ...reviewRowProblems(rows), ...joinedLines(lists.before, lists.after, checks, lists.parts), ...partProblems(lists.parts ?? {}, lists.areas ?? [], lists.after), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */
@@ -443,7 +468,7 @@ function main(args) {
     return;
   }
   if (args.length > 0) throw new Error('usage: pnpm architecture:check [-- --rule <id> | --list <slice or state>]');
-  const lists = { before: atMergeBase(ROOT, LISTS), after: readFileSync(path.join(ROOT, LISTS), 'utf8') };
+  const lists = { before: atMergeBase(ROOT, LISTS), after: readFileSync(path.join(ROOT, LISTS), 'utf8'), parts: areaParts(ROOT), areas: areaCrates(ROOT) };
   const { counts, problems } = check(files, readChecks(ROOT), readLints(ROOT), lists);
   if (problems.length > 0) throw new Error(`${problems.length} problem(s):\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
   console.log(`[architecture:check] ok · ${counts.rows} rules in ${counts.files} files, ${counts.joints} joints, ids printed by ${counts.checkFiles} check files`);

@@ -25,7 +25,7 @@ use crate::test_folder::TestFolder;
 
 const SETTINGS: Settings = Settings {
     is_granted: |folder| !folder.ends_with("not-granted"),
-    environment: crate::git::environment_before_hardening,
+    environment: crate::environment_before_hardening,
     base_line: |_| {
         Some(BaseLine {
             branch: "main".into(),
@@ -76,8 +76,8 @@ impl Desk {
             work,
             Arc::new(|_, _| None),
             crate::WHAT_IS_SECRET,
-            crate::git::is_picture,
-            crate::git::environment_before_hardening,
+            crate::is_picture,
+            crate::environment_before_hardening,
         );
         Self { root, reads }
     }

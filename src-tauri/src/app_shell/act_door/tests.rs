@@ -10,11 +10,16 @@ use serde_json::json;
 
 use super::{CutShort, finish_work, of};
 use crate::transports::page::tests::acts::Acting;
-use crate::{Shutdown, blocking, shut_down};
+use crate::{Shutdown, shut_down};
 
 /// What `pnpm operation:new` writes a change of a repository from, compiled as the app stands.
 #[path = "../../../crates/act-door/tests/operation_templates/new_turn.rs"]
 mod new_turn;
+
+/// As a command does, on the runtime every command runs on.
+fn start_blocking(work: impl FnOnce() + Send + 'static) {
+    actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
+}
 
 const LIMIT: Duration = Duration::from_secs(1);
 const SOON: Duration = Duration::from_millis(10);
@@ -65,7 +70,7 @@ fn a_change_a_quit_cuts_off_costs_a_save_nothing_and_is_found_by_the_next_start(
     let press = page.press(&page.offer("Emma", None));
     page.labels().until_one_waits();
     let (saved, is_saved) = mpsc::channel();
-    blocking::start_blocking(move || {
+    start_blocking(move || {
         sleep(LIMIT / 2);
         saved.send(()).unwrap();
     });
@@ -84,7 +89,7 @@ fn a_change_a_quit_cuts_off_costs_a_save_nothing_and_is_found_by_the_next_start(
 
 #[test]
 fn a_quit_waits_for_a_save_when_no_act_runs() {
-    blocking::start_blocking(|| sleep(LIMIT / 4));
+    start_blocking(|| sleep(LIMIT / 4));
     assert_eq!(
         finish_work(&Door::default(), LIMIT, empty()),
         CutShort::NOTHING
@@ -100,7 +105,7 @@ fn an_act_and_a_save_that_both_hang_hold_a_quit_until_one_moment() {
     let press = page.press(&page.offer("Emma", None));
     page.labels().until_one_waits();
     let (go_on, hangs) = mpsc::channel::<()>();
-    blocking::start_blocking(move || {
+    start_blocking(move || {
         let _ = hangs.recv();
     });
 

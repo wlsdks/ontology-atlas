@@ -3,7 +3,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { FETCH_THE_REST_IN_COPY } from '@/features/vault-ontology';
-import type { Fetched } from '@/shared/contract/git';
+import type { Fetched } from '@/shared/contract/git-history';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { IconButton } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';

@@ -82,7 +82,7 @@ pub(crate) struct SearchRequest {
     offer: Option<Vec<ShownName>>,
 }
 
-/// The page's filter names, as `open_vault/search/filters.rs` reads them in the app.
+/// The page's filter names, as `vault-screens/src/open_vault/search/filters.rs` reads them in the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum FilterKeyName {

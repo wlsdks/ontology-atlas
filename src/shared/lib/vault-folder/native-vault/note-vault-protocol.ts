@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/library/note_vault.rs` by ts-rs; do not edit. Regenerate with
-// `NOTE_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml note_vault::bindings`.
+// Generated from `src-tauri/crates/source-library/src/library/note_vault.rs` by ts-rs; do not edit. Regenerate with
+// `NOTE_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-library note_vault::bindings`.
 
 import type { DiscoverySkipReason } from './source-discovery-protocol';
 

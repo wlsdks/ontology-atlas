@@ -29,6 +29,9 @@ the file is missing. No test and no lint starts that file.
 - The local MCP server lies in a folder of its own. The app is packaged from another one, so no local
   build can reach a program that ships.
 
+Since 2026-12-26 `site-data` is built [as the tests are](site-data-is-built-as-the-tests-are.md), and `local`
+builds it only in one job of CI.
+
 ## What it saved
 
 One Apple computer with 18 cores, load 30 to 80 from other work (2026-12-22).
