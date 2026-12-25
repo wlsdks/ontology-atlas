@@ -25,7 +25,7 @@ export const WINDOWS_RUST_LINT_COMMAND = 'pnpm rust:lint:windows';
 
 const RUST_LINT_INPUTS = [
   /^src-tauri\/(?:src|crates)\/.+\.rs$/,
-  /^src-tauri\/build\.rs$/,
+  /^src-tauri\/(?:build|app_manifest)\.rs$/,
   /^src-tauri\/(?:Cargo\.(?:toml|lock)|clippy\.toml)$/,
   /^rust-toolchain\.toml$/,
   /^\.cargo\/config\.toml$/,
@@ -49,7 +49,7 @@ export const CATALOGUE_CHECK_COMMAND = 'pnpm catalogue:check';
 const RUST_TEST = 'pnpm rust:test';
 const APP_PACKAGE = 'ontology-atlas';
 const CRATE_FILE = /^src-tauri\/crates\/([^/]+)\/(?!.*\.md$)(?!clippy\.toml$).+$/;
-const APP_FILE = /^src-tauri\/(?:src\/.+\.rs|build\.rs)$/;
+const APP_FILE = /^src-tauri\/(?:src\/.+|build|app_manifest)\.rs$/;
 const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
 
 /**
