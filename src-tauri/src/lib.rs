@@ -321,6 +321,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
+            forget_kept_indexes: git::forget_kept_indexes,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
@@ -369,6 +370,9 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            if let Ok(cache) = app.path().app_cache_dir() {
+                app.manage(git::PageIndexes::inside(&cache));
+            }
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
@@ -1150,7 +1154,9 @@ mod startup_tests {
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
-             forget_workaround_weeks:workarounds::count::forget,})",
+             forget_workaround_weeks:workarounds::count::forget,\
+             forget_kept_indexes:git::forget_kept_indexes,})",
+            "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",

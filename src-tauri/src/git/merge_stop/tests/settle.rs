@@ -1,7 +1,8 @@
 //! A side chosen, a file kept or deleted, and the edit such a press replaces.
 
 use super::*;
-use crate::git::repository_changes::git_repository_changes;
+use crate::git::PageIndexes;
+use crate::git::repository_changes::repository_changes;
 
 /// A picture both changed, and one file each side deleted.
 fn three(label: &str) -> Planted {
@@ -71,7 +72,7 @@ fn a_read_after_a_choice_names_it_however_alike_the_sides_are_and_whoever_writes
     for (choice, name, whole) in sides {
         assert_eq!(choose(&planted, "logo.png", choice), done());
         fs::write(&lock, "").unwrap();
-        let listed = json!(git_repository_changes(planted.vault()).unwrap());
+        let listed = json!(repository_changes(&planted.vault(), &PageIndexes::default()).unwrap());
         assert_eq!(listed["lock"]["forSeconds"], 0);
         assert_eq!(settled(&planted, "logo.png"), name);
         fs::remove_file(&lock).unwrap();

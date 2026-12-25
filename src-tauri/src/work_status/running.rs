@@ -13,6 +13,7 @@ use machine_facts::{Known, MachineFacts, ProcessTable};
 use started_work::StartedWork;
 
 use crate::acp::session::{AcpSessions, HostedAgent};
+use crate::git::PageIndexes;
 
 use super::agent_processes::agents_told;
 use super::agent_roll::Agents;
@@ -80,6 +81,7 @@ pub(crate) struct Running {
     pub(super) stops: Stops,
     pub(super) build_output: BuildOutput,
     pub(super) data_folder: Option<PathBuf>,
+    pub(super) indexes: PageIndexes,
     #[cfg(not(windows))]
     pub(super) last_removal: LastRemoval,
     /// For the fetch of Cleanup's offer, which the door gives no turn.
@@ -95,6 +97,7 @@ impl Running {
             stops: Stops::on_this_computer(),
             build_output: BuildOutput::of(app),
             data_folder: app.path().app_data_dir().ok(),
+            indexes: PageIndexes::of(app),
             #[cfg(not(windows))]
             last_removal: last_removal_of(app),
             #[cfg(not(windows))]

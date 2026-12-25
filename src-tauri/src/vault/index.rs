@@ -748,6 +748,7 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
 pub(crate) struct KeptOfFolders {
     pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
+    pub forget_kept_indexes: fn(&tauri::AppHandle),
 }
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
@@ -770,14 +771,21 @@ pub(crate) async fn vault_index_forget(
     let KeptOfFolders {
         forget_improve_history,
         forget_workaround_weeks,
+        forget_kept_indexes,
     } = *kept;
+    let handle = app.clone();
     let forget_history = move |root: &Path| {
-        forget_workaround_weeks(&app, &crate::verbatim::as_once_canonical(root));
+        forget_workaround_weeks(&handle, &crate::verbatim::as_once_canonical(root));
         forget_improve_history(root)
     };
-    run_blocking(move || match root_path {
-        Some(root_path) => forget_folder(&root_path, staying_root_paths, forget_history),
-        None => forget_every_grant(),
+    run_blocking(move || {
+        let forgotten = match root_path {
+            Some(root_path) => forget_folder(&root_path, staying_root_paths, forget_history),
+            None => forget_every_grant(),
+        };
+        // After the grants: until then a page may ask about the folder and have one made.
+        forget_kept_indexes(&app);
+        forgotten
     })
     .await
 }

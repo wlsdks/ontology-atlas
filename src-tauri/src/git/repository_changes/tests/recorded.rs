@@ -11,6 +11,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
 use super::*;
+use crate::git::PageIndexes;
 
 /// One byte more than the largest file that starts ticked.
 const OVER_50_MB: u64 = 50 * 1024 * 1024 + 1;
@@ -231,12 +232,16 @@ fn recorded() -> [(&'static str, Vec<Value>); 2] {
     let call = |state: &str, answer: Value| json!({ "state": state, "args": {}, "answer": answer });
     let mut changes = vec![call("outside a repository", Value::Null)];
     let mut counts = vec![call("outside a repository", Value::Null)];
-    assert!(git_repository_changes(outside.clone()).unwrap().is_none());
-    assert!(git_changed_file_count(outside).is_none());
+    assert!(
+        repository_changes(&outside, &PageIndexes::default())
+            .unwrap()
+            .is_none()
+    );
+    assert!(changed_file_count(&outside, &PageIndexes::default()).is_none());
     let mut record = |state: &str, planted: &Planted, vault: &str| {
         let answer = steady(planted, changes_of(vault));
         changes.push(call(state, answer));
-        let count = git_changed_file_count(vault.to_string());
+        let count = changed_file_count(&vault, &PageIndexes::default());
         counts.push(call(state, json!(count)));
     };
     let every = every_kind();
