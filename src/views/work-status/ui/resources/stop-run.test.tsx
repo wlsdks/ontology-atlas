@@ -10,7 +10,7 @@ import { ANSWER_STANDS_MS, askToStop, confirmStop, forgetPorts, standingOutcome,
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn() }));
 
 const server = (pid: number) => ({ pid, startSecond: 41, ports: [3000], sessionPid: 7 });
-const line = (id: number | null): PortLine => ({ key: '3000:k1', ports: [3000], session: sessionOf(1), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: null, startedAtMs: null, memoryBytes: null, server: id === null ? null : server(id) });
+const line = (id: number | null): PortLine => ({ key: '3000:k1', ports: [3000], session: sessionOf(1), holder: 'session', tool: 'node', name: null, script: null, folder: null, startedAtMs: null, memoryBytes: null, server: id === null ? null : server(id) });
 const answer = (outcome: ServerStop) => ({ question: { line: line(1), server: server(1), sessionNumber: 1, step: null, refused: null }, outcome, atMs: 0 });
 const stopped = answer({ kind: 'stopped', memoryBytes: null });
 

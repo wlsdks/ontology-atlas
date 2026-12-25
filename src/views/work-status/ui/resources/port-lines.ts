@@ -14,7 +14,6 @@ export interface PortLine {
   tool: LoadTool;
   name: string | null;
   script: string | null;
-  processes: number;
   /** Such as `main-5/web`; `null` when the folder has no name to show. */
   folder: string | null;
   startedAtMs: number | null;
@@ -41,7 +40,7 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
   const byPid = new Map(sessions.map(session => [session.agent.pid, session]));
   const seen = new Map<string, number>();
   return rows
-    .flatMap(({ ports, holder, tool, name, script, processes, folder, startedAt, memoryBytes, stopPid }): PortLine[] => {
+    .flatMap(({ ports, holder, tool, name, script, folder, startedAt, memoryBytes, stopPid }): PortLine[] => {
       const session = holder.kind === 'session' ? (byPid.get(holder.pid) ?? null) : null;
       if (holder.kind === 'session' && session === null) return [];
       const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${script ?? name ?? tool}`}`;
@@ -55,7 +54,6 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
         tool,
         name,
         script,
-        processes,
         folder: folder.length > 0 ? folder.join('/') : null,
         startedAtMs: startedAt === null ? null : startedAt * 1000,
         memoryBytes,
@@ -68,9 +66,43 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
 /** The kinds a development server runs as. An app such as a container manager has a working folder too. */
 const SERVER_TOOLS: ReadonlySet<LoadTool> = new Set(['node', 'python', 'java']);
 
-/** The development servers nobody of this page holds, never macOS or an app. */
-export const serversLeftOn = (lines: readonly PortLine[]): PortLine[] =>
-  lines.filter(({ session, holder, script, folder, tool }) => session === null && holder !== 'macos' && (script !== null || (folder !== null && SERVER_TOOLS.has(tool))));
+/** Runs a script, or a server's kind of program in a folder of its own; whoever holds it, but never macOS. */
+const runsServer = ({ holder, script, folder, tool }: PortLine): boolean => holder !== 'macos' && (script !== null || (folder !== null && SERVER_TOOLS.has(tool)));
+
+/** What a session or an agent holds, whatever it is; outside them what runs a server, or may: Node.js without a script, a folder or an app's name. */
+export const isServer = (line: PortLine): boolean => {
+  if (line.holder !== 'outside') return line.holder !== 'macos';
+  return runsServer(line) || (line.name === null && SERVER_TOOLS.has(line.tool));
+};
+
+/** The development servers nobody of this page holds. */
+export const serversLeftOn = (lines: readonly PortLine[]): PortLine[] => lines.filter(line => line.session === null && runsServer(line));
+
+/** An app or a system program with every port its processes listen on. */
+export interface AppPorts extends Pick<PortLine, 'key' | 'ports' | 'holder' | 'tool' | 'name' | 'startedAtMs'> {
+  /** Of its processes that run in a folder with a name to show. */
+  folders: readonly string[];
+}
+
+const earlier = (a: number | null, b: number | null) => (a === null || b === null ? (a ?? b) : Math.min(a, b));
+
+/** What is no server, by lowest port, one entry for each app: processes of one name are joined, with the oldest time. */
+export function appPortsOf(lines: readonly PortLine[]): AppPorts[] {
+  const apps = new Map<string, AppPorts>();
+  for (const line of lines) {
+    if (isServer(line)) continue;
+    const { ports, holder, tool, name, folder, startedAtMs } = line;
+    const key = `${holder}:${name ?? tool}`;
+    const known = apps.get(key);
+    apps.set(key, {
+      key, holder, tool, name,
+      ports: [...new Set([...(known?.ports ?? []), ...ports])].sort((a, b) => a - b),
+      folders: [...new Set([...(known?.folders ?? []), ...(folder === null ? [] : [folder])])],
+      startedAtMs: known ? earlier(known.startedAtMs, startedAtMs) : startedAtMs,
+    });
+  }
+  return [...apps.values()].sort((a, b) => a.ports[0]! - b.ports[0]! || compareText(a.key, b.key));
+}
 
 /** `lines` with each of `kept` that has left them, in its own place. */
 export function withKeptLines(lines: readonly PortLine[], kept: readonly PortLine[]): PortLine[] {

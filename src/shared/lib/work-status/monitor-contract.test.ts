@@ -146,9 +146,9 @@ const LOAD: LoadRead = {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
   },
   ports: [
-    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', processes: 1, folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
-    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
-    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', processes: 2, folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
+    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
+    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
+    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
   ],
   outsidePrograms: {
     programs: [

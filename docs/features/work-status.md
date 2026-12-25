@@ -52,7 +52,7 @@ Mac only.
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
 tab. A figure that was not read, or whose read is off, is a word, never a zero;
 after a hide the last figures stay dim with their age until the next read. A
-press on CPU or memory opens Resources, and one on a port opens its row there.
+press on CPU or memory opens Resources, and one on a port opens its row there and rings it until the person moves on.
 Red means the computer is overloaded, by the rule under Load. On the other three
 tabs an amber button names the session that has waited longest and opens it.
 
@@ -363,23 +363,31 @@ A clear of its own is told in a message on whatever screen is open (**Build cach
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
 toolbar figure stands under a tenth of the disk.
 
-Then the ports: listening TCP only, of this account only. A row is one server,
-with every port it listens on, and says four things. What: for a Node.js or Python
-program the file name of the script it runs (`vite.js`), and **Node.js** or
-**Python** when there is none to tell (`python -m`, `node -e`, an option Atlas does
-not know, a program that renamed itself, as Next.js does); else the program's or
-app's name, an app's also for a Node.js or Python it brought along. Where: the last name of the folder it runs in, after its
-worktree's (`main-5/web`), and after a folder above it when two rows would read
-alike (`shop/web`, `blog/web`); the home folder, `/`, a temporary folder itself
-and a name that looks like a secret show nothing. Whose: a session, **Agent
-outside this repository** when the agent's own folder lies in no worktree of this
-one, **An agent** for any other this page does not list, **macOS**, or **Outside
-sessions**. How long the program has run, from a day on in whole days. Sessions
-stand first, then agents outside, programs with a folder, apps and macOS. Rows
-get lower so that the list ends on the page; past eight ports a row counts the
-rest. A program's child that listens on the same port has no row of its own.
-Programs outside sessions that run a script of one name in one folder for one holder,
-started within a minute, share a row that counts them (**2 programs**) and gives the older time.
+Then the ports: listening TCP only, of this account only. Servers come first, in one block, each a bar: a
+grey plate with every port it listens on, then what it is, how long it has run and for whom. A
+server is every port a session or an agent holds, and outside them a program that runs a
+script, or Node.js, Python or Java in a folder of its own or without an app's name. The bar
+leads with where: the last name of the folder it runs in, after its worktree's
+(`main-5/web`), and after a folder above it when two rows would read alike (`shop/web`,
+`blog/web`); the home folder, `/`, a temporary folder itself and a name that looks like a
+secret show nothing. Under it stands what: for a Node.js or Python program the file name of
+the script it runs (`vite.js`), and **Node.js** or **Python** when there is none to tell
+(`python -m`, `node -e`, an option Atlas does not know, a program that renamed itself, as
+Next.js does); else the program's or app's name, an app's also for a Node.js or Python it
+brought along. Without a folder to name, what leads. Whose: a session by its numbered tile, the
+only colour here, and its name; **Agent outside this repository** when the agent's own folder
+lies in no worktree of this one; **An agent** for any other this page does not list; or
+**Outside sessions**. The time is how long the program has run, from a day on in whole days.
+Sessions' servers stand first, then those of agents outside, then the others. Past eight
+ports a bar counts the rest. A program's child that listens on the same port has no row of
+its own. Programs outside sessions that run a script of one name in one folder for one
+holder, started within a minute, share a bar that gives the older time.
+
+**Apps and macOS** follow in a second block of small cells, by lowest port: one for each app name, with
+the ports of all its processes, **macOS** beside a system program, the oldest time, and
+a folder when one has a name to show. More than three ports take a cell of two columns, and past seven it names
+six and counts the rest. No cell has a Stop. Why:
+[the decision](../records/decisions/2026-12-25-monitor-draws-servers-as-bars-and-apps-as-cells-ab6dd8ed-614a-423f-af00-19f6d17f5a0d.md).
 
 Then the programs of each session. **Agents in other folders** follow, one row for
 each agent and folder: the folder's name, its cores and memory with everything it
@@ -394,14 +402,14 @@ and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-serve
 
 **Stop server** stands on a port only when a session's agent started the server
 through a shell, and it is Node.js, Python or Java; never under an Atlas
-conversation, or under an agent outside this repository. The row itself then asks
-**Stop the server on :4400, :24678?**, naming every port, and says what
+conversation, or under an agent outside this repository. The bar then asks, under a
+first line that stays where it was, **Stop the server on :4400, :24678?**, naming every port, and says what
 stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
 nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
 fewer included, and else says that nothing was stopped and why. A server that shares a
-port with another of its session has no Stop. After 5 seconds the row says one of these, for
+port with another of its session has no Stop. After 5 seconds the row says one of these in place of its line, for
 60 seconds, and names only the ports still held: stopped; still running; still running with its
 port closed, as a server that waits for its last visitor, with its memory; stopped while another
 program uses the port; or started again, by one that did not listen there before. Memory below
