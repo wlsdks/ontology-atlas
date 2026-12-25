@@ -11,9 +11,11 @@ use uuid::Uuid;
 
 use crate::account::Account;
 use crate::agent_marks::AgentMarks;
+use crate::asks::{Answer, Answered, Ask};
 use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
-use crate::carrier::{Carried, carry};
+use crate::carrier::{After, Carried, carry};
 use crate::claude_line::{account_variables, claude_line};
+use crate::control_sequences::is_of_the_person;
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
@@ -69,6 +71,13 @@ impl Terminal {
     fn finish(&self) {
         if let Some(handed_over) = &self.handed_over {
             handed_over.finish();
+        }
+    }
+
+    /// A Claude Code that was killed leaves its hook waiting, so this is for its end as well.
+    fn leave_asks_to_the_terminal(&self) {
+        if let Some(handed_over) = &self.handed_over {
+            handed_over.leave_asks_to_the_terminal();
         }
     }
 
@@ -198,6 +207,9 @@ impl Terminals {
     pub fn write(&self, id: &str, text: &str) -> Result<(), Refusal> {
         let terminal = self.find(id)?;
         terminal.note_a_first_line(text);
+        if is_of_the_person(text) {
+            terminal.leave_asks_to_the_terminal();
+        }
         terminal.carried.change(|flow| flow.type_in(text))
     }
 
@@ -278,6 +290,28 @@ impl Terminals {
         Ok(listed.collect())
     }
 
+    /// What each Claude Code asks the person now, with its terminal's id. A question stands on the
+    /// terminal as well, and leaves here once the person types there.
+    pub fn asks(&self) -> Vec<(String, Ask)> {
+        let terminals = self.held().terminals.clone();
+        let asks = terminals.iter().filter_map(|terminal| {
+            let asks = terminal.handed_over.as_ref()?.asks().into_iter();
+            Some(asks.map(|ask| (terminal.id.clone(), ask)))
+        });
+        asks.flatten().collect()
+    }
+
+    /// Answers the request `ask`, once, whichever terminal it is of. Waits a few seconds for a hook
+    /// that does not read, so not for a thread that draws.
+    pub fn answer(&self, ask: Uuid, answer: &Answer) -> Answered {
+        let terminals = self.held().terminals.clone();
+        let handed_over = terminals.iter().filter_map(|one| one.handed_over.as_ref());
+        let mut answers = handed_over.map(|handed_over| handed_over.answer(ask, answer));
+        answers
+            .find(|answered| *answered != Answered::NotWaiting)
+            .unwrap_or(Answered::NotWaiting)
+    }
+
     /// Tells each [`StatusLine::tell`](crate::StatusLine) what Claude Code said last of the plan. Returns
     /// the terminals of Claude Code that never said a thing, as where hooks are switched off.
     pub fn hear_usage(&self) -> Vec<String> {
@@ -353,10 +387,17 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     }
     let mut environment = environment(account, &opening.folder, of_atlas);
     let marks = AgentMarks::new();
-    // Without it nothing is known of the plan, and all else is the same.
-    let handed_over = opening.status_line.as_ref();
-    let handed_over = handed_over
-        .and_then(|line| HandedOver::new(line, opening.account.as_deref(), &account.home).ok());
+    // Without it nothing is known of the plan and each question is on the terminal alone.
+    let handed_over = match opening.program {
+        Program::Shell => None,
+        Program::Claude(_) => HandedOver::new(
+            opening.status_line.as_ref(),
+            opening.asks,
+            opening.account.as_deref(),
+            &account.home,
+        )
+        .ok(),
+    };
     let (handed_over, of_the_line) = handed_over.unzip();
     let (kind, shell, line) = match opening.program {
         Program::Shell => (Kind::Shell, account.shell.clone(), None),
@@ -408,9 +449,11 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     thread::Builder::new()
         .name("terminal".into())
         .spawn(move || {
-            carry(&carrying.carried, &listener, side, started.program, || {
-                carrying.finish();
-            });
+            let after = After {
+                the_agent: || carrying.leave_asks_to_the_terminal(),
+                the_program: || carrying.finish(),
+            };
+            carry(&carrying.carried, &listener, side, started.program, &after);
         })
         .map_err(Refusal::NotStarted)?;
     Ok(terminal)
