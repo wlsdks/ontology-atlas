@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FilePlus2, PenLine, Plug } from 'lucide-react';
+import { FilePlus2, Pencil, PenLine, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -8,6 +8,7 @@ import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants, FeatureStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { BAND_PRESS } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { askToAddByHand, type HandKind } from '../../model/hand-request';
@@ -17,10 +18,12 @@ import { useAddSources } from './use-add-sources';
 const LARGE_PRIMARY = cn(buttonVariants({ variant: 'primary', size: 'lg' }));
 
 /** "Add by hand": the map opens with its form on `kind`; Back returns to the screen it was pressed on. */
-export function AddByHandLink({ rootPath, kind, size, testId, labelClassName }: {
+export function AddByHandLink({ rootPath, kind, size, look, testId, labelClassName }: {
   rootPath: string | null;
   kind: HandKind;
-  size: 'sm' | 'lg';
+  size?: 'sm' | 'lg';
+  /** `quiet` stands under the name of a band, where a button would outweigh it. */
+  look?: 'quiet';
   testId: string;
   /** Where a crowded header keeps only the mark: the label stays for a reader and as the title. */
   labelClassName?: string;
@@ -34,9 +37,9 @@ export function AddByHandLink({ rootPath, kind, size, testId, labelClassName }: 
         if (rootPath) askToAddByHand(rootPath, kind);
       }}
       title={labelClassName ? t('start.byHand') : undefined}
-      className={cn(buttonVariants({ variant: 'outline', size }))}
+      className={look ? cn(BAND_PRESS, 'mt-1.5 gap-1.5') : cn(buttonVariants({ variant: 'outline', size }))}
     >
-      <PenLine size={ICON_SIZE.sm} aria-hidden />
+      {look ? <Pencil size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <PenLine size={ICON_SIZE.sm} aria-hidden />}
       <span className={labelClassName}>{t('start.byHand')}</span>
     </Link>
   );

@@ -8,6 +8,7 @@ import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { keepSignature, useSignature } from '@/shared/lib/preferences/taught-job-preference';
 import { useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
 import { controlClass } from '@/shared/ui';
+import { SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 
 import { newTalk, TALK } from '../model/job-talk';
 import { isAtRest, nothingLeftToAsk, openedCase, slugOfJob, withOpened, type JobWork } from '../model/job-work';
@@ -21,7 +22,7 @@ import { JobAtRest } from './JobAtRest';
 import { JobTalk } from './JobTalk';
 import { Letter } from './Letter';
 import { RulesColumn, useRulesHeading } from './RulesColumn';
-import { COLUMNS, holdsFocus, SECTION_WORD } from './teach-parts';
+import { COLUMNS, holdsFocus } from './teach-parts';
 
 /** One job: at rest until something is handed over, then as mail is read, its cases at the left, the open one whole beside them, its rules at the right. */
 export function JobView({ folder, work, who, agent, rules }: { folder: TeachFolder; work: JobWork; /** The person's name as typed, while none signs. */ who: string; agent: TeachAgent; rules: KeepRules }) {
