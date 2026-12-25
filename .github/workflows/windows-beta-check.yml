@@ -726,12 +726,14 @@ jobs:
           node-version: 24
 
       # As a person with a home of their own: root may write in a folder that refuses everybody else,
-      # and several of these tests are about being refused.
+      # and several of these tests are about being refused. The tests keep the folders they clone beside
+      # their own program, so that person may write there.
       - name: Run the terminal tests on Linux
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: setpriv --reuid=person --regid=person --init-groups env HOME=/home/person USER=person
         run: |
           useradd --create-home --shell /bin/bash person
+          install --directory --owner=person src-tauri/target/debug/deps
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci \
             -p terminal-host -p started-work -p machine-calls
 

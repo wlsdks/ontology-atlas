@@ -87,7 +87,7 @@ mod tests {
 
     use super::*;
     use crate::grants::{find_repositories_with, is_source_granted, is_vault_granted};
-    use crate::test_folder::TestFolder;
+    use crate::test_folder::{TestFolder, TestIndexRoot};
     use crate::{
         EnforcedScope, GrantedVault, allow_as_one, allow_chosen_projects, may_open_project,
     };
@@ -235,7 +235,8 @@ mod tests {
 
     #[test]
     fn an_index_that_stays_keeps_neither_a_project_nor_the_choice() {
-        let folder = TestFolder::indexed("chosen-projects-index");
+        let folder = TestFolder::plain("chosen-projects-index");
+        let _index = TestIndexRoot::hold();
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         let shop = folder.join("dev/shop");
