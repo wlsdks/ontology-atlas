@@ -113,7 +113,7 @@ pub use save_over::{EditOf, SaveOver};
 /// Saves and removals that tell a conflict from a failure.
 pub use write::{
     CheckedWriteError, changed_on_disk, ensure_vault_directory, remove_as_person,
-    remove_vault_entry_checked, write_vault_text_file_checked,
+    remove_vault_entry_checked, write_moved_vault_text_file, write_vault_text_file_checked,
 };
 
 // Changes Atlas makes by itself, as an undo does. The caller stands off the main thread.

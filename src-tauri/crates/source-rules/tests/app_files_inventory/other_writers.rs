@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 82] = [
+pub const PASSES_ON: [&str; 84] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -79,6 +79,8 @@ pub const PASSES_ON: [&str; 82] = [
     "granted_vault::write::write_noting_conflict",
     "granted_vault::write::write_vault_bytes_after_validation",
     "granted_vault::write::write_vault_bytes_blocking",
+    "granted_vault::write::write_moved_vault_text_file",
+    "granted_vault::write::write_text_for_person",
     "granted_vault::write::write_vault_text_file_checked",
     "vault_index::lifecycle::create_private_file",
     "vault_index::lifecycle::discard_file",

@@ -36,7 +36,7 @@ use super::session::HeldFolders;
 use crate::blocking::run_blocking;
 use crate::vault::{
     EditOf, GrantedVault, SaveOver, changed_on_disk, normalize_relative_path,
-    remove_vault_entry_checked, write_vault_text_file_checked,
+    remove_vault_entry_checked, write_moved_vault_text_file, write_vault_text_file_checked,
 };
 
 /// A note as the save read it.
@@ -572,11 +572,11 @@ async fn move_file(
     moved: &PlannedSave,
 ) -> Result<(), String> {
     let new_path = relative_path(new_slug)?;
-    write_vault_text_file_checked(
+    write_moved_vault_text_file(
         root_path.to_string(),
+        relative_path(old_slug)?,
         new_path.clone(),
         moved.after.clone(),
-        SaveOver::NewFile,
     )
     .await?;
     let removed = remove_vault_entry_checked(
