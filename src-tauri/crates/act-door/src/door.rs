@@ -10,7 +10,7 @@ use std::time::Instant;
 use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
-use crate::act_log::{ActLog, LineFollows, Unended};
+use crate::act_log::{ActLog, BegunBy, LineFollows, Unended};
 use crate::{Claim, Drained, EffectOf, Failure, Offered, Performs, Turn, Turns};
 use caught::{Targets, let_go};
 use changes::{Ended, OnStep, make_changes};
@@ -116,6 +116,40 @@ impl Door {
         input: A::Input,
         budget: &Budget,
     ) -> Result<(OfferId, A::Shown), Halt<A::Failure>> {
+        self.offer_by::<A, P>(BegunBy::Person, performer, input, budget)
+    }
+
+    /// Carries out the act `A` for a rule the person set, with nobody there to press: its offer, and at
+    /// once its changes, each with its line, which says that a rule began it.
+    ///
+    /// Only an act that `REMOVES_REMADE` output compiles here. Every other one waits for a person.
+    pub fn by_rule<A: Act, P: Performs<A>>(
+        &self,
+        performer: &Arc<P>,
+        input: A::Input,
+        budget: &Budget,
+        on_step: &OnStep,
+    ) -> Result<(), RuleHalt<A::Failure>> {
+        const {
+            assert!(
+                P::REMOVES_REMADE.is_some(),
+                "a rule may only begin an act that removes output which is made again"
+            );
+        }
+        let (id, _) = self
+            .offer_by::<A, P>(BegunBy::Rule, performer, input, budget)
+            .map_err(RuleHalt::NotOffered)?;
+        let ends = self.press_of::<A, P>(id, on_step);
+        ends.map(drop).map_err(RuleHalt::Refused)
+    }
+
+    fn offer_by<A: Act, P: Performs<A>>(
+        &self,
+        by: BegunBy,
+        performer: &Arc<P>,
+        input: A::Input,
+        budget: &Budget,
+    ) -> Result<(OfferId, A::Shown), Halt<A::Failure>> {
         let Offered { shown, targets } = performer.offer(input, budget)?;
         let targets = Targets(targets);
         let mut claims = P::claims(&targets.0);
@@ -129,7 +163,7 @@ impl Door {
             claims: claims.into(),
             made_at: Instant::now(),
             run: Box::new(move |door, turn, on_step| {
-                make_changes::<A, P>(door, turn, &performer, id, &targets.0, on_step)
+                make_changes::<A, P>(door, turn, &performer, (id, by), &targets.0, on_step)
             }),
         };
         self.forget_the_old(offer.made_at);
@@ -221,6 +255,15 @@ impl Door {
     fn desk(&self) -> MutexGuard<'_, Desk> {
         held(&self.0.desk)
     }
+}
+
+/// Why a rule changed nothing.
+#[derive(Debug)]
+pub enum RuleHalt<Refusal> {
+    /// There was nothing to do, or it could not be read in time.
+    NotOffered(Halt<Refusal>),
+    /// The door let none begin.
+    Refused(Failure),
 }
 
 /// The act log is out of reach, and what the disk answered.
