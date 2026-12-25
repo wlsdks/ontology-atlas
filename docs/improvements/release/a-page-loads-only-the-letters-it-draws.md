@@ -33,7 +33,8 @@ turned around three days later.
 
 ## What it can miss, and when to go back
 
-A letter in none of the parts; the whole file stays last in the list for those. A page makes more
+A letter in none of the parts; a small font holds those since 2026-12-25
+([a letter is shipped once](a-letter-is-shipped-once.md)). A page makes more
 and smaller requests. The style sheet grew by 8.3 KB, compressed.
 
 ## Where the idea came from

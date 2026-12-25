@@ -72,6 +72,8 @@ pub use grants::holds_a_vault_root;
 pub use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
 pub use grants::{is_source_granted, is_vault_granted};
+/// The real place of a folder picked to be looked through, which grants nothing.
+pub use location::folder_to_look_through;
 /// Whether the disk may be asked about a path that a file or the page names.
 pub use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.

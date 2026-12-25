@@ -13,6 +13,9 @@ const ANSWER_WITHIN_MS = 20_000;
 const READY_WITHIN_MS = 60_000;
 const READY_TRY_MS = 1_000;
 const FIND_WITHIN_MS = 5_000;
+const WINDOW_STATES = ["shown", "covered", "minimised"];
+/** Longer than the Dock takes to swallow a window. */
+const PLACED_AFTER_MS = 1_500;
 const DOWN = 1;
 const UP = 2;
 const RIGHT_DOWN = 3;
@@ -231,6 +234,14 @@ export const STEPS = {
   state: (drive) => drive.page(SCREEN_STATE),
   trip: (drive, away) => drive.trip(away),
   js: (drive, body) => drive.page(/\breturn\b/.test(body) ? body : `return (${body})`),
+  /** Puts the walk's own window in front, under the desktop picture or in the Dock, so `idle` can be read in each. */
+  window: async (drive, state) => {
+    if (!WINDOW_STATES.includes(state)) throw new Error(`window:${state}: use ${WINDOW_STATES.join(", ")}`);
+    await drive.send("place", { chars: state });
+    await wait(PLACED_AFTER_MS);
+    const now = JSON.parse(await drive.send("place", { chars: state }));
+    return { ...now, seenByPage: (await drive.page("return document.visibilityState")) === "visible" };
+  },
   /** Counts the page's calls, the Git programs and the CPU of a quiet while. */
   idle: (drive, seconds) => countIdle(drive, Number(seconds || 300)),
   /** What the app would have shown outside its window: file panels, Finder, notifications. */

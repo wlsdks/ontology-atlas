@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 
-import { standInAgent } from "./stand-in-agent.mjs";
+import { spawnWithInput } from "../lib/spawn-with-input.mjs";
+import { installStandIn, standInAgent } from "./stand-in-agent.mjs";
 
 function played() {
   const said = [];
@@ -45,4 +49,12 @@ test("a stop ends a slow answer, and a load tells what was said until then", () 
   hear({ id: 3, method: "session/load", params: { sessionId } });
   const told = said.slice(before).filter(({ method }) => method === "session/update");
   assert.deepEqual(told.map(({ params }) => params.update.sessionUpdate), ["user_message_chunk", "agent_message_chunk"]);
+});
+
+test("the programs a walker's home is given start the stand-in", { skip: process.platform === "win32" }, (context) => {
+  const folder = mkdtempSync(path.join(tmpdir(), "stand-in-"));
+  context.after(() => rmSync(folder, { recursive: true, force: true }));
+  installStandIn(folder);
+  const asked = spawnWithInput(path.join(folder, "codex-acp"), { input: '{"id":1,"method":"initialize"}\n', encoding: "utf8", env: { ...process.env, HOME: folder } });
+  assert.equal(JSON.parse(asked.stdout.split("\n")[0]).result.protocolVersion, 1);
 });

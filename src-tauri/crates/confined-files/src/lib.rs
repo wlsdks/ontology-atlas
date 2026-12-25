@@ -106,7 +106,7 @@ pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
     folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,
 };
-pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
+pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder, ProbedEnds};
 pub use raw_source_read::{
     RAW_SOURCE_PATH_MAX_BYTES, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal,
 };

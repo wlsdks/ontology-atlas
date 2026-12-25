@@ -75,10 +75,10 @@ describe('Pretendard Latin subsets', () => {
   });
 });
 
-describe('Pretendard on Korean pages', () => {
+describe('Pretendard beyond the Latin range', () => {
   const stylesheet = readFileSync(UPSTREAM, 'utf8');
   const families = new Set([...stylesheet.matchAll(/font-family: '([^']+)'/g)].map(([, family]) => family));
-  const korean = /:root:lang\(ko\) \{\s*--font-sans: ([^;]+);/.exec(readFileSync(path.join(ROOT, 'app/styles/lang-cjk.css'), 'utf8'));
+  const rules = readFileSync(FONT_RULES, 'utf8');
 
   it('loads every upstream subset as one family, from the stylesheet the entry imports', () => {
     expect(readFileSync(path.join(ROOT, 'src/app/main.tsx'), 'utf8')).toContain(
@@ -86,9 +86,22 @@ describe('Pretendard on Korean pages', () => {
     );
     expect([...families]).toHaveLength(1);
     expect(upstream).toHaveLength([...stylesheet.matchAll(/@font-face/g)].length);
+    expect(rules).toContain(`--font-pretendard: '${[...families][0]}';`);
   });
 
-  it('lists that family after the Latin subsets and before the whole file', () => {
-    expect(korean?.[1]).toBe(`var(--font-pretendard-latin), "${[...families][0]}", var(--font-pretendard), system-ui, sans-serif`);
+  it('never ships the whole file beside its own parts', () => {
+    expect(rules).not.toMatch(/url\([^)]*PretendardVariable\.woff2\)/);
+  });
+
+  // The letters were taken from this version of the package; a newer one may hold others.
+  it('takes the rare letters from the installed Pretendard, and none a subset already has', () => {
+    const { version } = JSON.parse(readFileSync(path.join(ROOT, 'node_modules/pretendard/package.json'), 'utf8')) as { version: string };
+    expect(version, 'run scripts/design/build-rare-letters-font.py, then name the new version here').toBe('1.3.9');
+    const rare = /font-family: 'Atlas Rare Letters';[^}]*?unicode-range: ([^;]+);/.exec(rules);
+    const points = codepoints(parseRanges(rare?.[1] ?? 'U+0'));
+    const inSubsets = codepoints(upstream.flatMap(({ ranges }) => ranges));
+    expect(points.size).toBeGreaterThan(2000);
+    expect([...points].filter((point) => inSubsets.has(point))).toEqual([]);
+    for (const letter of 'áñöüčłőşžÅÉ') if (!inSubsets.has(letter.codePointAt(0)!)) expect(points, letter).toContain(letter.codePointAt(0)!);
   });
 });

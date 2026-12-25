@@ -124,7 +124,7 @@
       "unread": "読み取れず"
     },
     "cause": {
-      "queue": "コアより仕事が{times}倍多い状態です",
+      "queue": "直近1分の平均で、コアより仕事が{times}倍多い状態でした",
       "cores": "{total}コア中{used}コアを使用しています",
       "pressureHigh": "メモリプレッシャーが高い状態です",
       "pressureCritical": "メモリプレッシャーが危険な段階です",

@@ -5,7 +5,7 @@ use std::time::Duration;
 use changed_file::{Changed, SecretRules, Withheld};
 use serde_json::json;
 
-use crate::shop::{PLANTED, RULES, Shop, commit, git, why_withheld, write};
+use crate::shop::{PLANTED, RULES, Shop, commit, git, sent_without_secret, why_withheld, write};
 
 #[test]
 fn a_secret_name_before_or_after_a_rename_is_withheld_before_the_origin_is_asked() {
@@ -23,6 +23,22 @@ fn a_secret_name_before_or_after_a_rename_is_withheld_before_the_origin_is_asked
         let why = why_withheld(&shop.read_by(name, rules));
         assert_eq!(why, "secret-name", "{name}");
     }
+}
+
+/// A copy of an `.env` that Git never saw has no origin to tell of.
+#[test]
+fn a_secret_written_out_under_a_plain_name_is_hidden_in_its_line_alone() {
+    let shop = Shop::with(&[("notes.txt", b"one\nDB_PASSWORD=old-hunter2\n")]);
+    let text = format!("one\nDB_PASSWORD={PLANTED}\nPORT=80\n");
+    write(shop.task(), "notes.txt", text.as_bytes());
+    sent_without_secret(&shop.read("notes.txt"));
+    let shown = [
+        "1 1  one Lf",
+        "2 _ -DB_PASSWORD=•••• Lf",
+        "_ 2 +DB_PASSWORD=•••• Lf",
+        "_ 3 +PORT=80 Lf",
+    ];
+    assert_eq!(shop.rows("notes.txt"), shown);
 }
 
 #[test]

@@ -183,6 +183,18 @@ fn register_operations<R: tauri::Runtime>(
             STARTED_WORK.environment,
         ),
     );
+    compositions::projects_folder::operations::register(
+        catalogue,
+        app.state::<app_shell::projects_folder::ProjectsFolder>()
+            .desk(),
+    );
+}
+
+fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
+    app_shell::projects_folder::ProjectsFolder::new(
+        folder_projects::Desk::new(home::home_folder),
+        vault::folder_to_look_through,
+    )
 }
 
 /// The conversations with agents, with what each needs of the other modules.
@@ -404,6 +416,7 @@ pub fn run() {
         .manage(terminals.clone())
         // One for both, as two questions at once could renew one sign-in and lose it.
         .manage(sign_ins.clone())
+        .manage(projects_folder())
         .manage(started_work::StartedWork::new(
             STARTED_WORK,
             terminals,
@@ -611,6 +624,7 @@ pub fn run() {
             app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
             vault::commands::pick_source_directory,
+            app_shell::projects_folder::projects_folder_pick,
             app_shell::started_work::started_work_preview,
             app_shell::started_work::started_work_start,
             app_shell::started_work::started_work_list,

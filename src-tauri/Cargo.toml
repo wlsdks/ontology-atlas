@@ -52,6 +52,7 @@ members = [
   "crates/site-data",
   "crates/worktree-conflicts",
   "crates/folder-answers",
+  "crates/folder-projects",
   "crates/folder-views",
   "crates/workaround-count",
   "crates/atlas-contract",
@@ -72,6 +73,7 @@ members = [
   "crates/terminal-host",
   "crates/started-work",
   "crates/task-changes",
+  "crates/control-tower",
   "crates/model-calls",
   "crates/granted-vault",
   "crates/changed-file",
@@ -357,6 +359,9 @@ open-folder = { path = "crates/open-folder" }
 # The questions the screens ask of the folder held (`src/open_vault/`): a workspace crate over crates
 # linked here, no new third-party crate.
 folder-answers = { path = "crates/folder-answers" }
+# What a picked folder holds before anything of it is opened (`src/app_shell/projects_folder.rs`): a
+# workspace crate, whose dependencies are linked here.
+folder-projects = { path = "crates/folder-projects" }
 # Which changed files are code, by the survey's own classes.
 repository-survey = { path = "crates/repository-survey" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP

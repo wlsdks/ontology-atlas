@@ -19,14 +19,7 @@ pub fn pick_vault_directory(dialog_title: String) -> Result<Option<String>, Stri
     else {
         return Ok(None);
     };
-    // Judge the real location after symlinks (`/tmp` vs `/private/tmp`); fall back to
-    // the picked path when canonicalize fails.
-    let resolved =
-        confined_files::verbatim::canonicalize(&picked).unwrap_or_else(|_| picked.clone());
-    if let Some(reason) = vault_root_rejection(&resolved) {
-        // A stable code, so translation stays on the screen.
-        return Err(format!("vault-root-rejected:{reason}"));
-    }
+    let resolved = folder_to_look_through(&picked)?;
     // The native picker is a genuine user choice, so this is where a vault becomes a
     // granted root; the redirect into `<project>/atlas` stays inside it.
     choose(&resolved);
@@ -62,6 +55,18 @@ fn grant_selected_source(path: &Path) -> Result<String, String> {
     }
     grants::grant_source_root(&root);
     Ok(root.to_string_lossy().into_owned())
+}
+
+/// The real place of a folder the person picked to look through, past the picker's refusals. It grants
+/// nothing: what they then open of it does. A path that does not resolve is judged as picked, and a
+/// refusal is a stable code, so translation stays on the screen.
+pub fn folder_to_look_through(picked: &Path) -> Result<PathBuf, String> {
+    let resolved =
+        confined_files::verbatim::canonicalize(picked).unwrap_or_else(|_| picked.to_path_buf());
+    match vault_root_rejection(&resolved) {
+        Some(reason) => Err(format!("vault-root-rejected:{reason}")),
+        None => Ok(resolved),
+    }
 }
 
 /// The person picked `resolved`, a real path past the picker's refusals.

@@ -68,9 +68,12 @@ below. SQLite itself is dedicated to the public domain by its authors:
 
 ## Pretendard (SIL Open Font License 1.1)
 
-The static export ships `PretendardVariable` as a woff2 font file. Pretendard is
+The static export ships the subsets of `PretendardVariable` as woff2 font files. Pretendard is
 copyright (c) 2021 Kil Hyung-jin, released under the SIL Open Font License 1.1.
 Source: <https://github.com/orioncactus/pretendard>.
+`src/app/fonts/atlas-rare-letters.woff2` is a modified version under the same license: the letters
+the package's subsets leave out, taken from its whole file by
+`scripts/design/build-rare-letters-font.py`. It is named Atlas Rare Letters, not Pretendard.
 
 OFL-1.1 requires the license to accompany the font, and the npm package does not
 carry the text, so it is reproduced in full below.

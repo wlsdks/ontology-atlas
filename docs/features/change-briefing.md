@@ -83,7 +83,8 @@ the newest work is shown.
   newer work starts afresh.
 - A long change is previewed from its first change outside the imports, two lines above it
   (`model/patch-lines.ts`); Show more gives the whole of it in order. A file whose name may hold a
-  secret says its lines are withheld, with no Retry.
+  secret says its lines are withheld, with no Retry. A secret written out in another file is drawn as
+  `••••` ([which ones](./git.md#secrets-in-shown-code)).
 - The pane beside the files tells what each concept that cites the chosen file says, and opens its document or
   the map. **Check this description** stands on a concept To review asks about, and goes to that question.
 - The read goes back over at most 200 works and lists at most 400 files, the most changed first, and
@@ -292,7 +293,8 @@ reads from the plain story down to the raw commits.
   its 24 hours with one tick per change at its local commit minute; ticks too
   close to draw apart stack upward. A week, a month or custom dates up to 62
   days draw one column per day, and a year or longer custom dates one column per
-  week starting Monday, each column's height the square root of its count.
+  week starting Monday, each column's height the square root of its count; with every
+  change in one day or week there is nothing to compare and no columns are drawn.
   Notable changes take the accent. Each tick or column is a button named by its
   time or date and count; pointing at or focusing it names its newest title, and
   pressing it selects that change in its group.
