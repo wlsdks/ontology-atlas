@@ -65,3 +65,21 @@ test("Open in Organization lands on what the risk rests on, and the promise's do
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByTestId("organization-record-outcome")).toBeVisible();
 });
+
+test("a document opened by its address keeps the place it was left at later in the visit", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await openToday(page, FIXTURE_OVERVIEW);
+  await page.getByTestId("today-risk-lead").getByTestId("today-risk-row").click();
+  await page.getByTestId("today-risk-open-organization").click();
+  const title = page.getByTestId("organization-detail-title");
+  const scroller = page.getByTestId("organization-detail").locator("xpath=..");
+  const top = () => scroller.evaluate((node) => Math.round(node.scrollTop));
+  await expect.poll(top).toBeGreaterThan(0);
+  await scroller.evaluate((node) => { node.scrollTop = 40; });
+  await expect.poll(top).toBe(40);
+  await page.getByTestId("organization").getByRole("option").filter({ hasText: "Claims team" }).first().click();
+  await expect(title).toHaveText("Claims team");
+  await page.getByTestId("organization-figure-pastDue").click();
+  await expect(title).toHaveText(LATE);
+  await expect.poll(top).toBe(40);
+});

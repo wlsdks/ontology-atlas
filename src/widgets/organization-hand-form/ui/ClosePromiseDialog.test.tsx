@@ -91,6 +91,34 @@ describe('recording how a promise ended', () => {
     expect(screen.getByTestId('close-promise-save')).toHaveProperty('disabled', false);
   });
 
+  it('says the file needs correcting when its last record is dated after today', async () => {
+    mocks.add.mockRejectedValue('organization-hand-newer-state: 2099-11-12');
+    open();
+    answerAll();
+    press('close-promise-save');
+    const refusal = await screen.findByTestId('close-promise-refusal');
+    expect(refusal.dataset.field).toBe('general');
+    expect(refusal.textContent).toContain('November 12, 2099');
+  });
+
+  it('offers the Undo again after a refusal that can pass, and not after one that cannot', async () => {
+    mocks.add.mockResolvedValue({ note: 'sources/notes/2026-12-10-1.md', receipt: { ...RECEIPT } });
+    const seen = open();
+    answerAll();
+    press('close-promise-save');
+    await waitFor(() => expect(seen.onRecorded).toHaveBeenCalledOnce());
+    const last = () => mocks.toast.show.mock.calls.at(-1)!;
+
+    mocks.undo.mockRejectedValue('organization-file-changed');
+    last()[2].onClick();
+    await waitFor(() => expect(last()[0]).toBe(en.organization.map.hand.refusal.fileChanged));
+    mocks.undo.mockRejectedValue('organization-hand-changed-since: organization/_log.md');
+    last()[2].onClick();
+    await waitFor(() => expect(last()[0]).toBe(en.organization.map.hand.refusal.changedSince));
+    expect(last()[2]).toBeUndefined();
+    expect(seen.onChanged).toHaveBeenCalledExactlyOnceWith('closed');
+  });
+
   it('stops offering Record once somebody else recorded an outcome, and reads the page again', async () => {
     mocks.add.mockRejectedValue('organization-hand-already-closed: done');
     const seen = open();

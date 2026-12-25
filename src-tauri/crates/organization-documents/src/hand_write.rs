@@ -1164,10 +1164,24 @@ fn linking_document<'a>(folder: &'a FolderRead, slug: &str) -> Option<&'a str> {
         .map(|read| read.slug.as_str())
 }
 
+/// Where the read log holds the entry `changed` wrote: where it was written, or the one other place.
+fn entry_position(log: &str, changed: &ChangedFile) -> Option<usize> {
+    let written = changed.written.as_str();
+    if written.is_empty() {
+        return None;
+    }
+    if log.get(changed.at..changed.at + written.len()) == Some(written) {
+        return Some(changed.at);
+    }
+    let mut places = log.match_indices(written);
+    let (at, _) = places.next()?;
+    places.next().is_none().then_some(at)
+}
+
 /// The Undo of the hand write `receipt` describes, given what each of its files is `now`: the
 /// created files removed, and each changed file with the stretch the write changed put back.
 /// Refused, changing nothing, when any of them is no longer the version the write left; the read
-/// log, which only grows, when the stretch the write added no longer sits where it was written;
+/// log, which other entries join and leave, when the entry the write added no longer stands once;
 /// and while a document of `folder` links to a document the write created.
 pub fn undo_hand_write<'a>(
     receipt: &HandReceipt,
@@ -1191,22 +1205,23 @@ pub fn undo_hand_write<'a>(
     };
     let mut files = Vec::new();
     for changed in &receipt.changed {
-        let end = changed.at + changed.written.len();
-        let text = if changed.path == READ_LOG_PATH {
-            // The log only grows, and every relation, "mark read" and agent read adds to it: a
-            // later entry leaves this write's stretch at its offset, which is all Undo needs.
+        let (text, at) = if changed.path == READ_LOG_PATH {
+            // Every relation, "mark read" and agent read adds an entry, and the Undo of an earlier
+            // write takes one out, which moves this one: its text names its note, so it stands once.
             match now(&changed.path) {
-                FileNow::Text(text) if text.get(changed.at..end) == Some(&changed.written) => text,
-                _ => return Err(HandRefusal::ChangedSince(changed.path.clone())),
+                FileNow::Text(text) => entry_position(text, changed).map(|at| (text, at)),
+                FileNow::Absent | FileNow::Unreadable => None,
             }
+            .ok_or_else(|| HandRefusal::ChangedSince(changed.path.clone()))?
         } else {
-            as_left(&changed.path, &changed.version)?
+            (as_left(&changed.path, &changed.version)?, changed.at)
         };
-        if text.get(changed.at..end) != Some(changed.written.as_str()) {
+        let end = at + changed.written.len();
+        if text.get(at..end) != Some(changed.written.as_str()) {
             return Err(HandRefusal::Receipt(changed.path.clone()));
         }
         let mut restored = text.to_string();
-        restored.replace_range(changed.at..end, &changed.replaced);
+        restored.replace_range(at..end, &changed.replaced);
         files.push(FileWrite {
             path: changed.path.clone(),
             before: Some(text.to_string()),

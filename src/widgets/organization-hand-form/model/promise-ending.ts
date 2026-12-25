@@ -36,7 +36,7 @@ export interface EndingRefusal {
   /** The message key under `organization`. */
   key: string;
   field: EndingField;
-  /** The day of the record a chosen day comes before. */
+  /** The day of the promise's last record, which the chosen day comes before. */
   recordedOn: string | null;
   /** Another writer closed the promise first: recording again cannot succeed. */
   isAlreadyClosed: boolean;
@@ -45,7 +45,6 @@ export interface EndingRefusal {
 }
 
 const REFUSALS: Partial<Record<string, { key: string; field: EndingField }>> = {
-  'newer-state': { key: 'promise.refusal.newerState', field: 'when' },
   'already-closed': { key: 'promise.refusal.alreadyClosed', field: 'general' },
   'not-a-document': { key: 'promise.refusal.notADocument', field: 'general' },
   'claims-layout': { key: 'promise.refusal.claimsLayout', field: 'general' },
@@ -58,18 +57,21 @@ const REFUSALS: Partial<Record<string, { key: string; field: EndingField }>> = {
   'half-written': { key: 'map.hand.refusal.halfWritten', field: 'general' },
 };
 
-/** The sentence and field a refusal of the write, or of its Undo, shows. */
-export function readEndingRefusal(error: unknown, options: { undo?: boolean } = {}): EndingRefusal {
+/** The sentence and field a refusal of the write shows. */
+export function readEndingRefusal(error: unknown, today: string): EndingRefusal {
   const shown = (key: string, field: EndingField, rest: Partial<EndingRefusal> = {}): EndingRefusal =>
     ({ key, field, recordedOn: null, isAlreadyClosed: false, code: null, ...rest });
   if (isFileChanged(error)) return shown('map.hand.refusal.fileChanged', 'general');
   const refusal = handRefusalOf(error);
+  if (refusal?.code === 'newer-state') {
+    // No day up to today comes after a record dated later than today: only the file can be put right.
+    return refusal.detail > today
+      ? shown('promise.refusal.recordedAhead', 'general', { recordedOn: refusal.detail })
+      : shown('promise.refusal.newerState', 'when', { recordedOn: refusal.detail });
+  }
   const known = refusal ? REFUSALS[refusal.code] : undefined;
   if (!refusal || !known) {
-    return shown(options.undo ? 'map.hand.refusal.undoGeneral' : 'map.hand.refusal.general', 'general', { code: rawFailure(error) });
+    return shown('map.hand.refusal.general', 'general', { code: rawFailure(error) });
   }
-  return shown(known.key, known.field, {
-    recordedOn: refusal.code === 'newer-state' ? refusal.detail : null,
-    isAlreadyClosed: refusal.code === 'already-closed',
-  });
+  return shown(known.key, known.field, { isAlreadyClosed: refusal.code === 'already-closed' });
 }

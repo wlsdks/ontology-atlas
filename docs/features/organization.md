@@ -542,8 +542,9 @@ ended").
 - **Undo** takes back what one call wrote (the note and a created document
   removed, the claim and the log entry cut out) only while every one of those
   files is still the version the call left; otherwise nothing changes. The
-  read log only grows and every read adds to it, so it is held only to the
-  entry the call added still sitting where it was written. When a later file
+  read log is held only to the entry the call added, found by its text, which
+  names the call's own note: other reads add entries and another Undo takes one
+  out, so two writes can be undone in either order. When a later file
   of one call fails, the earlier ones are taken back, last first, stopping at
   the first that cannot be (`organization-hand-half-written` names what is
   left), so a claim never loses the note it cites.
@@ -1303,14 +1304,17 @@ through the same judge as a relation. Earlier claims stay in the file. The
 promise leaves Today's risks and promises, the next risk takes the first
 place and the focus, and Organization keeps the document open with its new
 state marked. A toast names the promise and offers **Undo**, which puts the
-three files back while each is still what the write left.
+three files back while each is still what the write left; a refusal that can
+pass (unsaved words in the note, a folder changing meanwhile) offers it again.
+The page holds the form, so a new read of the folder never takes it away with
+what was typed.
 
 | code (`organization-hand-…`) | when |
 |---|---|
 | `not-a-promise` | the document is not a commitment |
 | `not-an-end` | the state is neither `done` nor `dropped` |
 | `already-closed` | another writer recorded an outcome first; the page reads again and the form no longer offers Record |
-| `newer-state` | the day is before the promise's last recorded state; the detail is that day, which the form names |
+| `newer-state` | the day is before the promise's last recorded state; the detail is that day, which the form names. When that day is still to come, no day fits, and the form says to correct it in the file |
 | the others | as for a relation |
 
 ### Adding a value by hand

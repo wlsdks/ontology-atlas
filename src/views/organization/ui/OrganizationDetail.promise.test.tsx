@@ -21,7 +21,7 @@ const press = (document: OverviewDocument) => {
       <ToastProvider>
         <OrganizationDetail
           document={document} documents={new Map([[document.slug, document]])} marks={{ relation: null, questions: false }} differing={new Set()}
-          rootPath="/work/customer" certainty={certaintyIndex(null)} rulingBlockedReason={null} onRule={vi.fn()} onPromiseChange={vi.fn()} onShowDocument={vi.fn()}
+          rootPath="/work/customer" certainty={certaintyIndex(null)} rulingBlockedReason={null} onRule={vi.fn()} onRecordOutcome={vi.fn()} onShowDocument={vi.fn()}
         />
       </ToastProvider>
     </IntlProvider>,

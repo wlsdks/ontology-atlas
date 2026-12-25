@@ -737,19 +737,20 @@ fn undo_gives_back_the_three_files_byte_for_byte_and_after_an_outside_edit_chang
     let receipt = made.write.receipt();
     assert_eq!((receipt.created.len(), receipt.changed.len()), (1, 2));
 
-    // The note and the document are checked by their whole version; the log, which only grows,
-    // by its written stretch still sitting where it was written.
-    for (edited, before_the_stretch) in [
+    // The note and the document are checked by their whole version; the log, which other entries
+    // join and leave, by the entry the write added.
+    for (edited, is_log) in [
         (made.note.clone(), false),
         (format!("{LEAD}.md"), false),
         (READ_LOG_PATH.to_string(), true),
     ] {
         let original = folder.text(&edited).unwrap();
-        let changed = if before_the_stretch {
-            format!("# {original}")
+        let changed = if is_log {
+            original.replace("| person", "| somebody")
         } else {
             format!("{original} ")
         };
+        assert_ne!(changed, original);
         std::fs::write(folder.root.join(&edited), changed).unwrap();
         assert_eq!(
             folder.undo(&receipt),
@@ -1683,6 +1684,38 @@ fn a_promise_closed_by_hand_leaves_today_and_comes_back_with_undo() {
         folder.apply(&folder.undo(&made.write.receipt()).unwrap());
         assert_eq!(folder.text(&path).unwrap(), document_before);
         assert_eq!(promises_today(&folder.read()), before);
+    }
+}
+
+#[test]
+fn two_hand_writes_are_undone_in_either_order_and_neither_is_undone_twice() {
+    for first_undone in [0, 1] {
+        let folder = Folder::copy();
+        std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+        let paths = [LEDGER_ACCESS, LEAD].map(|slug| format!("{slug}.md"));
+        let before = paths.each_ref().map(|path| folder.text(path));
+
+        let request = seen_ledger_access();
+        let log = folder.text(READ_LOG_PATH);
+        let closed =
+            close_promise(&folder.read(), log.as_deref(), &request, folder.taken()).unwrap();
+        folder.apply(&closed.write);
+        let request = RelationRequest {
+            basis: "seen",
+            by: None,
+            ..said(LEAD, "reports_to", FINANCE_LEAD)
+        };
+        let log = folder.text(READ_LOG_PATH);
+        let related =
+            new_relation(&folder.read(), log.as_deref(), &request, folder.taken()).unwrap();
+        folder.apply(&related.write);
+
+        let receipts = [closed.write.receipt(), related.write.receipt()];
+        folder.apply(&folder.undo(&receipts[first_undone]).unwrap());
+        assert!(folder.undo(&receipts[first_undone]).is_err());
+        folder.apply(&folder.undo(&receipts[1 - first_undone]).unwrap());
+        assert_eq!(folder.text(READ_LOG_PATH).unwrap(), "# Read log\n");
+        assert_eq!(paths.each_ref().map(|path| folder.text(path)), before);
     }
 }
 

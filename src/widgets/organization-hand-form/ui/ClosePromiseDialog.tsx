@@ -101,7 +101,7 @@ export function ClosePromiseDialog({ promise, roles, rootPath, onChanged, onReco
 
   const refusalAt = (field: EndingField) => {
     if (refusal?.field !== field) return undefined;
-    const date = refusal.recordedOn ? format.dateTime(new Date(`${refusal.recordedOn}T00:00:00`), { month: 'long', day: 'numeric' }) : '';
+    const date = refusal.recordedOn ? format.dateTime(new Date(`${refusal.recordedOn}T00:00:00`), { month: 'long', day: 'numeric', ...(refusal.recordedOn.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) }) : '';
     return <span data-testid="close-promise-refusal" data-field={field}>{t(refusal.key as 'promise.refusal.newerState', { date })}</span>;
   };
   const fieldAlert = (field: EndingField) => {

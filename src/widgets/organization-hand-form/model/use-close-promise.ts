@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { editorHoldsText } from '@/entities/docs-vault';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
+import { handRefusalOf, isFileChanged, withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import { undoOnce } from '@/shared/lib/organization/last-hand-write';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
@@ -36,36 +36,45 @@ export function useClosePromise(rootPath: string, onChanged: (change: PromiseCha
   const toast = useToast();
   const knownFailure = useKnownFailure();
 
-  const undo = useCallback((receipt: HandReceipt, offer: string) => undoOnce(receipt, async () => {
-    // Words the editor holds for the note can still be saved or let go, so this Undo can be tried again.
-    if (receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) {
-      toast.show(t('map.hand.refusal.changedSince'), 'error');
-      return false;
-    }
-    toast.dismiss(offer);
-    try {
-      await withinAppWriteWindow(rootPath, () => nativeOrganizationUndoHandWrite(rootPath, receipt));
-    } catch (error) {
-      const refusal = readEndingRefusal(error, { undo: true });
-      const reason = refusal.code ? knownFailure(error) : undefined;
-      if (refusal.code) reportWebviewError('error', error);
-      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error', undefined, reason ? { description: reason } : undefined);
+  const undo = useCallback((receipt: HandReceipt, offer: string) => {
+    const takeBack = (): Promise<void> => undoOnce(receipt, async () => {
+      // The press took the notice away, so a refusal that can pass offers the Undo again.
+      const again = { label: t('undo'), onClick: () => void takeBack(), undoes: true };
+      if (receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) {
+        toast.show(t('promise.undoUnsaved'), 'warning', again, { offer });
+        return false;
+      }
+      try {
+        await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationUndoHandWrite(rootPath, receipt)));
+      } catch (error) {
+        if (isFileChanged(error)) {
+          toast.show(t('map.hand.refusal.fileChanged'), 'error', again, { offer });
+          return false;
+        }
+        const code = handRefusalOf(error)?.code;
+        const known = code === 'changed-since' ? 'changedSince' : code === 'half-written' ? 'halfWritten' : null;
+        const reason = known ? undefined : knownFailure(error);
+        if (!known) reportWebviewError('error', error);
+        toast.show(t(`map.hand.refusal.${known ?? 'undoGeneral'}`), 'error', undefined, reason ? { description: reason } : undefined);
+        return true;
+      }
+      await onChanged('reopened');
+      toast.show(t('map.hand.undone'), 'success');
       return true;
-    }
-    await onChanged('reopened');
-    toast.show(t('map.hand.undone'), 'success');
-    return true;
-  }), [knownFailure, onChanged, rootPath, t, toast]);
+    });
+    return takeBack();
+  }, [knownFailure, onChanged, rootPath, t, toast]);
 
   return useCallback(async (promise: OpenPromise, ending: PromiseEnding): Promise<EndingRefusal | null> => {
     const { outcome, ...known } = ending;
+    const today = todayStamp();
     let closed: Awaited<ReturnType<typeof nativeOrganizationAddRelation>>;
     try {
       closed = await withinAppWriteWindow(rootPath, () => withOneRetry(() =>
-        nativeOrganizationAddRelation(rootPath, { from: promise.slug, says: 'state', to: outcome, ...known, today: todayStamp() })));
+        nativeOrganizationAddRelation(rootPath, { from: promise.slug, says: 'state', to: outcome, ...known, today })));
       if (!closed) throw new Error('organization-outside-the-app');
     } catch (error) {
-      const refusal = readEndingRefusal(error);
+      const refusal = readEndingRefusal(error, today);
       if (refusal.isAlreadyClosed) await onChanged('closed');
       return refusal;
     }

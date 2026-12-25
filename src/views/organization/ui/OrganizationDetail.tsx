@@ -1,8 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import type {
   OverviewAnswer,
@@ -17,7 +16,7 @@ import { ruledOutOn } from '@/shared/lib/organization/ruled-out';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine, ownSummary, StepMark } from '@/widgets/organization-claim';
-import { ClosePromiseDialog, PROMISE_OUTCOMES, type PromiseChange } from '@/widgets/organization-hand-form';
+import { PROMISE_OUTCOMES } from '@/widgets/organization-hand-form';
 import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
@@ -63,7 +62,7 @@ export function OrganizationDetail({
   certainty,
   rulingBlockedReason,
   onRule,
-  onPromiseChange,
+  onRecordOutcome,
   onShowDocument,
   back,
 }: {
@@ -77,8 +76,8 @@ export function OrganizationDetail({
   certainty: CertaintyIndex;
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
-  /** Reads the folder again once a promise's ending was recorded here, or taken back. */
-  onPromiseChange: (change: PromiseChange) => Promise<unknown>;
+  /** Asks how this promise ended; the page holds the form, so a new read of the folder never takes it away. */
+  onRecordOutcome: () => void;
   onShowDocument: (slug: string) => void;
   /** Present when the document was opened from the meeting brief or the report, which it returns to. */
   back?: { to: 'brief' | 'report'; onBack: () => void };
@@ -107,11 +106,6 @@ export function OrganizationDetail({
     scroller.scrollTop = wanted;
   }, [document.slug, marks.questions, marks.relation]);
 
-  const titleRef = useRef<HTMLHeadingElement | null>(null);
-  const focusIntent = useFocusIntent();
-  const [endingSlug, setEndingSlug] = useState<string | null>(null);
-  const roles = useMemo(() => [...documents.values()].filter((entry) => entry.type === 'role').map(({ slug, title }) => ({ slug, title: title || slug })), [documents]);
-
   const titleOf = (slug: string) => documents.get(slug)?.title || slug;
   const summary = ownSummary(document);
   // A goal's measures are read beside the overview, which leaves them out of its relations; each
@@ -138,13 +132,13 @@ export function OrganizationDetail({
               <OrganizationTypeGlyph type={document.type} />
               <span>{t(`types.${document.type}`)}</span>
             </p>
-            <h2 ref={titleRef} tabIndex={-1} data-testid="organization-detail-title" className="break-words outline-none text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+            <h2 tabIndex={-1} data-testid="organization-detail-title" className="break-words outline-none text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
               {document.title || document.slug}
             </h2>
           </div>
           {/* Beside the title, which stays in view when the document opens on an answer further down. */}
           {rootPath && isOpenPromise(document) ? (
-            <Button size="sm" variant="outline" className="flex-none" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={() => setEndingSlug(document.slug)}>
+            <Button size="sm" variant="outline" className="flex-none" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={onRecordOutcome}>
               {t('promise.record')}
             </Button>
           ) : null}
@@ -201,19 +195,6 @@ export function OrganizationDetail({
           </div>
         ) : null}
       </div>
-      {rootPath && endingSlug === document.slug ? (
-        <ClosePromiseDialog
-          promise={{ slug: document.slug, title: document.title || document.slug }}
-          roles={roles}
-          rootPath={rootPath}
-          onChanged={onPromiseChange}
-          onRecorded={() => {
-            setEndingSlug(null);
-            focusIntent.focus(titleRef, { preventScroll: true });
-          }}
-          onClose={() => setEndingSlug(null)}
-        />
-      ) : null}
     </section>
   );
 }

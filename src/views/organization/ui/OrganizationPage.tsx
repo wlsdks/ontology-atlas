@@ -20,6 +20,7 @@ import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting'
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -62,7 +63,7 @@ import {
 } from '@/widgets/acp-chat-panel';
 
 import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, UnreadFilesNote, WaitingSourceRows } from '@/widgets/organization-claim';
-import type { PromiseChange } from '@/widgets/organization-hand-form';
+import { ClosePromiseDialog, type OpenPromise, type PromiseChange } from '@/widgets/organization-hand-form';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
@@ -171,6 +172,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const locale = useLocale();
   const toast = useToast();
   const knownFailure = useKnownFailure();
+  const focusIntent = useFocusIntent();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const { markSelfWrite } = useLocalVaultActions();
@@ -331,10 +333,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const [namedOnArrival] = useState(search.document !== undefined);
   const pageScroll = useKeptScroll(rootPath && `${rootPath}:organization:${view}`, undefined, useCallback(() => namedOnArrival, [namedOnArrival]));
   // The detail scrolls itself to its marked relation: only a place the person left there comes before that.
-  const [arrivedAt] = useState(search.document);
+  // An address names its answer once: coming back to that document later in the visit finds the kept place.
+  const arrivingAt = useRef(search.document);
   const detailSlug = selectedDocument?.slug;
   const detailPlace = rootPath && detailSlug ? `${rootPath}:organization:detail:${detailSlug}` : null;
-  const detailScroll = useKeptScroll(detailPlace, undefined, useCallback(() => detailPlace !== null && (detailSlug === arrivedAt || !hasKeptScroll(detailPlace)), [arrivedAt, detailPlace, detailSlug]));
+  const detailScroll = useKeptScroll(detailPlace, undefined, useCallback(() => {
+    if (detailPlace === null) return false;
+    const isArriving = arrivingAt.current === detailSlug;
+    if (isArriving) arrivingAt.current = undefined;
+    return isArriving || !hasKeptScroll(detailPlace);
+  }, [detailPlace, detailSlug]));
 
   const agent = useOrganizationAgent(rootPath);
   useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true), agent.open);
@@ -585,11 +593,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     }
   };
 
-  /** The list holds still with the promise in its detail, its new state marked, as after a ruling. */
-  const promiseChangedInList = (slug: string, change: PromiseChange) => {
-    if (change === 'closed') {
+  // The folder is kept with the promise: one switched under the form closes it.
+  const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise; isInList: boolean } | null>(null);
+  const roles = useMemo(() => [...documents.values()].filter(({ type }) => type === 'role').map(({ slug, title }) => ({ slug, title: title || slug })), [documents]);
+  const askOutcome = ({ slug, title }: OverviewDocument, isInList: boolean) => {
+    if (rootPath) setEnding({ rootPath, promise: { slug, title: title || slug }, isInList });
+  };
+  /** After recording from the list it holds still with the promise in its detail, its new state marked, as after a ruling. */
+  const promiseChanged = (change: PromiseChange) => {
+    if (change === 'closed' && ending?.isInList) {
       setPicked(selection);
-      setHeldDetail({ slug, relation: 'state' });
+      setHeldDetail({ slug: ending.promise.slug, relation: 'state' });
     }
     return readNow();
   };
@@ -856,7 +870,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(document.slug, relation, answer, false)}
-                      onPromiseChange={readNow}
+                      onRecordOutcome={() => askOutcome(document, false)}
                       onShowDocument={onShowDocument}
                     />
                   ) : null;
@@ -958,7 +972,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
-                      onPromiseChange={(change) => promiseChangedInList(selectedDocument.slug, change)}
+                      onRecordOutcome={() => askOutcome(selectedDocument, true)}
                       onShowDocument={showDocument}
                       back={fromView ? { to: 'brief', onBack: goBack } : undefined}
                     />
@@ -995,6 +1009,19 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         />
       ) : null}
       {addDialogs}
+      {ending && ending.rootPath === rootPath ? (
+        <ClosePromiseDialog
+          promise={ending.promise}
+          roles={roles}
+          rootPath={ending.rootPath}
+          onChanged={promiseChanged}
+          onRecorded={() => {
+            setEnding(null);
+            focusIntent.focus(() => window.document.querySelector<HTMLElement>('[data-testid="organization-detail-title"]'), { preventScroll: true });
+          }}
+          onClose={() => setEnding(null)}
+        />
+      ) : null}
       {noteVaultDialog && rootPath ? (
         <OrganizationNoteVaultDialog
           handle={vault.handle ?? null}
