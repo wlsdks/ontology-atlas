@@ -11,6 +11,7 @@ import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
 import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
+import { KeychainWaitLine, RemovedLine, RemoveErrorLine, RemoveQuestion, removesHere, SignOutQuestion, signsOutHere } from '../ui/AgentRemoval';
 import { AgentSetupCard } from '../ui/AgentSetupCard';
 import { signInForTheApp, signOutOfTheApp, type RemovedSetup, type SetupError, type SetupPlan, type SetupProgressEvent, type SignInState } from './agent-setup';
 import { setRemoveError } from './remove-error';
@@ -577,6 +578,30 @@ describe('useAgentSetup', () => {
   });
 });
 
+/** What Atlas holds of an agent, on one setup, as a page lays it out. */
+function HeldByAtlas({ deps, did = null }: { deps: AgentSetupDeps; did?: RemovedSetup | null }) {
+  const [removed, setRemoved] = useState<RemovedSetup | null>(did);
+  const [asking, setAsking] = useState<'signOut' | 'remove' | null>(null);
+  const setup = useAgentSetup('claude-acp', { onRemoved: setRemoved, deps });
+  const removing = setup.phase.kind === 'removing';
+  const act = (what: 'signOut' | 'remove') => () => {
+    setAsking(null);
+    setup[what]();
+  };
+  const close = () => setAsking(null);
+  return (
+    <>
+      {signsOutHere(setup.plan) ? <button type="button" data-testid="agent-setup-sign-out" onClick={() => setAsking('signOut')} /> : null}
+      {removesHere(setup.plan, setup.removeError) ? <button type="button" data-testid="agent-setup-remove" disabled={removing} onClick={() => setAsking('remove')} /> : null}
+      {setup.waitsForKeychain ? <KeychainWaitLine /> : null}
+      {setup.removeError ? <RemoveErrorLine error={setup.removeError} /> : null}
+      {removed ? <RemovedLine plan={setup.plan} removed={removed} removing={removing} /> : null}
+      <SignOutQuestion open={asking === 'signOut'} onCancel={close} onConfirm={act('signOut')} />
+      <RemoveQuestion plan={setup.plan} open={asking === 'remove'} onCancel={close} onConfirm={act('remove')} />
+    </>
+  );
+}
+
 describe('AgentSetupCard, stopped', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -584,7 +609,7 @@ describe('AgentSetupCard, stopped', () => {
   const showCard = (deps: AgentSetupDeps, [locale, messages]: readonly [string, typeof en]) =>
     render(
       <IntlProvider locale={locale} messages={messages}>
-        <AgentSetupCard runtimeId="claude-acp" removable deps={deps} />
+        <><AgentSetupCard runtimeId="claude-acp" deps={deps} /><HeldByAtlas deps={deps} /></>
       </IntlProvider>,
     );
   const pressRemove = () => {
@@ -674,32 +699,24 @@ describe('AgentSetupCard, stopped', () => {
   });
 
   /** Rust keeps the reason until the next Install, so it is still in the plan after a Remove that did not finish. */
-  it.each(['came back', 'just failed'] as const)('says only what Remove answered, not beside why an install failed that %s', async (when) => {
+  it('goes back to the offer, not to why an install just failed, when Remove is refused', async () => {
     const lastFailure = { code: 'refused', server: 'npm', status: 403, detail: 'npm error code E403' } as const;
     const holds = { ...fromNothing, lastFailure, facts: { ...fromNothing.facts, atlasInstalled: true, removes: { program: true, node: true, signIn: 'none' as const } } };
-    const { state, deps } = fakeComputer(when === 'came back' ? holds : { ...holds, lastFailure: null });
+    const { state, deps } = fakeComputer({ ...holds, lastFailure: null });
     vi.mocked(deps.run).mockImplementation(async () => {
       state.plan = holds;
       throw lastFailure;
     });
     vi.mocked(deps.remove).mockRejectedValueOnce({ code: 'busy', folder: 'shop', chatsEnded: false });
-    render(
-      <IntlProvider locale="en" messages={en}>
-        <AgentSetupCard runtimeId="claude-acp" removable deps={deps} />
-      </IntlProvider>,
-    );
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
     await settle();
-    if (when === 'just failed') {
-      fireEvent.click(screen.getByTestId('agent-setup-action'));
-      fireEvent.click(screen.getByRole('button', { name: en.agentSetup.sheet.install }));
-      await settle();
-    }
-    expect(screen.getByRole('alert')).toHaveTextContent('403');
-    fireEvent.click(screen.getByTestId('agent-setup-remove'));
-    fireEvent.click(screen.getByTestId('agent-setup-remove-confirmed'));
+    act(() => result.current.install());
     await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent('shop');
-    expect(screen.getByTestId('agent-setup-action')).toHaveTextContent(en.agentSetup.card.setUp);
+    expect(result.current.phase.kind).toBe('failed');
+    act(() => result.current.remove());
+    await settle();
+    expect(result.current.phase.kind).toBe('offer');
+    expect(result.current.removeError?.code).toBe('busy');
     act(() => setRemoveError('claude-acp', null));
   });
 
@@ -711,7 +728,7 @@ describe('AgentSetupCard, stopped', () => {
     const { deps } = fakeComputer({ ...signInOnly, lastFailure: { code: 'installFailed', detail: 'x' } });
     render(
       <IntlProvider locale="en" messages={en}>
-        <AgentSetupCard runtimeId="claude-acp" removable removed={{ nodeKept, chatsEnded: false }} deps={deps} />
+        <><AgentSetupCard runtimeId="claude-acp" deps={deps} /><HeldByAtlas did={{ nodeKept, chatsEnded: false }} deps={deps} /></>
       </IntlProvider>,
     );
     await settle();
@@ -744,7 +761,7 @@ describe('AgentSetupCard, stopped', () => {
     const { deps } = fakeComputer(fromNothing);
     vi.mocked(deps.run).mockReturnValueOnce(new Promise(() => undefined));
     const { emit } = eventsOf(deps);
-    showCard(deps, LANGUAGES[0]);
+    render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" deps={deps} /></IntlProvider>);
     await settle();
     fireEvent.click(screen.getByTestId('agent-setup-action'));
     fireEvent.click(screen.getByRole('button', { name: en.agentSetup.sheet.install }));
@@ -846,8 +863,6 @@ describe('AgentSetupCard, stopped', () => {
     const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: true, node: false, signIn: 'app' } } });
     showCard(deps, LANGUAGES[0]);
     await settle();
-    const row = screen.getByTestId('agent-setup-removal');
-    expect(row).toHaveTextContent(en.agentSetup.remove.heldBoth);
     fireEvent.click(screen.getByTestId('agent-setup-remove'));
     const [keep, remove] = within(screen.getByTestId('agent-setup-remove-confirm')).getAllByRole('button').slice(-2);
     expect(keep).toHaveTextContent(en.agentSetup.remove.cancel);
@@ -879,7 +894,6 @@ describe('AgentSetupCard, stopped', () => {
     expect(dialog.textContent!.includes('Node.js')).toBe(removes.node);
     const onlyFiles = !goes.program && !goes.node && !goes.signIn;
     expect(dialog.textContent!.includes(words.agentSetup.remove.moreSettings), 'said once').toBe(!onlyFiles);
-    expect(screen.getByTestId('agent-setup-remove').parentElement!.textContent!.includes('Claude Code'), 'the row').toBe(goes.program && goes.signIn);
   });
 
   /** The answer after the deletion is what the person reads: the computer may be signed in some other way. */
@@ -892,11 +906,7 @@ describe('AgentSetupCard, stopped', () => {
     const asked = vi.fn(async () => [{ id: 'login', state }]);
     native.invoke = asked as never;
     deps.signOut = signOutOfTheApp;
-    const Page = () => {
-      const [removed, setRemoved] = useState<RemovedSetup | null>(null);
-      return <AgentSetupCard runtimeId="claude-acp" removeOnly removed={removed} onRemoved={setRemoved} deps={deps} />;
-    };
-    render(<IntlProvider locale="en" messages={en}><Page /></IntlProvider>);
+    render(<IntlProvider locale="en" messages={en}><HeldByAtlas deps={deps} /></IntlProvider>);
     await settle();
     expect(screen.queryByTestId('agent-setup-remove'), 'nothing else is held').toBeNull();
     fireEvent.click(screen.getByTestId('agent-setup-sign-out'));
@@ -906,17 +916,6 @@ describe('AgentSetupCard, stopped', () => {
     expect(asked).toHaveBeenCalledExactlyOnceWith('acp_reset_connection', { runtimeId: 'claude-acp' });
     expect(deps.remove).not.toHaveBeenCalled();
     expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(sentence);
-  });
-
-  it.each([
-    ['offers Sign out beside the computer\'s own sign-in, since Atlas\'s may be the one that pays', 'app', 1],
-    ['offers no Sign out where only the computer\'s own sign-in answers', 'none', 0],
-  ] as const)('%s, and says that one stays', async (_, signIn, offered) => {
-    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'computer', removes: { program: true, node: true, signIn } } });
-    render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" removeOnly deps={deps} /></IntlProvider>);
-    await settle();
-    expect(screen.queryAllByTestId('agent-setup-sign-out')).toHaveLength(offered);
-    expect(screen.getByTestId('agent-setup-signed-in-by-computer')).toHaveTextContent(en.agentSetup.signOut.computer);
   });
 
   it('says on Agents that Claude is set up to chat, not that it answers there', async () => {
@@ -939,11 +938,7 @@ describe('AgentSetupCard, stopped', () => {
     const own: SetupPlan = { ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app' } };
     const { deps } = fakeComputer(own);
     let read!: (plan: SetupPlan) => void;
-    const Page = () => {
-      const [removed, setRemoved] = useState<RemovedSetup | null>(null);
-      return <AgentSetupCard runtimeId="claude-acp" removeOnly removed={removed} onRemoved={setRemoved} deps={deps} />;
-    };
-    render(<IntlProvider locale="en" messages={en}><Page /></IntlProvider>);
+    render(<IntlProvider locale="en" messages={en}><HeldByAtlas deps={deps} /></IntlProvider>);
     await settle();
     vi.mocked(deps.plan).mockReturnValue(new Promise((resolve) => { read = resolve; }));
     pressRemove();
@@ -991,31 +986,24 @@ describe('AgentSetupCard, stopped', () => {
     ['nothing left', []],
     ['only the connector left', [{ kind: 'connector', version: null, size: null, commands: [] }]],
     ['everything left', fromNothing.steps],
-  ])('offers Remove on both cards with %s to set up, and asks before it removes anything', async (_, steps) => {
+  ])('offers Remove with %s to set up, and asks before it removes anything', async (_, steps) => {
     const plan: SetupPlan = { ...signInOnly, steps, facts: { ...signInOnly.facts, signIn: 'app' } };
-    for (const card of ['removable', 'removeOnly'] as const) {
-      const { deps } = fakeComputer(plan);
-      const shown = render(
-        <IntlProvider locale="en" messages={en}>
-          <AgentSetupCard runtimeId="claude-acp" {...{ [card]: true }} deps={deps} />
-        </IntlProvider>,
-      );
-      await settle();
-      fireEvent.click(screen.getByTestId('agent-setup-remove'));
-      fireEvent.click(screen.getByTestId('agent-setup-remove-cancel'));
-      await settle();
-      expect(deps.remove).not.toHaveBeenCalled();
-      pressRemove();
-      expect(deps.remove).toHaveBeenCalledTimes(1);
-      shown.unmount();
-    }
+    const { deps } = fakeComputer(plan);
+    render(<IntlProvider locale="en" messages={en}><HeldByAtlas deps={deps} /></IntlProvider>);
+    await settle();
+    fireEvent.click(screen.getByTestId('agent-setup-remove'));
+    fireEvent.click(screen.getByTestId('agent-setup-remove-cancel'));
+    await settle();
+    expect(deps.remove).not.toHaveBeenCalled();
+    pressRemove();
+    expect(deps.remove).toHaveBeenCalledTimes(1);
   });
 
   it('draws nothing for a ready agent Atlas holds nothing of', async () => {
     const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app', atlasInstalled: false, removes: fromNothing.facts.removes } });
     const { container } = render(
       <IntlProvider locale="en" messages={en}>
-        <AgentSetupCard runtimeId="claude-acp" removeOnly deps={deps} />
+        <HeldByAtlas deps={deps} />
       </IntlProvider>,
     );
     await settle();

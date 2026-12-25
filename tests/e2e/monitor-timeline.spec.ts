@@ -159,7 +159,7 @@ test.describe("Monitor's timeline", () => {
 
   test("keeps the record through a visit to another tab and a hide shorter than its span", async ({ page }) => {
     await openTimeline(page, { recordedS: 200 });
-    await page.getByTestId("monitor-tab-sessions").click();
+    await page.getByTestId("monitor-tab-worktrees").click();
     await page.clock.runFor(10_000);
     await page.getByTestId("monitor-tab-timeline").click();
     await expect(high(page)).toBeVisible();

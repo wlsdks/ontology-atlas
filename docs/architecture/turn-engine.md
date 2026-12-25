@@ -121,12 +121,16 @@ and an update outside a turn is kept.
 The **judge** is one pure function:
 
 ```rust
-pub fn judge(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Verdict
-// Verdict: Allow(once) | Refuse(code) | AskPerson(card)
+pub fn judge(mandate: Option<&Mandate>, request: &Request, facts: &JudgeFacts) -> Verdict
+// Verdict: Allow(JudgedAllow) | Refuse(Refusal) | AskPerson(Because)
+pub fn turns_on(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Option<Fact>
 ```
 
-It lives in the rule crate `turn-judge` and grows from `permission_verdict.rs`, which already
-answers the file-path part in Rust. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
+**Built on 2026-12-25** as the rule crate `turn-judge`, which took in the crate `agent-writes`. Its caller
+reads a fact only once `turns_on` names it, from the same rules, so a request that is held anyway costs no
+look at the disk. Both roads of today ask it: the operation `agent_request_verdict`, whose mandate is the
+widest of its session because the page still holds the turn, its setting and its undo, and the built-in
+agent's loop, which makes a mandate for each call. No turn keeps one yet; the conversation actor will. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
 actor before the call. So every rule is a table test, and the same function answers for the
 protocol runner, the API runner and a run's task agents (invariant I8).
 
@@ -340,8 +344,8 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 | Takes a cancel while Atlas does not read, and behind a full pipe | nothing more | `cancel-while-atlas-does-not-read`, `cancel-after-a-full-pipe` |
 | Loses a cancel written behind half a line, as Claude does | as for Claude | not kept |
 | Goes on with a command it left running after the turn's answer, and tells its end | no turn is opened for it | `work-after-the-turn` |
-| Asks for a tool of a tool server only when the tool does not call itself read-only; the request has no title | the title comes from the call told before it | `tool-server-calls` |
-| Asks before a write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask for that server, and the server is made to ask, in one setting (`acp/launch/codex_config.rs`). One question is left, with its call | not kept |
+| Asks for a tool of a tool server when the tool calls itself destructive, and not when it calls itself read-only or not destructive; the request has no title | the title comes from the call told before it | `tool-server-calls` |
+| Asks before a destructive write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask where the server is Atlas's own program, and the server is made to ask, in one setting (`acp/launch/codex_config.rs`). One question is left, with its call | not kept |
 | Says of itself `active`, `waitingOnApproval` or `idle` (`session_info_update`) | the state shown may come from it instead of from silence | every one |
 | Ends within 250 ms when only the adapter is killed | the group is ended all the same | `killed-while-text-streams` |
 

@@ -1179,8 +1179,9 @@ fn it_says_when_nothing_is_left_and_the_disk_still_runs_out() {
     desk.set_rule(&json!("gb200")).unwrap();
     desk.check();
     assert_eq!(desk.rule()["isRunningOut"], true);
-    let runs_out =
-        || desk.ask("build_output_rule_news", &json!({})).unwrap()["shortFreeBytes"].clone();
+    let news = || desk.ask("build_output_rule_news", &json!({})).unwrap();
+    let runs_out = || news()["shortFreeBytes"].clone();
+    assert_eq!(news()["isOn"], true);
     assert_eq!(runs_out(), 40_000_000_000_u64);
     assert!(busy.join("incremental").exists());
     assert!(desk.begun_by_the_rule().is_empty());
@@ -1195,6 +1196,8 @@ fn it_says_when_nothing_is_left_and_the_disk_still_runs_out() {
     desk.check();
     assert_eq!(desk.rule()["isRunningOut"], false);
     assert_eq!(runs_out(), Value::Null);
+    desk.set_rule(&Value::Null).unwrap();
+    assert_eq!(news()["isOn"], false);
 }
 
 #[test]

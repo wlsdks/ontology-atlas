@@ -27,6 +27,19 @@ pub(crate) fn write_stand_in(path: &Path, body: &str) {
     first_run(path, FIRST_RUN_LIMIT);
 }
 
+/// Shell lines that wait for the file `flag`, for a stand-in whose answer the test holds back. Code
+/// that never ends its program leaves the end to the stand-in: it also ends when the flag's folder
+/// goes, as it does with its test, and after 3,000 looks, which take over a minute.
+pub(crate) fn until_flagged(flag: &Path) -> String {
+    let folder = flag.parent().expect("a flag lies in a folder");
+    format!(
+        "looks=0\nwhile [ ! -e '{}' ]; do\n  [ -d '{}' ] && [ $looks -lt 3000 ] || exit 70\n  \
+         looks=$((looks + 1))\n  /bin/sleep 0.02\ndone",
+        flag.display(),
+        folder.display()
+    )
+}
+
 fn first_run(path: &Path, limit: Duration) {
     let mut command = std::process::Command::new(path);
     crate::child_process::no_console::hide_console(&mut command);
@@ -65,6 +78,21 @@ mod tests {
             std::fs::read_to_string(&marker).expect("the body ran"),
             "body\n"
         );
+    }
+
+    /// The test that forgot to raise the flag is gone with its folder; no program stays behind it.
+    #[test]
+    fn a_stand_in_that_waits_ends_with_its_folder() {
+        let folder = crate::test_folder::TestFolder::new("stand-in-waits");
+        let elsewhere = crate::test_folder::TestFolder::new("stand-in-program");
+        let program = elsewhere.join("program");
+        write_stand_in(&program, &until_flagged(&folder.join("go")));
+        let mut waits = std::process::Command::new(&program)
+            .spawn()
+            .expect("the stand-in runs");
+        assert!(waits.try_wait().expect("its state").is_none());
+        drop(folder);
+        assert_eq!(waits.wait().expect("its end").code(), Some(70));
     }
 
     /// A program that never begins looks the same from here as one that never ends.

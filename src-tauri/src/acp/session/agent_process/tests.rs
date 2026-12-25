@@ -1,53 +1,8 @@
 use super::*;
 
-#[test]
-fn bounded_line_reader_splits_lines_and_tolerates_crlf() {
-    let mut input = std::io::BufReader::new(&b"{\"a\":1}\n{\"b\":2}\r\n"[..]);
-    assert_eq!(
-        read_bounded_line(&mut input, 1024).unwrap().as_deref(),
-        Some(&b"{\"a\":1}"[..])
-    );
-    assert_eq!(
-        read_bounded_line(&mut input, 1024).unwrap().as_deref(),
-        Some(&b"{\"b\":2}"[..])
-    );
-    assert_eq!(read_bounded_line(&mut input, 1024).unwrap(), None);
-}
-
-#[test]
-fn bounded_line_reader_refuses_an_endless_line_instead_of_eating_memory() {
-    let flood = vec![b'x'; 4096];
-    let mut input = std::io::BufReader::new(&flood[..]);
-    let err = read_bounded_line(&mut input, 64).unwrap_err();
-    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
-}
-
-#[test]
-fn bounded_line_reader_drops_the_oversized_line_and_keeps_reading() {
-    // A truncated line would feed half a JSON to the parser; drop only that line.
-    let mut data = vec![b'x'; 200];
-    data.push(b'\n');
-    data.extend_from_slice(b"{\"ok\":true}\n");
-    let mut input = std::io::BufReader::new(&data[..]);
-    assert!(read_bounded_line(&mut input, 64).is_err());
-    assert_eq!(
-        read_bounded_line(&mut input, 64).unwrap().as_deref(),
-        Some(&b"{\"ok\":true}"[..]),
-        "one oversized line must not kill the session"
-    );
-}
-
-#[test]
-fn bounded_line_reader_drops_the_whole_oversized_line_across_buffer_refills() {
-    let data = b"{\"a\":\"0123456789\"}\n{\"ok\":1}\n";
-    let mut input = std::io::BufReader::with_capacity(8, &data[..]);
-    assert!(read_bounded_line(&mut input, 10).is_err());
-    assert_eq!(
-        read_bounded_line(&mut input, 10).unwrap().as_deref(),
-        Some(&b"{\"ok\":1}"[..]),
-        "the tail of the dropped line must not come back as a line of its own"
-    );
-    assert_eq!(read_bounded_line(&mut input, 10).unwrap(), None);
+/// [`super::wait_tree`] on a thread of the test, for a program whose output nobody reads.
+fn wait_tree(child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
+    tauri::async_runtime::block_on(super::wait_tree(child, key, std::future::pending()))
 }
 
 /// Reaping is asynchronous.

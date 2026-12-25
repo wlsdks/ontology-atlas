@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use agent_undo::{EveryMark, MarkedBy, MarkedStore, TurnBegun, UndoStore};
-use agent_writes::Copies;
+use turn_judge::Copies;
 
 use super::scope::{canonical_root, normalize_relative_path};
 

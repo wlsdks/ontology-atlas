@@ -2,72 +2,16 @@
 use machine_calls::process_key::ActError;
 use machine_calls::process_key::ProcessKey;
 use std::process::{Child, ExitStatus};
-
-/// Bounded so an adapter that never writes a newline cannot grow the buffer until the
-/// app dies; an oversized line is dropped and reported, never truncated into bad JSON.
-pub(crate) fn read_bounded_line<R: std::io::BufRead>(
-    reader: &mut R,
-    max_bytes: usize,
-) -> std::io::Result<Option<Vec<u8>>> {
-    let mut out: Vec<u8> = Vec::new();
-    let mut oversized = false;
-    loop {
-        let available = match reader.fill_buf() {
-            Ok(buf) => buf,
-            Err(ref e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(e),
-        };
-        if available.is_empty() {
-            if oversized {
-                return Err(line_too_long(max_bytes));
-            }
-            return Ok(if out.is_empty() { None } else { Some(out) });
-        }
-        let newline = available.iter().position(|b| *b == b'\n');
-        let content = available
-            .get(..newline.unwrap_or(available.len()))
-            .unwrap_or(available);
-        if !oversized && out.len() + content.len() > max_bytes {
-            oversized = true;
-            out = Vec::new();
-        }
-        if !oversized {
-            out.extend_from_slice(content);
-        }
-        let consumed = content.len() + usize::from(newline.is_some());
-        reader.consume(consumed);
-        if newline.is_none() {
-            continue;
-        }
-        if oversized {
-            return Err(line_too_long(max_bytes));
-        }
-        // Lines ending in `\r\n` are accepted too.
-        if out.last() == Some(&b'\r') {
-            out.pop();
-        }
-        return Ok(Some(out));
-    }
-}
-
-fn line_too_long(max_bytes: usize) -> std::io::Error {
-    std::io::Error::new(
-        std::io::ErrorKind::InvalidData,
-        format!("acp line exceeded {max_bytes} bytes"),
-    )
-}
-
-/// Generous because adapters may send a whole file in one line.
-pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+use std::time::Duration;
 
 #[cfg(any(unix, windows))]
-const GRACEFUL_EXIT_WAIT: std::time::Duration = std::time::Duration::from_millis(1_000);
+const GRACEFUL_EXIT_WAIT: Duration = Duration::from_millis(1_000);
 
 /// How long [`end_tree`] leaves a tree to end by itself. Twice the wait of [`terminate_tree`], so
 /// where a Stop is what ended the program, its `KILL` comes first and finds something to end: with
 /// only exited processes left macOS answers `EPERM`, which it reports as a failed Stop.
 #[cfg(unix)]
-const OWNED_TREE_WAIT: std::time::Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
+const OWNED_TREE_WAIT: Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
 
 /// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
@@ -249,7 +193,7 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
             if !process_group_is_running(target)? {
                 return Ok(());
             }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+            std::thread::sleep(Duration::from_millis(50));
         }
         signal_group_or_leader(target, machine_calls::signal::Signal::KILL)
     }
@@ -284,26 +228,50 @@ pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<Ex
     child.wait()
 }
 
+/// Whether the process [`start`] gave has exited; it stays uncollected.
+fn has_exited(child: &mut Child) -> std::io::Result<bool> {
+    #[cfg(unix)]
+    return Ok(machine_calls::signal::exit_uncollected(child)?.is_some());
+    #[cfg(not(unix))]
+    return Ok(child.try_wait()?.is_some());
+}
+
 /// How the process [`start`] gave ended, or `None` while it runs. One that has exited, a crash or a
 /// kill from outside included, took what it left running with it ([`end_tree`]).
 pub(crate) fn try_wait_tree(
     child: &mut Child,
     key: ProcessKey,
 ) -> std::io::Result<Option<ExitStatus>> {
-    #[cfg(unix)]
-    let exited = machine_calls::signal::exit_uncollected(child)?.is_some();
-    #[cfg(not(unix))]
-    let exited = child.try_wait()?.is_some();
-    exited.then(|| end_tree(child, key)).transpose()
+    has_exited(child)?.then(|| end_tree(child, key)).transpose()
 }
 
-/// Waits for the process [`start`] gave to end, as [`try_wait_tree`] asks.
-pub(crate) fn wait_tree(mut child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
-    #[cfg(unix)]
-    machine_calls::signal::wait_uncollected(&child)?;
-    #[cfg(not(unix))]
-    child.wait()?;
-    end_tree(&mut child, key)
+/// How often a running process is asked whether it has exited. A program whose output has ended is
+/// asked at once and then more often, so only one that something it started still writes for waits.
+const EXIT_LOOK: Duration = Duration::from_millis(500);
+const FIRST_EXIT_LOOK: Duration = Duration::from_millis(10);
+
+/// Waits for the process [`start`] gave to end, as [`try_wait_tree`] asks, and holds no thread
+/// meanwhile. `output_ended` is only a hint of when to look.
+pub(crate) async fn wait_tree(
+    mut child: Child,
+    key: ProcessKey,
+    output_ended: impl Future<Output = ()>,
+) -> std::io::Result<ExitStatus> {
+    let mut output_ended = std::pin::pin!(output_ended);
+    let mut pause = EXIT_LOOK;
+    let mut is_writing = true;
+    while !has_exited(&mut child)? {
+        if !is_writing {
+            tokio::time::sleep(pause).await;
+            pause = EXIT_LOOK.min(pause.saturating_mul(2));
+        } else if tokio::time::timeout(pause, &mut output_ended).await.is_ok() {
+            is_writing = false;
+            pause = FIRST_EXIT_LOOK;
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || end_tree(&mut child, key))
+        .await
+        .map_err(std::io::Error::other)?
 }
 
 #[cfg(test)]

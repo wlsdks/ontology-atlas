@@ -3,7 +3,7 @@ fn the_adapter_launches_from_app_data_not_the_vault() {
     use std::path::{Path, PathBuf};
     let app_data = PathBuf::from("/private/tmp/atlas-app-support");
     let vault = PathBuf::from("/private/tmp/atlas-vault");
-    let command = super::adapter_command(Path::new("/bin/echo"), &[], &app_data, &vault);
+    let command = super::start::adapter_command(Path::new("/bin/echo"), &[], &app_data, &vault);
     assert_eq!(command.get_current_dir(), Some(app_data.as_path()));
     assert!(!command.get_current_dir().unwrap().starts_with(&vault));
 }
@@ -23,17 +23,17 @@ fn an_agent_line_keeps_its_buffer_and_repairs_only_broken_utf8() {
 
 #[test]
 fn an_agent_event_names_its_kind_for_the_screen() {
-    let json = |event: &super::AcpStreamEvent| serde_json::to_value(event).unwrap();
+    let json = |event: &super::stream::AcpStreamEvent| serde_json::to_value(event).unwrap();
     assert_eq!(
-        json(&super::AcpStreamEvent::Message { line: "{}".into() }),
+        json(&super::stream::AcpStreamEvent::Message { line: "{}".into() }),
         serde_json::json!({ "kind": "message", "line": "{}" })
     );
     assert_eq!(
-        json(&super::AcpStreamEvent::Exit { code: Some(1) }),
+        json(&super::stream::AcpStreamEvent::Exit { code: Some(1) }),
         serde_json::json!({ "kind": "exit", "code": 1 })
     );
     assert_eq!(
-        json(&super::AcpStreamEvent::Notice {
+        json(&super::stream::AcpStreamEvent::Notice {
             message: "npx-download-done".into()
         }),
         serde_json::json!({ "kind": "notice", "message": "npx-download-done" })
@@ -62,8 +62,37 @@ use super::placement::place_in_session;
 use super::registry::{NewSession, Registered, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;
+use crate::acp;
+use machine_calls::process_key::ProcessKey;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+use std::time::Instant;
+
+/// A plain writer in the place of an agent's stdin: a write that waits holds the runtime's thread,
+/// which is what a test of a write that waits is for.
+pub(super) struct AtOnce<W>(pub(super) W);
+
+impl<W: Write + Unpin> tokio::io::AsyncWrite for AtOnce<W> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Poll::Ready(self.0.write(bytes))
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(self.0.flush())
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
 
 struct ControlledWriter {
     gate: Option<(
@@ -353,7 +382,7 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
                     vault_root: fix.worktree.clone(),
                     fix: Some(fix.session()),
                 },
-                ControlledWriter::recording(),
+                tokio::io::sink(),
             )
             .unwrap();
     }
@@ -391,7 +420,7 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                 },
-                ControlledWriter::recording(),
+                tokio::io::sink(),
             )
             .unwrap();
     }
@@ -613,7 +642,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                 },
-                ControlledWriter::recording(),
+                tokio::io::sink(),
             )
             .unwrap()
     };
@@ -660,7 +689,7 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
             vault_root: PathBuf::from("/vault"),
             fix: None,
         },
-        ControlledWriter::recording(),
+        tokio::io::sink(),
     );
     assert_eq!(registered, Ok(registry::Registered::Orphaned));
 
@@ -697,15 +726,16 @@ fn the_stdout_reader_records_a_request_before_the_page_sees_it() {
         Ok(())
     });
     let stdout = std::io::Cursor::new(format!("{}\n", request("9", "session/request_permission")));
-    super::stream::spawn_acp_line_pump(
+    let reading = super::stream::pass_lines(
         page,
         stdout,
-        |line| AcpStreamEvent::Message { line },
+        |line| super::stream::AcpStreamEvent::Message { line },
         super::stream::LineWatch::Requests {
             app: app.handle().clone(),
             session_id: "pumped".to_string(),
         },
     );
+    tauri::async_runtime::block_on(reading);
     assert_eq!(
         seen_rx.recv_timeout(HANG_DETECTOR),
         Ok(true),
@@ -755,7 +785,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
             "bound-session",
             vault.join("inside.md").to_str()
         ),
-        agent_writes::Placed::InVault
+        turn_judge::Placed::InVault
     );
     assert_eq!(
         place_in_session(
@@ -764,7 +794,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
             "bound-session",
             outside.to_str()
         ),
-        agent_writes::Placed::Elsewhere
+        turn_judge::Placed::Elsewhere
     );
     assert_eq!(
         place_in_session(
@@ -773,7 +803,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
             "caller-invented-session",
             outside.to_str()
         ),
-        agent_writes::Placed::Elsewhere,
+        turn_judge::Placed::Elsewhere,
         "an unregistered session must not auto-allow any path"
     );
 }
@@ -781,7 +811,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
 #[test]
 fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
     use acp::session::fix_scope::fixture::FixFixture;
-    use agent_writes::Placed;
+    use turn_judge::Placed;
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions
@@ -794,7 +824,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
                 vault_root: fix.worktree.clone(),
                 fix: Some(fix.session()),
             },
-            ControlledWriter::recording(),
+            tokio::io::sink(),
         )
         .unwrap();
     let verdict = |path: &std::path::Path| {
@@ -813,7 +843,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
 #[test]
 fn a_session_without_a_fix_never_gets_the_fix_verdict() {
     use acp::session::fix_scope::fixture::FixFixture;
-    use agent_writes::Placed;
+    use turn_judge::Placed;
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions

@@ -28,6 +28,14 @@ export function noteEndedEarly(sessionId: string, events: readonly AcpEvent[], r
   endedIn.set(sessionId, [...(endedIn.get(sessionId) ?? []), { text: asked.text, repeat, how }]);
 }
 
+/** Whether the turn of the last request in `events` ended before its answer did. */
+export function lastTurnEndedEarly(sessionId: string | null, events: readonly AcpEvent[]): boolean {
+  const asked = events.findLast((event) => event.kind === 'user');
+  if (sessionId === null || !asked) return false;
+  const repeat = events.filter((event) => event.kind === 'user' && event.text === asked.text).length - 1;
+  return (endedIn.get(sessionId) ?? []).some((request) => request.text === asked.text && request.repeat === repeat);
+}
+
 function markOf(how: EndedEarly, answered: boolean): AcpEvent {
   const text = how === 'failed' ? 'turn-failed' : how === 'refused' ? 'turn-ended-on-refusal' : answered ? 'turn-stopped' : 'turn-stopped-before-answer';
   return { kind: 'notice', id: nextEventId(), text };

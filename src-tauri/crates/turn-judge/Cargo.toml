@@ -1,0 +1,33 @@
+[package]
+name = "turn-judge"
+version = "0.1.0"
+description = "Whether what an agent asks for goes without the person, is refused or waits for them, from the mandate of its turn"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "conversations"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The word for a fact that is known, or is not and why.
+actor-kit = { path = "../actor-kit" }
+# Parts of a hosted agent's request come from the page as they are.
+atlas-contract = { path = "../atlas-contract" }
+# The names no agent writes unasked, and how a name is compared.
+confined-files = { path = "../confined-files" }
+serde_json = "1.0.157"
+# What was shown is bound to its answer by its hash.
+sha2 = { version = "0.11.1", default-features = false }
+
+[dev-dependencies]
+# Names the trait a proof must not have.
+serde = "1"
+
+[lints]
+workspace = true

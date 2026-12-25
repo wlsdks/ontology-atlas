@@ -111,8 +111,10 @@ test('uses unique scratch directories and atomic shrink writes', async () => {
   const second = analyzeDeadCode({ root: process.cwd(), scope: 'frontend', scratchParent: parent, runKnip: runner });
   const [a, b] = await Promise.all([first, second]);
   assert.equal(a.exitCode, 2); assert.equal(b.exitCode, 2);
-  assert.notEqual(dirname(paths[0][0]), dirname(paths[1][0]));
-  assert.equal(dirname(paths[0][0]), dirname(paths[0][1]));
+  assert.equal(paths.length, 4, 'both lanes of each analysis start, whatever the other does');
+  assert.equal(new Set(paths.map(([config]) => dirname(config))).size, 2);
+  for (const [config, written] of paths) assert.equal(dirname(config), dirname(written));
+  assert.deepEqual(a.errors.map((error) => error.split(':')[0]), ['frontend/runtime', 'frontend/verification']);
   const directory = mkdtempSync(join(parent, 'atomic-')); const path = join(directory, 'baseline.json');
   writeBaselineAtomically(path, empty());
   assert.equal(existsSync(path), true); assert.equal(existsSync(join(directory, '.baseline.json.tmp')), false);
