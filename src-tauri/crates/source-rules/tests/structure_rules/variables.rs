@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 55] = [
+pub const LISTED: [(&str, &str); 56] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -77,6 +77,11 @@ pub const LISTED: [(&str, &str); 55] = [
     (
         "OATLAS_INDEX_DIR",
         "the index folder of a benchmark or a test",
+    ),
+    // Read when the app is built.
+    (
+        "ATLAS_STAYS_AFTER_CLOSING",
+        "whether this build outlives its window, which no release does yet",
     ),
     // The verification harness.
     (

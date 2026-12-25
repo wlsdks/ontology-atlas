@@ -120,3 +120,6 @@ None open. The owner set the aim on 2026-12-25; the figures come back to the own
   started from a terminal hides its WebKit processes from the count, so the command opens it as Finder does; and Atlas without a page never reads the session list, because only the page keeps the person's choice and tells it.
   Rust has to keep that choice before the window may close without ending Atlas.
 - 2026-12-26: Rust keeps the choice to have the session list read, as the page last said it, and has it at the next start before any page.
+- 2026-12-26: the page is given back, in builds with `ATLAS_STAYS_AFTER_CLOSING=on` and in no release. It differs from *How* 2 and 4 in two ways. **A page that holds unsent words, a chat at work, an open terminal or a running schedule is hidden and kept**,
+  and goes 5 seconds after the last of them ends; the words are not yet saved in Rust, so while some stand unsent the first row does not hold. **The page tells Rust when the next schedule is due**, and Rust makes the page unseen for it: read in the built
+  app with a folder of one document, a schedule started 2 seconds after its time, no window came on the screen, and the page was gone 5 seconds later. 17 seconds after closing, one process of 28 MB was left. Only the folder that was open has its schedules run, as today.
