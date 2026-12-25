@@ -222,7 +222,7 @@
   "wikiWriteModeAskCaption": "每个页面写入前都会请求许可。",
   "askBeforeEveryWriteLabel": "每次写入前询问",
   "askBeforeEveryWriteOffCaption": "智能体会直接写入此文件夹中的 Markdown 文件，不再询问，每项更改都可以撤销。对文件夹以外的更改、隐藏文件、智能体指令文件、其他类型的文件、Shell 命令，以及一轮中超过五次的删除仍会询问。",
-  "askBeforeEveryWriteOnCaption": "智能体每次写入都会等待你的回答。",
+  "askBeforeEveryWriteOnCaption": "智能体每次写入都会等待你的回答。只有项目自带的智能体设置允许的命令仍会不经询问直接运行。你在 Atlas 中长期允许 Codex 运行的命令会被清除。",
   "askBeforeEveryWriteOn": "开",
   "askBeforeEveryWriteOff": "关"
 }
