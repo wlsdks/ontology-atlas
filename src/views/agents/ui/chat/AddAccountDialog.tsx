@@ -26,7 +26,7 @@ export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
   });
   const { found, looking, adding, refusal } = search;
   return (
-    <AgentDialog open={open} title={t('title', { agent: 'Claude' })} testId="agents-add-account" onClose={onClose}>
+    <AgentDialog open={open} title={t('title', { agent: 'Claude' })} testId="agents-add" onClose={onClose}>
       <div className="mt-4 min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
         <p role="status">{found.length > 0 ? `${t('here')} ${t('hereWhat')}` : t(looking ? 'looking' : 'none')}</p>
         {found.length > 0 ? (

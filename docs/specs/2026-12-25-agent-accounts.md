@@ -134,7 +134,7 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 | A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, `keyForAll` once above the list, with the radios off | start on the terminal's account, on the key. A listed one starts nothing |
 | Their shell decides the terminal's account, or a script a listed one (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before |
 | Claude Code too old to ask, or its answer not readable (*words only*) | the grey address, and `updateToSee` or `notRead`; never `signedOut` | go on |
-| Usage in Agents | two columns, `column.fiveHour` and `column.weekly`: the percentage used, a bar, when the limit starts anew. Amber from 70 %, red from 85 %. The heads show only while a row has a figure | go on |
+| Usage in Agents | two columns, `column.fiveHour` and `column.weekly`: the percentage used, a bar, when the limit starts anew. Brighter from 70 %, amber from 85 %. The heads show only while a row has a figure | go on |
 | No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
 | Folder gone, in Agents | amber dot, `folderGone`, the path; no radio | `repick`; `takeOff` in the menu |
 | Folder gone, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
