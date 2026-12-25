@@ -13,8 +13,6 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
-#[cfg(all(test, unix))]
-use ::confined_files::directory_handles;
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use atlas_contract::coded_error;

@@ -58,8 +58,6 @@ pub(crate) use runner::end_runs;
 pub(crate) use runner::environment_before_hardening;
 /// Reads objects by their type: a commit, the bytes of files.
 pub(crate) use runner::hardened_repository;
-/// One read's text, for a caller without a budget.
-pub(crate) use runner::lone_local_git_read;
 
 // May a person see this text?
 
