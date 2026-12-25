@@ -16,7 +16,6 @@ use crate::document::git_document_diff;
 use crate::held_text::git_held_text;
 use crate::incoming::git_incoming;
 use crate::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
-use crate::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::repository_changes::{
     FileAsked, changed_file_count, git_file_lines, repository_changes,
 };
@@ -24,6 +23,7 @@ use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
 use crate::status::git_status;
 use crate::test_support::presses::{git_discard, git_discard_ask, git_held_texts, git_put_back};
+use document_recheck::{RecheckDiffRequest, git_recheck_diffs};
 use shown_changes::test_support::Scratch;
 
 const PLANTED: &str = "hunter2";

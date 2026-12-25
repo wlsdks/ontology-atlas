@@ -21,7 +21,7 @@ use serde::Serialize;
 
 use super::discard::take_up_unfinished;
 use super::repo::find_repo_root;
-use super::repository_commit::running::Doing;
+use super::running::Doing;
 use super::turn::{at_once, in_turn};
 use granted_vault::GrantedVault;
 

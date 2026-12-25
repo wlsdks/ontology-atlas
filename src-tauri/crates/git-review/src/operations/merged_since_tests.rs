@@ -11,11 +11,7 @@ fn asked(folder: &std::path::Path) -> serde_json::Value {
         "vaultPath": folder, "projectSlug": "", "which": "latest",
     }))
     .unwrap();
-    let answer = Fetches::<MergedSince>::fetch(
-        &Reads::default(),
-        input,
-        &Budget::of(Duration::from_secs(30)),
-    );
+    let answer = Fetches::<MergedSince>::fetch(&Reads, input, &Budget::of(Duration::from_secs(30)));
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 

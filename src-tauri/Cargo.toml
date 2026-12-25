@@ -86,6 +86,7 @@ members = [
   "crates/git-calls",
   "crates/git-review",
   "crates/shown-changes",
+  "crates/document-recheck",
   "crates/source-library",
   "crates/vault-archives",
   "crates/agent-harness",
@@ -201,6 +202,8 @@ granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "type
 # Another Git in place of the computer's, and the code folders a test connects
 # (`crates/git-calls/src/stand_in.rs`).
 git-calls = { path = "crates/git-calls", features = ["test-hooks"] }
+# The repositories its tests plant.
+shown-changes = { path = "crates/shown-changes", features = ["test-hooks"] }
 vault-agent = { path = "crates/vault-agent", features = ["typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
@@ -329,6 +332,9 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # What the Git screens and Changes show, and what a press does to a repository; `src/git.rs` lends it.
 git-review = { path = "crates/git-review" }
+# What a change may show, and whether a document still holds: two parts of the same screens.
+shown-changes = { path = "crates/shown-changes" }
+document-recheck = { path = "crates/document-recheck" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
 # The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.

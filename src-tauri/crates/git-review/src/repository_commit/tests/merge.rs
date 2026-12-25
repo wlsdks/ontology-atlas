@@ -5,8 +5,8 @@ use super::locks::{AnotherGit, LetGo};
 use super::stopped::without_own_settings;
 use super::*;
 use crate::repository_commit::merge::commit_stopped_merge;
-use crate::repository_commit::running::{Doing, Part};
-use crate::test_support::presses::a_turn;
+use crate::running::{Doing, Part};
+use git_calls::test_git::a_turn;
 use tauri::async_runtime::block_on;
 
 /// The files that were in conflict, each settled in its own way.

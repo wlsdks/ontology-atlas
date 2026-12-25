@@ -1,5 +1,6 @@
 use super::*;
-use crate::test_support::presses::{a_turn, git_fetch, git_pull, git_push_only};
+use crate::test_support::presses::{git_fetch, git_pull, git_push_only};
+use git_calls::test_git::a_turn;
 use shown_changes::test_support::Scratch;
 
 mod in_way;

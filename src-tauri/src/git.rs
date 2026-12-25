@@ -1,13 +1,33 @@
-//! The door to the crates `git-calls` and `git-review`: what other modules may ask of Git stands here,
-//! and only this module names the two. The compiler refuses them everything else but `commands`, which the
+//! The door to the crate `git-calls` and to those that show and change a repository (`shown-changes`,
+//! `document-recheck` and `git-review`): what other modules may ask of Git stands here, and only this
+//! module names them. The compiler refuses them everything else but `commands`, which the
 //! structure rules leave to `lib.rs` (T24).
 
 use git_calls::{
     base_line, changed, code_sources, kept_indexes, repo, runner, running, turn, worktree_places,
 };
 
-/// What the root wires.
-pub(crate) use git_review::{commands, operations, reads};
+/// The commands of the page, which the root registers.
+pub(crate) mod commands {
+    pub(crate) use document_recheck::commands::*;
+    pub(crate) use git_review::commands::*;
+}
+
+/// What the root wires the operations with.
+pub(crate) mod reads {
+    pub(crate) use document_recheck::reads::Reads;
+}
+
+pub(crate) mod operations {
+    use act_door::CatalogueBuilder;
+
+    use super::reads::Reads;
+
+    pub(crate) fn register(catalogue: &mut CatalogueBuilder, dates: &Reads) {
+        document_recheck::operations::register(catalogue, dates);
+        git_review::operations::register(catalogue, &git_review::reads::Reads);
+    }
+}
 
 // Which repository is this?
 
@@ -57,15 +77,15 @@ pub(crate) use code_sources::CodeSources;
 /// Whether a commit could hold a file, for a person who names it in a note.
 pub(crate) use code_sources::can_be_committed;
 /// When a vault's notes and the code they cite last changed, and which code changed in meaning.
-pub(crate) use git_review::FolderHistory;
+pub(crate) use document_recheck::FolderHistory;
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
-pub(crate) use git_review::KeptDates;
+pub(crate) use document_recheck::KeptDates;
 /// The first line of each of a few commits.
-pub(crate) use git_review::git_recheck_causes;
+pub(crate) use document_recheck::git_recheck_causes;
 /// What changed in cited files since a commit, without the lines a person must not see.
-pub(crate) use git_review::{RecheckDiffRequest, git_recheck_diffs};
+pub(crate) use document_recheck::{RecheckDiffRequest, git_recheck_diffs};
 /// When each of a few notes, or of a connected folder's files, last changed, for one question.
-pub(crate) use git_review::{code_dates, note_dates};
+pub(crate) use document_recheck::{code_dates, note_dates};
 
 // Which branch does work land on? Each function takes the caller's own way to read Git.
 
@@ -112,7 +132,7 @@ pub(crate) use turn::fetch_prune_origin;
 /// Whether a file's name is that of a picture, which has no lines to show.
 pub(crate) use git_review::is_picture;
 /// What a file's name says of its text, and whether a started task's file holds a secret one's.
-pub(crate) use git_review::{PrivateName, TextOfTask};
+pub(crate) use shown_changes::withheld::{PrivateName, TextOfTask};
 
 // Do the repository's own settings stop a run?
 

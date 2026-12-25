@@ -23,18 +23,14 @@ mod commits;
 mod discard;
 mod document;
 mod enclosing;
-mod evidence;
 mod held_text;
-mod history;
 mod identity;
 mod incoming;
-mod kept_dates;
 #[cfg(test)]
 mod kept_indexes_tests;
 mod merge_stop;
 pub mod operations;
 pub mod reads;
-mod recheck;
 mod releases;
 mod remote;
 #[cfg(test)]
@@ -46,7 +42,6 @@ mod repository_history;
 mod setup;
 mod snapshot;
 mod status;
-mod summary_freshness;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
@@ -58,7 +53,7 @@ mod turn_tests;
 mod withheld_tests;
 
 use git_calls::kept_indexes::PageIndexes;
-use git_calls::{base_line, bounded_read, classify, code_sources, own_commit, repo, runner, turn};
+use git_calls::{base_line, bounded_read, classify, code_sources, repo, runner, running, turn};
 
 // What does a question about sources need of the agent's tools?
 
@@ -68,16 +63,11 @@ pub use briefing::source_model::ToolReplies;
 
 // When did it change, and where is its code?
 
-/// When a vault's notes and the code they cite last changed, and which code changed in meaning.
-pub use evidence::folder_history::FolderHistory;
-/// When each of a few notes, or of a connected folder's files, last changed, for one question.
-pub use evidence::{code_dates, note_dates};
-/// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
-pub use kept_dates::KeptDates;
-/// The first line of each of a few commits.
-pub use recheck::causes::git_recheck_causes;
-/// What changed in cited files since a commit, without the lines a person must not see.
-pub use recheck::{RecheckDiffRequest, git_recheck_diffs};
+// They stand in `document-recheck` now; these are second names for the areas that still ask here.
+pub use document_recheck::{
+    FolderHistory, KeptDates, RecheckDiffRequest, code_dates, git_recheck_causes,
+    git_recheck_diffs, note_dates,
+};
 
 // May a person see this text?
 

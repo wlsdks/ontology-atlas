@@ -12,7 +12,7 @@ use super::stopped::{Conflict, InIndex, Stopped};
 use super::{FileShown, GitFinishAnswer, NotReady};
 use crate::repository_commit::GitCommitAnswer;
 use crate::repository_commit::merge::commit_stopped_merge;
-use crate::repository_commit::running::Running;
+use crate::running::Running;
 
 pub(crate) fn finish(
     turn: &Turn,

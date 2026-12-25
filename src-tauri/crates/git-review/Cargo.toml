@@ -24,6 +24,7 @@ atlas-contract = { path = "../atlas-contract" }
 build-depth = { path = "../build-depth" }
 confined-files = { path = "../confined-files" }
 connected-code = { path = "../connected-code" }
+document-recheck = { path = "../document-recheck" }
 folder-answers = { path = "../folder-answers" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }

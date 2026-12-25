@@ -10,11 +10,7 @@ fn asked(folder: &std::path::Path) -> serde_json::Value {
     let input = LastWorkInput {
         vault_path: AskedVault::from(folder),
     };
-    let answer = Fetches::<LastWork>::fetch(
-        &Reads::default(),
-        input,
-        &Budget::of(Duration::from_secs(30)),
-    );
+    let answer = Fetches::<LastWork>::fetch(&Reads, input, &Budget::of(Duration::from_secs(30)));
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 

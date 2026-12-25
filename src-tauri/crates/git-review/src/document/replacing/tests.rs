@@ -4,8 +4,9 @@ use super::super::GitRestoreResult;
 use super::*;
 use crate::held_text::{BACK, GitPutBackAnswer, MOST_HELD};
 use crate::repository_files::test_support::Planted;
-use crate::test_support::presses::{a_turn, git_held_texts, git_put_back, git_restore_file};
+use crate::test_support::presses::{git_held_texts, git_put_back, git_restore_file};
 use crate::trash::stand_in::{StandIn, install};
+use git_calls::test_git::a_turn;
 use shown_changes::changes::file_time;
 
 const FILE: &str = "orders.md";

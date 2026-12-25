@@ -4,8 +4,8 @@
 use super::hooks::wait_for;
 use super::*;
 use crate::repo::find_repo_root;
-use crate::repository_commit::running::{Doing, Part};
-use crate::test_support::presses::a_turn;
+use crate::running::{Doing, Part};
+use git_calls::test_git::a_turn;
 use shown_changes::test_support::Scratch;
 use tauri::async_runtime::block_on;
 

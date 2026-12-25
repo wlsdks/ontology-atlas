@@ -1697,6 +1697,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "document-recheck"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "build-depth",
+ "confined-files",
+ "connected-code",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "regex",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shown-changes",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-document",
+ "vault-index",
+ "vault-validation",
+]
+
+[[package]]
 name = "dom_query"
 version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2555,6 +2589,7 @@ dependencies = [
  "build-depth",
  "confined-files",
  "connected-code",
+ "document-recheck",
  "dunce",
  "folder-answers",
  "futures-util",
@@ -4463,6 +4498,7 @@ dependencies = [
  "connected-code",
  "control-tower",
  "dirs",
+ "document-recheck",
  "dunce",
  "flate2",
  "folder-answers",
@@ -4506,6 +4542,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "shown-changes",
  "source-library",
  "source-scan",
  "started-work",

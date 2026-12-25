@@ -22,7 +22,6 @@ use super::own_commit::has_identity;
 use super::repo::{
     find_repo_root, find_repo_root_or_refusal, read_head, unfinished, vault_pathspec,
 };
-use super::repository_commit::running::Doing;
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
     run_git_with_deadline, would_go_unsigned,
@@ -30,6 +29,7 @@ use super::runner::{
 use super::turn::{at_once, in_turn};
 use confined_files::StoredRecord;
 use connected_code::code_reader::refusal::path_refusal;
+use git_calls::running::Doing;
 use shown_changes::changes::{PORCELAIN_STATUS, parse_porcelain};
 use shown_changes::named_commit::is_file_at;
 use shown_changes::unseen_edits::unseen_edits;

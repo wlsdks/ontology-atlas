@@ -25,17 +25,16 @@ mod intended;
 mod made;
 pub(crate) mod merge;
 mod refusal;
-pub(crate) use git_calls::running;
 #[cfg(test)]
 mod tests;
 
+use super::running::Running;
 use chosen::Chosen;
 use entries::Index;
 use expected::Expected;
 use intended::Intended;
 use made::Since;
 use refusal::{Refusal, RefusedBy, locked_file};
-use running::Running;
 
 /// How long a small step on the index is tried again while another Git holds it.
 const LOCK_PATIENCE: Duration = Duration::from_secs(1);
