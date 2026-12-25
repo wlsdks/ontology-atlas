@@ -209,11 +209,10 @@
     }
   },
   "chat": {
-    "listLabel": "编程智能体",
     "detecting": "正在这台电脑上查找智能体…",
     "empty": {
-      "title": "还没有可对话的智能体",
-      "body": "可以在这里安装 Claude 并完成登录。如果已经装有智能体，请重新查找。"
+      "title": "还没有 Claude 和 Codex",
+      "body": "只要有其中一个，就可以在此应用中与 AI 开始工作。"
     },
     "website": "网站",
     "signedIn": "已登录",
@@ -221,9 +220,6 @@
     "next": {
       "loginUnconfirmed": {
         "body": "打开对话即可知道是否已登录。如果卡住，连接检查会找出原因。"
-      },
-      "signInTerminal": {
-        "body": "{agent} 直接使用终端的登录。用下面的命令登录后，点击“重新查找智能体”。"
       },
       "signInGuide": {
         "body": "按照 {agent} 的说明登录后，点击“重新查找智能体”。"
@@ -235,18 +231,12 @@
         "body": "查看安装说明；如果已经安装，点击“重新查找智能体”。"
       },
       "needsNode": {
-        "body": "“检查并修复”会把 Node.js 安装到应用文件夹，并校验下载文件的哈希。"
+        "body": "应用内对话需要 Node.js。“检查并修复”会把它安装到应用文件夹，并校验下载文件的哈希。"
       },
       "needsUv": {
         "body": "“检查并修复”会显示缺少什么，并当场修复应用能修复的部分。"
-      },
-      "noChat": {
-        "title": "暂无应用内对话",
-        "body": "这个智能体不经过应用的权限确认，因此应用不会与它开启对话。要在它自己的终端中使用这个文件夹，请通过 MCP 连接。"
       }
     },
-    "command": "在终端中运行的命令",
-    "copyCommand": "复制",
     "copyCommandName": "复制命令：{command}",
     "details": "详细信息",
     "facts": {
@@ -259,20 +249,39 @@
       "guardOn": "经过应用的权限确认",
       "guardOff": "在应用的权限确认之外运行",
       "verifiedNo": "尚未验证",
-      "none": "无"
+      "none": "无",
+      "program": "程序"
     },
     "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。",
-    "ownSignIn": "与终端分开登录",
-    "terminalSignIn": "与终端相同的登录",
-    "needsAccount": "需要 Claude 付费方案或 Anthropic Console 账户。",
-    "pickWay": "选择后会打开浏览器",
-    "waiting": "请在浏览器中完成登录",
-    "waitingNext": "完成后会自动继续",
+    "waiting": "请在浏览器中完成登录。",
+    "waitingNext": "完成后会自动继续。",
     "stop": "停止",
     "others": "其他 {count} 个智能体",
-    "hideOthers": "收起其他智能体",
     "more": "{agent} 对话的更多操作",
-    "errorDetails": "错误内容"
+    "errorDetails": "错误内容",
+    "othersSome": "{names} 等",
+    "check": "检查连接",
+    "close": "关闭",
+    "detailsOf": "{agent} 详细信息",
+    "checkOf": "{agent} 连接检查",
+    "noChat": "应用内暂无对话。",
+    "noChatMcp": "要在终端中使用此文件夹，请通过 MCP 连接。",
+    "here": "在这台电脑上",
+    "notYet": "尚未安装",
+    "needs": "所需内容",
+    "needsPlan": "Claude 付费方案或 Anthropic Console",
+    "atlasInstalls": "由 Atlas 安装",
+    "signInAfter": "安装完成后在浏览器中登录",
+    "installsItself": "自行安装",
+    "guideFirst": "在终端中登录后，也可以在应用中与 {agent} 对话。",
+    "signInByCommand": "在终端中用 <command></command> 登录后，会显示在这里",
+    "signInOnce": "要在应用中与 {agent} 对话，请登录一次。与终端的登录分开。",
+    "pickAccount": "用哪个账户登录？选择后会打开浏览器。",
+    "unconfirmed": "无法确认登录。",
+    "installFirst": "要在应用中对话，请先准备 {agent}。",
+    "needsNodeFirst": "应用内对话需要 Node.js。准备时会一并安装。",
+    "installFailed": "无法安装。",
+    "nothingInstalled": "没有安装任何新内容。停止的原因见错误内容。"
   },
   "mcp": {
     "lede": "连接一次，编程智能体在自己的终端里开始工作前就会先读这张地图。",
@@ -309,27 +318,21 @@
     "undoFailed": "无法撤销，没有更改任何内容。"
   },
   "accounts": {
-    "newTasks": "新任务使用此账户打开",
-    "opensWith": "{whose, select, computer {使用终端账户打开} other {使用 {name} 账户打开}}",
     "usedIn": "用于 {project}",
     "usedInMany": "用于 {count} 个项目",
     "computer": "终端账户",
     "menu": "{name} 的菜单",
-    "chatRow": "地图旁的对话",
-    "chatOwn": "已单独登录",
-    "program": "程序",
-    "change": "更改",
-    "alias": "通过你在 shell 中设置的别名打开",
+    "chatRow": "Atlas 对话",
     "missing": "你的 shell 找不到 {command} 命令。",
-    "choose": "选择程序…",
-    "unchoose": "改回 shell 找到的程序",
-    "notIt": "此文件没有以 {agent} 的身份响应。请选择 {command} 程序。",
     "checking": "正在检查…",
     "noAnswer": "你的 shell 在 {seconds} 秒内没有响应。shell 配置文件耗时较长时会出现这种情况。",
     "signedOut": "未登录",
+    "updateToSee": "更新 Claude Code 后即可看到账户",
+    "notRead": "无法确认账户",
+    "shellDecides": "账户由你的 shell 设置决定",
+    "key": "API key",
     "endsSoon": "登录将于 {date} 到期",
     "keyUsed": "{whose, select, all {此密钥优先于所有账户} computer {此密钥优先于终端账户} other {此密钥优先于 {name} 账户}}",
-    "switched": "{whose, select, computer {终端账户} other {{name} 账户}}的登录已更改",
     "before": "之前是 {before}",
     "accept": "使用更改后的账户",
     "folderGone": "文件夹不存在",
@@ -352,11 +355,10 @@
     "inUse": "有 {count} 个任务正在使用此账户运行。请结束后重试。",
     "add": {
       "action": "添加账户",
-      "here": "已登录的账户",
-      "elsewhere": "其他应用的文件夹",
-      "elsewhereWhat": "如果该应用更改登录或删除文件夹，这里也会随之改变，显示的账户名称可能会滞后更新。",
-      "looking": "正在查找…",
-      "none": "没有找到其他账户",
+      "here": "这台电脑上已登录的账户。",
+      "elsewhereWhat": "这个文件夹由其他应用管理。在那里更改登录后，这里也会随之更改。",
+      "looking": "正在查找这台电脑上已登录的账户…",
+      "none": "没有找到其他账户。如果您在其他文件夹中登录过，请选择该文件夹。",
       "use": "添加",
       "chooseFolder": "选择其他文件夹…",
       "notSignedIn": "此文件夹中没有 {agent} 的登录。请选择你登录时使用的文件夹。",
@@ -369,7 +371,48 @@
       "consoleWarn": "选择 Anthropic Console 可能会结束这台电脑上的 Claude 订阅登录。",
       "stop": "停止",
       "notFinished": "登录没有完成，因此没有添加任何内容。",
-      "same": "浏览器登录的是已在列表中的账户：{name}。请在浏览器中切换账户，然后重新登录。"
-    }
+      "same": "浏览器登录的是已在列表中的账户：{name}。请在浏览器中切换账户，然后重新登录。",
+      "title": "添加 {agent} 账户",
+      "useName": "添加：{address}",
+      "hereWhat": "Atlas 既不读取也不复制登录信息。"
+    },
+    "usage": {
+      "fiveHour": "5 小时",
+      "weekly": "每周",
+      "afterAnswer": "尚未收到用量",
+      "none": "未收到此账户的用量",
+      "codex": "暂时无法查看 Codex 用量"
+    },
+    "refused": {
+      "otherAccount": "这个文件夹属于另一个账户。",
+      "notListed": "此账户不在列表中。",
+      "tooMany": "最多可以添加 {most} 个账户。",
+      "nameEmpty": "请输入名称。",
+      "notKept": "无法保存，请重试。",
+      "listDamaged": "无法读取账户列表。重新添加账户后会使用新的列表。",
+      "listNewer": "此账户列表由更新版本的 Atlas 创建，请更新 Atlas。",
+      "listUnreadable": "无法读取账户列表。",
+      "signInChanged": "登录在此期间已更改。如果现在显示的账户正确，请再点击一次。"
+    },
+    "column": {
+      "account": "账户",
+      "fiveHour": "5 小时用量",
+      "weekly": "每周用量",
+      "newTasks": "打开新任务的账户"
+    },
+    "chatSentence": {
+      "own": "在应用中与 {agent} 对话。登录与上面的账户分开。",
+      "same": "在应用中与 {agent} 对话。直接使用上面的 {agent} 登录。",
+      "named": "在应用中与 {agent} 对话。已用 {address} 单独登录。",
+      "plain": "在应用中与 {agent} 对话。"
+    },
+    "signInByTerminal": "在终端中打开 <command></command> 并登录后，会显示在这里",
+    "signInEnded": "用此账户开始新任务，然后输入 <command></command>，即可重新登录",
+    "askAgain": "重新检查",
+    "checkSignIn": "重新检查登录",
+    "signInChanged": "此账户的登录已更改",
+    "shellNoUsage": "账户会随 Shell 设置而变，因此不显示用量",
+    "keyForAll": "<key></key> 会优先于所有账户使用",
+    "addAgain": "重新添加账户即可换成新列表。"
   }
 }

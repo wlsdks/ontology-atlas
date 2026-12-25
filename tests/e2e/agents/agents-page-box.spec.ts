@@ -4,8 +4,8 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { SMALLEST_WINDOW, setTextSize } from "../page-fit";
 
 /**
- * The agents tab is a work area: its list starts at the rail, its page meets the window's edge, and the
- * page's text keeps one measure at the left however wide the window is.
+ * The agents tab is one page of blocks: they share both edges, what a person can press ends on one of two lines, and no
+ * window it opens in cuts a name or scrolls sideways.
  */
 
 const agent = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
@@ -15,7 +15,7 @@ const agent = (id: string, label: string, extra: Record<string, unknown> = {}) =
 });
 
 for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const) {
-  test(`the list meets the rail, every row starts on one edge and only the list scrolls under many agents (${width})`, async ({ page }) => {
+  test(`the blocks share both edges and the presses end on at most two lines (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const runtimes = [
       agent("claude-acp", "Claude Agent"),
@@ -27,74 +27,51 @@ for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const)
     await page.getByTestId("app-nav-rail-item-agents").click();
     // A folder no agent reads yet lands on MCP; this measures the agents tab.
     await page.getByTestId("agents-tab-agents").click();
-    await expect(page.getByTestId("agents-chat-row-claude-acp")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("agents-plate-claude-acp")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("agents-find-again")).toBeInViewport({ ratio: 1 });
     await page.getByTestId("agents-not-here-toggle").click();
     await expect(page.getByTestId("agents-not-here").getByRole("listitem")).toHaveCount(44);
-    await page.getByTestId("agents-chat-details").click();
     await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 
     const read = await page.evaluate(() => {
-      const one = (selector: string) => document.querySelector<HTMLElement>(selector)!;
-      const list = one('[data-testid="agents-chat-list"]').getBoundingClientRect();
-      const pane = one('[data-testid="agents-chat-page"]').getBoundingClientRect();
-      const row = one('[data-testid="agents-chat-row-claude-acp"]').getBoundingClientRect();
-      const again = one('[data-testid="agents-find-again"]').getBoundingClientRect();
-      const starts = ['[data-testid="agents-chat-state"] > div:last-child', '[data-testid="agents-chat-facts"] > div:last-child', '[data-testid="agents-chat-details"]', '[data-testid="agent-doctor-scan"]']
-        .map((selector) => Math.round(one(selector).getBoundingClientRect().left));
+      const boxes = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
+      const plates = boxes('[data-testid^="agents-plate-"]');
+      const presses = boxes('[data-testid^="agents-plate-"] :is(button, a)').filter((box) => box.width > 0 && box.left > window.innerWidth / 2);
       return {
-        listWidth: Math.round(list.width),
-        rowMeetsPage: Math.abs(row.right - pane.left),
-        pageMeetsWindow: Math.abs(pane.right - window.innerWidth),
-        starts: new Set(starts).size,
-        measure: Math.round(one("article").getBoundingClientRect().width),
-        againInView: again.bottom <= window.innerHeight,
-        listScrolls: [...document.querySelectorAll('[data-testid="agents-chat-list"] > div')].some((el) => el.scrollHeight > el.clientHeight + 1),
-        windowScrolls: document.documentElement.scrollHeight > window.innerHeight + 1,
+        plates: plates.length,
+        lefts: new Set(plates.map((box) => Math.round(box.left))).size,
+        rights: new Set(plates.map((box) => Math.round(box.right))).size,
+        fewPressEdges: new Set(presses.map((box) => Math.round(box.right))).size <= 2,
+        hasPresses: presses.length > 0,
+        sideways: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
-    expect(read).toEqual({
-      listWidth: 248, rowMeetsPage: 0, pageMeetsWindow: 0, starts: 1, measure: width === 1040 ? 728 : 960, againInView: true, listScrolls: true, windowScrolls: false,
-    });
+    expect(read).toEqual({ plates: 2, lefts: 1, rights: 1, fewPressEdges: true, hasPresses: true, sideways: false });
+    // The last of many agents can be reached.
+    await page.getByTestId("agents-chat-row-other-43").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("agents-chat-row-other-43")).toBeInViewport({ ratio: 1 });
   });
 }
 
-test("with no agent found the page draws one centred stage, which offers the search", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installDesktopRailRuntime(page);
-  await mountDesktopVault(page);
-  await page.getByTestId("app-nav-rail-item-agents").click();
-  await page.getByTestId("agents-tab-agents").click();
-  const stage = page.getByTestId("agents-chat-empty");
-  await expect(stage).toBeVisible({ timeout: 60_000 });
-  await expect(stage.getByTestId("agents-find-again")).toBeVisible();
-  await expect(page.getByTestId("agents-find-again")).toHaveCount(1);
-  const off = await stage.evaluate((shown) => {
-    const pane = document.querySelector('[data-testid="agents-chat"]')!.getBoundingClientRect();
-    const box = shown.getBoundingClientRect();
-    return Math.abs((box.left + box.right) / 2 - (pane.left + pane.right) / 2);
-  });
-  expect(off).toBeLessThanOrEqual(2);
-});
-
-/* Found at 1040 wide: beside two presses the detail's name was cut to its first letter. */
+/* Found at 1040 wide: beside two presses the name was cut to its first letter. */
 for (const locale of ["en", "ko"]) {
   for (const size of ["default", "larger"] as const) {
     test(`an agent's name and state read whole beside its presses in the smallest window (${locale}, ${size} text)`, async ({ page }) => {
       await page.setViewportSize(SMALLEST_WINDOW);
       await setTextSize(page, size);
-      const runtimes = [{
-        id: "claude-acp", label: "Claude Agent", description: "Short words.", verified: true, isolated: true, icon: null, brandInk: null,
-        website: "https://example.com", license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, state: "ready",
-      }];
+      const runtimes = [agent("claude-acp", "Claude Agent")];
       await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
       await mountDesktopVault(page, locale);
       await page.getByTestId("app-nav-rail-item-agents").click();
-      for (const [tab, name] of [["agents-tab-agents", "#agents-chat-detail-name"], ["agents-tab-mcp", "#agents-mcp-detail-name"]] as const) {
+      for (const [tab, block, name] of [
+        ["agents-tab-agents", '[data-testid="agents-plate-claude-acp"]', '[data-testid="agents-plate-claude-acp"] h2'],
+        ["agents-tab-mcp", "#agents-mcp-detail-name", "#agents-mcp-detail-name"],
+      ] as const) {
         await page.getByTestId(tab).click();
         const heading = page.locator(name);
         await expect(heading).toBeVisible({ timeout: 60_000 });
-        const cut = await heading.evaluate((element) =>
-          [element, ...document.querySelectorAll('[data-testid="agents-chat-state"] *')].filter((line) => line.clientWidth > 0 && line.scrollWidth > line.clientWidth + 1 && getComputedStyle(line).overflowX !== "visible").map((line) => line.textContent));
+        const cut = await page.locator(block).evaluate((element) =>
+          [element, ...element.querySelectorAll("*")].filter((line) => line.clientWidth > 0 && line.scrollWidth > line.clientWidth + 1 && getComputedStyle(line).overflowX !== "visible").map((line) => line.textContent));
         expect(cut, `${tab} cuts its words`).toEqual([]);
         await expect(heading).toBeInViewport({ ratio: 1 });
       }

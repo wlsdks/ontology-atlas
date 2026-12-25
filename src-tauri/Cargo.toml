@@ -15,6 +15,7 @@ domain = "shell"
 # The `mcp-server` family crates depend on neither `tauri` nor an async runtime, so the app can
 # link them; `mcp-server` alone builds the `ontology-atlas-mcp` program.
 members = [
+  "crates/agent-accounts",
   "crates/vault-index",
   "crates/agent-undo",
   "crates/analysis-archive-format",
@@ -278,6 +279,9 @@ machine-facts = { path = "crates/machine-facts" }
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
 terminal-host = { path = "crates/terminal-host" }
+# The person's accounts of Claude Code (`src/app_shell/agent_accounts.rs`). A workspace crate whose
+# dependencies are all linked here.
+agent-accounts = { path = "crates/agent-accounts" }
 # What a person starts from a sentence: a folder and a branch with an agent in them
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }

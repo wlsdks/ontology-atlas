@@ -112,6 +112,17 @@ describe("Dialog modality contract", () => {
     expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 
+  it("stays open at a second quick press in the same place, though it counts as a click of its own, and closes at one elsewhere", () => {
+    render(<Harness />);
+    const opener = screen.getByTestId("opener");
+    fireEvent.click(opener, { detail: 1, clientX: 300, clientY: 200 });
+    const scrim = screen.getByRole("dialog").parentElement as HTMLElement;
+    fireEvent.click(scrim, { detail: 1, clientX: 301, clientY: 200 });
+    expect(scrim).not.toHaveAttribute("inert");
+    fireEvent.click(scrim, { detail: 1, clientX: 8, clientY: 8 });
+    expect(scrim).toHaveAttribute("inert");
+  });
+
   it("closes on a scrim click but not on a click inside the panel", () => {
     let closed = 0;
     render(<Harness onCloseSpy={() => (closed += 1)} />);

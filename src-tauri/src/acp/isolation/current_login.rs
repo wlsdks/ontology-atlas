@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::copied_sign_in::{Held, held_in};
-use super::sign_in_question::{ANSWER_WAIT, About, ask};
+use super::sign_in_question::{ANSWER_WAIT, About, Said, ask, by_itself, held_by_a_shell, who};
 
 /// The sign-in a conversation started now would use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -37,16 +37,20 @@ impl ClaudeFolder<'_> {
     /// Whether Atlas's own folder is signed in now; `None` when `claude` gives no answer, or the
     /// folder's login is being deleted.
     pub(crate) fn signed_in(&self) -> Option<bool> {
+        self.said_here().map(|said| said.signed_in)
+    }
+
+    fn said_here(&self) -> Option<Said> {
         match held_in(&self.dir()) {
             // `claude` would make its files in a folder that holds no login, and might renew a copy.
-            Held::Unmarked | Held::Nothing => Some(false),
+            Held::Unmarked | Held::Nothing => Some(Said::bare(false)),
             #[cfg(target_os = "macos")]
             Held::Unanswered => None,
             Held::Own => {
                 let dir = self.dir();
-                ask(
+                who(
                     About::Folder(dir.clone()),
-                    self.question_about(dir),
+                    self.question_about(dir, held_by_a_shell),
                     (),
                     ANSWER_WAIT,
                 )
@@ -57,26 +61,38 @@ impl ClaudeFolder<'_> {
     /// Whether a conversation would be signed in. `None` when a login may be here and `claude` gives no
     /// answer about it.
     pub(crate) fn chats_are_signed_in(&self) -> Option<bool> {
-        if self.signed_in()? {
-            return Some(true);
+        self.said_of_the_chats().map(|said| said.signed_in)
+    }
+
+    fn said_of_the_chats(&self) -> Option<Said> {
+        let here = self.said_here()?;
+        if here.signed_in {
+            return Some(here);
         }
         // One made here stays the person's choice even when it lapsed, and no conversation starts over
         // one that nobody made here, so the computer's own answers for neither.
         if matches!(held_in(&self.dir()), Held::Own | Held::Unmarked) {
-            return Some(false);
+            return Some(Said::bare(false));
         }
-        self.signed_in_everywhere()
+        self.signed_in_everywhere().map(Said::bare)
     }
 
     /// As [`Self::chats_are_signed_in`], and whose sign-in it is, which takes one question more.
     pub(crate) fn current_login(&self) -> Option<CurrentLogin> {
-        Some(if !self.chats_are_signed_in()? {
+        self.current_login_and_address().map(|(login, _)| login)
+    }
+
+    /// The address is the one of Atlas's own folder, which the chats use before the computer's.
+    pub(crate) fn current_login_and_address(&self) -> Option<(CurrentLogin, Option<String>)> {
+        let said = self.said_of_the_chats()?;
+        let login = if !said.signed_in {
             CurrentLogin::SignedOut
         } else if self.signed_in_everywhere() == Some(true) {
             CurrentLogin::Computer
         } else {
             CurrentLogin::App
-        })
+        };
+        Some((login, said.address))
     }
 
     /// `Err` when a conversation started now would only be refused, or would run on a sign-in the
@@ -102,7 +118,7 @@ impl ClaudeFolder<'_> {
         let empty = tempfile::tempdir().ok()?;
         ask(
             About::Computer(self.cli.to_path_buf()),
-            self.question_about(empty.path().to_path_buf()),
+            self.question_about(empty.path().to_path_buf(), by_itself),
             empty,
             ANSWER_WAIT,
         )
@@ -110,11 +126,14 @@ impl ClaudeFolder<'_> {
 
     /// `claude auth status` for `config_dir`, in the session's cleared environment: an inherited
     /// `ANTHROPIC_API_KEY` answers "logged in" for a folder the session cannot use.
-    fn question_about(&self, config_dir: PathBuf) -> impl Fn() -> Command + Send + use<> {
+    fn question_about(
+        &self,
+        config_dir: PathBuf,
+        started: fn(&Path) -> Command,
+    ) -> impl Fn() -> Command + Send + use<> {
         let (cli, path_env) = (self.cli.to_path_buf(), self.path_env.to_owned());
         move || {
-            let mut command = Command::new(&cli);
-            crate::child_process::no_console::hide_console(&mut command);
+            let mut command = started(&cli);
             crate::child_process::working_dir::run_from_temp_dir(&mut command);
             crate::acp::launch::runtime_environment::apply_runtime_environment(
                 &mut command,

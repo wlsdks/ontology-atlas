@@ -9,7 +9,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 import en from '../../../../../messages/en.json';
 import { chatAgentListOf } from '../../model/chat-agents';
-import { ChatAgentDetail } from './ChatAgentDetail';
+import { OwnSignInPlate } from './OwnSignInPlate';
 
 /** What the connection check says beside a Remove and a sign-in made on the same page. */
 
@@ -44,43 +44,61 @@ async function show(state: AcpRuntimeStatus['state'], answers: Record<string, ()
   const entry = chatAgentListOf([runtime], [], true).chats[0]!;
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
-      <ChatAgentDetail entry={entry} hasMcp={false} onOpenChat={vi.fn()} onOpenMcp={vi.fn()} onRuntimesChanged={vi.fn()} onKeepSelected={vi.fn()} />
+      <OwnSignInPlate entry={entry} under={null} height="short" below={false} rows={null} onOpenChat={vi.fn()} onChecked={vi.fn()} onRuntimesChanged={vi.fn()} />
     </IntlProvider>,
   );
-  // A Remove that failed before is still told, and then Details stands open already.
-  const details = screen.getByTestId('agents-chat-details');
-  if (details.getAttribute('aria-expanded') === 'false') fireEvent.click(details);
 }
 
+const fromMenu = (row: string) => {
+  fireEvent.click(screen.getByTestId('agents-chat-menu'));
+  fireEvent.click(screen.getByTestId(row));
+};
+/** The check runs as its sheet opens. */
+const check = () => fromMenu('agents-chat-check');
+const closeCheck = async () => {
+  fireEvent.click(screen.getByTestId('agents-check-close'));
+  await waitFor(() => expect(screen.queryByTestId('agents-check')).toBeNull());
+};
+
 const pressRemove = async () => {
+  await closeCheck();
+  fromMenu('agents-chat-details');
   fireEvent.click(await screen.findByTestId('agent-setup-remove'));
   fireEvent.click(await screen.findByTestId('agent-setup-remove-confirmed'));
 };
 
+/** Opened again, the sheet checks anew; until that answers it must show nothing from before. */
+const checkAgainUnanswered = async (answers: Record<string, () => unknown>) => {
+  answers.acp_diagnose = () => new Promise(() => undefined);
+  check();
+  await screen.findByTestId('agents-check');
+  expect(screen.queryByTestId('agent-doctor-all-clear')).toBeNull();
+  expect(screen.queryByTestId('agent-doctor-reset')).toBeNull();
+};
+
 it('takes the check back once Remove took what it found, with the Reconnect that would bring the sign-in back', async () => {
-  await show('ready', { acp_setup_remove: () => ({ nodeKept: null, chatsEnded: false }) });
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  const answers: Record<string, () => unknown> = { acp_setup_remove: () => ({ nodeKept: null, chatsEnded: false }) };
+  await show('ready', answers);
+  check();
   await screen.findByTestId('agent-doctor-all-clear');
   await screen.findByTestId('agent-doctor-reset');
   await pressRemove();
   await screen.findByTestId('agent-setup-removed');
-  expect(screen.queryByTestId('agent-doctor-all-clear')).toBeNull();
-  expect(screen.queryByTestId('agent-doctor-reset')).toBeNull();
-  expect(screen.getByTestId('agent-doctor-scan')).toBeEnabled();
+  await checkAgainUnanswered(answers);
 });
 
 it('draws no answer of a check that ran while Remove did', async () => {
   let answer!: (checks: unknown) => void;
-  await show('ready', {
+  const answers: Record<string, () => unknown> = {
     acp_setup_remove: () => ({ nodeKept: null, chatsEnded: false }),
     acp_diagnose: () => new Promise((resolve) => { answer = resolve; }),
-  });
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  };
+  await show('ready', answers);
+  check();
   await pressRemove();
   await screen.findByTestId('agent-setup-removed');
-  expect(screen.getByTestId('agent-doctor-scan')).toBeEnabled();
   await act(async () => answer(allWell));
-  expect(screen.queryByTestId('agent-doctor')).toBeNull();
+  await checkAgainUnanswered(answers);
 });
 
 it.each([
@@ -88,26 +106,13 @@ it.each([
   { code: 'signInKept', by: 'keychain', detail: 'x', chatsEnded: true },
   { code: 'failed', detail: 'x', chatsEnded: true },
 ])('takes the check back when Remove stopped partway: $code', async (error) => {
-  await show('ready', { acp_setup_remove: () => { throw error; } });
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  const answers: Record<string, () => unknown> = { acp_setup_remove: () => { throw error; } };
+  await show('ready', answers);
+  check();
   await screen.findByTestId('agent-doctor-reset');
   await pressRemove();
   await screen.findByTestId('agent-setup-remove-error');
-  expect(screen.queryByTestId('agent-doctor-all-clear')).toBeNull();
-  expect(screen.queryByTestId('agent-doctor-reset')).toBeNull();
-});
-
-it.each([
-  { code: 'busy', folder: 'work/shop', chatsEnded: false },
-  { code: 'installing', runtimeId: 'codex-acp', chatsEnded: false },
-  { code: 'chatStillRunning', detail: 'x', chatsEnded: true },
-])('keeps the check when Remove deleted nothing: $code', async (refusal) => {
-  await show('ready', { acp_setup_remove: () => { throw refusal; } });
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
-  await screen.findByTestId('agent-doctor-all-clear');
-  await pressRemove();
-  await screen.findByTestId('agent-setup-remove-error');
-  expect(screen.getByTestId('agent-doctor-all-clear')).toBeInTheDocument();
+  await checkAgainUnanswered(answers);
 });
 
 it.each<[AcpRuntimeStatus['state'], number]>([
@@ -115,23 +120,29 @@ it.each<[AcpRuntimeStatus['state'], number]>([
   ['ready', 1],
 ])('with the list at %s, a check that finds no sign-in offers %i presses of its own, so that the page has one', async (state, presses) => {
   await show(state, { acp_diagnose: () => [{ ...allWell[0], state: 'problem', fixable: true, detail: null }] });
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  check();
   await screen.findByTestId('agent-doctor-check-login');
   expect(screen.queryAllByTestId('agent-doctor-fix-login')).toHaveLength(presses);
   expect(screen.queryAllByTestId('agent-doctor-next-login-sign-in')).toHaveLength(presses);
 });
 
 it('takes back a check that found nobody signed in once the page signed in', async () => {
-  await show('login-unknown', {
+  const answers: Record<string, () => unknown> = {
     acp_setup_plan: () => ({ ...plan, facts: { ...plan.facts, signIn: 'signed-out' }, steps: [{ kind: 'sign-in', version: null, size: null, commands: [] }] }),
     acp_diagnose: () => [{ ...allWell[0], state: 'problem', fixable: true, detail: null }],
     acp_repair: () => allWell,
-  });
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  };
+  await show('login-unknown', answers);
+  check();
   await screen.findByTestId('agent-doctor-check-login');
+  await closeCheck();
   fireEvent.click(screen.getByTestId('agents-chat-sign-in'));
   fireEvent.click(await screen.findByTestId('sign-in-way-plan'));
-  await waitFor(() => expect(screen.queryByTestId('agent-doctor-check-login')).toBeNull());
+  await waitFor(() => expect(screen.queryByTestId('sign-in-ways')).toBeNull());
+  answers.acp_diagnose = () => new Promise(() => undefined);
+  check();
+  await screen.findByTestId('agents-check');
+  expect(screen.queryByTestId('agent-doctor-check-login')).toBeNull();
 });
 
 it.each<[AcpRuntimeStatus['state'], 'ok' | 'problem' | 'unknown', number]>([
@@ -144,7 +155,7 @@ it.each<[AcpRuntimeStatus['state'], 'ok' | 'problem' | 'unknown', number]>([
   const stop = onAcpRuntimesChanged(changed);
   await show(state, { acp_diagnose: () => [{ ...allWell[0], state: login }] });
   changed.mockClear();
-  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  check();
   await screen.findByTestId('agent-doctor');
   expect(changed).toHaveBeenCalledTimes(times);
   stop();

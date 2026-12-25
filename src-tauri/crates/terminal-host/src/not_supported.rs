@@ -53,6 +53,12 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
+    pub fn hear_usage(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    pub fn clear_what_a_crash_left() {}
+
     pub fn detach_pages(&self) {}
 
     pub fn end_all(&self) -> Option<usize> {

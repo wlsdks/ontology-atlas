@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 
 /**
@@ -5,6 +7,28 @@ import { cn } from '@/shared/lib/cn';
  * mark could inject style.
  */
 const BUNDLED_MARK = /^\/acp-icons\/[a-z0-9-]+\.svg$/;
+
+function maskOf(src: string, ink: string): CSSProperties {
+  const image = `url("${src}")`;
+  return {
+    backgroundColor: ink,
+    maskImage: image,
+    WebkitMaskImage: image,
+    maskRepeat: 'no-repeat',
+    WebkitMaskRepeat: 'no-repeat',
+    maskPosition: 'center',
+    WebkitMaskPosition: 'center',
+    maskSize: 'contain',
+    WebkitMaskSize: 'contain',
+  };
+}
+
+/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, or `sm` in a list. */
+export function MakerMark({ src, size = 'md' }: { src: string | null; size?: 'sm' | 'md' }) {
+  const safe = src && BUNDLED_MARK.test(src) ? src : null;
+  const small = size === 'sm';
+  return <span aria-hidden data-maker-mark={safe ? 'true' : 'empty'} className={cn('shrink-0', small ? 'size-4' : 'size-8')} style={safe ? maskOf(safe, small ? 'var(--color-text-secondary)' : 'var(--color-text-primary)') : undefined} />;
+}
 
 /**
  * One other product's mark. Drawn as
@@ -30,17 +54,7 @@ export function VendorMark({ src, ink }: { src: string | null; ink: string | nul
           aria-hidden
           data-vendor-mark-ink={ink ? 'brand' : 'neutral'}
           className="size-5"
-          style={{
-            backgroundColor: ink ?? 'var(--color-vendor-mark-ink)',
-            maskImage: `url("${safe}")`,
-            WebkitMaskImage: `url("${safe}")`,
-            maskRepeat: 'no-repeat',
-            WebkitMaskRepeat: 'no-repeat',
-            maskPosition: 'center',
-            WebkitMaskPosition: 'center',
-            maskSize: 'contain',
-            WebkitMaskSize: 'contain',
-          }}
+          style={maskOf(safe, ink ?? 'var(--color-vendor-mark-ink)')}
         />
       ) : null}
     </span>

@@ -371,6 +371,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
+| `agent-accounts` | foundation | hosted-sessions | `src-tauri/crates/agent-accounts` |
 | `agent-protocol` | foundation | shared | `src-tauri/crates/agent-protocol` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |

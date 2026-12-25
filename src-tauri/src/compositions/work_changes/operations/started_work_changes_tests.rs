@@ -3,12 +3,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
+use agent_accounts::Accounts;
 use atlas_contract::{Budget, Fetch, Fetches};
 #[cfg(target_os = "macos")]
 use folder_answers::evidence::Placing;
 use serde_json::{Value, json};
-use started_work::{BaseLine, Settings, StartedWork};
-use terminal_host::Terminals;
+use started_work::{BaseLine, OwnStatusLine, Settings, StartedWork};
+use terminal_host::{SignIns, Terminals};
 
 use super::{StartedWorkChanges, StartedWorkChangesInput};
 use crate::compositions::work_changes::reads::{FindPlaces, Reads};
@@ -24,6 +25,8 @@ const SETTINGS: Settings = Settings {
         })
     },
     have_begun: |_| Vec::new(),
+    holds_conversation: |_, _, _| false,
+    own_status_line: |_, _| OwnStatusLine::None,
 };
 
 /// A repository `shop` and what an earlier Atlas kept of two tasks started in it.
@@ -68,7 +71,7 @@ impl Desk {
         keeps("pays", 1);
         keeps("cards", 2);
         let host = Terminals::for_account("tester", &home, Path::new("/bin/sh"));
-        let work = StartedWork::new(SETTINGS, host);
+        let work = StartedWork::new(SETTINGS, host, Accounts::default(), SignIns::default());
         work.keep_in(&kept);
         let reads = Reads::of(
             work,
