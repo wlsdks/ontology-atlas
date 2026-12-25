@@ -790,7 +790,7 @@ pub(crate) async fn vault_index_forget(
             Some(root_path) => super::chosen_projects::forget(
                 &chosen,
                 &root_path,
-                staying_root_paths,
+                &staying_root_paths,
                 forget_history,
             ),
             None => super::chosen_projects::forget_everything(&chosen),

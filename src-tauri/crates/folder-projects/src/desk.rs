@@ -228,11 +228,7 @@ impl Desk {
             let folder = held.folder.clone().ok_or(NotOpened::NotListed)?;
             let seen: Vec<Sighting> = held.sightings().cloned().collect();
             let looked = held.looked.as_ref().filter(|_| held.is_over);
-            (
-                folder,
-                seen,
-                looked.map(|one| one.sight).unwrap_or_default(),
-            )
+            (folder, seen, looked.map_or_default(|one| one.sight))
         };
         let listed: HashSet<&PathBuf> = seen.iter().map(|one| &one.path).collect();
         if chosen.is_empty() || !chosen.iter().all(|path| listed.contains(path)) {
@@ -486,7 +482,7 @@ impl Desk {
         // What was told stays told until it is answered.
         let before = self.open_state().ok();
         let before = before.filter(|open| open.kept.folder == folder && start == Start::Never);
-        let mut followed = before.map(|open| open.followed).unwrap_or_default();
+        let mut followed = before.map_or_default(|open| open.followed);
         followed.new.retain(|one| !kept.lists(&one.path));
         let is_kept = self.choices.is_saved(folder);
         self.show(kept, there, followed, is_kept);

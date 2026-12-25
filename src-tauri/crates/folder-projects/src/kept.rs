@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
+use confined_files::{ProbeFolder, StoredError, StoredRecord, read_stored, replace_stored};
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -17,6 +17,8 @@ use crate::opened::NotOpened;
 
 const FORMAT: u32 = 1;
 const FORMAT_FIELD: &str = "format";
+/// Of a newer record, which is not read as one: cut there, it is an error.
+const NEWER_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -306,7 +308,11 @@ pub(crate) fn is_named_by_newer(file: &Path, folder: Option<&Path>) -> io::Resul
     let Some(folder) = folder else {
         return Ok(true);
     };
-    let record: Value = serde_json::from_slice(&std::fs::read(file)?)?;
+    let (Some(records), Some(name)) = (file.parent(), file.file_name()) else {
+        return Ok(true);
+    };
+    let text = ProbeFolder::open(records)?.read_prefix(&name.to_string_lossy(), NEWER_BYTES)?;
+    let record: Value = serde_json::from_slice(&text)?;
     Ok(names(&record, &folder.to_string_lossy()))
 }
 

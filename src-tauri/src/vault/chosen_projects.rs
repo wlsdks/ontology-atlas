@@ -16,12 +16,12 @@ use crate::coded_error::coded;
 pub(super) fn forget(
     desk: &Desk,
     root_path: &str,
-    listed: Vec<String>,
+    listed: &[String],
     forget_history: impl Fn(&Path) -> io::Result<()>,
 ) -> Result<(), String> {
     let said = |path: &Path| path.to_string_lossy().into_owned();
     let taken = desk.forget(Path::new(root_path), |leaving| {
-        let mut staying = listed.clone();
+        let mut staying = listed.to_vec();
         staying.extend(leaving.elsewhere.iter().map(|path| said(path)));
         let Some(projects) = &leaving.projects else {
             return forget_folder(root_path, staying, Known::ByItsGrant, &forget_history);
@@ -135,7 +135,7 @@ mod tests {
         let desk = opened(&folder);
         let dev = said(&folder.join("dev"));
         let staying = vec![said(&folder.join("work")), said(&folder.join("dev/blog"))];
-        assert_eq!(forget(&desk, &dev, staying, |_| Ok(())), Ok(()));
+        assert_eq!(forget(&desk, &dev, &staying, |_| Ok(())), Ok(()));
         drop(scope);
         assert_eq!(granted(&folder), ["dev/blog", "work/tool"]);
         assert_eq!(desk.opened(0).opened, None);
@@ -149,12 +149,7 @@ mod tests {
         let scope = grants_of(&folder);
         let desk = opened(&folder);
         let dev = said(&folder.join("dev"));
-        let refused = forget(
-            &desk,
-            &dev,
-            Vec::new(),
-            |_| Err(io::ErrorKind::Other.into()),
-        );
+        let refused = forget(&desk, &dev, &[], |_| Err(io::ErrorKind::Other.into()));
         assert!(refused.is_err());
         drop(scope);
         assert_eq!(granted(&folder), ["dev/shop", "dev/blog", "work/tool"]);
@@ -213,19 +208,22 @@ mod tests {
         // Its own row goes first: the picked folder has it open still, so nothing of it is deleted.
         let nothing_deleted = |_: &Path| -> io::Result<()> { panic!("deleted") };
         assert_eq!(
-            forget(&desk, &shop, vec![dev.clone()], nothing_deleted),
+            forget(&desk, &shop, std::slice::from_ref(&dev), nothing_deleted),
             Ok(())
         );
         drop(scope);
         assert_eq!(granted(&folder), ["dev/shop", "dev/blog", "work/tool"]);
 
         let (scope, desk) = launch(&folder);
-        assert_eq!(forget(&desk, &dev, vec![shop.clone()], |_| Ok(())), Ok(()));
+        assert_eq!(
+            forget(&desk, &dev, std::slice::from_ref(&shop), |_| Ok(())),
+            Ok(())
+        );
         drop(scope);
         assert_eq!(granted(&folder), ["dev/shop", "work/tool"]);
 
         let (scope, desk) = launch(&folder);
-        assert_eq!(forget(&desk, &shop, Vec::new(), |_| Ok(())), Ok(()));
+        assert_eq!(forget(&desk, &shop, &[], |_| Ok(())), Ok(()));
         drop(scope);
         assert_eq!(granted(&folder), ["work/tool"]);
     }
@@ -240,7 +238,7 @@ mod tests {
         let (_scope, desk) = launch(&folder);
         let deleted = std::cell::RefCell::new(Vec::new());
         let dev = said(&folder.join("dev"));
-        let forgotten = forget(&desk, &dev, Vec::new(), |root| {
+        let forgotten = forget(&desk, &dev, &[], |root| {
             deleted.borrow_mut().push(root.to_path_buf());
             Ok(())
         });
@@ -261,7 +259,7 @@ mod tests {
         let record = folder.join("records/chosen-projects.json");
         let text = std::fs::read_to_string(&record).unwrap();
         std::fs::write(&record, text.replace("\"format\":1", "\"format\":2")).unwrap();
-        let refused = forget(&desk, &said(&folder.join("dev")), Vec::new(), |_| Ok(()));
+        let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| Ok(()));
         assert!(refused.unwrap_err().starts_with("folder-list-newer"));
         assert!(
             forget_everything(&desk)
