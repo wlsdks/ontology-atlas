@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::acp::session::agent_process::{end_tree, read_bounded_line, start, try_wait_tree};
+use crate::acp::session::agent_process::{end_tree, start, try_wait_tree};
+use crate::acp::session::bounded_line::{BoundedLine, Line};
 use machine_calls::process_key::ProcessKey;
 
 const KEPT_LINES: usize = 50;
@@ -101,10 +102,11 @@ pub(crate) fn run_to_end(mut command: Command, watch: &Watch<'_>) -> Result<(), 
 /// reading, or the pipe fills and npm waits on it.
 fn pass_lines(pipe: std::process::ChildStderr, lines: &mpsc::Sender<String>) {
     let mut reader = std::io::BufReader::new(pipe);
+    let mut bounded = BoundedLine::new(MAX_LINE_BYTES);
     loop {
-        let line = match read_bounded_line(&mut reader, MAX_LINE_BYTES) {
-            Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).trim().to_string(),
-            Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
+        let line = match bounded.read(&mut reader) {
+            Ok(Some(Line::Whole(bytes))) => String::from_utf8_lossy(&bytes).trim().to_string(),
+            Ok(Some(Line::TooLong { .. })) => continue,
             Ok(None) | Err(_) => return,
         };
         if !line.is_empty() && lines.send(line).is_err() {

@@ -416,7 +416,12 @@ mod tests {
             .expect("the stand-in starts");
         let running = ProcessKey::of_child(&child).expect("a child's own start is readable");
         signal::kill_group(&child);
-        signal::wait_uncollected(&child).expect("it ends");
+        while signal::exit_uncollected(&child)
+            .expect("it is asked")
+            .is_none()
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         assert_eq!(
             ProcessKey::of_child(&child).ok(),
             Some(running),

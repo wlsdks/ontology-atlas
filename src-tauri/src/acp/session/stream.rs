@@ -1,11 +1,14 @@
-//! Reads an agent's stdout and stderr line by line into the page's stream.
+//! What an agent program says, as the page's stream: its lines, its exit, its first download.
 
 use super::AcpSessions;
-use super::agent_process::{MAX_LINE_BYTES, read_bounded_line, terminate_tree};
+use super::agent_process::wait_tree;
+use super::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
+use super::start::Started;
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
+use tokio::io::{AsyncRead, BufReader};
 
 /// A channel fetches payloads of 8 KB or more; `app.emit` evaluates them as script.
 #[derive(Clone, Serialize)]
@@ -19,7 +22,10 @@ pub(crate) enum AcpStreamEvent {
 
 pub(super) type AcpStream = tauri::ipc::Channel<AcpStreamEvent>;
 
-pub(super) const DEAD_SESSION_WINDOW: Duration = Duration::from_secs(10);
+const DEAD_SESSION_WINDOW: Duration = Duration::from_secs(10);
+
+/// How long an exit waits for the last lines, once everything the agent started has ended.
+const LAST_LINES_WAIT: Duration = Duration::from_secs(1);
 
 const DEAD_SESSION_LOG_LINES: usize = 3;
 
@@ -53,10 +59,10 @@ impl<R: Runtime> LineWatch<R> {
                 let Some(sessions) = app.try_state::<AcpSessions>() else {
                     return;
                 };
-                if let Err(err) = sessions.agent_said(session_id, line, terminate_tree) {
-                    log::warn!(
-                        "acp session {session_id} asked with no screen and kept running: {err}"
-                    );
+                let named = format!("acp session {session_id}, which asked with no screen,");
+                match sessions.agent_said(session_id, line) {
+                    Ok(ending) => ending.run(app, named),
+                    Err(err) => log::warn!("{named} kept running: {err}"),
                 }
             }
             Self::EarlyLines(sink) => {
@@ -70,36 +76,108 @@ impl<R: Runtime> LineWatch<R> {
     }
 }
 
-pub(super) fn spawn_acp_line_pump<R: Runtime, S: std::io::Read + Send + 'static>(
+/// Passes each line on until the output ends.
+pub(super) async fn pass_lines<R: Runtime>(
     on_event: AcpStream,
-    stream: S,
+    output: impl AsyncRead + Unpin,
     event: fn(String) -> AcpStreamEvent,
     watch: LineWatch<R>,
 ) {
-    std::thread::spawn(move || {
-        let mut reader = std::io::BufReader::new(stream);
-        loop {
-            match read_bounded_line(&mut reader, MAX_LINE_BYTES) {
-                Ok(Some(bytes)) => {
-                    let line = acp_line_text(bytes);
-                    watch.read(&line);
-                    let _ = on_event.send(event(line));
-                }
-                Ok(None) => break,
-                Err(err) => {
-                    let _ = on_event.send(AcpStreamEvent::Notice {
-                        message: format!("dropped-line:{err}"),
-                    });
-                    if err.kind() != std::io::ErrorKind::InvalidData {
-                        break;
-                    }
-                }
+    let mut reader = BufReader::new(output);
+    let mut bounded = BoundedLine::new(MAX_LINE_BYTES);
+    loop {
+        let said = match bounded.read_async(&mut reader).await {
+            Ok(Some(Line::Whole(bytes))) => {
+                let line = acp_line_text(bytes);
+                watch.read(&line);
+                event(line)
             }
-        }
-    });
+            Ok(Some(Line::TooLong { .. })) => AcpStreamEvent::Notice {
+                message: format!("dropped-line:acp line exceeded {MAX_LINE_BYTES} bytes"),
+            },
+            Ok(None) => return,
+            Err(err) => {
+                let _ = on_event.send(AcpStreamEvent::Notice {
+                    message: format!("dropped-line:{err}"),
+                });
+                return;
+            }
+        };
+        let _ = on_event.send(said);
+    }
 }
 
 pub(super) fn acp_line_text(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes)
         .unwrap_or_else(|invalid| String::from_utf8_lossy(invalid.as_bytes()).into_owned())
+}
+
+/// Passes on what the agent says until it has ended, and answers its session's id.
+pub(super) fn tell_page(app: &AppHandle, started: Started, on_event: AcpStream) -> String {
+    let Started {
+        session_id,
+        child,
+        key,
+        stdout,
+        stderr,
+        first_run,
+    } = started;
+    // The first stderr lines go to the exit log; silence is itself the clue.
+    let early = Arc::new(Mutex::new(Vec::new()));
+    let started_at = Instant::now();
+    let said = tauri::async_runtime::spawn(pass_lines(
+        on_event.clone(),
+        stdout,
+        |line| AcpStreamEvent::Message { line },
+        LineWatch::Requests {
+            app: app.clone(),
+            session_id: session_id.clone(),
+        },
+    ));
+    drop(tauri::async_runtime::spawn(pass_lines(
+        on_event.clone(),
+        stderr,
+        |line| AcpStreamEvent::Stderr { line },
+        LineWatch::<tauri::Wry>::EarlyLines(early.clone()),
+    )));
+    if let Some(first_run) = first_run {
+        let on_event = on_event.clone();
+        let tell = move |message| drop(on_event.send(AcpStreamEvent::Notice { message }));
+        drop(tauri::async_runtime::spawn(first_run.tell(
+            app.clone(),
+            session_id.clone(),
+            tell,
+        )));
+    }
+
+    // Ends what the agent left running, unregisters the session, or sends go to a dead one, and
+    // announces the exit. Until all is ended a Stop or a quit still finds it.
+    let (app, id) = (app.clone(), session_id.clone());
+    drop(tauri::async_runtime::spawn(async move {
+        let exit = wait_tree(child, key).await;
+        let code = exit.ok().and_then(|status| status.code());
+        if !said.inner().is_finished() {
+            let _ = tokio::time::timeout(LAST_LINES_WAIT, said).await;
+        }
+        log_exit(&id, code, &early, started_at);
+        if let Some(state) = app.try_state::<AcpSessions>() {
+            let _ = state.remove(&id);
+        }
+        let _ = on_event.send(AcpStreamEvent::Exit { code });
+    }));
+    session_id
+}
+
+fn log_exit(session_id: &str, code: Option<i32>, early: &Mutex<Vec<String>>, started_at: Instant) {
+    log::info!("acp session {session_id} exited with code {code:?}");
+    let said = early.lock().map_or_default(|held| held.clone());
+    for (index, line) in said.iter().enumerate() {
+        log::info!("acp session {session_id} said [{index}]: {line}");
+    }
+    if said.is_empty() && started_at.elapsed() < DEAD_SESSION_WINDOW {
+        log::info!(
+            "acp session {session_id} ended within {}s and printed nothing",
+            DEAD_SESSION_WINDOW.as_secs()
+        );
+    }
 }

@@ -124,14 +124,12 @@ test.describe("organization folder door", () => {
     await page.waitForURL(/\/en\/organization\/$/);
     const screen = page.getByTestId("organization");
     await expect(screen).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
-    // Open sources shows the folder's own sources folder in the file manager, and the page stays.
-    await page.getByTestId("organization-open-sources").click();
-    await expect.poll(async () => (await bridgeState(page)).commands).toContain("reveal_sources_folder");
-    await expect(page).toHaveURL(/\/en\/organization\/$/);
-
     // The stage's one action opens Add sources, where files go in with the Wiki's own words.
     await page.getByTestId("organization-add-sources-stage").click();
     const dialog = page.getByTestId("organization-add-sources-dialog");
+    // The dialog shows the folder's own sources folder in the file manager, and the page stays.
+    await dialog.getByTestId("organization-add-open-sources").click();
+    await expect.poll(async () => (await bridgeState(page)).commands).toContain("reveal_sources_folder");
     await expect(dialog.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
     await dialog.getByTestId("organization-add-files").click();
     const added = page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" });
@@ -149,7 +147,7 @@ test.describe("organization folder door", () => {
     await expect(added).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(screen).toHaveAttribute("data-organization-state", "sources");
-    // With no document yet the header still holds the way to add more.
+    // With no document yet the way to add more stands under the name of the sources.
     await expect(page.getByTestId("organization-add-sources")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization-unread-count")).toHaveText("1");

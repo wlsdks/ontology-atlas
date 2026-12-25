@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Plug, TriangleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
@@ -8,7 +8,8 @@ import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
-import { Button, buttonVariants, controlClass } from '@/shared/ui';
+import { buttonVariants, controlClass } from '@/shared/ui';
+import { StopButton } from '@/shared/ui/controls/stop-button';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -17,8 +18,6 @@ import type { TeachAgent } from '../model/use-teach-folder';
 import { useSeconds } from './use-seconds';
 
 export const TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
-/** The name of a part of the page. */
-export const SECTION_WORD = 'text-body leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
 /** What is open, and from the wide window on the rules beside it. */
 export const COLUMNS = 'grid grid-cols-[minmax(0,40rem)] px-8 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12';
 export const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -80,24 +79,9 @@ export function KeepFailure({ why }: { why: string }) {
   );
 }
 
-/** A second press of what began the run lands here: it stands where that press stood. */
-const STOP_DEAF_MS = 600;
-
-export function StopButton({ onStop, size = 'sm' }: { onStop: () => void; size?: 'xs' | 'sm' }) {
-  const t = useTranslations('teachAi');
-  const shownAt = useRef(0);
-  useEffect(() => {
-    shownAt.current = performance.now();
-  }, []);
-  const press = () => {
-    if (performance.now() - shownAt.current >= STOP_DEAF_MS) onStop();
-  };
-  return (
-    <Button size={size} variant="outline" className="flex-none" onClick={press} data-testid="teach-stop">
-      <span aria-hidden className="size-[9px] bg-current" />
-      {t('stop')}
-    </Button>
-  );
+/** Stops a run of this page. */
+export function StopRun({ onStop, size }: { onStop: () => void; size?: 'xs' | 'sm' }) {
+  return <StopButton label={useTranslations('teachAi')('stop')} testId="teach-stop" onStop={onStop} size={size} />;
 }
 
 /** A first run that has brought no case yet, with how long it is at it. */

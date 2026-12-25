@@ -41,6 +41,11 @@ export function firstMapSource(mapPath: string): string {
   return (isNotedCodeFolder(mapPath) ? null : projectAroundMap(mapPath)) ?? mapPath;
 }
 
+/** The code Harness reads before a connection is recorded: the opened project, or the opened folder when it is code itself. */
+export function openedCodeOf(mapPath: string): string | null {
+  return openedProjectOf(mapPath) ?? (isNotedCodeFolder(mapPath) ? mapPath : null);
+}
+
 /** Whether a first map is made from code; its README and other notes are then never what is offered to read. */
 export function mapsCode(mapPath: string): boolean {
   return isNotedCodeFolder(mapPath) || projectAroundMap(mapPath) !== null;

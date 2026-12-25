@@ -49,7 +49,7 @@ interface Asked {
   asksForAll?: boolean;
   /** Where Rust places the file. */
   place?: PlacedFiles;
-  /** Rust's rule holds the write, as `src-tauri/crates/agent-writes` tests that it does. */
+  /** Rust's rule holds the write, as `src-tauri/crates/turn-judge` tests that it does. */
   ruleHolds?: boolean;
   /** What the app answers to a command in place of `folder()`, the folder's own answer. */
   answers?: Record<string, (folder: () => Promise<unknown>) => Promise<unknown>>;

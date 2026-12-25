@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 125 enforced, 5 ratcheted, 85 planned, 17 review, 44 withdrawn
+276 rows: 128 enforced, 5 ratcheted, 82 planned, 17 review, 44 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -42,7 +42,7 @@ from its rows:
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
 | EVT | 1 | 0 | 3 | 1 | 5 | 10 |
 | PROC | 0 | 0 | 11 | 0 | 1 | 12 |
-| TURN | 0 | 0 | 15 | 0 | 0 | 15 |
+| TURN | 3 | 0 | 12 | 0 | 0 | 15 |
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 10 | 0 | 5 | 0 | 2 | 17 |
 | concurrency | 4 | 0 | 1 | 1 | 0 | 6 |
@@ -395,11 +395,11 @@ commit.
 | R-TURN-1 | [turn-engine.md 2.1](../turn-engine.md) | type (the state is private to the actor); suite: a late attachment | "[R-TURN-1] `x.rs` writes a conversation's items: send the actor a message" | planned, S16 | new |
 | R-TURN-2 | [turn-engine.md 2.1](../turn-engine.md) | suite: a planted panic in the actor (Q11) | "[R-TURN-2] conversation `c1`'s actor was restarted: end the conversation as failed and end its agent" | planned, S16 | new |
 | R-TURN-3 | [turn-engine.md 2.2](../turn-engine.md) | architecture test: no operation takes a raw line for an agent | "[R-TURN-3] operation `acp_send` passes a line from its caller to an agent: send an act, and let the engine compose the line" | planned, S17 | new |
-| R-TURN-4 | [turn-engine.md 2.3](../turn-engine.md) | type (a `Mandate` has no setter but `narrow`, which raises its revision); verify refuses a `JudgedAllow` of an older revision; suite with a restart and a switch mid-turn | "[R-TURN-4] the mandate of turn `t1` gained a worktree: a mandate may narrow during its turn, never widen" | planned, S16 | new |
-| R-TURN-5 | [turn-engine.md 2.3](../turn-engine.md) | dependency check: `turn-judge` is a rule crate | "[R-TURN-5] `turn-judge` depends on `machine-calls`: read the fact before the call and pass it in `JudgeFacts`" | planned, S16 | new |
+| R-TURN-4 | [turn-engine.md 2.3](../turn-engine.md) | type (a `Mandate` has no setter but `narrow`; a proof holds the mandate it was judged under); verify refuses a `JudgedAllow` of an older revision; suite with a restart and a switch mid-turn | "[R-TURN-4] the mandate of turn `t1` gained a worktree: a mandate may narrow during its turn, never widen" | planned, S16 | new |
+| R-TURN-5 | [turn-engine.md 2.3](../turn-engine.md) | dependency check: what `turn-judge` depends on is a list | "[R-TURN-5] `turn-judge` depends on `machine-calls`: read the fact before the call and pass it in `JudgeFacts`" | enforced (`source-rules/tests/family_boundary.rs`) | new |
 | R-TURN-6 | [turn-engine.md 2.3](../turn-engine.md) | architecture test: only `turn-judge` reads a `Mandate`'s rules; type: only its `Allow` makes a `JudgedAllow`; S16's suite: a turn-socket `request_answer` is refused | "[R-TURN-6] `x.rs` reads the mandate's answer rule: ask the judge" | planned, S16 | new |
-| R-TURN-7 | [turn-engine.md 2.3](../turn-engine.md) | table test: each rule that allows on a known value, run on unknown | "[R-TURN-7] rule `vault-write` allowed with undo unknown: an unknown fact answers `AskPerson`" | planned, S16 | new |
-| R-TURN-8 | [turn-engine.md 2.3](../turn-engine.md) | table test | "[R-TURN-8] a mandate chose a lasting allow: only the person chooses one" | planned, S16 | new |
+| R-TURN-7 | [turn-engine.md 2.3](../turn-engine.md) | table test: each rule that allows on a known value, run on unknown | "[R-TURN-7] rule `vault-write` allowed with undo unknown: an unknown fact answers `AskPerson`" | enforced (`turn-judge/tests/turn_judge/rules.rs`) | new |
+| R-TURN-8 | [turn-engine.md 2.3](../turn-engine.md) | table test | "[R-TURN-8] a mandate chose a lasting allow: only the person chooses one" | enforced (`turn-judge/tests/turn_judge/rules.rs`) | new |
 | R-TURN-9 | [turn-engine.md 2.4](../turn-engine.md) | engine suite: a card stays open across a page reload and is answered once from either screen | "[R-TURN-9] card `card_91` was answered twice: the second answer gets `already-so`" | planned, S16 | new |
 | R-TURN-10 | [turn-engine.md 2.5](../turn-engine.md) | suite: a restart under a turn with an open request | "[R-TURN-10] request `r7` ran again after a restart: answer it interrupted" | planned, S21 | new |
 | R-TURN-11 | [turn-engine.md 2.3.1](../turn-engine.md) | suite: one case per row of 2.3.1's table, each narrowing first | "[R-TURN-11] turn `t1` was restored with a wider mandate than it last had: restore it as last narrowed, then narrow by today's settings" | planned, S16 (live), S20 (reattach), S22 (resume) | new |

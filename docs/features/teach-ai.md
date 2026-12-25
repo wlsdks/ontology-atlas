@@ -28,7 +28,7 @@ not-found screen.
 ## What stands where
 
 The page reads as a mail program does. The jobs are tabs under the title,
-in order of name, and the one used last is open; a tab out of sight shows an amber dot while its job asks something
+in order of name, and the one used last is open, or the one pressed on Organization; a tab out of sight shows an amber dot while its job asks something
 and how far it is while it works. From seven jobs, or when the tabs do not fit, a
 menu finds one by name.
 

@@ -2,7 +2,7 @@ use super::{AcpSessions, fix_scope};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf, Prefix};
 
-use agent_writes::{Placed, SECRET_FRAGMENTS, SECRET_WORDS};
+use turn_judge::{Placed, SECRET_FRAGMENTS, SECRET_WORDS};
 
 use crate::vault::GrantedVault;
 

@@ -15,7 +15,7 @@ fn register(sessions: &AcpSessions, id: &str, runtime_id: &str, pid: u32) {
         fix: None,
     };
     sessions
-        .insert_session(id.to_string(), session, std::io::sink())
+        .insert_session(id.to_string(), session, tokio::io::sink())
         .expect("a registered session");
 }
 
@@ -27,9 +27,7 @@ fn page_asks(sessions: &AcpSessions, id: &str, method: &str) {
 }
 
 fn agent_says(sessions: &AcpSessions, id: &str, line: &str) {
-    sessions
-        .agent_said(id, line, |_| Ok(()))
-        .expect("an agent line");
+    sessions.hears(id, line, |_| Ok(())).expect("an agent line");
 }
 
 fn agent_answers(sessions: &AcpSessions, id: &str) {

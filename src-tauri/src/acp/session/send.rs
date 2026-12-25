@@ -1,55 +1,44 @@
-//! Writes lines to an agent's stdin in order, each within its deadline, holding no registry lock
-//! while it waits.
+//! Writes lines to an agent's stdin in order, each within its deadline, holding neither a registry
+//! lock nor a thread while it waits.
 
 use super::AcpSessions;
 use super::requests::Message;
-use std::io::Write;
 use std::time::Duration;
+use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 
 /// `readAcpTrouble` files a code holding "timeout" under the screen's not-responding message.
 pub(super) const WRITE_TIMEOUT: &str = "write-timeout";
 
-/// The writer thread ended before the line was written; only a panic while writing ends it early.
+/// The writer ended before the line was written; only a panic while writing ends it early.
 const WRITER_GONE: &str = "session-stdin-poisoned";
 
 /// Lines one session holds while its agent reads an earlier one.
 pub(super) const QUEUED_LINES: usize = 16;
-
-/// The system refused the session's writer thread, so its agent can be sent nothing.
-const WRITER_NOT_STARTED: &str = "stdin-writer-failed";
 
 pub(super) struct QueuedLine {
     line: String,
     written: oneshot::Sender<Result<(), String>>,
 }
 
-/// Writes a session's lines in the order they were queued; an agent that stops reading stalls
-/// only this thread. It ends once the session's handle and every send holding a sender are gone.
-pub(super) fn spawn_stdin_writer<W: Write + Send + 'static>(
-    pid: u32,
-    mut stdin: W,
+/// Writes a session's lines in the order they were queued. It ends once the session's handle and
+/// every send holding a sender are gone.
+pub(super) async fn write_lines(
+    mut stdin: impl AsyncWrite + Unpin,
     mut lines: mpsc::Receiver<QueuedLine>,
-) -> Result<(), String> {
-    let writer = move || {
-        while let Some(QueuedLine { line, written }) = lines.blocking_recv() {
-            // Its sender was already told it failed; written now, the agent would still act on it.
-            if written.is_closed() {
-                continue;
-            }
-            let result = stdin
-                .write_all(line.as_bytes())
-                .and_then(|()| stdin.write_all(b"\n"))
-                .and_then(|()| stdin.flush())
-                .map_err(|err| format!("write-failed:{err}"));
-            let _ = written.send(result);
+) {
+    while let Some(QueuedLine { mut line, written }) = lines.recv().await {
+        // Its sender was already told it failed; written now, the agent would still act on it.
+        if written.is_closed() {
+            continue;
         }
-    };
-    std::thread::Builder::new()
-        .name(format!("acp-stdin-{pid}"))
-        .spawn(writer)
-        .map(drop)
-        .map_err(|err| format!("{WRITER_NOT_STARTED}:{err}"))
+        line.push('\n');
+        let result = match stdin.write_all(line.as_bytes()).await {
+            Ok(()) => stdin.flush().await,
+            Err(error) => Err(error),
+        };
+        let _ = written.send(result.map_err(|err| format!("write-failed:{err}")));
+    }
 }
 
 impl AcpSessions {
