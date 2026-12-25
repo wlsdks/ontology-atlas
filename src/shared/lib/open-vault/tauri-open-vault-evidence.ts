@@ -12,7 +12,7 @@ export type CodeFoldersReply = Extract<EvidenceReply, { answer: 'code-folders' }
 
 /**
  * The only callers of `open_vault_evidence_states` and `open_vault_doc_dates`
- * (`src-tauri/src/open_vault/evidence.rs`). Each rejects with an `OpenVaultError` code, or
+ * (`src-tauri/crates/vault-screens/src/open_vault/evidence.rs`). Each rejects with an `OpenVaultError` code, or
  * `no-runtime` outside the app. `look` is `git-look.ts`'s number.
  */
 function askEvidence<Reply extends EvidenceReply>(at: OpenVaultIdentity, look: number, question: EvidenceQuestion): Promise<Reply> {

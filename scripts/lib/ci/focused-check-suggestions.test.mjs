@@ -544,7 +544,7 @@ describe('focused check suggestions', () => {
   });
 
   it('runs the native bridge tests for code split out of the crate root', () => {
-    for (const path of ['src-tauri/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs', 'src-tauri/crates/source-library/src/project_source/screen.rs']) {
+    for (const path of ['src-tauri/crates/vault-screens/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs', 'src-tauri/crates/source-library/src/project_source/screen.rs']) {
       assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:desktop:bridge'), path);
     }
   });
@@ -564,7 +564,7 @@ describe('focused check suggestions', () => {
   it('names the Rust lint for Rust and Cargo changes, and for nothing else under src-tauri', () => {
     for (const path of [
       'src-tauri/src/lib.rs',
-      'src-tauri/src/open_vault/evidence/tests.rs',
+      'src-tauri/src/app_shell/act_door/tests.rs',
       'src-tauri/build.rs',
       'src-tauri/app_manifest.rs',
       'src-tauri/Cargo.toml',
@@ -617,14 +617,14 @@ describe('focused check suggestions', () => {
     assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/confined-files/Cargo.toml']), [
       'pnpm rust:test -p confined-files -p vault-index',
     ]);
-    assert.deepEqual(crateTests(['src-tauri/src/open_vault/evidence/tests.rs']), [
+    assert.deepEqual(crateTests(['src-tauri/src/app_shell/act_door/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
     ]);
     for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {
       assert.deepEqual(crateTests([path]), [], path);
     }
     assert.ok(
-      crateTests(['src-tauri/src/open_vault/edit.rs']).length === 0,
+      crateTests(['src-tauri/crates/vault-screens/src/open_vault/edit.rs']).length === 0,
       'test:desktop:bridge already runs every crate',
     );
     const manifests = { 'src-tauri/crates/folder/Cargo.toml': '[package]\nname = "declared-name"\n' };

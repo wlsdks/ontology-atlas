@@ -30,7 +30,7 @@ The local workspace for gathering originals, writing and checking Wiki pages tha
 
 ## Evidence
 - `src/views/library/ui/LibraryPage.tsx` coordinates the authoring and question/report flows; `src/views/library/ui/questions/LibraryQuestionDesk.tsx` owns the inquiry surface, with the report and its guarded source opening in `desk/DeskReport.tsx` and the Jev consent in `desk/DeskJev.tsx`.
-- `src-tauri/crates/name-match/src/desk/` searches the pages and sources the app reads in the granted folder (`src-tauri/src/open_vault/search/desk.rs`) and ranks Search by meaning passages with the word matches; `src/features/library/lib/questions/question-desk.ts` holds the desk's page selection and highlights; `src/features/library/lib/questions/question-desk-brief.ts` owns the report brief, section handling and inert export boundary.
+- `src-tauri/crates/name-match/src/desk/` searches the pages and sources the app reads in the granted folder (`src-tauri/crates/vault-screens/src/open_vault/search/desk.rs`) and ranks Search by meaning passages with the word matches; `src/features/library/lib/questions/question-desk.ts` holds the desk's page selection and highlights; `src/features/library/lib/questions/question-desk-brief.ts` owns the report brief, section handling and inert export boundary.
 - `src/app/library-workspace/index.tsx` owns navigation, and `src/app/routes/-redirects/retired-library-tab.ts` sends the retired tabs' addresses to Automations and the Documents view. `tests/e2e/library/answers/library-question-desk.spec.ts` covers search, current report behavior and source reach.
 
 ## Uncertainty

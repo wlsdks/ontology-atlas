@@ -17,7 +17,7 @@ import { type AppDisk, openAppDisk } from '../../helpers/app-disk';
  * Every writer of the page, on generated notes, while another program changes one of its files right
  * before each command the page sends. No line anybody wrote may go, unless the edit was asked to
  * change it. The app's own saves and the MCP tools have the same test in Rust
- * (`src-tauri/src/open_vault/edit/meanwhile_tests.rs`, `mcp-server/tests/meanwhile_writes.rs`).
+ * (`src-tauri/crates/vault-screens/src/open_vault/edit/meanwhile_tests.rs`, `mcp-server/tests/meanwhile_writes.rs`).
  */
 
 /** SplitMix32: the same notes for the same seed. */

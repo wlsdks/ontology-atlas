@@ -1,4 +1,4 @@
-//! The faked runtime's answer to `open_vault/layout.rs`, from the folder it holds. A request that
+//! The faked runtime's answer to `vault-screens/src/open_vault/layout.rs`, from the folder it holds. A request that
 //! carries its graph needs no folder: `site-data layout` answers it.
 
 use std::sync::Arc;

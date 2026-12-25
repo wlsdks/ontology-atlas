@@ -8,7 +8,7 @@ import { SEARCH_LIMIT_MAX, type OpenVaultError } from "../../src/shared/lib/open
  * asked of the names the faked open folder's revision made (`fake-open-folder.ts`) and answered by
  * the app's own Rust code through `site-data serve`
  * (`scripts/design/look/search-program.mjs`). What the app keeps per window is kept here per
- * document, as `src-tauri/src/open_vault/{mod,requests,search}.rs` keeps it: the open and its
+ * document, as `src-tauri/crates/vault-screens/src/open_vault/{mod,requests,search}.rs` keeps it: the open and its
  * revision, the newest number of each request kind, and the size limits. A reload forgets them.
  *
  * Another command that asks the same snapshot needs three lines: its name here, its request kind in
@@ -23,7 +23,7 @@ export const NAME_SEARCH_COMMANDS = [
   "open_vault_question_desk",
 ] as const;
 
-/** The app's limits; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
+/** The app's limits; `queryBytes` is `src-tauri/crates/vault-screens/src/open_vault/search.rs`'s, which no TypeScript reads. */
 const LIMITS = {
   rows: SEARCH_LIMIT_MAX,
   queryBytes: 4096,

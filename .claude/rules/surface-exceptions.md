@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-validation,work-screen,workarounds,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-screens,vault-validation,work-screen,workarounds,worktree-conflicts}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -184,7 +184,7 @@ The twenty-first:
 | Read | file and folder names of the project a map stands in, or of the open folder, through `VaultRoot`; at most twelve folders are answered (`crates/folder-answers/src/project_outline.rs`) |
 | When | the Map is open on a folder with no concept |
 | Never | a file's text; hidden, dependency and build folders; an ungranted project, whose name alone is drawn; anything kept |
-| Gate | `only_the_projects_own_work_counts` and `at_most_twelve_are_named` in that file; `a_project_is_not_listed_for_its_map_alone` (`open_vault/picked_folder.rs`) |
+| Gate | `only_the_projects_own_work_counts` and `at_most_twelve_are_named` in that file; `a_project_is_not_listed_for_its_map_alone` (`vault-screens/src/open_vault/picked_folder.rs`) |
 
 A file's text, or another folder, needs a record.
 

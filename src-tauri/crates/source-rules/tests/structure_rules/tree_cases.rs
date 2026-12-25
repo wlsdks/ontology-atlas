@@ -413,8 +413,8 @@ fn a_command_named_past_a_front_door_is_refused() {
         "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
     ] {
         only(
-            &of("src/source_text.rs", text),
-            "[T24] `src/source_text.rs` names `git::commands`: only `lib.rs` does",
+            &of("src/automations.rs", text),
+            "[T24] `src/automations.rs` names `git::commands`: only `lib.rs` does",
         );
     }
     only(
@@ -423,10 +423,10 @@ fn a_command_named_past_a_front_door_is_refused() {
     );
     only(
         &of(
-            "src/open_vault/operations.rs",
+            "src/automations/operations.rs",
             "use crate::git::reads::Reads;",
         ),
-        "[T24] `src/open_vault/operations.rs` names `git::reads`: only `lib.rs` does",
+        "[T24] `src/automations/operations.rs` names `git::reads`: only `lib.rs` does",
     );
     assert_eq!(
         of(
@@ -487,11 +487,8 @@ fn a_command_named_past_a_front_door_is_refused() {
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
     assert_eq!(of("src/app_shell/deep_link.rs", through_the_door), NONE);
-    let of_its_own = "use crate::open_vault::reads::Reads;";
-    assert_eq!(
-        of("src/open_vault/operations/folder_opened.rs", of_its_own),
-        NONE
-    );
+    let of_its_own = "use crate::llm::reads::Reads;";
+    assert_eq!(of("src/llm/operations/key_kept.rs", of_its_own), NONE);
 }
 
 #[test]
@@ -506,7 +503,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
         ("src/automations.rs", "use git_calls as calls;", "git_calls"),
         ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
         (
-            "src/organization.rs",
+            "src/app_shell/deep_link.rs",
             "use git_review::code_dates;",
             "git_review",
         ),
@@ -531,7 +528,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "agent_harness",
         ),
         (
-            "src/organization/hand.rs",
+            "src/app_shell/app_log.rs",
             "use agent_hosting::acp::session::AcpSessions;",
             "agent_hosting",
         ),
@@ -541,7 +538,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "vault_agent",
         ),
         (
-            "src/open_vault/edit.rs",
+            "src/app_shell/app_log.rs",
             "use workarounds::fix_worktree::located;",
             "workarounds",
         ),
@@ -554,6 +551,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "src/app_shell/deep_link.rs",
             "use gray_area::commands::read_gray_area_evidence;",
             "gray_area",
+        ),
+        (
+            "src/automations.rs",
+            "use vault_screens::open_vault::run_on;",
+            "vault_screens",
         ),
     ] {
         only(
@@ -568,7 +570,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
     assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
     assert_eq!(of("src/automations.rs", "use crate::git::run_local;"), NONE);
     let of_the_root = "use crate::workarounds::fix_worktree::located;";
-    assert_eq!(of("src/open_vault/edit.rs", of_the_root), NONE);
+    assert_eq!(of("src/app_shell/app_log.rs", of_the_root), NONE);
     let of_the_crate = "use crate::acp::session::AcpSessions;";
     assert_eq!(of("src/app_shell/app_log.rs", of_the_crate), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";

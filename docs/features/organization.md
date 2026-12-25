@@ -427,7 +427,7 @@ ways.
 A person can change any document on the map here, whoever wrote it: a document an
 agent made carries the same Remove and the same marks as one made by hand. Two
 forms make something new, through the commands below
-(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`);
+(`organization-documents` `hand_write.rs`, `src-tauri/crates/vault-screens/src/organization/hand.rs`);
 a third, on Measures, adds a measure's value the same way ("Adding a value
 by hand"), and a fourth says how a promise ended ("Recording how a promise
 ended").

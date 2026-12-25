@@ -13,7 +13,7 @@ export type LibraryAnswer<Asks extends LibraryQuestion['asks']> = Extract<
 
 /**
  * Asks Rust about the Library of the folder held at `at`: the only caller of `open_vault_library`
- * (`src-tauri/src/open_vault/library.rs`). Rejects with an `OpenVaultError` code, or `no-runtime`
+ * (`src-tauri/crates/vault-screens/src/open_vault/library.rs`). Rejects with an `OpenVaultError` code, or `no-runtime`
  * outside the app.
  */
 export function askOpenVaultLibrary<Question extends LibraryQuestion>(

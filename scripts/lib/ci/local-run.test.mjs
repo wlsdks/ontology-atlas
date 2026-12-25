@@ -103,7 +103,7 @@ describe('narrowToLocalRun', () => {
   });
 
   it('runs no crate a change of the native bridge is not in, and keeps the page\'s side of it', () => {
-    const bridge = ['src-tauri/src/lib.rs', 'src-tauri/src/open_vault/edit.rs', 'src-tauri/crates/vault-index/src/lib.rs'];
+    const bridge = ['src-tauri/src/lib.rs', 'src-tauri/src/app_shell/window.rs', 'src-tauri/crates/vault-index/src/lib.rs'];
     const whole = suggestFocusedChecks(bridge).commands.map((row) => row.command);
     assert.equal(whole.filter((command) => /^pnpm (?:rust:test|test:desktop:bridge)/.test(command)).length, 1, 'one row, which the local run replaces');
     const narrowed = narrowToLocalRun(suggestFocusedChecks(bridge));
@@ -111,7 +111,7 @@ describe('narrowToLocalRun', () => {
     const local = narrowed.commands.map((row) => row.command);
     assert.ok(!local.some((command) => command.includes('test:desktop:bridge') || command.includes('rust-test.mjs')));
     assert.ok(local.includes('pnpm rust:test -p vault-index'));
-    assert.ok(local.some((command) => /^pnpm rust:test -p ontology-atlas .*\bopen_vault::/.test(command)));
+    assert.ok(local.some((command) => /^pnpm rust:test -p ontology-atlas .*\bapp_shell::/.test(command)));
     assert.ok(local.some((command) => command.startsWith('pnpm exec vitest run src/shared/lib/vault-folder/native-vault')));
   });
 

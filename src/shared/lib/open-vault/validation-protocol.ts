@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/folder-answers/src/validation/` by ts-rs; do not edit. Regenerate with
-// `VALIDATION_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml validation::bindings`.
+// `VALIDATION_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens validation::bindings`.
 import type { NotMappedAreas } from './open-vault-protocol';
 
 /**

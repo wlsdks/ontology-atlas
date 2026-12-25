@@ -14,7 +14,7 @@ use crate::units_error::UnitsError;
 use crate::whole_source::WHOLE_READ_MAX_UNITS;
 
 /// The part of [`text_limit`] every file has: as many bytes as the 20 MiB of files one search reads
-/// (`src-tauri/src/source_search.rs`).
+/// (`src-tauri/crates/vault-screens/src/source_search.rs`).
 const SEARCH_BASE_TEXT_BYTES: usize = 20 * 1024 * 1024;
 /// The most bytes of text a byte of a text file becomes: one that is not UTF-8 reads as U+FFFD.
 const TEXT_BYTES_PER_FILE_BYTE: usize = 3;

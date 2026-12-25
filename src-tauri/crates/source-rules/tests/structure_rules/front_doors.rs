@@ -14,8 +14,8 @@
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` lends the first, and
 //! `git-review` beside it; the root `code_reader` of the second, and no other module writes their
 //! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness`,
-//! `agent-hosting` and `work-screen` too, `workarounds` whole, and those of `vault-agent`, whose turn of
-//! a model `src/llm.rs` lends.
+//! `agent-hosting`, `work-screen` and `vault-screens` too, `workarounds` whole, and those of
+//! `vault-agent`, whose turn of a model `src/llm.rs` lends.
 //! `gray-area` it lends to none: the root alone wires it.
 
 use std::collections::BTreeSet;
@@ -65,7 +65,7 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 11] = [
+const LENT: [(&str, Option<&str>, &str); 13] = [
     ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
     ("git_calls", Some("git"), "`crate::git`"),
     ("git_review", Some("git"), "`crate::git`"),
@@ -97,6 +97,11 @@ const LENT: [(&str, Option<&str>, &str); 11] = [
     ),
     ("workarounds", None, "`crate::workarounds`"),
     ("gray_area", None, "for nothing of `gray-area`"),
+    (
+        "vault_screens",
+        None,
+        "`crate::open_vault`, `crate::organization`, `crate::source_search` or `crate::source_text`",
+    ),
 ];
 
 fn is_of(file: &File, module: &str) -> bool {

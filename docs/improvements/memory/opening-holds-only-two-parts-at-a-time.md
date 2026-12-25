@@ -18,7 +18,7 @@ lists of the same folder were alive together.
 ## What we did
 
 The page says when it has taken a part, and Rust keeps at most two on the way;
-`src-tauri/src/open_vault/parts_in_flight.rs` counts them. Lists are made one after another, and
+`src-tauri/crates/vault-screens/src/open_vault/parts_in_flight.rs` counts them. Lists are made one after another, and
 each old one goes as soon as its differences are known. All forms of a name stand in one text with
 positions, where each form was its own text before.
 

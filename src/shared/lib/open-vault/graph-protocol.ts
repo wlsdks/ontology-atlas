@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/open_vault/graph_answers.rs` by ts-rs; do not edit. Regenerate with
-// `OPEN_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml graph_answers::bindings`.
+// Generated from `src-tauri/crates/vault-screens/src/open_vault/graph_answers.rs` by ts-rs; do not edit. Regenerate with
+// `OPEN_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens graph_answers::bindings`.
 
 export type ReachQuestion = { "ask": "around", concept: string, } | { "ask": "outward", concept: string, locale: string, } | { "ask": "path", from: string, to: string, };
 

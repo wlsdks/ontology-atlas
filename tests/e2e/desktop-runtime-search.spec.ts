@@ -15,7 +15,7 @@ import {
 /**
  * The faked runtime's name commands answer as the app's do: the captured questions of
  * `search-parity-fixture.json`, the table the app's own commands are tested against
- * (`src-tauri/src/open_vault/search_tests.rs`), and the commands' refusals by code. The page is
+ * (`src-tauri/crates/vault-screens/src/open_vault/search_tests.rs`), and the commands' refusals by code. The page is
  * blank, so only this spec gives the window's open its names and numbers requests.
  */
 

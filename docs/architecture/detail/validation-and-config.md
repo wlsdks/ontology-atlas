@@ -28,7 +28,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | inputs that refuse an unknown field | 36 types (20 in the app crate, 16 in the crates) of several hundred | MEASURED `deny_unknown_fields` |
 | what a command returns on a bad input | 231 of 294 commands return `Result<_, String>`; many strings are prose ("relative path must stay inside the selected vault", `granted-vault/src/scope.rs:12`) | MEASURED; VERIFIED |
 | limits on inputs | about 40 named constants in about 25 files, each with its own failure code (`search-malformed`, `request-too-large`, `vectors-prefix-too-long`, `too-many-files`); the tool server uses `too_large` and `invalid_arguments` | MEASURED |
-| an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:38`, `.min`); **cut short** in two (`git-review/src/recheck.rs:39,42`, `work-screen/src/work_status/load.rs:42`) | VERIFIED |
+| an input over its limit | refused in most places; **clamped** in search (`vault-screens/src/open_vault/search.rs:38`, `.min`); **cut short** in two (`git-review/src/recheck.rs:39,42`, `work-screen/src/work_status/load.rs:42`) | VERIFIED |
 | the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`granted-vault/src/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
 | paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`granted-vault/src/granted.rs`) resolves and checks the grant, and answers with a `GrantedVault` or a `GrantedSource` | MEASURED |
 | the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`granted-vault/src/grants.rs`, `is_granted`) | VERIFIED |
@@ -181,7 +181,7 @@ The numbers live in the integrator's table. This file names what must have one.
 | one turn-socket line (vc-2) | 8 MiB for the two RPC line readers (`vault-agent/src/vault_agent_tools.rs:50`) | the same | kept |
 | one keeper frame (vc-3) | none (no keeper) | one agent line plus a header | the agent line's own ceiling decides |
 | a `Name` | 200 characters (tool server, `size_caps.rs:13`; `vectors/commands.rs:25`) | 200 | kept; two places agree today |
-| a search text | 4,096 bytes (`open_vault/search.rs:40`) | the same | kept |
+| a search text | 4,096 bytes (`vault-screens/src/open_vault/search.rs:40`) | the same | kept |
 | a `RelativePath` (vc-6) | 1,024 bytes in one reader (`code_reader/refusal.rs:5`), 4,096 in search | 1,024 | the lower of today's two; a path longer than this is not a note's |
 | a note's text | 24,576 bytes through the tool server (`size_caps.rs:15`); none through the page | per operation, named | the two callers differ on purpose: an agent's write is capped, a person's is not |
 | a batch | 50, 20, 50, 256, 32 by family | per operation, named | kept |

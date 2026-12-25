@@ -19,8 +19,9 @@ doctest = false
 # build that ships has it: the app does not compile in release, and does not start in debug, with it
 # (`src/grants.rs`).
 test-hooks = []
-# What a save was made over declares its TypeScript shape.
-typescript = ["dep:ts-rs"]
+# What a save was made over declares its TypeScript shape, and so do the answers below, which one area
+# writes for the page: the tests of all areas share one build of them.
+typescript = ["dep:ts-rs", "folder-answers/typescript"]
 
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]

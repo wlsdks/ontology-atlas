@@ -17,8 +17,6 @@ pub(crate) use repo::{RepositoryAround, locate_repository};
 
 // Where do its worktrees lie, by its files alone?
 
-/// The Git folder of one checkout alone, where its `HEAD` lies.
-pub(crate) use worktree_places::checkout_dir;
 /// The Git folder all worktrees of a repository share.
 pub(crate) use worktree_places::common_dir;
 /// When an entry was last changed, a link's own time and not its target's.
@@ -37,9 +35,7 @@ pub(crate) use git_review::ToolReplies;
 pub(crate) use code_sources::CodeSources;
 /// Whether a commit could hold a file, for a person who names it in a note.
 pub(crate) use code_sources::can_be_committed;
-/// When a vault's notes and the code they cite last changed, and which code changed in meaning.
-pub(crate) use git_review::FolderHistory;
-/// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
+/// The dates read before. The app holds one, and the history of every open folder is read through it.
 pub(crate) use git_review::KeptDates;
 
 // Which branch does work land on? Each function takes the caller's own way to read Git.

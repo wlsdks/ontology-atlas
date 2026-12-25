@@ -42,7 +42,7 @@
 
 ## While writing code
 
-- File access goes in Rust (`src-tauri/src/open_vault/`); only
+- File access goes in Rust (`src-tauri/crates/vault-screens/src/open_vault/`); only
   `src/shared/lib/open-vault/` calls it.
 - No second canonical store. IndexedDB holds only folder records
   (path, counts, kind, job names, map picture), localStorage

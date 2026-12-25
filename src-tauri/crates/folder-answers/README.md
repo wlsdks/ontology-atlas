@@ -1,6 +1,6 @@
 # folder-answers
 
-The questions a screen asks of the folder Rust holds. The app's commands (`src-tauri/src/open_vault/`)
+The questions a screen asks of the folder Rust holds. The app's commands (`src-tauri/crates/vault-screens/src/open_vault/`)
 and the faked runtime of the tests (`site-data serve`) both answer through here. A function takes the
 held `OpenFolder`, joins it to the rule crate that decides, and gives back the row the screen draws.
 

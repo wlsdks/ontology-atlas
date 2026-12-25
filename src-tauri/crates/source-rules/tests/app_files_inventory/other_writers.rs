@@ -243,8 +243,8 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "model_calls::embed::builtin::disk::sync_file",
         "nothing: Windows flushes only a handle that may write",
     ),
-    ("ontology_atlas::organization::hand::write_one", "a note"),
-    ("ontology_atlas::organization::write_prepared", "a note"),
+    ("vault_screens::organization::hand::write_one", "a note"),
+    ("vault_screens::organization::write_prepared", "a note"),
     (
         "ontology_atlas::update_install::StagedPackage::create",
         "the downloaded update, in Downloads",
@@ -266,15 +266,15 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "a note",
     ),
     (
-        "ontology_atlas::open_vault::edit::move_file",
+        "vault_screens::open_vault::edit::move_file",
         "a note of the vault, by its slug",
     ),
     (
-        "ontology_atlas::open_vault::edit::save_new_file",
+        "vault_screens::open_vault::edit::save_new_file",
         "a note of the vault, by its slug",
     ),
     (
-        "ontology_atlas::open_vault::edit::write_save",
+        "vault_screens::open_vault::edit::write_save",
         "a note of the vault, by its slug",
     ),
     (

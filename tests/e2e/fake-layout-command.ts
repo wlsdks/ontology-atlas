@@ -5,7 +5,7 @@ import { BRANCH_VIEW, FLAT_VIEW, HEX_VIEW, MODEL_VIEW, NEURAL_VIEW } from "../..
 import type { FakeOpenFolderWindow } from "./fake-open-folder";
 
 /**
- * `open_vault_layout` for every faked app runtime, answered as `src-tauri/src/open_vault/layout.rs`
+ * `open_vault_layout` for every faked app runtime, answered as `src-tauri/crates/vault-screens/src/open_vault/layout.rs`
  * answers it: the body's size and head first, then its number against this page's newest for the
  * same view (a reload forgets them, as the app does), then the app's own Rust code: of the folder
  * `fake-open-folder.ts` holds when the body names it, else through `site-data layout`

@@ -241,7 +241,7 @@ The WebView keeps one copy of the Hangul rule for the two callers that are not
 folder-sized: the mark inside a row already on screen and the settings list.
 `docs/specs/2026-11-29-app-logic-in-rust.md` moved this work to the crates the
 MCP server uses and to two new ones, `map-layout` and `name-match`, behind one
-typed command surface (`src-tauri/src/open_vault/`), and deleted each TypeScript
+typed command surface (`src-tauri/crates/vault-screens/src/open_vault/`), and deleted each TypeScript
 copy as it moved (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
@@ -446,6 +446,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `vault-agent` | area | conversations | `src-tauri/crates/vault-agent` |
 | `agent-hosting` | area | hosted-sessions | `src-tauri/crates/agent-hosting` |
 | `work-screen` | area | hosted-sessions | `src-tauri/crates/work-screen` |
+| `vault-screens` | area | vault | `src-tauri/crates/vault-screens` |
 | `workarounds` | area | connected-source | `src-tauri/crates/workarounds` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |

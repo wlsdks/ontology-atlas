@@ -178,9 +178,9 @@ export const DECLARED_CLIMBS = {
     why: 'resolves a module name',
     climbs: ['resolved.pop()'],
   },
-  'src-tauri/src/open_vault/search/filters_tests.rs': {
+  'src-tauri/crates/vault-screens/src/open_vault/search/filters_tests.rs': {
     why: 'opens two vaults of the repository',
-    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(path)'],
+    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").join(path)'],
     reads: ['docs/ontology', 'samples/storefront'],
   },
   'src-tauri/src/transports/page/tests.rs': {
