@@ -10,7 +10,7 @@
 //! it another, all found by comparing the two (`tests/repeated_questions.rs`):
 //! - What `git` once took for clean stays clean, though a setting or an attribute has changed what it
 //!   would store. So the kept index is made anew when the repository's index or one of those files
-//!   moves.
+//!   moves, or one appears that a setting names and that was not there.
 //! - `git` remembers the names in a folder, and does not see one of those folders become a
 //!   repository or stop being one. Where one is, it asks without that memory.
 //! - `git` tells the times of a change apart by whole seconds. What it looked at in the second of a
@@ -41,11 +41,10 @@ use crate::repository_files::{RepositoryFiles, Watched};
 /// Past these the ones asked longest ago go.
 const MOST: usize = 32;
 const LARGEST_TOGETHER: u64 = 128 * 1024 * 1024;
-/// A repository with a larger one is asked itself.
+/// A repository with a larger one is asked itself, and one that `git` made larger is not kept.
 const LARGEST: u64 = 64 * 1024 * 1024;
 
-/// None is older, whatever else decides: a file this module does not know of may have a say, one that
-/// a config includes and that is not there yet.
+/// None is older, whatever else decides: a file this module does not know of may have a say.
 const OLDEST: Duration = Duration::from_mins(10);
 
 /// The kept indexes of one process, in a folder of its own.
@@ -53,6 +52,8 @@ const OLDEST: Duration = Duration::from_mins(10);
 pub struct KeptIndexes {
     /// Holds the folder of each process of the app.
     all: PathBuf,
+    /// [`LARGEST`], but in a test.
+    largest: u64,
     swept: Once,
     renewals: AtomicU64,
     /// The one asked last stands last.
@@ -65,6 +66,13 @@ struct Worktree {
     git_dir: PathBuf,
     size: AtomicU64,
     kept: Mutex<Option<Kept>>,
+}
+
+impl Worktree {
+    fn weigh(&self, file: &KeptFile) {
+        let size = fs::metadata(&file.path).map_or(0, |file| file.len());
+        self.size.store(size, Ordering::Relaxed);
+    }
 }
 
 #[derive(Debug)]
@@ -87,11 +95,15 @@ struct KeptIndex {
 
 /// Goes when it is dropped.
 #[derive(Debug)]
-struct KeptFile(PathBuf);
+struct KeptFile {
+    path: PathBuf,
+    /// In bytes.
+    largest: u64,
+}
 
 impl Drop for KeptFile {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+        let _ = fs::remove_file(&self.path);
     }
 }
 
@@ -101,10 +113,12 @@ fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl KeptIndexes {
     /// Keeps them in a folder that it makes inside `all`, which is for nothing else. A process has
-    /// one of these for the same `all`. Nothing is made before the first question.
+    /// one of these for the same `all`. Nothing is made before the first question, and what a killed
+    /// process left stays until that or [`Self::sweep`].
     pub fn inside(all: PathBuf) -> Self {
         Self {
             all,
+            largest: LARGEST,
             swept: Once::new(),
             renewals: AtomicU64::new(0),
             worktrees: Mutex::default(),
@@ -114,7 +128,7 @@ impl KeptIndexes {
     /// Removes everything, what earlier processes left as well. A run that is still going puts
     /// nothing back.
     pub fn clear(&self) {
-        self.sweep_once();
+        self.sweep();
         self.retain(|_| false);
         let _ = fs::remove_dir(self.own());
     }
@@ -129,7 +143,7 @@ impl KeptIndexes {
         let question = Question::of(args)?;
         let place = Place::of(cwd, args);
         let files = ReadRepository::at(&place, environment).ok()?.files?;
-        self.sweep_once();
+        self.sweep();
         let worktree = self.worktree(fs::canonicalize(cwd).ok()?, files.git_dir());
         let mut kept = locked(&worktree.kept);
         if !kept.as_ref().is_some_and(Kept::holds) {
@@ -144,8 +158,7 @@ impl KeptIndexes {
             // Someone emptied the folder.
             *kept = None;
         } else {
-            let size = fs::metadata(&index.file.0).map_or(0, |file| file.len());
-            worktree.size.store(size, Ordering::Relaxed);
+            worktree.weigh(&index.file);
         }
         drop(kept);
         self.make_room();
@@ -204,8 +217,9 @@ impl KeptIndexes {
         self.all.join(std::process::id().to_string())
     }
 
-    /// Removes the folders of processes that are gone.
-    fn sweep_once(&self) {
+    /// Removes, once, the folders of processes that are gone. One whose number another program has by
+    /// now stays until a later process looks.
+    pub fn sweep(&self) {
         self.swept.call_once(|| {
             for entry in fs::read_dir(&self.all).into_iter().flatten().flatten() {
                 let name = entry.file_name();
@@ -231,7 +245,10 @@ impl KeptIndexes {
         let since = Instant::now();
         // Looked at before anything is read: what changes meanwhile is found the next time.
         let mut basis = vec![files.config_and_index_stamps()];
-        let file = KeptFile(self.own().join(format!("{renewal}.index")));
+        let file = KeptFile {
+            path: self.own().join(format!("{renewal}.index")),
+            largest: self.largest,
+        };
         let index = make_private_folder(&self.own())
             .ok()
             .and_then(|()| make(root, place, files, environment, &mut basis, file));
@@ -266,7 +283,7 @@ fn make(
         return None;
     }
     let rules = Rules::read(place, files, environment)?;
-    let open = open_index(&files.git_dir().join("index"), LARGEST).ok()??;
+    let open = open_index(&files.git_dir().join("index"), file.largest).ok()??;
     let read = read_index(&open.bytes)?;
     if read.records_a_repository || read.skips_a_file {
         return None;
@@ -276,7 +293,7 @@ fn make(
         .chain([PathBuf::new()])
         .map(|folder| root.join(folder).join(".gitattributes"));
     basis.push(Watched::now(attributes.chain(rules.files)));
-    open.write_to(&file.0).ok()?;
+    open.write_to(&file.path).ok()?;
     // What `git` remembered for somebody else was not looked at as closely.
     let may_remember = rules.may_remember && read.untracked.is_none();
     Some(KeptIndex {
@@ -306,4 +323,56 @@ fn is_running(process: u32) -> bool {
 #[cfg(not(unix))]
 fn is_running(_: u32) -> bool {
     false
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use std::process::Command;
+    use std::time::SystemTime;
+
+    use super::*;
+    use crate::{GitInvocation, run_git};
+
+    /// `git` adds the name of each new file to what it remembers.
+    #[test]
+    fn what_git_adds_counts_and_does_not_grow_past_the_limit() {
+        let base = tempfile::tempdir().expect("a folder");
+        let repo = base.path().join("repo");
+        test_git_settings::repository(&repo, &test_git_settings::TESTER);
+        for number in 0..100 {
+            fs::write(repo.join(format!("{number:0100}")), "").expect("a file");
+        }
+        let mut add = Command::new("git");
+        add.args(["add", "--", "*99"]).current_dir(&repo);
+        assert!(add.status().expect("git runs").success());
+        let second = || SystemTime::UNIX_EPOCH.elapsed().expect("a clock").as_secs();
+        let made = second();
+        while second() == made {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        let args = ["status", "--porcelain=v2", "-z", "--untracked-files=all"].map(String::from);
+        for (name, largest) in [("few", 4096), ("many", LARGEST)] {
+            let kept = KeptIndexes {
+                largest,
+                ..KeptIndexes::inside(base.path().join(name))
+            };
+            let mut question = GitInvocation::new(&repo, &args);
+            question.kept = Some(&kept);
+            let answer = run_git(question).expect("git runs").stdout;
+            assert_eq!(answer.split(|byte| *byte == 0).count(), 101);
+
+            let known = locked(&kept.worktrees);
+            let [worktree] = known.as_slice() else {
+                panic!("one of them");
+            };
+            let held = locked(&worktree.kept);
+            let index = held.as_ref().and_then(|kept| kept.index.as_ref());
+            let size = fs::metadata(&index.expect("an index").file.path);
+            let size = size.expect("a file").len();
+            assert_eq!(size > 10_000, largest == LARGEST, "{size}");
+            assert!(size <= largest, "{size}");
+            assert_eq!(worktree.size.load(Ordering::Relaxed), size);
+        }
+    }
 }

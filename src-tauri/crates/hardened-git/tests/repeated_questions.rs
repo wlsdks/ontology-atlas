@@ -12,6 +12,7 @@
 
 mod support;
 
+use std::ffi::OsString;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -43,6 +44,7 @@ struct Asked {
     base: TempDir,
     repo: PathBuf,
     kept: KeptIndexes,
+    environment: Vec<(OsString, OsString)>,
 }
 
 impl Asked {
@@ -61,14 +63,21 @@ impl Asked {
         plain_git(&repo, &["add", "-A"]);
         plain_git(&repo, &["commit", "-qm", "one"]);
         let kept = KeptIndexes::inside(base.join("all"));
-        Self { base, repo, kept }
+        let mut environment = isolated_environment();
+        environment.push(("HOME".into(), base.join("home").into()));
+        Self {
+            base,
+            repo,
+            kept,
+            environment,
+        }
     }
 
     fn ask(&self, args: &[&str]) -> Vec<u8> {
         let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
         let mut invocation = GitInvocation::new(&self.repo, &args);
         invocation.kept = Some(&self.kept);
-        invocation.environment = Some(isolated_environment());
+        invocation.environment = Some(self.environment.clone());
         let output = run_git(invocation).expect("git runs");
         assert!(output.success(), "{args:?}: {}", output.stderr_text());
         output.stdout
@@ -85,6 +94,8 @@ impl Asked {
             .args(["-c", "diff.autoRefreshIndex=true"])
             .args(args)
             .current_dir(&self.repo)
+            .env_clear()
+            .envs(self.environment.iter().cloned())
             .env("GIT_INDEX_FILE", &copy)
             .output()
             .expect("git runs");
@@ -146,6 +157,27 @@ fn unseen_by_time(path: &Path, change: impl FnOnce()) {
     set_time(path, time);
 }
 
+const NAMES_ATTRIBUTES: &str = "[core]\nattributesFile = ../attributes\n";
+
+/// Has `setting` include `path`, and touches a file that is another one under `NAMES_ATTRIBUTES`.
+fn include(repo: &Path, setting: &str, path: &str) {
+    write(repo, "../attributes", "crlf.txt text\n");
+    plain_git(repo, &["config", "--add", setting, path]);
+    set_time(&repo.join("crlf.txt"), SystemTime::now());
+}
+
+/// Who may read `path`: its owner, or nobody.
+fn let_read(path: &Path, is_readable: bool) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if is_readable { 0o755 } else { 0 };
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("the mode");
+    }
+    #[cfg(not(unix))]
+    let _ = (path, is_readable);
+}
+
 /// `git` tells times apart by whole seconds, and what it saw in the second of a change is not kept.
 fn next_second() {
     let second = || SystemTime::UNIX_EPOCH.elapsed().expect("a clock").as_secs();
@@ -197,18 +229,75 @@ const CHANGES: &[(&str, &[Step])] = &[
         &[
             |repo| {
                 write(repo, "../attributes", "#\n");
-                write(repo, "../included", "#\n");
                 write(repo, "../ignored", "#\n");
                 write(repo, "src/new.tmp", "x");
                 plain_git(repo, &["config", "core.attributesFile", "../attributes"]);
                 plain_git(repo, &["config", "core.excludesFile", "../ignored"]);
-                plain_git(repo, &["config", "include.path", "../../included"]);
                 set_time(&repo.join("crlf.txt"), SystemTime::now());
             },
             |repo| write(repo, "../attributes", "crlf.txt text\n"),
             |repo| write(repo, "../attributes", "#\n"),
-            |repo| write(repo, "../included", "[core]\nautocrlf = input\n"),
             |repo| write(repo, "../ignored", "*.tmp\n"),
+        ],
+    ),
+    (
+        "an included file that was not there, after a touch",
+        &[
+            |repo| include(repo, "include.path", "../../included"),
+            |repo| write(repo, "../included", NAMES_ATTRIBUTES),
+            |repo| fs::remove_file(repo.join("../included")).expect("removed"),
+            |repo| write(repo, "../included", NAMES_ATTRIBUTES),
+        ],
+    ),
+    (
+        "an included file that said nothing, after a touch",
+        &[
+            |repo| {
+                write(repo, "../included", "# nothing\n");
+                include(repo, "include.path", "../../included");
+            },
+            |repo| write(repo, "../included", NAMES_ATTRIBUTES),
+        ],
+    ),
+    (
+        "an included file at home, after a touch",
+        &[
+            |repo| include(repo, "include.path", "~/included"),
+            |repo| write(repo, "../home/included", NAMES_ATTRIBUTES),
+        ],
+    ),
+    (
+        "a file included on a condition, after a touch",
+        &[
+            |repo| include(repo, "includeIf.gitdir:repo/.path", "../../included"),
+            |repo| write(repo, "../included", NAMES_ATTRIBUTES),
+        ],
+    ),
+    (
+        "a file an included one includes, after a touch",
+        &[
+            |repo| {
+                write(repo, "../home/outer", "[include]\npath = in/inner\n");
+                include(repo, "include.path", "~/outer");
+            },
+            |repo| write(repo, "../home/in/inner", NAMES_ATTRIBUTES),
+        ],
+    ),
+    (
+        "who may read a rule or a folder",
+        &[
+            |repo| {
+                write(repo, "new/.gitignore", "*.tmp\n");
+                write(repo, "new/x.tmp", "x");
+                write(repo, "src/d1/.gitignore", "*.tmp\n");
+                write(repo, "src/d1/x.tmp", "x");
+            },
+            |repo| let_read(&repo.join("new/.gitignore"), false),
+            |repo| let_read(&repo.join("new/.gitignore"), true),
+            |repo| let_read(&repo.join("src/d1/.gitignore"), false),
+            |repo| let_read(&repo.join("src/d1/.gitignore"), true),
+            |repo| let_read(&repo.join("new"), false),
+            |repo| let_read(&repo.join("new"), true),
         ],
     ),
     (
@@ -338,6 +427,24 @@ fn after_each_change_the_answers_are_those_of_plain_git() {
     });
 }
 
+/// The environment says where these are, and neither is there at the first question.
+#[test]
+fn settings_of_the_person_and_of_the_computer_that_come_later_count() {
+    for variable in ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"] {
+        let mut asked = Asked::new();
+        asked
+            .environment
+            .retain(|(name, _)| name != "GIT_CONFIG_NOSYSTEM");
+        let settings = asked.base.join("settings");
+        asked.environment.push((variable.into(), settings.into()));
+        write(&asked.repo, "../attributes", "crlf.txt text\n");
+        set_time(&asked.repo.join("crlf.txt"), SystemTime::now());
+        asked.answers_like_git_from_now_on("a touch");
+        write(&asked.repo, "../settings", NAMES_ATTRIBUTES);
+        asked.answers_like_git_from_now_on(variable);
+    }
+}
+
 /// The change comes between two questions of the second in which the file, or its folder, had just got
 /// an older time, so `git` finds the times it wrote down.
 #[test]
@@ -413,7 +520,7 @@ fn step_by_chance(repo: &Path, drawn: &mut Drawn) -> String {
     let git = |args: &[&str]| drop(plain_git_lenient(repo, args));
     let text = *drawn.one_of(&["one\n", "two\n", "a\r\nb\r\n", "$Id$\n"]);
     let number = drawn.below(6);
-    let what = drawn.below(20);
+    let what = drawn.below(22);
     match what {
         0 | 1 => write(repo, &name(&file), text),
         2 => unseen_by_time(&repo.join(&file), || {
@@ -464,6 +571,21 @@ fn step_by_chance(repo: &Path, drawn: &mut Drawn) -> String {
         }
         17 => git(&["rm", "-q", "--cached", "-f", "--", &name(&file)]),
         18 => git(&["reset", "-q", "--soft", "HEAD~1"]),
+        19 => {
+            let included = *drawn.one_of(&["../included", "../home/included"]);
+            match *drawn.one_of(&["", "#\n", NAMES_ATTRIBUTES, "[include]\npath = inner\n"]) {
+                "" => drop(fs::remove_file(repo.join(included))),
+                text => write(repo, included, text),
+            }
+        }
+        20 => {
+            let named = *drawn.one_of(&["../inner", "../home/inner", "../attributes"]);
+            let texts = match named {
+                "../attributes" => ["* text\n", "*.txt ident\n", "#\n"],
+                _ => ["[core]\nautocrlf = input\n", NAMES_ATTRIBUTES, "#\n"],
+            };
+            write(repo, named, drawn.one_of(&texts));
+        }
         _ => git(&["status"]),
     }
     format!("{what} at {} and {}", file.display(), folder.display())
@@ -476,6 +598,8 @@ fn after_steps_drawn_by_chance_the_answers_are_those_of_plain_git() {
             scope.spawn(move || {
                 let asked = Asked::new();
                 let mut drawn = Drawn(walk << 32 | 0x9E37_79B9);
+                include(&asked.repo, "include.path", "../../included");
+                include(&asked.repo, "include.path", "~/included");
                 asked.answers_like_git_from_now_on("a commit");
                 let mut steps = Vec::new();
                 for _ in 0..24 {
@@ -606,13 +730,14 @@ mod kept {
         for folder in [&gone, &another, &all.join("notes")] {
             write(folder, "0.index", "x");
         }
-        asked.answers_like_git("a commit");
+        asked.kept.sweep();
         let left: BTreeSet<_> = fs::read_dir(&all)
             .expect("the folder")
             .map(|entry| entry.expect("an entry").path())
             .collect();
-        let expected = [another, asked.folder(), all.join("notes")];
+        let expected = [another, all.join("notes")];
         assert_eq!(left, expected.into(), "what an ended process left goes");
+        asked.answers_like_git("a commit");
         let mode = fs::metadata(asked.folder()).expect("the folder");
         assert_eq!(mode.permissions().mode() & 0o777, 0o700);
         assert!(!asked.kept_files().is_empty());
@@ -667,6 +792,10 @@ mod kept {
             ("a mark", &["update-index", "--skip-worktree", "a.txt"]),
             ("a setting", &["config", "core.trustctime", "false"]),
             ("another tree", &["config", "attr.tree", "HEAD"]),
+            (
+                "a file of another person",
+                &["config", "include.path", "~nobody/included"],
+            ),
             (
                 "a branch",
                 &["config", "includeIf.onbranch:main.path", "elsewhere"],

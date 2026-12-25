@@ -96,7 +96,7 @@ pub(crate) use base_line::base_reference;
 /// One local change, with a run that was ended on the way told apart from one Git refused.
 pub(crate) use changed::{Changed, changed};
 /// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.
-pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes};
+pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes};
 #[cfg(test)]
 pub(crate) use repository_commit::running::wait_around;
 /// What the page is told of a change that another part of Atlas makes in a repository.

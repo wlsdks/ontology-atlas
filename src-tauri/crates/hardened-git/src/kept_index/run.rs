@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use super::question::Question;
 use super::{Kept, KeptIndex, Worktree, locked};
 use crate::direct_read::{IndexRead, read_index, remembered_folders};
-use crate::index_copy::IndexCopy;
+use crate::index_copy::{IndexCopy, open_index};
 use crate::pre_read::printed_path;
 use crate::runner::GitOutput;
 
@@ -31,6 +31,7 @@ pub(crate) struct KeptRun {
     /// The second it began in.
     began: u64,
     renewal: u64,
+    largest: u64,
     remembered: Option<Remembered>,
     worktree: Arc<Worktree>,
 }
@@ -45,7 +46,7 @@ impl KeptRun {
         folder: &Path,
     ) -> Option<Self> {
         let began = SystemTime::UNIX_EPOCH.elapsed().ok()?.as_secs();
-        let copy = IndexCopy::to_be_written(&index.file.0, folder).ok()?;
+        let copy = IndexCopy::to_be_written(&index.file.path, folder).ok()?;
         let question = match question {
             Question::Status { .. } => Question::Status {
                 remembers: index.remembered.is_some(),
@@ -58,6 +59,7 @@ impl KeptRun {
             copy,
             began,
             renewal,
+            largest: index.file.largest,
             remembered: index.remembered.clone(),
             worktree: Arc::clone(worktree),
         })
@@ -80,8 +82,10 @@ impl KeptRun {
         }
         let file = self.copy.file();
         let is_rewritten = Written::of(&file).as_ref() != Some(&self.before);
-        let bytes = is_rewritten.then(|| fs::read(&file).ok()).flatten();
-        let read = bytes.as_deref().and_then(read_index);
+        // One past the limit is not read either, so it is asked again without that memory.
+        let open = is_rewritten.then(|| open_index(&file, self.largest));
+        let open = open.and_then(|open| open.ok()?);
+        let read = open.as_ref().and_then(|open| read_index(&open.bytes));
         let found = read.as_ref().map(|read| match read.untracked {
             Some(untracked) => remembered_folders(untracked),
             None => Some((Vec::new(), false)),
@@ -102,8 +106,9 @@ impl KeptRun {
             && is_past(&self.worktree.root, self.began, &read, &folders)
         {
             self.change_kept_index(|index| {
-                if fs::rename(&file, &index.file.0).is_ok() {
+                if fs::rename(&file, &index.file.path).is_ok() {
                     index.remembered = index.remembered.take().and(remembered);
+                    self.worktree.weigh(&index.file);
                 }
             });
         }
@@ -134,16 +139,22 @@ impl KeptRun {
 /// `began`, and lies on the disk of that folder.
 #[cfg(unix)]
 fn is_past(root: &Path, began: u64, read: &IndexRead<'_>, folders: &[Vec<u8>]) -> bool {
+    use rustix::fs::{Access, access};
     use std::os::unix::fs::MetadataExt;
     let is_past = |changed: i64| u64::try_from(changed).is_ok_and(|at| at < began);
     let Ok(device) = fs::symlink_metadata(root).map(|root| root.dev()) else {
         return false;
     };
+    // `git` remembers one it may not read as if none were there, and goes on so once it may.
+    let is_rule_past = |rule: &Path| {
+        fs::symlink_metadata(rule).map_or(true, |found| {
+            is_past(found.ctime()) && access(rule, Access::READ_OK).is_ok()
+        })
+    };
     let is_folder_past = |folder: &Path| {
         fs::symlink_metadata(folder)
             .is_ok_and(|found| found.dev() == device && is_past(found.ctime()))
-            && fs::symlink_metadata(folder.join(".gitignore"))
-                .map_or(true, |found| is_past(found.ctime()))
+            && is_rule_past(&folder.join(".gitignore"))
     };
     let is_elsewhere = |folder: &Vec<u8>| {
         let folder = printed_path(folder).map(|folder| fs::symlink_metadata(root.join(folder)));

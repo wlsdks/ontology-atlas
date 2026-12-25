@@ -29,6 +29,13 @@ impl PageIndexes {
     }
 }
 
+/// Removes what a process left that was killed: an index names the files of its repository.
+pub(crate) fn sweep_kept_indexes<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(kept) = PageIndexes::of(app).kept() {
+        kept.sweep();
+    }
+}
+
 /// Removes all of them. An index names the files of its repository, so it goes with a folder taken
 /// off the list; those of the others are made anew at their next question.
 pub(crate) fn clear_kept_indexes(app: &AppHandle) {
@@ -45,6 +52,19 @@ mod tests {
     use crate::git::repository_changes::{changed_file_count, repository_changes};
     use crate::git::repository_files::Listing;
     use crate::git::test_support::Scratch;
+
+    #[test]
+    fn what_a_killed_process_left_goes_as_the_app_starts() {
+        const NO_PROCESS: &str = "2147483647";
+        let app = tauri::test::mock_app();
+        let cache = crate::test_folder::TestFolder::new("cache");
+        let left = cache.join("kept-indexes").join(NO_PROCESS);
+        fs::create_dir_all(&left).expect("a folder");
+        fs::write(left.join("0.index"), "names").expect("an index");
+        app.manage(PageIndexes::inside(&cache));
+        sweep_kept_indexes(app.handle());
+        assert!(!left.exists(), "nobody asked anything yet");
+    }
 
     #[test]
     fn only_the_changed_files_a_page_shows_come_from_one() {

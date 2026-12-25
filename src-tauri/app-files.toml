@@ -642,7 +642,7 @@ owner = "hardened_git::kept_index"
 written_by = ["make"]
 also_written_by = ["hardened_git::kept_index::run::KeptRun::end"]
 kind = "scratch"
-cap = "32 working trees, 128 MiB together, 64 MiB each; all of them go with a folder off the list, and those of an ended process at the next start"
+cap = "64 MiB each; past 32 working trees or 128 MiB together the oldest go at the next question, as does one of a removed working tree; all of them go with a folder off the list, and those of an ended or killed process at the next start (a later one while another program has its number)"
 
 [[file]]
 place = "cache"
