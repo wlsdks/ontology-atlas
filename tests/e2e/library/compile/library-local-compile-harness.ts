@@ -3,6 +3,7 @@ import { answerFlatLayouts } from "../../fake-layout-command";
 import { serveOpenFolderFromReads } from "../../fake-open-folder";
 import { compileTurnFiles, installCompileTurnPlayer } from "../../../helpers/compile-turn-player";
 import type { Page } from "@playwright/test";
+import { pickedFolderOpens } from "../../picked-folder-opens";
 
 /**
  * A small installed-shell protocol harness for the local Compile route.
@@ -288,6 +289,7 @@ export async function installLocalCompileHarness(
       endpoint: LOCAL_COMPILE_ENDPOINT,
     },
   );
+  await pickedFolderOpens(page);
   /* Other files make another folder, for which no turn is recorded. */
   await installCompileTurnPlayer(page, options.files || options.extraFiles ? null : "records");
   await answerSourceText(page);

@@ -1,6 +1,5 @@
 import { listRecentLocalFsHandles, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import type { FolderChoice } from '@/shared/contract/projects-folder';
-import { SEVERAL_PROJECTS } from '@/shared/config/several-projects';
 import { folderChoices } from '@/shared/lib/projects-folder/tauri-projects-folder';
 
 import { tauriVaultRecordResolves } from './vault-handle';
@@ -40,7 +39,7 @@ export function rowsByChoice(records: readonly LocalFsHandleRecord[], choices: r
 /** The folders Atlas lists, newest first. */
 export async function listFolders(): Promise<LocalFsHandleRecord[]> {
   const records = await listRecentLocalFsHandles();
-  if (!SEVERAL_PROJECTS || records.length === 0) return records;
+  if (records.length === 0) return records;
   const reply = await folderChoices();
   if (reply.kind !== 'ok' || reply.value.choices.length === 0) return records;
   const { choices } = reply.value;

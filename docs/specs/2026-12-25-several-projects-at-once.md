@@ -215,3 +215,6 @@ tasks and terminals for all.
   day, so its records reach back 0 of the 14 days. Counted instead: the days on which the owner wrote commits in two or more
   repositories, without merges, by the day of writing. 7 of 14, against a pass of 5; the owner took it as the pass. The limit: part of
   those commits came from another computer, and a commit is not a task. The forecast is still read in `started-work/`.
+- 2026-12-26: slice 1 is built and the switch is gone. Not built of it, and waiting for the control tower or a later slice: waits in a
+  terminal on All projects (chats alone are told there), Command-K to any project, and the list and table views. Up to six projects stand
+  as buttons in the task box, and more in a list. Amber on "All projects" means a lost project alone; other news has a grey dot.
