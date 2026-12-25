@@ -27,9 +27,9 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-// 2026-12-25, the documents of Merged since the last look: total 1,291,614 bytes. `pnpm
-// build:first-load out en/download` reads 767 KB raw, 247 KB brotli, against 765 KB, 246 KB with
-// 12 KB less of this data: a sample's data loads only when it is shown.
+// 2026-12-25, the documents of Work and of the rounds landed that day: total 1,290,803 bytes. A
+// sample's data loads only when it is shown; the last first load measured, with 11 KB less of this
+// data, was 765 KB raw, 246 KB brotli (`pnpm build:first-load out en/download`).
 const AGGREGATE_BUDGET_BYTES = 1.24 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {

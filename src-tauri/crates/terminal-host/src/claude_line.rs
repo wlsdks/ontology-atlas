@@ -23,8 +23,8 @@ pub(crate) struct ClaudeLine {
 }
 
 /// The options a startup file set hold in the line too, so an ended Claude Code must not end the
-/// shell, and Ctrl+C while it loads must not end the line.
-const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
+/// shell, and Ctrl+C while it loads must not end the line. Then whether that shell knows a `claude`.
+const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT; command -v claude >/dev/null 2>&1; atlas_knew=$?"#;
 
 /// Claude Code left with the status of a refusal. One that was paused, stopped or killed had begun.
 const REFUSED: &str = "[ $atlas_left -eq 1 ]";
@@ -37,9 +37,9 @@ const REFUSED: &str = "[ $atlas_left -eq 1 ]";
 const REFUSED_EARLY: &str = "[ $atlas_left -eq 1 ] && [ $((SECONDS - atlas_from < 60)) -eq 1 ]";
 
 /// 127 says that no Claude Code was started, so a `claude` that is there and leaves with it says 126,
-/// as one does that was paused before.
-const NOT_THERE: &str =
-    "[ $atlas_left -eq 127 ] && command -v claude >/dev/null 2>&1 && atlas_left=126";
+/// as one does that was paused before. An update may take it away or bring it while the line runs, so
+/// the shell must have known none before and after.
+const NOT_THERE: &str = "[ $atlas_left -eq 127 ] && { [ $atlas_knew -eq 0 ] || command -v claude >/dev/null 2>&1; } && atlas_left=126";
 
 /// Runs `claude` where the one before it ran and left so, and takes over its status.
 fn and_after(left_so: &str, mark: &str, claude: &str) -> String {
@@ -102,7 +102,8 @@ pub(crate) fn claude_line(
 /// What follows Claude Code, which left with `$atlas_left`, in the same terminal. When it ends the
 /// person is in their own shell, as when they start it themselves. Ctrl+Z pauses it (145 and 146 are
 /// the two stops), and a line given to a shell runs on after a pause, so that shell says how to go
-/// back and `fg` takes them there. `SHLVL` starts anew, or a prompt that shows it would count this
+/// back, against Claude Code's own advice of `fg`, which knows no job in the shell the person has now.
+/// A `fg` of this line's takes them there. `SHLVL` starts anew, or a prompt that shows it would count this
 /// line's shell.
 ///
 /// `claude` stands at the top level of the line, outside every `if`, loop and `eval`: paused inside
@@ -111,7 +112,7 @@ pub(crate) fn claude_line(
 fn afterwards(marks: &AgentMarks) -> String {
     let (runs, left) = (marks.runs(), marks.left("$atlas_left"));
     format!(
-        r#"atlas_look='{left}; if [ $atlas_left -eq 145 ] || [ $atlas_left -eq 146 ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
+        r#"atlas_look='{left}; if [ $atlas_left -eq 145 ] || [ $atlas_left -eq 146 ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it: fg does not reach it from here."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
     )
 }
 

@@ -262,7 +262,7 @@ test.describe("Monitor answers an Atlas conversation's command", () => {
   async function openWithConversation(page: Page) {
     await page.clock.install();
     const picture = pictureD(Date.now(), { asks: "atlas", root: VAULT_ROOT });
-    await installWorkStatusBridge(page, picture.rows, picture.activity, { over: true, root: VAULT_ROOT, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
+    await installWorkStatusBridge(page, picture.rows, picture.activity, { over: true, system: "linux", root: VAULT_ROOT, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
     await page.setViewportSize({ width: 1440, height: 900 });
     await startWritingTurn(page);
     await expect.poll(() => conversationSession(page)).toMatchObject({ open: true });

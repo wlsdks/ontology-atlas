@@ -132,9 +132,8 @@ proptest! {
         prop_assert_eq!(&name, &proposed(&confined_files::decomposed_name(&message)));
         prop_assert_eq!(&name, &composed_name(&name));
         if name != NOTHING_LEFT {
-            // Every word stands whole in the message, its particle aside.
-            let composed = without_pictures(&composed_name(&message));
-            let said = words(&composed);
+            // Every word stands whole in the masked message, its particle aside.
+            let said = words(&without_secrets(&without_pictures(&message)));
             let parts: Vec<&str> = said.iter().flat_map(|word| [Some(word.as_str()), without_particle(word)]).flatten().flat_map(|word| word.split('-')).collect();
             for word in name.split('-').filter(|word| !word.is_empty()) {
                 let is_whole = parts.contains(&word);

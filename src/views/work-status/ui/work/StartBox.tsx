@@ -27,13 +27,15 @@ export interface StartBoxProps {
   word: string;
   /** How often the person pressed for this box; each press gives it the typing focus, and 0 leaves the focus alone. */
   presses: number;
+  /** Why nothing can start where the person is; what they wrote stays. */
+  unusable?: string;
   onEdit: (patch: Partial<Box>) => void;
   onPreview: () => Promise<unknown>;
   onStart: () => void;
 }
 
 /** Where a person says what to do. The agent, the branch and the folder are filled in, and can be looked at. */
-export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart }: StartBoxProps) {
+export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
@@ -43,7 +45,7 @@ export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart
   const [hasPastedPicture, setHasPastedPicture] = useState(false);
   const { text, branch, areOptionsOpen, preview, isStarting } = box;
   const isEmpty = text.trim() === '';
-  const would = preview?.is === 'would' ? preview : null;
+  const would = unusable === undefined && preview?.is === 'would' ? preview : null;
 
   useEffect(() => {
     const element = field.current;
@@ -85,7 +87,7 @@ export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart
     if (event.key !== 'Enter' || event.shiftKey || isImeComposing(event)) return;
     event.preventDefault();
     // An empty box is started with the button alone: Enter there is a slip more often than a wish.
-    if (!event.repeat && !isEmpty) onStart();
+    if (!event.repeat && !isEmpty && unusable === undefined) onStart();
   };
   const onPaste = ({ clipboardData }: ClipboardEvent) => {
     if (clipboardData.getData('text/plain') === '' && [...clipboardData.items].some(({ kind, type }) => kind === 'file' && type.startsWith('image/'))) setHasPastedPicture(true);
@@ -93,7 +95,7 @@ export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart
 
   const refusal = box.refusal ?? (preview?.is === 'refused' ? preview.why : null) ?? would?.problem ?? null;
   const isNameAtFault = refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid';
-  const says = refusal ? wordsOf(refusal) : hasPastedPicture ? t('picture') : null;
+  const says = unusable ?? (refusal ? wordsOf(refusal) : hasPastedPicture ? t('picture') : null);
   return (
     <div data-testid="work-box" className="w-full max-w-170">
       <div
@@ -105,6 +107,10 @@ export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart
           ref={field}
           aria-label={t('ask')}
           placeholder={t('ask')}
+          // An agent gets the sentence as it was typed: a quote or two dashes the system rewrote are other characters to it.
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="off"
           data-testid="work-box-text"
           frame="bare"
           size="lg"
@@ -136,7 +142,7 @@ export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart
               <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', areOptionsOpen && 'rotate-180')} />
             </button>
           ) : null}
-          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto flex-none" busy={isStarting} disabled={would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{word}</Button>
+          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto flex-none" busy={isStarting} disabled={unusable !== undefined || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{word}</Button>
         </div>
       </div>
       <p

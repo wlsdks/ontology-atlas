@@ -19,7 +19,7 @@ use tempfile::TempDir;
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
-mod kept;
+mod coming_back;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
@@ -60,8 +60,8 @@ const SETTINGS: Settings = Settings {
     environment: || std::env::vars_os().collect(),
     base_line,
     have_begun: |_| Vec::new(),
-    is_not_kept: |why| panic!("{why}"),
 };
+const TOKEN: &str = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
 
 /// A repository `shop` with one commit, a home with the stand-in, and the work started in it.
 struct Desk {
@@ -85,13 +85,12 @@ impl Desk {
         fs::create_dir(home.join("said")).unwrap();
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
-        let work = StartedWork::new(SETTINGS, host);
-        work.keep_in(&root.join("home/data"));
         let desk = Self {
             _folder: folder,
             root,
-            work,
+            work: StartedWork::new(SETTINGS, host),
         };
+        desk.work.keep_in(&desk.at("home/kept"));
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
         desk
@@ -99,6 +98,26 @@ impl Desk {
 
     fn at(&self, name: &str) -> PathBuf {
         self.root.join(name)
+    }
+
+    /// Another run of Atlas over what the last one left on the disk, whose terminals are gone.
+    fn restart(&mut self) {
+        self.work.stop();
+        self.work.host.end_all();
+        self.work = self.another_atlas();
+    }
+
+    fn another_atlas(&self) -> StartedWork {
+        let home = self.at("home");
+        let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
+        let work = StartedWork::new(self.work.settings, host);
+        work.keep_in(&self.at("home/kept"));
+        work
+    }
+
+    fn kept(&self) -> Vec<PathBuf> {
+        let entries = fs::read_dir(self.at("home/kept")).into_iter().flatten();
+        entries.map(|entry| entry.unwrap().path()).collect()
     }
 
     fn write_program(&self, name: &str, script: &str) {
@@ -349,7 +368,7 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
     assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
     assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
     assert_eq!(task.title, "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME");
-    assert_eq!(task.commit.as_deref(), Some(fetched.as_str()));
+    assert_eq!(task.commit.as_ref(), Some(&fetched));
 
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id).unwrap(), message);
@@ -783,7 +802,9 @@ fn after_a_refusal_continue_offers_the_message_and_starts_no_second_agent() {
     let task = desk.started("the message");
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
     assert_eq!(desk.message_of(task.id), None);
-    assert!(!desk.row(task.id).holds_message);
+    let row = desk.row(task.id);
+    assert!(!row.holds_message && !row.conversation_not_found);
+    assert_eq!(row.unsent.as_deref(), Some("the message"));
 
     fs::remove_file(desk.at("home/said/refuse")).unwrap();
     let go_on = |desk: &Desk| desk.work.continue_task(task.id, SIZE);
@@ -793,7 +814,7 @@ fn after_a_refusal_continue_offers_the_message_and_starts_no_second_agent() {
     assert_eq!(desk.message_of(task.id), None);
     let row = desk.row(task.id);
     assert_eq!(row.unsent.as_deref(), Some("the message"));
-    assert!(row.conversation == ConversationState::NotFound && !row.can_continue);
+    assert!(row.conversation_not_found && !row.can_continue);
 
     desk.press_enter(task.id);
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
@@ -1449,7 +1470,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     assert_ne!(spare.session, task.session);
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id), None);
-    assert!(spare.conversation == ConversationState::NotFound && !spare.holds_message);
+    assert!(spare.conversation_not_found && !spare.holds_message);
     assert_eq!(spare.unsent.as_deref(), Some("the message"));
 
     go_on(&desk);
@@ -1459,7 +1480,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     );
     let row = desk.row(task.id);
     assert_eq!(row.session, spare.session);
-    assert_eq!(row.conversation, ConversationState::NotFound);
+    assert!(row.conversation_not_found);
     assert_eq!(row.unsent, spare.unsent);
 
     fs::remove_file(&out_of_reach).unwrap();
@@ -1470,7 +1491,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     );
     let row = desk.row(task.id);
     assert_eq!((row.session, row.unsent), (task.session, None));
-    assert_ne!(row.conversation, ConversationState::NotFound);
+    assert!(!row.conversation_not_found);
 
     // The spare is asked about too.
     fs::write(&out_of_reach, "").unwrap();
@@ -1511,7 +1532,7 @@ fn a_person_who_takes_their_time_over_a_broken_settings_file_gets_the_old_conver
     until(|| !desk.calls().is_empty(), || "it goes on".into());
     let row = desk.row(task.id);
     assert_eq!(row.session, task.session);
-    assert_ne!(row.conversation, ConversationState::NotFound);
+    assert!(!row.conversation_not_found);
     assert_eq!(
         desk.said("calls").unwrap(),
         format!("resume {}\n", task.session)
@@ -1587,7 +1608,7 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
     desk.work.continue_task(task.id, SIZE).unwrap();
     until(|| desk.calls().len() == 2, || "it goes on".into());
-    assert_ne!(desk.row(task.id).conversation, ConversationState::NotFound);
+    assert!(!desk.row(task.id).conversation_not_found);
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
 
     let sent = desk.at(&format!("home/said/message-{}", task.session));
@@ -1600,7 +1621,7 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
         desk.work.continue_task(task.id, SIZE).unwrap();
         until(|| begun_elsewhere.exists(), || "it begins anew".into());
         let row = desk.row(task.id);
-        assert!(row.conversation == ConversationState::NotFound && !row.holds_message);
+        assert!(row.conversation_not_found && !row.holds_message);
         assert_eq!(row.unsent.as_deref(), unsent);
         assert!(!sent.exists());
         desk.work.end(&Turns::of_the_app(), task.id).unwrap();

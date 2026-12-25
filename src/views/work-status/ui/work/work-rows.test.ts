@@ -6,7 +6,7 @@ import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/
 import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
-import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor.fixture';
+import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
 import { agentDoingOf, inHeldOrder, workRowsOf, type WorkRow } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
@@ -20,6 +20,7 @@ const read = (sessions: MonitorSession[]) => {
   return {
     sessions,
     board: { counts: { agents: sessions.length, subagents: 0, worktrees: sessions.length }, groups: keys.map((key) => ({ key, agents: sessions.map(({ agent }) => agent).filter(({ group }) => group === key) })) },
+    inTasks: monitorOf().inTasks,
     nowMs: FIXTURE_NOW_MS,
     worktrees: sessions.map(({ agent }) => ({ id: agent.worktreeId!, path: agent.folder! }) as WorktreeRow),
   };
@@ -51,6 +52,14 @@ describe('workRowsOf', () => {
     expect(rowEnded(10_000).rows[0]!.session?.key).toBe('k1');
   });
 
+  it('puts a task of another repository in front while it waits, and lists its session nowhere else', () => {
+    const { board, sessions } = read([sessionOf(1, { ...asks(60_000), worktreeId: 'away', folder: '' })]);
+    const { rows, elsewhere } = workRowsOf([task('here', 8, 30), task('away', 9, 10)], { ...read([]), inTasks: { board, sessions } }, {});
+    expect(rows.map(({ key }) => key)).toEqual(['away', 'here']);
+    expect(rows[0]!.session?.agent.ask).not.toBeNull();
+    expect(elsewhere).toEqual([]);
+  });
+
   it('lists a task Monitor has not read yet', () => {
     expect(workRowsOf([task('one', 9, 10)], read([]), {}).rows).toEqual([expect.objectContaining({ key: 'one', session: null })]);
   });
@@ -64,19 +73,17 @@ it('keeps each row where it was under the hand, and a new one last', () => {
 describe('agentDoingOf', () => {
   const row = (session: Partial<RunningAgent> | null, over: Partial<StartedTask> = {}) =>
     ({ kind: 'task', key: 'a', task: { ...startedTask, ...over }, session: session && { ...sessionOf(1, session), group: 'working' } }) as Extract<WorkRow, { kind: 'task' }>;
-  const here = { root: startedTask.repository, worktrees: [], sessionList: 'read' as const };
   const nothing = new Set<string>();
 
   it('calls an agent working only once the list of Claude Code names its session', () => {
-    expect(agentDoingOf(row({ isListed: false, state: 'working' }), nothing, here)).toBe('starts');
-    expect(agentDoingOf(row({ isListed: true, state: 'working' }), nothing, here)).toBe('works');
-    expect(agentDoingOf(row({ isListed: true, state: 'finished' }), nothing, here)).toBe('rests');
+    expect(agentDoingOf(row({ isListed: false, state: 'working' }), nothing, 'read')).toBe('starts');
+    expect(agentDoingOf(row({ isListed: true, state: 'working' }), nothing, 'read')).toBe('works');
+    expect(agentDoingOf(row({ isListed: true, state: 'finished' }), nothing, 'read')).toBe('rests');
   });
 
-  it('claims no start where the list cannot tell: it is off, reads another repository, or named the session before', () => {
+  it('claims no start where the list cannot tell: it is off, or named the session before', () => {
     const unlisted = row({ isListed: false, state: 'working' });
-    expect(agentDoingOf(unlisted, nothing, { ...here, sessionList: 'off' })).toBe('runs');
-    expect(agentDoingOf(unlisted, nothing, { ...here, root: '/code/other' })).toBe('runs');
-    expect(agentDoingOf(unlisted, new Set(['t1']), here)).toBe('runs');
+    expect(agentDoingOf(unlisted, nothing, 'off')).toBe('runs');
+    expect(agentDoingOf(unlisted, new Set(['t1']), 'read')).toBe('runs');
   });
 });

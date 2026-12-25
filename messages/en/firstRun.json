@@ -4,6 +4,7 @@
   "newTitle": "New",
   "openShortTitle": "Open",
   "mergedBody": "Concepts to check again and merged changes.",
+  "startedWorks": "{count, plural, one {# task on the list} other {# tasks on the list}}",
   "busy": "Opening folder…",
   "errorFallback": "Could not open the folder. Try again.",
   "errorRootRejected": "This folder can't be used as a map. Pick a folder that holds your documents, not a system folder or your whole home folder.",

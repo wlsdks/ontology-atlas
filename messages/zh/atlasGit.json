@@ -192,7 +192,7 @@
     },
     "broughtIn": "通过合并引入"
   },
-  "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作状态中清理",
+  "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作页面中清理",
   "tabs": {
     "repository": "仓库",
     "ontology": "本体",

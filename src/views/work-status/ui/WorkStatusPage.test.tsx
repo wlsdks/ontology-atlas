@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -73,7 +74,7 @@ vi.mock('./WorkshopPreviewStage', () => ({
 const { WorkStatusPage } = await import('./WorkStatusPage');
 const { lookAtGitAgain } = await import('@/shared/lib/open-vault/git-look');
 
-const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPage search={{}} /></IntlProvider>);
+const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => render(<IntlProvider locale="en" messages={en}><WorkStatusPage search={search} /></IntlProvider>);
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
@@ -108,7 +109,7 @@ describe('Monitor and the connected code folder', () => {
 
   it('keeps load on for the repository chosen next, and tells it off once when Monitor is left', async () => {
     env.heldAtMs = Date.now();
-    const page = mount();
+    const page = mount({ view: 'resources' });
     await waitFor(() => expect(env.loadTold).toContain(true));
     fireEvent.click(await screen.findByTestId('work-status-choose'));
     await waitFor(() => expect(env.root).toBe('/work/other'));
