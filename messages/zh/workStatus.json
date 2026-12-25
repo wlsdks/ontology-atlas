@@ -623,6 +623,7 @@
     "starting": "正在启动",
     "lookThere": "请看终端",
     "runs": "正在运行",
+    "reopened": "已重新打开",
     "agentEndedUnsent": "Claude Code 已结束，你最初写的消息还没有发送。点“继续”会用那条消息开始。",
     "notFound": "没有找到可以接着的对话，所以打开了新的对话。请在那里重新写下要做的事。",
     "notFoundUnsent": "在这里没有找到之前的对话。你最初写的消息在下面，需要的话请复制后发送。",

@@ -149,6 +149,26 @@ describe('the desk', () => {
     expect(look(605_000, 'rests')).toBeUndefined();
     expect(look(900_000, 'works')).toBeUndefined();
   });
+
+  it.each(['is written to', 'works'] as const)('holds an agent that Continue opened as reopened until it %s', async (then) => {
+    const { desk, listed } = deskOver([{ ...startedTask, holdsMessage: false }]);
+    await desk.refresh();
+    listed.tasks = [{ ...startedTask, holdsMessage: false, terminals: [{ ...claude, id: 't2' }] }];
+    await desk.continueTask(startedTask.id);
+    expect([...desk.read().reopened]).toEqual(['t2']);
+    desk.sawAgents(new Map([[startedTask.id, 'rests']]));
+    expect(desk.read().reopened.size).toBe(1);
+    if (then === 'works') desk.sawAgents(new Map([[startedTask.id, 'works']]));
+    else desk.enterPressed('t2');
+    expect(desk.read().reopened.size).toBe(0);
+  });
+
+  it('holds no agent as reopened that goes on with the message Atlas kept for it', async () => {
+    const { desk } = deskOver([{ ...startedTask, holdsMessage: true }]);
+    await desk.refresh();
+    await desk.continueTask(startedTask.id);
+    expect(desk.read().reopened.size).toBe(0);
+  });
 });
 
 describe('starting from the box', () => {

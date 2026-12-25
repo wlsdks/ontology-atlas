@@ -623,6 +623,7 @@
     "starting": "Starting",
     "lookThere": "Look at its terminal",
     "runs": "Running",
+    "reopened": "Opened again",
     "agentEndedUnsent": "Claude Code ended, and your first message was not sent yet. Continue starts with that message.",
     "notFound": "No conversation to go on with was found, so a new one is open. Write there what to do.",
     "notFoundUnsent": "The earlier conversation was not found here. Your first message is below. Copy it and send it if you still need it.",
