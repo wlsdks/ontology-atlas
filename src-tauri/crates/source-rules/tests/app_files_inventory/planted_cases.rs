@@ -428,6 +428,7 @@ fn what_the_person_allowed_stays_in_app_data() {
         )
     };
     let kept = [
+        "build-output-rule.json",
         "granted-source-roots.json",
         "granted-vault-roots.json",
         "harness-improve/settings.json",
