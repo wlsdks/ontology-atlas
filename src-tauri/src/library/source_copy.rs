@@ -14,7 +14,7 @@ use std::io::{ErrorKind, Read, Seek, Write};
 #[cfg(unix)]
 use crate::vault::GrantedVault;
 
-use super::file_hashing::copy_hashing;
+use ::confined_files::copy_hashing;
 
 /// Writes the copy under the first of `names` still free in `folder_relative`, never replacing
 /// a file: `(sha256, length, name used)`, or `None` when every name was taken. Nothing is

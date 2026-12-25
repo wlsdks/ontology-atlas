@@ -40,6 +40,7 @@ mod held_profile;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
+mod copy_hashing;
 mod literal_path;
 mod markdown_walk;
 mod memory_folder;
@@ -85,6 +86,7 @@ pub use background_workers::background_worker_count;
 pub use change_times::{moves_change_time, moves_change_time_by_name};
 pub use composed_name::{NamesOnDisk, SameNameTwice, composed_name, decomposed_name};
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
+pub use copy_hashing::copy_hashing;
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 pub use format_folders::{
     is_another_format, mark_opened, prune_other_formats, prune_unopened_folder,

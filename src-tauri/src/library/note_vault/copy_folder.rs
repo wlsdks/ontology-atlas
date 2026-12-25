@@ -7,10 +7,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use ::confined_files::{composed_name, folded_name};
+use ::confined_files::{composed_name, copy_hashing, folded_name};
 
 use super::super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
-use super::super::file_hashing::{copy_hashing, hash_path};
+use super::super::file_hashing::hash_path;
 use super::super::import_destination::{
     SOURCES_DIR, refuse_linked_folder, spelled_in, split_destination,
 };
