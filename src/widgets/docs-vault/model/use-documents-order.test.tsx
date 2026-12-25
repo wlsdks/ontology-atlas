@@ -71,6 +71,27 @@ describe('the documents tree in the order Rust puts it', () => {
     expect(rows(), 'an order already answered at this revision is drawn at once').toBe('archive launch 가입 환불');
   });
 
+  it('says a kind once on its folder, and lets the closed folder stand in for the open document', async () => {
+    const folder = await heldVaultThroughRust({
+      'capabilities/pay.md': '---\nkind: capability\ntitle: Pay\n---\n\n# Pay\n',
+      'capabilities/refund.md': '---\nkind: capability\ntitle: Refund\n---\n\n# Refund\n',
+      'capabilities/stray.md': '---\nkind: element\ntitle: Stray\n---\n\n# Stray\n',
+    });
+    api.invoke.mockImplementation((command: string, args: unknown) => folder.invoke(command, args));
+    render(page(folder, { selected: 'capabilities/refund' }));
+    const row = (name: RegExp) => screen.getByRole('button', { name });
+    const kindIn = (button: HTMLElement) => button.querySelector('[data-kind-glyph]')?.getAttribute('data-kind-glyph') ?? null;
+    await waitFor(() => expect(row(/Refund/)).toHaveAttribute('aria-current', 'page'));
+    expect(kindIn(row(/capabilities/))).toBe('capability');
+    expect(kindIn(row(/Pay/)), 'the folder has said it').toBeNull();
+    expect(kindIn(row(/Refund/)), 'the open row says it itself').toBe('capability');
+    expect(kindIn(row(/Stray/)), 'a row that differs from its folder').toBe('element');
+    expect(row(/capabilities/)).not.toHaveAttribute('aria-current');
+
+    fireEvent.click(row(/capabilities/));
+    expect(row(/capabilities/)).toHaveAttribute('aria-current', 'true');
+  });
+
   it('opens the folder of a document opened from elsewhere, scrolls to its row, and lets the person close the folder', async () => {
     const folder = await open();
     const rowAt = (top: number) => ({ top, bottom: top + 20 }) as DOMRect;

@@ -54,6 +54,8 @@ export interface SessionRowProps {
   divider: boolean;
   activity: WorktreeActivity | null;
   actions: MonitorActions;
+  /** A request's command takes every line it needs. */
+  whole?: boolean;
   onSelect: () => void;
   onSeeCommits: () => void;
   /** Ends its turn; `null` for an agent Atlas does not run itself. */
@@ -185,7 +187,7 @@ function WorkingRow({ row, form, nowMs, held, open, activity, onSelect }: Sessio
   );
 }
 
-function WaitingRow({ row, nowMs, open, card, actions, activity, onSelect, onSeeCommits }: SessionRowProps) {
+function WaitingRow({ row, nowMs, open, card, whole, actions, activity, onSelect, onSeeCommits }: SessionRowProps) {
   const t = useTranslations('workStatus.row');
   const question = useAskQuestion();
   const { ask } = row.agent;
@@ -206,6 +208,7 @@ function WaitingRow({ row, nowMs, open, card, actions, activity, onSelect, onSee
         <WaitCard
           ask={ask}
           actions={actions}
+          whole={whole}
           seeCommits={commits > 0 ? (
             <button type="button" data-testid="monitor-see-commits" onClick={onSeeCommits} className="h-8 rounded-card px-2.5 text-body leading-body text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
               {t('seeCommits', { count: commits })}

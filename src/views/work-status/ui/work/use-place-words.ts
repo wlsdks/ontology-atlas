@@ -19,6 +19,9 @@ export interface PlaceWords {
 
 export const lostPlaceOf = ({ place }: StartedTask): LostPlace | null => (place === null || place.is === 'there' ? null : place);
 
+/** Whether the folder is known to be no longer there, which holds for an agent that still runs in it too. */
+export const isFolderAway = ({ place }: StartedTask): boolean => place !== null && (place.is === 'gone' || place.is === 'moved' || place.is === 'notItsCheckout');
+
 export const offersTakeOff = ({ next }: PlaceWords): boolean => next === 'takeOff' || next === 'mayTakeOff';
 
 const quoted = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;

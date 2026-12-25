@@ -45,14 +45,14 @@ describe('terminal colours', () => {
   });
 
   it('names a colour too faint to read', () => {
-    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 1.88']);
+    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 2.14']);
   });
 
   it('is softer than white', () => {
-    expect(ratio(GRAPHITE.colours.foreground, GRAPHITE.colours.ground)).toBeLessThanOrEqual(14);
+    expect(ratio(GRAPHITE.colours.foreground, GRAPHITE.colours.ground)).toBeLessThanOrEqual(15);
   });
 
-  it("stands on the app's raised surface by default", () => {
-    expect(GRAPHITE.colours.ground).toBe(valueOf('--color-elevated'));
+  it("stands on the app's darkest surface, so the panels beside it are one step up", () => {
+    expect(GRAPHITE.colours.ground).toBe(valueOf('--color-canvas'));
   });
 });

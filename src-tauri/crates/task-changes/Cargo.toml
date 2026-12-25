@@ -1,0 +1,28 @@
+[package]
+name = "task-changes"
+version = "0.1.0"
+description = "What each started task changed since its branch began, and which other task changes the same part"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The answer is typed as it crosses to the page.
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+hardened-git = { path = "../hardened-git" }
+
+[dev-dependencies]
+tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

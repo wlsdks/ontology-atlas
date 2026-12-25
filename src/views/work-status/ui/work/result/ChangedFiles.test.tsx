@@ -1,0 +1,145 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, expect, it } from 'vitest';
+
+import type { NotRead } from '@/shared/contract/work-changes';
+
+import en from '../../../../../../messages/en.json';
+import type { ReadChanges } from '../../../model/work/changed-parts';
+import type { TaskChangesRead } from '../../../model/work/changes-reader';
+import { changesIn, concept, counted, folder, manyFiles } from '../../../model/work/task-changes.fixture';
+import { useResultMarks } from '../head/ResultMarks';
+import { ChangedFiles } from './ChangedFiles';
+
+const taskName = (task: string) => (task === 'gone' ? null : `Task ${task}`);
+const NOW = Date.parse('2026-12-25T00:00:30.000Z');
+const drawn = (read: TaskChangesRead | null, nowMs = NOW) => (
+  <IntlProvider locale="en" messages={en} timeZone="UTC">
+    <ChangedFiles read={read} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />
+  </IntlProvider>
+);
+
+/** The figures at the end of a row, as numbers. */
+function figuresOf(row: Element) {
+  const text = row.textContent ?? '';
+  const of = (sign: string) => Number((text.match(new RegExp(`\\${sign}([\\d,]+)`))?.[1] ?? '0').replaceAll(',', ''));
+  return { added: of('+'), removed: of('−') };
+}
+const add = (rows: Element[]) => rows.map(figuresOf).reduce((all, each) => ({ added: all.added + each.added, removed: all.removed + each.removed }), { added: 0, removed: 0 });
+const total = ({ total: { added, removed } }: ReadChanges) => ({ added, removed });
+
+afterEach(cleanup);
+
+it.each([[1, 1], [16, 5]])('writes every one of %i files, whose lines add up to the total', (count, places) => {
+  const read = manyFiles(count, places);
+  render(drawn(read));
+  const files = screen.getAllByTestId('work-file');
+  expect(files).toHaveLength(count);
+  expect(add(files)).toEqual(total(read));
+  expect(figuresOf(screen.getByTestId('work-changes-total'))).toEqual(total(read));
+});
+
+it.each([[17, 5], [300, 9]])('folds %i files in %i places into rows that still add up to the total', (count, places) => {
+  const read = manyFiles(count, places);
+  render(drawn(read));
+  const parts = screen.getAllByTestId('work-part');
+  const rest = screen.queryAllByTestId('work-parts-rest');
+  expect(parts).toHaveLength(5);
+  expect(add([...parts.map((part) => within(part).getAllByRole('button')[0]!), ...rest])).toEqual(total(read));
+  const open = parts[0]!;
+  const inOpen = [...within(open).getAllByTestId('work-file'), ...within(open).queryAllByTestId('work-files-more')];
+  expect(add(inOpen), 'the open place and its files agree').toEqual(figuresOf(within(open).getByRole('button')));
+  expect(screen.getByTestId('work-newest')).toBeVisible();
+});
+
+it('unfolds the other places and folds them around the one that is pressed', () => {
+  render(drawn(manyFiles(300, 9)));
+  fireEvent.click(screen.getByTestId('work-parts-rest'));
+  const all = screen.getAllByTestId('work-part');
+  expect(all).toHaveLength(9);
+  const last = all.at(-1)!;
+  const key = last.dataset.part;
+  fireEvent.click(within(last).getByRole('button'));
+  const five = screen.getAllByTestId('work-part');
+  expect(five).toHaveLength(5);
+  expect(five.at(-1)!.dataset.part).toBe(key);
+  expect(within(five.at(-1)!).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+});
+
+it('moves no row while the task goes on, and starts from the largest when it is chosen again', () => {
+  const at = (small: number) => changesIn([{ of: folder('docs'), files: [counted('docs/a.md', small, 0)] }, { of: concept('cart'), files: [counted('cart/a.ts', 40, 0)] }]);
+  const paths = () => screen.getAllByTestId('work-file').map((row) => row.dataset.path);
+  const { rerender, unmount } = render(drawn(at(1)));
+  rerender(drawn(at(400)));
+  expect(paths()).toEqual(['cart/a.ts', 'docs/a.md']);
+  expect(screen.getAllByTestId('work-file')[1]).toHaveTextContent('+400');
+  unmount();
+  render(drawn(at(400)));
+  expect(paths()).toEqual(['docs/a.md', 'cart/a.ts']);
+});
+
+it('says what overlaps by the file, the number of files or the part, then the other task alone, and counts further tasks', () => {
+  const read = changesIn([
+    { of: concept('cart'), files: [counted('cart/total.ts', 3, 3)], sharedWith: [
+      { task: 'A', shares: { kind: 'files', paths: ['cart/total.ts'] } },
+      { task: 'B', shares: { kind: 'part' } },
+      { task: 'C', shares: { kind: 'part' } },
+      { task: 'gone', shares: { kind: 'part' } },
+    ] },
+  ]);
+  render(drawn(read));
+  expect(screen.getAllByTestId('work-overlap').map((line) => line.textContent)).toEqual(['Another task also changed total.tsTask A', 'Another task also changed Cart totalTask B']);
+  expect(screen.getByText('1 more')).toBeVisible();
+});
+
+it('says in place of figures why a file has none, and of a deleted one that it is', () => {
+  const lines = [{ kind: 'binary' }, { kind: 'binary' }, { kind: 'not-counted', why: 'secret-name' }, { kind: 'not-counted', why: 'filter' }] as const;
+  const names = ['shot.png', 'lib.wasm', 'key.pem', 'big.dat'];
+  render(drawn(changesIn([{ of: folder(''), files: [...names.map((name, index) => counted(name, 0, 0, { lines: lines[index]! })), counted('old.ts', 0, 9, { how: { kind: 'deleted' }, changedAt: null })] }])));
+  const said = Object.fromEntries(screen.getAllByTestId('work-file').map((row) => [row.dataset.path, row.textContent]));
+  expect(said).toMatchObject({ 'shot.png': expect.stringMatching(/image$/), 'lib.wasm': expect.stringMatching(/binary$/), 'key.pem': expect.stringMatching(/not read$/), 'big.dat': expect.stringMatching(/not counted$/), 'old.ts': 'old.tsdeleted−9' });
+  expect(screen.getByText('Top folder')).toBeVisible();
+});
+
+it('calls only the newest file just now, and only within its minute', () => {
+  const read = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 1, 0), counted('src/b.ts', 5, 0)] }]);
+  const { rerender } = render(drawn(read));
+  expect(screen.getAllByText('just now')).toHaveLength(1);
+  expect(screen.getByText('just now').closest('li')).toHaveAttribute('data-path', 'src/a.ts');
+  rerender(drawn(read, NOW + 60_000));
+  expect(screen.queryByText('just now')).toBeNull();
+});
+
+it('has a sentence of its own for each reason it knows nothing', () => {
+  const reasons: NotRead[] = ['not-made', 'gone', 'rebasing', 'merging', 'bisecting', 'no-start', 'unreadable', 'late'];
+  const { rerender } = render(drawn(null));
+  const said = [screen.getByTestId('work-changes-said').textContent];
+  for (const why of reasons) {
+    rerender(drawn({ kind: 'not-read', why }));
+    said.push(screen.getByTestId('work-changes-said').textContent);
+  }
+  rerender(drawn(changesIn([])));
+  said.push(screen.getByTestId('work-changes-said').textContent);
+  rerender(drawn({ kind: 'unread', why: 'not-granted' }));
+  said.push(screen.getByTestId('work-changes-said').textContent);
+  expect(new Set(said).size).toBe(reasons.length + 3);
+});
+
+it('writes in the title bar the figures and the overlaps the panel would show', () => {
+  const read = changesIn([{ of: concept('cart'), files: [counted('a.ts', 12_345, 1_204)], sharedWith: [{ task: 'A', shares: { kind: 'part' } }, { task: 'gone', shares: { kind: 'part' } }] }]);
+  const Marks = () => useResultMarks([], read, taskName).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
+  render(<>{drawn(read)}<IntlProvider locale="en" messages={en}><Marks /></IntlProvider></>);
+  expect(screen.getByTestId('mark-lines')).toHaveTextContent('+12k−1,204');
+  expect(screen.getByTestId('work-changes-total')).toHaveTextContent('+12k−1,204');
+  expect(screen.getByTestId('mark-overlap')).toHaveTextContent(String(screen.getAllByTestId('work-overlap').length));
+});
+
+it('does not call a task unchanged where some of its files could not be compared', () => {
+  const none = changesIn([]);
+  const { rerender } = render(drawn(none));
+  const unchanged = screen.getByTestId('work-changes-said').textContent;
+  rerender(drawn({ ...none, total: { ...none.total, extent: 'at-least' } }));
+  expect(screen.getByTestId('work-changes-said').textContent).not.toBe(unchanged);
+  rerender(drawn({ ...manyFiles(3, 1), total: { files: 3, added: 21, removed: 9, extent: 'at-least' } }));
+  expect(screen.getByTestId('work-changes-total')).toHaveTextContent('At least 3 changed files');
+});

@@ -249,6 +249,10 @@ impl Page {
             })
             .invoke_handler(handler)
             .manage(AcpSessions::default())
+            .manage(started_work::StartedWork::new(
+                crate::STARTED_WORK,
+                terminal_host::Terminals::default(),
+            ))
             .manage(door)
             .manage(acts::Labels::default())
             .manage(super::PageStreams::default())

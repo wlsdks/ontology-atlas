@@ -175,8 +175,9 @@ mod tests {
         let lock = folder.path().join("lock");
         std::fs::write(&lock, "").expect("file");
         let mut leader = group_of(&format!(
-            "trap 'rm \"{}\"; exit' TERM; echo r; while :; do sleep 0.05; done",
-            lock.display()
+            "trap 'rm \"{}\"; exit' TERM; echo r; while kill -0 {}; do sleep 0.05; done",
+            lock.display(),
+            std::process::id()
         ));
         let group = leader.id();
         let started = Instant::now();
@@ -192,8 +193,10 @@ mod tests {
     /// The leader ends at once; a program it started does not hear `TERM`.
     #[test]
     fn a_member_that_does_not_end_is_killed_after_the_wait() {
-        let mut leader =
-            group_of("(trap '' TERM; echo r; while :; do sleep 0.05; done) & sleep 60");
+        let mut leader = group_of(&format!(
+            "(trap '' TERM; echo r; while kill -0 {}; do sleep 0.05; done) & sleep 60",
+            std::process::id()
+        ));
         let group = leader.id();
 
         end_group(&mut leader, Duration::from_millis(300));

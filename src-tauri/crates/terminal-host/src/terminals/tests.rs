@@ -774,14 +774,15 @@ fn a_new_beginning_is_told_while_it_runs_and_ever_after() {
             let desk = Desk::with(shell);
             let is_first = matches!(start, ClaudeStart::First { .. });
             let anew = refuses && !is_first;
+            let test = std::process::id();
             let refusal = if refuses {
-                "until [ -e refuse ]; do sleep 0.02; done; exit 1"
+                format!("while kill -0 {test} && [ ! -e refuse ]; do sleep 0.02; done; exit 1")
             } else {
-                ":"
+                ":".into()
             };
             desk.program(
                 "claude",
-                &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {{ echo resum''ing; {refusal}; }}\necho at work\ntrap 'echo back' CONT\nuntil [ -e leave ]; do sleep 0.02; done\nexit {status}\n"),
+                &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {{ echo resum''ing; {refusal}; }}\necho at work\ntrap 'echo back' CONT\nwhile kill -0 {test} && [ ! -e leave ]; do sleep 0.02; done\nexit {status}\n"),
             );
             let id = desk.open(Program::Claude(start));
             let screen = desk.watch(&id);
@@ -1070,7 +1071,8 @@ fn an_end_begins_no_session_anew() {
         for leaves in ["exit 1", "sleep 0.3; exit 1"] {
             let desk = Desk::with(shell);
             let script = format!(
-                "#!/bin/bash\necho \"$1\" >> starts\ntrap '{leaves}' TERM HUP\necho up\nwhile :; do sleep 0.05; done\n"
+                "#!/bin/bash\necho \"$1\" >> starts\ntrap '{leaves}' TERM HUP\necho up\nwhile kill -0 {}; do sleep 0.05; done\n",
+                std::process::id()
             );
             desk.program("claude", &script);
             let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));

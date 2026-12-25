@@ -24,7 +24,7 @@ export function EditorConflictBar({ conflict, dirty, saving, aside, onShowFile, 
   return (
     <div
       data-testid="editor-conflict"
-      className="flex flex-none items-center gap-3 border-b border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]"
+      className="flex flex-none items-center gap-3 mx-4 mb-3 rounded-card bg-[color:var(--color-overlay-2)] px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]"
     >
       <TriangleAlert size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-status-warning)]" />
       <p role="status" className="min-w-0 flex-1 break-keep">{conflict ? t('saveConflict') : dirty ? t('asideMore', { count: aside }) : t('conflictFileShown')}</p>

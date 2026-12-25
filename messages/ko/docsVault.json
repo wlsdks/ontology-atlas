@@ -397,6 +397,7 @@
   },
   "documentHead": {
     "offMap": "지도에 없어요",
+    "holder": "{kind}: {name}",
     "chooseKind": "종류 고르기",
     "properties": "속성 {count}개",
     "showOnMap": "지도에서 보기",

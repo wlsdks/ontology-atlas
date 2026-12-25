@@ -31,6 +31,7 @@ mod signals;
 mod source_text;
 mod today;
 mod ways;
+mod work_bands;
 mod write_judgement;
 
 pub use answer_certainty::{
@@ -126,4 +127,5 @@ pub use today::{
     organization_today,
 };
 pub use ways::{NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_between};
+pub use work_bands::{HeldDocument, WorkBand};
 pub use write_judgement::{CurrentFile, WriteJudgement, judge_write};

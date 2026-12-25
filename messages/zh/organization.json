@@ -11,15 +11,10 @@
   "written": "文档",
   "said": "说法",
   "seen": "所见",
-  "gap": "{left} 与 {right} 不一致的地方 {count} 处",
-  "gapSame": "{basis, select, written {文档} said {说法} other {所见}} 之间不一致的地方 {count} 处",
   "paperOutOfDate": "过时的文档",
-  "drawingCaption": "文档、人们说的和亲眼所见不一致的地方。按下数字可列出它们。",
   "secondhand": "转述的立场",
   "notKnown": "尚不知道的事",
   "pastDue": "逾期的承诺",
-  "showEverything": "显示全部",
-  "documents": "文档",
   "setAsideList": "另放的记录",
   "readSources": "读取新来源",
   "readSourcesLine": "读取 {count} 个新来源",
@@ -30,10 +25,10 @@
   "shapeFileReplaced": "Atlas 已将 {file} 更新为最新内容。",
   "afterTurnPart": {
     "claims": "新增记录 {count} 条",
-    "differ": "新发现说法不一 {count} 处",
+    "differ": "新发现 {count} 处答案不同",
     "known": "弄清原本不知道的 {count} 件"
   },
-  "settle": "实际是这样",
+  "settle": "这个是对的",
   "ruledOutToast": "已排除其他 {count} 个答案",
   "undo": "撤销",
   "ruledOut": "{date} 已排除",
@@ -51,9 +46,6 @@
   "hasReading": "你在这份文档里写了自己的笔记。",
   "quoteUnchecked": "未核对引文：此处无法读取这个文件",
   "noteOf": "{date} 的笔记 {n}",
-  "setAside": "已另放 {count} 条记录",
-  "setAsideReason": "已另放 {count} 条记录：{reason}",
-  "setAsideReasonCount": "{reason}（{count}）",
   "unread": {
     "line": "有 {count} 个文件无法读取，其内容未包含在此处：",
     "more": "另有 {count} 个",
@@ -902,7 +894,7 @@
     "decisionsAre": "什么事由谁决定",
     "promises": "承诺",
     "promisesAre": "谁答应在何时之前做什么",
-    "differ": "说法不一",
+    "differ": "答案不同",
     "differIs": "文档与人们说法不同之处",
     "jobs": "教过的工作",
     "jobsCount": "教过的工作 {count}",
@@ -927,5 +919,53 @@
       "notADocument": "无法读取这个承诺的文档。请等页面重新读取后再试。",
       "claimsLayout": "这个承诺的文档的写法无法追加新的一行。请打开文件检查。"
     }
+  },
+  "chips": {
+    "label": "显示内容",
+    "work": "按业务",
+    "differ": "答案不同",
+    "type": "按类型",
+    "toAsk": "要问的"
+  },
+  "compare": {
+    "title": "{subject}：有 {count} 个答案",
+    "effect": "来源文件不会改变。只有未选的答案会被排除，可以撤销。",
+    "open": "比较",
+    "earlier": "查看较早的 {count} 条",
+    "day": "日期",
+    "noDate": "没有日期"
+  },
+  "band": {
+    "subject": "{title}：{label}",
+    "unattached": "未关联业务的内容",
+    "unattachedWhy": "来源中没有写明属于哪项业务",
+    "nobodyDoes": "还不知道由谁来做",
+    "wasDue": "期限是 {date}",
+    "wasDueEither": "按哪个日期都已过期",
+    "promisedDue": "承诺人 {who}，{due, select, either {按哪个日期都已过期} other {期限是 {date}}}",
+    "decidedBy": "由 {who} 决定",
+    "askWho": "问 {who}",
+    "paperStill": "文档中仍为 {paper}",
+    "stance": "{says, select, opposed_by {反对的一方} other {希望的一方}} {subject}",
+    "saidBy": "说的人 {who}",
+    "alsoIn": "{title} 也在用",
+    "moreQuestions": "查看要问的 {count} 项",
+    "moreKnown": "再看 {count} 条记录",
+    "more": "再看 {count} 项"
+  },
+  "pairs": {
+    "label": "哪些说法不同",
+    "all": "文档、说法、所见全部",
+    "written-said": "文档和说法",
+    "said-seen": "说法和所见",
+    "written-seen": "文档和所见",
+    "said-said": "说法之间",
+    "written-written": "文档之间",
+    "seen-seen": "所见之间"
+  },
+  "foot": {
+    "unread": "未读来源 <n>{count}</n>",
+    "limit": "一次最多读 {count} 个。",
+    "comma": "，"
   }
 }

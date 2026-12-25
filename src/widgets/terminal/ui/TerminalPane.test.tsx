@@ -155,12 +155,12 @@ describe('a change of look while a program runs', () => {
       return queries.at(-1);
     });
     vi.stubGlobal('devicePixelRatio', 1);
-    render(pane({ look: before }));
+    render(pane({ look: { ...before, fontSize: 12 } }));
     await field();
-    await waitFor(() => expect(rowHeight()).toBe(21));
+    await waitFor(() => expect(rowHeight()).toBe(15));
     vi.stubGlobal('devicePixelRatio', 2);
     for (const query of [...queries]) query.dispatchEvent(new Event('change'));
-    await waitFor(() => expect(rowHeight()).toBe(20.5));
+    await waitFor(() => expect(rowHeight()).toBe(15.5));
     vi.unstubAllGlobals();
   });
 

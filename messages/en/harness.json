@@ -64,7 +64,7 @@
     }
   },
   "empty": "No agent files",
-  "emptyBody": "There is no AGENTS.md, CLAUDE.md, .claude/rules, hook or check script here. An agent starts on this repository having read nothing about it.",
+  "emptyBody": "There is no AGENTS.md, CLAUDE.md or .claude/rules here, and no hook that runs when a session starts. An agent starts on this repository having read nothing about it.",
   "emptyAsk": "Ask an agent to write AGENTS.md",
   "emptyAskPrompt": "This repository has no agent instructions such as AGENTS.md. Read how it is built, tested and laid out, then draft a short AGENTS.md for its root: how to build, test and run it, and the rules a change must keep. Write only what you confirmed in the files. Show it to me before you save it.",
   "emptySetUp": "Set up an agent",

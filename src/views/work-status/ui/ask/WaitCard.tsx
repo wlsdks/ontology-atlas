@@ -1,20 +1,26 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 import type { StepLine } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
 
 import type { MonitorActions } from '../../model/monitor-view';
-import { askTarget, goesOn, isQuestionKnown, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
-import { FolderPath, homeShort } from './FolderPath';
+import { askTarget, goesOn, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
+import { FolderPath } from './FolderPath';
 import { useAnswerGuard } from './use-answer-guard';
 import { useHidesPart } from './use-hides-part';
 
 /** A command takes at most two lines, broken after a space or a slash, so no argument is split unseen. */
 const COMMAND_CLASS = 'mt-1.5 max-h-10 min-h-5 overflow-hidden font-mono [font-variant-ligatures:none] text-body leading-body text-[color:var(--color-text-primary)]';
+/** Every line of it, where a command has a pane of its own. */
+const WHOLE_COMMAND_CLASS = 'mt-1.5 min-h-5 whitespace-pre-wrap [overflow-wrap:anywhere] font-mono [font-variant-ligatures:none] text-body leading-body text-[color:var(--color-text-primary)]';
+/** Rust cuts a command here, so one this long may have more to it. */
+const CUT_AT = 4096;
 const BUTTON_CLASS = 'rounded-card font-[var(--font-weight-emphasis)]';
+
+/** The command as written, when all of it is known. */
+const wholeOf = (full: string | null | undefined): string | null => (full && [...full].length < CUT_AT ? full : null);
 
 function Breakable({ text }: { text: string }) {
   return text.split(/(?<=[ /])/).map((part, index) => (
@@ -50,18 +56,16 @@ function GoesOn() {
 }
 
 /** Where a request is answered that this page has no button for, and the folder it is about. */
-function AnswerWhere({ where, folder, narrow }: { where: string | null; folder: string | null; narrow: boolean }) {
+function AnswerWhere({ where, folder }: { where: string | null; folder: string | null }) {
   return (
     <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
       {where ? <p className="truncate">{where}</p> : null}
-      {/* A narrow list has no room for its last two folders in one line, so all of it stands on several. */}
-      {folder && narrow ? <p className="break-all font-mono">{homeShort(folder)}</p> : null}
-      {folder && !narrow ? <FolderPath path={folder} className="text-[color:var(--color-text-tertiary)]" /> : null}
+      {folder ? <FolderPath path={folder} className="text-[color:var(--color-text-tertiary)]" /> : null}
     </div>
   );
 }
 
-function AtlasAnswer({ ask, question, actions, narrow, seeCommits }: { ask: AtlasAsk; question: string; actions: MonitorActions; narrow: boolean; seeCommits: ReactNode }) {
+function AtlasAnswer({ ask, question, actions, seeCommits, whole }: { ask: AtlasAsk; question: string; actions: MonitorActions; seeCommits: ReactNode; whole: boolean }) {
   const t = useTranslations('workStatus.ask');
   const card = useTranslations('acpChat.permission');
   const answerSaid = useAnswerSaid();
@@ -69,7 +73,8 @@ function AtlasAnswer({ ask, question, actions, narrow, seeCommits }: { ask: Atla
   const { claimFocus } = actions;
   const answer = actions.answers.get(ask.waitKey) ?? null;
   // A command shows only as Rust reduced it (masked, cut between whole arguments); never as sent.
-  const shown = ask.line?.words.join(' ') ?? askTarget(ask) ?? '';
+  const all = whole ? wholeOf(ask.line?.full) : null;
+  const shown = all ?? ask.line?.words.join(' ') ?? askTarget(ask) ?? '';
   const push = ask.question.kind === 'push' ? ask.question : null;
   const consequence = push && ask.notCommitted !== null ? t('pushConsequence', { commits: push.count, files: ask.notCommitted }) : null;
 
@@ -87,12 +92,12 @@ function AtlasAnswer({ ask, question, actions, narrow, seeCommits }: { ask: Atla
 
   return (
     <>
-      <code ref={commandRef} data-testid="running-ask-command" className={`block ${COMMAND_CLASS}`} title={ask.line?.full ?? shown}>
-        <Breakable text={shown} />
+      <code ref={commandRef} data-testid="running-ask-command" className={`block ${all ? WHOLE_COMMAND_CLASS : COMMAND_CLASS}`} title={ask.line?.full ?? shown}>
+        {all ?? <Breakable text={shown} />}
       </code>
-      {hidesPart || goesOn(ask.line) ? <GoesOn /> : null}
+      {hidesPart || (all === null && goesOn(ask.line)) ? <GoesOn /> : null}
       {consequence ? <p data-testid="running-ask-consequence" className="mt-1.5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{consequence}</p> : null}
-      {answeredThere && !ask.openThere ? <AnswerWhere where={t('openFolder')} folder={ask.folder} narrow={narrow} /> : null}
+      {answeredThere && !ask.openThere ? <AnswerWhere where={t('openFolder')} folder={ask.folder} /> : null}
       <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body empty:hidden">
         {canAnswer ? (
           <>
@@ -121,29 +126,14 @@ function AtlasAnswer({ ask, question, actions, narrow, seeCommits }: { ask: Atla
   );
 }
 
-/** An agent whose terminal this screen holds: its command, and the way to that terminal. Nothing is sent to it. */
-function TerminalAnswer({ ask, onAnswerThere, seeCommits }: { ask: OutsideAsk; onAnswerThere: () => void; seeCommits: ReactNode }) {
-  const t = useTranslations('workStatus.startWork');
-  return (
-    <>
-      <AskedStep ask={ask} className="mt-1.5 line-clamp-6 min-h-5 font-mono [font-variant-ligatures:none] text-body leading-body text-[color:var(--color-text-primary)]" />
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Button size="sm" variant="primary" data-testid="running-ask-answer-there" className={BUTTON_CLASS} onClick={onAnswerThere}>
-          {t('answer')}
-        </Button>
-        {seeCommits}
-      </div>
-    </>
-  );
-}
-
 /** An agent started outside Atlas: its command, and where to answer it. No button, and nothing is sent to it. */
-function OutsideAnswer({ ask, question, narrow }: { ask: OutsideAsk; question: string; narrow: boolean }) {
+function OutsideAnswer({ ask, question, whole }: { ask: OutsideAsk; question: string; whole: boolean }) {
   const where = useAskWhere()(ask);
+  const all = whole ? wholeOf(ask.step?.step.line.full) : null;
   return (
     <>
-      <AskedStep ask={ask} className={`line-clamp-2 ${COMMAND_CLASS}`} />
-      <AnswerWhere where={question === where ? null : where} folder={ask.folder} narrow={narrow} />
+      {all ? <code data-testid="running-ask-command" className={`block ${WHOLE_COMMAND_CLASS}`} title={all}>{all}</code> : <AskedStep ask={ask} className={`line-clamp-2 ${COMMAND_CLASS}`} />}
+      <AnswerWhere where={question === where ? null : where} folder={ask.folder} />
     </>
   );
 }
@@ -152,26 +142,20 @@ export interface WaitCardProps {
   ask: RunningAsk;
   actions: MonitorActions;
   seeCommits: ReactNode;
-  /** The list is narrow, so the question is set at the size of a row's name. */
-  narrow?: boolean;
-  /** Goes to the agent's own terminal, for an agent whose terminal this screen holds. */
-  onAnswerThere?: () => void;
+  /** The command takes every line it needs; else two, and a longer one is answered in its conversation. */
+  whole?: boolean;
 }
 
 /** A request in full: its question, the command as written, what a yes does, and the two answers. */
-export function WaitCard({ ask, actions, seeCommits, narrow = false, onAnswerThere }: WaitCardProps) {
+export function WaitCard({ ask, actions, seeCommits, whole = false }: WaitCardProps) {
   const question = useAskQuestion()(ask);
-  // Where the question is not known, its words would only repeat what the button does.
-  const isKnown = !onAnswerThere || ask.kind === 'atlas' || isQuestionKnown(ask);
   return (
-    <div className={cn('pb-4.5 pl-3', isKnown && 'pt-2.5', narrow ? 'pr-1.5' : 'pr-3')}>
-      {isKnown ? <p data-testid="running-ask-question" className={cn('font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', narrow ? 'line-clamp-4 text-body-lg leading-body-lg' : 'line-clamp-2 text-title leading-title tracking-title')} title={question}>{question}</p> : null}
+    <div className="px-3 pb-4.5 pt-2.5">
+      <p data-testid="running-ask-question" className="line-clamp-2 text-title leading-title tracking-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]" title={question}>{question}</p>
       {ask.kind === 'atlas' ? (
-        <AtlasAnswer narrow={narrow} ask={ask} question={question} actions={actions} seeCommits={seeCommits} />
-      ) : onAnswerThere ? (
-        <TerminalAnswer ask={ask} onAnswerThere={onAnswerThere} seeCommits={seeCommits} />
+        <AtlasAnswer ask={ask} question={question} actions={actions} seeCommits={seeCommits} whole={whole} />
       ) : (
-        <OutsideAnswer ask={ask} question={question} narrow={narrow} />
+        <OutsideAnswer ask={ask} question={question} whole={whole} />
       )}
     </div>
   );

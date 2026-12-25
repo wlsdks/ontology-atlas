@@ -148,6 +148,10 @@ impl NextAtlas {
         let app = tauri::test::mock_app();
         let door = Door::with_log_in(log_folder, Turns::shared_with_nobody());
         app.manage(AcpSessions::default());
+        app.manage(started_work::StartedWork::new(
+            crate::STARTED_WORK,
+            terminal_host::Terminals::default(),
+        ));
         app.manage(door.clone());
         let mut catalogue = CatalogueBuilder::with_door(door);
         crate::register_operations(app.handle(), &mut catalogue);

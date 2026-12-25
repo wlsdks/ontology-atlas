@@ -1,11 +1,13 @@
 /*
- * The terminal (src/widgets/terminal). The ground is the app's raised surface, and the text on it 12:1:
- * off-white on grey, for text read for hours. The sixteen colours are ours, each at least 4.5:1 on the
+ * The terminal (src/widgets/terminal). The ground is the app's own, the darkest surface, so the panels
+ * beside a terminal stand one step up; the text on it is off-white, for text read for hours. The sixteen colours are ours, each at least 4.5:1 on the
  * ground but for the black, which programs use as a ground.
  */
 @layer base {
   :root {
-    --terminal-ground: var(--color-elevated);
+    --terminal-ground: var(--color-canvas);
+    /* Beside the text; a terminal in a side panel takes less. */
+    --terminal-inset: 18px;
     --terminal-foreground: #dcdbd5;
     --terminal-cursor: var(--terminal-foreground);
     --terminal-cursor-accent: var(--terminal-ground);

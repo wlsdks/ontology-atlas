@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
-import { failOnConsoleNoise, setHidden, setLoad } from "./work-status-bridge";
+import { failOnConsoleNoise, openView, setHidden, setLoad } from "./work-status-bridge";
 
 /**
- * Monitor's Timeline with the bridge stubbed: criterion 6 of `docs/specs/2026-12-22-work-monitor.md`.
+ * Work's Timeline with the bridge stubbed: criterion 6 of `docs/specs/2026-12-22-work-monitor.md`.
  * What is drawn from which sample, the scale, the peaks, the bands and the commits are proven beside
  * their functions in `src/views/work-status/ui/timeline`; here the page draws them on a running clock.
  */
@@ -36,7 +36,7 @@ const lineAt = (page: Page, minutes: number, agosS: readonly number[]) =>
     });
   }, { spanS: minutes * 60, agos: agosS });
 
-test.describe("Monitor's timeline", () => {
+test.describe("Work's timeline", () => {
   failOnConsoleNoise();
 
   test("begins the time at its first reading, and leaves the time before it empty once a longer span is chosen", async ({ page }) => {
@@ -157,11 +157,11 @@ test.describe("Monitor's timeline", () => {
     await expect(page.getByTestId("timeline-now")).toHaveText("14.4");
   });
 
-  test("keeps the record through a visit to another tab and a hide shorter than its span", async ({ page }) => {
+  test("keeps the record through a visit to Work and a hide shorter than its span", async ({ page }) => {
     await openTimeline(page, { recordedS: 200 });
     await page.getByTestId("monitor-tab-worktrees").click();
     await page.clock.runFor(10_000);
-    await page.getByTestId("monitor-tab-timeline").click();
+    await openView(page, "timeline");
     await expect(high(page)).toBeVisible();
     expect(await lineAt(page, 5, [150, 60, 5])).toEqual([true, true, true]);
     await setHidden(page, true);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Copy, FilePlus2, Plug } from 'lucide-react';
+import { Building2, Copy, FilePlus2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -17,7 +17,7 @@ import {
 import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting';
-import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { JobList } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
 import { compareText } from '@/shared/lib/locale-text/text-order';
@@ -43,8 +43,7 @@ import {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
-import { Link } from '@/shared/ui/routing/link';
-import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -65,7 +64,7 @@ import {
   useOrganizationRequestPress,
 } from '@/widgets/acp-chat-panel';
 
-import { AddByHandLink, holderOf, useAddSources, useStartBody, UnreadFilesNote, WaitingSourceRows } from '@/widgets/organization-claim';
+import { AddByHandLink, holderOf, useAddSources, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ClosePromiseDialog, type OpenPromise, type PromiseChange } from '@/widgets/organization-hand-form';
 
 import { composed, shownBody } from '../model/start-body';
@@ -75,6 +74,7 @@ import {
   arrivalSelection,
   documentKey,
   documentsBySlug,
+  isAccountPair,
   organizationCounts,
   rowRelation,
   selectionCount,
@@ -84,15 +84,14 @@ import {
   type Selection,
 } from '../model/organization-lists';
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
-import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
+import { addressOfView, landingView, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
-import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
+import { readDifference, type ReadDifference } from '../model/read-difference';
 import { citedSources } from '@/shared/lib/organization/cited-sources';
 import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
-import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { whatToAsk } from '../model/what-to-ask';
@@ -101,13 +100,20 @@ import { OrganizationNoteVaultDialog } from './OrganizationNoteVaultDialog';
 import { OrganizationDetail } from './OrganizationDetail';
 import { useAnswerCertainty } from '../model/use-answer-certainty';
 import type { BriefLineTarget } from './MeetingBriefSections';
-import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
-import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
-import { OrganizationStart, type StartReading } from './OrganizationStart';
-import { problemReasonCounts, problemReasonKey } from '@/shared/lib/organization/problem-reason';
+import { OrganizationStart } from './OrganizationStart';
+import { ConnectAgent, type StartReading } from './reading-press';
+import { AnswersCompared } from './by-work/AnswersCompared';
+import { comparePart, type BandActs } from './by-work/BandRows';
+import { OrganizationFoot } from './by-work/OrganizationFoot';
+import { ORGANIZATION_LIST_HEADING_ID, OrganizationRecords } from './by-work/OrganizationRecords';
+import { isPressed, OrganizationStrip, useOrganizationChips } from './by-work/OrganizationStrip';
+import { useBandWords } from './by-work/use-band-words';
+import { WorkBands } from './by-work/WorkBands';
+import { useHeldBands } from '../model/use-held-bands';
+import { differKey, knownKey } from '../model/work-bands';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -117,7 +123,10 @@ const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 const HEADER_LABEL = '@max-[72rem]/organization-page:sr-only';
 /** Below this one, as beside the open conversation, the first act keeps its mark only too. */
 const HEADER_FIRST_LABEL = '@max-[52rem]/organization-page:sr-only';
+/** The list view fills the page between the toolbar and the window's foot; only its middle scrolls. */
+const BODY_FRAME = 'mx-auto flex min-h-0 w-full max-w-[var(--page-max)] flex-1 flex-col px-5 pt-5 pb-6 md:px-10';
 const NOTHING_WAITING: readonly string[] = [];
+const NOTHING_OPENED: Readonly<Record<string, boolean>> = {};
 const NOTHING_READ: ReadonlySet<string> = new Set();
 const NO_JOBS: JobList = { jobs: [], notRead: [] };
 
@@ -178,6 +187,19 @@ interface FoundReading {
   fromEmpty: boolean;
 }
 
+/** The document that stays in the detail, and what of it is marked. */
+interface HeldDetail {
+  slug: string;
+  relation: string;
+  questions?: boolean;
+}
+
+const bandRowPress = (key: string) =>
+  [...window.document.querySelectorAll<HTMLElement>('[data-testid="organization-band-row"]')].find((row) => row.dataset.key === key)?.querySelector('button');
+const compareTitle = (slug: string, says: string) =>
+  [...window.document.querySelectorAll<HTMLElement>('[data-testid="organization-compare"]')].find((place) => place.dataset.slug === slug && place.dataset.says === says)?.querySelector<HTMLElement>('[data-compare-title]');
+const detailTitle = () => window.document.querySelector<HTMLElement>('[data-testid="organization-detail-title"]');
+
 /** A document opened from the meeting brief: where it was opened, and the room Back returns to. */
 interface OpenedFromView extends BriefLineTarget {
   rootPath: string;
@@ -232,6 +254,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     vault.manifest,
     running,
   );
+  const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
+  const { bands: heldBands, arrangeAgain, arrived: bandArrived } = useHeldBands(rootPath, overview, documents);
   // The page's own state went with it when it was closed: the folder's turn is what is left to say so.
   const foundTurn = activeTurn?.door === 'read-sources' && pageTurnHere === null && startingHere === null ? activeTurn : null;
   const [found, setFound] = useState<FoundReading | null>(null);
@@ -243,8 +267,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   useEffect(() => {
     if (!foundEnded) return;
     // It stands until the folder was read again, as a reading of the page's own does.
-    void readNow().finally(() => setFound((current) => (current === foundEnded ? null : current)));
-  }, [foundEnded, readNow]);
+    void readNow().then((after) => {
+      if (after) arrangeAgain(after, foundEnded.rootPath);
+    }).finally(() => setFound((current) => (current === foundEnded ? null : current)));
+  }, [arrangeAgain, foundEnded, readNow]);
   // While a read-the-sources request starts and runs, the page says how far it has come instead of what blocks it.
   const phase: StartReading['phase'] = startingHere !== null || activeTurn?.phase === 'running' ? 'running'
     : activeTurn?.phase === 'asking' || activeTurn?.phase === 'stopping' ? activeTurn.phase : 'ending';
@@ -258,11 +284,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     drops: true,
     cited: useMemo(() => citedSources(overview), [overview]),
   });
-  const startBody = useStartBody();
   // The vault confirm stays mounted after its first drop, so it closes with its exit.
   const [noteVaultDialog, setNoteVaultDialog] = useState(false);
   if (sources.droppedNoteVault && !noteVaultDialog) setNoteVaultDialog(true);
-  const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const certainty = useAnswerCertainty(rootPath, overview);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -274,8 +298,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // so a reload does not hold the list still.
   const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
   const arrivingRelation = search.says ?? '';
-  const selection: Selection = arrivingDocument ? 'everything' : picked ?? (counts ? arrivalSelection(counts) : 'everything');
-  const groups = useMemo(() => (overview ? selectionGroups(overview, selection) : []), [overview, selection]);
+  const hasWork = overview !== null && overview.workBands.length > 0;
+  const selection: Selection = arrivingDocument ? 'everything'
+    : (picked === 'work' && !hasWork ? null : picked) ?? (counts ? arrivalSelection(counts, hasWork) : 'everything');
+  const groups = useMemo(() => (overview && selection !== 'work' ? selectionGroups(overview, selection) : []), [overview, selection]);
   const [selectedKey, setSelectedKey] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-row`, null);
   const rowsByKey = useMemo(() => {
     const byKey = new Map<string, ListRow>();
@@ -283,9 +309,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     return byKey;
   }, [groups]);
   // After a ruling its document stays in the detail, even once the place it was listed for is gone.
-  const [heldDetail, setHeldDetail] = useArrivalMemory<{ slug: string; relation: string } | null>(rootPath && `${rootPath}:organization-held`, null);
+  const [heldDetail, setHeldDetail] = useArrivalMemory<HeldDetail | null>(rootPath && `${rootPath}:organization-held`, null);
   const held = useMemo(
-    () => (arrivingDocument ? { slug: arrivingDocument, relation: arrivingRelation } : heldDetail && documents.has(heldDetail.slug) ? heldDetail : null),
+    (): HeldDetail | null => (arrivingDocument ? { slug: arrivingDocument, relation: arrivingRelation } : heldDetail && documents.has(heldDetail.slug) ? heldDetail : null),
     [arrivingDocument, arrivingRelation, documents, heldDetail],
   );
   const firstRow = groups[0]?.rows[0] ?? null;
@@ -294,7 +320,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const [openedFromView, setOpenedFromView] = useArrivalMemory<OpenedFromView | null>(rootPath && `${rootPath}:organization-from-brief`, null);
   const fromView = openedFromView && openedFromView.rootPath === rootPath && !held && selectedDocument?.slug === openedFromView.slug ? openedFromView : null;
   const detailMarks = held
-    ? { relation: held.relation, questions: false }
+    ? { relation: held.relation || null, questions: held.questions ?? false }
     : fromView
       ? { relation: fromView.relation, questions: fromView.questions }
       : { relation: selectedRow ? rowRelation(selectedRow) : null, questions: selectedRow?.kind === 'question' };
@@ -316,13 +342,32 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     select('everything');
     setSelectedKey(documentKey(slug));
   };
+  /** From a band: the document among the records, at what the pressed row was about. */
+  const openRecord = (slug: string, says?: string) => {
+    showDocument(slug);
+    setHeldDetail({ slug, relation: says ?? '', questions: says === undefined });
+  };
+
+  const [openedParts, setOpenedParts] = useArrivalMemory<Readonly<Record<string, boolean>>>(rootPath && `${rootPath}:organization-opened`, NOTHING_OPENED);
+  const isPartOpen = (part: string) => openedParts[part]
+    ?? (heldBands !== null && ((heldBands.compared !== null && part === comparePart(heldBands.compared)) || part === `band:${heldBands.first}`));
+  const togglePart = (part: string) => {
+    const opens = !isPartOpen(part);
+    setOpenedParts({ ...openedParts, [part]: opens });
+    // The press gives its place to what it opened; the focus goes on from there.
+    if (part.startsWith('band:')) focusIntent.focus(() => window.document.querySelector<HTMLElement>(`[data-band-toggle="${CSS.escape(part.slice('band:'.length))}"]`), { preventScroll: true });
+    else if (opens && part.startsWith('compare:')) {
+      const [, slug = '', says = ''] = part.split('\u0000');
+      focusIntent.focus(() => compareTitle(slug, says), { preventScroll: true });
+    }
+  };
 
   // The address keeps the view the person switched to and, with Before a meeting, its room;
   // leaving that view keeps the room here to reopen with.
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
   // The menu opens Organization by its plain address: it lands on the view this folder was left on.
   const [leftOn, setLeftOn] = useArrivalMemory<OrganizationView | null>(rootPath && `${rootPath}:organization-view`, null);
-  const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false, leftOn);
+  const view: OrganizationView = viewOfAddress(search, landingView(overview), leftOn);
   useEffect(() => {
     if (search.view !== undefined) setLeftOn(search.view);
   }, [search.view, setLeftOn]);
@@ -371,7 +416,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   }, [arrivingDocument, arrivingRelation, replaceSearch, setHeldDetail, setPicked]);
   // An address that names a document lands on it, not where the page was left.
   const [namedOnArrival] = useState(search.document !== undefined);
-  const pageScroll = useKeptScroll(rootPath && `${rootPath}:organization:${view}`, undefined, useCallback(() => namedOnArrival, [namedOnArrival]));
+  const landsElsewhere = useCallback(() => namedOnArrival, [namedOnArrival]);
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:organization:${view}`, undefined, landsElsewhere);
+  const bandsPlace = rootPath && `${rootPath}:organization:work`;
+  const bandsScroll = useKeptScroll(bandsPlace);
+  const recordsPlace = rootPath && `${rootPath}:organization:records:${selection}`;
+  const recordsScroll = useKeptScroll(recordsPlace, undefined, landsElsewhere);
+  const listScroll = useKeptScroll(recordsPlace && `${recordsPlace}:list`, undefined, landsElsewhere);
   // The detail scrolls itself to its marked relation: only a place the person left there comes before that.
   // An address names its answer once: coming back to that document later in the visit finds the kept place.
   const arrivingAt = useRef(search.document);
@@ -535,7 +586,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // The sentence of what changed waits on the list; the view the person is on stays theirs. An
       // address naming no view follows the folder, so the view it showed before the read is written.
       setDifference({ rootPath: startedIn, value: readDifference(pending.before, after) });
-      const shownBefore = hasPlacesToDraw(pending.before.documents) ? 'chart' : 'list';
+      arrangeAgain(after, startedIn);
+      const shownBefore = landingView(pending.before);
       replaceSearch((previous) => (previous.view || previous.room !== undefined ? previous : addressOfView(previous, shownBefore, '')));
     };
     // The reading line stands until the read after the turn has replaced it.
@@ -546,7 +598,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         changePageTurn((current) => (current?.serial === serial ? null : current));
       }
     };
-  }, [agent.runtime?.label, agentName, changePageTurn, folder, goesOn, locale, openingNonce, owner, prepare, readNow, replaceSearch, send, t, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, arrangeAgain, changePageTurn, folder, goesOn, locale, openingNonce, owner, prepare, readNow, replaceSearch, send, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -604,12 +656,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const reason = code === null ? knownFailure(error) : undefined;
     toast.show(words, 'error', undefined, reason ? { description: reason } : undefined);
   };
-  const rulingBlockedReason = running || ruling ? t('turnRunning') : null;
-  /** Rules on `slug`'s relation; from the list, the list then holds still with the document in its detail. */
-  const rule = async (slug: string, relation: OverviewRelation, answer: OverviewAnswer, fromList: boolean) => {
-    if (!rootPath || rulingBlockedReason) return;
+  const rulingBlockedReason = running ? t('turnRunning') : null;
+  /**
+   * Rules on `slug`'s relation. The place keeps still: a band's comparison becomes the answer that
+   * stands, the list keeps its document in the detail. The focus goes to what took the press's
+   * place, and back to the comparison with Undo.
+   */
+  const rule = async (slug: string, relation: OverviewRelation, answer: OverviewAnswer, from: 'band' | 'list' | 'chart') => {
+    if (!rootPath || rulingBlockedReason || ruling) return;
     const says = relation.says;
-    if (fromList) {
+    if (from === 'list') {
       // The list holds still under the person's hand: the arrival rule no longer moves it.
       setPicked(selection);
       setHeldDetail({ slug, relation: says });
@@ -619,13 +675,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, shown: relation.answers.flatMap((given) => given.claimIds), today: todayStamp() }), slug);
       await readNow();
       if (!ruled) return;
+      focusIntent.focus(() => (from === 'band' ? bandRowPress(knownKey(slug, says)) : null) ?? detailTitle(), { preventScroll: true });
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
       // The words name answers, each of which may carry several of the claims that were marked.
       const otherAnswers = relation.answers.filter((other) => other.claimIds.some((id) => ruled.claims.includes(id))).length;
       toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {
-          void withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, ruled), slug).then(() => readNow(), commandFailed);
+          void withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, ruled), slug).then(async () => {
+            await readNow();
+            focusIntent.focus(() => compareTitle(slug, says) ?? detailTitle(), { preventScroll: true });
+          }, commandFailed);
         },
       }, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
     } catch (error) {
@@ -636,14 +696,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   };
 
   // The folder is kept with the promise: one switched under the form closes it.
-  const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise; isInList: boolean } | null>(null);
+  const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise; from: 'band' | 'list' | 'chart' } | null>(null);
   const roles = useMemo(() => [...documents.values()].filter(({ type }) => type === 'role').map(({ slug, title }) => ({ slug, title: title || slug })), [documents]);
-  const askOutcome = ({ slug, title }: OverviewDocument, isInList: boolean) => {
-    if (rootPath) setEnding({ rootPath, promise: { slug, title: title || slug }, isInList });
+  const askOutcome = ({ slug, title }: OverviewDocument, from: 'band' | 'list' | 'chart') => {
+    if (rootPath) setEnding({ rootPath, promise: { slug, title: title || slug }, from });
   };
   /** After recording from the list it holds still with the promise in its detail, its new state marked, as after a ruling. */
   const promiseChanged = (change: PromiseChange) => {
-    if (change === 'closed' && ending?.isInList) {
+    if (change === 'closed' && ending?.from === 'list') {
       setPicked(selection);
       setHeldDetail({ slug: ending.promise.slug, relation: 'state' });
     }
@@ -676,9 +736,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const meetingShown = hasRows && view === 'meeting' && rootPath !== null;
   const chartShown = hasRows && view === 'chart' && rootPath !== null;
 
-  const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
+  const readButton = (testId: string, look: 'header' | 'foot' | 'large' = 'header') => (
     <Button
-      size={size}
+      size={look === 'large' ? 'lg' : 'sm'}
+      variant={look === 'foot' ? 'outline' : undefined}
       data-testid={testId}
       // From its press to the start of the turn it keeps its look and the focus.
       busy={preparing}
@@ -688,20 +749,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       className="gap-2"
     >
       {t('readSources')}
-      {overview && overview.sourcesUnread.length > 0 ? (
+      {look !== 'foot' && overview && overview.sourcesUnread.length > 0 ? (
         <span data-testid="organization-unread-count" className="tabular-nums">{overview.sourcesUnread.length}</span>
       ) : null}
     </Button>
-  );
-  const readNote = (
-    <div data-testid="organization-read-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
-      {blockedReason ? (
-        <p id="organization-read-blocked" role="status">{blockedReason}</p>
-      ) : readsFewerThanWait(toSend.length, overview?.sourcesUnread.length ?? 0) ? (
-        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, rest: (overview?.sourcesUnread.length ?? 0) - toSend.length })}</p>
-      ) : null}
-      <p>{t('transfer')}</p>
-    </div>
   );
 
   const headingLabel = (heading: GroupHeading): string => {
@@ -720,10 +771,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       </>
     );
   };
-  const step = reading?.sent ? readingStep({ sent: reading.sent.length, read: reading.read.size, written: reading.written }) : null;
-  const readingLine = reading
-    ? step === 'written' ? t('readingWritten', { count: reading.written }) : step === 'allRead' ? t('readingAllRead') : reading.sent ? t('readingSources', { count: reading.sent.length }) : t('readingTitle')
-    : null;
   const addButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
       size={size}
@@ -739,13 +786,46 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       <span className={size === 'sm' ? HEADER_FIRST_LABEL : undefined}>{t('addSources')}</span>
     </Button>
   );
-  const unreadNote = overview ? <UnreadFilesNote problems={overview.problems} className="pb-4" /> : null;
-  const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
-  const setAsideReasons = problemReasonCounts(overview?.problems ?? []);
-  const setAsideWords = setAsideReasons.map(({ code, count }) => {
-    const reason = t(problemReasonKey(code), { key: code.split(':')[1] ?? '' });
-    return setAsideReasons.length === 1 ? reason : t('setAsideReasonCount', { reason, count });
-  }).join(' · ');
+  const unreadNote = (className: string) => (overview ? <UnreadFilesNote problems={overview.problems} className={className} /> : null);
+  const bodyShown = hasRows && !meetingShown && !chartShown;
+  const canCopyAsk = counts !== null && (counts.notKnown > 0 || counts.differ > 0);
+  const bandWords = useBandWords({ documents, holderUnread: unreadHolders, titleOf, relationLabel, answerLabel });
+  const chips = useOrganizationChips(counts, overview?.problems.length ?? 0, hasWork, selection);
+  const ruleOn = (slug: string, says: string, answer: OverviewAnswer, from: 'band' | 'list') => {
+    const relation = documents.get(slug)?.relations.find((candidate) => candidate.says === says);
+    if (relation) void rule(slug, relation, answer, from);
+  };
+  const bandActs: BandActs = {
+    isOpen: isPartOpen,
+    toggle: togglePart,
+    blockedReason: rulingBlockedReason,
+    canRecord: rootPath !== null,
+    onRule: (slug, says, answer) => ruleOn(slug, says, answer, 'band'),
+    onRecordOutcome: (slug) => {
+      const promise = documents.get(slug);
+      if (promise) askOutcome(promise, 'band');
+    },
+    onOpen: openRecord,
+  };
+  /** The marked relation as its answers side by side, when they differ. */
+  const marked = detailMarks.relation;
+  const comparedSlug = detailSlug !== undefined && marked !== null && differingByDocument.get(detailSlug)?.has(marked) ? detailSlug : null;
+  const comparedKey = comparedSlug !== null && marked !== null ? differKey(comparedSlug, marked) : '';
+  const comparison = comparedSlug !== null && marked !== null ? (
+    <AnswersCompared
+      key={comparedKey}
+      slug={comparedSlug}
+      says={marked}
+      subject={relationLabel(marked)}
+      answers={bandWords.answers(comparedSlug, marked)}
+      words={bandWords}
+      blockedReason={rulingBlockedReason}
+      isEarlierShown={(part) => isPartOpen(`earlier:${comparedKey}:${part}`)}
+      onToggleEarlier={(part) => togglePart(`earlier:${comparedKey}:${part}`)}
+      onRule={(answer) => ruleOn(comparedSlug, marked, answer, 'list')}
+      onOpen={showDocument}
+    />
+  ) : null;
 
   return (
     <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
@@ -760,7 +840,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         data-organization-view={hasRows ? view : undefined}
         data-drop-over={sources.over || undefined}
         className={cn(
-          '@container/organization-page flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)] outline-2 -outline-offset-4 outline-dashed outline-transparent transition-[outline-color,background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)]',
+          '@container/organization-page flex min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)] outline-2 -outline-offset-4 outline-dashed outline-transparent transition-[outline-color,background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)]',
+          bodyShown ? 'h-full min-h-0' : 'min-h-full self-start',
           sources.over && !startShown && 'bg-[color:var(--color-indigo-a06)] outline-[color:var(--color-indigo-accent)]',
         )}
       >
@@ -785,22 +866,21 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           actions={hasRows ? (
             <>
               {addButton('organization-add-sources')}
-              <AddByHandLink rootPath={rootPath} kind="unit" size="sm" testId="organization-add-by-hand" labelClassName={HEADER_LABEL} />
-              <Button variant="outline" size="sm" data-testid="organization-copy-ask" title={t('copyAsk')} disabled={!counts || (counts.notKnown === 0 && !overview?.accountsDiffer.length)} onClick={() => void copyAsk()}>
-                <Copy size={ICON_SIZE.sm} aria-hidden />
-                <span className={HEADER_LABEL}>{t('copyAsk')}</span>
-              </Button>
-              {sourcesWaiting && !reading ? (agentMissing ? (
-                // Who reads is missing, so the press that would read becomes the way to connect it.
-                <Link {...AGENTS_CHAT_ADDRESS} data-testid="organization-agent-setup" className={cn(buttonVariants({ size: 'sm' }))}>
-                  <Plug size={ICON_SIZE.sm} aria-hidden />
-                  {t('start.connect')}
-                </Link>
-              ) : readButton('organization-read-sources')) : null}
+              {bodyShown ? null : (
+                <>
+                  <AddByHandLink rootPath={rootPath} kind="unit" size="sm" testId="organization-add-by-hand" labelClassName={HEADER_LABEL} />
+                  <Button variant="outline" size="sm" data-testid="organization-copy-ask" title={t('copyAsk')} disabled={!canCopyAsk} onClick={() => void copyAsk()}>
+                    <Copy size={ICON_SIZE.sm} aria-hidden />
+                    <span className={HEADER_LABEL}>{t('copyAsk')}</span>
+                  </Button>
+                  {/* Who reads is missing, so the press that would read becomes the way to connect it. */}
+                  {sourcesWaiting && !reading ? (agentMissing ? <ConnectAgent /> : readButton('organization-read-sources')) : null}
+                </>
+              )}
             </>
           ) : null}
         />
-        <div className={cn(PAGE_FRAME, ((!hasRows && !startShown) || meetingShown || (chartShown && !chart)) && PAGE_STAGE_FILL)}>
+        <div className={bodyShown ? BODY_FRAME : cn(PAGE_FRAME, ((!hasRows && !startShown) || meetingShown || (chartShown && !chart)) && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="reading"
@@ -857,7 +937,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             </>
           ) : meetingShown && rootPath ? (
             <>
-            {unreadNote}
+            {unreadNote('pb-4')}
             <OrganizationMeeting
               rootPath={rootPath}
               room={room}
@@ -869,13 +949,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onRoomChange={writeRoom}
               onToggleSeat={toggleRoomSeat}
               onOpenLine={openBriefLine}
-              noSeatsAction={toSend.length > 0 ? readButton('organization-meeting-read-sources', 'lg') : addButton('organization-meeting-add-sources', 'lg')}
+              noSeatsAction={toSend.length > 0 ? readButton('organization-meeting-read-sources', 'large') : addButton('organization-meeting-add-sources', 'lg')}
             />
             </>
           ) : chartShown && rootPath ? (
             chart ? (
               <>
-              {unreadNote}
+              {unreadNote('pb-4')}
               <OrganizationChartView
                 key={rootPath}
                 chart={chart}
@@ -899,8 +979,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       rootPath={rootPath}
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
-                      onRule={(relation, answer) => void rule(document.slug, relation, answer, false)}
-                      onRecordOutcome={() => askOutcome(document, false)}
+                      onRule={(relation, answer) => void rule(document.slug, relation, answer, 'chart')}
+                      onRecordOutcome={() => askOutcome(document, 'chart')}
                       onShowDocument={onShowDocument}
                     />
                   ) : null;
@@ -922,77 +1002,38 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               <WaitStage mark="reading" delayed data-testid="organization-chart-loading" className={PAGE_WAIT_LIFT} title={t('view.chart')} />
             )
           ) : overview && counts ? (
-            <div className="@container/organization flex min-w-0 flex-col gap-6">
-              <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
-                <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-                {sourcesWaiting && !reading && !agentMissing ? readNote : null}
-              </div>
-              {sourcesWaiting && !reading ? (
-                <section aria-labelledby="organization-waiting" data-testid="organization-waiting" className="flex min-w-0 flex-col gap-1">
-                  <h2 id="organization-waiting" className="flex items-baseline gap-2 text-body font-[var(--font-weight-strong)]">
-                    {t('start.waitingList')}
-                    <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{waiting.length}</span>
-                  </h2>
-                  {agentMissing ? <p className="text-label text-[color:var(--color-text-tertiary)]">{startBody(waiting.length, agentMissing)}</p> : null}
-                  <WaitingSourceRows rootPath={rootPath} sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="-mx-2.5 max-w-[40rem]" />
-                </section>
-              ) : null}
-              <OrganizationDrawing counts={counts} selected={selection} onSelect={select} running={running} />
-              {readingLine ? (
-                <p data-testid="organization-reading" role="status" className="text-body text-[color:var(--color-text-secondary)]">
-                  {readingLine}
-                </p>
-              ) : shownDifference ? (
-                <p data-testid="organization-after-turn" role="status" className="text-body text-[color:var(--color-text-secondary)]">
-                  {afterTurnParts(shownDifference).map((part) => t(`afterTurnPart.${part}`, { count: shownDifference[part] })).join(' · ')}
-                </p>
-              ) : null}
-              {overview.problems.length > 0 ? (
-                <div data-testid="organization-problems-line" className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <button
-                    type="button"
-                    data-testid="organization-set-aside"
-                    aria-pressed={selection === 'problems'}
-                    onClick={() => select('problems')}
-                    className={cn(
-                      'text-left text-label underline-offset-2 hover:underline',
-                      selection === 'problems' ? 'text-[color:var(--color-text-primary)] underline' : 'text-[color:var(--color-text-tertiary)]',
-                    )}
-                  >
-                    {t('setAsideReason', { count: overview.problems.length, reason: setAsideWords })}
-                  </button>
-                  {repairable.length > 0 ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      data-testid="organization-repair"
-                      disabled={blockedReason !== null}
-                      aria-describedby={blockedReason ? 'organization-repair-blocked' : undefined}
-                      onClick={startRepair}
-                    >
-                      {t('repair')}
-                    </Button>
-                  ) : null}
-                  {repairable.length > 0 && blockedReason ? (
-                    <p id="organization-repair-blocked" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{blockedReason}</p>
-                  ) : null}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] @container/bands">
+              <OrganizationStrip chips={chips} selection={selection} onSelect={select} rootPath={rootPath} canCopy={canCopyAsk} onCopy={() => void copyAsk()} />
+              {unreadNote('flex min-h-10 flex-none items-center border-b border-[color:var(--color-divider)] px-6 py-2')}
+              {selection === 'work' ? (
+                <div ref={bandsScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto">
+                  {heldBands ? <WorkBands key={rootPath} overview={overview} held={heldBands} words={bandWords} acts={bandActs} placeKey={bandsPlace} onSettled={bandArrived} /> : null}
                 </div>
-              ) : null}
-              <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] @[72rem]/organization:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] @[72rem]/organization:gap-8">
-                <div className="flex min-w-0 flex-col gap-2">
-                  <OrganizationListHeading selection={selection} count={listCount} onShowEverything={() => select('everything')} />
-                  <OrganizationList
-                    groups={groups}
-                    labelledBy={ORGANIZATION_LIST_HEADING_ID}
-                    selectedKey={selectedRow?.key ?? null}
-                    onSelect={selectRow}
-                    renderHeading={renderHeading}
-                    headingLabel={headingLabel}
-                    renderRow={(row) => <OrganizationRow row={row} holderUnread={unreadHolders} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
-                  />
-                </div>
-                <div ref={detailScroll} className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
-                  {selectedDocument ? (
+              ) : (
+                <OrganizationRecords
+                  key={isAccountPair(selection) ? 'differ' : selection}
+                  word={chips.find((chip) => isPressed(chip.selection, selection))?.word ?? ''}
+                  count={selectionCount(counts, selection, overview.documents.length, overview.problems.length)}
+                  counts={counts}
+                  selection={selection}
+                  onSelect={select}
+                  repair={repairable.length > 0 ? { blockedReason, onStart: startRepair } : null}
+                  scrollRef={recordsScroll}
+                  listRef={listScroll}
+                  detailRef={detailScroll}
+                  list={(
+                    <OrganizationList
+                      groups={groups}
+                      labelledBy={ORGANIZATION_LIST_HEADING_ID}
+                      selectedKey={selectedRow?.key ?? (held && selection === 'everything' ? documentKey(held.slug) : null)}
+                      revealsOnArrival={held !== null || namedOnArrival}
+                      onSelect={selectRow}
+                      renderHeading={renderHeading}
+                      headingLabel={headingLabel}
+                      renderRow={(row) => <OrganizationRow row={row} holderUnread={unreadHolders} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
+                    />
+                  )}
+                  detail={selectedDocument ? (
                     <OrganizationDetail
                       document={selectedDocument}
                       documents={documents}
@@ -1001,14 +1042,29 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       rootPath={rootPath}
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
-                      onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
-                      onRecordOutcome={() => askOutcome(selectedDocument, true)}
+                      onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, 'list')}
+                      onRecordOutcome={() => askOutcome(selectedDocument, 'list')}
                       onShowDocument={showDocument}
                       back={fromView ? { to: 'brief', onBack: goBack } : undefined}
+                      body={{ comparison }}
                     />
                   ) : null}
-                </div>
-              </div>
+                />
+              )}
+              <OrganizationFoot
+                rootPath={rootPath}
+                agent={foundTurn?.agent || agent.runtime?.label || ''}
+                agentMissing={agentMissing}
+                blockedReason={preparing ? null : blockedReason}
+                waiting={waiting}
+                toSend={toSend}
+                reading={reading}
+                isRepairing={pageTurnHere?.kind === 'repair' || startingHere?.kind === 'repair'}
+                difference={shownDifference}
+                readPress={readButton('organization-read-sources', 'foot')}
+                onOpen={openSource}
+                onStop={stopReading}
+              />
             </div>
           ) : null}
         </div>
@@ -1047,7 +1103,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           onChanged={promiseChanged}
           onRecorded={() => {
             setEnding(null);
-            focusIntent.focus(() => window.document.querySelector<HTMLElement>('[data-testid="organization-detail-title"]'), { preventScroll: true });
+            focusIntent.focus(() => (ending.from === 'band' ? bandRowPress(knownKey(ending.promise.slug, 'state')) : null) ?? detailTitle(), { preventScroll: true });
           }}
           onClose={() => setEnding(null)}
         />

@@ -6,7 +6,7 @@ import type { DeliverableMark as Mark } from '@/shared/lib/vault-folder/native-v
 
 import { BASIS_ICON } from '@/widgets/organization-claim';
 
-/** The basis marks the drawing already uses, then the four that say what a line does not rest on. */
+/** The marks a claim's basis has everywhere, then the four that say what a line does not rest on. */
 const MARK_ICON = {
   paper: BASIS_ICON.written,
   said: BASIS_ICON.said,
