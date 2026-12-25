@@ -65,6 +65,14 @@ pub(crate) fn page_gone<R: Runtime>(app: &AppHandle<R>, window: &str, gone: Page
     ending.run(app, format!("acp sessions of window {window}"));
 }
 
+/// Every write is to ask from now on, and an agent whose page is gone has nobody who would ask or stop it.
+pub(crate) fn end_orphans<R: Runtime>(app: &AppHandle<R>) {
+    match app.state::<AcpSessions>().orphans() {
+        Ok(ending) => ending.run(app, "an acp session without a page".to_string()),
+        Err(err) => log::warn!("acp sessions without a page kept running: {err}"),
+    }
+}
+
 impl AcpSessions {
     /// Ends the session's process group, then forgets it; a stop that fails keeps the handle, so
     /// Stop pressed again tries again and the quit drain still reaches the agent.
@@ -135,6 +143,17 @@ impl AcpSessions {
                     Some((id.clone(), handle.key))
                 })
                 .collect(),
+        ))
+    }
+
+    pub(super) fn orphans(&self) -> Result<Ending, String> {
+        let registry = self.map()?;
+        let orphans = registry
+            .sessions
+            .iter()
+            .filter(|(_, handle)| handle.exchange().holder == Holder::Orphaned);
+        Ok(Ending::each(
+            orphans.map(|(id, handle)| (id.clone(), handle.key)),
         ))
     }
 

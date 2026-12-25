@@ -1,0 +1,34 @@
+[package]
+name = "tower-watch"
+version = "0.1.0"
+description = "Keeps the control tower's answer true with nobody asking: which project each session belongs to, when to look, and what a look told"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "service"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The one reader of the lists, which ends on time.
+actor-kit = { path = "../actor-kit" }
+# The moment a list was read.
+atlas-contract = { path = "../atlas-contract" }
+# What the icon and the menu say.
+control-tower = { path = "../control-tower" }
+# When a list is due, and the watch on the files that tell of it.
+session-signals = { path = "../session-signals" }
+# The runtime the reader runs on, the sleep until a list is due, and the answer others follow.
+tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.53.3", features = ["test-util"] }
+
+[lints]
+workspace = true

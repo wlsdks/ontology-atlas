@@ -13,7 +13,7 @@ created_by: "agent:claude-code"
 
 Hands work to Claude Code as tasks, and answers which agent needs the person, what each does, what keeps this computer busy, and what is not merged yet.
 
-An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L542-L552`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L249-L251`).
+An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L554-L564`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L288-L289`).
 
 ## Includes
 - A task's own folder, branch and terminal, on a Mac, and Continue after it stopped.

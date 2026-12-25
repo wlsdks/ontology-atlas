@@ -68,6 +68,13 @@ impl AcpSessions {
         deadline: Duration,
     ) -> Result<(), String> {
         let message = Message::read(&line);
+        let line = match &message {
+            Message::Opening(_) => match self.handle(session_id)? {
+                Some(handle) => handle.kept_allows.told_in(line)?,
+                None => line,
+            },
+            _ => line,
+        };
         self.page_sending(session_id, &message)?;
         let written = self.write_line(session_id, line, deadline).await;
         self.page_sent(session_id, &message, &written)?;

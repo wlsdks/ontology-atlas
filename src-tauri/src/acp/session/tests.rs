@@ -56,6 +56,7 @@ fn a_logged_line_is_trimmed_and_capped() {
 }
 
 use super::ending::PageGone;
+use super::kept_allows::KeptAllows;
 #[cfg(unix)]
 use super::placement::connected_code_folder;
 use super::placement::place_in_session;
@@ -110,12 +111,12 @@ impl<W: Write + Unpin> tokio::io::AsyncWrite for AtOnce<W> {
     }
 }
 
-struct ControlledWriter {
+pub(super) struct ControlledWriter {
     gate: Option<(
         std::sync::mpsc::SyncSender<()>,
         std::sync::mpsc::Receiver<()>,
     )>,
-    bytes: Arc<Mutex<Vec<u8>>>,
+    pub(super) bytes: Arc<Mutex<Vec<u8>>>,
 }
 
 impl ControlledWriter {
@@ -129,7 +130,7 @@ impl ControlledWriter {
         }
     }
 
-    fn recording() -> Self {
+    pub(super) fn recording() -> Self {
         Self {
             gate: None,
             bytes: Arc::new(Mutex::new(Vec::new())),
@@ -160,9 +161,9 @@ impl Write for ControlledWriter {
 }
 
 /// Past this a send is taken never to return; no send here waits that long.
-const HANG_DETECTOR: Duration = Duration::from_secs(30);
+pub(super) const HANG_DETECTOR: Duration = Duration::from_secs(30);
 
-fn send(
+pub(super) fn send(
     sessions: &AcpSessions,
     session_id: &str,
     line: &str,
@@ -434,6 +435,7 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
                     held_by: super::registry::HeldBy::Page,
                     vault_root: fix.worktree.clone(),
                     fix: Some(fix.session()),
+                    kept_allows: KeptAllows::None,
                 },
                 tokio::io::sink(),
             )
@@ -473,6 +475,7 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
                     held_by: super::registry::HeldBy::Page,
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
+                    kept_allows: KeptAllows::None,
                 },
                 tokio::io::sink(),
             )
@@ -596,6 +599,7 @@ fn an_agent_the_app_speaks_to_outlives_a_reload_of_its_page_and_not_its_window()
         held_by: super::registry::HeldBy::App,
         vault_root: PathBuf::from("/vault"),
         fix: None,
+        kept_allows: KeptAllows::None,
     };
     let held = sessions.insert_session("held".to_string(), of_the_app, tokio::io::sink());
     held.unwrap();
@@ -667,6 +671,29 @@ fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
     assert!(!sessions.contains("working"));
 }
 
+/// A page that loads anew holds no agent of the page before it, so it can neither ask for one nor stop it.
+#[test]
+fn an_orphan_that_works_is_ended_where_every_write_is_to_ask() {
+    let sessions = sessions_in_windows(&[("left", 87, "main"), ("other", 88, "second")]);
+    for session in ["left", "other"] {
+        let prompt = request("1", "session/prompt");
+        assert_eq!(send(&sessions, session, &prompt, HANG_DETECTOR), Ok(()));
+    }
+    assert!(sessions.orphans().unwrap().is_empty());
+    let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
+    assert!(ending.is_empty(), "it was to end its turn");
+
+    let ended = Mutex::new(Vec::new());
+    let record = |key: ProcessKey| {
+        ended.lock().unwrap().push(key.pid());
+        Ok(())
+    };
+    let orphans = sessions.orphans().unwrap();
+    assert_eq!(sessions.end_each(orphans, record), Ok(()));
+    assert_eq!(ended_pids(&ended), vec![87]);
+    assert!(sessions.contains("other"));
+}
+
 /// An orphan kept for its turn is ended once the agent answers its last prompt: no page will
 /// send it another. One with a second prompt still in flight runs on.
 #[test]
@@ -715,6 +742,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
                     page,
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
+                    kept_allows: KeptAllows::None,
                 },
                 tokio::io::sink(),
             )
@@ -763,6 +791,7 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
             page,
             vault_root: PathBuf::from("/vault"),
             fix: None,
+            kept_allows: KeptAllows::None,
         },
         tokio::io::sink(),
     );
@@ -899,6 +928,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
                 held_by: super::registry::HeldBy::Page,
                 vault_root: fix.worktree.clone(),
                 fix: Some(fix.session()),
+                kept_allows: KeptAllows::None,
             },
             tokio::io::sink(),
         )

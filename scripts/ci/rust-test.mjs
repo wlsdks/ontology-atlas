@@ -9,6 +9,8 @@
  * The run has a temporary folder of its own, where the tests write their stand-in programs. One that
  * still runs after the run fails it, and is ended with the folder (`scripts/lib/ci/left-programs.mjs`).
  *
+ * The run takes one of the computer's heavy slots, whoever starts it, unless its caller holds one.
+ *
  * Doc-tests are not nextest's: `scripts/lib/check-rules/rust-doc-tests.mjs` names the libraries that
  * have them and the command that runs them, which CI and `checks:changed` use.
  */
@@ -18,6 +20,7 @@ import { constants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { inHeavySlot } from '../lib/heavy-slots.mjs';
 import { describeLeft, endLeftPrograms, programsOfFolder } from '../lib/ci/left-programs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -52,10 +55,10 @@ function runToItsEnd(command, args, options) {
 }
 
 /** As `runToItsEnd`, in a temporary folder of its own; 1 when a passed run left a program there. */
-export async function runLeavingNothing(command, args, { error = process.stderr, timeToEndMs, ...options }) {
+export async function runLeavingNothing(command, args, { error = process.stderr, timeToEndMs, env = process.env, ...options }) {
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-rust-')));
   try {
-    const code = await runToItsEnd(command, args, { ...options, env: { ...process.env, TMPDIR: folder } });
+    const code = await runToItsEnd(command, args, { ...options, env: { ...env, TMPDIR: folder } });
     const left = await endLeftPrograms(() => programsOfFolder(folder), { timeToEndMs });
     if (left.length > 0) error.write(describeLeft(left));
     return code || (left.length > 0 ? 1 : 0);
@@ -73,12 +76,15 @@ async function main(argv) {
     console.error(NEXTEST_MISSING);
     return 1;
   }
-  // A stop ends nextest, and this process stays to look and clean up. A terminal sends its own to nextest
-  // too, and one more from here would make nextest kill its tests at once.
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
   const run = process.platform === 'win32' ? runToItsEnd : runLeavingNothing;
   try {
-    return await run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit' });
+    return await inHeavySlot({ name: 'rust:test', cwd: ROOT }, (env) => {
+      // A stop ends nextest, and this process stays to look and clean up. A terminal sends its own to
+      // nextest too, and one more from here would make nextest kill its tests at once. A run that still
+      // waits for its slot has nothing to clean up, so a stop ends it.
+      for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
+      return run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit', env });
+    });
   } catch (error) {
     console.error(`[rust:test] cannot start cargo: ${error.message}`);
     return 1;

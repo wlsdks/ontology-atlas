@@ -34,11 +34,11 @@ export function usePersonTurns({
   // Done for now holds until the person's next typed turn.
   const [nextStepsDismissed, setNextStepsDismissed] = useState(false);
   const [cancelledWaitTurnId, setCancelledWaitTurnId] = useState<string | null>(null);
-  const sendAsPerson = useCallback((text: string) => {
+  const sendAsPerson = useCallback((text: string, take?: () => boolean) => {
     setPersonSendFrom({ after: latestUserEventId });
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);
-    void send(text);
+    return send(text, undefined, undefined, take);
   }, [latestUserEventId, onPresentationVisibilityChange, send, setPresentationOpen]);
 
   const nextSteps = nextStepsDismissed ? [] : suggestions;

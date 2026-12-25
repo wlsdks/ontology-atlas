@@ -10,6 +10,7 @@ import {
 import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
+import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 import type { WriteCheck } from './chat-panel/chat-panel-props';
@@ -56,6 +57,7 @@ export function AcpPermissionCard({
   const t = useTranslations('acpChat.permission');
   const tChange = useTranslations('ontologyChangeReview');
   const relationName = useRelationVocabulary();
+  const asksEveryWrite = useAskBeforeEveryWrite();
   const { request, resolve } = pending;
   const { lostAnswers = 0 } = pending;
   const reviewStateKey = `${lostAnswers}:${typeof request.requestId}:${String(request.requestId)}:${request.toolCallId ?? ''}`;
@@ -87,7 +89,8 @@ export function AcpPermissionCard({
 
   const allowOnce = request.options.find((o) => o.kind === 'allow_once');
   const rejectOnce = request.options.find((o) => o.kind === 'reject_once');
-  const allowAlways = request.options.find((o) => o.kind === 'allow_always');
+  // A lasting allow would answer the next write too, which is to ask.
+  const allowAlways = asksEveryWrite ? undefined : request.options.find((o) => o.kind === 'allow_always');
   const activeReviewItem = changeSet?.items[activeItemIndex ?? 0] ?? changeSet?.items[0] ?? null;
   const summary = summarizeProposal(activeReviewItem, { relation: relationName, relationNotes: tChange('fieldName.relation_notes') });
   const coverageLine = summary.coverage === 'incomplete'

@@ -87,6 +87,7 @@ All of it with Claude Code 2.1.358 on Linux and a stand-in for the model; the ru
 5. **One press, one answer.** An answer carries the request's own id. If the terminal was quicker, nothing is sent and the card says who answered.
 6. **Nothing a page, a file or the agent writes can press.** What Claude says is drawn as text; only the person's press answers. This is today's rule of the chats and it holds here.
 7. **The terminal never waits for the panel.** If Atlas is slow, gone or hidden, every question still stands in the terminal.
+   One kind breaks this by itself: a background agent's question is not drawn in the terminal while a hook waits ([measured](../research/2026-12-25-chat-over-the-real-claude-code.md#tried-on-a-mac-with-a-real-model-on-a-plan)). So the hook never waits for a request that names an agent: the panel shows it, and the person answers it in the terminal.
 
 ## States
 
@@ -227,3 +228,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-25: first draft.
 - 2026-12-25: the owner decided both questions; rule changes 1 to 3 are approved and are written with the slice that needs them.
 - 2026-12-25: the owner wants no test that waits for days. Slice 0 stays one day and measures by itself; slice 4 waits for what the panel can do and not for weeks. How slice 0 is run now stands here.
+- 2026-12-25: slice 0 measured, and every line with a figure passed: slices 1 to 3 are built in order. Rule 7 now names the one question that waited, a background agent's. Part 2 counted 370 messages and answers, most of them from scripts.

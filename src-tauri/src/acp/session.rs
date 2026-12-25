@@ -9,6 +9,7 @@ mod first_run;
 pub(crate) mod fix_scope;
 pub(crate) mod held_program;
 pub(crate) mod hosted_agents;
+mod kept_allows;
 pub(crate) mod placement;
 mod registry;
 mod requests;
@@ -29,11 +30,13 @@ use crate::connectors;
 use std::time::Duration;
 use stream::AcpStream;
 use tauri::{Manager, State};
+use turn_judge::Asking;
 
 /// How long a line waits for its agent to read it: as long as the screen waits for an answer
 /// (`CALL_TIMEOUT_MS` in `acp-client.ts`), so its "not responding" message stays true.
 const SEND_DEADLINE: Duration = Duration::from_secs(45);
 
+#[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 #[tauri::command(async)]
 pub(crate) fn acp_start(
     webview: tauri::Webview,
@@ -42,6 +45,7 @@ pub(crate) fn acp_start(
     cwd: String,
     fix_id: Option<String>,
     vault_server_asks: bool,
+    asks_every_write: bool,
     on_event: AcpStream,
 ) -> Result<String, String> {
     crate::blocking::in_place(|| {
@@ -55,6 +59,11 @@ pub(crate) fn acp_start(
                 VaultServer::Handed
             } else {
                 VaultServer::NotHanded
+            },
+            asking: if asks_every_write {
+                Asking::EveryWrite
+            } else {
+                Asking::ByTheRule
             },
             held_by: registry::HeldBy::Page,
         };

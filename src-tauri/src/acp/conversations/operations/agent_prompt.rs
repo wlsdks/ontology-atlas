@@ -155,6 +155,7 @@ impl Performs<AgentPrompt> for Conversations {
         if held.is_ending() {
             return Became::NotDone(AgentPromptFailure::NotOpen);
         }
+        self.end_if_it_keeps_an_allow(&held);
         let sent = held
             .handle
             .prompt(target.request.clone(), target.terms.clone());

@@ -73,13 +73,17 @@ impl Conversations {
             cwd: folder,
             fix_id: place.fix_id.clone(),
             vault_server,
+            asking: self.asking(),
         };
         let started = needs.programs.start(asked).map_err(|why| {
             log::warn!("an agent did not start: {why}");
             conversation.show(ConversationItem::NotStarted { why });
             NotStarted::ProgramFailed
         })?;
-        speak(needs, &conversation, started, beginning, taken)
+        speak(needs, &conversation, started, beginning, taken)?;
+        // The setting may have gone on while it started.
+        self.end_if_it_keeps_an_allow(&conversation);
+        Ok(())
     }
 
     fn begun(&self, needs: &NeedsOfConversations, place: &Place) -> HeldConversation {

@@ -8,7 +8,7 @@ export interface ConversationsOperations {
   agent_programs_in_app: { kind: 'fetch'; input: AgentProgramsInAppInput; output: ProgramsInApp; code: never };
   /** Stops the turn an agent works on, whatever waits before it. */
   agent_turn_stop: { kind: 'cue'; input: AgentTurnStopInput; output: null; code: 'conversation-gone' };
-  /** Tells the conversations the app holds whether every write of an agent asks. */
+  /** Tells the app whether every write of an agent asks. */
   agents_asking: { kind: 'cue'; input: AgentsAskingInput; output: null; code: never };
 }
 
@@ -384,7 +384,7 @@ export type Refusal = { subject: Subject, because: RefusedBecause | null, };
 
 export type RefusedBecause = { "kind": "only-folder", folder: string, } | { "kind": "problems", problems: Json, };
 
-export type Remark = { "kind": "allowed-by-rule", subject: Subject, } | { "kind": "applied-unasked", subject: Subject, } | { "kind": "refused-by-rule", refusal: Refusal, } | { "kind": "question-withdrawn", subject: Subject, } | { "kind": "stopped-after-allow", subject: Subject, may: CallDoes, } | { "kind": "unstated-change" } | { "kind": "ended-early", how: EndedEarly, } | { "kind": "history-cut-short" } | { "kind": "not-reopened" } | { "kind": "mode-moved", from: ModeId | null, to: ModeId, into: MovedInto, } | { "kind": "mode-setting-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-set-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-not-set-back", from: ModeId | null, } | { "kind": "mode-stopped", from: ModeId | null, } | { "kind": "commands-ask" } | { "kind": "holder", says: HolderRemark, };
+export type Remark = { "kind": "allowed-by-rule", subject: Subject, } | { "kind": "applied-unasked", subject: Subject, } | { "kind": "refused-by-rule", refusal: Refusal, } | { "kind": "question-withdrawn", subject: Subject, } | { "kind": "stopped-after-allow", subject: Subject, may: CallDoes, } | { "kind": "unstated-change" } | { "kind": "ended-early", how: EndedEarly, } | { "kind": "history-cut-short" } | { "kind": "not-reopened" } | { "kind": "allow-taken-back" } | { "kind": "mode-moved", from: ModeId | null, to: ModeId, into: MovedInto, } | { "kind": "mode-setting-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-set-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-not-set-back", from: ModeId | null, } | { "kind": "mode-stopped", from: ModeId | null, } | { "kind": "commands-ask" } | { "kind": "holder", says: HolderRemark, };
 
 export type RememberedAsked = { "kind": "seen-mode", session: string, mode: string, } | { "kind": "ended-early", session: string, text: string, repeat: number, how: EndedHow, };
 
