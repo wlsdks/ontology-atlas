@@ -158,7 +158,12 @@ question: PlainText | null,
 /**
  * Input, cache-read and cache-creation tokens of the newest assistant record.
  */
-contextTokens: number | null, };
+contextTokens: number | null,
+/**
+ * Milliseconds since the epoch: the newest assistant record that uses no tool, so an answer
+ * that ran nothing has a time too.
+ */
+answeredAtMs?: number, };
 
 export type AgentSubagents = { status: SubagentsStatus,
 /**

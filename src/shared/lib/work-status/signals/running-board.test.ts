@@ -218,6 +218,31 @@ describe('groups', () => {
     expect(board.groups.map(group => group.key)).toEqual(['working']);
   });
 
+  it('finishes when it answered, not when its last command ended', () => {
+    const old = [step('git push', NOW - 4 * MIN, NOW - 3 * MIN)];
+    const answered = (recent: AgentStep[], answeredAtMs: number, state: AgentSessionRow['state'] = 'replied') => ({
+      worktrees: [worktree('a', { agentProcesses: [claude(1)] })],
+      sessions: [session(1, 'a', recent, { state, steps: { recent, background: [], question: null, contextTokens: null, answeredAtMs } })],
+    });
+    const before = only(answered(old, NOW - 2 * MIN));
+    expect(before.line).toMatchObject({ kind: 'finished', endedAtMs: NOW - 2 * MIN });
+    const seen = new Set([before.seenKey!]);
+    expect(only({ ...answered(old, NOW - 2 * MIN), seen }).state).toBe('idle');
+    const later = only({ ...answered(old, NOW - 5 * S), seen });
+    expect([later.state, later.line]).toEqual(['finished', { kind: 'finished', endedAtMs: NOW - 5 * S, files: null, sinceMs: null }]);
+    const first = only({ ...answered([], NOW - 5 * S), seen: new Set(['agent:1@unknown']) });
+    expect([first.state, first.line]).toMatchObject(['finished', { endedAtMs: NOW - 5 * S }]);
+  });
+
+  it('names no command of before its last answer while it works on the next one', () => {
+    const recent = [step('git push', NOW - 40 * S, NOW - 30 * S, { failed: true })];
+    const agent = only({
+      worktrees: [worktree('a', { agentProcesses: [claude(1)] })],
+      sessions: [session(1, 'a', recent, { steps: { recent, background: [], question: null, contextTokens: null, answeredAtMs: NOW - 20 * S } })],
+    });
+    expect([agent.state, agent.line, newestStepOf(agent)]).toEqual(['working', { kind: 'noStep', sinceMs: NOW - 20 * S }, null]);
+  });
+
   it('moves a finished agent to Idle once seen, and shows a later finish again', () => {
     const tree = [worktree('a', { agentProcesses: [claude(1)] })];
     const finished = only({ worktrees: tree, sessions: [session(1, 'a', [step('git push', NOW - MIN, NOW - 30 * S)], { state: 'replied' })] });
