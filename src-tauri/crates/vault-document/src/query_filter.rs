@@ -535,20 +535,13 @@ fn evaluate(node: &Node, document: &LoadedDocument, index: &ReferenceIndex<'_>) 
             same == *equals
         }
         Node::Has(key) => {
-            let frontmatter = document.frontmatter();
-            let field = if key == "dependencies" {
-                frontmatter
-                    .get("dependencies")
-                    .or_else(|| frontmatter.get("depends_on"))
-            } else {
-                frontmatter.get(key)
-            };
-            match field {
+            let holds = |key: &str| match document.frontmatter().get(key) {
                 Some(Value::List(items)) => !items.is_empty(),
                 Some(Value::Text(text)) => !trim(text).is_empty(),
                 Some(_) => true,
                 None => false,
-            }
+            };
+            holds(key) || (key == "dependencies" && holds("depends_on"))
         }
     }
 }
@@ -627,6 +620,30 @@ mod tests {
         // An agent's filter names one value; the class holds every value it would name an agent by.
         assert!(created_by_is("agent:claude", "AGENT:Claude"));
         assert!(kind_is("Capability", "capability"));
+    }
+
+    #[test]
+    fn an_empty_dependencies_list_hides_no_older_depends_on() {
+        let folder = tempfile::tempdir().expect("folder");
+        for (name, lists) in [
+            ("older", "dependencies: []\ndepends_on: [b]\n"),
+            ("neither", "dependencies: []\ndepends_on: []\n"),
+        ] {
+            let text = format!("---\nkind: element\n{lists}---\n");
+            std::fs::write(folder.path().join(format!("{name}.md")), text).expect("a note");
+        }
+        let root = confined_files::VaultRoot::open(folder.path()).expect("the vault");
+        let vault = crate::LoadedVault::load(&root, &crate::DocumentCache::new()).expect("read");
+        let index = ReferenceIndex::new(vault.documents());
+        for key in ["dependencies", "depends_on"] {
+            let filter = QueryFilter::parse(&format!("has({key})")).expect("a filter");
+            let kept = vault.documents().iter();
+            let kept: Vec<&str> = kept
+                .filter(|document| filter.matches(document, &index))
+                .map(LoadedDocument::slug)
+                .collect();
+            assert_eq!(kept, ["older"], "{key}");
+        }
     }
 
     #[test]
