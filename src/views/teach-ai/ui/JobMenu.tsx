@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { FileLook } from '@/entities/vault-session';
@@ -10,7 +10,7 @@ import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, Surface } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
-import { menuRow, menuSurface } from '@/shared/ui/surfaces/menu-surface';
+import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { JobWork } from '../model/job-work';
@@ -39,12 +39,14 @@ function placeUnder(strip: HTMLElement, box: HTMLElement): number {
  * What can be done with the open job itself, in one box under its tab: a menu, and in its place the
  * field for another name or the question before a removal. Escape and a press outside change nothing.
  */
-export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone, onRefused }: {
+export function JobMenu({ id, isOpen, work, strip, acts, onCopy, onClose, onDone, onRefused }: {
   id: string;
   isOpen: boolean;
   work: JobWork;
   strip: RefObject<HTMLDivElement | null>;
   acts: Pick<JobActs, 'rename' | 'lookAt' | 'remove'>;
+  /** Copies the rules of the file `jobPath` and says what became of it. */
+  onCopy: (jobPath: string) => void;
   /** Left without a change; `toTab` when the person did not press somewhere else. */
   onClose: (toTab: boolean) => void;
   onDone: () => void;
@@ -129,7 +131,23 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone, onRefu
     >
       {isMenu ? (
         <div onKeyDown={walk}>
-          <MenuItem isFirst icon={<Pencil aria-hidden />} onChoose={() => setStep({ kind: 'rename' })} testId="teach-rename">{t('name.press')}</MenuItem>
+          {hasFile(work) ? (
+            <>
+              <MenuItem
+                isFirst
+                icon={<Copy aria-hidden />}
+                onChoose={() => {
+                  onCopy(work.jobPath);
+                  onClose(true);
+                }}
+                testId="teach-copy-rules"
+              >
+                {t('copy.press')}
+              </MenuItem>
+              <div role="separator" className={menuRule('app')} />
+            </>
+          ) : null}
+          <MenuItem isFirst={!hasFile(work)} icon={<Pencil aria-hidden />} onChoose={() => setStep({ kind: 'rename' })} testId="teach-rename">{t('name.press')}</MenuItem>
           <MenuItem icon={<Trash2 aria-hidden />} onChoose={() => setStep({ kind: 'remove', seen: acts.lookAt(work.id) })} testId="teach-remove">{t('remove.press')}</MenuItem>
         </div>
       ) : step.kind === 'rename' ? (

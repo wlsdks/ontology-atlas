@@ -175,5 +175,16 @@
     "failed": "It was not removed. {reason}",
     "changed": "It was not removed: its file changed meanwhile. Look at what changed, then remove it again.",
     "unsaved": "It was not removed: its file has text you have not saved. Save it in Documents first."
+  },
+  "copy": {
+    "press": "Copy all rules",
+    "done": "Rules copied",
+    "doneWithout": "{count, plural, one {Copied without # part that could not be read} other {Copied without # parts that could not be read}}",
+    "after": "Paste them into another AI chat. Later changes do not follow.",
+    "failed": "They were not copied. {reason}",
+    "lead": "These are the rules we decided. Follow them. Do not guess a fact or a decision they do not hold: leave it as [ ] in the answer, then ask what has to be decided. (Copied {day})",
+    "question": "Question",
+    "decidedBy": "Decided by",
+    "day": "Day"
   }
 }

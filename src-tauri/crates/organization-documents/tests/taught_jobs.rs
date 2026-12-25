@@ -16,9 +16,9 @@ use std::path::Path;
 use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
-    AskedBlank, CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal,
-    KeptAnswer, LineRefusal, NotReadReason, PresentResult, RenameRefusal, RenamedJob, RulesFile,
-    RulesFolder, SaidWords, Signature, ToKeep, cases_request, judge_answer, judge_write,
+    AskedBlank, CopyNames, CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem,
+    KeepRefusal, KeptAnswer, LineRefusal, NotReadReason, PresentResult, RenameRefusal, RenamedJob,
+    RulesFile, RulesFolder, SaidWords, Signature, ToKeep, cases_request, judge_answer, judge_write,
     keep_answer, overview, read_cases, read_folder, rename_job, undo_hand_write,
 };
 use tempfile::TempDir;
@@ -589,6 +589,22 @@ fn a_folder_of_jobs_alone_holds_no_document_and_an_agent_cannot_write_one() {
         HashMap::new()
     });
     assert_eq!(judged.refused[0].code, "outside-organization");
+}
+
+#[test]
+fn a_copy_holds_the_standing_rules_and_who_decided_but_not_who_typed() {
+    let corrected = format!(
+        "{EXAMPLE}\n## 3. Tax\n\n> Tax is in the price.\n\n- decided by: Accountant\n- typed by: Operations\n- day: 2026-12-25\n- replaces: 2\n"
+    );
+    let names = CopyNames {
+        question: "Q",
+        decided_by: "D",
+        day: "On",
+    };
+    assert_eq!(
+        RulesFile::read(&corrected).unwrap().copy_text(&names),
+        "# Quotes\n\n## 1. Quotes\n\n> Writing quotes. 200 cards are 15,000 won.\n\n- D: Owner\n- On: 2026-12-24\n\n## 3. Tax\n\n> Tax is in the price.\n\n- D: Accountant\n- On: 2026-12-25\n"
+    );
 }
 
 /// The spec's sixth check: a case that claims a decision writes nothing, and no line can rest on it.
