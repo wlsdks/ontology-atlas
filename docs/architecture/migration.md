@@ -806,14 +806,16 @@ row fails.
 
 | Question | Measure | A large effect | None |
 |---|---|---|---|
-| Is work inside an area quicker? | one changed line in each area to its built tests, the median of the areas | a quarter of *before*, or less | more than three quarters |
-| Is a real change quicker? | the last 20 landed changes that touch the app's Rust, drawn before the measurement: the app built again, then the tests of what each touched | 30 % less at the median, or better | less than 10 % |
+| Is work inside an area quicker? | one changed line in each area to its built tests, the median of the areas | a tenth of *before*, or less | more than three quarters |
+| Is a real change quicker? | the last 20 landed changes that touch the app's Rust, drawn before the measurement: the app built again, then the tests of what each touched | a tenth of *before* at the median, or less | less than 10 % saved |
 | Is a feature cheaper to add and to take out? | the change trial once more, by an agent that built none of this | fewer files edited outside the feature, and no more tokens | the same or more |
 | What did it cost? | a build from nothing; the app's start and its size | — | more than 5 % dearer stops the series |
 | Is anything lost? | tests by name, commands and operations by name, a walk of each moved area | — | one is missing |
 
 The replay over lines in [layers.md](layers.md) 4.4 warns of the likely limit: with every crate of the workspace counted,
 a typical change compiles as much as before.
+The owner asks for nine tenths less (2026-12-26). The crates alone do not promise that for a real change, so what else
+it takes is looked for before the remaining areas are cut, and a result between the two marks is reported as what it is.
 
 ### What a slice that moves a family must show
 
