@@ -583,6 +583,8 @@
     "unknown": "无法确定你的回答是否送达。请查看终端。",
     "allowed": "已允许这一次",
     "denied": "已拒绝",
+    "planAllowed": "按计划进行",
+    "planKept": "继续完善计划",
     "sent": "已发送回答",
     "leftForTerminal": "这个请求已回到终端，这里没有发送任何内容。",
     "leftForTerminalSaid": "请求已回到终端。",

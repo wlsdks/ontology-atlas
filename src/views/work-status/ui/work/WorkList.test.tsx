@@ -1,8 +1,9 @@
 import { createRef } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import type { TaskAsk, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
@@ -14,6 +15,12 @@ import type { ListRow } from '../sessions/list-layout';
 import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
 import type { WorkRow } from './work-rows';
+
+const rust = vi.hoisted(() => ({ reader: null as null | { onSnapshot: (snapshot: TaskAsksSnapshot) => void } }));
+vi.mock('./answer/page-asks', async () => {
+  const { createTaskAsks } = await import('../../model/work/task-asks');
+  return { pageAsks: createTaskAsks({ read: (reader) => ((rust.reader = reader), () => {}), send: () => Promise.resolve('done') }) };
+});
 
 const outside: RunningAsk = { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', terminal: null, folder: '/sample/repo', question: 'Go on?', push: null, step: null, sinceMs: 0 };
 const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, line: null, command: 'ls', path: null, notCommitted: null, choices: ['allow_once', 'reject_once'], openThere: false, folder: null, sinceMs: 0 };
@@ -161,4 +168,16 @@ it.each(['working', 'finished'] as const)('says that the folder of an agent stil
   drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, place: { is: 'gone', branchIsThere: true } }, session }]);
   expect(screen.getByTestId('work-task-state')).toHaveTextContent(/^Folder not in place$/);
   expect(glyphs()).toEqual(['stopped']);
+});
+
+it("tells of a request in its row before Claude Code's own list does", () => {
+  const finished = { ...sessionOf(1, { state: 'finished' }), group: 'finished' } as ListRow;
+  const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks }));
+  drawList([taskRow(finished)]);
+  expect(glyphs()).toEqual(['done']);
+  asked({ id: 'one', task: startedTask.id, terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, what: { kind: 'command', command: 'ls', description: null, inBackground: false, limitMs: null, others: [] } });
+  expect(glyphs()).toEqual(['waits']);
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent('It wants to run a command');
+  asked();
+  expect(glyphs()).toEqual(['done']);
 });

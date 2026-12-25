@@ -4,10 +4,11 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
+import type { TaskAsk } from '@/shared/contract/task-asks';
 import { Button } from '@/shared/ui';
 import type { OpenTerminal } from '@/widgets/terminal';
 
-import { isAnsweredUnseen, isFoldedNow, NO_DRAFT, wordsOf, type Outcome, type Unsent } from '../../../model/work/task-asks';
+import { isAnsweredUnseen, isFoldedNow, NO_DRAFT, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';
 import { pageAsks } from './page-asks';
@@ -153,12 +154,12 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
       onDraft={(change) => pageAsks.draft(ask.id, change)}
       onAnswer={(answer) => void pageAsks.answer(ask.id, answer)}
     />
-  ) : outcome !== null && shows === 'said' ? <Line state="said" words={outcome.is === 'elsewhere' ? '' : t(outcome.is)} more={firstLineOf(outcome.ask)} /> : null;
+  ) : outcome !== null && shows === 'said' ? <Line state="said" words={outcome.is === 'elsewhere' ? '' : t(saidOf(outcome.ask, outcome.is))} more={firstLineOf(outcome.ask)} /> : null;
 
   return (
     <>
       <p role="status" data-testid="work-ask-status" className="sr-only">
-        {outcome?.is === 'elsewhere' && !ask ? t('leftForTerminalSaid') : outcome && outcome.is !== 'elsewhere' && !ask ? t(outcome.is) : ask ? `${titleOf(ask)}. ${t('goToIt')}` : ''}
+        {outcome?.is === 'elsewhere' && !ask ? t('leftForTerminalSaid') : outcome && outcome.is !== 'elsewhere' && !ask ? t(saidOf(outcome.ask, outcome.is)) : ask ? `${titleOf(ask)}. ${t('goToIt')}` : ''}
       </p>
       {card === null ? null : (
         <div
@@ -177,6 +178,12 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
       )}
     </>
   );
+}
+
+/** What was given, in the words of its button: a plan is gone along with, not allowed once. */
+function saidOf(ask: TaskAsk, is: Said) {
+  if (ask.what.kind !== 'plan' || is === 'sent') return is;
+  return is === 'allowed' ? 'planAllowed' : 'planKept';
 }
 
 /** One row in place of the card. */

@@ -218,3 +218,11 @@ it('moves the terminal down by its empty rows alone, whatever row its cursor is 
   Object.assign(grid, { cursorRow: 5, lastRow: 5 });
   height.mockRestore();
 });
+
+it('says a plan goes ahead, not that something was allowed once', async () => {
+  show();
+  asked({ ...command('one'), what: { kind: 'plan', plan: '# A plan' } } as unknown as TaskAsk);
+  await press('work-ask-allow');
+  went('one');
+  expect(screen.getByTestId('work-ask-said')).toHaveTextContent('Going ahead with the plan');
+});

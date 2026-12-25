@@ -583,6 +583,8 @@
     "unknown": "답이 전해졌는지 알 수 없어요. 터미널을 봐 주세요.",
     "allowed": "이번만 허용했어요",
     "denied": "거절했어요",
+    "planAllowed": "계획대로 진행해요",
+    "planKept": "계획을 더 다듬어요",
     "sent": "답을 보냈어요",
     "leftForTerminal": "이 요청은 터미널로 돌아갔어요. 여기서는 아무것도 보내지 않았어요.",
     "leftForTerminalSaid": "요청이 터미널로 돌아갔어요.",

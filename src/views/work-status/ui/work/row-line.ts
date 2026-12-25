@@ -5,7 +5,7 @@ import type { ListRow } from '../sessions/list-layout';
 import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
 import { isFolderAway } from './use-place-words';
-import { runsElsewhere, waitsForPerson } from './work-rows';
+import { runsElsewhere } from './work-rows';
 
 /** A longer command is read where it is asked: a part of it here would look like the whole. */
 const MOST_LETTERS = 96;
@@ -23,12 +23,11 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
   return letters > MOST_LETTERS ? { is: 'long', letters, note: line?.description || null } : { is: 'whole', words };
 }
 
-/** The shape before a row; `null` where only its terminal tells what the agent does. */
+/** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. */
 export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>): RowGlyph | null {
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
-  if (waitsForPerson(session)) return 'waits';
   if (task && isFolderAway(task)) return 'stopped';
   // Its account is asked whether it may start.
   if (task?.account?.check?.is === 'running') return 'works';

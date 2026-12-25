@@ -583,6 +583,8 @@
     "unknown": "Atlas cannot tell whether your answer arrived. Look at the terminal.",
     "allowed": "Allowed once",
     "denied": "Denied",
+    "planAllowed": "Going ahead with the plan",
+    "planKept": "Still planning",
     "sent": "Answer sent",
     "leftForTerminal": "This request went back to the terminal. Nothing was sent from here.",
     "leftForTerminalSaid": "The request went back to the terminal.",

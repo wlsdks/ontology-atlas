@@ -1,6 +1,7 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
@@ -11,7 +12,6 @@ import type { ListRow } from '../sessions/list-layout';
 import { LiveStepLine } from '../sessions/StepLine';
 import { useAge } from '../sessions/use-age';
 import { useTitleOf } from './answer/asked-words';
-import { pageAsks } from './answer/page-asks';
 import { useSecondsSince } from './use-seconds-since';
 import { isFolderAway, lostPlaceOf, usePlaceWords } from './use-place-words';
 import { runsElsewhere, waitsForPerson, type SeenDoing } from './work-rows';
@@ -56,13 +56,10 @@ function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; n
 }
 
 /** A row's second line, 16px high: the question it waits with, what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, chosen, isStopping, stayedListed, endedAtMs, spell, nowMs }: { task: StartedTask | null; session: ListRow | null; chosen: boolean; isStopping: boolean; stayedListed: boolean; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
+export function TaskState({ task, session, ask, chosen, isStopping, stayedListed, endedAtMs, spell, nowMs }: { task: StartedTask | null; session: ListRow | null; ask: TaskAsk | null; chosen: boolean; isStopping: boolean; stayedListed: boolean; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
   const t = useTranslations('workStatus');
   const titleOf = useTitleOf();
-  // What Atlas can show of a request stands in place of where to look for it.
-  const { asks } = useSyncExternalStore(pageAsks.subscribe, pageAsks.read, pageAsks.read);
-  const ask = task && asks.find((one) => one.task === task.id);
-  const question = useAskQuestion(ask ? titleOf(ask, true) : t('startWork.answerThere'));
+  const question = useAskQuestion(t('startWork.answerThere'));
   const placeWords = usePlaceWords();
   const ink = chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
   const elsewhere = task && runsElsewhere(task, session) ? session : null;
@@ -72,6 +69,8 @@ export function TaskState({ task, session, chosen, isStopping, stayedListed, end
     if (isStopping) return t('startWork.stopping');
     if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
+    // A request that waits here is told at once, up to ten seconds before Claude Code's own list tells of it.
+    if (ask) return <span className="text-[color:var(--color-text-primary)]">{titleOf(ask, true)}</span>;
     if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;
     const lost = task && (hasEnded(task) || isFolderAway(task)) ? lostPlaceOf(task) : null;
     if (task && lost) return placeWords(task, lost).short;
@@ -84,7 +83,7 @@ export function TaskState({ task, session, chosen, isStopping, stayedListed, end
       return endedAtMs === null ? t('startWork.stopped') : <Sentence text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
     if (task && spell.doing === 'starts') return t('startWork.starting');
-    if (task && spell.doing === 'unheard') return ask ? titleOf(ask, true) : t('startWork.lookThere');
+    if (task && spell.doing === 'unheard') return t('startWork.lookThere');
     if (task && spell.doing === 'runs') return t('startWork.runs');
     if (spell.isReopened && isAtRest) return t('group.idle');
     return session ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : <span className="font-terminal text-code">{task?.branch}</span>;

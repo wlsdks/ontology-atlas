@@ -29,12 +29,12 @@ export interface AnswerParts {
  * How far the card reaches down over the terminal, in whole rows of it: the program keeps its size, so nothing it
  * drew moves. `isCode`: the text is cut on a whole row of it.
  */
-export function useAnswerCover(terminal: OpenTerminal, { head, body, foot }: AnswerParts, isCode: boolean): AnswerCover | null {
+export function useAnswerCover(terminal: OpenTerminal, { head: headRef, body: bodyRef, foot: footRef }: AnswerParts, isCode: boolean): AnswerCover | null {
   const [cover, setCover] = useState<AnswerCover | null>(null);
   const measure = useCallback(() => {
     const grid = terminal.grid();
-    if (!grid || !head.current || !body.current || !foot.current) return;
-    const sizes = { head: head.current.offsetHeight, body: body.current.offsetHeight, foot: foot.current.offsetHeight };
+    if (!grid || !headRef.current || !bodyRef.current || !footRef.current) return;
+    const sizes = { head: headRef.current.offsetHeight, body: bodyRef.current.offsetHeight, foot: footRef.current.offsetHeight };
     const rows = coveredRows({ ...sizes, rowHeight: grid.rowHeight, rows: grid.rows, keep: rowsKept(false) });
     const height = rows * grid.rowHeight;
     const room = height - sizes.head - sizes.foot;
@@ -42,16 +42,16 @@ export function useAnswerCover(terminal: OpenTerminal, { head, body, foot }: Ans
     const text = !isCut ? sizes.body : isCode ? textHeight(height, sizes.head, sizes.foot, rootFontPx() * CODE_LINE) : room;
     const shift = Math.max(0, Math.min(rows, grid.rows - grid.lastRow - 1)) * grid.rowHeight;
     setCover((before) => (before?.height === height && before.text === text && before.isCut === isCut && before.shift === shift ? before : { height, text, isCut, shift }));
-  }, [terminal, head, body, foot, isCode]);
+  }, [terminal, headRef, bodyRef, footRef, isCode]);
   // What is written in the card changes its size, so each drawing is measured; an equal size draws nothing again.
   useLayoutEffect(measure);
   useLayoutEffect(() => terminal.onGrid(measure), [terminal, measure]);
   // A plan can turn to its source by itself.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(measure);
-    if (body.current) observer.observe(body.current);
+    if (bodyRef.current) observer.observe(bodyRef.current);
     return () => observer.disconnect();
-  }, [measure, body]);
+  }, [measure, bodyRef]);
   return cover;
 }
 

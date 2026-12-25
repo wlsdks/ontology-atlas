@@ -27,10 +27,10 @@ export interface DecideProps {
 }
 
 /** The answers to one request. Each is one press, and none has a key of its own. */
-export function Decide({ ask, draft, sending, trouble, guard, saysWordsWait, onWordsWait, onDraft, onAnswer }: DecideProps) {
+export function Decide({ ask, draft, sending, trouble, guard: { ref, press }, saysWordsWait, onWordsWait, onDraft, onAnswer }: DecideProps) {
   const t = useTranslations('workStatus.answerHere');
   const p = useTranslations('acpChat.permission');
-  const box = guard.ref as RefObject<HTMLDivElement>;
+  const box = ref as RefObject<HTMLDivElement>;
   // Under the buttons, so that they stay where the next press goes.
   const said = trouble ? <p role="alert" data-testid="work-ask-failed" className={SAID}>{t(trouble)}</p> : null;
   if (ask.what.kind === 'choice') {
@@ -39,7 +39,7 @@ export function Decide({ ask, draft, sending, trouble, guard, saysWordsWait, onW
     return (
       <div className="grid gap-1.5">
       <div ref={box} className="flex min-h-8 items-center gap-3">
-        <Button size="sm" variant="primary" waiting={answer === null} className={answer === null ? WAITS : undefined} busy={sending !== null} busyLabel={t('sending')} data-testid="work-ask-send" {...guard.press(() => answer && onAnswer(answer))}>{t('send', { count })}</Button>
+        <Button size="sm" variant="primary" waiting={answer === null} className={answer === null ? WAITS : undefined} busy={sending !== null} busyLabel={t('sending')} data-testid="work-ask-send" {...press(() => answer && onAnswer(answer))}>{t('send', { count })}</Button>
         {count > 1 ? <span className="text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{t('answered', { done: answeredIn(draft, count), count })}</span> : null}
       </div>
       {said}
@@ -50,7 +50,7 @@ export function Decide({ ask, draft, sending, trouble, guard, saysWordsWait, onW
   const reason = draft.reason;
   const hasWords = reason.trim() !== '';
   const refuse = () => onAnswer({ kind: 'refuse', reason: reason.trim() });
-  const refusal = guard.press(refuse);
+  const refusal = press(refuse);
   const onKeyDown = (event: KeyboardEvent) => {
     // Enter that ends a syllable is not for the field.
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -63,7 +63,7 @@ export function Decide({ ask, draft, sending, trouble, guard, saysWordsWait, onW
   return (
     <div className="grid gap-1.5">
       <div ref={box} className="flex items-start gap-2">
-        <Button size="sm" variant="outline" waiting={hasWords} className={hasWords ? WAITS : undefined} disabled={sending === 'refuse'} busy={sending === 'allow-once'} busyLabel={t('sending')} data-testid="work-ask-allow" {...guard.press(() => (hasWords ? onWordsWait() : onAnswer({ kind: 'allow-once' })))}>{isPlan ? t('planGo') : p('allowOnce')}</Button>
+        <Button size="sm" variant="outline" waiting={hasWords} className={hasWords ? WAITS : undefined} disabled={sending === 'refuse'} busy={sending === 'allow-once'} busyLabel={t('sending')} data-testid="work-ask-allow" {...press(() => (hasWords ? onWordsWait() : onAnswer({ kind: 'allow-once' })))}>{isPlan ? t('planGo') : p('allowOnce')}</Button>
         <Button size="sm" variant="outline" disabled={sending === 'allow-once'} busy={sending === 'refuse'} busyLabel={t('sending')} data-testid="work-ask-deny" {...refusal}>{hasWords ? t(isPlan ? 'planKeepSend' : 'denySend') : isPlan ? t('planKeep') : p('reject')}</Button>
         <Textarea size="md" rows={1} autoGrow maxRows={3} maxLength={MOST_LETTERS} readOnly={sending !== null} data-testid="work-ask-reason" aria-label={field} placeholder={field} value={reason} onChange={(event) => onDraft({ reason: event.target.value })} onKeyDown={onKeyDown} className={`${FIELD} flex-1`} />
       </div>
