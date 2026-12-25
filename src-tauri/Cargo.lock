@@ -4479,8 +4479,8 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid",
- "vault-archives",
  "vault-agent",
+ "vault-archives",
  "vault-document",
  "vault-edit",
  "vault-index",
@@ -7541,27 +7541,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "vault-archives"
-version = "0.1.0"
-dependencies = [
- "actor-kit",
- "agent-undo",
- "analysis-archive-format",
- "atlas-contract",
- "confined-files",
- "granted-vault",
- "log",
- "machine-calls",
- "meaning-transition-record",
- "model-calls",
- "rfc3339-time",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tempfile",
- "test-folder",
- "vault-index",
 name = "vault-agent"
 version = "0.1.0"
 dependencies = [
@@ -7589,6 +7568,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tempfile",
+ "test-folder",
  "test-git-settings",
  "tokio",
  "ts-rs",
@@ -7597,6 +7577,30 @@ dependencies = [
  "vault-document",
  "vault-index",
  "wiki-pages",
+]
+
+[[package]]
+name = "vault-archives"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-undo",
+ "analysis-archive-format",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "meaning-transition-record",
+ "model-calls",
+ "rfc3339-time",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "vault-index",
 ]
 
 [[package]]

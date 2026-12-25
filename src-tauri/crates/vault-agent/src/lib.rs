@@ -24,7 +24,7 @@ pub mod agent_setup;
 pub mod jev;
 pub mod llm;
 #[cfg(test)]
-mod test_folder;
+use ::test_folder;
 #[expect(
     clippy::disallowed_types,
     reason = "the one module that starts a program, the bundled server; `clippy.toml` refuses it everywhere else"

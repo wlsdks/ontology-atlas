@@ -25,16 +25,14 @@ use connected_code::{code_reader, harness_source};
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
-#[cfg(test)]
-use model_calls::llm_audit;
 use rfc3339_time as rfc3339;
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
+use vault_agent::{agent_setup, jev, vault_agent_tools};
 use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
 };
-use vault_agent::{agent_setup, jev, vault_agent_tools};
 
 #[cfg(test)]
 use ::test_folder;
@@ -44,6 +42,9 @@ use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
+// The stand-in programs of the tests, under the name they had here.
+#[cfg(all(test, unix))]
+use test_git_settings as test_program;
 
 mod acp;
 #[cfg(test)]
@@ -72,8 +73,6 @@ mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
-#[cfg(all(test, unix))]
-mod test_program;
 mod transports;
 #[cfg(test)]
 mod unsafe_confined;
