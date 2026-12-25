@@ -2,7 +2,10 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { deadline } from '@/shared/lib/scheduling/delays';
 
-/** Rust's word that a pressed "Add to Atlas" link is waiting (`src-tauri/src/app_shell/deep_link.rs`). */
+/**
+ * Rust's word that the address of a pressed "Add to Atlas" link, or of a line pressed in the menu bar's
+ * menu, is waiting (`src-tauri/src/app_shell/deep_link.rs`).
+ */
 const INSTALL_LINK_EVENT = 'install-link-waiting';
 
 /** Settles once the link kept while no page was up has been asked for and, if there was one, opened. */

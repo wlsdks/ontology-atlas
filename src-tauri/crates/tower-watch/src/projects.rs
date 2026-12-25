@@ -4,14 +4,14 @@ use std::path::{Path, PathBuf};
 use control_tower::ProjectId;
 
 /// Which project a folder belongs to: every folder of it, its worktrees included.
-#[derive(Debug, Default)]
-pub(crate) struct Projects(Vec<(PathBuf, ProjectId)>);
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Projects(Vec<(PathBuf, ProjectId)>);
 
 impl Projects {
     /// `worktrees_of` gives the worktrees of the repository a folder is the top of, its main checkout
     /// first, and nothing for any other folder. One that is no such top and lies in another chosen
     /// folder, as the documents of a repository do, is no project of its own.
-    pub(crate) fn of(chosen: &[PathBuf], worktrees_of: impl Fn(&Path) -> Vec<PathBuf>) -> Self {
+    pub fn of(chosen: &[PathBuf], worktrees_of: impl Fn(&Path) -> Vec<PathBuf>) -> Self {
         let mut projects = BTreeMap::new();
         for folder in chosen {
             let mut folders = worktrees_of(folder);
@@ -37,7 +37,7 @@ impl Projects {
     }
 
     /// The project of the deepest folder that holds `folder`. O(folders).
-    pub(crate) fn holding(&self, folder: &Path) -> Option<&ProjectId> {
+    pub fn holding(&self, folder: &Path) -> Option<&ProjectId> {
         let holding = self.0.iter().filter(|(of, _)| folder.starts_with(of));
         let deepest = holding.max_by_key(|(of, _)| of.components().count());
         deepest.map(|(_, project)| project)

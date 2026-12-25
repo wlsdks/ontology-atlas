@@ -12,7 +12,8 @@ import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
  * loaded again: the folder stays open, and what outlives a change of screen outlives this one. It
  * stands above every screen of a language, the guide's included. Any open dialog closes first: the
  * form is a dialog too. Where a form holds unsaved text, `LeaveQuestion` asks before the move and closes
- * the dialogs once the person chose to leave.
+ * the dialogs once the person chose to leave. A line pressed in the menu bar's menu comes the same way,
+ * and names a screen without a form.
  */
 export function InstallLinkArrivals() {
   const navigate = useNavigate({ from: '/$locale' });
@@ -29,7 +30,8 @@ export function InstallLinkArrivals() {
     // The press that is still clearing the address opens this one in its own place.
     if (clearing.current) return;
     const address = addressOfText(text);
-    if (router.latestLocation.search.install !== addressSearch(address).install) {
+    const { install } = addressSearch(address);
+    if (!install || router.latestLocation.search.install !== install) {
       await navigate(address);
       return;
     }

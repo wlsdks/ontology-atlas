@@ -591,6 +591,17 @@ pub(super) fn list_is_on() -> bool {
     LIST_IS_ON.load(Ordering::SeqCst)
 }
 
+/// Whether the page said yet how the person has it.
+#[cfg(target_os = "macos")]
+fn switch_is_told() -> bool {
+    let reader = READER.lock();
+    reader.is_ok_and(|reader| {
+        reader
+            .as_ref()
+            .is_some_and(|it| it.list_switch != Switch::default())
+    })
+}
+
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
 /// on reads one second after the last read at the soonest. The same choice again changes nothing.

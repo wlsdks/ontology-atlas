@@ -24,11 +24,15 @@ impl Desk {
         self.began + Duration::from_millis(milliseconds)
     }
 
-    fn look(&mut self, milliseconds: u64, homes: impl Into<Option<Vec<ToldHome>>>) -> Answer {
+    fn look(&mut self, milliseconds: u64, homes: Vec<ToldHome>) -> Answer {
+        self.asks(milliseconds, Ok(homes))
+    }
+
+    fn asks(&mut self, milliseconds: u64, homes: Result<Vec<ToldHome>, NotAsked>) -> Answer {
         let now = self.at(milliseconds);
         let chosen = ["/code/atlas", "/code/atlas/docs", "/code/shop"].map(PathBuf::from);
         let look = Look {
-            homes: homes.into(),
+            homes,
             projects: Projects::of(&chosen, |folder| match folder.to_str() {
                 Some("/code/atlas") => {
                     vec!["/code/atlas".into(), "/code/atlas-worktrees/fix".into()]
@@ -143,7 +147,7 @@ fn looks_that_never_once_succeed_are_trouble_too() {
 fn reads_switched_off_keep_nothing_and_ask_nothing_until_they_are_on_again() {
     let mut desk = Desk::new();
     desk.look(0, told([session(1, "/code/shop", Doing::Works)]));
-    let answer = desk.look(10_000, None);
+    let answer = desk.asks(10_000, Err(NotAsked::SwitchedOff));
     assert_eq!(answer.sentence, Sentence::NotReadYet);
     assert_eq!(answer.projects, []);
     assert_eq!(desk.post.due_at(), None);

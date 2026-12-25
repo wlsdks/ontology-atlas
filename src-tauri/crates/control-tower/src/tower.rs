@@ -79,7 +79,7 @@ pub struct NotRead;
 #[derive(Debug)]
 struct Seen {
     agent: Agent,
-    since_at: Moment,
+    since_at: Option<Moment>,
 }
 
 #[derive(Debug, Default)]
@@ -103,6 +103,8 @@ impl Held {
 
     /// An agent named twice in one reading is one agent, in the state a person has to know of most.
     fn take(&mut self, agents: Vec<Agent>, now: Moment) {
+        // What changed while the source was lost may have changed at any time of it.
+        let is_first_look = self.missing().is_some();
         let before = std::mem::take(&mut self.agents);
         for agent in agents {
             let named = self.agents.get(&agent.id);
@@ -111,7 +113,8 @@ impl Held {
             }
             let same = before.get(&agent.id);
             let same = same.filter(|seen| seen.agent.doing == agent.doing);
-            let since_at = same.map_or(now, |seen| seen.since_at);
+            let begins = (!is_first_look).then_some(now);
+            let since_at = same.map_or(begins, |seen| seen.since_at);
             self.agents
                 .insert(agent.id.clone(), Seen { agent, since_at });
         }
@@ -253,7 +256,7 @@ struct Told<'a> {
 
 impl Told<'_> {
     /// The least is believed.
-    fn weight(&self) -> (bool, Doing, Moment) {
+    fn weight(&self) -> (bool, Doing, Option<Moment>) {
         let Seen { agent, since_at } = self.seen;
         (self.standing != Standing::Now, agent.doing, *since_at)
     }
@@ -275,10 +278,7 @@ fn projects(agents: &BTreeMap<(Kind, &AgentId), Told<'_>>) -> Vec<Project> {
     let projects = rows_of.into_iter().map(|(project, mut rows)| {
         // Sorting keeps the order of equals, which is that of their ids.
         rows.sort_by_key(|row| Reverse(row.since_at));
-        rows.sort_by_key(|row| match urgency(row) {
-            Urgency::None => (Urgency::None, None),
-            waits => (waits, Some(row.since_at)),
-        });
+        rows.sort_by_key(longest_wait_first);
         Project {
             key: project.key.clone(),
             name: project.name.clone(),
@@ -286,8 +286,16 @@ fn projects(agents: &BTreeMap<(Kind, &AgentId), Told<'_>>) -> Vec<Project> {
         }
     });
     let mut projects: Vec<Project> = projects.collect();
-    projects.sort_by_key(|project| project.rows.iter().map(urgency).min());
+    projects.sort_by_key(|project| project.rows.iter().map(longest_wait_first).min());
     projects
+}
+
+/// A wait from before the first look counts as the longest.
+fn longest_wait_first(row: &Row) -> (Urgency, Option<Moment>) {
+    match urgency(row) {
+        Urgency::None => (Urgency::None, None),
+        waits => (waits, row.since_at),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

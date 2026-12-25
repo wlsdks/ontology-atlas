@@ -41,11 +41,21 @@ pub struct ToldSession {
     pub doing: Doing,
 }
 
+/// Why no list was asked for, so that nothing is known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotAsked {
+    /// Nobody said yet whether the person has the read of the lists on.
+    NotToldYet,
+    /// The person has it off.
+    SwitchedOff,
+    /// No folder is open in Atlas, and only sessions of such folders count.
+    NoFolder,
+}
+
 /// One look at every list.
 #[derive(Debug)]
 pub(crate) struct Look {
-    /// `None`: the person has the read of the lists off, so nothing was run.
-    pub(crate) homes: Option<Vec<ToldHome>>,
+    pub(crate) homes: Result<Vec<ToldHome>, NotAsked>,
     pub(crate) projects: Projects,
 }
 
@@ -55,7 +65,7 @@ pub(crate) struct Post {
     tower: Tower,
     sources: Vec<Source>,
     turns: Turns,
-    /// A look that no change asks for. None while the person has the read off.
+    /// A look that no change asks for. None while no list may be asked for.
     beside: Option<Instant>,
     /// When each session was told of last.
     told: HashMap<u32, Instant>,
@@ -129,10 +139,10 @@ impl Post {
         self.beside = None;
     }
 
-    /// Takes a look that began at `began` and ends now. With the read off nothing is asked, so
-    /// nothing is known, and nothing said before is kept.
+    /// Takes a look that began at `began` and ends now. With none asked for, nothing is known,
+    /// and nothing said before is kept.
     pub(crate) fn looked(&mut self, look: &Look, at: Moment, began: Instant, now: Instant) {
-        let Some(homes) = &look.homes else {
+        let Ok(homes) = &look.homes else {
             self.sources.clear();
             self.tower.ask([]);
             self.before = None;

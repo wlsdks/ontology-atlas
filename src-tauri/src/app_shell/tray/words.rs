@@ -1,0 +1,391 @@
+//! What the menu bar says, in every language of the app. A row names its project and what the
+//! session there does; `since` is a clock time, so that it stays true while the menu stands open.
+
+#[cfg(test)]
+mod tests;
+
+/// The languages of the app, in the order in which each phrase gives its words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Language {
+    English,
+    Korean,
+    Japanese,
+    Chinese,
+}
+
+impl Language {
+    pub(super) fn of(locale: &str) -> Self {
+        match locale {
+            "ko" => Self::Korean,
+            "ja" => Self::Japanese,
+            "zh" => Self::Chinese,
+            _ => Self::English,
+        }
+    }
+
+    /// `project: what`.
+    pub(super) fn row(self, project: &str, what: &str) -> String {
+        match self {
+            Self::English | Self::Korean => format!("{project}: {what}"),
+            Self::Japanese | Self::Chinese => format!("{project}：{what}"),
+        }
+    }
+
+    /// The name of the app and the state of its item, as it is read aloud.
+    pub(super) fn spoken(self, state: &str) -> String {
+        match self {
+            Self::English | Self::Korean => format!("Ontology Atlas, {state}"),
+            Self::Japanese => format!("Ontology Atlas、{state}"),
+            Self::Chinese => format!("Ontology Atlas，{state}"),
+        }
+    }
+}
+
+/// Everything the item says. A time is written as the system writes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Phrase<'a> {
+    Open,
+    Quit,
+    NoFolder,
+    Reading,
+    SwitchedOff,
+    Calm,
+    Scope,
+    WaitsForLeave {
+        since: Option<&'a str>,
+    },
+    WaitsForAnswer {
+        since: Option<&'a str>,
+    },
+    ManyWait {
+        count: usize,
+    },
+    Unknown,
+    UnknownBesides,
+    LastRead {
+        at: &'a str,
+    },
+    NeverRead,
+    WasWaiting {
+        at: &'a str,
+    },
+    MayWait,
+    Failed {
+        at: Option<&'a str>,
+    },
+    ManyFailed {
+        count: usize,
+    },
+    Works {
+        since: Option<&'a str>,
+    },
+    ManyWork {
+        count: usize,
+    },
+    IdleProjects {
+        count: usize,
+    },
+    /// Of an idle project in the list of those.
+    Since {
+        at: &'a str,
+    },
+    Idle {
+        since: Option<&'a str>,
+    },
+    MoreProjects {
+        count: usize,
+    },
+    /// Where a session of a project that is not open in the window can be answered.
+    AnswerThere {
+        count: usize,
+    },
+    SeeThere {
+        count: usize,
+    },
+    SpokenWaits {
+        count: usize,
+    },
+    SpokenLost,
+    SpokenUnclear {
+        count: usize,
+    },
+    SpokenFailed {
+        count: usize,
+    },
+    SpokenWorks {
+        count: usize,
+    },
+    SpokenReading,
+    SpokenSwitchedOff,
+    SpokenNoFolder,
+    SpokenQuiet,
+}
+
+impl Phrase<'_> {
+    pub(super) fn say(self, language: Language) -> String {
+        let [english, korean, japanese, chinese] = self.words();
+        match language {
+            Language::English => english,
+            Language::Korean => korean,
+            Language::Japanese => japanese,
+            Language::Chinese => chinese,
+        }
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each phrase, and nothing else"
+    )]
+    fn words(self) -> [String; 4] {
+        match self {
+            Self::Open => same([
+                "Open Ontology Atlas",
+                "Ontology Atlas 열기",
+                "Ontology Atlasを開く",
+                "打开 Ontology Atlas",
+            ]),
+            Self::Quit => same([
+                "Quit Ontology Atlas",
+                "Ontology Atlas 종료",
+                "Ontology Atlasを終了",
+                "退出 Ontology Atlas",
+            ]),
+            Self::NoFolder => same([
+                "Open a folder to see what needs you",
+                "폴더를 열면 내 차례가 보여요",
+                "フォルダーを開くと、確認するものが表示されます",
+                "打开一个文件夹，查看等你决定的事",
+            ]),
+            Self::Reading => same([
+                "Reading Claude Code's session list…",
+                "Claude Code 세션 목록을 읽는 중이에요",
+                "Claude Codeのセッション一覧を読み取り中",
+                "正在读取 Claude Code 会话列表",
+            ]),
+            Self::SwitchedOff => same([
+                "Turn on session status in Work…",
+                "작업 화면에서 세션 상태 켜기…",
+                "「作業」でセッション状態をオンにする…",
+                "在“工作”中打开会话状态…",
+            ]),
+            Self::Calm => same([
+                "No session needs you",
+                "내 차례인 세션이 없어요",
+                "確認待ちのセッションはありません",
+                "没有等你决定的会话",
+            ]),
+            Self::Scope => same([
+                "Checked: Claude Code in folders opened in Atlas",
+                "Atlas에서 연 폴더의 Claude Code만 확인했어요",
+                "Atlasで開いたフォルダーのClaude Codeだけを確認しました",
+                "只检查了在 Atlas 中打开过的文件夹里的 Claude Code",
+            ]),
+            Self::WaitsForLeave { since: Some(at) } => [
+                format!("waiting for approval since {at}"),
+                format!("{at}부터 승인을 기다려요"),
+                format!("{at}から承認を待っています"),
+                format!("从 {at} 起等你批准"),
+            ],
+            Self::WaitsForLeave { since: None } => same([
+                "waiting for approval",
+                "승인을 기다려요",
+                "承認を待っています",
+                "等你批准",
+            ]),
+            Self::WaitsForAnswer { since: Some(at) } => [
+                format!("waiting for an answer since {at}"),
+                format!("{at}부터 답을 기다려요"),
+                format!("{at}から回答を待っています"),
+                format!("从 {at} 起等你回答"),
+            ],
+            Self::WaitsForAnswer { since: None } => same([
+                "waiting for an answer",
+                "답을 기다려요",
+                "回答を待っています",
+                "等你回答",
+            ]),
+            Self::ManyWait { count } => [
+                format!("{count} sessions waiting for you"),
+                format!("세션 {count}개가 나를 기다려요"),
+                format!("確認待ちのセッション{count}件"),
+                format!("{count} 个会话在等你"),
+            ],
+            Self::Unknown => same([
+                "Atlas cannot tell whether a session waits for you",
+                "나를 기다리는 세션이 있는지 알 수 없어요",
+                "確認待ちのセッションがあるか分かりません",
+                "无法知道是否有会话在等你",
+            ]),
+            Self::UnknownBesides => same([
+                "Atlas cannot tell whether another session waits for you",
+                "나를 기다리는 세션이 더 있는지 알 수 없어요",
+                "ほかに確認待ちのセッションがあるか分かりません",
+                "无法知道是否还有会话在等你",
+            ]),
+            Self::LastRead { at } => [
+                format!("A Claude Code session list was last read at {at}"),
+                format!("Claude Code 세션 목록을 {at}에 마지막으로 읽었어요"),
+                format!("Claude Codeのセッション一覧を最後に読めたのは{at}です"),
+                format!("Claude Code 会话列表上次读取于 {at}"),
+            ],
+            Self::NeverRead => same([
+                "A Claude Code session list could not be read",
+                "Claude Code 세션 목록을 읽지 못했어요",
+                "Claude Codeのセッション一覧を読めませんでした",
+                "无法读取 Claude Code 会话列表",
+            ]),
+            Self::WasWaiting { at } => [
+                format!("was waiting for you at {at}"),
+                format!("{at}에는 나를 기다리고 있었어요"),
+                format!("{at}の時点では確認待ちでした"),
+                format!("{at} 时在等你"),
+            ],
+            Self::MayWait => same([
+                "may be waiting for you",
+                "나를 기다리고 있을 수도 있어요",
+                "確認待ちかもしれません",
+                "可能在等你",
+            ]),
+            Self::Failed { at: Some(at) } => [
+                format!("failed at {at}"),
+                format!("{at}에 실패했어요"),
+                format!("{at}に失敗しました"),
+                format!("{at} 失败了"),
+            ],
+            Self::Failed { at: None } => same(["failed", "실패했어요", "失敗しました", "失败了"]),
+            Self::ManyFailed { count } => [
+                format!("{count} sessions failed"),
+                format!("세션 {count}개가 실패했어요"),
+                format!("セッション{count}件が失敗しました"),
+                format!("{count} 个会话失败了"),
+            ],
+            Self::Works { since: Some(at) } => [
+                format!("working since {at}"),
+                format!("{at}부터 작업 중이에요"),
+                format!("{at}から作業中"),
+                format!("从 {at} 起工作中"),
+            ],
+            Self::Works { since: None } => same(["working", "작업 중이에요", "作業中", "工作中"]),
+            Self::ManyWork { count } => [
+                format!("{count} sessions working"),
+                format!("세션 {count}개가 작업 중이에요"),
+                format!("セッション{count}件が作業中"),
+                format!("{count} 个会话工作中"),
+            ],
+            Self::IdleProjects { count } => [
+                format!("{count} {} idle", of(count, "project", "projects")),
+                format!("쉬는 중인 프로젝트 {count}개"),
+                format!("待機中のプロジェクト{count}件"),
+                format!("{count} 个空闲项目"),
+            ],
+            Self::Since { at } => [
+                format!("since {at}"),
+                format!("{at}부터"),
+                format!("{at}から"),
+                format!("从 {at} 起"),
+            ],
+            Self::Idle { since: Some(at) } => [
+                format!("idle since {at}"),
+                format!("{at}부터 쉬는 중이에요"),
+                format!("{at}から待機中"),
+                format!("从 {at} 起空闲"),
+            ],
+            Self::Idle { since: None } => same(["idle", "쉬는 중이에요", "待機中", "空闲"]),
+            Self::MoreProjects { count } => [
+                format!("{count} more {}", of(count, "project", "projects")),
+                format!("프로젝트 {count}개 더"),
+                format!("ほか{count}件のプロジェクト"),
+                format!("另外 {count} 个项目"),
+            ],
+            Self::AnswerThere { count } => [
+                format!(
+                    "Answer where {} run{}",
+                    of(count, "this session", "these sessions"),
+                    of(count, "s", "")
+                ),
+                "세션이 열려 있는 곳에서 답해 주세요".into(),
+                "セッションを開いている場所で答えてください".into(),
+                "请在运行会话的地方回答".into(),
+            ],
+            Self::SeeThere { count } => [
+                format!(
+                    "See {} where {} run{}",
+                    of(count, "it", "them"),
+                    of(count, "this session", "these sessions"),
+                    of(count, "s", "")
+                ),
+                "세션이 열려 있는 곳에서 볼 수 있어요".into(),
+                "セッションを開いている場所で見られます".into(),
+                "请在运行会话的地方查看".into(),
+            ],
+            Self::SpokenWaits { count } => [
+                format!(
+                    "{count} {} you",
+                    of(count, "session needs", "sessions need")
+                ),
+                format!("내 차례인 세션 {count}개"),
+                format!("確認待ちのセッション{count}件"),
+                format!("{count} 个会话等你决定"),
+            ],
+            Self::SpokenLost => same([
+                "cannot tell whether a session waits",
+                "나를 기다리는 세션이 있는지 알 수 없음",
+                "確認待ちがあるか不明",
+                "无法知道是否有会话在等你",
+            ]),
+            Self::SpokenUnclear { count } => [
+                format!(
+                    "{count} {} may be waiting for you",
+                    of(count, "session", "sessions")
+                ),
+                format!("나를 기다릴 수도 있는 세션 {count}개"),
+                format!("確認待ちかもしれないセッション{count}件"),
+                format!("{count} 个会话可能在等你"),
+            ],
+            Self::SpokenFailed { count } => [
+                format!("{count} {} failed", of(count, "session", "sessions")),
+                format!("실패한 세션 {count}개"),
+                format!("失敗したセッション{count}件"),
+                format!("{count} 个会话失败了"),
+            ],
+            Self::SpokenWorks { count } => [
+                format!("{count} {} working", of(count, "session", "sessions")),
+                format!("작업 중인 세션 {count}개"),
+                format!("作業中のセッション{count}件"),
+                format!("{count} 个会话工作中"),
+            ],
+            Self::SpokenReading => same([
+                "reading sessions",
+                "세션을 읽는 중",
+                "セッションを読み取り中",
+                "正在读取会话",
+            ]),
+            Self::SpokenSwitchedOff => same([
+                "session status off",
+                "세션 상태 꺼짐",
+                "セッションの状態はオフ",
+                "会话状态已关闭",
+            ]),
+            Self::SpokenNoFolder => same([
+                "no folder open",
+                "열린 폴더 없음",
+                "開いているフォルダーなし",
+                "没有打开的文件夹",
+            ]),
+            Self::SpokenQuiet => same([
+                "no session needs you",
+                "내 차례인 세션 없음",
+                "確認待ちのセッションなし",
+                "没有等你决定的会话",
+            ]),
+        }
+    }
+}
+
+fn same(words: [&str; 4]) -> [String; 4] {
+    words.map(str::to_string)
+}
+
+const fn of(count: usize, one: &'static str, many: &'static str) -> &'static str {
+    if count == 1 { one } else { many }
+}

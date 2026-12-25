@@ -8,16 +8,19 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use control_tower::Doing;
-use tower_watch::{ToldHome, ToldSession};
+use tower_watch::{NotAsked, ToldHome, ToldSession};
 
 use super::parse::{SessionState, session_state};
-use super::{READ_DEADLINE, ReadBounds, call, config_homes, list_is_on, listed_across, normalize};
+use super::{
+    READ_DEADLINE, ReadBounds, call, config_homes, list_is_on, listed_across, normalize,
+    switch_is_told,
+};
 
-/// Asks for the list of every settings folder now. `None`, with nothing run, unless the person has
-/// the read of the list on.
-pub(crate) fn every_home(working_folder: &Path) -> Option<Vec<ToldHome>> {
+/// Asks for the list of every settings folder now. Nothing is run unless the person has the read of
+/// the list on.
+pub(crate) fn every_home(working_folder: &Path) -> Result<Vec<ToldHome>, NotAsked> {
     if !list_is_on() {
-        return None;
+        return Err(why_not_on());
     }
     let settings = config_homes();
     let place = crate::home::home_folder();
@@ -29,7 +32,7 @@ pub(crate) fn every_home(working_folder: &Path) -> Option<Vec<ToldHome>> {
             sessions: (super::holds_session_files(&settings) == Ok(false)).then(Vec::new),
             settings,
         };
-        return Some(settings.into_iter().map(unlisted).collect());
+        return Ok(settings.into_iter().map(unlisted).collect());
     };
     let default_home = home.join(".claude");
     let bounds = ReadBounds {
@@ -48,7 +51,7 @@ pub(crate) fn every_home(working_folder: &Path) -> Option<Vec<ToldHome>> {
         Ok(output)
     });
     if !list_is_on() {
-        return None;
+        return Err(why_not_on());
     }
     let mut printed = printed.into_inner();
     let told = settings.into_iter().map(|settings| {
@@ -61,7 +64,15 @@ pub(crate) fn every_home(working_folder: &Path) -> Option<Vec<ToldHome>> {
         };
         ToldHome { settings, sessions }
     });
-    Some(told.collect())
+    Ok(told.collect())
+}
+
+fn why_not_on() -> NotAsked {
+    if switch_is_told() {
+        NotAsked::SwitchedOff
+    } else {
+        NotAsked::NotToldYet
+    }
 }
 
 /// Every session of a printed list that still runs, one in unknown words included; `None` when the

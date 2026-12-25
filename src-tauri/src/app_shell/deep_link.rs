@@ -139,8 +139,8 @@ pub(crate) fn follow_deep_links<R: Runtime>(
     }
 }
 
-/// The address of the connector form a pressed link opens, as text without the language. Only the
-/// last press is kept, since the form shows one connector.
+/// Where the page is to go, as text without the language: the connector form of a pressed link, or a
+/// screen of the menu bar's menu. Only the last press is kept.
 #[derive(Default)]
 pub(crate) struct WaitingInstallLink(Mutex<Option<String>>);
 
@@ -150,11 +150,32 @@ pub(crate) fn keep_install_link<R: Runtime>(
     app: &AppHandle<R>,
     payload: &str,
 ) -> tauri::Result<()> {
+    keep_address(app, format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"))
+}
+
+/// A screen the menu bar's menu leads to. No link from outside names one.
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OwnPage {
+    NeedsYou,
+    Work,
+}
+
+/// Has the page go to one of its own screens, as [`keep_install_link`] does for the form.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_own_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) -> tauri::Result<()> {
+    let address = match page {
+        OwnPage::NeedsYou => "/for-you/",
+        OwnPage::Work => "/work-status/",
+    };
+    keep_address(app, address.to_string())
+}
+
+fn keep_address<R: Runtime>(app: &AppHandle<R>, address: String) -> tauri::Result<()> {
     *app.state::<WaitingInstallLink>()
         .0
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) =
-        Some(format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"));
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(address);
     app.emit_to(MAIN_WINDOW_LABEL, INSTALL_LINK_EVENT, ())
 }
 

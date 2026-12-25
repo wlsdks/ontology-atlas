@@ -7,14 +7,14 @@ use std::time::{Duration, Instant};
 
 use actor_kit::{Earlier, Known, Lane, Pace, Source};
 use atlas_contract::{Moment, Why};
-use control_tower::Answer;
+use control_tower::{Answer, Tower};
 use session_signals::{Signal, Watch};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::timeout_at;
 
-use crate::post::{Look, Post, ToldHome};
+use crate::post::{Look, NotAsked, Post, ToldHome};
 use crate::projects::Projects;
 
 /// A look that takes longer has failed, and so has each one due until it returns.
@@ -29,8 +29,8 @@ const KEPT_FOR: Duration = Duration::from_mins(1);
 pub trait Surroundings: Send + Sync + 'static {
     /// The settings folders of Claude Code whose sessions count, whether or not one ever ran there.
     fn settings(&self) -> Vec<PathBuf>;
-    /// Asks for the list of each of them. `None`, with nothing run, where the person has that off.
-    fn lists(&self) -> Option<Vec<ToldHome>>;
+    /// Asks for the list of each of them, unless the person has that off.
+    fn lists(&self) -> Result<Vec<ToldHome>, NotAsked>;
     /// The folders the person chose, for documents and for code.
     fn chosen(&self) -> Vec<PathBuf>;
     /// Every worktree of the repository `folder` is the top of, its main checkout first; empty for any
@@ -40,11 +40,31 @@ pub trait Surroundings: Send + Sync + 'static {
     fn moment(&self) -> Moment;
 }
 
+/// What is known, and of what.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    /// Why nothing is known, where no list was asked for.
+    pub not_asked: Option<NotAsked>,
+    pub answer: Answer,
+    /// Which project of `answer` a folder belongs to.
+    pub projects: Projects,
+}
+
+impl Standing {
+    pub fn before_any_look() -> Self {
+        Self {
+            not_asked: Some(NotAsked::NotToldYet),
+            answer: Tower::default().answer(),
+            projects: Projects::default(),
+        }
+    }
+}
+
 /// The watch, until it is dropped.
 #[derive(Debug)]
 pub struct TowerWatch {
     heard: Heard,
-    answers: watch::Receiver<Answer>,
+    standings: watch::Receiver<Standing>,
     runs: JoinHandle<()>,
 }
 
@@ -54,7 +74,7 @@ impl TowerWatch {
         let around = Arc::new(around);
         let heard = Heard::default();
         let post = Post::new(settings, around.now());
-        let (tells, answers) = watch::channel(post.answer());
+        let (tells, standings) = watch::channel(Standing::before_any_look());
         let pace = Pace {
             // Each look is asked for anew. The lane's bound is exclusive, so none at all would call
             // no reading fresh.
@@ -77,14 +97,14 @@ impl TowerWatch {
         let runs = on.spawn(run(post, lists, around, heard.clone(), tells));
         Self {
             heard,
-            answers,
+            standings,
             runs,
         }
     }
 
-    /// The answer now, and each one after it that differs.
-    pub fn answers(&self) -> watch::Receiver<Answer> {
-        self.answers.clone()
+    /// What is known now, and each time that differs.
+    pub fn standings(&self) -> watch::Receiver<Standing> {
+        self.standings.clone()
     }
 
     /// Something changed that no file tells of: the person's choice to have the lists read, a folder
@@ -191,10 +211,13 @@ impl<S: Surroundings> Source for Lists<S> {
             .filter(|watched| watched.holds_for(&settings))
             .unwrap_or_else(|| Watched::on(settings, self.heard.clone(), Arc::clone(&self.around)));
         self.watched = Some(watched);
-        let homes = self.around.lists();
-        let projects = Projects::of(&self.around.chosen(), |folder| {
-            self.around.worktrees_of(folder)
-        });
+        let chosen = self.around.chosen();
+        let homes = if chosen.is_empty() {
+            Err(NotAsked::NoFolder)
+        } else {
+            self.around.lists()
+        };
+        let projects = Projects::of(&chosen, |folder| self.around.worktrees_of(folder));
         Ok(Look { homes, projects })
     }
 }
@@ -204,7 +227,7 @@ async fn run(
     lists: Lane<Look>,
     around: Arc<impl Surroundings>,
     heard: Heard,
-    tells: watch::Sender<Answer>,
+    tells: watch::Sender<Standing>,
 ) {
     let mut news = heard.0.subscribe();
     loop {
@@ -230,14 +253,24 @@ async fn run(
         };
         // What was told while it was read is no change that nobody told of.
         heard.told_to(&mut post);
-        match look {
-            Some(look) => post.looked(&look, around.moment(), began, around.now()),
+        match &look {
+            Some(look) => post.looked(look, around.moment(), began, around.now()),
             None => post.failed(around.moment(), around.now()),
         }
         let answer = post.answer();
         tells.send_if_modified(|told| {
-            let is_new = *told != answer;
-            *told = answer;
+            let mut is_new = told.answer != answer;
+            told.answer = answer;
+            // A look that failed was asked for, and leaves the folders as the last one had them.
+            let not_asked = look
+                .as_ref()
+                .and_then(|look| look.homes.as_ref().err().copied());
+            is_new |= told.not_asked != not_asked;
+            told.not_asked = not_asked;
+            if let Some(look) = look.filter(|look| look.projects != told.projects) {
+                told.projects = look.projects.clone();
+                is_new = true;
+            }
             is_new
         });
     }
