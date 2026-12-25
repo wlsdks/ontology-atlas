@@ -6,6 +6,8 @@ import { useVaultAgentRuntime } from '@/widgets/acp-chat-panel';
 
 import { teachFolderAt } from './open-folder';
 
+const NO_SERVERS: unknown[] = [];
+
 /** A burst of changes to the folder is read once, this long after its last. */
 const SETTLE_MS = 300;
 
@@ -23,13 +25,14 @@ export interface TeachAgent {
 export function useTeachFolder(rootPath: string, folderStamp: unknown) {
   const folder = teachFolderAt(rootPath);
   const state = useSyncExternalStore(folder.subscribe, folder.get);
-  const { route, runtimes, mcpServers } = useVaultAgentRuntime(rootPath);
+  const { route, runtime, runtimes, mcpServers } = useVaultAgentRuntime(rootPath);
   const usable = route === 'agent' ? runtimes.find(({ id }) => canTakeQuietTurn(id)) ?? null : null;
   const agent: TeachAgent = {
     state: usable ? 'ready' : route === 'checking' ? 'checking' : 'missing',
     name: usable?.label ?? '',
     id: usable?.id ?? null,
-    mcpServers,
+    // They are put together for the program the chats use; another one is handed none.
+    mcpServers: usable?.id === runtime?.id ? mcpServers : NO_SERVERS,
   };
 
   const runtimeId = agent.id;

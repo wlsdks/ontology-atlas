@@ -5,6 +5,13 @@ import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 
 import { keptModelToApply, openSession, type SessionOpening } from './open-session';
 
+const apart = vi.hoisted(() => new Set<string>());
+vi.mock('../session-choices/remembered-choices', async (load) => ({
+  ...await load<object>(),
+  doesStandApart: (id: string) => apart.has(id),
+  rememberStandsApart: (id: string) => apart.add(id),
+}));
+
 function choicesOffering(modelIds: string[], currentModelId: string | null): AcpSessionChoices {
   return {
     models: modelIds.map((id) => ({ id, name: id, description: null })),
@@ -35,7 +42,7 @@ describe('the model kept for a folder, applied to a new conversation', () => {
 const ref = <T,>(current: T) => ({ current });
 
 /** Opens a session on a client that takes or refuses each mode, and keeps what it was asked. */
-function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; only?: string; asksEveryWrite?: boolean } = {}) {
+function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; only?: string; apart?: boolean; asksEveryWrite?: boolean } = {}) {
   const client = {
     listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
     newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
@@ -61,6 +68,7 @@ function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: 
     resumeIdRef: ref(options.resumed ? 'old' : null),
     resumeLatestRef: ref(options.first !== undefined),
     resumeFirstRef: ref<string | null>(options.first ?? options.only ?? null),
+    standsApartRef: ref(options.apart === true),
     freshRequestedRef: ref(false),
     disposedRef: ref(false),
     systemPromptAppendixRef: ref(null),
@@ -183,6 +191,25 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     expect(await unknown.opened).toMatchObject({ fixSandboxed: false });
     expect(unknown.client.setMode).not.toHaveBeenCalled();
     expect(unknown.client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
+  });
+});
+
+describe('a conversation about one matter of its own', () => {
+  it('is never the folder\'s latest for another panel, and is still opened by its id', async () => {
+    apart.add('latest');
+    const dock = open('claude-acp', null, { first: 'none-listed' });
+    await dock.opened;
+    expect(dock.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'earlier' }));
+    const asked = open('claude-acp', null, { first: 'latest' });
+    await asked.opened;
+    expect(asked.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'latest' }));
+  });
+
+  it('is remembered as it begins, before a word is said in it, and not one a person opened there', async () => {
+    await open('claude-acp', null, { apart: true }).opened;
+    expect(apart.has('new')).toBe(true);
+    await open('claude-acp', null, { resumed: true, apart: true }).opened;
+    expect(apart.has('old')).toBe(false);
   });
 });
 

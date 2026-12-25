@@ -592,9 +592,9 @@ fn a_folder_of_jobs_alone_holds_no_document_and_an_agent_cannot_write_one() {
 }
 
 #[test]
-fn a_copy_holds_the_standing_rules_and_who_decided_but_not_who_typed() {
+fn a_copy_holds_the_standing_rules_and_who_decided_but_not_who_typed_nor_what_nobody_sees() {
     let corrected = format!(
-        "{EXAMPLE}\n## 3. Tax\n\n> Tax is in the price.\n\n- decided by: Accountant\n- typed by: Operations\n- day: 2026-12-25\n- replaces: 2\n"
+        "{EXAMPLE}\n## 3. Tax\n\n> Tax is in\u{200b} the \u{202e}price.\n\n- decided by: Accountant\n- typed by: Operations\n- day: 2026-12-25\n- replaces: 2\n"
     );
     let names = CopyNames {
         question: "Q",

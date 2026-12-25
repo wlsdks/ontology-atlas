@@ -1228,6 +1228,21 @@ describe('a job itself', () => {
     expect(preference.used[0]).toBe('B');
   });
 
+  it('keeps its conversation when its file goes, and says that a turn it was taken out in has ended', async () => {
+    const { folder, files, idOf } = await three();
+    const talk = { nonce: 1, sessionId: 's1', state: 'writing' } as const;
+    const id = idOf('B');
+    folder.update(id, (work) => ({ ...work, talk }));
+    const [file] = [files.B!];
+    delete files.B;
+    await folder.reread();
+    expect(folder.work(id)).toMatchObject({ file: 'gone', talk });
+    const removal = folder.takeOut(id)!;
+    files.B = file;
+    await folder.putBack(removal);
+    expect(folder.work(id)!.talk).toEqual({ ...talk, state: 'ended' });
+  });
+
   it('taken out while it works stops, and comes back with its results, its words and what was left', async () => {
     const { folder, files, turn, work } = await pasted(['one', 'two']);
     const run = await turn(0);

@@ -117,7 +117,8 @@ Before the first job the panel holds one field and nothing else.
   not sent. The row then says whether the agent writes, waits for a permission or
   has answered. Each job has its own conversation, found again until Atlas quits;
   behind an open case it stays as it was, and removing the job stops its turn. It
-  masks nothing, and says so over the box. What a person settles there is not kept:
+  masks nothing, and says so over the box. No other screen of the folder opens it
+  as the latest conversation; a person can still open it from a chat's history. What a person settles there is not kept:
   the agent is asked to name **Add a rule**, over the rules, which takes a rule no
   case asked for and does the latest cases again. The row stands only while Claude is
   ready and the job has a file, because Claude reads the rules from there.
@@ -133,7 +134,8 @@ Before the first job the panel holds one field and nothing else.
   the typed words, and what was still to be done waits for a press. A file somebody
   changed or made there since is left alone, and the page says so.
 - **Coming back.** The last job used is open with its rules on the page and its
-  field ready. Opening another folder stops what was going on here; until Atlas
+  field ready. Opening another folder stops what the page was doing here, while a turn of a
+  conversation goes on; until Atlas
   quits, every typed word, case and result waits for the return, with a press that
   does the cases left. Quitting asks first while typed words or a job that was
   never saved would go; the Dock's Quit ends the app without that question,
@@ -152,8 +154,8 @@ exist, shows that case with no result and says so.
   needs one cannot be taught here, and the page asks for one that works from text.
 - The job's own file and the cases go to Claude, in a session with no tools that
   saves no conversation. A job handed over in a conversation is the app's ordinary
-  agent session instead: it reads the folder, asks before it writes as elsewhere,
-  and Claude keeps it. No other program does a job here, since none can be held
+  agent session instead: it reads the folder, follows the app's write rules as
+  elsewhere but can never write a job's file, and Claude keeps it. No other program does a job here, since none can be held
   to that; without Claude the page says so and keeps the text.
 - In a pasted case, phone numbers, e-mail addresses, resident registration, card
   and account numbers are masked before sending. They are found by their shape and

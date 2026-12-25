@@ -136,6 +136,7 @@ export function AcpChatPanelBody({
   sessionEnabled = true,
   resumeLatest,
   resumeFirst,
+  standsApart = false,
   putAway = false,
   leftAtRest,
   onWorkEnded,
@@ -267,6 +268,7 @@ export function AcpChatPanelBody({
     approvalSettleMs: reducedMotion ? 0 : MOTION.settle.duration * 1000,
     resumeLatest,
     resumeFirst: resumeFirst?.sessionId ?? null,
+    standsApart,
     putAway,
     leftAtRest,
     onWorkEnded,
@@ -308,19 +310,6 @@ export function AcpChatPanelBody({
     pending,
     approvedOntologyWrite,
     onOntologyRelationPreviewChange,
-  });
-  useTurnReports({
-    status,
-    events,
-    pending,
-    sessionId,
-    knownSlugs,
-    observedTerminalToolIdsRef,
-    emitTerminalTool,
-    onTurnActivityChange,
-    onTurnToolActivityChange,
-    onSessionTold,
-    onMapIntent,
   });
 
   const trouble = error ? readAcpTrouble(error, diagnostics) : null;
@@ -601,6 +590,20 @@ export function AcpChatPanelBody({
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
+  useTurnReports({
+    status,
+    events,
+    pending,
+    sessionId,
+    isStopped: stoppedTurn !== null,
+    knownSlugs,
+    observedTerminalToolIdsRef,
+    emitTerminalTool,
+    onTurnActivityChange,
+    onTurnToolActivityChange,
+    onSessionTold,
+    onMapIntent,
+  });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.
   const [watchedTurnId, setWatchedTurnId] = useState<string | null>(null);
   if (busy && lastUserEventId !== null && watchedTurnId !== lastUserEventId) setWatchedTurnId(lastUserEventId);
@@ -783,6 +786,7 @@ export function AcpChatPanelBody({
   const tailMounted = tail.kind === 'unanswered' || (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
   const emptyStage = events.length === 0 && !connecting && !connectStopped && !folderBusy;
+  const isUnsaid = events.every((event) => event.kind === 'notice') && !connecting && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
   const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
   const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
@@ -863,7 +867,7 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {emptyStage && emptyNote ? (
+        {isUnsaid && emptyNote ? (
           <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
         ) : emptyStage ? (
           <EmptyState

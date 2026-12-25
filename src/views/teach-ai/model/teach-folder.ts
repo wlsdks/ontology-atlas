@@ -8,7 +8,7 @@ import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, forgetJob, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { underName } from './job-talk';
+import { settled, underName } from './job-talk';
 import {
   asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withAskedAgain, withDecider, withOneOpen, without, withoutDraft, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
@@ -371,7 +371,8 @@ export class TeachFolder {
     // A list read since the file came back made another job of it.
     const path = work.jobPath && composedPath(work.jobPath);
     const works = (this.state.works ?? []).filter((other) => other.id !== work.id && (!path || !other.jobPath || composedPath(other.jobPath) !== path));
-    works.splice(at, 0, work);
+    // Its turn was stopped with it, and nobody was there to be told.
+    works.splice(at, 0, work.talk ? { ...work, talk: settled(work.talk) } : work);
     this.set({ works, open: work.id, adding: false });
     if (work.jobPath) {
       noteJobUsed(this.rootPath, work.jobPath);
@@ -840,7 +841,7 @@ const joined = (ids: readonly number[], more: readonly number[]) => [...new Set(
 const isTyping = (work: JobWork) => work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
 
 /** Whether a job holds what leaving it out of the list would lose. */
-const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null || isTyping(work);
+const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null || isTyping(work) || (work.talk !== null && work.talk.state !== 'unsent');
 
 /** Whether a job holds a person's words that are nowhere else yet: quitting asks about them. */
 const holdsTyped = (work: JobWork) =>

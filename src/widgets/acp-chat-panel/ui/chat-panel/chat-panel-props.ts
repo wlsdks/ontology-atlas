@@ -129,7 +129,10 @@ export type WriteCheck =
   | { state: 'checked'; ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> }
   | { state: 'unchecked' };
 
-export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'>;
+export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'> & {
+  /** The person stopped the last turn. */
+  isStopped: boolean;
+};
 
 export interface AcpChatPanelProps {
   runtimeId: string;
@@ -155,6 +158,8 @@ export interface AcpChatPanelProps {
    * With `resumeLatest` false: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: { readonly sessionId: string } | null;
+  /** Its conversations are about one matter of their own: no panel that reopens the folder's latest takes one. */
+  standsApart?: boolean;
   putAway?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;

@@ -17,7 +17,7 @@ use vault_document::Document;
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
 };
-use crate::masking::mask_own_words;
+use crate::masking::{mask_own_words, without_hidden};
 use crate::organization_document::OrganizationDocument;
 use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
@@ -266,7 +266,8 @@ impl RulesFile {
                 section_text(entry, &lines)
             })
             .collect();
-        format!("# {}\n\n{}", self.title, sections.join("\n"))
+        // It goes to another AI, which would read what the person cannot see.
+        without_hidden(&format!("# {}\n\n{}", self.title, sections.join("\n")))
     }
 
     /// The entries no later section replaces, in file order. Two that differ both stand.

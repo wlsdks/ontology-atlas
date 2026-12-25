@@ -5,7 +5,7 @@ import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 import { newTalk, TALK, underName, withTold, type Talk } from './job-talk';
 import { newCase, newWork, openedCase, withOneOpen, withOpened } from './job-work';
 
-const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', ...over });
+const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', isStopped: false, ...over });
 const user = { kind: 'user', id: 'u', text: 'x' } as const;
 const agent = { kind: 'agent', id: 'a', text: 'y' } as const;
 const tool = { kind: 'tool', id: 't', title: 'Read', toolKind: 'read', status: 'completed' } as const;
@@ -17,6 +17,7 @@ it('says what the conversation does, from what its panel tells', () => {
   expect(state({ status: 'thinking', pending: {} as never })).toBe('asks');
   expect(state({ events: [user, agent] })).toBe('answered');
   expect(state({ events: [user, agent, tool] })).toBe('ended');
+  expect(state({ events: [user, agent], isStopped: true })).toBe('ended');
   expect(state({ status: 'error' })).toBe('failed');
   expect(withTold(newTalk(), told({ events: [user] })).sessionId).toBe('s1');
 });
@@ -36,6 +37,8 @@ it('keeps the conversation while it loads again, and takes a blank one for a new
   const anew = withTold(talk, told({ sessionId: 's2' }));
   expect(anew).toMatchObject({ sessionId: null, state: 'unsent' });
   expect(anew.nonce).not.toBe(talk.nonce);
+  // A new one asked for in the middle of a turn, which did not start.
+  expect(withTold(sent({ state: 'writing' }), told({ status: 'error', sessionId: null })).state).toBe('ended');
 });
 
 it('writes a waiting line again under another name, and leaves a sent one', () => {

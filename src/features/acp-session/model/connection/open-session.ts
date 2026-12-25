@@ -8,7 +8,7 @@ import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { vaultWriteConsentOn } from '../runtime-wiring/vault-mcp-server';
 import { applyCurrentMode, isInAskingMode, modeAsks, type AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { askingModeOf, modeKeepsGate } from '../session-choices/mode-safety';
-import { lastSeenMode, rememberOfferedModels, rememberSeenMode, rememberedModel } from '../session-choices/remembered-choices';
+import { doesStandApart, lastSeenMode, rememberOfferedModels, rememberSeenMode, rememberStandsApart, rememberedModel } from '../session-choices/remembered-choices';
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
@@ -32,6 +32,7 @@ export interface SessionOpening {
   resumeLatestRef: RefObject<boolean>;
   /** Opened instead of the latest while the agent lists it; one it then cannot load leaves a blank one. */
   resumeFirstRef: RefObject<string | null>;
+  standsApartRef: RefObject<boolean>;
   freshRequestedRef: RefObject<boolean>;
   disposedRef: RefObject<boolean>;
   systemPromptAppendixRef: RefObject<string | null>;
@@ -111,6 +112,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     resumeIdRef,
     resumeLatestRef,
     resumeFirstRef,
+    standsApartRef,
     freshRequestedRef,
     disposedRef,
     systemPromptAppendixRef,
@@ -136,7 +138,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
       const ordered = orderSessionsByRecency(known);
       if (!disposedRef.current) setSessions(ordered);
       const asked = ordered.find((candidate) => candidate.sessionId === resumeFirstRef.current);
-      resumeIdRef.current = (asked ?? latestSession(ordered))?.sessionId ?? null;
+      resumeIdRef.current = (asked ?? latestSession(ordered.filter(({ sessionId }) => !doesStandApart(sessionId))))?.sessionId ?? null;
     }
   }
   let isLoaded = false;
@@ -174,6 +176,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
       appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
       meta: withToldWork(runtimeId, fixStart?.sessionMeta ?? null),
     });
+    if (!isLoaded && standsApartRef.current) rememberStandsApart(session.sessionId);
   } catch (error) {
     // Nothing opened, so the refusal says nothing of that conversation: the next start asks for it again.
     if (!isStale()) resumeIdRef.current = resumeId;

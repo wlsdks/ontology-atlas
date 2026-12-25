@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  doesStandApart,
   offeredModels,
   rememberModel,
   rememberOfferedModels,
+  rememberStandsApart,
   rememberTool,
   rememberedModel,
   rememberedTool,
@@ -92,4 +94,11 @@ describe('the models each tool last offered', () => {
     expect(offeredModels('codex-acp')).toEqual([]);
     expect(offeredModels('claude-acp')).toEqual([]);
   });
+});
+
+it('keeps which conversations stand apart, the last two hundred, beside the other choices', () => {
+  rememberTool(FOLDER, 'claude-acp');
+  for (let at = 0; at <= 200; at += 1) rememberStandsApart(`s${at}`);
+  expect([doesStandApart('s0'), doesStandApart('s1'), doesStandApart('s200')]).toEqual([false, true, true]);
+  expect(rememberedTool(FOLDER)).toBe('claude-acp');
 });

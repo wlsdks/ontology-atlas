@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { showDocument } from '@/entities/docs-vault';
@@ -34,6 +34,9 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
   const { talk } = work;
   // Without its program there is no conversation to show, only the rules.
   const isTalk = work.opened === TALK && talk !== null && agent.id !== null;
+  // An agent starts when its conversation is first looked at, not behind a case.
+  const [wasTalk, setWasTalk] = useState(isTalk);
+  if (isTalk && !wasTalk) setWasTalk(true);
   const scroll = useKeptScroll(`${folder.rootPath}:teach:${work.id}:${one?.id ?? 'rules'}`);
 
   // The page itself changes with the job's file, so no notice repeats it.
@@ -137,7 +140,7 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
           </div>
         </div>
       )}
-      {talk && agent.id ? (
+      {talk && agent.id && wasTalk ? (
         <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden')} data-testid="teach-talk-page">
           <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
           {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto max-xl:hidden">{column}</div> : null}
