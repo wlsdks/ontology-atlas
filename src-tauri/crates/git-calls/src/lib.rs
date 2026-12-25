@@ -22,6 +22,8 @@
 )]
 
 #[cfg(test)]
+use ::test_folder;
+#[cfg(test)]
 use test_git_settings as _;
 
 pub mod base_line;
@@ -43,8 +45,6 @@ pub mod source_run;
     expect(dead_code, reason = "only a test puts another Git in place")
 )]
 mod stand_in;
-#[cfg(test)]
-mod test_folder;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_git;
 #[cfg(test)]

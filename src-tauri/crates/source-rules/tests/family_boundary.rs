@@ -593,6 +593,17 @@ const FAMILY: [(&str, &[&str]); 56] = [
             "tree-sitter-typescript",
         ],
     ),
+    // A test's folders and the index of the vaults in them; no shipped program links it.
+    (
+        "test-folder",
+        &[
+            "confined-files",
+            "dunce",
+            "machine-calls",
+            "tempfile",
+            "vault-index",
+        ],
+    ),
     // Changes the environment of a test program, and no shipped program links it.
     ("test-git-settings", &["ctor", "rustix", "tempfile"]),
     // Holds the rules of this file; no program links it.

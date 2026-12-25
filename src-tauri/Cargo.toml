@@ -66,6 +66,7 @@ members = [
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/source-rules",
+  "crates/test-folder",
   "crates/test-git-settings",
   "crates/agent-programs",
   "crates/agent-protocol",
@@ -165,6 +166,7 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
+test-folder = { path = "crates/test-folder" }
 test-git-settings = { path = "crates/test-git-settings" }
 # No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests

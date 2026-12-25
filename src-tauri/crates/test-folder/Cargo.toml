@@ -1,0 +1,27 @@
+[package]
+name = "test-folder"
+version = "0.1.0"
+description = "Gives a test a folder of its own, removed when the test ends, and one place for the search index its vaults build"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+confined-files = { path = "../confined-files" }
+vault-index = { path = "../vault-index" }
+dunce = "1.0"
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+machine-calls = { path = "../machine-calls" }
+
+[lints]
+workspace = true
