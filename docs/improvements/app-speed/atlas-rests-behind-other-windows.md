@@ -17,12 +17,11 @@ full-size windows stand, so Atlas went on working where nobody could see it.
 
 ## What we did
 
-While another program is in front, Atlas asks macOS where the windows on the screen stand, once a
-second, and works out whether solid ones hide every point of its own
-(`src-tauri/src/app_shell/covered_window.rs`). After ten seconds the page is told, and says it is
-hidden where every screen already looks (`src/shared/lib/desktop-shell/covered-window.ts`). From then
-Atlas looks four times a second, so the page moves again at once when one edge shows. The last picture
-stays, so nothing is blank. No title or content of another window is read.
+While its window has no focus, the page asks once a second whether solid windows of other programs
+hide every point of it (`src-tauri/src/app_shell/covered_window.rs`). After ten seconds of yes it says
+it is hidden where every screen already looks (`src/shared/lib/desktop-shell/covered-window.ts`), and
+asks four times a second, so it moves again at once when one edge shows. The last picture stays, so
+nothing is blank. No title or content of another window is read.
 
 ## What it saved
 

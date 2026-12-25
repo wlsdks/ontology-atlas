@@ -8,7 +8,40 @@ use objc2_core_graphics::{
     kCGWindowBounds, kCGWindowLayer, kCGWindowOwnerPID,
 };
 
-use crate::app_shell::covered_window::{Bounds, ScreenWindow};
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Bounds {
+    pub(crate) left: f64,
+    pub(crate) top: f64,
+    pub(crate) width: f64,
+    pub(crate) height: f64,
+}
+
+impl Bounds {
+    fn right(&self) -> f64 {
+        self.left + self.width
+    }
+    fn bottom(&self) -> f64 {
+        self.top + self.height
+    }
+    fn overlaps(&self, other: &Self) -> bool {
+        self.left < other.right()
+            && other.left < self.right()
+            && self.top < other.bottom()
+            && other.top < self.bottom()
+    }
+    fn holds(&self, x: f64, y: f64) -> bool {
+        x >= self.left && x < self.right() && y >= self.top && y < self.bottom()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ScreenWindow {
+    pub(crate) owner: i64,
+    /// On the layer of ordinary windows. A panel above them is often see-through, so none counts.
+    pub(crate) is_ordinary: bool,
+    pub(crate) is_solid: bool,
+    pub(crate) bounds: Bounds,
+}
 
 type Facts = CFDictionary<CFString, CFType>;
 
@@ -36,7 +69,7 @@ fn bounds(facts: &Facts, key: &CFString) -> Option<Bounds> {
 }
 
 /// The windows on the screen, the front one first; empty where macOS gives none. In a pool of its
-/// own: the thread that asks never ends, so whatever macOS sets aside for its end would pile up.
+/// own: the runtime's threads never end, so whatever macOS sets aside for their end would pile up.
 pub(crate) fn on_screen() -> Vec<ScreenWindow> {
     objc2::rc::autoreleasepool(|_| read())
 }

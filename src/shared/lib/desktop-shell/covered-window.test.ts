@@ -1,55 +1,127 @@
 // @vitest-environment jsdom
-import { emit } from '@tauri-apps/api/event';
-import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { restWhileCovered } from './covered-window';
 
-let system: DocumentVisibilityState = 'visible';
-const heard = vi.fn();
+let system: DocumentVisibilityState;
+let hasFocus: boolean;
+let covered: boolean | null;
+let asked: number;
+/** Holds the answers back while set, as a slow look does. */
+let held: Array<() => void> | null;
+const heard = vi.fn(() => document.visibilityState);
+const states = () => heard.mock.results.map(({ value }) => value);
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const turn = (focus: boolean) => {
+  hasFocus = focus;
+  window.dispatchEvent(new Event(focus ? 'focus' : 'blur'));
+};
 
 describe('a page behind other windows', () => {
+  const added: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
+
   beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(globalThis, { isTauri: true });
     system = 'visible';
+    hasFocus = false;
+    covered = true;
+    asked = 0;
+    held = null;
     vi.spyOn(Document.prototype, 'visibilityState', 'get').mockImplementation(() => system);
-    mockWindows('main');
-    mockIPC(() => undefined, { shouldMockEvents: true });
-    vi.stubGlobal('isTauri', true);
-    document.addEventListener('visibilitychange', heard);
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => hasFocus);
+    for (const target of [window, document]) {
+      const add = target.addEventListener.bind(target);
+      vi.spyOn(target, 'addEventListener').mockImplementation((type: string, listener: EventListenerOrEventListenerObject) => {
+        added.push([target, type, listener]);
+        add(type, listener);
+      });
+    }
+    mockIPC(async () => {
+      asked += 1;
+      const answer = covered;
+      if (held) await new Promise<void>((resolve) => held?.push(resolve));
+      return answer;
+    });
   });
   afterEach(() => {
-    document.removeEventListener('visibilitychange', heard);
+    for (const [target, type, listener] of added.splice(0)) target.removeEventListener(type, listener);
     heard.mockClear();
     Reflect.deleteProperty(document, 'visibilityState');
     Reflect.deleteProperty(document, 'hidden');
+    Reflect.deleteProperty(globalThis, 'isTauri');
     clearMocks();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
-  it('is hidden while covered and visible once any of it shows, told once each', async () => {
+  const start = () => {
     restWhileCovered();
-    await emit('window-covered', true);
-    await emit('window-covered', true);
+    document.addEventListener('visibilitychange', heard);
+  };
+
+  it('rests after ten covered seconds and wakes within a quarter second of showing', async () => {
+    start();
+    await pass(9_900);
+    expect(document.hidden).toBe(false);
+    await pass(200);
     expect([document.visibilityState, document.hidden]).toEqual(['hidden', true]);
-    expect(heard).toHaveBeenCalledTimes(1);
-    await emit('window-covered', false);
+    covered = false;
+    await pass(260);
     expect([document.visibilityState, document.hidden]).toEqual(['visible', false]);
-    expect(heard).toHaveBeenCalledTimes(2);
+    expect(states()).toEqual(['hidden', 'visible']);
+    // Shown for one look, so the ten seconds begin again.
+    covered = true;
+    await pass(9_900);
+    expect(document.hidden).toBe(false);
   });
 
-  it("leaves the system's own answer standing", async () => {
-    restWhileCovered();
+  it('wakes at once with focus, looks at nothing while it has it, and drops an answer from before', async () => {
+    start();
+    await pass(10_100);
+    expect(document.hidden).toBe(true);
+    held = [];
+    await pass(260);
+    turn(true);
+    expect(document.hidden).toBe(false);
+    for (const answer of held) answer();
+    held = null;
+    const before = asked;
+    await pass(60_000);
+    expect(document.hidden).toBe(false);
+    expect(asked).toBe(before);
+    expect(states()).toEqual(['hidden', 'visible']);
+    turn(false);
+    await pass(9_900);
+    expect(document.hidden).toBe(false);
+    await pass(200);
+    expect(document.hidden).toBe(true);
+  });
+
+  it("leaves a page the system hides alone, and begins anew when it shows", async () => {
+    start();
+    await pass(10_100);
     system = 'hidden';
-    expect([document.visibilityState, document.hidden]).toEqual(['hidden', true]);
-    await emit('window-covered', true);
-    await emit('window-covered', false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    const before = asked;
+    await pass(60_000);
+    expect(asked).toBe(before);
     expect(document.visibilityState).toBe('hidden');
-    expect(heard).not.toHaveBeenCalled();
+    system = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(document.visibilityState).toBe('visible');
+    await pass(10_100);
+    expect(document.hidden).toBe(true);
   });
 
-  it('changes nothing in a browser', () => {
-    vi.stubGlobal('isTauri', false);
+  it('asks once where Atlas does not look, and never in a browser', async () => {
+    covered = null;
+    start();
+    await pass(60_000);
+    expect([asked, document.hidden]).toEqual([1, false]);
+    Reflect.deleteProperty(globalThis, 'isTauri');
+    Reflect.deleteProperty(document, 'visibilityState');
     restWhileCovered();
     expect(Object.getOwnPropertyDescriptor(document, 'visibilityState')).toBeUndefined();
   });
