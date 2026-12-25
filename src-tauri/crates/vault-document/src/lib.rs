@@ -42,6 +42,7 @@ mod reader_threads;
 mod recorded_unknowns;
 mod reference_index;
 mod relations;
+mod relative_path;
 mod review;
 mod row_document;
 pub mod schema;
@@ -83,7 +84,7 @@ pub use kind_census::{KindCensus, KindCounts, kind_census};
 pub use lead_paragraph::{LeadParagraph, lead_paragraph};
 pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_reads};
 pub use loaded_vault::{LoadedVault, NamedReadError};
-pub use matched_nodes::{MatchFilter, MatchedNode, match_nodes_from_files};
+pub use matched_nodes::{MatchFilter, MatchedNode, is_in_domain, match_nodes_from_files};
 pub use named_files::{files_told_from, named_files};
 pub use query_filter::{CreatedBy, FilterError, QueryFilter, created_by_is, kind_is, value_equals};
 pub use read_hints::{GrowthHint, Reference, slug_not_found_hint};
@@ -95,6 +96,7 @@ pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution, nfc, tai
 pub use relations::{
     NeighborRef, dependency_refs, neighbor_refs, normalized_refs, relation_note_for,
 };
+pub use relative_path::path_from_folder;
 pub use review::{Review, describe_review};
 pub use row_document::{RowDocument, UnverifiedLine};
 pub use search_text::title_terms;
@@ -106,7 +108,7 @@ pub use title_heading::{first_heading, recorded_titles};
 pub use uncertainty_items::{UncertaintyItem, UnknownState, is_not_mapped_line, uncertainty_items};
 pub use validation::{Issue, Severity, validate_document, validate_frontmatter};
 pub use vault_issues::{
-    DuplicateClaims, VaultIssueCounts, VaultIssues, VaultNote, count_vault_issues,
+    DuplicateClaims, TreeParents, VaultIssueCounts, VaultIssues, VaultNote, count_vault_issues,
 };
 pub use vault_names::VaultNames;
 pub use walk_notice::{VaultWalk, vault_walk};

@@ -172,6 +172,20 @@ impl<'a, T: Copy> ReferenceIndex<'a, T> {
         }
     }
 
+    /// Whether two references may name one document. Two spellings of a name no document has are the
+    /// same only when they are written the same.
+    pub fn may_name_the_same(&self, left: &str, right: &str) -> bool
+    where
+        T: PartialEq,
+    {
+        left == right || {
+            let named = self.candidates(right);
+            self.candidates(left)
+                .iter()
+                .any(|target| named.contains(target))
+        }
+    }
+
     /// Whether `reference` names any document, alone or with others.
     pub fn resolves(&self, reference: &str) -> bool {
         !matches!(self.lookup(reference), Resolution::Unnamed)

@@ -384,7 +384,8 @@ fn judge_pages(
             });
             continue;
         };
-        match folder_verdicts.iter().find(|held| held.path == *path) {
+        let file = format!("{slug}.md");
+        match folder_verdicts.iter().find(|held| held.path == file) {
             Some(held) => verdicts.push(Verdict {
                 path: held.path.clone(),
                 own: held.own.clone(),

@@ -476,7 +476,7 @@ impl<'a> DeliverableReading<'a> {
             sections: Vec::new(),
             counts: MarkCounts::default(),
             flagged: 0,
-            mine: read.mine,
+            mine: read.mine == Some(true),
             problem: None,
             text: None,
         };

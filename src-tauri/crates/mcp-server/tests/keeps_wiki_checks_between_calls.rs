@@ -211,3 +211,21 @@ fn named_pages_answer_from_the_same_kept_checks() {
     assert_eq!(server.judged(), PAGES);
     assert_eq!(named, fresh_answer(&vault, arguments));
 }
+
+#[test]
+fn a_page_named_without_its_ending_is_judged_against_the_folder_too() {
+    let (_scene, vault) = scene();
+    write(
+        &vault,
+        "wiki/orphan.md",
+        "---\ntitle: Orphan\n---\n\nSee [[wiki/not-there]].\n",
+    );
+    let mut server = Server::start(&vault);
+    let mut problems = |path: &str| {
+        let answer = server.call("validate_wiki", &format!(r#"{{"paths":["{path}"]}}"#));
+        answer.to_string().matches("\"code\"").count()
+    };
+    let with_ending = problems("wiki/orphan.md");
+    assert!(with_ending > 1);
+    assert_eq!(problems("wiki/orphan"), with_ending);
+}

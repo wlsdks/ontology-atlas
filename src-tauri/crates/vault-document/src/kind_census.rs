@@ -3,12 +3,11 @@
 use std::collections::{HashMap, HashSet};
 
 use answer_format::collation::compare_text;
-use answer_format::whitespace::trim;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::loaded_document::LoadedDocument;
-use crate::reference_index::tail_of;
+use crate::reference_index::ReferenceIndex;
 use crate::relations::neighbor_refs;
 
 /// Node counts by kind, listed in UTF-16 order of the kind.
@@ -44,24 +43,10 @@ pub struct KindCensus {
     pub referenced_only_total: usize,
 }
 
-pub fn kind_census(documents: &[LoadedDocument]) -> KindCensus {
+pub fn kind_census(documents: &[LoadedDocument], index: &ReferenceIndex<'_>) -> KindCensus {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     let mut total = 0;
-    let mut documented: HashSet<&str> = HashSet::with_capacity(documents.len() * 2);
     for document in documents {
-        documented.insert(document.slug());
-        let tail = tail_of(document.slug());
-        if !tail.is_empty() {
-            documented.insert(tail);
-        }
-        if let Some(declared) = document
-            .frontmatter()
-            .text("slug")
-            .map(trim)
-            .filter(|slug| !slug.is_empty())
-        {
-            documented.insert(declared);
-        }
         if let Some(kind) = document
             .frontmatter()
             .text("kind")
@@ -74,7 +59,7 @@ pub fn kind_census(documents: &[LoadedDocument]) -> KindCensus {
     let mut referenced_only: HashSet<String> = HashSet::new();
     for document in documents {
         for neighbor in neighbor_refs(document.frontmatter()) {
-            if !documented.contains(neighbor.reference.as_str()) {
+            if !index.resolves(&neighbor.reference) {
                 referenced_only.insert(neighbor.reference);
             }
         }

@@ -45,14 +45,15 @@ fn project_facts(
     graph: &CompiledGraph,
     documents: &[LoadedDocument],
     project_slug: &str,
-) -> ProjectMeaningFacts {
-    let context = project_meaning_context(call, graph, documents, project_slug, None);
+) -> Result<ProjectMeaningFacts, ToolError> {
+    let context = project_meaning_context(call, graph, documents, project_slug, None)?;
     let body = context
         .scope
         .documents
         .iter()
         .find(|document| document.slug() == project_slug)
-        .and_then(|document| document.body().ok());
+        .map(|document| document.body())
+        .transpose()?;
     let source = SourceFacts::of_view(&context.view);
     let assessment = read_meaning_assessment(
         &call.config().vault_root,
@@ -65,7 +66,7 @@ fn project_facts(
             inventory: context.inventory.as_ref().ok(),
         },
     );
-    ProjectMeaningFacts {
+    Ok(ProjectMeaningFacts {
         project_slug: project_slug.to_string(),
         status: assessment.status.to_string(),
         top_gap: assessment
@@ -76,13 +77,9 @@ fn project_facts(
             .as_deref()
             .is_some_and(|body| parse_competency_markdown(body).is_ok()),
         source_now: context.view.live.as_ref().and_then(source_now),
-    }
+    })
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "its signature matches the functions it stands beside, which can fail"
-)]
 /// The assessment of every project of the vault, ordered by slug; empty for a vault with none.
 pub fn meaning_readiness_facts(
     call: &CallContext<'_>,
@@ -99,8 +96,8 @@ pub fn meaning_readiness_facts(
         return Ok(Vec::new());
     }
     slugs.sort_by(|left, right| compare_text(left, right));
-    Ok(slugs
+    slugs
         .into_iter()
         .map(|slug| project_facts(call, graph, documents, slug))
-        .collect())
+        .collect()
 }

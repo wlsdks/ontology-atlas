@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use confined_files::{EntryKind, SourceFiles};
+use confined_files::{DirectoryEntry, EntryKind, SourceFiles, SourceReadError};
 
 use crate::source_language::{extension_of, extension_of_file, language_not_read};
 
@@ -88,22 +88,16 @@ impl IgnoredNames {
 
 /// The names in `directory` in UTF-16 order, with what each is; empty when it cannot be listed.
 pub fn list_sorted(files: &dyn SourceFiles, directory: &Path) -> Vec<(String, EntryKind)> {
-    list_folder(files, directory).0
+    in_name_order(files.list_directory(directory).unwrap_or_default().entries)
 }
 
-/// [`list_sorted`], and the credential-named files the listing leaves out.
-fn list_folder(
-    files: &dyn SourceFiles,
-    directory: &Path,
-) -> (Vec<(String, EntryKind)>, Vec<String>) {
-    let listing = files.list_directory(directory).unwrap_or_default();
-    let mut entries: Vec<(String, EntryKind)> = listing
-        .entries
+fn in_name_order(entries: Vec<DirectoryEntry>) -> Vec<(String, EntryKind)> {
+    let mut named: Vec<(String, EntryKind)> = entries
         .into_iter()
         .map(|entry| (entry.name, entry.kind))
         .collect();
-    entries.sort_by(|left, right| answer_format::utf16::compare(&left.0, &right.0));
-    (entries, listing.credential_named_files)
+    named.sort_by(|left, right| answer_format::utf16::compare(&left.0, &right.0));
+    named
 }
 
 /// Folders deeper than this below a walk's start are not entered. Every file system ends a path
@@ -162,6 +156,8 @@ pub struct WalkReport {
     pub credential_named_files: Vec<PathBuf>,
     /// It looked at the most names it may and stopped with names left.
     pub is_cut: bool,
+    /// The folders it came to and could not list, whose files are missing from what it showed.
+    pub unlisted_folders: usize,
 }
 
 /// Walks the folders below `start` in name order, with a folder's names where its own name falls:
@@ -221,16 +217,31 @@ fn push_listing(
     stack: &mut Vec<Pending>,
     report: &mut WalkReport,
 ) {
-    let (listed, credential_named) = list_folder(files, folder);
-    report
-        .credential_named_files
-        .extend(credential_named.iter().map(|name| folder.join(name)));
-    stack.extend(listed.into_iter().rev().map(|(name, kind)| Pending {
-        path: folder.join(&name),
-        name,
-        kind,
-        depth,
-    }));
+    let listing = match files.list_directory(folder) {
+        Ok(listing) => listing,
+        Err(SourceReadError::Absent) => return,
+        Err(SourceReadError::Refused(_)) => {
+            report.unlisted_folders += 1;
+            return;
+        }
+    };
+    report.credential_named_files.extend(
+        listing
+            .credential_named_files
+            .iter()
+            .map(|name| folder.join(name)),
+    );
+    stack.extend(
+        in_name_order(listing.entries)
+            .into_iter()
+            .rev()
+            .map(|(name, kind)| Pending {
+                path: folder.join(&name),
+                name,
+                kind,
+                depth,
+            }),
+    );
 }
 
 /// The files below `directory` whose extension passes `wanted`, in name order with a folder's
@@ -279,6 +290,8 @@ pub struct LeftUnread {
     pub credential_named: usize,
     /// Past the most files the scan may read.
     pub past_limit: usize,
+    /// Folders that could not be listed.
+    pub unlisted_folders: usize,
     /// Of a language the scan has no reader for here, by its name.
     pub by_language: BTreeMap<&'static str, usize>,
     /// Why a package the workspace declares may not have been found, a clause each.
@@ -324,6 +337,7 @@ pub fn list_scanned_files(
             Flow::Continue
         },
     );
+    left.unlisted_folders += report.unlisted_folders;
     left.credential_named += report
         .credential_named_files
         .iter()

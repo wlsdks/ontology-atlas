@@ -153,12 +153,13 @@ impl Names<'_> {
         Some(format!("{prefix}/{}", self.to_tail))
     }
 
-    /// The file the link `(target.md)` in the note `referrer` leads to after the move. A target is
-    /// read as a slug first, then from the referrer's folder as every Markdown reader does; one that
-    /// starts with a dot is nothing but a path from there.
+    /// The file the link `(target.md)` in the note `referrer` leads to after the move. A target that
+    /// is the moved note's slug names it; any other is read from the referrer's folder, as every
+    /// Markdown reader does, and one that starts with a dot is nothing but a path from there.
     fn moved_file_link(&self, target: &str, referrer: &str) -> Option<String> {
         let is_slug = composed(target) == self.from;
-        if !is_slug && composed(&resolved_link(target, referrer)) == self.from {
+        let resolved = resolved_link(target, referrer);
+        if !is_slug && resolved.is_some_and(|slug| composed(&slug) == self.from) {
             return Some(relative_link(referrer, self.to));
         }
         if target.starts_with('.') {
@@ -644,6 +645,19 @@ mod tests {
             )
         );
         assert_eq!(moved_links("nothing [[else]]", "b/note", &moved), None);
+    }
+
+    #[test]
+    fn a_link_out_of_the_vault_is_not_the_note_of_that_name_inside_it() {
+        for is_only_readme in [true, false] {
+            let moved = names("README", "GUIDE", is_only_readme);
+            let links = |body| moved_links(body, "domains/shop", &moved);
+            assert_eq!(links("[repo](../../README.md)"), None);
+            assert_eq!(
+                links("[vault](../README.md)").as_deref(),
+                Some("[vault](../GUIDE.md)")
+            );
+        }
     }
 
     /// The folder a link is written from decides which note it means, also while another note has the

@@ -10,10 +10,8 @@ use meaning_findings::{
     CitedPaths, Finding, ImportedNames, dependency_witness_findings, folder_only_evidence_finding,
     starter_example_findings,
 };
-use vault_document::schema::kind_absent_by_contract;
-use vault_document::{Issue, LoadedDocument, ReferenceIndex, VaultIssues};
+use vault_document::{Issue, LoadedDocument, ReferenceIndex, TreeParents, VaultIssues};
 
-use crate::node_revisions::contained_slugs;
 use crate::slug_collision::slug_collision_findings;
 
 /// The findings by slug, and every slug that can be listed: the documents, then the raw sources.
@@ -98,7 +96,7 @@ pub fn collect_issues(
             collection.files.push(document.slug().to_string());
         }
     }
-    collection.drop_what_the_vault_answers(documents);
+    collection.drop_what_the_vault_answers(&TreeParents::of(documents, index));
     for (slug, issue) in raw_sources {
         collection.by_slug.insert(slug.clone(), vec![issue]);
         collection.files.push(slug);
@@ -107,28 +105,10 @@ pub fn collect_issues(
 }
 
 impl IssueCollection {
-    /// A single-file check cannot see a parent, so it tells a node it has no `domain:` when its
-    /// project contains it; this pass holds the whole vault and takes that finding back. A wiki
-    /// page or an organization document carries no `kind:` by contract, so the absence is not a
-    /// finding there.
-    fn drop_what_the_vault_answers(&mut self, documents: &[LoadedDocument]) {
-        let parented: std::collections::HashSet<String> = documents
-            .iter()
-            .flat_map(|document| contained_slugs(document.frontmatter()))
-            .collect();
+    /// Takes back what a note read alone was told and the whole vault answers.
+    fn drop_what_the_vault_answers(&mut self, parents: &TreeParents<'_>) {
         for (slug, issues) in &mut self.by_slug {
-            let is_parented = parented.contains(slug);
-            let kind_absent_by_design = kind_absent_by_contract(slug);
-            issues.retain(|issue| {
-                let parent_answers = is_parented
-                    && issue.code == "missing-expected-field"
-                    && issue
-                        .message
-                        .as_deref()
-                        .is_some_and(|text| text.starts_with("`domain:`"));
-                let contract_answers = kind_absent_by_design && issue.code == "missing-kind";
-                !(parent_answers || contract_answers)
-            });
+            issues.retain(|issue| !parents.takes_back(slug, issue));
         }
     }
 }

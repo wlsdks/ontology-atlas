@@ -12,7 +12,7 @@ use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, OpenCommitment, Reading, only_answer};
 use crate::organization_document::OpenQuestion;
 use crate::overview::OverviewClaim;
-use crate::shape::{Basis, Day, DocumentType, ENDED, HELD_BY, IN, is_order_word};
+use crate::shape::{Basis, Day, DocumentType, HELD_BY, IN, is_order_word};
 
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];
@@ -271,8 +271,7 @@ impl<'a> Reading<'a> {
             .iter()
             .enumerate()
             .filter(|(at, read)| {
-                read.judgement.kind == Some(DocumentType::Role)
-                    && self.standing(*at, ENDED).is_empty()
+                read.judgement.kind == Some(DocumentType::Role) && self.ended(*at).is_none()
             })
             .map(|(at, read)| SeatFacts {
                 slug: read.slug.as_str(),
@@ -886,6 +885,7 @@ mod tests {
                     "Old",
                     &[
                         ruled_out(&written("ended", "2026-01-01")),
+                        written("ended", "2999-01-01"),
                         written("held_by", "Rui"),
                         written("in", TEAM),
                     ],

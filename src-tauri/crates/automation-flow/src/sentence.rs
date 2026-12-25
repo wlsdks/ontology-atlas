@@ -110,6 +110,7 @@ pub fn sentence_parts(automation: &Automation) -> SentenceParts {
         .flatten()
         .filter_map(|id| blocks.iter().position(|block| block.id == *id))
         .collect();
+    let unasked = reached_without_asking(automation, &graph, &[start], Past::Branches);
     let mut reads = Vec::new();
     let mut ai_steps = Vec::new();
     let mut branches = Vec::new();
@@ -134,7 +135,11 @@ pub fn sentence_parts(automation: &Automation) -> SentenceParts {
                         .iter()
                         .filter(|edge| edge.exit == exit)
                         .map(|edge| edge.to);
-                    way_from(automation, &graph, targets.collect())
+                    let entry = WayEntry {
+                        asked: !unasked.contains(&at),
+                        for_each: innermost_for_each(automation, &graph, at),
+                    };
+                    way_from(automation, &graph, targets.collect(), entry)
                 };
                 branches.push(BranchPart {
                     block: block.id.clone(),
@@ -157,7 +162,7 @@ pub fn sentence_parts(automation: &Automation) -> SentenceParts {
         start: start_part,
         reads,
         ai_steps,
-        ends: way_from(automation, &graph, vec![start])
+        ends: way_from(automation, &graph, vec![start], WayEntry::default())
             .into_iter()
             .filter(|part| !matches!(part, WayPart::Branch { .. }))
             .collect(),
@@ -165,12 +170,44 @@ pub fn sentence_parts(automation: &Automation) -> SentenceParts {
     }
 }
 
-/// The blocks some way from `from` reaches without passing an Ask me or a branch: a make or a send
-/// among them may run without the person saying yes first.
+/// Whether a walk goes on past a branch or ends at it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Past {
+    Branches,
+    Nothing,
+}
+
+/// What already holds where a way begins: whether every way to it passed an Ask me, and the
+/// For each whose body it is in.
+#[derive(Clone, Copy, Default)]
+struct WayEntry {
+    asked: bool,
+    for_each: Option<usize>,
+}
+
+/// The For each whose body holds the block at `at`; the one with the smallest body, when several
+/// lie one in another.
+fn innermost_for_each(automation: &Automation, graph: &Graph, at: usize) -> Option<usize> {
+    let blocks = automation.blocks();
+    (0..blocks.len())
+        .filter(|each| {
+            blocks
+                .get(*each)
+                .is_some_and(|block| matches!(block.step, Step::ForEach { .. }))
+        })
+        .map(|each| (each, graph.body_of(each)))
+        .filter(|(_, body)| body.get(at) == Some(&true))
+        .min_by_key(|(_, body)| body.iter().filter(|is_inside| **is_inside).count())
+        .map(|(each, _)| each)
+}
+
+/// The blocks some way from `from` reaches without passing an Ask me: a make or a send among them
+/// may run without the person saying yes first.
 fn reached_without_asking(
     automation: &Automation,
     graph: &Graph,
     from: &[usize],
+    past: Past,
 ) -> HashSet<usize> {
     let blocks = automation.blocks();
     let mut reached = HashSet::new();
@@ -179,9 +216,11 @@ fn reached_without_asking(
         if !reached.insert(at) {
             continue;
         }
-        let stops = blocks
-            .get(at)
-            .is_none_or(|block| matches!(block.step, Step::AskMe { .. } | Step::Branch { .. }));
+        let stops = blocks.get(at).is_none_or(|block| match block.step {
+            Step::AskMe { .. } => true,
+            Step::Branch { .. } => past == Past::Nothing,
+            _ => false,
+        });
         if !stops {
             stack.extend(graph.out(at).iter().map(|edge| edge.to));
         }
@@ -192,19 +231,27 @@ fn reached_without_asking(
 /// The makes and sends the lines from `from` reach before any branch, and the branches they
 /// meet, each once, in the order a walk along the lines in file order meets them. A make or a send
 /// asks first only when every way to it passes an Ask me.
-fn way_from(automation: &Automation, graph: &Graph, from: Vec<usize>) -> Vec<WayPart> {
+fn way_from(
+    automation: &Automation,
+    graph: &Graph,
+    from: Vec<usize>,
+    entry: WayEntry,
+) -> Vec<WayPart> {
     let blocks = automation.blocks();
-    let unasked = reached_without_asking(automation, graph, &from);
+    let unasked = reached_without_asking(automation, graph, &from, Past::Nothing);
     let mut parts = Vec::new();
     let mut listed: HashSet<usize> = HashSet::new();
     let mut walked: HashSet<(usize, Option<usize>)> = HashSet::new();
-    let mut stack: Vec<(usize, Option<usize>)> =
-        from.into_iter().rev().map(|at| (at, None)).collect();
+    let mut stack: Vec<(usize, Option<usize>)> = from
+        .into_iter()
+        .rev()
+        .map(|at| (at, entry.for_each))
+        .collect();
     while let Some((at, for_each)) = stack.pop() {
         if !walked.insert((at, for_each)) {
             continue;
         }
-        let asked = !unasked.contains(&at);
+        let asked = entry.asked || !unasked.contains(&at);
         let Some(block) = blocks.get(at) else {
             continue;
         };

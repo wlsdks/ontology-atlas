@@ -31,8 +31,8 @@ pub use issue_collection::{IssueCollection, collect_issues};
 pub use kept_history::KeptHistory;
 pub use map_check::{ConnectedCode, MapCheck, MapCheckFinding, MapCheckRule, MapCode, check_map};
 pub use node_revisions::{
-    CONTAINMENT_KEYS, HISTORY_READ_BUDGET, MAX_REVISION_BYTES, MAX_REVISION_MEMBERS, NodeRevisions,
-    Revision, budget_spent, contained_slugs, node_revisions,
+    HISTORY_READ_BUDGET, MAX_REVISION_BYTES, MAX_REVISION_MEMBERS, NodeRevisions, Revision,
+    budget_spent, contained_slugs, node_revisions,
 };
 pub use path_drift::{Drift, PathDrift, path_drift, path_drift_root_missing, path_drift_unchecked};
 pub use problem_list::{CodeTally, Problem, ProblemList, ProblemSummary, list_problems};

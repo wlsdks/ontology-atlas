@@ -8,6 +8,8 @@ use saphyr::{LoadableYamlNode, MarkedYaml, Scalar, YamlData};
 use saphyr_parser::{Event, Parser, Span};
 use vault_document::{Document, RawShape};
 
+use answer_format::code_fence::{CodeFences, FencedLine};
+
 use crate::shape::{MY_READING, OPEN_QUESTIONS, SECTIONS};
 
 /// The largest frontmatter read: a real document's is a few kilobytes.
@@ -383,11 +385,9 @@ pub(crate) fn text_to_the_end_under(text: &str, heading: &str) -> String {
 
 /// The lines after the first `## <heading>` line, to the end.
 fn section_to_the_end(body: &str, heading: &str) -> String {
-    let heading_line = format!("## {heading}");
     let mut text = String::new();
-    for line in body
-        .lines()
-        .skip_while(|line| *line != heading_line)
+    for (line, _) in lines_with_headings(body)
+        .skip_while(|(_, found)| *found != Some(heading))
         .skip(1)
     {
         text.push_str(line);
@@ -396,9 +396,20 @@ fn section_to_the_end(body: &str, heading: &str) -> String {
     text
 }
 
+/// Each line of `body`, with the heading it is when it is a `## ` line outside fenced code.
+pub(crate) fn lines_with_headings(body: &str) -> impl Iterator<Item = (&str, Option<&str>)> {
+    let mut fences = CodeFences::default();
+    body.lines().map(move |line| {
+        let heading = (fences.read(line) == FencedLine::Outside)
+            .then(|| line.strip_prefix("## "))
+            .flatten();
+        (line, heading.map(str::trim))
+    })
+}
+
 fn headings(body: &str) -> Vec<String> {
     let mut headings = Vec::new();
-    for heading in body.lines().filter_map(|line| line.strip_prefix("## ")) {
+    for heading in lines_with_headings(body).filter_map(|(_, heading)| heading) {
         headings.push(heading.to_string());
         if heading == MY_READING {
             break;
@@ -410,18 +421,16 @@ fn headings(body: &str) -> Vec<String> {
 /// The lines under `## <name>`: for My reading, everything to the end of the file; for another
 /// section, up to the next of the three section headings.
 fn section(body: &str, name: &str) -> String {
-    let heading = format!("## {name}");
-    let mut lines = body.lines().skip_while(|line| *line != heading);
+    let mut lines = lines_with_headings(body).skip_while(|(_, heading)| *heading != Some(name));
     if lines.next().is_none() {
         return String::new();
     }
     let runs_to_the_end = name == MY_READING;
-    let is_section_heading = |line: &str| {
-        line.strip_prefix("## ")
-            .is_some_and(|heading| SECTIONS.contains(&heading))
+    let is_in_section = |heading: Option<&str>| {
+        runs_to_the_end || heading.is_none_or(|heading| !SECTIONS.contains(&heading))
     };
     let mut text = String::new();
-    for line in lines.take_while(|line| runs_to_the_end || !is_section_heading(line)) {
+    for (line, _) in lines.take_while(|(_, heading)| is_in_section(*heading)) {
         text.push_str(line);
         text.push('\n');
     }

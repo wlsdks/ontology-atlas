@@ -28,7 +28,8 @@ pub fn agent_brief_meaning(
         .documents
         .iter()
         .find(|document| document.slug() == project_slug)
-        .and_then(|document| document.body().ok());
+        .map(|document| document.body())
+        .transpose()?;
     let source = SourceFacts::of_view(&context.view);
     let assessment = read_meaning_assessment(
         &call.config().vault_root,

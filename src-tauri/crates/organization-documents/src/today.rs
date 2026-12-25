@@ -163,7 +163,7 @@ pub struct OrganizationToday {
     pub drafts_waiting: Vec<WaitingDraft>,
     /// In name order.
     pub sources_unread: Vec<String>,
-    /// Set only on a day with no new answer and no promise past due.
+    /// Set only on a day known to have no new answer and no promise past due.
     pub calm: Option<CalmDay>,
 }
 
@@ -192,7 +192,10 @@ pub fn organization_today(
     let promises = promises_of(&reading, today, seat);
     let new = new_since(&reading, &certainty, &risks, since, today);
     let owed = promises.iter().any(|promise| promise.days_late.is_some());
-    let calm = (new.total == 0 && !owed).then(|| CalmDay {
+    // With no read log to go by, what arrived is not known, and a day that may not be calm is not
+    // called so.
+    let is_calm = new.total == 0 && !owed && folder.log_unreadable.is_none();
+    let calm = is_calm.then(|| CalmDay {
         next_days: promises
             .iter()
             .filter(|promise| {
@@ -493,7 +496,7 @@ fn to_ask(reading: &Reading<'_>, risks: &[Risk], seat: Option<&str>) -> ToAsk {
     }
 }
 
-/// The deliverables with no `## Mine`, in the list's order. Each file is read, never judged
+/// The deliverables known to have no `## Mine`, in the list's order. Each file is read, never judged
 /// against the folder.
 fn drafts_waiting(folder: &FolderRead) -> Vec<WaitingDraft> {
     let title_of = |slug: &str| {
@@ -507,7 +510,7 @@ fn drafts_waiting(folder: &FolderRead) -> Vec<WaitingDraft> {
         .iter()
         .filter_map(|file| {
             let read = read_deliverable(file, &title_of);
-            (!read.mine).then(|| WaitingDraft {
+            (read.mine == Some(false)).then(|| WaitingDraft {
                 path: file.path.clone(),
                 kind: read.kind,
                 title: read.title,

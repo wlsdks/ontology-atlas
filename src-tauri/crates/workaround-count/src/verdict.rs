@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::classify::is_test_folder;
 use crate::{FixVerdict, NotRunReason, WorkaroundFinding};
 
 /// The word that opens the checking conversation's result line.
@@ -67,9 +68,7 @@ pub fn check_kind(path: &str) -> Option<CheckKind> {
     let test_name = name.split('.').any(|part| matches!(part, "test" | "spec"))
         || name.ends_with("_test.rs")
         || name.ends_with("_tests.rs");
-    let test_folder = folders
-        .iter()
-        .any(|folder| matches!(*folder, "tests" | "__tests__"));
+    let test_folder = folders.iter().any(|folder| is_test_folder(folder));
     (test_name || test_folder).then_some(CheckKind::Test)
 }
 

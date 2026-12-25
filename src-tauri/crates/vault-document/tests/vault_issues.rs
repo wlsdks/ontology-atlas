@@ -9,8 +9,8 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssueCounts, VaultIssues,
-    count_vault_issues,
+    DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, TreeParents, VaultIssueCounts,
+    VaultIssues, count_vault_issues,
 };
 
 const FIRST_UID: &str = "11111111-1111-4111-8111-111111111111";
@@ -129,4 +129,41 @@ fn an_organization_document_is_not_counted_for_its_missing_kind_and_a_loose_note
         ..concept_alone
     };
     assert_eq!(counted(&root), with_note);
+}
+
+/// A parent lists what it holds under any name that means it, as the graph reads the list.
+#[test]
+fn a_node_a_parent_lists_by_its_short_name_is_not_told_that_it_has_no_parent() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let root = VaultRoot::open(directory.path()).expect("vault");
+    for (folder, name, text) in [
+        (
+            "domains",
+            "shop.md",
+            format!("---\nkind: domain\nuid: {FIRST_UID}\ntitle: Shop\ncapabilities: [card]\n---\nBody.\n"),
+        ),
+        (
+            "capabilities",
+            "card.md",
+            "---\nkind: capability\nuid: 22222222-2222-4222-8222-222222222222\ntitle: Card\n---\nBody.\n".to_string(),
+        ),
+    ] {
+        fs::create_dir_all(root.path().join(folder)).expect("folder");
+        fs::write(root.path().join(folder).join(name), text).expect("note");
+    }
+    let loaded = LoadedVault::load(&root, &DocumentCache::new()).expect("load");
+    let index = ReferenceIndex::new(loaded.documents());
+    let parents = TreeParents::of(loaded.documents(), &index);
+    let card = loaded
+        .documents()
+        .iter()
+        .find(|document| document.slug() == "capabilities/card")
+        .expect("the card's note");
+    let parentless = card
+        .issues()
+        .iter()
+        .find(|issue| issue.code == "missing-expected-field")
+        .expect("read alone it names no parent");
+    assert!(parents.takes_back("capabilities/card", parentless));
+    assert!(!parents.takes_back("capabilities/other", parentless));
 }

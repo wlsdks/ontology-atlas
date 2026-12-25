@@ -61,13 +61,14 @@ pub(super) enum Shown {
 }
 
 /// Reads the runner's `/api/show` answer for the model about to be sent to. A runner
-/// that is not Ollama answers 404 or 405, or a body with no `remote…` field, and has
+/// that is not Ollama answers 404 or 405, or a JSON body with no `remote…` field, and has
 /// no cloud models; any other answer leaves the question open.
 pub(super) fn shown_placement(status: u16, body: &str) -> Shown {
     match status {
         200..=299 => match serde_json::from_str::<Value>(body) {
             Ok(shown) if has_remote_marker(&shown, 0) => Shown::Remote,
-            _ => Shown::OnThisComputer,
+            Ok(_) => Shown::OnThisComputer,
+            Err(_) => Shown::Unconfirmed,
         },
         404 | 405 => Shown::OnThisComputer,
         _ => Shown::Unconfirmed,

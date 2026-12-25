@@ -54,6 +54,18 @@ fn past_limit_sentence(count: usize) -> String {
     )
 }
 
+/// What is in a folder that would not open is unknown, not absent.
+fn unlisted_folders_sentence(count: usize) -> String {
+    let (folders, them) = if count == 1 {
+        ("folder", "it")
+    } else {
+        ("folders", "them")
+    };
+    format!(
+        "{count} {folders} could not be opened, so no source file in {them} was read. Every edge and importer count here is a lower bound."
+    )
+}
+
 /// An import written in a language the scan has no reader for is in no edge, whichever file it names.
 fn other_languages_sentence(by_language: &BTreeMap<&'static str, usize>) -> String {
     let named: Vec<String> = by_language
@@ -90,6 +102,9 @@ impl ImportCoverage {
         }
         if left_unread.past_limit > 0 {
             gaps.push(past_limit_sentence(left_unread.past_limit));
+        }
+        if left_unread.unlisted_folders > 0 {
+            gaps.push(unlisted_folders_sentence(left_unread.unlisted_folders));
         }
         if !left_unread.by_language.is_empty() {
             gaps.push(other_languages_sentence(&left_unread.by_language));
@@ -145,6 +160,22 @@ mod tests {
             ..LeftUnread::default()
         };
         ImportCoverage::new(false, false, &left)
+    }
+
+    #[test]
+    fn a_folder_that_could_not_be_opened_leaves_the_scan_not_whole() {
+        let left = LeftUnread {
+            unlisted_folders: 1,
+            ..LeftUnread::default()
+        };
+        let coverage = ImportCoverage::new(false, false, &left);
+        assert!(!coverage.is_whole());
+        assert!(
+            coverage
+                .limitations
+                .iter()
+                .any(|line| line.starts_with("1 folder could not be opened"))
+        );
     }
 
     #[test]

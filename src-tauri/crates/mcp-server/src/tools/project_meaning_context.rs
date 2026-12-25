@@ -16,6 +16,7 @@ use vault_document::LoadedDocument;
 
 use super::project_source_scope::{ProjectScope, project_scope, scope_slugs};
 use crate::dispatch::CallContext;
+use crate::error::ToolError;
 
 pub struct ProjectMeaningContext<'a> {
     pub graph_hash: Option<String>,
@@ -57,9 +58,9 @@ pub fn project_meaning_context<'a>(
     documents: &'a [LoadedDocument],
     project_slug: &str,
     project_body: Option<&str>,
-) -> ProjectMeaningContext<'a> {
+) -> Result<ProjectMeaningContext<'a>, ToolError> {
     let scope = project_scope(Some(graph), documents, project_slug);
-    let claims = derive_witness_claims_with_body(project_slug, &scope.documents, project_body);
+    let claims = derive_witness_claims_with_body(project_slug, &scope.documents, project_body)?;
     let view = read_source_view(
         &call.config().vault_root,
         project_slug,
@@ -74,11 +75,11 @@ pub fn project_meaning_context<'a>(
         project_body,
         trusted_view_receipt(&view, project_slug),
     );
-    ProjectMeaningContext {
+    Ok(ProjectMeaningContext {
         graph_hash: scope.graph_hash.clone(),
         scope,
         view,
         inventory,
         claims,
-    }
+    })
 }

@@ -101,6 +101,9 @@ pub fn flat_slug_issue(kind: &str, slug: &str) -> Option<String> {
     ))
 }
 
+/// The keys through which a parent holds what is below it.
+pub const CONTAINMENT_KEYS: [&str; 4] = ["contains", "capabilities", "elements", "domains"];
+
 /// Fields a kind should carry so the tree can place it: advisory, never an error.
 fn expected_fields(kind: &str) -> &'static [&'static str] {
     match kind {

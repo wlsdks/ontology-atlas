@@ -46,6 +46,7 @@ fn a_remote_host_in_the_shown_model_refuses_it() {
 #[test]
 fn a_runner_that_does_not_answer_the_question_sends_nothing() {
     assert_eq!(shown_placement(404, ""), Shown::OnThisComputer);
+    assert_eq!(shown_placement(200, "<html>"), Shown::Unconfirmed);
     assert_eq!(shown_placement(405, ""), Shown::OnThisComputer);
     for status in [302, 400, 500, 503] {
         assert_eq!(shown_placement(status, ""), Shown::Unconfirmed, "{status}");

@@ -309,29 +309,48 @@ pub fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
 /// Moves `from` to the free name `to` in the same folder; an entry already there answers
 /// `AlreadyExists` and is never replaced. It is a rename, not a second name, because macOS tells no
 /// watcher when a file that once had two names is deleted, so the app would list it for good. A
-/// disk without an exclusive rename gets the second name, and the first is then removed.
+/// disk without an exclusive rename gets the second name, and the first is then removed; one
+/// without second names either (exFAT, FAT) has the name claimed before the rename.
 pub fn move_new_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
     match rustix::fs::renameat_with(parent, from, parent, to, RenameFlags::NOREPLACE) {
-        Err(error) if has_no_exclusive_rename(error) => link_then_remove_at(parent, from, to),
+        Err(error) if is_not_offered(error) => link_then_remove_at(parent, from, to),
         moved => moved.map_err(io::Error::from),
     }
 }
 
-/// Whether the disk answers that it knows no exclusive rename. The two "not supported" codes are
-/// one number on Linux and two on macOS, where a network disk can answer either.
-fn has_no_exclusive_rename(error: rustix::io::Errno) -> bool {
-    use rustix::io::Errno;
-
-    [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP].contains(&error)
-}
-
 fn link_then_remove_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
-    link_at(parent, from, to)?;
+    match rustix::fs::linkat(parent, from, parent, to, AtFlags::empty()) {
+        // Linux answers PERM for a disk that gives a file one name only.
+        Err(error) if is_not_offered(error) || error == rustix::io::Errno::PERM => {
+            return claim_then_rename_at(parent, from, to);
+        }
+        linked => linked?,
+    }
     // The new name already holds the file, so the create landed whatever becomes of the old one.
     if let Err(error) = remove_file_at(parent, from) {
         log::warn!("created a file but could not remove its private temporary: {error}");
     }
     Ok(())
+}
+
+/// Whether the disk answers that it does not know the call. The two "not supported" codes are one
+/// number on Linux and two on macOS, where a network disk can answer either.
+fn is_not_offered(error: rustix::io::Errno) -> bool {
+    use rustix::io::Errno;
+
+    [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP].contains(&error)
+}
+
+/// Takes the name `to` with an empty file, which fails when anything holds it, and renames `from`
+/// over that file of our own.
+fn claim_then_rename_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
+    drop(create_new_file_at(parent, to, 0o600)?);
+    rustix::fs::renameat(parent, from, parent, to).map_err(|error| {
+        if let Err(left) = remove_file_at(parent, to) {
+            log::warn!("could not remove the empty file that held a name: {left}");
+        }
+        error.into()
+    })
 }
 
 /// Takes the exclusive `flock` on `file` without waiting.
@@ -397,7 +416,16 @@ mod tests {
         }
         let taken = move_new_at(&parent, c"first", c"second").unwrap_err();
         assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
-        move_new_at(&parent, c"first", c"third").unwrap();
+        let taken = claim_then_rename_at(&parent, c"first", c"second").unwrap_err();
+        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            std::fs::read_to_string(folder.join("second")).unwrap(),
+            "two"
+        );
+        assert!(claim_then_rename_at(&parent, c"missing", c"fourth").is_err());
+        assert!(!folder.join("fourth").exists());
+        claim_then_rename_at(&parent, c"first", c"fourth").unwrap();
+        move_new_at(&parent, c"fourth", c"third").unwrap();
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
         assert_eq!(read("second").as_deref(), Some("two"));
         assert_eq!((read("first"), read("third")), (None, Some("one".into())));
@@ -407,9 +435,9 @@ mod tests {
     fn a_disk_without_an_exclusive_rename_is_told_by_either_not_supported_code() {
         for code in [libc::ENOTSUP, libc::EOPNOTSUPP, libc::EINVAL, libc::ENOSYS] {
             let error = rustix::io::Errno::from_raw_os_error(code);
-            assert!(has_no_exclusive_rename(error), "{error}");
+            assert!(is_not_offered(error), "{error}");
         }
-        assert!(!has_no_exclusive_rename(rustix::io::Errno::EXIST));
+        assert!(!is_not_offered(rustix::io::Errno::EXIST));
     }
 
     /// Once the new name is linked the file exists: a temporary that cannot be removed after that

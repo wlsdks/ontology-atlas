@@ -29,7 +29,12 @@ const TEXT_LIMIT: usize = 160;
 const TEST_NAME_PARTS: [&str; 3] = [".test.", ".spec.", ".stories."];
 
 /// Folders whose files are tests wherever they sit.
-const TEST_FOLDERS: [&str; 3] = ["tests", "__tests__", "e2e"];
+const TEST_FOLDERS: [&str; 5] = ["test", "tests", "__tests__", "spec", "e2e"];
+
+/// Whether a folder of this name holds tests and nothing shipped.
+pub(crate) fn is_test_folder(name: &str) -> bool {
+    TEST_FOLDERS.contains(&name)
+}
 
 /// Whether the count reads this repository-relative path: shipped TypeScript or JavaScript.
 /// Tests, specs, stories and test folders are left out, as the audits and the lint rules that
@@ -40,9 +45,7 @@ pub fn is_counted_file(path: &str) -> bool {
         .is_some_and(|(_, extension)| COUNTED_EXTENSIONS.contains(&extension));
     let mut folders = path.split('/').rev().skip(1);
     let name = path.rsplit('/').next().unwrap_or(path);
-    typed
-        && !TEST_NAME_PARTS.iter().any(|part| name.contains(part))
-        && !folders.any(|folder| TEST_FOLDERS.contains(&folder))
+    typed && !TEST_NAME_PARTS.iter().any(|part| name.contains(part)) && !folders.any(is_test_folder)
 }
 
 /// The grammar that reads a counted file: TSX for `.tsx`, `.jsx` and plain JavaScript (which it
@@ -162,6 +165,8 @@ mod tests {
             "src/c.stories.tsx",
             "tests/e2e/map.spec.ts",
             "tests/fake-commands.ts",
+            "test/helpers.js",
+            "packages/cart/spec/support.ts",
             "src/widgets/x/__tests__/helper.ts",
         ] {
             assert!(!is_counted_file(path), "{path} counted");

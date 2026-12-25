@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use answer_format::whitespace::trim;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use vault_document::LoadedDocument;
+use vault_document::{FileReadError, LoadedDocument};
 
 use crate::competency_evidence::competency_evidence_paths;
 
@@ -148,11 +148,12 @@ impl Claims {
 }
 
 /// Every claim the documents make: a node's `path:`, the code paths of its `elements:`, the paths
-/// the project's competency answers cite, and an element whose title is a raw code path.
+/// the project's competency answers cite, and an element whose title is a raw code path. A project
+/// whose body cannot be read has no list of claims, never a shorter one.
 pub fn derive_witness_claims(
     project_slug: &str,
     documents: &[&LoadedDocument],
-) -> Vec<WitnessClaim> {
+) -> Result<Vec<WitnessClaim>, FileReadError> {
     derive_witness_claims_with_body(project_slug, documents, None)
 }
 
@@ -162,7 +163,7 @@ pub fn derive_witness_claims_with_body(
     project_slug: &str,
     documents: &[&LoadedDocument],
     project_body: Option<&str>,
-) -> Vec<WitnessClaim> {
+) -> Result<Vec<WitnessClaim>, FileReadError> {
     derive_claims(project_slug, documents, &[], project_body)
 }
 
@@ -172,7 +173,7 @@ pub(crate) fn derive_screen_claims(
     project_slug: &str,
     documents: &[&LoadedDocument],
     loose: &[LooseElement],
-) -> Vec<WitnessClaim> {
+) -> Result<Vec<WitnessClaim>, FileReadError> {
     derive_claims(project_slug, documents, loose, None)
 }
 
@@ -181,7 +182,7 @@ fn derive_claims(
     documents: &[&LoadedDocument],
     loose: &[LooseElement],
     project_body: Option<&str>,
-) -> Vec<WitnessClaim> {
+) -> Result<Vec<WitnessClaim>, FileReadError> {
     let mut claims = Claims {
         claims: Vec::new(),
         seen: HashSet::new(),
@@ -215,19 +216,17 @@ fn derive_claims(
                 || document.frontmatter().text("slug") == Some(project_slug))
     });
     if let Some(project) = project {
-        let file_body = project.body();
-        let body = project_body
-            .map(std::borrow::Cow::Borrowed)
-            .or_else(|| file_body.ok());
-        if let Some(body) = body {
-            for (index, path) in competency_evidence_paths(&body).iter().enumerate() {
-                claims.add(
-                    format!("competency-evidence:{}", index + 1),
-                    project.slug(),
-                    "competency-evidence",
-                    path,
-                );
-            }
+        let body = match project_body {
+            Some(body) => std::borrow::Cow::Borrowed(body),
+            None => project.body()?,
+        };
+        for (index, path) in competency_evidence_paths(&body).iter().enumerate() {
+            claims.add(
+                format!("competency-evidence:{}", index + 1),
+                project.slug(),
+                "competency-evidence",
+                path,
+            );
         }
     }
     for document in documents {
@@ -263,12 +262,39 @@ fn derive_claims(
     claims
         .claims
         .sort_by(|left, right| answer_format::utf16::compare(&left.id, &right.id));
-    claims.claims
+    Ok(claims.claims)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use confined_files::VaultRoot;
+    use vault_document::{DocumentCache, LoadedVault};
+
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test plants the project and changes it, as an editor would"
+    )]
+    fn a_project_changed_since_it_was_listed_gives_no_claims_instead_of_fewer() {
+        let scene = tempfile::tempdir().expect("temp dir");
+        let vault = scene.path().canonicalize().expect("real");
+        let project = vault.join("shop.md");
+        std::fs::write(&project, "---\nkind: project\ntitle: Shop\n---\nSells.\n").expect("node");
+        let loaded = LoadedVault::load(
+            &VaultRoot::open(&vault).expect("vault root"),
+            &DocumentCache::new(),
+        )
+        .expect("vault");
+        let documents: Vec<&LoadedDocument> = loaded.documents().iter().collect();
+        std::fs::write(
+            &project,
+            "---\nkind: project\ntitle: Shop\n---\nSells more.\n",
+        )
+        .expect("node");
+        assert!(derive_witness_claims("shop", &documents).is_err());
+        assert!(derive_witness_claims_with_body("shop", &documents, Some("Sells.")).is_ok());
+    }
 
     #[test]
     fn a_witness_path_is_relative_free_of_dot_parts_and_may_be_the_root() {
