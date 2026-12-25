@@ -29,14 +29,24 @@ const INHERITED_LOCATION_ENV: [&str; 7] = [
 
 /// A local read must never fetch: in a partial clone a missing object is fetched through a
 /// transport the repository's config names (`uploadpack`, `core.sshCommand`). The protocol list
-/// also covers Git before 2.45. It must not write either: `status` refreshes the index as a side
-/// effect and takes `.git/index.lock` to do it, so a read made while the person commits would
-/// make their commit fail with "index.lock exists" (`GIT_OPTIONAL_LOCKS`, git(1)).
+/// also covers Git before 2.45. It must not write either ([`NO_OPTIONAL_LOCKS`]).
 const LOCAL_READ_ENV: [(&str, &str); 3] = [
     ("GIT_NO_LAZY_FETCH", "1"),
     ("GIT_ALLOW_PROTOCOL", ""),
-    ("GIT_OPTIONAL_LOCKS", "0"),
+    NO_OPTIONAL_LOCKS,
 ];
+
+/// `status` refreshes the index as a side effect and takes `.git/index.lock` to do it, so a read
+/// made while the person commits would make their commit fail with "index.lock exists" (git(1)).
+/// `diff` does the same and does not obey (`crate::argv`), but the `status` it starts in each
+/// submodule does.
+const NO_OPTIONAL_LOCKS: (&str, &str) = ("GIT_OPTIONAL_LOCKS", "0");
+
+/// For a question that reaches a remote: it keeps its transports and still writes no index.
+pub(crate) fn without_optional_locks(environment: &mut Vec<(OsString, OsString)>) {
+    environment.retain(|(name, _)| !is_listed(name, NO_OPTIONAL_LOCKS.0));
+    environment.extend(owned(&[NO_OPTIONAL_LOCKS]));
+}
 
 /// No run may open a window or wait on a terminal nobody watches: a credential helper or
 /// `SSH_ASKPASS` would, and so would an editor, which a repository asks a pull for with

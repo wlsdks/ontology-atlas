@@ -83,8 +83,13 @@ pub enum AskBecause {
 pub struct Card {
     pub id: AskId,
     pub turn: Option<TurnId>,
-    /// What the program sent, for a person to be shown.
+    /// What the program sent, which may leave the arguments out where the program told of the call before.
     pub request: Option<Json>,
+    /// The arguments that were judged and that an allow is for. The row of the call may say others by now.
+    /// `None` where nobody can read them.
+    pub arguments: Option<Json>,
+    /// The files that were judged beside them.
+    pub files: Vec<String>,
     pub subject: Subject,
     pub does: CallDoes,
     pub because: AskBecause,

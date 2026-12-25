@@ -25,6 +25,11 @@ impl Json {
         Self(text.to_owned())
     }
 
+    /// `None` when `value` does not write as JSON.
+    pub fn written(value: &impl Serialize) -> Option<Self> {
+        serde_json::value::to_raw_value(value).ok().map(Self)
+    }
+
     pub fn text(&self) -> &str {
         self.0.get()
     }

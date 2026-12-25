@@ -12,7 +12,8 @@ use super::remark::{Refusal, Remark};
 use super::view::Change;
 use crate::limits::OPEN_QUESTIONS;
 use crate::protocol::question::Question;
-use agent_protocol::{OptionId, OptionKind};
+use agent_programs::AskedFor;
+use agent_protocol::{Json, OptionId, OptionKind};
 use turn_judge::Asking;
 
 impl Conversation {
@@ -33,6 +34,10 @@ impl Conversation {
         if is_one_too_many {
             self.log(LogNote::TooManyQuestions);
             return self.refuse_at_agent(id, Closing::Refused);
+        }
+        if self.has_no_program() {
+            // It is being ended, and takes no answer any more.
+            return self.close_ask(id, Closing::ProgramEnded);
         }
         self.effects.push_back(Effect::Judge(Asked {
             id,
@@ -109,10 +114,16 @@ impl Conversation {
             }
             Ruling::AskPerson(because) => because,
         };
+        let stated = match &question.asking {
+            AskedFor::Stated(stated) => Some(stated),
+            AskedFor::Unreadable => None,
+        };
         let card = Arc::new(Card {
             id,
             turn,
             request: question.request.whole.clone(),
+            arguments: stated.and_then(|stated| Json::written(&stated.arguments)),
+            files: stated.map_or_default(|stated| stated.listed.clone()),
             subject,
             does,
             because,

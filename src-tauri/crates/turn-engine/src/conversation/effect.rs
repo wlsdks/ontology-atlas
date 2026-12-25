@@ -55,6 +55,8 @@ pub enum EndBecause {
     NotOpened,
     /// An answer did not reach it, and it waits for one.
     NotWritten,
+    /// Whoever read what it says stopped, without a word of its end.
+    NotHeard,
     /// Nobody holds the conversation any more.
     LetGo,
 }

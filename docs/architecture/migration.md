@@ -1460,6 +1460,10 @@ pass the door (S10).
     told. A question that closed holds up no other. The judge and the door have 10 seconds and the undo 30;
     then the person is asked. An allow is handed over only once every line before it reached the program,
     because a host cannot take back what waits at a full pipe.
+  - The same reviewer looked again: 10,001 random plays sent no allow they should not have, and six smaller
+    faults were mended. A card holds the arguments that were judged, since the program may tell others for
+    the same call while the card is open. A stop whose answer was lost stays a stop. A program that takes no
+    answer any more has no open question, and one nobody listens to is ended.
   - Differences from the page. A question of another conversation of the program gets a card where the page
     lets it go by the setting. The history told before a program died in the middle of a load is kept. A
     program that lists only modes that never ask counts as one that does not ask.

@@ -7,7 +7,7 @@ import type { AgentFileScan, ScanProgress } from './agent-file-scan-protocol';
 
 /**
  * The app's one pass over the repository bound to a project, or with `null` the one opened around a
- * map that has no connection recorded (`src-tauri/src/agent_files`). The page sends the vault and
+ * map that has no connection recorded, else the vault when it is code itself (`src-tauri/src/agent_files`). The page sends the vault and
  * the project, never a source path; a path refused on its own comes back
  * in `skipped`, and a refusal of the whole source rejects with its code.
  */

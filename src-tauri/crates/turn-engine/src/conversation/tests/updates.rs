@@ -60,7 +60,7 @@ fn a_call_changes_its_newest_row_and_only_what_changed_is_published() {
         .collect();
     assert_eq!(states, [CallState::Pending, CallState::Completed]);
     assert_eq!(chat.calls_shown()[1].files.len(), 1);
-    let last = chat.published.last().map(|published| published);
+    let last = chat.published.last();
     let Some(Change::Row {
         change: RowChange::Call { patch, .. },
     }) = last

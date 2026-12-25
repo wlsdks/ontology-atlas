@@ -29,6 +29,19 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     .then(|| parent.to_path_buf())
 }
 
+/// The code a map with no connection yet stands for: the project around it (`project_root`), or the
+/// opened folder when it is code itself, as "Open as is" leaves it.
+pub(crate) fn opened_code(vault: &Path) -> Option<PathBuf> {
+    project_root(vault).or_else(|| {
+        (!is_the_apps_container(vault)
+            && vault_root_rejection(vault).is_none()
+            && !::project_source::is_too_wide_to_infer(vault)
+            && !bound_inside_a_hidden_folder(vault)
+            && is_code_itself(vault))
+        .then(|| vault.to_path_buf())
+    })
+}
+
 fn is_the_apps_container(folder: &Path) -> bool {
     just_start_container()
         .is_some_and(|container| grants::comparable(&container) == grants::comparable(folder))
@@ -153,6 +166,14 @@ mod tests {
             grants::grant_source_root(&project);
             println!("\nmade {label}: {:?}", project_root(&project.join("atlas")));
         }
+        for (label, folder) in [
+            ("as is, the app's own", container),
+            ("as is, home", home.clone()),
+            ("as is, around home", around.to_path_buf()),
+            ("as is, beside home", around.join("shop")),
+        ] {
+            println!("\nmade {label}: {:?}", opened_code(&folder));
+        }
     }
 
     /// What the test above answers for `home` as the home folder, by the label it prints.
@@ -209,6 +230,38 @@ mod tests {
             answer("in a project beside it"),
             format!("{:?}", Some(around.join("shop")))
         );
+    }
+
+    #[test]
+    fn code_opened_as_it_is_is_never_home_nor_a_folder_that_holds_people_or_maps() {
+        let base = TestFolder::canonical("planted-as-is");
+        let around = base.join("people");
+        let home = around.join("dana");
+        let container = home.join("Ontology Atlas");
+        for folder in [&around, &home, &container, &around.join("shop")] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("package.json"), "{}").unwrap();
+        }
+        let answer = opened_projects_of_a_planted_home(&home);
+        for refused in ["the app's own", "home", "around home"] {
+            assert_eq!(answer(&format!("as is, {refused}")), "None", "{refused}");
+        }
+        assert_eq!(
+            answer("as is, beside home"),
+            format!("{:?}", Some(around.join("shop")))
+        );
+    }
+
+    #[test]
+    fn a_repository_called_atlas_is_its_own_code_and_an_app_bundle_is_none() {
+        let base = TestFolder::canonical("as-is-names");
+        for folder in ["atlas", "Shop.app"] {
+            std::fs::create_dir_all(base.join(folder)).unwrap();
+            std::fs::write(base.join(folder).join("package.json"), "{}").unwrap();
+        }
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&base));
+        assert_eq!(opened_code(&base.join("atlas")), Some(base.join("atlas")));
+        assert_eq!(opened_code(&base.join("Shop.app")), None);
     }
 
     /// A secret-named or dot folder under the grant would make its files read as plain code.

@@ -360,8 +360,6 @@ pub(super) fn unlike_the_last_commit(repo_root: &Path) -> Result<BTreeSet<String
 
 fn differ_on_disk(repo_root: &Path, from: &[&str]) -> Result<BTreeSet<String>, String> {
     let differ = [
-        "-c",
-        "diff.autoRefreshIndex=true",
         "diff",
         "--name-only",
         "-z",

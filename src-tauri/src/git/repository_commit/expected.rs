@@ -14,8 +14,7 @@ use crate::git::classify::first_nonempty_line;
 use crate::git::repository_files::printed;
 use crate::git::runner::{run_git, run_git_on_index};
 
-/// A split index would leave a file of its own beside this one.
-const UPDATE: [&str; 4] = ["-c", "core.splitIndex=false", "update-index", "-z"];
+const UPDATE: [&str; 2] = ["update-index", "-z"];
 
 /// The index file, taken away when dropped.
 pub(super) struct Expected {
