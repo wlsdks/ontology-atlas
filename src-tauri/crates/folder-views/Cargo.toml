@@ -19,8 +19,6 @@ doctest = false
 answer-format = { path = "../answer-format" }
 # A note's frontmatter, as the folder's reader holds it.
 vault-document = { path = "../vault-document" }
-# A wiki page's title is shown and ordered composed (NFC); the same pin as the other crates.
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [dev-dependencies]
 # Collators with every language's tables, for the recorded orders and the timings; tests and examples

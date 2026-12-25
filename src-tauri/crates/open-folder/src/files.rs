@@ -10,10 +10,10 @@ use confined_files::{
     WalkedKind,
 };
 
-use crate::named_by::nfc;
 use crate::note::document_row;
 use crate::order::sort_by_name;
 use crate::rows::{DocumentRow, SourceFileRow, WalkNotice};
+use vault_document::nfc;
 
 /// A note's path as every row names it, in NFC, and the file it was found at.
 #[derive(Debug, Clone)]

@@ -2282,7 +2282,6 @@ dependencies = [
  "flate2",
  "icu_collator",
  "icu_locale_core",
- "icu_normalizer",
  "icu_provider",
  "serde",
  "serde_json",
@@ -4826,7 +4825,6 @@ dependencies = [
  "base64 0.23.1",
  "confined-files",
  "flate2",
- "icu_normalizer",
  "indexmap 2.15.0",
  "name-match",
  "ontology-graph",
@@ -5223,7 +5221,6 @@ dependencies = [
  "answer-format",
  "confined-files",
  "hardened-git",
- "icu_normalizer",
  "indexmap 2.15.0",
  "regex",
  "serde",
@@ -6243,7 +6240,6 @@ dependencies = [
  "git-calls",
  "granted-vault",
  "hardened-git",
- "icu_normalizer",
  "machine-calls",
  "model-calls",
  "serde",
@@ -8022,7 +8018,6 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "confined-files",
- "icu_normalizer",
  "proptest",
  "regex",
  "tempfile",
@@ -8501,7 +8496,6 @@ name = "wiki-pages"
 version = "0.1.0"
 dependencies = [
  "answer-format",
- "icu_normalizer",
  "regex",
  "serde",
  "vault-document",

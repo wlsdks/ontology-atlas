@@ -41,7 +41,7 @@ impl<'a> HeldFiles<'a> {
             return name.to_vec();
         };
         #[cfg(target_os = "macos")]
-        let text = &*icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(text);
+        let text = &*vault_document::nfc(text);
         if self.folds_case {
             text.to_lowercase().into_bytes()
         } else {
@@ -162,7 +162,7 @@ pub fn alike(name: &[u8]) -> Vec<u8> {
     match std::str::from_utf8(name) {
         Ok(text) if !text.is_ascii() => {
             let text = text.to_lowercase().to_uppercase();
-            let text = icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(&text);
+            let text = vault_document::nfc(&text);
             text.into_owned().into_bytes()
         }
         _ => name.to_ascii_uppercase(),

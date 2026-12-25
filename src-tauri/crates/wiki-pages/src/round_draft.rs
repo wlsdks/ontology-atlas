@@ -4,10 +4,10 @@
 use std::collections::HashSet;
 
 use answer_format::whitespace::{is_whitespace, trim};
-use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use vault_document::Document;
 use vault_document::frontmatter::entry_parts;
+use vault_document::nfc;
 
 const KIND: &str = "kind";
 /// A page's links to concepts. Its writer adds them; a pass only carries them.
@@ -156,9 +156,7 @@ fn spelled_key(line: &str) -> Option<String> {
         Some((key, _)) => key,
         None => line.split_once(':')?.0.to_string(),
     };
-    let key = ComposingNormalizerBorrowed::new_nfc()
-        .normalize(trim(&key))
-        .to_lowercase();
+    let key = nfc(trim(&key)).to_lowercase();
     (!key.is_empty()).then_some(key)
 }
 

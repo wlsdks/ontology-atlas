@@ -7,9 +7,9 @@ use answer_format::code_fence::{CodeFences, FencedLine};
 use std::collections::{HashMap, HashSet};
 
 use answer_format::whitespace::trim;
-use icu_normalizer::ComposingNormalizerBorrowed;
 use vault_document::Document;
 use vault_document::frontmatter::{Frontmatter, Value};
+use vault_document::nfc;
 
 use crate::concept_index::{ConceptIndex, Named};
 use crate::page_links::page_links;
@@ -163,9 +163,7 @@ fn section_bullets(
 /// A path a page records or cites, as every list of the folder's files names it: trimmed and
 /// composed, since a page written on macOS may spell Hangul decomposed.
 pub fn recorded_path(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(trim(text))
-        .into_owned()
+    nfc(trim(text)).into_owned()
 }
 
 fn describes_problems(entries: &[String], concepts: &ConceptIndex<'_>) -> Vec<Problem> {

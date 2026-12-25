@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use super::composed;
+use vault_document::nfc;
 
 pub(super) const WIKI: &str = "wiki/";
 /// Saved answers are reviewed through their own flow, never as out of date.
@@ -30,7 +30,7 @@ pub fn agent_findings<'a, Text: AsRef<str> + 'a>(
     let mut by_page: HashMap<String, AgentFindings> = HashMap::new();
     for (finding, pages) in findings {
         for page in pages {
-            let page = composed(page.as_ref());
+            let page = nfc(page.as_ref());
             let slug = if page.starts_with(WIKI) {
                 page.into_owned()
             } else {

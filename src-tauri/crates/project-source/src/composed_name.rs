@@ -1,15 +1,10 @@
 //! A path as one spelling: composed (NFC), the form a Windows, macOS and Linux checkout of one tree
 //! share, so a fingerprint does not depend on which of them wrote the name.
 
-use icu_normalizer::ComposingNormalizerBorrowed;
+use vault_document::nfc;
 
 pub(crate) fn composed(text: &str) -> String {
-    if text.is_ascii() {
-        return text.to_string();
-    }
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(text)
-        .into_owned()
+    nfc(text).into_owned()
 }
 
 #[cfg(test)]

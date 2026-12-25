@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use answer_format::utf16;
 
-use super::composed;
+use vault_document::nfc;
 
 const SOURCES: &str = "sources/";
 /// Digits a number in a name is padded to, so that `batch-2` sorts before `batch-10`.
@@ -65,7 +65,7 @@ impl SourceGroupKey {
 
     /// The group a source counts in by folder.
     pub fn folder_of(path: &str) -> Self {
-        first_folder(path).map_or(Self::Root, |name| Self::Folder(composed(name).into()))
+        first_folder(path).map_or(Self::Root, |name| Self::Folder(nfc(name).into()))
     }
 
     /// `root`, `folder:<name>` or `type:<extension>`.
@@ -186,9 +186,7 @@ impl SourceGroups {
                 None => groups
                     .root
                     .get_or_insert_with(|| SourceGroup::new(SourceGroupKey::Root)),
-                Some(name) => {
-                    group_of(&mut groups.folders, &composed(name), SourceGroupKey::Folder)
-                }
+                Some(name) => group_of(&mut groups.folders, &nfc(name), SourceGroupKey::Folder),
             };
             folder.count(&source);
             group_of(&mut groups.types, source.format, SourceGroupKey::Type).count(&source);

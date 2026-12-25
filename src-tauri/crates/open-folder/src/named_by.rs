@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use answer_format::utf16;
 use answer_format::whitespace::trim;
-use icu_normalizer::ComposingNormalizerBorrowed;
 use vault_document::schema::GRAPH_ARRAY_KEYS;
 
 use crate::keyed_lists::KeyedLists;
@@ -14,14 +13,7 @@ use crate::message::KeyedSplice;
 use crate::order;
 use crate::rows::DocumentRow;
 use crate::splices::RowKey;
-use vault_document::tail_of;
-
-pub(crate) fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
-    if text.is_ascii() {
-        return text.into();
-    }
-    ComposingNormalizerBorrowed::new_nfc().normalize(text)
-}
+use vault_document::{nfc, tail_of};
 
 /// The slugs a note's relations name, as written.
 fn references(note: &DocumentRow) -> impl Iterator<Item = &str> {

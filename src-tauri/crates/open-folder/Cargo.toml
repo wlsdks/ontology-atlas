@@ -32,8 +32,6 @@ vault-document = { path = "../vault-document" }
 # `rc`: a row shares its strings with the lists that repeat them, and is written out where it lies.
 serde = { version = "1", features = ["derive", "rc"] }
 indexmap = { version = "2", features = ["serde"] }
-# NFC for the paths a walk lists and the names a note refers by; the pin of `confined-files`.
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # Reads and parses the notes on the caller's pool; MIT OR Apache-2.0, already linked by
 # vault-document.
 rayon = "1"

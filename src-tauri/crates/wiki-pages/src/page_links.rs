@@ -5,8 +5,8 @@ use answer_format::code_fence::{CodeFences, FencedLine};
 use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
-use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::Regex;
+use vault_document::nfc;
 
 use crate::wiki_template::WIKI_DIR;
 
@@ -18,7 +18,7 @@ static LINK: LazyLock<Regex> = LazyLock::new(|| {
 /// `wiki/`; a target that already holds a `/` addresses the vault root and is left alone. Composed,
 /// as slugs are.
 fn page_slug(target: &str) -> Option<String> {
-    let composed = ComposingNormalizerBorrowed::new_nfc().normalize(target);
+    let composed = nfc(target);
     let trimmed = trim(&composed);
     let slug = trimmed.strip_suffix(".md").unwrap_or(trimmed);
     if slug.is_empty() || slug.starts_with("src:") {
