@@ -141,7 +141,7 @@ map 5 of 48 elements and 9 of 42 capabilities name a test, and together they nam
 
 ## Reaching agents Atlas did not start
 
-The idea *Atlas shares the computer*, of the same day, looked at hooks, small programs an agent runs before
+The idea [Atlas shares the computer](share-the-computer.md), of the same day, looked at hooks, small programs an agent runs before
 each command, that make it wait. Here a hook would have to do more:
 
 | Way | What can go wrong |
