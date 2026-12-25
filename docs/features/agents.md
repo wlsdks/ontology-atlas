@@ -39,12 +39,20 @@ its two paths: a conversation inside the app (Agents), or MCP from the agent's o
 terminal (MCP).
 
 **Agents** is one page (`src/views/agents/ui/chat/AgentsBoard.tsx`): a block for each agent a chat opens for, Claude and
-Codex first, with its accounts as rows and the Atlas chat below them. The agents whose runtime the app cannot guard,
-installed or not (`chats` in `chat-agents.ts`), stand behind one line that counts them; it opens a name search over them,
-and each opens its details, with a way to its MCP tab where it has one. An agent Atlas also writes MCP config for carries
+Codex first, with its accounts as rows and the Atlas chat below them. Every other agent of the registry is listed too, none folded
+away (`OtherAgents.tsx`): those whose program is on this computer on one plate, the rest as cells under it, then a cell for an
+agent the list does not hold. An agent Atlas also writes MCP config for carries
 that tool's name, except Claude's: the block reads "Claude" and its chat "Claude Agent", while "Claude Code" names only the
-program and what runs in its terminal. Where another screen named an agent, the page scrolls to its block. **Find agents
-again** stands in the line of the other agents.
+program and what runs in its terminal. Where another screen named an agent, the page scrolls to its block. The bar holds the
+name search, which narrows every agent on the page and reads the maker's line only when no name matches, and **Find agents again**.
+
+**Connecting any agent** (`ConnectSheet.tsx`) takes two steps on one sheet. *Install*: Atlas installs the ones it has a pinned
+package for (`INSTALLABLE_CLI`: Gemini CLI, GitHub Copilot, Grok Build, Qwen Code) into the app's own folder, on one press after the
+command is on screen; where the computer has no npm it shows and gets Node.js first. The others lead to the maker's page, and one
+whose program nobody recorded says that Atlas cannot tell. A copy in the app's folder is not found by name in a terminal, so the
+sheet gives its path. *Connect this folder*: the entry for the agent's own MCP settings, to copy. Agents differ in the format of
+that file and Atlas cannot read it back, so the sheet says both and never says connected. An install goes on when the sheet or the
+page is left; its cell says Installing, or that it stopped, until the next Find agents again (`use-agent-installs.ts`).
 
 **Accounts** are the ones Claude Code uses in a terminal, on macOS and Linux (`src/features/agent-accounts/`). The first is the
 terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
@@ -214,7 +222,7 @@ connectors section closes the tab (see below). The server's lifetime and
 traffic (not resident, no port, no network request; the agent talks to its own provider) sit in
 a hint beside the band's title.
 
-**Find agents again**, in the line of the other agents and in the MCP tab's bar, reruns detection with the login probe. Detection, the
+**Find agents again**, in the bar of both tabs, reruns detection with the login probe. Detection, the
 folder's config status and the connection check are the existing ones; the page adds no
 detection and no network call, and detection runs only while Agents or MCP is open.
 
@@ -275,7 +283,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 
-**Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent no chat opens for leads to that tab (`docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
+**Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent no chat opens for is connected from its own sheet on Agents (before 2026-12-26 it led to this tab, `docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
 
 **Layout.** Three tabs: Agents (`?tab=agents`), MCP (`?tab=mcp`) and Models (`?tab=models`), under one bar whose frame is `page`, so its title stands where every other page's does. Agents is one page of blocks as wide as `--page-max` that scrolls as a whole; every press ends on one of two right edges (`plate.tsx`). MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers; it wears `PAGE_FRAME`, and Models `PAGE_FRAME_FORM`, the 960px column centred at every width. Past `--page-max` the bar's words and all three bodies move right together.
 

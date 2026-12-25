@@ -1,119 +1,135 @@
-import { useId, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { AgentClientId } from '@/entities/vault-session';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { cn } from '@/shared/lib/cn';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { TextPress } from '@/shared/ui/controls/text-press';
-import { Input } from '@/shared/ui/fields/input';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { matchesShelfQuery } from '../../model/agent-paths';
 import type { ChatAgentEntry } from '../../model/chat-agents';
-import { markOf } from '../agent-actions';
+import { useAgentInstalls, type AgentInstall } from '../../model/use-agent-installs';
+import { homeRelative, markOf } from '../agent-actions';
 import { DetailsDialog } from './AgentDialogs';
+import { ConnectSheet, type FolderEntry } from './ConnectSheet';
+import { COLUMNS } from './plate';
 
-/** The folded line names a few of them, those the list puts first. */
-const NAMED = 5;
-const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+/** The one cell that names no agent. */
+const UNLISTED = 'unlisted';
+const CELL =
+  'group flex h-11 w-full min-w-0 items-center gap-3 border-r border-b border-[color:var(--color-divider)] px-6 text-left text-body leading-body hover:bg-[color:var(--color-overlay-2)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)]';
+const CELL_WORD = 'ml-auto shrink-0 font-[var(--font-weight-signature)]';
+const CELL_REST = 'text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-primary)]';
 
-/** Every agent no chat opens for, behind one line that counts them, and the press that looks for all agents anew. */
-export function OtherAgents({ others, finding, openAtFirst, mcpClients, onOpenMcp }: {
+/**
+ * Every agent no chat opens for here: the ones on this computer on one plate, the rest as cells under them, none folded
+ * away. Each has one press, to the sheet that installs it or connects it to the open folder.
+ */
+export function OtherAgents({ here, others, matches, finding, folder, onFindAgain, onRuntimesChanged }: {
+  here: readonly ChatAgentEntry[];
   others: readonly ChatAgentEntry[];
+  /** Whether the name typed above keeps an agent in view. */
+  matches: (entry: ChatAgentEntry) => boolean;
   finding: boolean;
-  /** Where the agents Atlas knows best are missing, one of these may be the person's own. */
-  openAtFirst: boolean;
-  mcpClients: ReadonlySet<AgentClientId>;
-  onOpenMcp: (client: AgentClientId) => void;
+  folder: FolderEntry;
+  onFindAgain: () => void;
+  onRuntimesChanged: () => void;
 }) {
-  const t = useTranslations('agents');
-  const listId = useId();
-  const [query, setQuery] = useArrivalMemory('agents:list-query', '');
-  const [chosenOpen, setOpen] = useArrivalMemory<boolean | null>('agents:not-here-open', null);
-  const open = chosenOpen ?? openAtFirst;
-  const [shown, setShown] = useState<{ entry: ChatAgentEntry; open: boolean } | null>(null);
-  const found = others.filter((entry) => matchesShelfQuery({ ...entry.runtime, label: `${entry.label} ${entry.runtime.label}` }, query));
-  const client = shown?.entry.client?.id;
-  const close = () => setShown((last) => last && { ...last, open: false });
+  const t = useTranslations('agents.chat');
+  const { installs, install } = useAgentInstalls(others.filter((entry) => entry.install === 'app').map((entry) => entry.id), onRuntimesChanged);
+  const [sheet, setSheet] = useState<{ id: string; wasHere: boolean; shows: 'connect' | 'details' | null } | null>(null);
+  const shown = sheet ? [...here, ...others].find((entry) => entry.id === sheet.id) ?? null : null;
+  const list = useRef<HTMLDivElement>(null);
+  const openSheet = (id: string, wasHere: boolean) => setSheet({ id, wasHere, shows: 'connect' });
+  const show = (shows: 'connect' | 'details' | null) => setSheet((last) => last && { ...last, shows });
+
+  /** The cell that opened the sheet is gone once its agent is here: the focus follows the agent. */
+  const followToPlate = () => {
+    if (!sheet || sheet.shows !== null || sheet.wasHere || shown?.install !== 'here') return;
+    const press = list.current?.querySelector<HTMLElement>(`[data-testid="agents-chat-row-${CSS.escape(sheet.id)}"]`);
+    press?.focus({ preventScroll: true });
+    press?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const hereShown = here.filter(matches);
+  const othersShown = others.filter(matches);
   return (
-    <section aria-label={t('chat.others', { count: others.length })} className="min-w-0 px-6 pt-1 xl:pt-2">
-      <div className="flex min-w-0 items-center justify-between gap-6">
-        {others.length > 0 ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={listId}
-            data-testid="agents-not-here-toggle"
-            onClick={() => setOpen(!open)}
-            className={cn('group -my-1 flex min-w-0 items-center gap-3 rounded-chip py-1 text-left text-body leading-body text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]', FOCUS)}
-          >
-            <span className="shrink-0">{t('chat.others', { count: others.length })}</span>
-            {open ? null : (
-              <span className="min-w-0 truncate text-[color:var(--color-text-tertiary)]">
-                {t('chat.othersSome', { names: others.slice(0, NAMED).map((entry) => entry.label).join(', ') })}
+    <div ref={list} className="grid gap-3 xl:gap-4">
+      {hereShown.length > 0 ? (
+        <ul data-testid="agents-here" className={cn(COLUMNS, 'rounded-panel bg-[color:var(--color-elevated)]')}>
+          {hereShown.map((entry) => (
+            <li key={entry.id} className="col-span-full grid min-h-16 grid-cols-subgrid items-center border-t border-[color:var(--color-divider)] py-2 text-body leading-body first:border-t-0">
+              <span className="flex min-w-0 items-center gap-3">
+                <MakerMark src={markOf(entry.runtime, entry.client).icon} />
+                <h2 className="min-w-0 text-title leading-title font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{entry.label}</h2>
               </span>
-            )}
-            <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('shrink-0 text-[color:var(--color-text-tertiary)] transition-transform duration-[var(--motion-fast)]', open && 'rotate-90')} />
-          </button>
-        ) : <span />}
-        <TextPress data-testid="agents-find-again" busy={finding} onClick={() => announceAcpRuntimesChanged()}>{t(finding ? 'board.finding' : 'board.findAgain')}</TextPress>
-      </div>
-      <div id={listId} hidden={!open}>
-        {open && others.length > 0 ? (
-          <>
-            <Input
-              aria-label={t('board.shelf.search')}
-              size="md"
-              type="search"
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              placeholder={t('board.shelf.search')}
-              data-testid="agents-shelf-search"
-              onChange={(event) => setQuery(event.target.value)}
-              className="mt-3 w-87 max-w-full xl:w-120"
-            />
-            <ul data-testid="agents-not-here" className="mt-2">
-              {found.map((entry) => (
-                <li key={entry.id} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    data-testid={`agents-chat-row-${entry.id}`}
-                    onClick={() => setShown({ entry, open: true })}
-                    className={cn('grid h-10 w-full min-w-0 grid-cols-[9.5rem_minmax(0,1fr)_auto] items-center gap-x-6 rounded-chip text-left text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-1)] xl:grid-cols-[13rem_minmax(0,1fr)_auto] xl:gap-x-10', FOCUS)}
-                  >
-                    <span className="flex min-w-0 items-center gap-3 text-[color:var(--color-text-primary)]">
-                      <MakerMark src={markOf(entry.runtime, entry.client).icon} size="sm" />
-                      <span className="truncate">{entry.label}</span>
-                    </span>
-                    <span lang="en" className="truncate text-[color:var(--color-text-tertiary)]">{entry.runtime.description}</span>
-                    <span className="text-[color:var(--color-text-secondary)]">{entry.runtime.cliPath === null ? null : t('chat.here')}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {found.length === 0 ? (
-              <p className="py-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('board.shelf.none', { query: query.trim() })}</p>
-            ) : null}
-          </>
+              <span className="grid min-w-0 gap-0.5 break-keep">
+                <span className="font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t('here')}</span>
+                <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('terminalOnly')}</span>
+              </span>
+              <span className="col-span-2 flex min-w-0 items-center justify-between gap-6">
+                <span className="min-w-0 font-mono text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{homeRelative(entry.runtime.cliPath ?? '')}</span>
+                <TextPress lead aria-haspopup="dialog" aria-label={t('connect.title', { agent: entry.label })} data-testid={`agents-chat-row-${entry.id}`} onClick={() => openSheet(entry.id, true)}>
+                  {t('connectMcp')}
+                </TextPress>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <section aria-label={t('others', { count: others.length })} className="grid min-w-0 gap-3">
+        {othersShown.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-6 pt-3">
+            <h2 className="shrink-0 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('others', { count: othersShown.length })}</h2>
+            <p className="min-w-0 break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{t('othersNote')}</p>
+          </div>
         ) : null}
-      </div>
-      {shown ? (
-        <DetailsDialog
-          entry={shown.entry}
-          open={shown.open}
-          onClose={close}
-          toMcp={
-            client && mcpClients.has(client) ? (
-              <TextPress lead data-testid={`agents-chat-to-mcp-${client}`} onClick={() => { close(); onOpenMcp(client); }}>{t('chat.toMcp')}</TextPress>
-            ) : null
-          }
+        {/* Clipped, not hidden: a hidden overflow still scrolls to a focused cell, by the pixels that hang over. */}
+        <div className="overflow-clip rounded-panel border border-[color:var(--color-divider)]">
+          {/* The cells draw their own right and lower lines; those on the edge fall outside the frame, which draws them. */}
+          <ul data-testid="agents-not-here" className="-mr-px -mb-px grid grid-cols-3 xl:grid-cols-4">
+            {othersShown.map((entry) => (
+              <li key={entry.id} className="min-w-0">
+                <button type="button" aria-haspopup="dialog" data-testid={`agents-chat-row-${entry.id}`} onClick={() => openSheet(entry.id, false)} className={CELL}>
+                  <MakerMark src={markOf(entry.runtime, entry.client).icon} size="cell" />
+                  <span title={entry.label} className="min-w-0 truncate text-[color:var(--color-text-primary)]">{entry.label}</span>
+                  <CellWord install={installs.get(entry.id)} finding={finding} />
+                </button>
+              </li>
+            ))}
+            <li className="min-w-0">
+              <button type="button" aria-haspopup="dialog" data-testid="agents-chat-row-unlisted" onClick={() => openSheet(UNLISTED, true)} className={CELL}>
+                <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-[color:var(--color-text-secondary)]"><Plus size={ICON_SIZE.lg} /></span>
+                <span title={t('unlisted')} className="min-w-0 truncate text-[color:var(--color-text-primary)]">{t('unlisted')}</span>
+                <span className={cn(CELL_WORD, CELL_REST)}>{t('connectMcp')}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </section>
+      {sheet && (shown || sheet.id === UNLISTED) ? (
+        <ConnectSheet
+          entry={shown}
+          open={sheet.shows === 'connect'}
+          install={installs.get(sheet.id)}
+          finding={finding}
+          folder={folder}
+          onInstall={(withNode) => void install(sheet.id, withNode)}
+          onFindAgain={onFindAgain}
+          onDetails={() => show('details')}
+          onClose={() => show(null)}
+          onExited={followToPlate}
         />
       ) : null}
-    </section>
+      {shown ? <DetailsDialog entry={shown} open={sheet?.shows === 'details'} onClose={() => show(null)} /> : null}
+    </div>
   );
+}
+
+function CellWord({ install, finding }: { install: AgentInstall | undefined; finding: boolean }) {
+  const t = useTranslations('agents.chat.cell');
+  if (install?.is === 'installing' || (install?.is === 'installed' && finding)) return <span className={cn(CELL_WORD, 'text-[color:var(--color-text-secondary)]')}>{t('installing')}</span>;
+  // Node.js is asked for before anything was tried, so that is no failure.
+  if (install?.is === 'failed' && !install.needsNode) return <span className={cn(CELL_WORD, 'text-[color:var(--color-status-warning)]')}>{t('failed')}</span>;
+  return <span className={cn(CELL_WORD, CELL_REST)}>{t('install')}</span>;
 }

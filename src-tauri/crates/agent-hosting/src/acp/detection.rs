@@ -37,6 +37,8 @@ pub struct AcpRuntimeStatus {
     /// For `cli-unknown` the work is ours: add the executable to `UNDERLYING_CLI`.
     pub state: String,
     pub cli_path: Option<String>,
+    /// The program is the copy Atlas installed into its own folder, which no terminal finds by name.
+    pub cli_in_app: bool,
     /// Present means npx is skipped.
     pub adapter_path: Option<String>,
     /// npx branch only.
@@ -144,6 +146,12 @@ pub(crate) fn detect_runtimes(
                 }
                 .to_string(),
                 state: state.to_string(),
+                cli_in_app: cli.as_deref().is_some_and(|path| {
+                    [managed_bin, managed_node_bin]
+                        .into_iter()
+                        .flatten()
+                        .any(|folder| path.starts_with(folder))
+                }),
                 cli_path: cli.map(to_string_lossy),
                 adapter_path: program.map(to_string_lossy),
                 adapter_package: match &agent.launch {
