@@ -710,29 +710,20 @@ fn two_asks_for_load_at_once_are_both_answered_from_one_reading() {
     assert_eq!(computer.reads().computers, 1);
 }
 
-/// A stand-in session: this test binary copied under the name `claude`, so the kernel names it as
-/// Claude Code. It has a `stepCpuCores` only when the page sent step starts, and none is known from
-/// one sample. No message prints an answer: it lists the programs of the computer it ran on.
+/// A stand-in session: a small program under the name `claude`, so the kernel names it as Claude
+/// Code. It has a `stepCpuCores` only when the page sent step starts, and none is known from one
+/// sample. No message prints an answer: it lists the programs of the computer it ran on.
 #[cfg(target_os = "macos")]
 #[test]
 fn load_is_measured_for_the_sessions_and_steps_it_is_sent() {
-    const PLAYS_THE_SESSION: &str = "ATLAS_TEST_PLAYS_THE_SESSION";
-    if std::env::var_os(PLAYS_THE_SESSION).is_some() {
-        std::thread::sleep(Duration::from_secs(60));
-        return;
-    }
     let folder = repository();
     let program = folder.path().join("claude");
-    std::fs::copy(std::env::current_exe().expect("this program"), &program).expect("a copy");
-    let (_, module) = module_path!()
-        .split_once("::")
-        .expect("the crate's name first");
-    let this_test = "load_is_measured_for_the_sessions_and_steps_it_is_sent";
+    crate::test_program::place_program(&program);
     let session = Session(
         Command::new(&program)
-            .args(["--exact", &format!("{module}::{this_test}")])
-            .env(PLAYS_THE_SESSION, "1")
+            .args(["-c", "read -r _"])
             .current_dir(folder.path())
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

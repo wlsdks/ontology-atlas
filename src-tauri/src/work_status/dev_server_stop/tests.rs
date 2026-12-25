@@ -679,7 +679,7 @@ mod on_this_mac {
     use machine_calls::signal::{exit_uncollected, kill_group};
 
     const TEST_NAME: &str = "a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on";
-    const ROLE: &str = "ATLAS_STOP_TEST_ROLE";
+    const PLAYS_THE_SERVER: &str = "ATLAS_STOP_TEST_PLAYS_THE_SERVER";
     const PORT_FILE: &str = "ATLAS_STOP_TEST_PORT_FILE";
     const HANG_LIMIT: Duration = Duration::from_secs(60);
 
@@ -693,7 +693,7 @@ mod on_this_mac {
         }
     }
 
-    /// Runs this test alone, where `ROLE` makes it play a stand-in.
+    /// Runs this test alone, where `PLAYS_THE_SERVER` makes it the server.
     fn arguments() -> [String; 3] {
         let (_, module) = module_path!().split_once("::").expect("a module");
         [
@@ -703,27 +703,17 @@ mod on_this_mac {
         ]
     }
 
-    fn play(role: &str) {
-        if role == "server" {
-            let server = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
-            let port = server.local_addr().expect("bound").port();
-            let file = PathBuf::from(std::env::var_os(PORT_FILE).expect("the port file"));
-            let unfinished = file.with_extension("next");
-            std::fs::write(&unfinished, port.to_string()).expect("the port is told");
-            std::fs::rename(unfinished, file).expect("the port is told whole");
-            std::thread::sleep(HANG_LIMIT);
-        } else {
-            let server = std::env::current_exe()
-                .expect("this program")
-                .with_file_name("node");
-            let _ = Command::new("/bin/sh")
-                .args(["-c", "\"$0\" \"$@\"; true"])
-                .arg(server)
-                .args(arguments())
-                .env(ROLE, "server")
-                .status();
-            std::thread::sleep(HANG_LIMIT);
-        }
+    /// The server is the child of a shell, and the agent goes on after it.
+    const STARTS_THE_SERVER: &str = "/bin/sh -c '\"$0\" \"$@\"; true' \"$0\" \"$@\"; /bin/sleep 60";
+
+    fn play_the_server() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = server.local_addr().expect("bound").port();
+        let file = PathBuf::from(std::env::var_os(PORT_FILE).expect("the port file"));
+        let unfinished = file.with_extension("next");
+        std::fs::write(&unfinished, port.to_string()).expect("the port is told");
+        std::fs::rename(unfinished, file).expect("the port is told whole");
+        std::thread::sleep(HANG_LIMIT);
     }
 
     fn port_told_in(file: &Path) -> u16 {
@@ -739,22 +729,27 @@ mod on_this_mac {
 
     #[test]
     fn a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on() {
-        if let Ok(role) = std::env::var(ROLE) {
-            play(&role);
+        if std::env::var_os(PLAYS_THE_SERVER).is_some() {
+            play_the_server();
             return;
         }
         let base = tempfile::tempdir().expect("a temporary folder");
         let base = crate::verbatim::canonicalize(base.path()).expect("its canonical path");
         let repository = repository_in(&base);
-        let this_program = std::env::current_exe().expect("this program");
-        for name in ["claude", "node"] {
-            std::fs::copy(&this_program, base.join(name)).expect("a stand-in program");
-        }
+        let program = base.join("claude");
+        crate::test_program::place_program(&program);
+        // Only a program named as a runtime may be stopped. A link has its name and, unlike a copy, is no
+        // new file of 320 MB for macOS to check.
+        let server = base.join("node");
+        std::fs::hard_link(std::env::current_exe().expect("this program"), &server)
+            .expect("a second name for this program");
         let port_file = base.join("port");
         let agent = KilledWithItsGroup(
-            Command::new(base.join("claude"))
+            Command::new(program)
+                .args(["-c", STARTS_THE_SERVER])
+                .arg(server)
                 .args(arguments())
-                .env(ROLE, "agent")
+                .env(PLAYS_THE_SERVER, "1")
                 .env(PORT_FILE, &port_file)
                 .current_dir(&repository)
                 .process_group(0)
