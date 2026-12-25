@@ -56,8 +56,14 @@ struct StandIn {
     ways: Arc<Mutex<Vec<End>>>,
     /// It goes on when it is only asked to end.
     does_not_listen: Arc<AtomicBool>,
+    /// Nobody can tell what became of it when it is asked to end.
+    asks_fail: Arc<AtomicBool>,
+    /// What happens while it is asked to end.
+    meanwhile: Arc<Mutex<Option<Meanwhile>>>,
     leaves: Arc<Mutex<Option<Mark>>>,
 }
+
+type Meanwhile = Box<dyn FnOnce() + Send>;
 
 /// What a program is reached by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,6 +131,13 @@ impl Programs for StandIn {
         self.ended.lock().unwrap().push(session.to_string());
         self.ways.lock().unwrap().push(how);
         self.reached(Reach::End);
+        let meanwhile = locked(&self.meanwhile).take();
+        if let Some(happens) = meanwhile {
+            happens();
+        }
+        if how == End::Asked && self.asks_fail.load(Ordering::Relaxed) {
+            return Err("failed to signal process group 1: EPERM".to_string());
+        }
         let goes_on = how == End::Asked && self.does_not_listen.load(Ordering::Relaxed);
         Ok(if goes_on { Tree::StillRuns } else { Tree::Gone })
     }
@@ -167,6 +180,8 @@ impl App {
             ended: Arc::default(),
             ways: Arc::default(),
             does_not_listen: Arc::default(),
+            asks_fail: Arc::default(),
+            meanwhile: Arc::default(),
             leaves: Arc::default(),
         };
         let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
@@ -386,6 +401,15 @@ impl App {
         files
             .map(|file| file["path"].as_str().unwrap().to_string())
             .collect()
+    }
+
+    /// The names of those a page that was just loaded could take back.
+    fn listed(&self) -> Vec<Value> {
+        let Dispatched::Answered(told) = self.acts.ask("agent_conversations", &json!({})) else {
+            panic!("it reads a map in memory")
+        };
+        let told: Vec<Value> = serde_json::from_str(&told.into_string()).unwrap();
+        told.iter().map(|one| one["conversation"].clone()).collect()
     }
 
     /// Every line of the act log.
@@ -694,6 +718,94 @@ fn an_agent_that_does_not_listen_is_told_to_run_still_and_ends_at_once_only_when
     let (_, told) = app.told("agent_end", &end("at-once")).unwrap();
     assert_eq!(told["kind"], "done");
     assert_eq!(locked(&app.programs.ways)[..2], [End::Asked, End::AtOnce]);
+    assert!(app.conversations.get(&talk).is_none());
+}
+
+/// [R-LIFE-8] Between the two requests of an End, and while either of them runs.
+#[test]
+fn a_conversation_that_is_ending_is_held_and_nothing_goes_on_in_it_without_a_person() {
+    let mut app = App::new("ending");
+    let talk = app.opens(&app.start_asked());
+    assert_eq!(app.listed(), [json!(talk)]);
+    app.asks(&talk, "Improve the note.").unwrap();
+    let prompt = app.prompted();
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let was_held = Arc::new(AtomicBool::new(false));
+    let (conversations, name, seen) = (
+        app.conversations.clone(),
+        talk.clone(),
+        Arc::clone(&was_held),
+    );
+    *locked(&app.programs.meanwhile) = Some(Box::new(move || {
+        let is_held = conversations.get(&name).is_some_and(|it| it.is_ending());
+        seen.store(is_held, Ordering::Relaxed);
+    }));
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let (_, told) = app.told("agent_end", &end).unwrap();
+    assert_eq!(told["kind"], "unknown");
+    assert!(
+        was_held.load(Ordering::Relaxed),
+        "[R-LIFE-8] no setting and no reload reached it while it was asked to end"
+    );
+
+    assert!(app.listed().is_empty(), "a reload would take it back");
+    app.wants(7, "Write", &app.vault.join("note.md"));
+    let card = app.card(&talk);
+    app.presses(&talk, card, "reject").unwrap();
+    assert_eq!(app.answered(7), "reject");
+    app.turn_ends(&talk, &prompt);
+    assert_eq!(app.asks(&talk, "Go on."), refused("prompt-not-open"));
+}
+
+#[test]
+fn what_a_page_was_ending_ends_for_good_when_that_page_goes_wherever_the_end_stood() {
+    let mut app = App::new("page-gone");
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let end = |talk: &str| json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let ended_for_good = |app: &App, ways: usize| {
+        until("nobody is left to end it, so Atlas does", || {
+            let told = locked(&app.programs.ways);
+            told.len() == ways && told.last() == Some(&End::ForGood)
+        });
+    };
+    let between = app.opens(&app.start_asked());
+    app.told("agent_end", &end(&between)).unwrap();
+    app.conversations.page_gone("another-window");
+    assert!(app.conversations.get(&between).is_some());
+    app.conversations.page_gone("main");
+    assert!(app.conversations.get(&between).is_none());
+    ended_for_good(&app, 2);
+
+    let during = app.opens(&app.start_asked());
+    let conversations = app.conversations.clone();
+    let goes: Meanwhile = Box::new(move || conversations.page_gone("main"));
+    *locked(&app.programs.meanwhile) = Some(goes);
+    app.told("agent_end", &end(&during)).unwrap();
+    assert!(app.conversations.get(&during).is_none());
+    ended_for_good(&app, 4);
+
+    let before = app.opens(&app.start_asked());
+    let offered = app.acts.offer("agent_end", &end(&before)).unwrap();
+    app.conversations.page_gone("main");
+    let kept = app.conversations.get(&before).is_some();
+    assert!(kept, "nobody had begun to end it");
+    let press = json!({ "act": "agent_end", "id": offered["id"] });
+    app.acts.pressed(&press).unwrap();
+    assert!(app.conversations.get(&before).is_none());
+    ended_for_good(&app, 6);
+}
+
+/// macOS answers `EPERM` for a group of which only exited programs are left, and Windows ends no other way.
+#[test]
+fn an_agent_whose_end_failed_can_be_ended_by_force() {
+    let mut app = App::new("ask-fails");
+    let talk = app.opens(&app.start_asked());
+    app.programs.asks_fail.store(true, Ordering::Relaxed);
+    let end = |how: &str| json!({ "conversation": talk, "keeps": "nothing", "how": how });
+    let (_, told) = app.told("agent_end", &end("asked")).unwrap();
+    assert_eq!(told["kind"], "unknown");
+    let forced = app.act("agent_end", &end("at-once"));
+    assert!(forced.is_ok(), "[R-LIFE-8] nobody could end it: {forced:?}");
     assert!(app.conversations.get(&talk).is_none());
 }
 

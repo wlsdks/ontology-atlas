@@ -40,6 +40,8 @@ pub(crate) struct AgentEndTarget {
     conversation: String,
     keeps: EndKeeps,
     how: EndHow,
+    /// Which page of its window asked.
+    page: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,8 +88,12 @@ impl Performs<AgentEnd> for Conversations {
         Some(|conversations, cleared| conversations.ends(cleared.target()));
 
     fn offer(&self, input: AgentEndInput, _: &Budget) -> OfferOf<AgentEnd, Self> {
+        let conversation = input.conversation.as_str().to_string();
+        let held = self.get(&conversation);
+        let held = held.ok_or(Halt::Refused(AgentEndFailure::ConversationGone))?;
         let target = AgentEndTarget {
-            conversation: input.conversation.as_str().to_string(),
+            page: self.pages_of(&held.window),
+            conversation,
             keeps: input.keeps,
             how: input.how,
         };
@@ -132,33 +138,35 @@ impl Conversations {
             EndHow::Asked => End::Asked,
             EndHow::AtOnce => End::AtOnce,
         };
-        self.end(&target.conversation, target.keeps, how)
+        self.end(target, how)
     }
 
-    /// Blocks until its program is gone, or is known to go on. One that goes on keeps its conversation, or
-    /// nobody could ask again.
-    fn end(&self, id: &str, keeps: EndKeeps, how: End) -> Became<(), AgentEndFailure> {
-        let found = match keeps {
-            EndKeeps::Nothing => self.let_go(id),
-            EndKeeps::WhatWasSaid => self.get(id),
-        };
-        let Some((conversation, needs)) = found.zip(self.needs()) else {
+    /// Blocks until its program is gone, or is known to go on. Meanwhile the conversation stays among those
+    /// held, where a setting reaches it, and one that goes on stays there to be ended again.
+    fn end(&self, target: &AgentEndTarget, how: End) -> Became<(), AgentEndFailure> {
+        let held = self.get(&target.conversation);
+        let Some((conversation, needs)) = held.zip(self.needs()) else {
             return Became::NotDone(AgentEndFailure::ConversationGone);
         };
-        let closings = self.closings_of(&conversation.window);
         let program = conversation.program.get();
         let ended = program.map(|program| program.end(needs.programs.as_ref(), how));
-        match ended {
-            None | Some(Ok(Tree::Gone)) => return Became::Done(()),
-            Some(Ok(Tree::StillRuns)) => log::warn!("an agent was asked to end and still runs"),
-            Some(Err(error)) => log::warn!("an agent kept running: {error}"),
+        let became = match ended {
+            None | Some(Ok(Tree::Gone)) => Became::Done(()),
+            Some(Ok(Tree::StillRuns)) => {
+                log::warn!("an agent was asked to end and still runs");
+                Became::Unknown
+            }
+            Some(Err(error)) => {
+                log::warn!("an agent kept running: {error}");
+                Became::Unknown
+            }
+        };
+        let is_over = became == Became::Done(()) && target.keeps == EndKeeps::Nothing;
+        // The page that asked went meanwhile, and nobody else would ask again.
+        let is_nobodys = self.pages_of(&conversation.window) != target.page;
+        if is_over || is_nobodys {
+            drop(self.let_go(&target.conversation));
         }
-        let window = conversation.window.clone();
-        self.keep(conversation);
-        if self.closings_of(&window) != closings {
-            // Its window closed meanwhile, and nobody could ask again.
-            drop(self.let_go(id));
-        }
-        Became::Unknown
+        became
     }
 }

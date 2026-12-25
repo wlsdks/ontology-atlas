@@ -41,6 +41,8 @@ struct Shared {
     asking: Mutex<Asking>,
     /// How often a window of each label was closed.
     closings: Mutex<HashMap<String, u32>>,
+    /// How many pages of each window are gone, its last one too.
+    pages: Mutex<HashMap<String, u32>>,
 }
 
 /// One conversation. It ends once nobody holds this any more.
@@ -86,7 +88,9 @@ pub(super) struct RunningProgram {
     pub(super) session: String,
     /// Set before Atlas ends it, so its end is told as asked for.
     pub(super) was_asked: Arc<AtomicBool>,
-    /// It was asked to end, and still ran.
+    /// Set before the first request to end it, and for good: whatever becomes of that, nobody goes on with it.
+    pub(super) is_ending: Arc<AtomicBool>,
+    /// It was asked to end, and was not seen to.
     pub(super) went_on: Arc<AtomicBool>,
 }
 
@@ -107,10 +111,11 @@ impl ProgramNow {
 impl RunningProgram {
     pub(super) fn end(&self, programs: &dyn Programs, how: End) -> Result<Tree, String> {
         self.was_asked.store(true, Ordering::Release);
-        let became = programs.end(&self.session, how)?;
-        self.went_on
-            .store(became == Tree::StillRuns, Ordering::Release);
-        Ok(became)
+        self.is_ending.store(true, Ordering::Release);
+        let became = programs.end(&self.session, how);
+        let is_gone = matches!(became, Ok(Tree::Gone));
+        self.went_on.store(!is_gone, Ordering::Release);
+        became
     }
 }
 
@@ -138,6 +143,12 @@ pub(super) fn recorded(conversation: &str, runtime_id: &str, vault: &str) -> Rec
 }
 
 impl HeldConversation {
+    /// It takes no new turn, no allow without a person, and no page that was loaded again.
+    pub(super) fn is_ending(&self) -> bool {
+        let program = self.program.get();
+        program.is_some_and(|program| program.is_ending.load(Ordering::Acquire))
+    }
+
     pub(super) fn went_on(&self) -> bool {
         let program = self.program.get();
         program.is_some_and(|program| program.went_on.load(Ordering::Acquire))
@@ -185,6 +196,7 @@ impl Conversations {
         // One lock, or two starts would take the last place. The starting are read first: one that runs
         // meanwhile is then counted twice, and never missed.
         let held = locked(&self.0.held);
+        let starting = self.0.starting.load(Ordering::Acquire);
         let runs =
             |held: &&Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
         let running = held.values().filter(runs).count();
@@ -196,7 +208,6 @@ impl Conversations {
     }
 
     pub(crate) fn begun_with(needs: NeedsOfConversations) -> Self {
-        let starting = self.0.starting.load(Ordering::Acquire);
         Self::of_needs(Some(needs))
     }
 
@@ -208,6 +219,7 @@ impl Conversations {
             // Until the page tells the person's setting, every write asks.
             asking: Mutex::new(Asking::EveryWrite),
             closings: Mutex::default(),
+            pages: Mutex::default(),
         }))
     }
 
@@ -239,8 +251,29 @@ impl Conversations {
         locked(&self.0.held).remove(id)
     }
 
+    /// The page of `window` is gone. What it was ending ends for good: it alone would have asked again.
+    pub(crate) fn page_gone(&self, window: &str) {
+        *locked(&self.0.pages).entry(window.to_string()).or_default() += 1;
+        let gone: Vec<_> = {
+            let mut held = locked(&self.0.held);
+            let is_left = |conversation: &HeldConversation| {
+                conversation.window == window && conversation.is_ending()
+            };
+            held.extract_if(|_, conversation| is_left(conversation))
+                .collect()
+        };
+        drop(gone);
+    }
+
+    /// Tells a page of a window apart from the one loaded after it.
+    pub(super) fn pages_of(&self, window: &str) -> u32 {
+        let pages = locked(&self.0.pages);
+        pages.get(window).copied().unwrap_or_default()
+    }
+
     /// No page comes back for the conversations of a closed window.
     pub(crate) fn window_closed(&self, window: &str) {
+        self.page_gone(window);
         *locked(&self.0.closings)
             .entry(window.to_string())
             .or_default() += 1;

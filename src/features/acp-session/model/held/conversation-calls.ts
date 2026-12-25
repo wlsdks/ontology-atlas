@@ -23,10 +23,7 @@ export const askAgent = async (input: Sent<AgentPromptInput>) => endedOf(await o
 export const answerRequest = async (input: Sent<RequestAnswerInput>) => endedOf(await offerAndPress('request_answer', input));
 export const chooseForAgent = async (input: Sent<AgentChoiceInput>) => endedOf(await offerAndPress('agent_choice', input));
 
-/**
- * An agent that goes on after it was asked to end is ended at once: no screen has a place yet where a
- * person could wait for it or say so.
- */
+/** An agent that goes on after it was asked to end is ended at once: a person who pressed End wants it ended. */
 export async function endConversation(conversation: string, keeps: AgentEndInput['keeps'] = 'nothing'): Promise<Ended<null>> {
   const end = async (how: AgentEndInput['how']) => endedOf(await offerAndPress('agent_end', { conversation, keeps, how }));
   const asked = await end('asked');

@@ -2,7 +2,7 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface ConversationsOperations {
-  /** The conversations with agents that the app holds. */
+  /** The conversations with agents that the app holds, but for those it is ending. */
   agent_conversations: { kind: 'query'; input: AgentConversationsInput; output: Array<ConversationHeld>; code: never };
   /** The agent programs whose conversations the app holds, and not the page. */
   agent_programs_in_app: { kind: 'fetch'; input: AgentProgramsInAppInput; output: ProgramsInApp; code: never };

@@ -161,6 +161,7 @@ fn speak(
     let running = RunningProgram {
         session: started.session.clone(),
         was_asked: Arc::default(),
+        is_ending: Arc::default(),
         went_on: Arc::default(),
     };
     if conversation.fix_id.is_some() {

@@ -152,6 +152,9 @@ impl Performs<AgentPrompt> for Conversations {
         let Some(held) = self.get(&target.conversation) else {
             return Became::NotDone(AgentPromptFailure::ConversationGone);
         };
+        if held.is_ending() {
+            return Became::NotDone(AgentPromptFailure::NotOpen);
+        }
         let sent = held
             .handle
             .prompt(target.request.clone(), target.terms.clone());
