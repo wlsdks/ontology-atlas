@@ -143,6 +143,25 @@ describe('what a card may answer here', () => {
     expect(screen.queryByTestId('running-ask-open-there')).not.toBeNull();
   });
 
+  const outside = (words: string[], full: string | null, tool = 'Bash') =>
+    ({ kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: 0, question: null, push: null, terminal: null, folder: '/repo', step: { step: { tool, line: { words, full, description: null, scriptLines: null, kind: null } } } }) as unknown as AtlasAsk;
+
+  it('says that more follows where a command is shown in part, and nothing where all of it is there', () => {
+    const { rerender, unmount } = render(card(outside(['npm', 'publish', '--dry-run'], 'npm publish --dry-run && rm -rf dist')));
+    expect(screen.getByTestId('running-ask-goes-on')).toHaveTextContent(en.workStatus.ask.commandGoesOn);
+    rerender(card(outside(['npm', 'publish', '--dry-run'], 'npm  publish --dry-run')));
+    expect(screen.queryByTestId('running-ask-goes-on')).toBeNull();
+    unmount();
+    layOut({ down: 20 });
+    render(card(outside(['git', 'log'], 'git log')));
+    expect(screen.queryByTestId('running-ask-goes-on')).not.toBeNull();
+  });
+
+  it('names the file an outside agent waits to write', () => {
+    const { container } = render(card(outside(['src/pay/total.ts'], null, 'Write')));
+    expect(container).toHaveTextContent('Wants to change total.ts');
+  });
+
   it('names the folder to open, with no door, when the request\u2019s own conversation cannot open from here', () => {
     render(card(askOf({ choices: [], openThere: false, folder: '/repo/.claude/worktrees/b' })));
     expect(screen.queryByTestId('running-ask-open-there')).toBeNull();

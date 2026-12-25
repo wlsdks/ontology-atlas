@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { promisify } from 'node:util';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
 import {
   EXIT,
@@ -18,8 +18,12 @@ import {
 const execFileAsync = promisify(execFile);
 const SCRIPT = new URL('./rooted-mcp-read.mjs', import.meta.url).pathname;
 
+const made = [];
+after(() => Promise.all(made.map((root) => rm(root, { recursive: true, force: true }))));
+
 async function roots(prefix = 'rooted-mcp-read-') {
   const root = await mkdtemp(join(tmpdir(), prefix));
+  made.push(root);
   const vaultRoot = join(root, 'vault');
   const repoRoot = join(root, 'repo');
   await Promise.all([mkdir(vaultRoot), mkdir(repoRoot)]);

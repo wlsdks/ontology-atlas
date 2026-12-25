@@ -68,7 +68,7 @@ const MAIN_CHECKOUT_ID: &str = "main";
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionRow"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SessionRow {
-    /// The worktree the session's own folder lies in.
+    /// The worktree the session's own folder lies in, or the task under `inTasks`.
     worktree_id: String,
     pid: u32,
     /// None: the list was not read lately, and what it last said of the session no longer stands.
@@ -128,6 +128,11 @@ pub(crate) struct SessionsRead {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     rows: Option<Vec<SessionRow>>,
+    /// The sessions in the folder of a task Atlas started that is no worktree of the repository
+    /// asked for, each with its task's id as `worktreeId`. Absent with `rows`, and when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    in_tasks: Option<Vec<SessionRow>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -182,8 +187,8 @@ static LIST_IS_ON: AtomicBool = AtomicBool::new(false);
 /// One read of every config home ends within this, however many homes it asks.
 pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 
-/// Each Claude Code session standing in one of the repository's worktrees, with what it says of
-/// itself, and how the last read went. Reads the list when `Pace` allows, else answers from the
+/// Each Claude Code session standing in one of the repository's worktrees or in a task's folder, with
+/// what it says of itself, and how the last read went. Reads the list when `Pace` allows, else answers from the
 /// last one; `None` while another read runs or the read is not switched on. A config home that
 /// cannot be read keeps its sessions, and each its word while that stands (`HeldList`). An ask
 /// holding the current serial gets no rows.
@@ -195,7 +200,7 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 /// `processes` is `None` when the system refused them. A system on which the list is never run says
 /// so then as well.
 pub(super) fn sessions_read(
-    root: &Path,
+    folders: &Folders,
     processes: Option<&[AgentProcess]>,
     working_folder: &Path,
     held_serial: Option<u64>,
@@ -211,7 +216,7 @@ pub(super) fn sessions_read(
         STEPS.renew();
     }
     let read = read_held(
-        root,
+        folders,
         processes,
         working_folder,
         held_serial,
@@ -236,12 +241,57 @@ fn refused(held_serial: Option<u64>) -> Option<SessionsRead> {
         status: ReadStatus::Refused,
         read_serial: held_serial.unwrap_or_default(),
         rows: None,
+        in_tasks: None,
     })
+}
+
+/// Where a session of an answer may stand.
+#[derive(Default)]
+pub(super) struct Folders {
+    /// The repository asked for: every worktree of it. None where only tasks are asked for.
+    pub(super) root: Option<PathBuf>,
+    /// The folder of each task Atlas started whose terminal is open here, with the task's id. Rust
+    /// takes them from its own list and never from the page.
+    pub(super) tasks: Vec<(PathBuf, String)>,
+}
+
+impl Folders {
+    fn all(&self) -> AllFolders {
+        let worktrees = self.root.as_deref().map(worktree_folders);
+        AllFolders::of(worktrees.unwrap_or_default(), &self.tasks)
+    }
+}
+
+struct AllFolders {
+    folders: Vec<(PathBuf, String)>,
+    /// How many of `folders`, from the first, are worktrees of the repository.
+    worktrees: usize,
+}
+
+impl AllFolders {
+    /// The worktrees, then the task folders that are none of them.
+    fn of(mut folders: Vec<(PathBuf, String)>, tasks: &[(PathBuf, String)]) -> Self {
+        let worktrees = folders.len();
+        for (folder, task) in tasks {
+            let folder = normalize(&folder.to_string_lossy());
+            if !folders.iter().any(|(listed, _)| *listed == folder) {
+                folders.push((folder, task.clone()));
+            }
+        }
+        Self { folders, worktrees }
+    }
+
+    fn is_of_task(&self, id: &str) -> bool {
+        self.folders
+            .iter()
+            .skip(self.worktrees)
+            .any(|(_, task)| task == id)
+    }
 }
 
 /// `sessions_read` with the reader held. `shows_names` says that the screen asking shows them.
 fn read_held(
-    root: &Path,
+    asked: &Folders,
     processes: &[AgentProcess],
     working_folder: &Path,
     held_serial: Option<u64>,
@@ -254,13 +304,17 @@ fn read_held(
     let list_read = reader.list_for_ask(Instant::now(), &sessions, shows_names, |keep_names| {
         read_list(working_folder, keep_names)
     })?;
-    let worktrees = worktree_folders(root);
+    // Without a repository the steps held are those of the tasks alone, under a path no folder has.
+    let root = asked.root.as_deref().unwrap_or_else(|| Path::new(""));
+    let all = asked.all();
+    #[cfg(target_os = "macos")]
+    let worktrees = &all.folders;
     // The files follow the last list's sessions with each list read and, for a steps ask, on
     // their own pace. Rows some home gave are followed even when another home's call failed.
     #[cfg(target_os = "macos")]
     let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask.then_some(root));
     #[cfg(not(target_os = "macos"))]
-    let _ = (steps_ask, list_read);
+    let _ = (steps_ask, list_read, root);
     #[cfg(target_os = "macos")]
     if !sessions.is_empty()
         && !reader.reads_steps_elsewhere(root)
@@ -273,11 +327,11 @@ fn read_held(
         && (reader.status == ReadStatus::Read || !reader.held.sessions().is_empty())
     {
         reader.records_pace.read_at(Instant::now());
-        let joined = joined(reader.held.sessions(), &sessions, &worktrees);
+        let joined = joined(reader.held.sessions(), &sessions, worktrees);
         let homes = config_homes();
         if reader
             .follower
-            .read(&targets(&joined), &homes, &worktrees, now_ms())
+            .read(&targets(&joined), &homes, worktrees, now_ms())
         {
             reader.serial += 1;
         }
@@ -286,15 +340,17 @@ fn read_held(
         reader.take(ListRead::of_nobody(status_with_no_session()));
         // No session is a target, so what the follower holds ages out.
         #[cfg(target_os = "macos")]
-        reader.follower.read(&[], &[], &worktrees, now_ms());
+        reader.follower.read(&[], &[], worktrees, now_ms());
     }
     // Whichever ask read the files: another page's stepless one may take every turn of their pace.
     #[cfg(target_os = "macos")]
     if with_steps && steps_ask {
-        let joined = joined(reader.held.sessions(), &sessions, &worktrees);
+        // The trail draws one repository.
+        let mut joined = joined(reader.held.sessions(), &sessions, worktrees);
+        joined.retain(|(_, id)| !all.is_of_task(id));
         step_trail::publish(root, known_hands(&joined, &reader.follower), now_ms());
     }
-    Some(reader.answer(&sessions, &worktrees, held_serial, steps_ask))
+    Some(reader.answer(&sessions, &all, held_serial, steps_ask))
 }
 
 /// How long one steps ask keeps the files read with steps: two of its 5 s paces, so an ask that
@@ -439,12 +495,12 @@ impl Reader {
     fn answer(
         &mut self,
         sessions: &[SeenSession],
-        worktrees: &[(PathBuf, String)],
+        all: &AllFolders,
         held_serial: Option<u64>,
         steps_ask: bool,
     ) -> SessionsRead {
         let now_ms = now_ms();
-        let joined = joined(self.held.sessions(), sessions, worktrees);
+        let joined = joined(self.held.sessions(), sessions, &all.folders);
         let answered: Vec<AnsweredRow> = joined
             .iter()
             .map(|(entry, worktree_id)| AnsweredRow {
@@ -457,17 +513,22 @@ impl Reader {
             self.answered = answered;
             self.serial += 1;
         }
+        let rows = (held_serial != Some(self.serial)).then(|| {
+            let rows = self.rows(&joined, now_ms);
+            let rows = if steps_ask && self.steps_switch.is_on() {
+                rows
+            } else {
+                rows.into_iter().map(SessionRow::without_steps).collect()
+            };
+            rows.into_iter()
+                .partition::<Vec<_>, _>(|row| !all.is_of_task(&row.worktree_id))
+        });
+        let (rows, in_tasks) = rows.unzip();
         SessionsRead {
             status: self.status,
             read_serial: self.serial,
-            rows: (held_serial != Some(self.serial)).then(|| {
-                let rows = self.rows(&joined, now_ms);
-                if steps_ask && self.steps_switch.is_on() {
-                    rows
-                } else {
-                    rows.into_iter().map(SessionRow::without_steps).collect()
-                }
-            }),
+            rows,
+            in_tasks: in_tasks.filter(|rows| !rows.is_empty()),
         }
     }
 

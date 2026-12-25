@@ -88,8 +88,11 @@ export interface UseAcpSessionOptions {
   /**
    * With `resumeLatest`: the conversation the first start opens instead of the latest. One the agent
    * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
+   * Without it: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: string | null;
+  /** Its conversations are never the folder's latest for another panel. */
+  standsApart?: boolean;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
@@ -168,6 +171,7 @@ export function useAcpSession({
   systemPromptAppendix = null,
   resumeLatest = false,
   resumeFirst = null,
+  standsApart = false,
   putAway = false,
   leftAtRest = false,
   onWorkEnded,
@@ -291,6 +295,7 @@ export function useAcpSession({
   const freshRequestedRef = useRef(false);
   const resumeLatestRef = useRef(resumeLatest);
   const resumeFirstRef = useRef(resumeFirst);
+  const standsApartRef = useLatestRef(standsApart);
   useEffect(() => {
     resumeLatestRef.current = resumeLatest;
     resumeFirstRef.current = resumeFirst;
@@ -802,6 +807,7 @@ export function useAcpSession({
         resumeIdRef,
         resumeLatestRef,
         resumeFirstRef,
+        standsApartRef,
         freshRequestedRef,
         disposedRef,
         systemPromptAppendixRef,
@@ -885,6 +891,7 @@ export function useAcpSession({
       if (!stale()) startingRef.current = false;
     }
   }, [
+    standsApartRef,
     agentRests,
     applyUpdate,
     askUser,

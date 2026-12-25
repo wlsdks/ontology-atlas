@@ -152,11 +152,8 @@ impl Flow {
         Ok(())
     }
 
-    /// A pane that is folded away has no size, and its program keeps the last one.
     pub(crate) fn resize(&mut self, size: Size) {
-        if size.cols > 0 && size.rows > 0 {
-            self.size = Some(size);
-        }
+        self.size = Some(size);
     }
 
     pub(crate) fn life(&self) -> Life {
@@ -171,6 +168,13 @@ impl Flow {
 
     pub(crate) fn dismiss(&mut self) {
         self.is_dismissed = true;
+    }
+
+    /// The terminal closes before all that the program drew was read.
+    pub(crate) fn leaves_output_unread(&mut self) {
+        if let Some(marks) = &mut self.marks {
+            marks.may_have_missed_one();
+        }
     }
 
     pub(crate) fn has_closed(&mut self) {

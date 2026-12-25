@@ -339,6 +339,15 @@ describe('quitting while words are held', () => {
     await waitFor(() => expect(told.at(-1)).toBe(false));
   });
 
+  it('asks for a work the next run will not list, though nothing runs', async () => {
+    await openApp('/en/projects/');
+    act(() => holdRunning('notKept', 1));
+    await waitFor(() => expect(told.at(-1)).toBe(true));
+    await askToQuit();
+    expect(await question()).toHaveTextContent('1 task in Work is not in the list when Atlas opens again. Its folder and branch stay.');
+    act(() => holdRunning('notKept', 0));
+  });
+
   it('gives the cursor back to a terminal, whose keys make no input event, and not to a field written in before', async () => {
     await openApp('/en/projects/');
     const [field, terminal] = [document.createElement('textarea'), document.createElement('textarea')];

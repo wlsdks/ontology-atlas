@@ -128,6 +128,13 @@ impl AgentMarks {
         kept
     }
 
+    /// What was not read may hold the start, so nobody can say any more that there was none.
+    pub(crate) fn may_have_missed_one(&mut self) {
+        if self.agent == Agent::Starting {
+            self.agent = Agent::Running;
+        }
+    }
+
     /// The program is gone, so what waited was no mark.
     pub(crate) fn rest(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.held)

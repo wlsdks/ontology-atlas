@@ -60,6 +60,16 @@ newer_case = "a_newer_last_places_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "started-work/<conversation>.json"
+owner = "started_work::kept_lines"
+written_by = ["KeptLines::save"]
+kind = "record"
+format = 1
+cap = "one a work, until it is taken off the list"
+newer_case = "a_newer_kept_line_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "agent-undo/<vault key>/conversations/<conversation>.json"
 owner = "agent_undo::undo_store"
 written_by = ["UndoStore::write_record"]
@@ -414,15 +424,6 @@ owner = "ontology_atlas"
 written_by = ["run"]
 kind = "derived"
 format_of = "tauri-plugin-window-state"
-
-[[file]]
-place = "app-data"
-path = "started-work.json"
-owner = "started_work::tasks::kept"
-written_by = ["StartedWork::save"]
-kind = "record"
-format = 1
-newer_case = "a_newer_list_of_started_work_is_kept_as_it_is"
 
 [[file]]
 place = "vault"

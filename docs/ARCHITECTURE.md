@@ -71,7 +71,7 @@ stays in this file.
 │ │                          tabs                        │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
-│ ├─ /work-status            Monitor: sessions ·         │
+│ ├─ /work-status            Work: tasks · sessions ·    │
 │ │                          timeline · resources ·      │
 │ │                          worktrees                   │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
@@ -1077,7 +1077,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
 | `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight, and an agent whose command still runs (`work_status_left_running`), outlives the screen that asked for it |
-| `src/views/agents/` | The one ACP surface a user can reach today: the Agents board, each agent's chat and MCP lanes drawn from one pure state table (`model/agent-paths.ts`) |
+| `src/views/agents/` | The one ACP surface a user can reach today: each agent's page and MCP lanes drawn from pure state tables (`model/agent-paths.ts`; `model/chat-state.ts` for an agent whose chats sign in for themselves) |
 
 Three properties are structural rather than incidental. The registry is a
 committed snapshot, so no ACP code path touches the network at runtime. A
@@ -1549,7 +1549,8 @@ in a test browser that installs the faked app runtime). The bundled
                            `&line=<slug>:<line>` selects one of its lines on arrival (a For you
                            question), read once and dropped; otherwise the tab chosen last for
                            the folder. With no folder it is Merged alone
-/work-status               Monitor (formerly Workshop, Agents, Running; tile and `g w`): the sessions at
+/work-status               Work (formerly Monitor, Workshop, Agents, Running; tile and `g w`): on a Mac the
+                           tasks handed to agents, each in its own terminal; the sessions at
                            work in the repository, the files they work in, this computer's
                            load and ports, and every worktree
                            (docs/specs/2026-12-22-work-monitor.md). `?view=` opens Timeline,
@@ -1634,7 +1635,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
-Domains and Wiki, then after a gap Needs you (`/for-you`), Monitor (`/work-status`), Review and Git, then
+Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Review and Git, then
 after another gap Agents (`/agents`, agent setup) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
@@ -1644,7 +1645,7 @@ which list shows comes from the open folder's files (`VaultShape`, sent with the
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations tile: the page opens by address and by `g u`, with no tile active, and a
 scheduled run's ring or count brings the tile back until it settles. Without a folder, a page that
-opens without one keeps a rail of Wiki, Monitor, Review and Agents
+opens without one keeps a rail of Wiki, Work, Review and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with wiki pages, or with
