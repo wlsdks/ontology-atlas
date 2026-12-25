@@ -371,7 +371,7 @@ that the list does not, the list holds. A dev-dependency that closes a circle is
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
-what a program printed and finds the home folder, the terminal profiles below it and the server beside the app is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. RFC 3339
+what a program printed and finds the home folder, the terminal profiles below it and the server beside the app is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`; `command-pool` runs it on the runtime Tauri started. RFC 3339
 text is in `rfc3339-time`, a foundation crate of its own: five of the areas use it, it needs a library, and `iso-time`
 takes none.
 

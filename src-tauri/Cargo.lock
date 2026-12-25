@@ -1098,6 +1098,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "command-pool"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "tauri",
+]
+
+[[package]]
 name = "compact_str"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2655,6 +2663,7 @@ dependencies = [
  "analysis-archive-format",
  "answer-format",
  "atlas-contract",
+ "command-pool",
  "confined-files",
  "dunce",
  "folder-answers",
@@ -4448,6 +4457,7 @@ dependencies = [
  "base64 0.23.1",
  "build-output",
  "changed-file",
+ "command-pool",
  "confined-files",
  "connected-code",
  "control-tower",
@@ -6866,6 +6876,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-acts"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "test-folder"
 version = "0.1.0"
 dependencies = [
@@ -8577,6 +8596,7 @@ dependencies = [
  "act-door",
  "actor-kit",
  "atlas-contract",
+ "command-pool",
  "confined-files",
  "dunce",
  "git-calls",

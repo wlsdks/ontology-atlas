@@ -821,6 +821,24 @@
       "terms": null,
       "checked": "2026-12-19",
       "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "qoder.com",
+      "verdict": "person-only",
+      "reason": "The service terms appear to bar automated extraction.",
+      "terms": "https://qoder.com/product-service",
+      "checked": "2026-12-26",
+      "instead": "Ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "Whether the terms cover reading the public documentation; one machine reading so far."
+    },
+    {
+      "host": "dimagent.cn",
+      "verdict": "person-only",
+      "reason": "The terms appear to bar crawlers.",
+      "terms": "https://dimagent.cn/terms",
+      "checked": "2026-12-26",
+      "instead": "Ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "Whether the terms cover reading the public documentation; one machine reading so far."
     }
   ],
   "labels": [

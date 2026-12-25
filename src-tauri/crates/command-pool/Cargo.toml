@@ -1,0 +1,23 @@
+[package]
+name = "command-pool"
+version = "0.1.0"
+description = "Where a command of the page waits: the blocking pool of the runtime Tauri started"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+actor-kit = { path = "../actor-kit" }
+# Its runtime alone, at the app's version.
+tauri = { version = "2.13.1", default-features = false }
+
+[lints]
+workspace = true

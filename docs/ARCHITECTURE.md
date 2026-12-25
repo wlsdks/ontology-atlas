@@ -377,6 +377,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
+| `command-pool` | foundation | shared | `src-tauri/crates/command-pool` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
@@ -387,6 +388,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
 | `started-work` | foundation | hosted-sessions | `src-tauri/crates/started-work` |
 | `terminal-host` | foundation | hosted-sessions | `src-tauri/crates/terminal-host` |
+| `test-acts` | foundation | shared | `src-tauri/crates/test-acts` |
 | `test-folder` | foundation | shared | `src-tauri/crates/test-folder` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
