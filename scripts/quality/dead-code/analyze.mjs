@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, matchesGlob, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 import { KNIP_VERSION, SCOPE_CONFIGS, scopesFor } from './scope-configs.mjs';
 
@@ -39,49 +40,50 @@ export function matchedEntries(root, cwd, patterns, tracked) {
     .sort();
 }
 
-function defaultRun({ cwd, args, env }) {
-  execFileSync('pnpm', args, { cwd, env: { ...process.env, ...env }, stdio: 'pipe' });
-}
+const defaultRun = ({ cwd, args, env }) => promisify(execFile)('pnpm', args, { cwd, env: { ...process.env, ...env }, maxBuffer: Infinity });
 
 const errorDetail = error => [error.message, error.stderr?.toString().trim(), error.stdout?.toString().trim()].filter(Boolean).join(' :: ');
 
+/** One lane's report, or `{ error }` with why there is none. */
+async function analyzeLane({ root, scratch, scopeName, lane, knipVersion, runKnip }) {
+  const failed = (reason) => ({ error: `${scopeName}/${lane}: ${reason}` });
+  const { cwd } = SCOPE_CONFIGS[scopeName];
+  const { config, entryPatterns } = await materializeConfig(root, scopeName, lane);
+  const entries = matchedEntries(root, cwd, entryPatterns);
+  if (entries.length === 0) return failed('entry glob matched zero tracked files');
+  const configPath = join(scratch, `${scopeName}-${lane}.knip.mjs`);
+  const reportPath = join(scratch, `${scopeName}-${lane}.report.json`);
+  const compiler = scopeName === 'frontend' || scopeName === 'scripts' ? ", compilers: { '.css': () => '' }" : '';
+  writeFileSync(configPath, `export default { ...${JSON.stringify(config, null, 2)}${compiler} };\n`);
+  try {
+    await runKnip({ cwd: root, args: ['exec', 'knip', '--directory', cwd, '--config', configPath, '--reporter', resolve(HERE, 'knip-reporter.mjs'), '--no-progress', '--no-exit-code'], env: { OATLAS_DEAD_CODE_REPORT_FILE: reportPath, OATLAS_DEAD_CODE_SCOPE: scopeName, OATLAS_DEAD_CODE_LANE: lane, OATLAS_DEAD_CODE_KNIP_VERSION: knipVersion, OATLAS_DEAD_CODE_ROOT: root } });
+  } catch (error) {
+    return failed(`Knip failed: ${errorDetail(error)}`);
+  }
+  if (!existsSync(reportPath)) return failed('reporter produced no report');
+  let report;
+  try { report = JSON.parse(readFileSync(reportPath, 'utf8')); }
+  catch (error) { return failed(`malformed reporter JSON: ${error.message}`); }
+  if (!Array.isArray(report.findings)) return failed('reporter findings must be an array');
+  if (!Number.isFinite(report.processed) || report.processed < 0 || !Number.isFinite(report.total) || report.total < 0) return failed('reporter counters must be finite non-negative numbers');
+  if (report.processed === 0) return failed('Knip processed zero files');
+  return { lane: { scope: scopeName, lane, entries: entries.length, processed: report.processed, total: report.total, findings: report.findings } };
+}
+
+/** Every lane at once: each is a Knip run of its own over other files, with its own config and report. */
 export async function analyzeDeadCode({ root = process.cwd(), scope = 'all', runKnip = defaultRun, scratchParent = '/tmp' } = {}) {
   let knipVersion;
   let scratch;
-  const lanes = [];
   try {
     knipVersion = assertKnipVersion(root);
     scratch = mkdtempSync(join(scratchParent, 'ontology-atlas-deadcode-'));
-    for (const scopeName of scopesFor(scope)) {
-      const scopeConfig = SCOPE_CONFIGS[scopeName];
-      for (const lane of ['runtime', 'verification']) {
-        const materialized = await materializeConfig(root, scopeName, lane);
-        const { config, entryPatterns } = materialized;
-        const entries = matchedEntries(root, scopeConfig.cwd, entryPatterns);
-        if (entries.length === 0) return { knipVersion, lanes, errors: [`${scopeName}/${lane}: entry glob matched zero tracked files`], exitCode: 2 };
-        const configPath = join(scratch, `${scopeName}-${lane}.knip.mjs`);
-        const reportPath = join(scratch, `${scopeName}-${lane}.report.json`);
-        const compiler = scopeName === 'frontend' || scopeName === 'scripts' ? ", compilers: { '.css': () => '' }" : '';
-        writeFileSync(configPath, `export default { ...${JSON.stringify(config, null, 2)}${compiler} };\n`);
-        try {
-          runKnip({ cwd: root, args: ['exec', 'knip', '--directory', scopeConfig.cwd, '--config', configPath, '--reporter', resolve(HERE, 'knip-reporter.mjs'), '--no-progress', '--no-exit-code'], env: { OATLAS_DEAD_CODE_REPORT_FILE: reportPath, OATLAS_DEAD_CODE_SCOPE: scopeName, OATLAS_DEAD_CODE_LANE: lane, OATLAS_DEAD_CODE_KNIP_VERSION: knipVersion, OATLAS_DEAD_CODE_ROOT: root } });
-        } catch (error) {
-          return { knipVersion, lanes, errors: [`${scopeName}/${lane}: Knip failed: ${errorDetail(error)}`], exitCode: 2 };
-        }
-        if (!existsSync(reportPath)) return { knipVersion, lanes, errors: [`${scopeName}/${lane}: reporter produced no report`], exitCode: 2 };
-        let report;
-        try { report = JSON.parse(readFileSync(reportPath, 'utf8')); }
-        catch (error) { return { knipVersion, lanes, errors: [`${scopeName}/${lane}: malformed reporter JSON: ${error.message}`], exitCode: 2 }; }
-        if (!Array.isArray(report.findings)) return { knipVersion, lanes, errors: [`${scopeName}/${lane}: reporter findings must be an array`], exitCode: 2 };
-        if (!Number.isFinite(report.processed) || report.processed < 0 || !Number.isFinite(report.total) || report.total < 0) return { knipVersion, lanes, errors: [`${scopeName}/${lane}: reporter counters must be finite non-negative numbers`], exitCode: 2 };
-        if (report.processed === 0) return { knipVersion, lanes, errors: [`${scopeName}/${lane}: Knip processed zero files`], exitCode: 2 };
-        lanes.push({ scope: scopeName, lane, entries: entries.length, processed: report.processed, total: report.total, findings: report.findings ?? [] });
-      }
-    }
+    const asked = scopesFor(scope).flatMap((scopeName) => ['runtime', 'verification'].map((lane) => ({ scopeName, lane })));
+    const results = await Promise.all(asked.map((one) => analyzeLane({ root, scratch, knipVersion, runKnip, ...one })));
+    const errors = results.flatMap(({ error }) => error ?? []);
+    return { knipVersion, lanes: results.flatMap(({ lane }) => lane ?? []), errors, exitCode: errors.length > 0 ? 2 : 0 };
   } catch (error) {
-    return { knipVersion, lanes, errors: [`dead-code analyzer setup failed: ${error instanceof Error ? error.message : String(error)}`], exitCode: 2 };
+    return { knipVersion, lanes: [], errors: [`dead-code analyzer setup failed: ${error instanceof Error ? error.message : String(error)}`], exitCode: 2 };
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   }
-  return { knipVersion, lanes, errors: [], exitCode: 0 };
 }
