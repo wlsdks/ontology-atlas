@@ -84,7 +84,6 @@ pub(crate) use changed::{Changed, changed};
 pub(crate) use git_calls::source_run::run_source_git;
 /// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.
 pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes};
-/// How a local run is meant: a read, or a write.
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
 /// How a quit ends the runs it cannot wait for.
