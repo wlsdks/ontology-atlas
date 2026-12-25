@@ -21,7 +21,7 @@ const LOOK_EVERY_COVERED: Duration = Duration::from_millis(250);
 const HELD_FOR: Duration = Duration::from_secs(30);
 
 /// Answers once it differs from what the page knows, or after thirty seconds. Looking costs a
-/// tenth of carrying an answer to the page, so the looks are made here. `None` where Atlas does not
+/// small part of carrying an answer to the page, so the looks are made here. `None` where Atlas does not
 /// look: on another system, and in a run out of sight, which stands for a window in view whatever is
 /// before it.
 #[tauri::command]
