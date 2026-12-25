@@ -11,7 +11,8 @@ import { FOCUS_RING } from './teach-parts';
 
 /** Words the result did not have before a rewrite. */
 const MARKED = 'motion-swap-in rounded-[var(--radius-micro)] bg-[color:var(--color-indigo-a40)] text-[color:var(--color-text-primary)]';
-const SLOT = 'inline rounded-micro border px-[9px] pt-px pb-0.5 text-body [box-decoration-break:clone]';
+/** In one piece: a blank broken over two lines read as two. */
+const SLOT = 'inline-block max-w-full rounded-micro border px-[9px] pt-px pb-0.5 text-body leading-body';
 const AMBER = 'text-[color:var(--color-status-warning)]';
 
 const textOf = (pieces: readonly Piece[]) => pieces.map(({ text }) => text).join('');

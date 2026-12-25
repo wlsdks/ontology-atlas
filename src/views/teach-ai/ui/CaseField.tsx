@@ -12,6 +12,42 @@ import type { TeachAgent } from '../model/use-teach-folder';
 import type { ChangeWork } from './change-work';
 import { ConnectAgent, FIELD_GROUND, holdsFocus, TERTIARY, useSentLine } from './teach-parts';
 
+/** How many cases the typed text holds, and whether it can be handed over; `onKey` does it with Command+Return. */
+export function useHandOver(work: JobWork, agent: TeachAgent, onRun: () => void) {
+  const count = countCases(work.field);
+  const canRun = count > 0 && agent.state === 'ready';
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || !event.metaKey || isImeComposing(event)) return;
+    event.preventDefault();
+    if (canRun) onRun();
+  };
+  return { count, canRun, onKey };
+}
+
+/** One case, or one for each part between blank lines. */
+export function SplitChoice({ count, split, onSplit }: { count: number; split: boolean; onSplit: (split: boolean) => void }) {
+  const t = useTranslations('teachAi');
+  if (count < 2) return null;
+  return (
+    <SegmentedControl
+      ariaLabel={t('case.split')}
+      value={split}
+      onChange={onSplit}
+      options={[{ value: false, label: t('case.one') }, { value: true, label: t('case.many', { count }) }]}
+      size="md"
+      testId="teach-split"
+      className="flex-none tabular-nums"
+    />
+  );
+}
+
+/** Hands the text over, or connects the agent that could take it. */
+export function HandOver({ agent, count, canRun, onRun }: { agent: TeachAgent; count: number; canRun: boolean; onRun: () => void }) {
+  const t = useTranslations('teachAi');
+  return agent.state === 'missing' && count > 0 ? <ConnectAgent />
+    : <Button size="sm" className="flex-none" disabled={!canRun} onClick={onRun} data-testid="teach-run">{t('case.run')}</Button>;
+}
+
 /** Where real work goes in, over the list it joins. */
 export function CaseField({ work, agent, isOpened, intro, change, onSplit, onRun, onClose }: {
   work: JobWork;
@@ -30,20 +66,18 @@ export function CaseField({ work, agent, isOpened, intro, change, onSplit, onRun
   const sent = useSentLine(agent, 'case');
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (isOpened || !holdsFocus()) field.current?.focus({ preventScroll: true });
+    const element = field.current;
+    if (!element || !(isOpened || !holdsFocus())) return;
+    element.focus({ preventScroll: true });
+    element.setSelectionRange(element.value.length, element.value.length);
   }, [isOpened, work.id]);
-  const count = countCases(work.field);
-  const canRun = count > 0 && agent.state === 'ready';
+  const { count, canRun, onKey } = useHandOver(work, agent, onRun);
   const onKeyDown = (event: KeyboardEvent) => {
-    if (isImeComposing(event)) return;
-    if (event.key === 'Enter' && event.metaKey) {
-      event.preventDefault();
-      if (canRun) onRun();
-    } else if (event.key === 'Escape' && onClose) {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    }
+    onKey(event);
+    if (event.key !== 'Escape' || !onClose || isImeComposing(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
   };
   return (
     <div className={cn('flex min-w-0 flex-col', FIELD_GROUND)} data-testid="teach-field" onKeyDown={onKeyDown}>
@@ -63,20 +97,10 @@ export function CaseField({ work, agent, isOpened, intro, change, onSplit, onRun
       />
       {sent ? <p className={cn(TERTIARY, 'px-0.5 pt-2')}>{sent}</p> : null}
       <div className="flex flex-wrap items-center gap-2 pt-3">
-        {count > 1 ? (
-          <SegmentedControl
-            ariaLabel={t('case.split')}
-            value={work.split}
-            onChange={onSplit}
-            options={[{ value: false, label: t('case.one') }, { value: true, label: t('case.many', { count }) }]}
-            size="md"
-            testId="teach-split"
-            className="flex-none tabular-nums"
-          />
-        ) : null}
+        <SplitChoice count={count} split={work.split} onSplit={onSplit} />
         <div className="ml-auto flex flex-none items-center gap-1">
           {onClose ? <Button size="sm" variant="ghost" onClick={onClose}>{t('cancel')}</Button> : null}
-          {agent.state === 'missing' && count > 0 ? <ConnectAgent /> : <Button size="sm" disabled={!canRun} onClick={onRun} data-testid="teach-run">{t('case.run')}</Button>}
+          <HandOver agent={agent} count={count} canRun={canRun} onRun={onRun} />
         </div>
       </div>
     </div>
