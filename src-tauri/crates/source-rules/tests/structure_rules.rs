@@ -110,6 +110,7 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     misnamed.extend(front_doors::offences(&files));
     misnamed.extend(front_doors::second_clients(&files));
     misnamed.extend(front_doors::past_the_lenders(&files));
+    misnamed.extend(front_doors::past_its_line(&files));
     misnamed.extend(front_doors::past_the_vault(&files));
     let linked = shipped_source::linked_by(&shipped_source::manifest(&workspace()));
     misnamed.extend(linked_crates::offences(&linked, &files));

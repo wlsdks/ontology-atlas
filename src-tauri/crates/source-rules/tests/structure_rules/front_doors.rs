@@ -5,10 +5,13 @@
 //!
 //! The network has the same kind of door: outside `model-calls`, `reqwest` lends the names of its headers
 //! and nothing that sends. And that crate has the app's own door: only `src/llm.rs` with what stands
-//! below it, `src/secrets.rs` and the root name it, so what they do not lend no other module has.
+//! below it, `src/secrets.rs` and the root name it, so what they do not lend no other module has. A crate
+//! that left the app takes of it what `TAKEN_BY_CRATES` names, and no more.
 //!
 //! `vault` is the crate `granted-vault` under the name the root gives it. The root alone writes the
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
+
+use std::collections::BTreeSet;
 
 use crate::tree_names::File;
 
@@ -24,6 +27,10 @@ const UPDATER_CHECK: &str = "src/llm.rs";
 /// The library that asks models, and the modules of the app that lend it to the others.
 const MODEL_CALLS: &str = "model_calls";
 const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
+const MODEL_CALLS_FILES: &str = "crates/model-calls/";
+/// What each area crate may take of `model-calls`, each name with all below it. A crate that leaves the
+/// app adds its line, with what `src/llm.rs` lent it.
+const TAKEN_BY_CRATES: [(&str, &[&str]); 1] = [("granted-vault", &["llm_audit", "meaning"])];
 /// The library that keeps the opened folders, which the root lends as `vault`.
 const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
@@ -126,6 +133,39 @@ pub fn past_the_lenders(files: &[File]) -> Vec<String> {
                 "[T24] `{}` names `{MODEL_CALLS}`: ask through what `src/llm.rs` and `src/secrets.rs` name",
                 file.place
             )
+        })
+        .collect()
+}
+
+/// A crate that takes more of `model-calls` than its line says, or takes it under another name or whole.
+pub fn past_its_line(files: &[File]) -> Vec<String> {
+    let of_crates = files.iter().filter_map(|file| {
+        let (name, _) = file.place.strip_prefix("crates/")?.split_once('/')?;
+        (!file.place.starts_with(MODEL_CALLS_FILES)).then_some((name, file))
+    });
+    of_crates
+        .flat_map(|(name, file)| {
+            let line = TAKEN_BY_CRATES.iter().find(|(taker, _)| *taker == name);
+            let may_take = line.map_or(&[][..], |(_, taken)| *taken);
+            let is_past = |path: &&Vec<String>| {
+                let mut parts = path.iter().skip_while(|part| *part != MODEL_CALLS).skip(1);
+                parts
+                    .next()
+                    .is_some_and(|part| !may_take.contains(&part.as_str()))
+            };
+            let past = file.paths.iter().filter(is_past);
+            let mut taken: BTreeSet<String> = past.map(|path| path.join("::")).collect();
+            if hides(file, MODEL_CALLS) {
+                taken.insert(format!("{MODEL_CALLS} under another name or whole"));
+            }
+            taken.into_iter().map(|taken| {
+                format!(
+                    "[T24] `{}` takes `{taken}`, which its line of `TAKEN_BY_CRATES` in `front_doors.rs` \
+                     does not name: have the root pass it in, or add the name with its reason in the pull \
+                     request",
+                    file.place
+                )
+            })
         })
         .collect()
 }
