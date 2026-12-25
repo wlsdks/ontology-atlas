@@ -55,6 +55,8 @@ use protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use requests::{Cancellation, RequestRegistry};
 use snapshot::PreparedSnapshot;
 
+/// Where files stand on the map of the folder a window holds.
+pub(crate) use evidence::places::{HeldMap, places_of_files};
 /// Whether a panic's message holds words of a vault, which the log never does.
 pub(crate) use layout::withholds_message;
 #[cfg(test)]

@@ -9,6 +9,8 @@ paths:
   - "src-tauri/crates/confined-files/tests/profile_clearing.rs"
   - "src-tauri/crates/terminal-host/**"
   - "src-tauri/crates/started-work/**"
+  - "src-tauri/crates/task-changes/**"
+  - "src-tauri/src/compositions/work_changes/**"
   - "src-tauri/crates/hardened-git/src/persons_worktree.rs"
   - "src-tauri/src/app_shell/terminal.rs"
   - "src-tauri/src/app_shell/started_work.rs"
@@ -177,20 +179,21 @@ Built (`docs/specs/2026-12-25-build-output.md`), macOS only:
 
 Another tool's output, another folder or a clear without a press needs a record.
 
-## Workshop: worktree changes and build folders
+## Workshop: what a started task changed
 
-The fourteenth, `hosted-worktree-facts`, Terminal seat only, specified, not built:
+The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS only. The read is built, the pane is not:
 
 | | |
 |---|---|
-| Run, read | via `runner.rs` in a hosted worktree: `git diff --numstat`, Git's ignored-folder list; changed paths with line counts, hashes of other hosted worktrees' changed paths, listed build folder sizes by a stat-only walk (300k entries at most) |
-| Returned | names with counts; which another hosted session also changed, with its id; build folder paths and sizes; ids for the two acts |
-| When | while the seat shows, on an open, a headline change or a finished move; no timer; one Git process, one walk at a time |
-| Write | on Move to Trash, after one question: each folder still real, ignored and listed, to the macOS Trash; a log line first, no path |
-| Never | file text; a delete; a symlink, file, dependency folder, `.git`, tracked or outside path moved; a path or pid from the page; the network |
-| Gate, record | terminals spec criteria 5, 7; `01b5d13d`; macOS only |
+| Run | through `hardened-git` in the worktree of a task on the list: `git status`, one `git diff --raw --numstat` from the commit it is counted from, `check-attr`, and what finds that commit. No hook, pager, `textconv`, external diff or filter, the person's own neither; no network |
+| Read | the size and time of each changed file; the text of a file Git does not track yet, only to count its lines, 8 MB of one and 64 MB of a task at most, and it stays in that function |
+| Returned | per task: changed paths with line counts, kind and time; the concept or folder each stands in; which other task changes the same concept or path, with its id |
+| When | on an ask of the page while Work shows; no timer; one Git process at a time for a repository, 15 s for a question |
+| Write, keep | nothing on disk; the last answer in memory, names and counts |
+| Never | file text returned, logged or kept; a file whose name may hold a secret opened or counted, only named; a link followed; an ignored file; a path from the page beside the granted repository; a worktree that is no task's |
+| Gate, record | `src-tauri/crates/task-changes/tests/`; `docs/specs/2026-12-24-start-work.md`, rule 5; `01b5d13d` |
 
-Another folder, act or timer needs a record.
+Another folder, file text, an act or a timer needs a record.
 
 ## Monitor: names of the repository's files
 

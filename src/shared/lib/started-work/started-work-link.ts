@@ -1,3 +1,6 @@
+import type { AskedMap, StartedWorkChangesOutput } from '@/shared/contract/work-changes';
+import type { Reply } from '@/shared/lib/atlas-client/call';
+
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
 /** Where the new branch begins: the branch Monitor compares with, as this computer last fetched it. */
@@ -202,4 +205,10 @@ export interface StartedWorkLink {
   rename(task: string, name: string): Promise<Told<null>>;
   /** Forgets the task and its message; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
+  /**
+   * What each task on the list changed since its branch began, from commits and the disk together. `map` is the
+   * open folder that says what a file belongs to; null gives folders alone. Asked while Work shows, one ask after
+   * another: a worktree nothing was written in is not compared again.
+   */
+  changes(repositoryPath: string, map: AskedMap | null): Promise<Reply<StartedWorkChangesOutput>>;
 }

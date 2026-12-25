@@ -374,3 +374,8 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   second half. `stopped` no longer says when: the owner allowed a start time in the line and no stop time, and after a crash
   nothing on the disk knows it. A line without a conversation id is of a start that Atlas died in, and the next run names
   what it left. The commit a branch began at is read from Git's own history of the branch, so it is not in the line.
+- 2026-12-25: the read behind the right pane is built, without a screen (`src-tauri/crates/task-changes`). A branch that took in
+  more of the main branch counts from the newest commit of main it has, so main's changes are never the task's. A task in
+  the middle of a rebase, a merge or a bisect answers so in place of counts. Two tasks overlap on a concept that cites the files
+  of both or on one path; `pane.folderOf` and a folder's name are no overlap. A file under a Git filter, such as Git LFS, is
+  named without line counts, because counting them would start the filter.

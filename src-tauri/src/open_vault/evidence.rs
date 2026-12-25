@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod bindings_tests;
 mod code_folders;
+pub(super) mod places;
 mod shared_reads;
 #[cfg(test)]
 mod tests;

@@ -245,6 +245,10 @@ impl Page {
             })
             .invoke_handler(handler)
             .manage(AcpSessions::default())
+            .manage(started_work::StartedWork::new(
+                crate::STARTED_WORK,
+                terminal_host::Terminals::default(),
+            ))
             .manage(door)
             .manage(acts::Labels::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
