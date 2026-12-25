@@ -15,6 +15,7 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
+  'agent-programs: adapter_of': 'the adapter of a program by its id, held to the recordings until whoever starts a program asks for it (the conversation actor, S16)',
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
   'confined-files: check_modified_time': 'the rule of a changed time, which the planted writes hold to its millisecond',
@@ -45,7 +46,6 @@ const FOR_TESTS: Record<string, string> = {
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
   'turn-engine: choose_mode': 'the mode a person picks, held to the cases of the page until the holder of the conversation actor calls it (S16)',
   'turn-engine: choose_model': 'the model a person picks, held to the cases of the page until the holder of the conversation actor calls it (S16)',
-  'turn-engine: listed_files': 'the files a question names, held to the goldens until the judge is asked from Rust (S16)',
   'turn-engine: next_effect': 'what a conversation has others do, held to the cases of the page until the holder of the conversation actor calls it (S16)',
   'turn-engine: pass_time': 'the deadlines of a conversation, held to the cases of the page until the holder of the conversation actor calls it (S16)',
   'turn-engine: program_ended': 'the end of its program, held to the cases of the page until the holder of the conversation actor calls it (S16)',

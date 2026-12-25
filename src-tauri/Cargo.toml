@@ -64,6 +64,8 @@ members = [
   "crates/machine-facts",
   "crates/source-rules",
   "crates/test-git-settings",
+  "crates/agent-programs",
+  "crates/agent-protocol",
   "crates/turn-engine",
   "crates/turn-judge",
   "crates/terminal-host",

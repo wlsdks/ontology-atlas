@@ -92,9 +92,10 @@ a question comes out, and whoever holds the client answers it.
 repaired differently. Today 21 files of the page's conversation code name a program for these
 reasons (N30; VERIFIED, for example `src/shared/lib/agent-chat/atlas-tool-call.ts`,
 `permissions/permission-request.ts:63`, `trouble/auth-repair.ts:17-18`). In the engine all of it
-lives in the adapter's *requests* part: pure functions from that program's lines to the one
-`Request` the judge sees. The actor, the runner and the judge name no program, and test T13 fails
-if one does.
+lives in the adapter's *requests* part (`agent-programs`): pure functions from that program's question to
+the one `Asking` a judge is asked with. It reads every question of every recording as the page does. The
+actor, the runner and the judge name no program, and test T13 fails if one does. A program with no
+recording gets the careful adapter: no mode of it counts as one that asks, and its title names no tool.
 
 **R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)` is deleted: the page can no
 longer hand Rust text to pass on, and connector secrets are resolved inside the engine, at the last
@@ -418,7 +419,7 @@ where invariant I8 can be true. Which process holds the engine is decided in
 [processes.md](processes.md), section 8.1.
 
 **On D.** S14 measured `agent-client-protocol-schema` 1.26.1 (Apache-2.0) on 2026-12-24 and wrote the
-types by hand (`turn-engine/src/protocol/wire.rs`, assumption A5).
+types by hand (now the crate `agent-protocol`, assumption A5).
 
 - It asks for `serde_json`'s `preserve_order`. Cargo switches a feature on for the whole build, so
   every JSON map the app writes would change its order; `mcp-server` keeps it off for that reason.

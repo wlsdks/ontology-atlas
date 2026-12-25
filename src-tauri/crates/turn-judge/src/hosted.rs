@@ -38,7 +38,7 @@ pub enum ToolName {
     Stated,
 }
 
-/// What a hosted agent (Claude, Codex) asks over its protocol before one tool call.
+/// What a hosted agent asks over its protocol before one tool call.
 #[derive(Debug, Clone, Copy)]
 pub struct HostedCall<'a> {
     pub tool: Option<&'a str>,

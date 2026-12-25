@@ -6,18 +6,22 @@
 //! [`Unknown`], and the line stays beside what was read of it, so an adapter can look for a member
 //! only its program sends.
 
+#![forbid(unsafe_code)]
+#![deny(unreachable_pub)]
+
 mod from_agent;
 mod from_atlas;
 mod ids;
 mod json;
 mod kinds;
 mod lenient;
+mod limits;
 #[cfg(any(test, feature = "test-hooks"))]
 mod scripted;
 mod session_update;
-
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_goldens;
 #[cfg(test)]
-#[path = "wire_tests.rs"]
 mod wire_tests;
 
 pub use from_agent::{
@@ -36,6 +40,7 @@ pub use ids::{
     ToolCallId,
 };
 pub use json::{Json, Meta};
+pub use limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use scripted::UnreadLine;
 pub use session_update::{

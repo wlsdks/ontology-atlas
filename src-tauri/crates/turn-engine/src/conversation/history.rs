@@ -1,10 +1,10 @@
 //! A loaded conversation as its agent tells it again. Some programs send the whole history before
 //! they answer `session/load`, others after. It happened before, so it makes rows and nothing else.
 
-use super::adapter::Adapter;
 use super::calls::{CallPatch, CallRow, Told};
 use super::rows::{Request, RowBody, RowChange, RowId, RowIds, Rows};
-use crate::protocol::wire::{Chunk, MessageId, SessionId, SessionUpdate, ToolCall};
+use agent_programs::Adapter;
+use agent_protocol::{Chunk, MessageId, SessionId, SessionUpdate, ToolCall};
 
 #[derive(Debug)]
 pub(super) struct History {

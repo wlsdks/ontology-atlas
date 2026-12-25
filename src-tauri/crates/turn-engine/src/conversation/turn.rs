@@ -11,7 +11,7 @@ use super::trouble::Trouble;
 use super::view::{Change, Phase};
 use crate::limits::STOP_ANSWER;
 use crate::protocol::client::{CallFailure, Reply};
-use crate::protocol::wire::{PromptBlock, StopReason, TurnEnded};
+use agent_protocol::{PromptBlock, StopReason, TurnEnded};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TurnId(pub(super) u64);

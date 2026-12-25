@@ -1,8 +1,8 @@
 //! The models and modes a conversation offers, and the ones it is in.
 
-use super::adapter::{Adapter, ModeKind};
 use crate::protocol::client::OpenedSession;
-use crate::protocol::wire::{ModeChoice, ModeId, ModelId};
+use agent_programs::{Adapter, ModeKind};
+use agent_protocol::{ModeChoice, ModeId, ModelId};
 
 /// What the program offers. A mode that would let writes through unasked is left out, so the
 /// conversation may be in one that is not here.
@@ -46,7 +46,7 @@ impl Offers {
                 offers.unnamed_modes += 1;
                 continue;
             };
-            let kind = (adapter.mode_kind)(listed, id);
+            let kind = adapter.modes.kind(listed, id);
             if !kind.is_offered() || offers.has_mode(id) {
                 continue;
             }

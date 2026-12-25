@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use super::SESSION;
-use crate::protocol::goldens::{Entry, entries};
+use agent_protocol::test_goldens::{Entry, entries};
 
 /// A recording split into how its program opens and what came then.
 pub(super) struct Script {

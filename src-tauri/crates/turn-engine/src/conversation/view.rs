@@ -9,7 +9,7 @@ use super::rows::{RowChange, Rows};
 use super::told::{PlanProgress, Usage, WaitsFor};
 use super::trouble::Trouble;
 use super::turn::{TurnId, TurnOutcome, TurnStage};
-use crate::protocol::wire::{ModeId, ModelId, SessionId, SessionRow, SlashCommand};
+use agent_protocol::{ModeId, ModelId, SessionId, SessionRow, SlashCommand};
 
 /// How many changes came before, the one it stands on included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]

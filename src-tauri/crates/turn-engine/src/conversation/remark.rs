@@ -1,7 +1,7 @@
 //! What Atlas says in a conversation, as codes and facts: the words are the page's.
 
 use super::cards::{CallDoes, Subject};
-use crate::protocol::wire::{Json, ModeId};
+use agent_protocol::{Json, ModeId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Remark {

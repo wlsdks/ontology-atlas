@@ -90,7 +90,7 @@ impl AgentLine {
 }
 
 impl LongAsk {
-    pub(in crate::protocol) fn is_permission(method: &str) -> bool {
+    pub fn is_permission(method: &str) -> bool {
         method == REQUEST_PERMISSION
     }
 
@@ -357,6 +357,36 @@ pub struct PermissionRequest {
     #[serde(rename = "_meta", deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+}
+
+impl PermissionRequest {
+    pub fn call(&self) -> Option<&ToolCall> {
+        match &self.tool_call {
+            AskedCall::Stated(call) => Some(call),
+            AskedCall::Unstated | AskedCall::Unreadable(_) => None,
+        }
+    }
+
+    /// Words for a person: the call's title, or what its first text asks.
+    pub fn title(&self) -> Option<String> {
+        let call = self.call()?;
+        let title = call.title.clone().filter(|title| !title.trim().is_empty());
+        title.or_else(|| {
+            let mut contents = call.content.iter().flatten();
+            contents.find_map(|content| {
+                let text = content.block()?.text?;
+                let words = text.trim();
+                (!words.is_empty()).then(|| words.to_string())
+            })
+        })
+    }
+
+    /// The option that refuses once; `None` when the request offers no way to.
+    pub fn refusal(&self) -> Option<&OptionId> {
+        let mut options = self.options.iter().flatten();
+        let refusal = options.find(|option| option.kind == OptionKind::RejectOnce)?;
+        Some(&refusal.option_id)
+    }
 }
 
 /// What a permission request asks about.

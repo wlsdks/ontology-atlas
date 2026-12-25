@@ -228,3 +228,17 @@ fn a_program_that_ends_as_it_starts_is_broken_and_can_be_opened_again() {
     let again = beginning(Resume::New, Asking::ByTheRules);
     assert_eq!(chat.conversation.open(again, chat.now), Err(AlreadyRuns));
 }
+
+#[test]
+fn a_program_with_no_recording_gets_no_request_while_every_write_asks() {
+    let unknown = agent_programs::adapter_of("lantern-acp");
+    for (asking, is_sent) in [(Asking::EveryWrite, false), (Asking::ByTheRules, true)] {
+        let mut chat = Chat::new(unknown);
+        chat.opens_as = opens_in("default", &["default", "plan"]);
+        chat.begin(beginning(Resume::New, asking));
+        chat.opens();
+        chat.asks("Go.");
+        assert_eq!(set_modes(&chat), [""; 0], "no mode of it is known to ask");
+        assert_eq!(chat.wrote.contains(&"session/prompt".to_string()), is_sent);
+    }
+}

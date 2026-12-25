@@ -2,14 +2,14 @@
 
 use std::time::Instant;
 
-use super::adapter::OpensIn;
+use super::Conversation;
 use super::effect::Memory;
 use super::modes::{Asking, Chat};
 use super::opening::{Stage, Start};
 use super::remark::Remark;
 use super::trouble::{ModeAdvice, Trouble};
-use super::{Conversation, ModeKind};
-use crate::protocol::wire::ModeId;
+use agent_programs::{ModeKind, OpensIn};
+use agent_protocol::ModeId;
 
 impl Conversation {
     pub(super) fn set_opening_mode(&mut self, start: Start, now: Instant) {

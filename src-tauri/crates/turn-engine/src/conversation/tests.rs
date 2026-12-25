@@ -22,8 +22,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::protocol::client::Opening;
-use crate::protocol::goldens::value;
-use crate::protocol::wire::{AtlasSaid, ClientInfo, OptionId};
+use agent_protocol::test_goldens::value;
+use agent_protocol::{AtlasSaid, ClientInfo, OptionId};
 
 pub(super) const SESSION: &str = "session-1";
 

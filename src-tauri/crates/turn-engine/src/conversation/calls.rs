@@ -3,7 +3,7 @@
 use super::tool_output::CallOutput;
 use super::visible::is_hidden;
 use crate::limits::{CALLED_FILE_BYTES, CALLED_FILES};
-use crate::protocol::wire::{Json, Location, ToolCall, ToolCallId, ToolKind, ToolStatus};
+use agent_protocol::{Json, Location, ToolCall, ToolCallId, ToolKind, ToolStatus};
 
 /// A tool of a tool server keeps its machine name for a title: every reader of the row goes by it.
 const OF_A_SERVER: &str = "mcp__";

@@ -10,8 +10,9 @@ programs are in `programs/`:
 | `= ` | what the page's client made of the agent's lines so far |
 
 `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records them and fails when the
-page's client no longer says or reads the same. `src/protocol/wire_tests.rs` holds the Rust types to
-them. After a change of the page's client that is meant:
+page's client no longer says or reads the same. `wire_tests.rs` of `agent-protocol` holds the Rust
+types to them, and `agent-programs/tests/questions.rs` how each program's questions are read. After a
+change of the page's client that is meant:
 
 ```
 ATLAS_WRITE_GOLDENS=1 pnpm exec vitest run tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts
@@ -37,7 +38,7 @@ The repository holds no source for a picture in a message, so no golden has one.
 ## Real programs
 
 `programs/<program>-<version>/<case>.trace` holds only `> ` and `< ` lines, and each has its line in
-`PROGRAMS` of `src/protocol/goldens.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 and
+`PROGRAMS` of `agent-protocol/src/test_goldens.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 and
 `codex-acp-2.18.0` on 2026-12-25, by a runner outside the app, in folders made for them. What the cases show is in
 `docs/architecture/turn-engine.md`, section 2.6.
 

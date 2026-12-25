@@ -3,7 +3,6 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::adapter::{ToldWork, WorkWord};
 use super::calls::{CallPatch, CallRow, CallState, Told};
 use super::cards::Closing;
 use super::effect::LogNote;
@@ -15,7 +14,8 @@ use super::told::{PlanProgress, WaitsFor, commands};
 use super::view::Change;
 use super::{Conversation, Waiting};
 use crate::protocol::client::{CallFailure, Heard, Reply};
-use crate::protocol::wire::{Chunk, ContextWindow, SessionId, SessionUpdate, ToolCall};
+use agent_programs::{ToldWork, WorkWord};
+use agent_protocol::{Chunk, ContextWindow, SessionId, SessionUpdate, ToolCall};
 
 impl Conversation {
     pub(super) fn take_heard(&mut self, heard: Heard, now: Instant) {

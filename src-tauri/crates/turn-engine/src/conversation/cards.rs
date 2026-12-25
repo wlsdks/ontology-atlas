@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::remark::{Refusal, Remark};
 use super::turn::TurnId;
 use crate::protocol::question::Question;
-use crate::protocol::wire::{ModeId, OptionId, OptionKind, RequestId};
+use agent_protocol::{ModeId, OptionId, OptionKind, RequestId};
 
 /// A question by Atlas's own number: a program numbers its questions again each time it starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -5,19 +5,28 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::protocol::goldens::{Entry, GLUED, GOLDENS, PROGRAMS, entries, value};
-use crate::protocol::question::AskedTool;
-use crate::protocol::wire::{Chunk, Location, SlashCommand, ToolCall};
+use agent_programs::{Asking, ModeHabits, ModeNews, Stated, adapter_of};
+use agent_protocol::test_goldens::{Entry, GLUED, GOLDENS, PROGRAMS, entries, value};
+use agent_protocol::{Chunk, Location, SlashCommand, ToolCall};
 
+/// The modes of every script here, whatever program it plays.
 pub(super) const HABITS: ModeHabits = ModeHabits {
     news: ModeNews::MaybeNone,
-    asks: |offered, mode| {
-        let is_offered = offered
-            .iter()
-            .any(|choice| choice.id.as_ref() == Some(mode));
-        is_offered && ["default", "plan", "read-only"].contains(&mode.as_str())
-    },
+    asks: &["default", "plan", "read-only"],
+    never_asks: &[],
 };
+
+/// The adapter of the program whose way of asking a recording holds.
+fn adapter_in(name: &str) -> Adapter {
+    let is_codex = name.starts_with("turn-")
+        || ["codex", "correlated"]
+            .iter()
+            .any(|part| name.contains(part));
+    Adapter {
+        modes: HABITS,
+        ..adapter_of(if is_codex { "codex-acp" } else { "claude-acp" })
+    }
+}
 
 #[expect(clippy::disallowed_methods, reason = "tests count on from one moment")]
 pub(super) fn a_moment() -> Instant {
@@ -36,7 +45,7 @@ impl Replay {
     fn of(name: &'static str) -> Self {
         Self {
             name,
-            client: ProtocolClient::new(HABITS),
+            client: ProtocolClient::new(adapter_in(name)),
             now: a_moment(),
             calls: HashMap::new(),
         }
@@ -258,23 +267,22 @@ fn question_reading(question: &Question) -> Value {
             json!({ "optionId": option.option_id, "kind": option.kind, "name": option.name })
         })
         .collect();
-    let call = question.call();
-    let arguments = question.arguments();
-    let (tool, is_verified) = match question.tool() {
-        Some(AskedTool::Verified(name)) => (Some(name), true),
-        Some(AskedTool::Stated(name)) => (Some(name), false),
-        None => (None, false),
+    let asking = &question.asking;
+    let stated: Option<&Stated> = match asking {
+        Asking::Stated(stated) => Some(stated),
+        Asking::Unreadable => None,
     };
+    let tool = stated.and_then(|stated| stated.tool.as_ref());
     json!({
         "ask": value(&key(&question.id)),
         "sessionId": question.request.session_id,
-        "title": question.title(),
-        "toolCallId": call.and_then(|call| call.tool_call_id.as_ref()),
-        "toolName": tool,
-        "isVerified": is_verified,
-        "toolKind": call.and_then(|call| call.kind.as_ref()),
-        "statedPaths": question.listed_files(),
-        "rawInput": arguments.map_or_else(|| json!({}), |json| json.parse().expect("JSON")),
+        "title": question.request.title(),
+        "toolCallId": question.call().and_then(|call| call.tool_call_id.as_ref()),
+        "toolName": tool.map(|tool| &tool.name),
+        "isVerified": tool.is_some_and(|tool| tool.named_in.is_verified()),
+        "toolKind": stated.and_then(|stated| stated.kind.as_ref()),
+        "statedPaths": stated.map_or(&[][..], |stated| &stated.listed),
+        "rawInput": stated.map_or_else(|| json!({}), |stated| json!(stated.arguments)),
         "options": options,
     })
 }

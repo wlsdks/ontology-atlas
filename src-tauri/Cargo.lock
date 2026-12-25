@@ -63,6 +63,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-programs"
+version = "0.1.0"
+dependencies = [
+ "agent-protocol",
+ "serde_json",
+ "turn-judge",
+]
+
+[[package]]
+name = "agent-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "whole-characters",
+]
+
+[[package]]
 name = "agent-undo"
 version = "0.1.0"
 dependencies = [
@@ -7030,10 +7048,11 @@ dependencies = [
 name = "turn-engine"
 version = "0.1.0"
 dependencies = [
+ "agent-programs",
+ "agent-protocol",
  "iso-time",
  "serde",
  "serde_json",
- "whole-characters",
 ]
 
 [[package]]

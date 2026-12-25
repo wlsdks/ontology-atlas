@@ -12,7 +12,7 @@ use super::modes::Asking;
 use super::remark::{Refusal, Remark};
 use super::view::Change;
 use crate::protocol::question::Question;
-use crate::protocol::wire::{OptionId, OptionKind};
+use agent_protocol::{OptionId, OptionKind};
 
 impl Conversation {
     pub(super) fn asked(&mut self, question: Arc<Question>) {
