@@ -271,7 +271,8 @@
     "stop": "Stop",
     "others": "{count, plural, one {# other agent} other {# other agents}}",
     "hideOthers": "Hide other agents",
-    "more": "More for {agent}'s chat"
+    "more": "More for {agent}'s chat",
+    "errorDetails": "Error details"
   },
   "mcp": {
     "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",

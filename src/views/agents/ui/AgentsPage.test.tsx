@@ -395,14 +395,18 @@ describe('chat agents tab', () => {
   });
 
   it.each([
-    ['offers Sign out beside the computer\'s own sign-in, since Atlas\'s may be the one that pays', 'app', 1],
-    ['offers no Sign out where only the computer\'s own sign-in answers', 'none', 0],
-  ] as const)('%s, and says that one stays', async (_, signIn, offered) => {
+    ['with only the computer\'s own sign-in, says that chats use it and offers no Sign out', 'none', ko.agents.chat.terminalSignIn, ko.agentSetup.signOut.computerOnly],
+    ['with one made in Atlas beside it, which chats use, reads as any signed-in chat with its menu', 'app', ko.agents.chat.ownSignIn, null],
+    ['where the keychain does not say, names the computer\'s and offers Sign out', 'unknown', ko.agents.chat.ownSignIn, ko.agentSetup.signOut.computer],
+  ] as const)('%s', async (_, signIn, under, sentence) => {
     const plan = claudePlan('none');
     native.invoke = async (command) => (command === 'acp_setup_plan' ? { ...plan, facts: { ...plan.facts, signIn: 'computer', removes: { ...plan.facts.removes, signIn } } } : null);
     await renderPage();
-    expect(await screen.findByTestId('agent-setup-signed-in-by-computer')).toHaveTextContent(ko.agentSetup.signOut.computer);
-    expect(screen.queryAllByTestId('agents-chat-menu')).toHaveLength(offered);
+    const chat = await screen.findByTestId('agents-chat-state');
+    await waitFor(() => expect(chat).toHaveAttribute('data-setup-phase', 'ready'));
+    expect(chat).toHaveTextContent(under);
+    expect(screen.queryAllByTestId('agent-setup-signed-in-by-computer').map((line) => line.textContent)).toEqual(sentence ? [sentence] : []);
+    expect(screen.queryAllByTestId('agents-chat-menu')).toHaveLength(signIn === 'none' ? 0 : 1);
   });
 
   it('looks again when the setup finds Claude ready, and then offers Open chat', async () => {

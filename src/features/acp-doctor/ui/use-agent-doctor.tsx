@@ -4,13 +4,15 @@ import { useTranslations } from 'use-intl';
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
 
 import { Chip } from '@/shared/ui/controls/controls';
+import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
-import { TextPress } from '@/shared/ui/controls/text-press';
+import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
+import { GutterDot } from '@/shared/ui/marks/gutter-dot';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, keptAnOlderSignIn, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
@@ -49,7 +51,7 @@ export function useAgentDoctor(
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
   { asText = false, signsInOnAgents = false, onChecked }: {
-    /** Check and Reconnect as words in a row of words. */
+    /** Check and Reconnect as words in a row of words, and what it found as lines of the page: on its text edge, marked in its gutter. */
     asText?: boolean;
     /** The check only leads to Agents for a sign-in: nobody signs in inside a chat. */
     signsInOnAgents?: boolean;
@@ -368,12 +370,16 @@ export function useAgentDoctor(
     </div>
   ) : null;
 
+  /* A page of lines says the answer in its own size; a card beside a chat keeps it small. */
+  const line = asText ? 'text-body leading-prose' : 'text-label leading-prose';
+  const faint = asText ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-quaternary)]';
+  const inset = asText ? '' : 'pl-3.5';
   const result =
     failed || checks || progress || waitsForKeychain ? (
       <div
         data-testid="agent-doctor"
         data-blocked={blocked.length}
-        className="mt-1.5 min-w-0 border-t border-[color:var(--color-divider)] pt-2"
+        className={cn('min-w-0', asText ? 'max-w-[var(--measure-prose)]' : 'mt-1.5 border-t border-[color:var(--color-divider)] pt-2')}
       >
         {progressRow}
         {waitsForKeychain ? (
@@ -383,30 +389,23 @@ export function useAgentDoctor(
         ) : null}
         {/* No `checks` means not measured, not fine: progress alone would render "no problems". */}
         {typeof failed === 'string' ? (
-          <p
-            data-testid="agent-doctor-failure"
-            className="break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
-          >
-            {failed === 'check' ? t('failed') : tSignIn('oldKept')}
-          </p>
+          <Failure asText={asText} sentence={failed === 'check' ? t('failed') : tSignIn('oldKept')} detail={null} />
         ) : failed?.code === 'install' ? (
-          <Failure sentence={t('installFailed')} detail={failed.detail} />
+          <Failure asText={asText} sentence={t('installFailed')} detail={failed.detail} />
         ) : failed ? (
-          <ResetFailure error={failed} agent={installedProgramName(runtimeId)} />
+          <ResetFailure asText={asText} error={failed} agent={installedProgramName(runtimeId)} />
         ) : !checks ? null : blocked.length === 0 ? (
           /* All-clear is one plain sentence with no count (the check count differs per tool). */
           <details data-testid="agent-doctor-all-clear" className="group">
             <summary
-              className={controlClass({
-                shape: 'link',
-                size: 'sm',
-                tone: 'muted',
-                hoverInk: 'strong',
-                className: 'list-none',
-              })}
+              className={
+                asText
+                  ? 'flex list-none flex-wrap items-baseline gap-x-6 gap-y-1 rounded-chip text-body leading-body text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]'
+                  : controlClass({ shape: 'link', size: 'sm', tone: 'muted', hoverInk: 'strong', className: 'list-none' })
+              }
             >
               {t('allClear')}
-              <span className="ml-1.5 inline-flex items-center gap-1 text-[color:var(--color-text-quaternary)]">
+              <span className={asText ? textPressClass() : 'ml-1.5 inline-flex items-center gap-1 text-[color:var(--color-text-quaternary)]'}>
                 {t('whatWeChecked')}
                 <ChevronDown
                   size={ICON_SIZE.sm}
@@ -422,7 +421,7 @@ export function useAgentDoctor(
               {(checks ?? []).map((check) => (
                 <li
                   key={check.id}
-                  className="break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                  className={cn('break-keep', line, inset, asText ? 'text-[color:var(--color-text-secondary)]' : faint)}
                 >
                   {t(`check.${check.id}`)}
                 </li>
@@ -436,19 +435,21 @@ export function useAgentDoctor(
                 key={check.id}
                 data-testid={`agent-doctor-check-${check.id}`}
                 data-state={check.state}
-                className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 break-keep text-label leading-prose"
+                className={cn('relative flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 break-keep', line)}
               >
-                <span
-                  aria-hidden
-                  className={`mt-[0.45em] size-1.5 shrink-0 rounded-full ${
-                    check.state === 'problem'
-                      ? 'bg-[color:var(--color-status-danger)]'
-                      : 'bg-[color:var(--color-text-quaternary)]'
-                  }`}
-                />
-                <span className="min-w-0 flex-1 text-[color:var(--color-text-secondary)]">
+                {asText ? (check.state === 'problem' ? <GutterDot /> : null) : (
+                  <span
+                    aria-hidden
+                    className={`mt-[0.45em] size-1.5 shrink-0 rounded-full ${
+                      check.state === 'problem'
+                        ? 'bg-[color:var(--color-status-danger)]'
+                        : 'bg-[color:var(--color-text-quaternary)]'
+                    }`}
+                  />
+                )}
+                <span className={cn('min-w-0 flex-1', asText ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
                   {t(`check.${check.id}`)}
-                  <span className="ml-1.5 text-[color:var(--color-text-quaternary)]">
+                  <span className={cn('ml-1.5', faint)}>
                     {t(`state.${check.state}`)}
                   </span>
                 </span>
@@ -492,13 +493,13 @@ export function useAgentDoctor(
                 {check.id === 'login' && check.state === 'problem' && check.fixable && !signsInOnAgents ? (
                   <span
                     data-testid="agent-doctor-next-login-sign-in"
-                    className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                    className={cn('w-full basis-full break-keep', line, inset, faint)}
                   >
                     {t('signInHint')}
                   </span>
                 ) : null}
                 {check.id === 'login' && check.state === 'problem' && check.fixable && choosingWay ? (
-                  <div className="w-full basis-full pl-3.5 pt-1">
+                  <div className={cn('w-full basis-full pt-1', inset)}>
                     <SignInWays
                       disabled={busy !== null}
                       onChoose={(way) => void signIn(way)}
@@ -573,7 +574,7 @@ export function useAgentDoctor(
                 !(check.id === 'launcher' && nodePlan) ? (
                   <span
                     data-testid={`agent-doctor-next-${check.id}`}
-                    className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                    className={cn('w-full basis-full break-keep', line, inset, faint)}
                   >
                     {t(`next.${check.id}`)}
                   </span>
@@ -583,7 +584,7 @@ export function useAgentDoctor(
             {(checks?.length ?? 0) > blocked.length ? (
               <li
                 data-testid="agent-doctor-rest"
-                className="break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                className={cn('break-keep', line, inset, faint)}
               >
                 {t('restFine')}
               </li>
@@ -612,7 +613,7 @@ function installFailureOf(raw: unknown): InstallFailure {
   return { code: 'install', detail: raw instanceof Error ? raw.message : String(raw) };
 }
 
-function ResetFailure({ error, agent }: { error: ClearingError; agent: string }) {
+function ResetFailure({ asText, error, agent }: { asText: boolean; error: ClearingError; agent: string }) {
   const t = useTranslations('acpChat.doctor');
   const sentence = () => {
     switch (error.code) {
@@ -630,18 +631,19 @@ function ResetFailure({ error, agent }: { error: ClearingError; agent: string })
         return t('resetFailed');
     }
   };
-  return <Failure sentence={sentence()} detail={'detail' in error ? error.detail : null} code={error.code} refused={isRefusal(error)} />;
+  return <Failure asText={asText} sentence={sentence()} detail={'detail' in error ? error.detail : null} code={error.code} refused={isRefusal(error)} />;
 }
 
-function Failure({ sentence, detail, code, refused = false }: { sentence: string; detail: string | null; code?: ClearingError['code']; refused?: boolean }) {
+function Failure({ asText, sentence, detail, code, refused = false }: { asText: boolean; sentence: string; detail: string | null; code?: ClearingError['code']; refused?: boolean }) {
   const t = useTranslations('acpChat.trouble');
   return (
-    <div className="grid min-w-0 gap-1">
+    <div className="relative grid min-w-0 gap-1">
+      {asText ? <GutterDot /> : null}
       <p
         role="alert"
         data-testid="agent-doctor-failure"
         data-reset-error={code}
-        className={`break-keep [overflow-wrap:anywhere] text-label leading-prose ${refused ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]'}`}
+        className={cn('break-keep [overflow-wrap:anywhere]', asText ? 'text-body leading-body' : 'text-label leading-prose', refused || asText ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]')}
       >
         {sentence}
       </p>

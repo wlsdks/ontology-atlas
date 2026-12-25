@@ -271,7 +271,8 @@
     "stop": "停止",
     "others": "其他 {count} 个智能体",
     "hideOthers": "收起其他智能体",
-    "more": "{agent} 对话的更多操作"
+    "more": "{agent} 对话的更多操作",
+    "errorDetails": "错误内容"
   },
   "mcp": {
     "lede": "连接一次，编程智能体在自己的终端里开始工作前就会先读这张地图。",

@@ -42,7 +42,7 @@ terminal (MCP).
 chat opens for: the ones on this computer (counted only when detection found the program itself), then the ones
 to install, Claude and Codex first in each part, then the popular ones, then registry order. The agents whose
 runtime the app cannot guard, installed or not (`chats` in `chat-agents.ts`), stand behind one line that counts
-them; it opens a name search over them. A row says the name and one word of state. An agent Atlas also writes
+them; it opens a name search over them. A row says the name and one word of state; one of the others says its name alone. An agent Atlas also writes
 MCP config for carries that tool's name, except Claude's: the row reads "Claude" and its chat "Claude Agent",
 while "Claude Code" names only the program and what runs in its terminal. **Find agents again** stands at the
 list's foot.
@@ -52,7 +52,7 @@ the agent is signed in and gives the one press that moves it forward. Claude sig
 (`OwnSignInDetail.tsx`, its state from `ownSignInStateOf`): Sign in opens the two ways, which are open already
 when a chat's "Connect in Agents" led here; the browser's sign-in waits in the row with Open the page again and
 Stop; an install, and why one failed, stand in the same row. Its menu holds **Sign out…**, which asks once and
-answers in the row, and is absent where Atlas's folder holds no sign-in. Codex uses the terminal's sign-in,
+answers in the row, and is absent where Atlas's folder holds no sign-in; the row then says that chats use this computer's. Codex uses the terminal's sign-in,
 so its row shows `codex login` with Copy and has no menu. An agent that needs installing, Node.js or uv says so
 in a sentence with one press. One no chat opens for says why, and leads to its MCP tab where it has one.
 
@@ -125,8 +125,8 @@ once (`npm config get cache`) and Atlas keeps the answer. One Node.js install ru
 reads, copies, links or compares a Claude sign-in made in a terminal. Opening a screen changes nothing itself; it asks
 `claude` whether that folder is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in
 when Atlas's folder is, or when the sign-in is this computer's: an Anthropic Console sign-in made in a terminal, or an organization's
-managed settings, answers in an empty folder too, so nobody is asked. When the computer has one, Claude's page
-says so. It does not say which one pays: with both, `claude` uses the plan signed in inside Atlas. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
+managed settings, answers in an empty folder too, so nobody is asked. Where that is the only one, Claude's page
+says that chats use it. With both, `claude` uses the plan signed in inside Atlas, and the page reads as any signed-in one. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
 the question, also when the app quits, because one ended halfway can sign a person out. No answer is not read as signed out,
 and Agent setup still offers the chat. A chat whose folder has no sign-in does not start: it says over the box
 that Claude has to be connected once here, with one button to this row, and the typed words stay ([agent panel](map/agent-panel.md)). An automation
@@ -143,8 +143,8 @@ item named after Atlas's own folder and the `.credentials.json` in it, never beh
 stores the new, and it may be the terminal's. When it cannot be deleted, no sign-in starts and the page says so. If the keychain does not let the copy go,
 no chat starts on it, and it asks to connect Claude here.
 
-**Sign out** is in the menu of the chat's row while Atlas's folder holds a sign-in. When the computer has one of its own, a line says so and that
-Atlas cannot sign it out; where only that one answers, no Sign out is offered. After one question it deletes that sign-in from Atlas's folder, with an API key stored for that folder, and
+**Sign out** is in the menu of the chat's row while Atlas's folder holds a sign-in. Where only the computer's own answers,
+a line says that Atlas cannot sign it out, and no Sign out is offered. After one question it deletes that sign-in from Atlas's folder, with an API key stored for that folder, and
 ends its open chats, by the same path as Reconnect; the programs, past chats and the terminal's sign-in stay. It is a deletion on this
 computer, not `claude auth logout`. Atlas then asks again, and says so when chats are still signed in through the computer or when it could not tell.
 

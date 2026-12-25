@@ -32,10 +32,14 @@ export function useCheckOf({ runtime }: ChatAgentEntry) {
   });
 }
 
-/** What Reconnect ends stands under the presses while it is one of them. */
-export function CheckNote({ note }: { note: string | null }) {
-  if (!note) return null;
-  return <p data-testid="agent-doctor-reset-note" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{note}</p>;
+/** What the check found, then what Reconnect ends while it is one of the presses above. */
+export function CheckAnswer({ doctor }: { doctor: ReturnType<typeof useCheckOf> }) {
+  return (
+    <div className="grid min-w-0 gap-2">
+      {doctor.result}
+      {doctor.resetNote ? <p data-testid="agent-doctor-reset-note" className="max-w-[var(--measure-prose)] break-keep pb-2 text-label leading-prose text-[color:var(--color-text-tertiary)]">{doctor.resetNote}</p> : null}
+    </div>
+  );
 }
 
 export function OpenChatPress({ entry, disabled = false, onOpenChat }: { entry: ChatAgentEntry; disabled?: boolean; onOpenChat: (runtimeId: string) => void }) {

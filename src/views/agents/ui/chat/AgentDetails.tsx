@@ -54,7 +54,7 @@ export function AgentDetails({ entry, open, onOpenChange, website, check, remove
         <span data-fact="program" title={runtime.cliPath ?? undefined} className={cn('min-w-0 flex-1 truncate leading-body text-[color:var(--color-text-tertiary)]', runtime.cliPath ? 'font-mono text-label' : 'text-body')}>
           {runtime.cliPath ?? tFacts('notFound')}
         </span>
-        <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)] transition-colors group-hover:text-[color:var(--color-text-primary)]">
+        <span aria-hidden className="flex size-6 shrink-0 translate-x-2 items-center justify-center text-[color:var(--color-text-tertiary)] transition-colors group-hover:text-[color:var(--color-text-primary)]">
           <ChevronDown size={ICON_SIZE.sm} className={cn('transition-transform duration-[var(--motion-fast)]', open && 'rotate-180')} />
         </span>
       </button>

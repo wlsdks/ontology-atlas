@@ -4,13 +4,13 @@ import { useTranslations } from 'use-intl';
 import { authRepairOf } from '@/features/acp-session';
 import { SETS_UP_IN_APP } from '@/features/agent-setup';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import { CompactCopyButton } from '@/shared/ui';
+import { Button, CompactCopyButton } from '@/shared/ui';
 import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
 
 import { nextStepOf } from '../../model/chat-agents';
 import { ExternalLink } from '../agent-actions';
 import { AgentDetails } from './AgentDetails';
-import { CheckNote, OpenChatPress, useCheckOf, type ChatAgentDetailProps } from './detail-parts';
+import { CheckAnswer, OpenChatPress, useCheckOf, type ChatAgentDetailProps } from './detail-parts';
 import { OwnSignInDetail } from './OwnSignInDetail';
 import { AgentSheet, AskingRow, RowNote, SheetRow, SheetSection } from './page-parts';
 
@@ -61,9 +61,9 @@ function OwnGuideDetail({ entry, hasMcp, above, onOpenChat, onOpenMcp }: ChatAge
                 lane.action === 'chat' ? (
                   <OpenChatPress entry={entry} onOpenChat={onOpenChat} />
                 ) : lane.action === 'check' ? (
-                  <TextPress lead disabled={doctor.scanning} data-testid={`app-settings-runtime-check-${runtime.id}`} onClick={check}>
+                  <Button size="xs" className="-my-1" data-primary-action disabled={doctor.scanning} data-testid={`app-settings-runtime-check-${runtime.id}`} onClick={check}>
                     {t(doctor.scanning ? 'board.server.checking' : 'board.chatAction.check')}
-                  </TextPress>
+                  </Button>
                 ) : guide && runtime.website ? (
                   <ExternalLink href={runtime.website} testId="app-settings-runtime-install" className={textPressClass({ lead: true })}>
                     {t(`board.chatAction.${guide}`)}
@@ -84,7 +84,7 @@ function OwnGuideDetail({ entry, hasMcp, above, onOpenChat, onOpenMcp }: ChatAge
         onOpenChange={setDetailsOpen}
         website={guide ? null : runtime.website}
         check={entry.chats ? doctor.scanButton : null}
-        result={<><CheckNote note={doctor.resetNote} />{doctor.result}</>}
+        result={<CheckAnswer doctor={doctor} />}
       />
     </AgentSheet>
   );

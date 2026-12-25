@@ -271,7 +271,8 @@
     "stop": "그만두기",
     "others": "다른 에이전트 {count}개",
     "hideOthers": "다른 에이전트 접기",
-    "more": "더 보기: {agent} 대화"
+    "more": "더 보기: {agent} 대화",
+    "errorDetails": "오류 내용"
   },
   "mcp": {
     "lede": "한 번 연결하면 코딩 에이전트가 자기 터미널에서 일하기 전에 이 지도를 읽어요.",

@@ -34,11 +34,11 @@ export function ChatAgentList({ list, detecting, finding, selectedId, onSelect }
   const [chosenOpen, setOthersOpen] = useArrivalMemory<boolean | null>('agents:not-here-open', null);
   const othersOpen = chosenOpen ?? list.others.some((entry) => entry.id === selectedId);
   const others = list.others.filter((entry) => matchesShelfQuery({ ...entry.runtime, label: `${entry.label} ${entry.runtime.label}` }, query));
-  const rows = (entries: readonly ChatAgentEntry[], testId: string) => (
+  const rows = (entries: readonly ChatAgentEntry[], testId: string, saysState: boolean) => (
     <ul data-testid={testId}>
       {entries.map((entry) => (
         <li key={entry.id}>
-          <AgentRow entry={entry} selected={entry.id === selectedId} onSelect={() => onSelect(entry.id)} />
+          <AgentRow entry={entry} saysState={saysState} selected={entry.id === selectedId} onSelect={() => onSelect(entry.id)} />
         </li>
       ))}
     </ul>
@@ -50,7 +50,7 @@ export function ChatAgentList({ list, detecting, finding, selectedId, onSelect }
           <p role="status" className="px-5 py-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('chat.detecting')}</p>
         ) : (
           <>
-            {rows(list.chats, 'agents-chat-here')}
+            {rows(list.chats, 'agents-chat-here', true)}
             {list.others.length > 0 ? (
               <button
                 type="button"
@@ -82,7 +82,7 @@ export function ChatAgentList({ list, detecting, finding, selectedId, onSelect }
                       className="w-full placeholder:text-[color:var(--color-text-tertiary)]"
                     />
                   </div>
-                  {rows(others, 'agents-not-here')}
+                  {rows(others, 'agents-not-here', false)}
                   {others.length === 0 ? (
                     <p className="px-5 py-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('board.shelf.none', { query: query.trim() })}</p>
                   ) : null}
@@ -108,7 +108,8 @@ export function ChatAgentList({ list, detecting, finding, selectedId, onSelect }
   );
 }
 
-function AgentRow({ entry, selected, onSelect }: { entry: ChatAgentEntry; selected: boolean; onSelect: () => void }) {
+/** `saysState` is for the agents a chat opens for; every other one would say the same, and its own page does. */
+function AgentRow({ entry, saysState, selected, onSelect }: { entry: ChatAgentEntry; saysState: boolean; selected: boolean; onSelect: () => void }) {
   const t = useTranslations('agents');
   return (
     <button
@@ -120,9 +121,11 @@ function AgentRow({ entry, selected, onSelect }: { entry: ChatAgentEntry; select
       className={cn('ml-2 grid gap-1 px-3 py-2 text-left', selected ? 'w-[calc(100%-0.5rem)] rounded-l-card bg-[color:var(--color-elevated)]' : cn('w-[calc(100%-1rem)] rounded-card', HOVER), FOCUS)}
     >
       <span className={cn('truncate text-body leading-body text-[color:var(--color-text-primary)]', selected ? 'font-[var(--font-weight-emphasis)]' : 'font-[var(--font-weight-signature)]')}>{entry.label}</span>
-      <span className={cn('truncate text-label leading-label', selected ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
-        {entry.lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${entry.lane.reason}`)}
-      </span>
+      {saysState ? (
+        <span className={cn('truncate text-label leading-label', selected ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+          {entry.lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${entry.lane.reason}`)}
+        </span>
+      ) : null}
     </button>
   );
 }

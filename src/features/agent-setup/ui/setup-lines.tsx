@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 
 import { sizeLabel, type SetupError, type SetupPlan } from '../model/agent-setup';
@@ -45,9 +46,9 @@ function refusalOf(status: number): 'refusedSignIn' | 'refusedBusy' | 'refusedNo
 /**
  * Each step as a length of the bar, in proportion to its download. Only Node.js reports its bytes as
  * they come; npm says nothing until it ends, so its length moves and claims no share. `saysNext` adds that
- * a sign-in follows, for a card that is not where the person signs in.
+ * a sign-in follows, for a card that is not where the person signs in; `quiet` is for a page where blue means a press.
  */
-export function InstallProgress({ progress, plan, saysNext = false }: { progress: SetupProgress | null; plan: SetupPlan | null; saysNext?: boolean }) {
+export function InstallProgress({ progress, plan, saysNext = false, quiet = false }: { progress: SetupProgress | null; plan: SetupPlan | null; saysNext?: boolean; quiet?: boolean }) {
   const t = useTranslations('agentSetup.progress');
   const steps = plan?.steps.filter((step) => step.kind !== 'sign-in') ?? [];
   const signsInNext = plan?.steps.some((step) => step.kind === 'sign-in') ?? false;
@@ -55,9 +56,11 @@ export function InstallProgress({ progress, plan, saysNext = false }: { progress
   const name = progress?.stepKind ? t(`steps.${progress.stepKind}`) : '';
   const text = !progress
     ? t('starting')
-    : current?.size
-      ? t('stepSize', { n: progress.step, total: progress.steps, step: name, size: sizeLabel(current.size.download) })
-      : t('stepOnly', { n: progress.step, total: progress.steps, step: name });
+    : progress.steps === 1
+      ? [name, current?.size ? sizeLabel(current.size.download) : ''].filter(Boolean).join(' · ')
+      : current?.size
+        ? t('stepSize', { n: progress.step, total: progress.steps, step: name, size: sizeLabel(current.size.download) })
+        : t('stepOnly', { n: progress.step, total: progress.steps, step: name });
   const before = steps.slice(0, (progress?.step ?? 1) - 1).reduce((sum, step) => sum + (step.size?.download ?? 0), 0);
   const measured = current?.kind === 'node' && current.size && progress && progress.done !== null ? Math.min(1, Math.max(0, (progress.done - before) / current.size.download)) : null;
   const lengths = progress && steps.length !== progress.steps ? Array.from({ length: progress.steps }, () => 1) : steps.map((step) => step.size?.download ?? 1);
@@ -68,8 +71,8 @@ export function InstallProgress({ progress, plan, saysNext = false }: { progress
       </p>
       <div role="progressbar" aria-label={text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={measured === null ? undefined : Math.round(measured * 100)} className="flex min-w-0 gap-1">
         {lengths.map((length, index) => (
-          <span key={index} style={{ flexGrow: length }} className="relative h-1.5 min-w-0 basis-0 overflow-hidden rounded-full bg-[color:var(--color-overlay-3)]">
-            <Fill state={!progress || index + 1 > progress.step ? 'todo' : index + 1 < progress.step ? 'done' : 'now'} measured={measured} />
+          <span key={index} style={{ flexGrow: length }} className={cn('relative min-w-0 basis-0 overflow-hidden rounded-full bg-[color:var(--color-overlay-3)]', quiet ? 'h-1' : 'h-1.5')}>
+            <Fill state={!progress || index + 1 > progress.step ? 'todo' : index + 1 < progress.step ? 'done' : 'now'} measured={measured} ink={quiet ? 'bg-[color:var(--color-text-secondary)]' : 'bg-[color:var(--color-indigo-accent)]'} />
           </span>
         ))}
       </div>
@@ -78,8 +81,8 @@ export function InstallProgress({ progress, plan, saysNext = false }: { progress
   );
 }
 
-function Fill({ state, measured }: { state: 'done' | 'now' | 'todo'; measured: number | null }) {
+function Fill({ state, measured, ink }: { state: 'done' | 'now' | 'todo'; measured: number | null; ink: string }) {
   if (state === 'todo') return null;
-  if (state === 'now' && measured === null) return <span className="motion-work-sweep absolute inset-y-0 left-0 w-1/3 rounded-full bg-[color:var(--color-indigo-accent)]" />;
-  return <span className="absolute inset-0 rounded-full bg-[color:var(--color-indigo-accent)]" style={{ translate: `${((state === 'done' ? 1 : (measured ?? 0)) - 1) * 100}% 0` }} />;
+  if (state === 'now' && measured === null) return <span className={cn('motion-work-sweep absolute inset-y-0 left-0 w-1/3 rounded-full', ink)} />;
+  return <span className={cn('absolute inset-0 rounded-full', ink)} style={{ translate: `${((state === 'done' ? 1 : (measured ?? 0)) - 1) * 100}% 0` }} />;
 }

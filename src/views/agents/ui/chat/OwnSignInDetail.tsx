@@ -25,7 +25,7 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { ownSignInStateOf } from '../../model/chat-state';
 import { AgentDetails } from './AgentDetails';
-import { CheckNote, OpenChatPress, useCheckOf, type ChatAgentDetailProps } from './detail-parts';
+import { CheckAnswer, OpenChatPress, useCheckOf, type ChatAgentDetailProps } from './detail-parts';
 import { ChatMenu } from './ChatMenu';
 import { AgentSheet, AskingRow, PressLine, RowNote, SheetRow, SheetSection } from './page-parts';
 
@@ -36,7 +36,6 @@ import { AgentSheet, AskingRow, PressLine, RowNote, SheetRow, SheetSection } fro
 export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, onKeepSelected }: ChatAgentDetailProps) {
   const t = useTranslations('agents');
   const tSetup = useTranslations('agentSetup');
-  const tFailure = useTranslations('acpChat.trouble');
   const { runtime, lane } = entry;
   const doctor = useCheckOf(entry);
   const { forget: forgetCheck } = doctor;
@@ -114,6 +113,9 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
     setup[what]();
   };
   const removing = phase.kind === 'removing';
+  /* With both, a chat uses the one made in Atlas, and Sign out says what is left. */
+  const held = plan?.facts.removes.signIn;
+  const onlyComputers = plan?.facts.signIn === 'computer' && held === 'none';
   const ways = (
     <div className="pt-1 pb-2">
       <SignInWays
@@ -156,7 +158,9 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
         return (
           <>
             <SheetRow press={<>{openChat}{menu}</>}>{t('chat.signedIn')}</SheetRow>
-            {plan?.facts.signIn === 'computer' && !removed ? <RowNote testId="agent-setup-signed-in-by-computer">{tSetup('signOut.computer')}</RowNote> : null}
+            {plan?.facts.signIn === 'computer' && held !== 'app' && !removed ? (
+              <RowNote testId="agent-setup-signed-in-by-computer">{tSetup(onlyComputers ? 'signOut.computerOnly' : 'signOut.computer')}</RowNote>
+            ) : null}
           </>
         );
       case 'unconfirmed':
@@ -206,7 +210,7 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
       case 'installing':
         return (
           <SheetRow press={<TextPress data-testid="agent-setup-action" onClick={setup.stop}>{tSetup('progress.stop')}</TextPress>}>
-            <InstallProgress progress={found.progress} plan={plan} />
+            <InstallProgress quiet progress={found.progress} plan={plan} />
           </SheetRow>
         );
       case 'failed':
@@ -217,7 +221,7 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
               <PressLine className="pt-1">
                 <TextPress lead data-testid="agent-setup-action" onClick={setup.tryAgain}>{tSetup('error.tryAgain')}</TextPress>
                 {found.error.detail ? (
-                  <TextPress aria-expanded={showsRaw} aria-controls={rawId} onClick={() => setShowsRaw(!showsRaw)}>{tFailure('details')}</TextPress>
+                  <TextPress aria-expanded={showsRaw} aria-controls={rawId} onClick={() => setShowsRaw(!showsRaw)}>{t('chat.errorDetails')}</TextPress>
                 ) : null}
               </PressLine>
             )}
@@ -243,7 +247,7 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
   const needsAccount = state !== 'signedIn' && state !== 'unconfirmed' && state !== 'asking' && state !== 'unsupported';
   return (
     <AgentSheet name={entry.label} above={above} note={needsAccount ? t('chat.needsAccount') : null} data-testid={`app-settings-runtime-${runtime.id}`} data-runtime-row-state={runtime.state}>
-      <SheetSection title={t('accounts.chatRow')} under={t('chat.ownSignIn')} data-testid="agents-chat-state" data-setup-phase={phase.kind} data-chat-state={state}>
+      <SheetSection title={t('accounts.chatRow')} under={t(onlyComputers ? 'chat.terminalSignIn' : 'chat.ownSignIn')} data-testid="agents-chat-state" data-setup-phase={phase.kind} data-chat-state={state}>
         <div ref={chat} tabIndex={-1} className="outline-hidden">
           {row()}
           {hasAnswer && cleared === 'signOut' ? <div className="grid gap-2 pb-2">{answer}</div> : null}
@@ -262,7 +266,7 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
             </TextPress>
           ) : null
         }
-        result={<><CheckNote note={doctor.resetNote} />{doctor.result}</>}
+        result={<CheckAnswer doctor={doctor} />}
         after={hasAnswer && cleared !== 'signOut' ? answer : null}
       />
       <SignOutQuestion open={asking === 'signOut'} onCancel={() => setAsking(null)} onConfirm={() => clear('signOut')} />

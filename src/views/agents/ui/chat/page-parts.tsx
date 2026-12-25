@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { cn } from '@/shared/lib/cn';
+import { GutterDot } from '@/shared/ui/marks/gutter-dot';
 
 /**
  * The page of one agent, drawn by lines and distances alone: a name column, and one text edge that every
@@ -41,19 +42,10 @@ export function SheetSection({ title, under, children, ...data }: { title: React
 export function SheetRow({ children, press, attention = false }: { children: ReactNode; press?: ReactNode; attention?: boolean }) {
   return (
     <div className="relative flex min-h-9 min-w-0 items-start justify-between gap-6 py-2">
-      {attention ? <AttentionDot /> : null}
+      {attention ? <GutterDot /> : null}
       <div className={cn('min-w-0 flex-1 break-keep text-body leading-body', attention ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{children}</div>
       {press ? <div className="flex shrink-0 items-start gap-6">{press}</div> : null}
     </div>
-  );
-}
-
-/** Something here waits for the person. Still, so that it does not pull at the eye while they read. */
-function AttentionDot() {
-  return (
-    <span aria-hidden data-attention-dot className="absolute -left-7 top-2 flex h-5 w-4 items-center justify-center">
-      <span className="size-2 rounded-full bg-[color:var(--color-status-warning)]" />
-    </span>
   );
 }
 

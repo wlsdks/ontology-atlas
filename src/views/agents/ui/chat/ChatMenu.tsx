@@ -20,7 +20,8 @@ export function ChatMenu({ label, item, itemTestId, disabled, onChoose }: { labe
         data-testid="agents-chat-menu"
         disabled={disabled}
         onClick={() => setOpen(!open)}
-        className={controlClass({ shape: 'icon', size: 'sm', active: open, hoverInk: 'strong', hoverSurface: 'lift' })}
+        // The column keeps its width and its glyph ends on the right edge, with the words above and below it.
+        className={controlClass({ shape: 'icon', size: 'sm', active: open, hoverInk: 'strong', hoverSurface: 'lift', className: 'translate-x-2' })}
       >
         <MoreHorizontal size={ICON_SIZE.sm} aria-hidden />
       </button>
