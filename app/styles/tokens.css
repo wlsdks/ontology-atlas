@@ -658,6 +658,7 @@
   --text-caption: 0.65625rem; /* micro labels/legends/timestamps (pair: tracking-caption) */
   --text-label: 0.71875rem; /* chips/badges/auxiliary labels (pair: tracking-label) */
   --text-code: 0.75rem; /* a command, path or branch in --font-terminal, which stands taller than the text beside it */
+  --text-terminal: 0.875rem; /* lines of a file beside a terminal, in its own letters (pair: leading-code) */
   --text-body: 0.8125rem; /* default body/list rows (pair: tracking-body) */
   --text-body-lg: 0.90625rem; /* emphasized body/subtitles (pair: tracking-body-lg) */
   --text-title: 1rem; /* panel/card titles (pair: tracking-title) */
@@ -733,6 +734,7 @@
   --text-caption--line-height: var(--leading-caption);
   --text-label--line-height: var(--leading-label);
   --text-code--line-height: var(--leading-code);
+  --text-terminal--line-height: var(--leading-code);
   --text-body--line-height: var(--leading-body);
   --text-body-lg--line-height: var(--leading-body-lg);
   --text-title--line-height: var(--leading-title);
