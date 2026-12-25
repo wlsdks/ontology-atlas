@@ -15,6 +15,9 @@
 
 use std::io::Write;
 use std::sync::Arc;
+
+use changed_file::Withheld;
+use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
@@ -155,7 +158,8 @@ fn register_operations<R: tauri::Runtime>(
                     open_vault::places_of_files(&app, MAIN_WINDOW_LABEL, map.into(), files)
                 }
             }),
-            harness_conflicts::holds_secrets,
+            WHAT_IS_SECRET,
+            crate::git::is_picture,
             STARTED_WORK.environment,
         ),
     );
@@ -168,6 +172,7 @@ fn conversations_of(app: &tauri::AppHandle) -> acp::conversations::Conversations
         agents: acp::session::hosted_agents::HostedAgents::of(app),
         door: app.state::<act_door::Door>().inner().clone(),
         check: std::sync::Arc::new(checked_document),
+        data_folder: app.path().app_data_dir().ok(),
     })
 }
 
@@ -369,6 +374,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
+            clear_kept_indexes: git::clear_kept_indexes,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
@@ -430,6 +436,9 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            if let Ok(cache) = app.path().app_cache_dir() {
+                app.manage(git::PageIndexes::inside(&cache));
+            }
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
@@ -452,7 +461,9 @@ pub fn run() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
+                let launching = app.handle().clone();
                 std::thread::spawn(move || {
+                    git::sweep_kept_indexes(&launching);
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
@@ -945,6 +956,37 @@ impl From<&compositions::work_changes::operations::AskedMap> for open_vault::Hel
     }
 }
 
+/// Which text of a started task's files is not shown: the Git screens' own rule, asked of the commits
+/// and the disk together.
+pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_file::SecretRules {
+    of_the_list: &harness_conflicts::holds_secrets,
+    of_name: &|name| PrivateName::of(name).map(Withheld::from),
+    of_origin: &|changed| {
+        let text = git::TextOfTask {
+            worktree: changed.folder,
+            since: changed.since,
+            names: changed.names,
+            text: changed.text,
+            filters_off: changed.filters_off,
+        };
+        match text.came_from_secret() {
+            Some(true) => Some(Withheld::FromSecret),
+            Some(false) => None,
+            None => Some(Withheld::UnknownOrigin),
+        }
+    },
+};
+
+impl From<PrivateName> for Withheld {
+    fn from(name: PrivateName) -> Self {
+        match name {
+            PrivateName::Secret => Self::SecretName,
+            PrivateName::LoginFile => Self::LoginFile,
+            PrivateName::Unclear => Self::UnclearName,
+        }
+    }
+}
+
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
@@ -1266,12 +1308,15 @@ mod startup_tests {
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
-             forget_workaround_weeks:workarounds::count::forget,})",
+             forget_workaround_weeks:workarounds::count::forget,\
+             clear_kept_indexes:git::clear_kept_indexes,})",
+            "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
             "letlaunched=webview_verify::launch_folders();",
-            "vault::launch::finish_removals(launched);",
+            "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
+             vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");

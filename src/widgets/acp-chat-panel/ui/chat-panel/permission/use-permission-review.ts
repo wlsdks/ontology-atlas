@@ -35,7 +35,12 @@ export function usePermissionReview({
   useLayoutEffect(() => { livePendingRef.current = pending; }, [pending]);
   const permissionDeferred = pending !== null && deferredPermission === pending;
 
-  const [declinedToolIds, setDeclinedToolIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [declinedIds, setDeclinedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const askedAgain = pending?.lostAnswers ? pending.request.toolCallId ?? null : null;
+  const declinedToolIds = useMemo(
+    () => (askedAgain === null ? declinedIds : new Set([...declinedIds].filter((id) => id !== askedAgain))),
+    [askedAgain, declinedIds],
+  );
 
   const focusIntent = useFocusIntent();
   const [composerFocusRequest, setComposerFocusRequest] = useState(0);
@@ -46,7 +51,14 @@ export function usePermissionReview({
       const chosen = request.options.find((option) => option.optionId === optionId);
       const declined = optionId === null || chosen?.kind === 'reject_once' || chosen?.kind === 'reject_always';
       const id = request.toolCallId;
-      if (declined && id) setDeclinedToolIds((current) => (current.has(id) ? current : new Set(current).add(id)));
+      if (!id) return;
+      setDeclinedIds((current) => {
+        if (current.has(id) === declined) return current;
+        const next = new Set(current);
+        if (declined) next.add(id);
+        else next.delete(id);
+        return next;
+      });
     },
     [],
   );

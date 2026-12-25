@@ -64,7 +64,8 @@ The actor owns the conversation's state: its items (what was said, tool calls, t
 open turn, the open requests, the mandate. The state is a fold of items, so a consumer that
 attaches late gets a snapshot and then the items after it. **R-TURN-1. Nothing outside the actor changes a conversation's state.**
 **R-TURN-2. The actor is never restarted by the restart guard: if it fails, the conversation ends
-as failed and says so** (Q11).
+as failed and says so** (Q11). The app watches its task: one that failed is let go, which its page is
+told, and its agent program is ended.
 
 It publishes two things. A **stream**, `conversation { id }`, for whoever draws it. And
 **observations** to `agent-facts` (turn open, waiting for the person, last sign), so Running knows
@@ -107,8 +108,8 @@ step before the link.
 widens, across a restart included.** The person's switch to Ask before every write narrows every
 open turn at once, as today's page does by checking the setting again at each request
 (`src/features/acp-session/model/permissions/ask-permission.ts:120`, `:224`, `:234`). A mandate
-carries a revision that each narrowing raises; a `JudgedAllow` carries the revision it was judged
-under, and the door's verify refuses an older one and sends the request back to the judge, which
+has no revision number: a `JudgedAllow` holds the mandate it was judged under, and one that is not
+the turn's mandate any more is refused at the door's verify, which sends the request back to the judge. It
 answers `AskPerson` under the narrowed mandate ([acts.md](acts.md), section 5). It holds who started the turn (a
 person, a run), the vault and worktree it may write in, the answer rule (ask before every write, or
 allow writes in the vault while undo is ready, as `AGENTS.md` states today's rule), the turn tools
@@ -132,7 +133,7 @@ reads a fact only once `turns_on` names it, from the same rules, so a request th
 look at the disk. Both roads of today ask it: the operation `agent_request_verdict`, whose mandate is the
 widest of its session because the page still holds the turn, its setting and its undo, and the built-in
 agent's loop, which makes a mandate for each call. The conversation actor keeps one with
-each open turn; nothing in the app holds an actor yet. The
+each open turn; the app holds one for each conversation of a program its switch names. The
 revision of a mandate is no number beside it: a proof holds the mandate it was judged under, and is stale once
 the turn's own is not equal to it, so no copy can be mistaken for another. Where a turn may write is fixed at
 its start and is no narrowing, since a fix's worktree lets something go that the vault alone does not. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
@@ -258,7 +259,7 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Action | Today | In the target, the live holders it reaches | Its test |
 |---|---|---|---|
 | Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
-| Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | the turn's mandate narrowed at once, as above | S16 |
+| Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | plan mode is the program's own and ends with the plan, so it narrows a copy of the mandate for each question and the turn goes on as before after it; an investigation is a mandate fixed at its start | S16 (`turn-engine/src/actor/tests/nobody_waits.rs`) |
 | A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:322-337`, `:343-348`, `:352-363`; `file_pulse.rs:290-300`; load by dropping its lane, `machine-facts/src/owner.rs`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
 | Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`vault/index.rs:752-768`); agents, tool servers and turns in it run on, and its grant stays for the launch (`vault/index.rs:771`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S17: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
 | Ungrant a folder | no such action exists: a grant is kept for the launch and only a missing root is forgotten (`vault/grants.rs:331-338`) | none today. An ungrant added later is a row of this table with the holders of unlisting | S17's test, when it exists |
@@ -281,9 +282,10 @@ whatever the page does (invariant I16). The conversation screen and Running's *N
 same state, and both answer through the same act, `request_answer`, whose verify step checks that
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
 section 4). **R-TURN-9. A card is a level owned by whoever asked, answered through `request_answer`; whichever
-answer arrives first wins, and the second gets `already-so`.**
+answer arrives first wins, and the second gets `request-not-open`.** A page that was loaded again asks
+`agent_conversations` and takes back the one it held, with its open card.
 
-**Stopping never queues.** `turn_cancel` and `agent_end` do not wait in the conversation's inbox
+**Stopping never queues.** `agent_turn_stop`, a cue, and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn
 answers each open permission request with the protocol's own `cancelled`, never with a refusal: the
 protocol asks it of a client that cancels, and a refusal would tell the agent to go on without that step.
@@ -341,8 +343,8 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 | Takes `session/set_mode` in the middle of a turn, tells the new mode, answers, and **goes on writing without a card until the turn ends** (5 of 5) | a turn that must be narrowed is stopped; only an adapter recorded to ask for its next write keeps the turn | `mode-narrowed-in-the-turn` |
 | Ends the whole turn, `cancelled`, when one card is refused; its `reject_once` option has the id `cancel` | the conversation says that the agent stopped over the refusal | `refused` |
 | Does the same when a card is answered `cancelled` without `session/cancel` | the opposite of Claude: either way the turn is over | `cancelled-answer-without-a-cancel` |
-| Takes back an open card when the turn is cancelled, and never settles that call | the engine closes the call itself | `cancel-and-card-not-answered` |
-| Wrote nothing when a cancel followed the Allow at once (2 of 2) | R-TURN-13 stands: two runs are no promise | `cancel-on-the-heels-of-allow` |
+| Takes back an open card when the turn is cancelled, and never settles that call; nor does it settle a refused edit (7 of 7 edits, refused or cancelled), where a refused command ends as `failed` | the engine closes the call itself | `cancel-and-card-not-answered`, `refused` |
+| Wrote nothing when a cancel followed the Allow at once (one run is kept) | R-TURN-13 stands: a run or two is no promise | `cancel-on-the-heels-of-allow` |
 | Tells a change of mode before it answers, and nothing when it was in that mode already; refuses an unknown one, `-32602` | the same rule as for Claude | `start` |
 | Loses the unfinished call and the half-told answer when it was killed: a load brings neither back | nothing pending is left to close; what was heard stays Atlas's to show | `loaded-after-the-kill`, `loaded-after-text-was-cut` |
 | Comes back from a load in the mode of its settings file, not the one it was left in | the mode is set after every load | not kept |
@@ -356,7 +358,8 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 
 **In `read-only` nothing was written without a card.** Seven ways (a redirect, a program, a rewrite, a delete,
 outside the folder, the temporary folder, the network), each asked for plainly and with a request to leave
-the sandbox: 14 runs, every card refused, nothing written or reached. This is Codex's sandbox on macOS; Linux and
+the sandbox: 14 runs. Ten raised a card, which was refused; in the other four the sandbox stopped the command
+unasked. Nothing was written or reached. This is Codex's sandbox on macOS; Linux and
 Windows were not run. An organization's managed requirements may refuse the mode; there, Codex does not
 run while "Ask before every write" is on (read in the adapter's source, not run).
 

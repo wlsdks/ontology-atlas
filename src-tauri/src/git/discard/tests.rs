@@ -9,8 +9,9 @@ use super::case::{Open, Reason, Refusal};
 use super::*;
 use crate::app_shell::trash::Trash;
 use crate::app_shell::trash::stand_in::{StandIn, install};
+use crate::git::PageIndexes;
 use crate::git::held_text::{Act, Aside, MOST_HELD, Standing, Taking};
-use crate::git::repository_changes::git_repository_changes;
+use crate::git::repository_changes::repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 use crate::git::test_support::presses::{
     a_turn, git_discard, git_discard_ask, git_held_texts, git_put_back,
@@ -94,7 +95,7 @@ impl Planted {
     }
 
     fn offered_row(&self, path: &str) -> Value {
-        let changes = git_repository_changes(self.vault()).unwrap();
+        let changes = repository_changes(&self.vault(), &PageIndexes::default()).unwrap();
         let changes = serde_json::to_value(changes).unwrap();
         let rows = changes["rows"].as_array().unwrap();
         let row = rows.iter().find(|row| row["path"] == path);

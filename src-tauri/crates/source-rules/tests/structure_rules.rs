@@ -72,7 +72,7 @@ use app_crate::Lists;
 
 #[test]
 fn a_service_crate_is_closed_and_a_port_has_one_fake() {
-    let services = service_crates::folders(&workspace());
+    let services = service_crates::folders(&workspace(), "service");
     assert!(!services.is_empty(), "none was read");
     let of_service = |(name, folder): &(String, PathBuf)| service_crates::offences(name, folder);
     let mut offences: Vec<String> = services.iter().flat_map(of_service).collect();
@@ -158,7 +158,9 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     offences.extend(turns::second_rights(&source.modules));
     offences.extend(lines_afterwards::offences(&source.modules));
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
-    app.now.waits = waits::left(&source.modules);
+    let areas = service_crates::folders(&workspace(), "area").into_iter();
+    let areas: Vec<String> = areas.map(|(name, _)| name.replace('-', "_")).collect();
+    app.now.waits = waits::left(&source.modules, &areas);
     offences.extend(service_crates::port_name_offences(&source.modules));
     let (misnamed, mut offenders) = tree.join().expect("the tree is read");
     offences.extend(misnamed);

@@ -7,6 +7,7 @@ use std::process::Command;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::git::PageIndexes;
 use crate::git::briefing::{
     git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
 };
@@ -17,7 +18,7 @@ use crate::git::incoming::git_incoming;
 use crate::git::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::git::repository_changes::{
-    FileAsked, git_changed_file_count, git_file_lines, git_repository_changes,
+    FileAsked, changed_file_count, git_file_lines, repository_changes,
 };
 use crate::git::repository_history::git_repository_history;
 use crate::git::repository_history::opened::git_repository_commit;
@@ -108,7 +109,7 @@ fn per_briefed_path(
 
 /// Name, old name and stamp of each changed file of the repository at `vault`.
 fn changed_files(vault: &str) -> Vec<(String, Option<String>, String)> {
-    let changes = json!(git_repository_changes(vault.to_string()).unwrap_or_default());
+    let changes = json!(repository_changes(vault, &PageIndexes::default()).unwrap_or_default());
     let rows = changes["rows"].as_array().cloned().unwrap_or_default();
     rows.iter()
         .map(|row| {
@@ -229,10 +230,16 @@ const READS: [(&str, Read); 19] = [
         paths.chain([None]).map(|path| answered(of(path))).collect()
     }),
     ("git_repository_changes", |asked| {
-        vec![answered(git_repository_changes(asked.vault.clone()))]
+        vec![answered(repository_changes(
+            &asked.vault,
+            &PageIndexes::default(),
+        ))]
     }),
     ("git_changed_file_count", |asked| {
-        vec![answered(Ok(git_changed_file_count(asked.vault.clone())))]
+        vec![answered(Ok(changed_file_count(
+            &asked.vault,
+            &PageIndexes::default(),
+        )))]
     }),
     ("git_file_lines", |asked| {
         let every: Vec<String> = asked.paths.iter().map(|path| (*path).to_string()).collect();

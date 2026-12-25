@@ -9,6 +9,7 @@ import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
 import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { toPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
 import { AcpPermissionCard } from './AcpPermissionCard';
+import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 import type { WriteCheck } from './chat-panel/chat-panel-props';
 
@@ -23,6 +24,7 @@ function card(
   filePath: string | null = '/etc/hosts',
   extraOptions: Array<{ optionId: string; kind: string; name: string | null }> = [],
   vaultPath: string | null = null,
+  answers: Partial<Pick<PendingPermission, 'resolve' | 'lostAnswers'>> = {},
 ) {
   return (
     <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
@@ -43,6 +45,7 @@ function card(
             ],
           },
           resolve: vi.fn(),
+          ...answers,
         }}
         vaultPath={vaultPath}
       />
@@ -58,6 +61,20 @@ const alwaysWith = (targets: unknown[]) => [
     _meta: { permission: { changes: [{ targets }] } },
   },
 ];
+
+describe('permission card: an answer that did not arrive', () => {
+  it('says so and takes another press', () => {
+    const resolve = vi.fn();
+    const allow = () => fireEvent.click(screen.getByTestId('acp-permission-allow'));
+    const { rerender } = render(card('edit', '/etc/hosts', [], null, { resolve }));
+    allow();
+    expect(resolve).toHaveBeenCalledTimes(1);
+    rerender(card('edit', '/etc/hosts', [], null, { resolve, lostAnswers: 1 }));
+    expect(screen.getAllByText(KO.answered.failed).length).toBeGreaterThan(0);
+    allow();
+    expect(resolve).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('permission card: says what is about to happen, not only where', () => {
   it('an edit and a read look different on screen', () => {

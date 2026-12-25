@@ -11,7 +11,7 @@ date: 2026-12-21
 **In one minute.** Atlas's Rust code has four kinds of crate, and each kind has one job:
 **foundation touches** the outside and holds the shared words, **rule decides** with pure functions,
 **service keeps** a part of the present while the app runs, and **program wires** the others into a
-binary. A crate depends only on its own kind or an earlier one, and two service crates never depend
+binary. A fifth, **area**, stands between service and program: app code cut out of the app crate whole (4.4). A crate depends only on its own kind or an earlier one, and two service crates never depend
 on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
 existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
 Now `machine-facts` and `turn-engine` are service crates, and the app crate's modules stand in no cycle
@@ -37,7 +37,7 @@ Record `4ad7e639` and its test stay as they are.
   `src-tauri/crates/source-rules/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
 - The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
-  program; a service crate never depends on a service crate; a rule crate depends on a rule crate
+  area, program; a service crate never depends on a service crate; a rule crate depends on a rule crate
   only along an edge that `RULE_EDGES` lists, where a new one is a line with its reason in the pull request; a program never depends on a program.
 - Rule and service crates carry one lint file that forbids naming a file or a process entry point,
   and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-731`).
@@ -258,7 +258,7 @@ reason".
 **Would make us switch.** A domain whose owner cannot be one actor. Then `owner.rs` becomes a folder;
 the rest stays.
 
-### 4.4 The app crate has five named places, and everything else is on a list that takes no new line
+### 4.4 The app crate has five named places, and everything else leaves it in twelve named crates
 
 **Problem.** The app crate was where rules stopped: any of its 51 modules could use any other.
 
@@ -266,7 +266,8 @@ the rest stays.
 |---|---|---|---|---|---|
 | **A. Keep today's**: no rule inside the crate | − | 0 | ++ | −− | − |
 | **B. Split the whole app crate into crates first, then build** | + | 0 | −− | + | −− |
-| **C. Named places for new code, four at first and five since S35; today's modules on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen) | + | 0 | + | + | + |
+| **C. Named places for new code, four at first and five since S35; today's modules on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen until 2026-12-25) | + | 0 | + | + | + |
+| **D. The places of C, and the modules leave in a set order, each whole, after what guards them has moved** (chosen) | + | 0 | 0 | ++ | ++ |
 
 ```
 src-tauri/src/
@@ -297,11 +298,16 @@ for it, and its manifest, its member line and its dependency line are three more
 - Against B. The working rule of the core spec is that a part is built by its first user (core spec
   2). Moving 3.5 MB before any feature needs it is months with nothing a person can see, and the
   move itself is what would collide with 2,276 merges a month (M12).
-- For C. The same shape already works one level up: the page's layers are held by
+- Against waiting, as C did. In the 14 days to 2026-12-25 the crate went from 93,869 to 276,358 lines, tests
+  included, and 88 % of its net shipped growth came in new files inside listed modules, which no rule sees.
+- For C's places. The same shape already works one level up: the page's layers are held by
   `layer-import-directions` and a same-layer ratchet (`tests/contract/architecture/`), and the
   crates by `family_boundary.rs`. The app crate was the one level with no such test; T17, T18, T20, T23, T24 and R11 are it now.
 - A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
+
+**Growth inside a module** is held once its crate stands: a crate of more than 30,000 lines with its tests takes no new
+file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). S39 builds the rule.
 
 **The legacy list.** `modules` and `edges` of `src-tauri/shrinking-lists.toml` name today's modules and
 their edges. The test fails on a new edge, and on a listed edge that no longer exists until its line is
@@ -319,8 +325,67 @@ or keeps beside a vault (`harness_source`, `agent_undo`, `connectors`, `source_t
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
 
-**Would make us switch.** The ratchet blocking a fix that needs one new legacy edge more than once a
-month. Then that family's move is pulled forward; the ratchet is not loosened.
+**The twelve crates.** With today's edges they stand in no circle. All that ties them to the app is four
+modules' use of small helpers in `app_shell` (show a file in Finder, the trash, the limit of open files),
+which go down first. Lines are of 2026-12-25 with tests; the names are working names, settled as each leaves.
+
+| Crate | Modules | Lines | Stands on |
+|---|---|---|---|
+| ground | `blocking`, `child_process`, `coded_error`, `confined_files`, `directory_handles`, `home`, `lower_hex`, `rfc3339`, `verbatim`, `system_calls`, and the helpers of `app_shell` | 2,941 | foundations |
+| model calls | `llm`, `llm_audit`, `secrets` | 36,782 | ground |
+| open vault | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
+| kept beside a vault | `harness_source`, `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 6,558 | open vault, model calls |
+| Git review | `git`, `code_reader` | 63,726 | kept beside a vault, open vault, model calls |
+| library | `library`, `project_source` | 9,855 | Git review, open vault |
+| upkeep | `workarounds`, `gray_area` | 12,464 | library, Git review, kept beside a vault, open vault |
+| the vault's agent | `vault_agent_tools`, `jev` | 3,244 | Git review, model calls, kept beside a vault, open vault |
+| agent hosting | `acp` | 27,034 | upkeep, library, Git review, model calls, kept beside a vault, open vault |
+| work screen | `work_status`, `terminal_profiles` | 37,667 | agent hosting, Git review, open vault |
+| harness | `harness_improve`, `harness_scopes`, `harness_conflicts` | 22,725 | work screen, Git review, kept beside a vault, open vault |
+| vault screens | `open_vault`, `source_search`, `automations`, `organization` | 19,561 | harness, work screen, Git review, kept beside a vault, open vault |
+
+The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Model calls*, *Git
+review* and *work screen* are cut again inside, into about seven parts, once their own files stand in no circle.
+
+*What it buys, measured.* One changed line to a built test program, on an M5 Pro, the second and third of
+three rounds, which agree (the last row: the second of two):
+
+| Changed in | Lines with tests | Seconds | Thousand million instructions |
+|---|---|---|---|
+| the app (`git/runner.rs`) | 276,358 | 8.1 | 101.8 |
+| `organization-documents` | 27,048 | 0.8 | 9.9 (90 % less) |
+| `vault-document` | 12,508 | 0.5 | 6.0 (94 % less) |
+| `worktree-conflicts` | 2,552 | 0.3 | 2.3 |
+| `confined-files`, then the app | — | 11.2 | 256 |
+
+So a crate of about 27,000 lines is small enough, and more crates than these buy little. The three above it, *model
+calls*, *Git review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
+this does not better: a change to what everything stands on compiles all of it again, today and after.
+
+*What it does not buy.* Counted with every crate of the workspace, even 63 crates cut the lines a landed change
+compiles again by only about 12 % at the median; twelve were not replayed that way. 101 of the 168 changes of those 14 days also edit a crate beside the app. The largest tenth of
+changes edits a median of 50 files in 8 domains, and no cut makes that small.
+
+*Weighed and left.* About 50 to 120 crates with ports (90 % fewer lines at the median, for 85 names behind ports and a
+grant cut in two); many thin rule crates under glue (45 % of later changes stay inside one, against 64 % for today's
+modules); no cut and fewer compiles only.
+
+**What must be the same after each step.** This stands above any number: a step that breaks a row is not taken.
+
+| The same | Held by |
+|---|---|
+| what the app does | the commands and operations with their names, inputs and answers; a walk of the moved part |
+| stored data | no format, path or keychain name changes in a move |
+| rights | nothing new can make a `GrantedVault`; every refusal of the app's `clippy.toml` holds where the code now stands; the same paths count as a security surface |
+| the tests | each by its name, with the new crate before it; run on the same systems |
+| a build from nothing, start and size | against one fixed starting point, not the step before |
+| reading | no port for one caller and one filler; no crate without a plain name |
+
+A move changes paths and visibility only; an edit is another pull request. A step can be taken back alone while
+nothing later stands on it; after that they come back last in, first out.
+
+**Would make us switch.** A pilot (*model calls*, S39) whose one-line build takes more than 15 % of the app's
+instructions (its 36,782 lines should take about 13 %), or a build from nothing more than 5 % dearer than before S38. Then what has not left stays, and the figure is written here.
 
 ### 4.5 Where the three largest parts live
 

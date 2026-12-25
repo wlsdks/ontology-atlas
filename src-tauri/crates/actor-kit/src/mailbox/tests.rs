@@ -43,7 +43,11 @@ fn a_program_that_talks_without_end_neither_grows_the_queue_nor_puts_a_deadline_
         let said = lines.clone();
         let talking = tokio::spawn(async move { while said.send("again").await.is_ok() {} });
         tokio::time::sleep(Duration::from_millis(1)).await;
-        assert_eq!(lines.capacity(), 0);
+        assert_eq!(
+            lines.capacity(),
+            0,
+            "[C2] a queue grew past its bound: whoever fills it waits"
+        );
 
         let (_, now) = mailbox.next(None).await;
         let past = mailbox.next(Some(now)).await;

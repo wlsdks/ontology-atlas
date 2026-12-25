@@ -211,7 +211,9 @@
       "goTo_deliverables": "Go to Deliverables",
       "switchFolder": "Open another folder",
       "toggleTaskList": "Collapse or expand the task list",
-      "toggleTaskResult": "Collapse or expand changed files and terminals"
+      "toggleTaskResult": "Collapse or expand changed files and terminals",
+      "stepChangedFiles": "While reading a changed file, open the one before or after",
+      "closeChangedFile": "Close the changed file you are reading"
     },
     "keys": {
       "drag": "Drag",

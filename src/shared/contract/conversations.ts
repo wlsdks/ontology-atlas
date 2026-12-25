@@ -4,6 +4,8 @@
 export interface ConversationsOperations {
   /** The conversations with agents that the app holds. */
   agent_conversations: { kind: 'query'; input: AgentConversationsInput; output: Array<ConversationHeld>; code: never };
+  /** The agent programs whose conversations the app holds, and not the page. */
+  agent_programs_in_app: { kind: 'fetch'; input: AgentProgramsInAppInput; output: ProgramsInApp; code: never };
   /** Stops the turn an agent works on, whatever waits before it. */
   agent_turn_stop: { kind: 'cue'; input: AgentTurnStopInput; output: null; code: 'conversation-gone' };
   /** Tells the conversations the app holds whether every write of an agent asks. */
@@ -36,6 +38,8 @@ export type AgentConversationsInput = Record<symbol, never>;
 
 export type AgentEndInput = { conversation: string, keeps: EndKeeps, };
 
+export type AgentProgramsInAppInput = Record<symbol, never>;
+
 export type AgentPromptInput = { conversation: string, text: string,
 /**
  * The one line that stands for a request Atlas wrote.
@@ -48,7 +52,11 @@ readsOnly: boolean,
 /**
  * It may change the vault's `organization/` folder alone.
  */
-isOnTheOrganization: boolean, };
+isOnTheOrganization: boolean,
+/**
+ * Each answer of a tool that is too large for its row comes whole, once.
+ */
+wantsLargeAnswers: boolean, };
 
 export type AgentStartInput = {
 /**
@@ -167,9 +175,13 @@ files: Array<string>,
 /**
  * The answers that let it go.
  */
-allowing: Array<OptionId>, subject: Subject, does: CallDoes, because: AskBecause, };
+allowing: Array<OptionId>,
+/**
+ * The tool of a tool server, where the program told of the call before it asked.
+ */
+toldTool: ToldTool | null, subject: Subject, does: CallDoes, because: AskBecause, };
 
-export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "card-opened", card: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
+export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "large-answer", call: ToolCallId, output: Json, } | { "kind": "card-opened", card: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
 
 export type ChoiceAsked = { "kind": "model", model: string, } | { "kind": "mode", mode: string, };
 
@@ -186,6 +198,10 @@ export type Command = { name: string, description: string | null, };
 export type ContextFill = { usedTokens: Count, windowTokens: Count, };
 
 export type ConversationHeld = { conversation: string,
+/**
+ * The agent's own name for it, once told.
+ */
+session: string | null,
 /**
  * The window it was begun in.
  */
@@ -348,6 +364,12 @@ export type PlanSteps = "as-first-told" | "replanned";
 
 export type ProgramShown = { session: string, pid: number, };
 
+export type ProgramsInApp = {
+/**
+ * As the registry of the protocol names them.
+ */
+programs: Array<string>, };
+
 export type PromptSent = { turn: TurnId, };
 
 /**
@@ -380,7 +402,11 @@ shown: string | null,
  */
 author: Author | null, };
 
-export type RequestAnswerInput = { conversation: string, card: number, option: string,
+export type RequestAnswerInput = { conversation: string, card: number,
+/**
+ * One the card offers; null refuses, also where the program offers no such answer.
+ */
+option?: string | null,
 /**
  * Whether the turn's later removals go without a card too.
  */
@@ -437,6 +463,8 @@ target: string, concept: string | null, };
  * Only a call told live is something to act on.
  */
 export type Told = "live" | "in-history";
+
+export type ToldTool = { server: string, tool: string, };
 
 export type ToolCallId = string;
 

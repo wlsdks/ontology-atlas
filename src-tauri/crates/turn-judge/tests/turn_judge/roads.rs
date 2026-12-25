@@ -50,7 +50,10 @@ fn get_concepts_gets_one_verdict_whichever_road_it_came_by() {
             let place = ReadIn::OpenFolder;
             let expected = goes.then_some(Allowed::Reads { place });
             assert_eq!(roads.hosted, expected, "{given}");
-            assert_eq!(roads.built_in, expected, "{given}");
+            assert_eq!(
+                roads.built_in, expected,
+                "[R-TURN-6] {given}: a road decides for itself: ask the judge"
+            );
         }
     }
 }
@@ -65,7 +68,11 @@ fn a_patch_goes_and_waits_on_both_roads_alike() {
     let mut asks = mandate();
     asks.narrow(Narrowing::AskEveryWrite);
     let roads = patched(&asks);
-    assert_eq!((roads.hosted, roads.built_in), (None, None));
+    assert_eq!(
+        (roads.hosted, roads.built_in),
+        (None, None),
+        "[I8] a request outside the mandate went without the person"
+    );
 }
 
 /// The app reads a fact only when it is named here, so a read that needs none costs no look at the

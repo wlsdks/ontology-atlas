@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::Conversation;
 use super::cards::{
     AllowedBy, Answered, AskBecause, AskId, AskState, Asked, CallDoes, Card, Closing, Judged,
-    Ruling, Subject, allow_once, kind_of,
+    Ruling, Subject, ToldTool, allow_once, kind_of,
 };
 use super::effect::{Effect, LogNote};
 use super::remark::{Refusal, Remark};
@@ -126,6 +126,7 @@ impl Conversation {
             arguments: stated.and_then(|stated| Json::written(&stated.arguments)),
             files: stated.map_or_default(|stated| stated.listed.clone()),
             allowing: allowing(&question),
+            told_tool: stated.and_then(|stated| ToldTool::of(stated.tool.as_ref()?)),
             subject,
             does,
             because,
@@ -146,11 +147,17 @@ impl Conversation {
     }
 
     /// The person's answer to a card.
-    pub fn answer(&mut self, id: AskId, option: &OptionId) -> Answered {
+    pub fn answer(&mut self, id: AskId, option: Option<&OptionId>) -> Answered {
         let (question, card) = match self.asks.get_mut(id).map(|ask| &ask.state) {
             Some(AskState::Open { question, card }) => (Arc::clone(question), Arc::clone(card)),
             Some(AskState::Closed(how)) => return Answered::AlreadySo(*how),
             Some(AskState::Judging(_)) | None => return Answered::NotAsked,
+        };
+        let Some(option) = option else {
+            self.refuse_at_agent(id, Closing::Refused);
+            self.write_steps();
+            self.tell_standing();
+            return Answered::Taken;
         };
         match kind_of(&question, option) {
             None => return Answered::NotOffered,

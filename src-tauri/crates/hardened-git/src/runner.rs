@@ -9,8 +9,10 @@ use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::argv::{hardened_git_argv, is_persons_commit};
-use crate::environment::{git_env, show_nesting, without_optional_locks};
+use crate::environment::{git_env, show_nesting, with_optional_locks, without_optional_locks};
 use crate::index_copy::IndexCopy;
+use crate::kept_index::{KeptIndexes, Verdict};
+use crate::last_moment::{at_most, last_moment};
 use crate::program::git_program;
 use crate::purpose::{Index, Purpose};
 use crate::repository::READ_TIMEOUT;
@@ -75,6 +77,8 @@ pub struct GitInvocation<'a> {
     /// A file `git` takes for the repository's index, as `git` spells it from [`Self::cwd`]. An
     /// inherited `GIT_INDEX_FILE` never reaches a run.
     pub index_file: Option<&'a Path>,
+    /// For a question asked often: the indexes kept for those. The answer is the same.
+    pub kept: Option<&'a KeptIndexes>,
     /// On Unix, `git` starts as the leader of a process group of its own, and a run ended by its
     /// timeout or its stop is ended by calling this, so every hook, `ssh` or helper it started ends
     /// with it. The call ends the group whole and returns; it should let `git` remove its locks
@@ -101,6 +105,7 @@ impl<'a> GitInvocation<'a> {
             stop: None,
             stdin: None,
             index_file: None,
+            kept: None,
             end_group: None,
             on_spawn: None,
             environment: None,
@@ -324,7 +329,9 @@ fn command_of<S: AsRef<str>>(
     let (command_line, shows_nesting) = hardened_git_argv(cwd, args, index, network, &base)?;
     let runs_hooks = is_persons_commit(args);
     let mut environment = git_env(base, network || runs_hooks);
-    if purpose == Purpose::Ask {
+    if let Index::Kept(_) = index {
+        with_optional_locks(&mut environment);
+    } else if purpose == Purpose::Ask {
         without_optional_locks(&mut environment);
     }
     if shows_nesting {
@@ -340,7 +347,10 @@ fn command_of<S: AsRef<str>>(
 /// terminal input, unless the repository's own files say what it would print ([`known`]).
 pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
     // Before all that a run has to ask first: the caller waits for that too.
-    let deadline = Instant::now().checked_add(invocation.timeout);
+    let deadline = Instant::now().checked_add(at_most(invocation.timeout));
+    if last_moment().is_some_and(|moment| Instant::now() >= moment) {
+        return Err(GitRunError::TimedOut);
+    }
     if invocation.stop.is_some_and(|stop| stop()) {
         return Err(GitRunError::Stopped);
     }
@@ -372,21 +382,65 @@ fn start_git(
     deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
     let (cwd, args) = (invocation.cwd, invocation.args);
+    if let Some(index_file) = invocation.index_file {
+        let own = Some((Index::OfTheRun, index_file));
+        return run_on(own, invocation, environment, deadline);
+    }
+    if let Some(output) = ask_kept(invocation, &environment, deadline)? {
+        return Ok(output);
+    }
     // Held to the end of the run, and then taken away.
-    let copy = match invocation.index_file {
-        Some(_) => None,
-        None => IndexCopy::for_run(cwd, args, &environment),
-    };
+    let copy = IndexCopy::for_run(cwd, args, &environment);
     let copied = copy.as_ref().map(IndexCopy::for_git);
-    let index_file = invocation.index_file.or(copied.as_deref());
-    let index = match index_file {
-        Some(_) => Index::OfTheRun,
-        None => Index::OfTheRepository,
+    let index = copied.as_deref().map(|file| (Index::OfTheRun, file));
+    run_on(index, invocation, environment, deadline)
+}
+
+/// `None` where the repository's own index is to be asked.
+fn ask_kept(
+    invocation: &GitInvocation<'_>,
+    environment: &[(OsString, OsString)],
+    deadline: Option<Instant>,
+) -> Result<Option<GitOutput>, GitRunError> {
+    let is_question = invocation.purpose == Purpose::Ask && !invocation.network;
+    let Some(kept) = invocation.kept.filter(|_| is_question) else {
+        return Ok(None);
     };
-    let (purpose, network) = (invocation.purpose, invocation.network);
-    let mut command = command_of(cwd, args, purpose, index, network, Some(environment))?;
-    if let Some(index_file) = index_file {
-        command.env("GIT_INDEX_FILE", index_file);
+    for _ in 0..2 {
+        let Some(run) = kept.for_run(invocation.cwd, invocation.args, environment) else {
+            break;
+        };
+        let index = (Index::Kept(run.question()), &*run.index_for_git());
+        let output = run_on(Some(index), invocation, environment.to_vec(), deadline)?;
+        match run.end(&output) {
+            Verdict::Answered => return Ok(Some(output)),
+            Verdict::AskAgain => {}
+            Verdict::AskTheRepository => break,
+        }
+    }
+    Ok(None)
+}
+
+/// `index` is the file `git` takes in place of the repository's own, and what it is.
+fn run_on(
+    index: Option<(Index, &Path)>,
+    invocation: &GitInvocation<'_>,
+    environment: Vec<(OsString, OsString)>,
+    deadline: Option<Instant>,
+) -> Result<GitOutput, GitRunError> {
+    let (whose, file) = index.map_or((Index::OfTheRepository, None), |(whose, file)| {
+        (whose, Some(file))
+    });
+    let mut command = command_of(
+        invocation.cwd,
+        invocation.args,
+        invocation.purpose,
+        whose,
+        invocation.network,
+        Some(environment),
+    )?;
+    if let Some(file) = file {
+        command.env("GIT_INDEX_FILE", file);
     }
     let printed = Printed::UpTo(invocation.max_output);
     watch_over(command, invocation, &printed, deadline)

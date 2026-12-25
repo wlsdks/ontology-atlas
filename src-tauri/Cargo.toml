@@ -72,6 +72,7 @@ members = [
   "crates/terminal-host",
   "crates/started-work",
   "crates/task-changes",
+  "crates/changed-file",
 ]
 
 [workspace.package]
@@ -286,6 +287,7 @@ agent-accounts = { path = "crates/agent-accounts" }
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
+changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"

@@ -184,7 +184,7 @@
     "ui:count": "node scripts/design/ui-count.mjs",
     "ui:values": "node scripts/design/ui-values.mjs",
     "walk": "node scripts/walk/walk.mjs",
-    "test:walk": "node --test scripts/walk/walk.test.mjs scripts/walk/harness/edits.test.mjs",
+    "test:walk": "node --test scripts/walk/walk.test.mjs scripts/walk/stand-in-agent.test.mjs scripts/walk/harness/edits.test.mjs",
     "ui:look": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/design/ui-look.mjs",
     "persona:ask": "node scripts/design/persona-ask.mjs",
     "test:persona:ask": "node --test scripts/design/persona-ask.test.mjs",

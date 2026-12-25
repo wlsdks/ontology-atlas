@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 
 import '../lib/test-git/own-git-config.mjs';
-import { collectFacts, formatFacts, main } from './review-facts.mjs';
+import { appCrateGrowth, collectFacts, formatFacts, main } from './review-facts.mjs';
 
 let repo;
 let facts;
@@ -75,12 +75,23 @@ test('security lists paths the security-surface rule matches', () => {
   assert.deepEqual(facts.security, ['.github/workflows/ci.yml', 'mcp/src/index.js']);
 });
 
+test('app crate grew counts shipped lines and new files by module, and leaves out tests and what shrank', () => {
+  const file = (path, status, added, removed) => ({ path, status, added, removed });
+  assert.deepEqual(appCrateGrowth([
+    file('src-tauri/src/git/briefing/span.rs', 'A', 120, 0),
+    file('src-tauri/src/git.rs', 'M', 2, 1),
+    file('src-tauri/src/git/briefing/tests.rs', 'A', 900, 0),
+    file('src-tauri/src/llm/http.rs', 'M', 1, 40),
+    file('src-tauri/crates/name-match/src/lib.rs', 'A', 50, 0),
+  ]), [{ module: 'git', newFiles: 1, lines: 121 }]);
+});
+
 test('--json prints the same data as JSON and exits 0', () => {
   let text = '';
   const code = main({ argv: ['--', '--base=base', '--json'], cwd: repo, stdout: { write: (s) => { text += s; } } });
   assert.equal(code, 0);
   const parsed = JSON.parse(text);
-  assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security', 'weakened', 'failFirst']);
+  assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security', 'weakened', 'appCrate', 'failFirst']);
   assert.deepEqual(parsed.failFirst, [], 'a range without a fix commit adds nothing');
   assert.equal(parsed.files.length, facts.files.length);
 });

@@ -47,7 +47,8 @@ answer before it sends anything. A review found that an agent could leave that m
 on. Atlas now stops such a turn, after five seconds of silence at most, and says that files may have been
 written. This was tested with stand-ins only.
 
-Codex was not tried: it was not signed in on that computer. By its source it has a mode that asks. Each case ran once, with one model on one Mac.
+Codex was not signed in on that computer. It was tried a day later, and
+[what it showed](../architecture/an-agent-program-is-one-file-of-recorded-facts.md) stands in its own file. Each case ran once, with one model on one Mac.
 
 Do it again when the agent's version changes: a recording shows only the version it came from.
 

@@ -190,7 +190,8 @@ the app, where a new start of a program is held by review.
 ## 7. Ending a program
 
 **R-LIFE-6. How a program is ended depends on whose it is.** Built is that a signal names a process key. A hosted
-agent is still killed one second after TERM, whoever asked; the row for it, and `End`, come with S17.
+agent is still killed one second after TERM, whoever asked; the row for it, and `End`, come with S17. At quit every
+agent is asked first and all share that one second.
 
 | Whose | At its deadline or when asked | Never |
 |---|---|---|

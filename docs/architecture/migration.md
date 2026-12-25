@@ -103,6 +103,7 @@ S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The a
 features"). S06 stands alone; S07 and S08 are refused until a number reopens them (their entries), and
 S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
+S38 to S41 cut the app crate into its own crates and run beside every other track; each needs the one before it.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
 cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
@@ -122,9 +123,9 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37 | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38 | |
 | built in part | S10 | S10: R-ERR-4, R-STATE-2 |
-| not started | S16, S17, S18 | |
+| not started | S17, S18, S39, S40, S41 | |
 | held | S20, S21, S22, S23 | |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -744,6 +745,46 @@ start at once. S32 was dropped.
 | On Linux, Windows | the same on all three |
 | Size | S |
 
+| | **S38. What guards the app crate's code goes with it** |
+|---|---|
+| Does | before any module leaves: the refusals of `src-tauri/clippy.toml` (a folder opened without a grant, an HTTP body sent outside `llm`, a wait without an end, a signal to a bare process id) hold in every crate that takes the app's code; the check for security surfaces names what the code is, not `src-tauri/src/`; the count of locks and thread starts covers those crates; a crate is tested on the systems its code was tested on. `pnpm review:facts` says what a change adds to each module of the app crate |
+| Needs | nothing |
+| Fails today | plant `VaultRoot::of_real_path` in a crate beside the app: no lint refuses it; change a file of the grant after a move: no security review is asked |
+| Rollback | revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S39. The ground and the first crate leave** |
+|---|---|
+| Does | the four helpers go below `app_shell`; the leaves become the ground crate; `llm`, `llm_audit` and `secrets` leave whole. The size rule of [layers.md](layers.md) 4.4 starts with it, the first crate it can be held to. It is the pilot: it is measured before and after by the rows of [layers.md](layers.md) 4.4, and the series stops here if they fail |
+| Needs | S38, and the measurement of which module costs a build most |
+| Fails today | one line changed in `llm` compiles the whole app before its test runs |
+| Rollback | revert, while nothing later stands on it |
+| Deletes | their rows on the lists of modules and edges |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S40. The other ten crates leave, from the bottom** |
+|---|---|
+| Does | one crate a pull request, in the order of the table in [layers.md](layers.md) 4.4: `vault`, what is kept beside it, `git`, `library`, `upkeep`, the vault's agent, `acp`, `work_status`, the harness, the vault's screens. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it |
+| Needs | S39 passed |
+| Fails today | the list of modules is not empty |
+| Rollback | last in, first out |
+| Deletes | the lists `modules` and `edges`, with their rule |
+| On Linux, Windows | the same on all three |
+| Size | L |
+
+| | **S41. The three largest are cut inside** |
+|---|---|
+| Does | the small helpers that tie files in circles go down (`valid_hash` of `git/briefing.rs`, three lines, ties the largest), then *Git review*, *model calls* and *work screen* part into about seven crates |
+| Needs | the crate has left (S39, S40) |
+| Fails today | one line changed in *Git review* compiles 63,726 lines |
+| Rollback | last in, first out |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | L |
+
 ### What a slice that moves a family must show
 
 Every slice that moves a family of commands behind the dispatcher adds these lines to its
@@ -752,6 +793,7 @@ acceptance, beside its own "Fails today" test.
 | It must show | By |
 |---|---|
 | names on the old handler list fall by exactly the family's count | ratchet R1 |
+| if the family leaves the app crate: every script, workflow and test that names its old path names the new one, and none of them now reads nothing | a search for the old path, in the pull request |
 | hand-written bridge types fall by the family's count; its bridge file is deleted, not emptied | ratchet R2 |
 | no new edge inside the app crate; the family's own edges leave the list | ratchet R11 |
 | every fake of the family goes through the typed helper | the page's type check |
@@ -1376,7 +1418,8 @@ pass the door (S10).
   - Seven units of `src/shared/lib` needed one another. None do, and a test refuses the next circle.
   - A place in Needs you for listed features was built, measured and left out: none asks for it. The first that
     does adds it to `Feature`.
-  - Not done: the app crate shrinks no further by itself. A module leaves it when it is next changed.
+  - Not done: the app crate shrinks no further by itself. A module leaves it when it is next changed
+    (overturned on 2026-12-25: S38 to S41).
 - 2026-12-25: Codex was signed in, and the trial S16 waited for ran with `codex-acp` 2.18.0 in 31 cases.
   Neither ground for changing the design came up: a cancel keeps the process alive, and no program's name has to
   stand in the judge. What differs goes to the adapter, in the row *Per program* of S16.
@@ -1493,3 +1536,43 @@ pass the door (S10).
     request whose turn ended before it went as `prompt-stopped`. This is point (4) of S17, met early.
   - A line of these acts says which agent program it was and marks the project, never by its path.
   - Not built: the page's side, with the switch for each program.
+- 2026-12-25: S16 is built, with its switch off. For each program that `switches.json` in the app's data
+  folder names, the map's chat draws a conversation the app holds; every other screen keeps the page's client.
+  - The page's side (`src/features/acp-session/model/held/`) reads the stream and presses the acts, and
+    returns to the panel what the old hook returned. One recording of changes, folded by both languages, holds
+    the two folds to each other.
+  - The switch covers the map alone. A panel with rules of its own over writes, or with a fix, stays with the
+    page: no rule of a screen reaches the app.
+  - After a reload the page takes back the conversation its window held, with its open card, and ends the
+    window's others. Taken back is what the screen would begin: the same program, folder and conversation.
+  - An answer that did not arrive is said on its card, which takes another press. A refusal is recorded once
+    the app took it.
+  - Asking switched off in the middle of a turn counts from the next request, where the page took it at once:
+    a mandate never widens (R-TURN-4). Switched on, it counts at once in both.
+  - Walked with Codex in a throw-away repository: a write allowed, refused and applied without a card; a stop;
+    leaving and coming back; a reload with a card open, which came back and was allowed, twice; a stop pressed
+    with the request; the program killed at rest and in the middle of an answer; the app started again, and
+    quit in the middle of an answer, which left no program behind.
+  - A card of an Atlas write gives up after 60 seconds, as before. One taken back later than that is gone, and
+    the agent says that nothing was written.
+  - Owed before the switch goes on for a program: a walk with Claude signed in, and a second independent
+    review, of what the first one had repaired. S18 counts its two releases from there.
+  - S18 deletes folders that `held/` still reads from (`permissions/`, `tool-calls/`, `turns/`,
+    `runtime-wiring/`, `connection/`), and the hook's types come from `useAcpSession`. What stays moves out of
+    them first, in a slice of its own.
+- 2026-12-25: the app crate is cut on purpose, and no longer as its modules happen to be changed (S38 to S41).
+  - It had grown to 276,358 lines, nearly three times its size of 14 days before. Three designs were made apart from
+    one another and replayed over the 168 changes that landed in that time; a reviewer who made none tried to break the
+    fourth, which joined them.
+  - The review found that a move would have dropped the lint that keeps a folder without a grant shut. S38 stands
+    first for that reason.
+  - It also found that the finer cuts were not needed. A crate of 27,048 lines was then measured: one changed line costs a
+    tenth of what it costs in the app.
+  - The owner's condition is above the number: what breaks something else is not done, however much it saves.
+- 2026-12-25: S38 as built. A crate cut from the app crate says `kind = "area"` in its manifest, and by that
+  word it is held to what the app is held to.
+  - It has no lint file: Clippy then reads the app's own, so there is no copy to forget. A test refuses the file, and
+    another plants code in such a crate that opens a folder without a grant.
+  - The security review, the count of locks, threads and endless queues, and the tests on macOS and Windows follow the
+    same word. Each was broken on purpose once, and each was caught.
+  - Moved to S39: the size rule. No crate stands yet that it could be held to.

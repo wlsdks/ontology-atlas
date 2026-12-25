@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
+import { useIsInApp } from '@/features/acp-session';
+
 import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
 
 type ChatPanelBody = typeof import('./AcpChatPanelBody').AcpChatPanelBody;
-type BodyLoad = { body: ChatPanelBody } | { failure: unknown };
+type HeldPanelBody = typeof import('./AcpChatPanelBody').HeldChatPanelBody;
+type BodyLoad = { body: ChatPanelBody; held: HeldPanelBody } | { failure: unknown };
 
 /** Kept once the module has arrived, so a panel mounted later draws the body in its first render. */
 let loadedBody: BodyLoad | null = null;
@@ -11,7 +14,8 @@ let loadedBody: BodyLoad | null = null;
 /** A failed fetch is not kept: the next panel tries again. */
 export async function loadPanelBody(): Promise<BodyLoad> {
   try {
-    loadedBody = { body: (await import('./AcpChatPanelBody')).AcpChatPanelBody };
+    const module = await import('./AcpChatPanelBody');
+    loadedBody = { body: module.AcpChatPanelBody, held: module.HeldChatPanelBody };
     return loadedBody;
   } catch (failure) {
     return { failure };
@@ -42,6 +46,13 @@ export function usePanelBody(needed: boolean): BodyLoad | null {
 /** Drawn inside an error boundary, so a module that failed to load shows the panel's failure. */
 export function PanelBody({ load, ...props }: { load: BodyLoad } & AcpChatPanelBodyProps) {
   if ('failure' in load) throw load.failure;
-  const Body = load.body;
-  return <Body {...props} />;
+  const mayBeInApp = props.mapsTheRest && !props.autoDecide && !props.fixId;
+  return mayBeInApp ? <MapPanelBody {...load} {...props} /> : <load.body {...props} />;
+}
+
+/** The conversation of the map, which the app holds for some programs. One that a screen has rules over stays with the page. */
+function MapPanelBody({ body: InPage, held: InApp, ...props }: { body: ChatPanelBody; held: HeldPanelBody } & AcpChatPanelBodyProps) {
+  const isInApp = useIsInApp(props.runtimeId);
+  if (isInApp === null) return null;
+  return isInApp ? <InApp {...props} /> : <InPage {...props} />;
 }

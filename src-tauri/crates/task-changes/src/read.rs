@@ -57,7 +57,7 @@ pub struct Outcome {
 }
 
 /// What one task changed. No text of a file is in it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Changes {
     pub since: String,
     pub total: Total,

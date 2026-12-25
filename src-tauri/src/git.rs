@@ -22,6 +22,7 @@ mod history;
 mod identity;
 mod incoming;
 mod kept_dates;
+mod kept_indexes;
 mod merge_stop;
 pub(crate) mod operations;
 mod own_commit;
@@ -94,6 +95,8 @@ pub(crate) use base_line::base_reference;
 
 /// One local change, with a run that was ended on the way told apart from one Git refused.
 pub(crate) use changed::{Changed, changed};
+/// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.
+pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes};
 #[cfg(test)]
 pub(crate) use repository_commit::running::wait_around;
 /// What the page is told of a change that another part of Atlas makes in a repository.
@@ -112,7 +115,7 @@ pub(crate) use runner::hardened_repository;
 /// One read's text, for a caller without a budget.
 pub(crate) use runner::lone_local_git_read;
 /// One read's text within the caller's budget, or why there is none.
-pub(crate) use runner::{LocalReadFailure, local_git_read};
+pub(crate) use runner::{LocalReadFailure, local_git_read, repeated_local_git_read};
 /// One local run and all it printed, ended after the time a read or a write may take.
 pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
 /// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.
@@ -125,6 +128,13 @@ pub(crate) use turn::fetch_prune_origin;
 
 /// The code of a refusal to commit without a name and an email, and the question before it.
 pub(crate) use own_commit::{NO_IDENTITY, has_identity};
+
+// May a person see this text?
+
+/// What a file's name says of its text, and whether a started task's file holds a secret one's.
+pub(crate) use document::withheld::{PrivateName, TextOfTask};
+/// Whether a file's name is that of a picture, which has no lines to show.
+pub(crate) use repository_changes::is_picture;
 
 // Do the repository's own settings stop a run?
 
@@ -140,4 +150,4 @@ pub(crate) use runner::is_refused_by_settings;
 
 /// The count on the Git tile's badge, which Monitor's own count of the same folder is held to.
 #[cfg(test)]
-pub(crate) use repository_changes::git_changed_file_count;
+pub(crate) use repository_changes::changed_file_count;

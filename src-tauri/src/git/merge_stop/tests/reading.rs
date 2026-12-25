@@ -1,6 +1,7 @@
 //! What the screen is told of a stopped merge.
 
 use super::*;
+use crate::git::PageIndexes;
 
 #[test]
 fn nothing_unfinished_is_nothing_and_so_is_a_folder_with_no_repository() {
@@ -40,7 +41,10 @@ fn a_merge_names_its_branch_its_conflicts_and_how_many_files_came_with_it() {
 #[test]
 fn a_conflict_has_the_stamp_of_its_row() {
     let planted = usual("merge-stamp");
-    let rows = crate::git::repository_changes::git_repository_changes(planted.vault());
+    let rows = crate::git::repository_changes::repository_changes(
+        &planted.vault(),
+        &PageIndexes::default(),
+    );
     let rows = json!(rows.unwrap());
     let mut rows = rows["rows"].as_array().unwrap().iter();
     let row = rows.find(|row| row["path"] == "a.txt").unwrap();

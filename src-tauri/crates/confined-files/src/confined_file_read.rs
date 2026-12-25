@@ -64,7 +64,12 @@ enum RealSpelling {
 /// How the real path of `file` spells the parts it was named by below the real path of `root`. A
 /// case-insensitive disk opens `private_\u{212a}ey.txt` as `private_key.txt`, so the policy that
 /// judged the typed name is asked again of every part as the disk spells it.
-fn real_spelling(root: &Path, file: &Path, parts: &[String]) -> RealSpelling {
+fn real_spelling(
+    root: &Path,
+    file: &Path,
+    parts: &[String],
+    is_private: &dyn Fn(&[String]) -> bool,
+) -> RealSpelling {
     let (Ok(real_root), Ok(real_file)) = (real_path(root), real_path(file)) else {
         return RealSpelling::Elsewhere;
     };
@@ -72,10 +77,7 @@ fn real_spelling(root: &Path, file: &Path, parts: &[String]) -> RealSpelling {
     let Some(real_parts) = segments_below(&real_root, &real_file) else {
         return RealSpelling::Elsewhere;
     };
-    if real_parts
-        .iter()
-        .any(|part| is_hidden_name(part) || is_credential_name(part))
-    {
+    if is_private(&real_parts) {
         return RealSpelling::Private;
     }
     let same = real_parts.len() == parts.len()
@@ -98,12 +100,29 @@ fn same_part(real: &str, named: &str) -> bool {
     real == named || folded_name(real) == folded_name(named)
 }
 
+/// Whether a part of a path is hidden or named like a credential.
+fn holds_private_name(parts: &[String]) -> bool {
+    let mut parts = parts.iter();
+    parts.any(|part| is_hidden_name(part) || is_credential_name(part))
+}
+
 /// The bytes of the regular file at `parts` below `root`, of at most `max_bytes`, that no link
 /// leads to, read as one version.
 pub(crate) fn read_confined_file(
     root: &Path,
     parts: &PlainParts,
     max_bytes: u64,
+) -> Result<ConfinedRead, ConfinedRefusal> {
+    read_judged_file(root, parts, max_bytes, &holds_private_name)
+}
+
+/// [`read_confined_file`] by the caller's own rule for names, asked of the parts below `root` as the
+/// disk spells them.
+pub(crate) fn read_judged_file(
+    root: &Path,
+    parts: &PlainParts,
+    max_bytes: u64,
+    is_private: &dyn Fn(&[String]) -> bool,
 ) -> Result<ConfinedRead, ConfinedRefusal> {
     let names = parts.as_slice();
     let mut file_path = root.to_path_buf();
@@ -125,7 +144,7 @@ pub(crate) fn read_confined_file(
             Err(_) => return Err(ConfinedRefusal::Unreadable),
         }
     }
-    let spelling = || real_spelling(root, &file_path, names);
+    let spelling = || real_spelling(root, &file_path, names, is_private);
     let mut file = match plain_file::open_read(&file_path) {
         Ok(file) => file,
         Err(error) if plain_file::is_link_refusal(&error) => {

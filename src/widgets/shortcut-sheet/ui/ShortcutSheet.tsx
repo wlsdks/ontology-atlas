@@ -170,6 +170,8 @@ const SECTIONS: ShortcutSection[] = [
     rows: [
       { keys: ["⌘", "B"], labelKey: "toggleTaskList", appOnly: true },
       { keys: ["⌥", "⌘", "B"], labelKey: "toggleTaskResult", appOnly: true },
+      { keys: ["←", "→"], labelKey: "stepChangedFiles", appOnly: true },
+      { keys: ["Esc"], labelKey: "closeChangedFile", appOnly: true },
     ],
   },
   {

@@ -70,11 +70,18 @@ const LAUNCHER: &str = "/usr/bin/git";
 fn launched(environment: &Environment) -> Option<std::path::PathBuf> {
     use std::path::PathBuf;
     static LAUNCHED: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
-    let launched = LAUNCHED.get_or_init(|| {
+    let ask = || {
         let folder = crate::pre_read::printed_by(LAUNCHER, "--exec-path", environment)?;
         Some(folder.join("git"))
-    });
-    launched.clone().filter(|program| may_start(program))
+    };
+    // One cut short says nothing of the next.
+    let launched = match (LAUNCHED.get(), crate::last_moment()) {
+        (None, Some(_)) => ask().inspect(|found| {
+            let _ = LAUNCHED.set(Some(found.clone()));
+        }),
+        _ => LAUNCHED.get_or_init(ask).clone(),
+    };
+    launched.filter(|program| may_start(program))
 }
 
 #[cfg(all(test, unix))]
