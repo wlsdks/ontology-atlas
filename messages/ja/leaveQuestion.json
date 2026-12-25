@@ -19,5 +19,6 @@
   "restart": "再起動する",
   "waiting": "保存していない文章があります：{name}",
   "waitingSeveral": "保存していない文章があります：{name}ほか{count, number}件",
-  "waitingOpen": "続きを書く"
+  "waitingOpen": "続きを書く",
+  "notKept": "作業にある仕事{count}件は、Atlasを開き直すとリストに表示されません。フォルダとブランチは残ります。"
 }

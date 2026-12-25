@@ -228,6 +228,27 @@ describe('a terminal that leaves the page and comes back', () => {
     await typed('하');
   });
 
+  it('keeps the scroll place when a syllable was being typed on leaving', async () => {
+    const view = render(pane());
+    const target = await field();
+    await said(Array.from({ length: 200 }, (_, line) => `line ${line}\r\n`).join(''));
+    input(target, 'insertText', 'ㅎ');
+    input(target, 'insertReplacementText', '하');
+    terminal.library.scrollToLine(40);
+    view.unmount();
+    await typed('하');
+    expect(terminal.library.buffer.active.viewportY).toBe(40);
+  });
+
+  it('reads what was written before the page loaded at the width it was written for', async () => {
+    program = scriptedLink({ cols: 40, rows: 12 });
+    terminal.close();
+    terminal = openTerminal(program.link);
+    await said(`${'x'.repeat(41)}\x1b[1A\rfirst`);
+    expect(rowText(0)).toBe(`first${'x'.repeat(35)}`);
+    expect(rowText(1)).toBe('x');
+  });
+
   it('frees every terminal it closes', async () => {
     const programs = Array.from({ length: 100 }, () => scriptedLink());
     const addToWindow = vi.spyOn(window, 'addEventListener');

@@ -19,5 +19,6 @@
   "restart": "Restart",
   "waiting": "Unsaved writing: {name}",
   "waitingSeveral": "Unsaved writing: {name} and {count, number} more",
-  "waitingOpen": "Go on writing"
+  "waitingOpen": "Go on writing",
+  "notKept": "{count, plural, one {# task in Work is} other {# tasks in Work are}} not in the list when Atlas opens again. {count, plural, one {Its folder and branch stay} other {Their folders and branches stay}}."
 }

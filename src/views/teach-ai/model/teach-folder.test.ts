@@ -251,6 +251,13 @@ describe('an answer', () => {
     expect(turns).toHaveLength(2);
   });
 
+  it('does the latest cases again after a rule no case asked for, and takes it back with its words', async () => {
+    const { folder, work, turn } = await tried();
+    const kept = await folder.keep(work().id, { kind: 'add', about: 'Added by hand', words: 'Delivery is $3' }, OWNER);
+    expect(numbersOf(await turn(1))).toEqual([1, 2]);
+    expect(kept).toMatchObject({ typed: { key: 'add', words: 'Delivery is $3' } });
+  });
+
   it('counts each case of a run once, also through a redo on top of a redo, a stop and going on', async () => {
     const { folder, work, turn } = await tried();
     const progress = () => progressOf(work());
@@ -1219,6 +1226,21 @@ describe('a job itself', () => {
     }
     expect(names()).toEqual(['A', 'B', 'C']);
     expect(preference.used[0]).toBe('B');
+  });
+
+  it('keeps its conversation when its file goes, and says that a turn it was taken out in has ended', async () => {
+    const { folder, files, idOf } = await three();
+    const talk = { nonce: 1, sessionId: 's1', state: 'writing' } as const;
+    const id = idOf('B');
+    folder.update(id, (work) => ({ ...work, talk }));
+    const [file] = [files.B!];
+    delete files.B;
+    await folder.reread();
+    expect(folder.work(id)).toMatchObject({ file: 'gone', talk });
+    const removal = folder.takeOut(id)!;
+    files.B = file;
+    await folder.putBack(removal);
+    expect(folder.work(id)!.talk).toEqual({ ...talk, state: 'ended' });
   });
 
   it('taken out while it works stops, and comes back with its results, its words and what was left', async () => {

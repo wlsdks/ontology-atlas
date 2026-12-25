@@ -217,7 +217,7 @@ Needs input), and the waiting count stays on its tile.
   asks.
 - The rail's count leaves Claude Code sessions out, since their list is read
   only while For you or Monitor is visible; the page's head counts them.
-- Sessions open Monitor without pointing at the row: Monitor takes no
+- Sessions open Work without pointing at the row: Work takes no
   address for one yet. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
   while any other agent of Atlas works or waits in the folder, because a dock opened there would end that

@@ -26,6 +26,7 @@ import { DoorKey } from "./DoorKey";
 import { DOOR_STARTERS, DoorStarterCards, type DoorStarter } from "./DoorStarterCards";
 import { DoorStage, type DoorPreview } from "./DoorStage";
 import { RecentSlotPlaceholder } from "./RecentSlotPlaceholder";
+import { StartedWorksLine } from "./StartedWorksLine";
 
 const subscribeNever = () => () => {};
 const readApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
@@ -353,6 +354,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         {/* Held at the pane's foot, so a list that scrolls passes under it and never cuts its last line. */}
         <footer className="sticky bottom-0 mt-auto shrink-0 bg-[color:var(--door-pane-surface)] pt-8 pb-6 [@media(max-height:800px)]:pt-4">
           <div className="grid gap-3 border-t border-[color:var(--color-divider)] pt-4">
+            {placing ? null : <StartedWorksLine />}
             {placing ? null : merged}
             <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">
               <span className="mt-px shrink-0"><AtlasIcon name="lock" size={14} /></span>

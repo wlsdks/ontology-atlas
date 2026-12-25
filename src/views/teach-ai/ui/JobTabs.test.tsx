@@ -17,7 +17,7 @@ it('keeps the tab of a new job that failed out of sight, marked, until its troub
     cleanup();
     render(
       <IntlProvider locale="ko" messages={messages}>
-        <ToastProvider><JobTabs works={[newWork('a', 'Quotes', 'q.md')]} open={isAdding ? 'new' : 'a'} isAdding={isAdding} first={{ text: 'Write letters', run: null, trouble }} strip={createRef()} acts={{ rename: async () => null, lookAt: () => null, remove: async () => null }} onOpen={() => undefined} onOpenNew={() => undefined} /></ToastProvider>
+        <ToastProvider><JobTabs works={[newWork('a', 'Quotes', 'q.md')]} open={isAdding ? 'new' : 'a'} isAdding={isAdding} first={{ text: 'Write letters', run: null, trouble }} strip={createRef()} acts={{ rename: async () => null, lookAt: () => null, remove: async () => null }} onCopy={() => undefined} onOpen={() => undefined} onOpenNew={() => undefined} /></ToastProvider>
       </IntlProvider>,
     );
     const tab = screen.queryByRole('tab', { name: messages.teachAi.jobs.new });
