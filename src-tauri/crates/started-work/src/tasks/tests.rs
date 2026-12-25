@@ -256,10 +256,12 @@ impl Desk {
     }
 
     /// What a hook or filter does to say that it began, and then waits until a test says go.
+    /// Only as long as this test runs: Git goes on after a test that is killed, and so would this.
     fn waits(&self) -> String {
         format!(
-            "touch '{}'; while [ ! -e '{}' ]; do sleep 0.05; done",
+            "touch '{}'; while kill -0 {} && [ ! -e '{}' ]; do sleep 0.05; done",
             self.at("began").display(),
+            std::process::id(),
             self.at("go").display()
         )
     }
