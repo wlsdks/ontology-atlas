@@ -9,6 +9,7 @@ use machine_calls::processes::Processes;
 use tempfile::TempDir;
 
 use super::*;
+use crate::asks::{Answer, Answered, Ask, Asked, AsksChanged};
 use crate::history::HELD;
 use crate::{Agent, ClaudeStart, StatusLine, Usage};
 
@@ -21,6 +22,7 @@ struct Desk {
     /// The folder of the account of Claude Code's that a terminal is opened on.
     chosen: Option<PathBuf>,
     status_line: Option<StatusLine>,
+    asks: Option<AsksChanged>,
     terminals: Terminals,
 }
 
@@ -50,6 +52,7 @@ impl Desk {
             account,
             chosen: None,
             status_line: None,
+            asks: None,
             terminals: Terminals::default(),
         }
     }
@@ -76,6 +79,7 @@ impl Desk {
             program,
             account: self.chosen.clone(),
             status_line: self.status_line.clone(),
+            asks: self.asks.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -653,6 +657,7 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             program,
             account: None,
             status_line: None,
+            asks: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -672,6 +677,7 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         program: Program::Shell,
         account: None,
         status_line: None,
+        asks: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -1777,3 +1783,103 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     assert!(!is_left);
     assert!(*told.lock().unwrap() > 0);
 }
+
+/// Claude Code as far as a request for leave goes: it runs the hook of the settings it was handed beside its
+/// question, and takes what is typed or the hook's answer, whichever comes first.
+const ASKS_FOR_LEAVE: &str = r#"#!/usr/bin/env node
+use strict; use JSON::PP; use IPC::Open2; use IO::Select;
+$| = 1;
+my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
+if (!defined $settings) { print "not handed over\r\n"; exit 0 }
+open(my $file, "<", $settings) or die;
+my $hook = decode_json(join "", <$file>)->{hooks}{PermissionRequest}[0]{hooks}[0];
+for my $command ("one", "two") {
+  my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
+  print $in encode_json({ hook_event_name => "PermissionRequest", tool_name => "Bash", tool_input => { command => $command } });
+  close $in;
+  print "leave for $command?\r\n";
+  my $looks = IO::Select->new($out, \*STDIN);
+  my $said;
+  while (!defined $said) {
+    for my $from ($looks->can_read) {
+      sysread($from, my $bytes, 4096);
+      if ($from != $out) { $said = "typed" } elsif (length $bytes) { $said = "hook " . decode_json($bytes)->{hookSpecificOutput}{decision}{behavior} } else { print "the hook left\r\n"; $looks->remove($out) }
+    }
+  }
+  print "$command: $said\r\n";
+}
+"#;
+
+#[test]
+fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
+    let mut desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    let (told, tells) = std::sync::mpsc::channel();
+    desk.asks = Some(Arc::new(move || told.send(()).unwrap_or_default()));
+    let id = desk.open(Program::Claude(a_start()));
+    let screen = desk.watch(&id);
+    let ask = |command: &str| {
+        screen.wait_for(&format!("leave for {command}?"));
+        tells.recv_timeout(PATIENCE).unwrap();
+        let [(terminal, ask)] = &desk.terminals.asks()[..] else {
+            panic!("one ask")
+        };
+        assert_eq!(*terminal, id);
+        assert!(matches!(&ask.what, Asked::Leave { input, .. } if input["command"] == command));
+        ask.id
+    };
+    let first = ask("one");
+    // The terminal came to the front, and the person moved over the choices: it still waits here.
+    desk.terminals.write(&id, "\x1b[I").unwrap();
+    assert_eq!(desk.terminals.asks().len(), 1);
+    let answered = |ask| desk.terminals.answer(ask, &Answer::AllowOnce);
+    assert_eq!(answered(first), Answered::Sent);
+    screen.wait_for("one: hook allow");
+    tells.recv_timeout(PATIENCE).unwrap();
+    let second = ask("two");
+    desk.terminals.write(&id, "1\r").unwrap();
+    assert!(desk.terminals.asks().is_empty());
+    assert_eq!(answered(second), Answered::NotWaiting);
+    screen.wait_for("two: typed");
+    desk.terminals.end(&id).unwrap();
+}
+
+#[test]
+fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
+    let mut desk = Desk::with("/bin/bash");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    desk.asks = Some(Arc::new(|| {}));
+    let id = desk.open(Program::Claude(a_start()));
+    let asks: Vec<(String, Ask)> = {
+        let screen = desk.watch(&id);
+        until(
+            "an ask",
+            || !desk.terminals.asks().is_empty(),
+            || screen.text(),
+        );
+        desk.terminals.asks()
+    };
+    desk.terminals.end(&id).unwrap();
+    until("no ask", || desk.terminals.asks().is_empty(), String::new);
+    let answered = desk.terminals.answer(asks[0].1.id, &Answer::AllowOnce);
+    assert_eq!(answered, Answered::NotWaiting);
+}
+
+#[test]
+fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
+    let desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    let claude = desk.open(Program::Claude(a_start()));
+    desk.watch(&claude).wait_for("not handed over");
+    let (id, screen) = desk.shell();
+    desk.run(&id, "echo \"[${ATLAS_SETTINGS-none}]\"");
+    screen.wait_for("[none]");
+    for one in [claude, id] {
+        desk.terminals.end(&one).unwrap();
+    }
+}
+
+mod real_claude_code;

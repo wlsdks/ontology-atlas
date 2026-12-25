@@ -128,6 +128,52 @@ impl Tokens {
     }
 }
 
+/// Whether `typed` holds a key of the person's that could answer a question. A terminal types by itself
+/// too: replies to what a program asked it, that it came to the front or left it, and the mouse. An
+/// arrow, or a page up or down, moves and answers nothing, and a wheel is sent as arrows.
+pub(crate) fn is_of_the_person(typed: &str) -> bool {
+    let mut tokens = Tokens::default();
+    // An arrow may come as these two and a letter.
+    let mut follows_ss3 = false;
+    for byte in typed.bytes() {
+        let was_ss3 = std::mem::take(&mut follows_ss3);
+        match tokens.read(byte) {
+            Read::Inside => {}
+            Read::Character if was_ss3 && matches!(byte, b'A'..=b'D' | b'F' | b'H') => {}
+            Read::Character => return true,
+            Read::Sequence(b"\x1bO") => follows_ss3 = true,
+            Read::Sequence(sequence) => {
+                if is_a_key(sequence) {
+                    return true;
+                }
+            }
+        }
+    }
+    // The Escape key alone.
+    tokens.place == Place::Escape
+}
+
+fn is_a_key(sequence: &[u8]) -> bool {
+    let [ESCAPE, kind, rest @ ..] = sequence else {
+        return true;
+    };
+    match kind {
+        // The mouse, what the terminal was asked of itself, that it came to the front or left it; an arrow,
+        // the start or end of a line, a page.
+        b'[' => !matches!(
+            rest,
+            [b'<' | b'?' | b'>', ..]
+                | [.., b'$', b'y']
+                | [.., b'R' | b'c' | b'n' | b't' | b'A'..=b'D' | b'F' | b'H']
+                | [b'I' | b'O']
+                | [b'5' | b'6', .., b'~']
+        ),
+        // A title, a colour or a name the terminal was asked for.
+        b']' | b'P' | b'X' | b'^' | b'_' => false,
+        _ => true,
+    }
+}
+
 /// The front of an output that is no longer held: whether the cut stands between two tokens, and
 /// what the programs had switched by then.
 #[derive(Debug, Default)]
@@ -374,5 +420,58 @@ mod tests {
         assert_eq!(kept(drawn), drawn);
         assert_eq!(kept("\x1b[1\x1b[6n."), "\x1b[1.");
         assert_eq!(kept("cut in \x1b[6"), "cut in \x1b[6");
+    }
+
+    #[test]
+    fn what_a_terminal_types_by_itself_is_no_key_of_the_person() {
+        let by_itself = [
+            "",
+            "\x1b[I",
+            "\x1b[O",
+            "\x1b[<35;10;5M",
+            "\x1b[<64;10;5m",
+            "\x1b[?1;2c",
+            "\x1b[>0;276;0c",
+            "\x1b[12;40R",
+            "\x1b[?2026;2$y",
+            "\x1b[0n",
+            "\x1b[?1u",
+            "\x1b[8;24;80t",
+            "\x1b]11;rgb:1e1e/1e1e/1e1e\x07",
+            "\x1b]10;rgb:ff/ff/ff\x1b\\",
+            "\x1bP1$r0m\x1b\\",
+            "\x1b[A",
+            "\x1b[B",
+            "\x1bOA\x1bOB",
+            "\x1b[1;5C",
+            "\x1b[5~",
+            "\x1b[6~",
+            "\x1b[I\x1b[?1;2c",
+        ];
+        for typed in by_itself {
+            assert!(!is_of_the_person(typed), "{typed:?}");
+        }
+        let keys = [
+            "1",
+            "\r",
+            "\n",
+            "\x1b",
+            "\x03",
+            "\t",
+            "\x1a",
+            "한",
+            "\x1b[Z",
+            "\x1b[200~yes\x1b[201~",
+            "\x1b[13u",
+            "\x1b[27;2;13~",
+            "\x1b\r",
+            "\x1b[3~",
+            "\x1b[I1",
+            "\x1bOA1",
+            "\x1bOM",
+        ];
+        for typed in keys {
+            assert!(is_of_the_person(typed), "{typed:?}");
+        }
     }
 }

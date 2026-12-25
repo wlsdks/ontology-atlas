@@ -1,0 +1,317 @@
+//! The installed Claude Code with a model that says what each test wrote down, in a throwaway home: no plan is
+//! used, nothing leaves the computer and no file of the person's is read. Run by hand, as no other computer
+//! has the program:
+//!
+//! `cargo test --manifest-path src-tauri/Cargo.toml -p terminal-host --lib real_claude_code -- --ignored`
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+
+use serde_json::{Value, json};
+
+use super::*;
+
+/// What the model does at a message with this word in it.
+fn uses(word: &str) -> Option<Value> {
+    let run = |name: &str| {
+        let line = format!("/usr/bin/perl -e 'open(F, q(>>), q({name})); print F q(x)'");
+        json!({ "name": "Bash", "input": { "command": line, "description": "Write" } })
+    };
+    let choice = json!({ "questions": [{
+        "question": "Which colour?", "header": "Colour", "multiSelect": false,
+        "options": [{ "label": "Red", "description": "warm" }, { "label": "Blue", "description": "cold" }],
+    }] });
+    match word {
+        "RUN-A" => Some(run("a")),
+        "RUN-B" => Some(run("b")),
+        "CHOOSE" => Some(json!({ "name": "AskUserQuestion", "input": choice })),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Default)]
+struct Model {
+    /// What each tool answered, as Claude Code told the model.
+    results: Arc<Mutex<Vec<String>>>,
+    said: Arc<Mutex<u32>>,
+}
+
+impl Model {
+    /// The address it answers at.
+    fn start(&self) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", listener.local_addr().unwrap());
+        let model = self.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let model = model.clone();
+                thread::spawn(move || model.serve(&stream));
+            }
+        });
+        at
+    }
+
+    fn serve(&self, stream: &TcpStream) -> Option<()> {
+        let mut reads = BufReader::new(stream);
+        loop {
+            let (mut first, mut length) = (String::new(), 0);
+            reads.read_line(&mut first).ok().filter(|read| *read > 0)?;
+            loop {
+                let mut header = String::new();
+                reads.read_line(&mut header).ok()?;
+                let header = header.trim().to_ascii_lowercase();
+                if header.is_empty() {
+                    break;
+                }
+                if let Some(told) = header.strip_prefix("content-length:") {
+                    length = told.trim().parse().ok()?;
+                }
+            }
+            let mut body = vec![0; length];
+            reads.read_exact(&mut body).ok()?;
+            let asked: Value = serde_json::from_slice(&body).unwrap_or_default();
+            let (kind, answer) = if first.contains("/messages") && !first.contains("count_tokens") {
+                ("text/event-stream", self.answer(&asked))
+            } else {
+                ("application/json", json!({ "input_tokens": 1 }).to_string())
+            };
+            let head = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\ncontent-length: {}\r\n\r\n",
+                answer.len()
+            );
+            { stream }.write_all((head + &answer).as_bytes()).ok()?;
+        }
+    }
+
+    fn answer(&self, asked: &Value) -> String {
+        let number = {
+            let mut said = self.said.lock().unwrap();
+            *said += 1;
+            *said
+        };
+        let messages = asked["messages"].as_array().cloned().unwrap_or_default();
+        let since = messages
+            .iter()
+            .rposition(|one| one["role"] == "assistant")
+            .map_or(0, |at| at + 1);
+        let new = &messages[since..];
+        let parts = new
+            .iter()
+            .filter_map(|one| one["content"].as_array())
+            .flatten();
+        let results: Vec<String> = parts
+            .filter(|part| part["type"] == "tool_result")
+            .map(|part| part["content"].to_string())
+            .collect();
+        let text = json!(new).to_string();
+        let has_tools = asked["tools"]
+            .as_array()
+            .is_some_and(|tools| !tools.is_empty());
+        let word = ["RUN-A", "RUN-B", "CHOOSE"]
+            .into_iter()
+            .find(|word| text.contains(word));
+        let tool = word
+            .filter(|_| has_tools && results.is_empty())
+            .and_then(uses);
+        self.results.lock().unwrap().extend(results);
+        let (block, delta, stop) = match tool {
+            Some(tool) => (
+                json!({ "type": "tool_use", "id": format!("toolu_{number}"), "name": tool["name"], "input": {} }),
+                json!({ "type": "input_json_delta", "partial_json": tool["input"].to_string() }),
+                "tool_use",
+            ),
+            None => (
+                json!({ "type": "text", "text": "" }),
+                json!({ "type": "text_delta", "text": format!("said {number}") }),
+                "end_turn",
+            ),
+        };
+        let message = json!({
+            "id": format!("msg_{number}"), "type": "message", "role": "assistant", "model": asked["model"], "content": [],
+            "stop_reason": null, "stop_sequence": null, "usage": { "input_tokens": 1, "output_tokens": 1 }
+        });
+        let events = [
+            json!({ "type": "message_start", "message": message }),
+            json!({ "type": "content_block_start", "index": 0, "content_block": block }),
+            json!({ "type": "content_block_delta", "index": 0, "delta": delta }),
+            json!({ "type": "content_block_stop", "index": 0 }),
+            json!({ "type": "message_delta", "delta": { "stop_reason": stop, "stop_sequence": null }, "usage": { "output_tokens": 1 } }),
+            json!({ "type": "message_stop" }),
+        ];
+        let events = events.iter().map(|event| {
+            format!(
+                "event: {}\ndata: {event}\n\n",
+                event["type"].as_str().unwrap()
+            )
+        });
+        events.collect()
+    }
+}
+
+impl Drop for Talk {
+    fn drop(&mut self) {
+        self.desk.terminals.end(&self.id).unwrap_or_default();
+    }
+}
+
+struct Talk {
+    desk: Desk,
+    screen: Screen,
+    id: String,
+    model: Model,
+}
+
+impl Talk {
+    fn begin(asks: AsksChanged) -> Self {
+        let mut desk = Desk::with("/bin/zsh");
+        let model = Model::default();
+        let found = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|folder| folder.join("claude"))
+            .find(|file| file.exists());
+        let claude = found
+            .expect("Claude Code is installed")
+            .canonicalize()
+            .unwrap();
+        std::os::unix::fs::symlink(claude, desk.account.home.join("bin/claude")).unwrap();
+        let key = "sk-ant-of-no-account-000000000000";
+        let settings = json!({
+            "hasCompletedOnboarding": true, "theme": "dark",
+            "customApiKeyResponses": { "approved": [&key[key.len() - 20..]], "rejected": [] },
+            "projects": { desk.work().to_str().unwrap(): { "hasTrustDialogAccepted": true } }
+        });
+        fs::write(desk.account.home.join(".claude.json"), settings.to_string()).unwrap();
+        fs::create_dir(desk.account.home.join(".claude")).unwrap();
+        let asks_for_all = json!({ "permissions": { "defaultMode": "default" } }).to_string();
+        fs::write(
+            desk.account.home.join(".claude/settings.json"),
+            asks_for_all,
+        )
+        .unwrap();
+        desk.starts_with(&format!(
+            "export ANTHROPIC_BASE_URL={} ANTHROPIC_API_KEY={key} CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1",
+            model.start()
+        ));
+        desk.asks = Some(asks);
+        let id = desk.open(Program::Claude(ClaudeStart::First {
+            session: Uuid::new_v4(),
+            message: "RUN-A".into(),
+        }));
+        let screen = desk.watch(&id);
+        Self {
+            desk,
+            screen,
+            id,
+            model,
+        }
+    }
+
+    fn ask(&self) -> Ask {
+        let shown = || self.screen.text();
+        until("an ask", || !self.desk.terminals.asks().is_empty(), shown);
+        // The question is on the terminal too, and takes no key in its first moments.
+        thread::sleep(Duration::from_millis(1500));
+        self.desk.terminals.asks().remove(0).1
+    }
+
+    fn say(&self, word: &str) {
+        self.desk.terminals.write(&self.id, word).unwrap();
+        thread::sleep(Duration::from_millis(300));
+        self.desk.terminals.write(&self.id, "\r").unwrap();
+    }
+
+    /// How often the command that writes `name` ran.
+    fn ran(&self, name: &str) -> usize {
+        fs::read_to_string(self.desk.work().join(name))
+            .unwrap_or_default()
+            .len()
+    }
+
+    fn results(&self) -> Vec<String> {
+        self.model.results.lock().unwrap().clone()
+    }
+
+    fn wait_for_results(&self, many: usize) -> String {
+        until(
+            "a result",
+            || self.results().len() >= many,
+            || self.screen.text(),
+        );
+        thread::sleep(Duration::from_millis(500));
+        let results = self.results();
+        assert_eq!(results.len(), many, "{results:?}");
+        results.last().unwrap().clone()
+    }
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn one_press_is_one_answer_wherever_it_is_given() {
+    let talk = Talk::begin(Arc::new(|| {}));
+    let answer = |ask: &Ask, answer: &Answer| talk.desk.terminals.answer(ask.id, answer);
+    // Here.
+    let ask = talk.ask();
+    assert!(matches!(&ask.what, Asked::Leave { tool, .. } if tool == "Bash"));
+    assert_eq!(talk.ran("a"), 0);
+    assert_eq!(answer(&ask, &Answer::AllowOnce), Answered::Sent);
+    talk.wait_for_results(1);
+    assert_eq!(talk.ran("a"), 1);
+    // In the terminal, and then here.
+    talk.say("RUN-B");
+    let ask = talk.ask();
+    talk.desk.terminals.write(&talk.id, "1").unwrap();
+    assert_eq!(
+        answer(
+            &ask,
+            &Answer::Refuse {
+                reason: String::new()
+            }
+        ),
+        Answered::NotWaiting
+    );
+    talk.wait_for_results(2);
+    assert_eq!(talk.ran("b"), 1);
+    // A refusal with its reason, and a choice in the person's own words.
+    talk.say("RUN-A");
+    let reason = "파일은 그대로 두세요";
+    assert_eq!(
+        answer(
+            &talk.ask(),
+            &Answer::Refuse {
+                reason: reason.into()
+            }
+        ),
+        Answered::Sent
+    );
+    assert!(talk.wait_for_results(3).contains(reason));
+    assert_eq!(talk.ran("a"), 1);
+    talk.say("CHOOSE");
+    let own = "초록, not red";
+    let choose = Answer::Choose {
+        picked: vec![vec![own.into()]],
+    };
+    assert_eq!(answer(&talk.ask(), &choose), Answered::Sent);
+    assert!(talk.wait_for_results(4).contains(own));
+    // Escape in the terminal ends the turn, and the request with it.
+    talk.say("RUN-A");
+    talk.ask();
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    assert!(talk.desk.terminals.asks().is_empty());
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(talk.ran("a"), 1);
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn the_terminal_answers_while_atlas_hangs() {
+    // Whoever is told of a request never comes back.
+    let talk = Talk::begin(Arc::new(|| {
+        loop {
+            thread::park();
+        }
+    }));
+    talk.ask();
+    talk.screen.wait_for("Yes");
+    talk.desk.terminals.write(&talk.id, "1").unwrap_or_default();
+    talk.wait_for_results(1);
+    assert_eq!(talk.ran("a"), 1);
+}

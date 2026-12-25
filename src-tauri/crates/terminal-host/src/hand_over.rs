@@ -1,9 +1,10 @@
-//! How much of a plan is used, as Claude Code hands it to a status line. A settings file for one run
-//! names a line that takes the four figures and then runs the person's own on the same data. Claude Code
-//! puts it over their settings field by field, so only the command is Atlas's.
+//! What Claude Code is handed for one run: a settings file, which it puts over the person's settings field
+//! by field. It names a status line, which takes the four figures of how much of a plan is used and then
+//! runs the person's own on the same data, so only the command is Atlas's; and the hook that reports what
+//! Claude Code asks the person ([`crate::ask_door`]), which runs beside theirs.
 //!
-//! The file and the figures are in a folder of the terminal's own, which only this account can open and
-//! which goes with the terminal.
+//! The file, the figures and the hook's socket are in a folder of the terminal's own, which only this
+//! account can open and which goes with the terminal.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions, Permissions};
@@ -11,17 +12,20 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde_json::json;
+use serde_json::{Map, json};
 use tempfile::TempDir;
+use uuid::Uuid;
 
+use crate::ask_door::{AskDoor, hooks};
+use crate::asks::{Answer, Answered, Ask, AsksChanged};
 use crate::composed_folder::composed;
 use crate::opening::{Limit, StatusLine, Tell, Usage};
 use crate::own_claude::{CLAUDE_ITSELF, what_is_on_the_path, whose};
 
-const FOLDER_PREFIX: &str = "atlas-status-line-";
+const FOLDER_PREFIX: &str = "atlas-run-";
 const SETTINGS_FILE: &str = "settings.json";
 const FIGURES: &str = "figures";
 const LONGEST_FIGURES: u64 = 200;
@@ -83,6 +87,8 @@ fn command(figures: &Path, account: &Path, own: Option<&str>) -> Option<String> 
 }
 
 struct Held {
+    /// None where no request is to be heard, or the socket could not be made.
+    asks: Option<Arc<AskDoor>>,
     figures: PathBuf,
     /// Locked as long as this Atlas runs, so [`clear_left`] knows the folder for one in use.
     _settings: File,
@@ -93,7 +99,8 @@ struct Held {
 pub(crate) struct HandedOver {
     /// None once the terminal ended.
     held: Mutex<Option<Held>>,
-    tell: Tell,
+    /// None where no status line was handed over.
+    tell: Option<Tell>,
     since: Instant,
     has_told: AtomicBool,
 }
@@ -101,19 +108,37 @@ pub(crate) struct HandedOver {
 impl HandedOver {
     /// The variable is for the shell whose line has [`decides`].
     pub(crate) fn new(
-        line: &StatusLine,
+        line: Option<&StatusLine>,
+        asks: Option<AsksChanged>,
         account: Option<&Path>,
         home: &Path,
     ) -> io::Result<(Self, (&'static str, OsString))> {
+        if line.is_none() && asks.is_none() {
+            return Err(io::ErrorKind::NotFound.into());
+        }
         let folder = tempfile::Builder::new()
             .prefix(FOLDER_PREFIX)
             .permissions(Permissions::from_mode(0o700))
             .tempdir()?;
         let figures = folder.path().join(FIGURES);
         let opens_in = account.map_or_else(|| home.join(".claude"), Path::to_path_buf);
-        let command = command(&figures, &opens_in, line.own.as_deref());
-        let command = command.ok_or(io::ErrorKind::InvalidFilename)?;
-        let settings = json!({ "statusLine": { "type": "command", "command": command } });
+        let mut settings = Map::new();
+        if let Some(line) = line {
+            let command = command(&figures, &opens_in, line.own.as_deref());
+            let command = command.ok_or(io::ErrorKind::InvalidFilename)?;
+            let line = json!({ "type": "command", "command": command });
+            settings.insert("statusLine".into(), line);
+        }
+        // Without it each question is on the terminal alone, and all else is the same.
+        let asks = asks
+            .and_then(|changed| AskDoor::open(folder.path(), changed).ok())
+            .map(Arc::new);
+        if let Some(hooks) = asks.as_ref().and_then(|_| hooks(folder.path())) {
+            settings.insert("hooks".into(), hooks);
+        }
+        if settings.is_empty() {
+            return Err(io::ErrorKind::NotFound.into());
+        }
         let file = folder.path().join(SETTINGS_FILE);
         let mut options = OpenOptions::new();
         let mut opened = options
@@ -122,15 +147,16 @@ impl HandedOver {
             .mode(0o600)
             .open(&file)?;
         opened.try_lock()?;
-        opened.write_all(settings.to_string().as_bytes())?;
+        opened.write_all(&serde_json::to_vec(&settings)?)?;
         let variable = (SETTINGS, file.into_os_string());
         let handed_over = Self {
             held: Mutex::new(Some(Held {
+                asks,
                 figures,
                 _settings: opened,
                 _folder: folder,
             })),
-            tell: line.tell.clone(),
+            tell: line.map(|line| line.tell.clone()),
             since: Instant::now(),
             has_told: AtomicBool::new(false),
         };
@@ -138,11 +164,14 @@ impl HandedOver {
     }
 
     fn tell(&self, held: Option<&Held>) {
+        let Some(tell) = &self.tell else {
+            return;
+        };
         let Some(usage) = held.and_then(|held| read(&held.figures)) else {
             return;
         };
         self.has_told.store(true, Ordering::Relaxed);
-        (self.tell)(usage);
+        tell(usage);
     }
 
     pub(crate) fn hear(&self) {
@@ -157,9 +186,32 @@ impl HandedOver {
         *held = None;
     }
 
-    /// Claude Code never drew this line, as where hooks are switched off.
+    /// Whoever types in the terminal never waits for an answer that is being sent.
+    fn ask_door(&self) -> Option<Arc<AskDoor>> {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.as_ref()?.asks.clone()
+    }
+
+    /// What the person is asked now.
+    pub(crate) fn asks(&self) -> Vec<Ask> {
+        self.ask_door().map_or_default(|door| door.asks())
+    }
+
+    pub(crate) fn answer(&self, ask: Uuid, answer: &Answer) -> Answered {
+        let door = self.ask_door();
+        door.map_or(Answered::NotWaiting, |door| door.answer(ask, answer))
+    }
+
+    pub(crate) fn leave_asks_to_the_terminal(&self) {
+        if let Some(door) = self.ask_door() {
+            door.leave_to_the_terminal();
+        }
+    }
+
+    /// Claude Code never drew this line, as where hooks are switched off, or was handed none.
     pub(crate) fn is_silent(&self) -> bool {
-        !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY
+        self.tell.is_none()
+            || !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY
     }
 }
 
