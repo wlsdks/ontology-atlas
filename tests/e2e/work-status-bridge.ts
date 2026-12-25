@@ -345,7 +345,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
       build_output_read: () => structuredClone(state.buildOutput),
-      build_output_rule_news: () => ({ shortFreeBytes: null, gainedBytes: 0 }),
+      build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
         clearing("stopping");
         return null;

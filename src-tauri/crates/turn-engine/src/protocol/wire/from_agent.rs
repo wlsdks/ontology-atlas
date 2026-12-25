@@ -83,9 +83,17 @@ impl AgentLine {
     pub const fn said(&self) -> Result<&AgentSaid, &Unread> {
         self.said.as_ref()
     }
+
+    pub fn into_said(self) -> Result<AgentSaid, Unread> {
+        self.said
+    }
 }
 
 impl LongAsk {
+    pub(in crate::protocol) fn is_permission(method: &str) -> bool {
+        method == REQUEST_PERMISSION
+    }
+
     fn read(front: &str) -> Option<Self> {
         let mut read = Front::default();
         // It ends in an error where the front does; what came before is in `read`.
