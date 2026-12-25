@@ -98,3 +98,4 @@ Website: none. Nothing here is seen by a person who uses Atlas.
 ## Revisions
 
 - 2026-12-25: first draft, from the plans' slice 0 and the notes of the runs on Linux.
+- 2026-12-25: both trials run in one evening. Differences from this page: no person typed, the trial's own key events went through the system's input method; no restart of the Mac; OpenCode and Claude Code's own function left out, Codex not signed in.
