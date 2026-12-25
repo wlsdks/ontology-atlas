@@ -201,7 +201,7 @@
   "organization-job-replaces": "남기지 않았어요. 고치려던 규칙은 그사이 바뀌었거나 지워졌어요. 규칙을 다시 확인하고 지금 규칙을 고쳐 주세요.",
   "organization-job-no-free-name": "남기지 않았어요. 같은 이름의 업무가 너무 많아요. 업무 이름을 바꾼 뒤 다시 시도해 주세요.",
   "organization-job-read-back": "남기지 않았어요. 이 규칙을 넣으면 업무 파일이 그대로 읽히지 않아서 파일을 바꾸지 않았어요. organization/rules에 있는 파일을 확인해 주세요.",
-  "terminal-not-supported": "지금은 Mac에서만 Atlas 안에 터미널을 열 수 있어요.",
+  "terminal-not-supported": "지금은 macOS와 Linux에서만 Atlas 안에 터미널을 열 수 있어요.",
   "terminal-too-many": "터미널이 이미 12개 열려 있고, 한 번에 그보다 많이 열 수는 없어요. 하나를 끝낸 뒤 다시 시도해 주세요.",
   "terminal-folder-missing": "폴더가 없어서 터미널을 열지 않았어요. 옮겨졌거나 지워졌을 수 있어요.",
   "terminal-message-not-carried": "첫 메시지가 너무 길거나 전달할 수 없는 글자가 있어서 Claude Code를 시작하지 않았어요. 줄이거나, 메시지 없이 시작한 뒤 터미널에 붙여 넣어 주세요.",

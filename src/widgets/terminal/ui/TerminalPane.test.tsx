@@ -26,6 +26,9 @@ const CELL = { width: 8, height: 16 };
 let program: ReturnType<typeof scriptedLink>;
 let terminal: OpenTerminal;
 const onLeave = vi.fn();
+const runsOn = (platform: 'MacIntel' | 'Linux x86_64') => vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+
+beforeEach(() => void runsOn('MacIntel'));
 
 beforeAll(() => {
   // The library measures 32 letters in a hidden element; jsdom lays nothing out.
@@ -466,5 +469,53 @@ describe('what is spoken', () => {
   it('describes the key that leaves the terminal', async () => {
     render(pane());
     expect(await field()).toHaveAccessibleDescription('Command and semicolon leave the terminal.');
+  });
+});
+
+describe('on Linux', () => {
+  beforeEach(() => {
+    terminal.close();
+    runsOn('Linux x86_64');
+    program = scriptedLink();
+    terminal = openTerminal(program.link);
+  });
+  const CONTROL_SHIFT = { ctrlKey: true, shiftKey: true };
+
+  it('gives Control with a letter to the program and to no shortcut of the app', async () => {
+    render(pane());
+    const target = await field();
+    const outside = vi.fn();
+    window.addEventListener('keydown', outside);
+    key(target, { key: 'c', code: 'KeyC', ctrlKey: true, keyCode: 67 });
+    key(target, { key: 'b', code: 'KeyB', ctrlKey: true, keyCode: 66 });
+    await typed('\x03\x02');
+    expect(outside).not.toHaveBeenCalled();
+    key(target, { key: 'B', code: 'KeyB', ...CONTROL_SHIFT, keyCode: 66 });
+    window.removeEventListener('keydown', outside);
+    expect(outside, 'with Shift it is the app\u2019s').toHaveBeenCalledOnce();
+    await typed('\x03\x02');
+  });
+
+  it('copies the selection with Control+Shift+C, also while Korean is on, and types nothing', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } }, platform: { value: 'Linux x86_64' } }));
+    render(pane());
+    const target = await field();
+    key(target, { key: 'C', code: 'KeyC', ...CONTROL_SHIFT, keyCode: 67 });
+    expect(writeText, 'nothing is selected').not.toHaveBeenCalled();
+    await said('copied');
+    terminal.library.selectAll();
+    key(target, { key: 'ㅊ', code: 'KeyC', ...CONTROL_SHIFT, keyCode: 229 });
+    vi.unstubAllGlobals();
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('copied');
+    expect(program.heard.typed).toBe('');
+  });
+
+  it('says and takes the key that leaves the terminal', async () => {
+    render(pane());
+    const target = await field();
+    expect(target).toHaveAccessibleDescription('Control, Shift and semicolon leave the terminal.');
+    key(target, { key: ':', code: 'Semicolon', ...CONTROL_SHIFT, keyCode: 186 });
+    expect(onLeave).toHaveBeenCalledOnce();
   });
 });

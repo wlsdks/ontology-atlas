@@ -26,6 +26,8 @@ const env = vi.hoisted(() => ({
   went: null as object | null,
   /** Tasks started before stand on Work. */
   hasTasks: false,
+  /** Linux reads no load, Windows no program. */
+  system: 'macos' as 'macos' | 'linux' | 'windows',
   /** Every repository whose branches the page asked to compare. */
   compared: [] as string[],
 }));
@@ -74,7 +76,7 @@ vi.mock('../model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
-    if (env.heldAtMs !== null) return { snapshot: { status: 'ready', root, repository: 'shop', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, whole: true, worktrees: [] }, failure: env.isStopped ? 'stopped' : 'late', readAtMs: env.heldAtMs };
+    if (env.heldAtMs !== null) return { snapshot: { status: 'ready', root, repository: 'shop', host: null, baseBranch: 'main', agentProcessesRead: env.system === 'windows' ? { kind: 'unknown', why: 'no-source' } : { kind: 'known' }, loadRead: env.system === 'macos' ? { kind: 'known' } : { kind: 'unknown', why: 'no-source' }, whole: true, worktrees: [] }, failure: env.isStopped ? 'stopped' : 'late', readAtMs: env.heldAtMs };
     if (env.isLate) return { snapshot: null, failure: 'late', readAtMs: 0 };
     return { snapshot: root === null ? null : { status: env.status, root }, failure: null, readAtMs: null };
   },
@@ -98,7 +100,7 @@ const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => 
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, compared: [] });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, system: 'macos', compared: [] });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -127,8 +129,8 @@ describe('Monitor and the connected code folder', () => {
     expect(screen.getByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
   });
 
-  it('leads from the tabs of a Mac back to Work, and holds no tab for the sessions that are there', async () => {
-    env.heldAtMs = Date.now();
+  it.each(['macos', 'linux'] as const)('leads from the tabs of %s back to Work, and holds no tab for the sessions that are there', async (system) => {
+    Object.assign(env, { heldAtMs: Date.now(), system });
     mount({ view: 'resources' });
     expect(await screen.findByTestId('monitor-tab-resources')).toBeInTheDocument();
     expect(screen.queryByTestId('monitor-tab-sessions')).toBeNull();
@@ -137,6 +139,17 @@ describe('Monitor and the connected code folder', () => {
     fireEvent.click(screen.getByTestId('monitor-to-work'));
     expect(env.went).not.toBeNull();
     expect(env.went).not.toHaveProperty('view', 'resources');
+  });
+
+  it('starts work on Linux, and on Windows says that nothing is read there', async () => {
+    Object.assign(env, { heldAtMs: Date.now(), system: 'linux' });
+    const { unmount } = mount();
+    expect(await screen.findByTestId('work-screen')).toBeInTheDocument();
+    unmount();
+    env.system = 'windows';
+    mount();
+    expect(await screen.findByTestId('monitor-platform')).toHaveTextContent(en.workStatus.platform.windows);
+    expect(screen.queryByTestId('work-screen')).toBeNull();
   });
 
   it('compares branches for the tabs, which say what collides, and never for Work, which does not', async () => {

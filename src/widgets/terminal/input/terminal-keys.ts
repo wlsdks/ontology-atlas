@@ -22,11 +22,11 @@ export type ProgramKeys = {
   readonly applicationCursor?: boolean;
 };
 
-export type MacKeyAct =
+export type TerminalKeyAct =
   | { readonly type: 'send'; readonly text: string }
-  | { readonly type: 'find' | 'leave' | 'clear' | 'scroll-top' | 'scroll-bottom' | 'page-up' | 'page-down' | 'bigger' | 'smaller' | 'usual-size' };
+  | { readonly type: 'copy' | 'find' | 'leave' | 'clear' | 'scroll-top' | 'scroll-bottom' | 'page-up' | 'page-down' | 'bigger' | 'smaller' | 'usual-size' };
 
-const send = (text: string): MacKeyAct => ({ type: 'send', text });
+const send = (text: string): TerminalKeyAct => ({ type: 'send', text });
 
 const LINE_START = '\x01';
 const LINE_END = '\x05';
@@ -40,7 +40,7 @@ const WORD_LETTERS: Readonly<Record<string, { sign: string; text: string }>> = {
   KeyD: { sign: '∂', text: '\x1bd' },
 };
 
-const WITH_COMMAND: Readonly<Record<string, MacKeyAct>> = {
+const WITH_COMMAND: Readonly<Record<string, TerminalKeyAct>> = {
   ArrowLeft: send(LINE_START),
   ArrowRight: send(LINE_END),
   ArrowUp: { type: 'scroll-top' },
@@ -60,7 +60,7 @@ const WITH_COMMAND: Readonly<Record<string, MacKeyAct>> = {
   Digit0: { type: 'usual-size' },
 };
 
-const WITH_OPTION: Readonly<Record<string, MacKeyAct>> = {
+const WITH_OPTION: Readonly<Record<string, TerminalKeyAct>> = {
   ArrowLeft: send(WORD_BACK),
   ArrowRight: send(WORD_FORWARD),
   Backspace: send('\x1b\x7f'),
@@ -70,8 +70,8 @@ const WITH_OPTION: Readonly<Record<string, MacKeyAct>> = {
 const PLAIN_ARROWS: Readonly<Record<string, string>> = { ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D' };
 
 /** What the key does in the terminal; null leaves it to the terminal library and the app's menu. */
-export function macKeyAct(key: MacKey, program: ProgramKeys): MacKeyAct | null {
-  const { code, character, command, option, control, shift } = key;
+export function macKeyAct(key: MacKey, program: ProgramKeys): TerminalKeyAct | null {
+  const { code, command, option, control, shift } = key;
   if (command) {
     if (option || control) return null;
     // vim reads Control-A as "add one to the number here", so a full-screen program gets its own Home and End.
@@ -80,6 +80,11 @@ export function macKeyAct(key: MacKey, program: ProgramKeys): MacKeyAct | null {
     // Shift belongs to "+" on the key that makes the text bigger; elsewhere it makes another command.
     return shift && code !== 'Equal' ? null : (WITH_COMMAND[code] ?? null);
   }
+  return keyActWithoutCommand(key, program);
+}
+
+/** The keys that are the same on every system. */
+export function keyActWithoutCommand({ code, character, option, control, shift }: TerminalKey, program: ProgramKeys): TerminalKeyAct | null {
   if (option && !control && !shift) {
     // vim reads Escape and d as "leave typing, start a delete", so this key stays the library's there.
     if (code === 'Delete' && program.readsModifiers) return null;

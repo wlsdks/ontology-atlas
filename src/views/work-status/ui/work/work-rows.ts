@@ -36,12 +36,14 @@ export const seenDoing = (doing: AgentDoing, startingSinceMs: number | undefined
 /**
  * What a task's agent does. Before Claude Code's own list names its session, it loads or asks whether to trust
  * the folder, also where the list cannot be read: a first-time user has no session it could name. Where the
- * person switched the list off, or the session left it again, only its program is known to run.
+ * person switched the list off, this system never reads it, or the session left it again, only its program
+ * is known to run.
  */
 export function agentDoingOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, begun: ReadonlySet<string>, sessionList: Monitor['sessionList']): AgentDoing {
   if (!task.terminals.some(runsAgent)) return 'rests';
   if (session?.agent.isListed) return session.agent.state === 'working' ? 'works' : 'rests';
-  return sessionList !== 'off' && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
+  const isNeverRead = sessionList === 'off' || sessionList === 'unsupported';
+  return !isNeverRead && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
 }
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '');

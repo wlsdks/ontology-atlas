@@ -1,20 +1,26 @@
 import type { IDisposable, Terminal } from '@xterm/xterm';
 
-import { controlCharacter, macKeyAct, type MacKey, type MacKeyAct } from './mac-terminal-keys';
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
+
+import { copySelection } from './clipboard';
+import { linuxKeyAct } from './linux-terminal-keys';
+import { controlCharacter, macKeyAct, type MacKey, type TerminalKeyAct } from './terminal-keys';
 import { openedParts } from './opened-parts';
 import { INPUT_METHOD_KEY_CODE } from './typed-text';
 
-export type MacKeyHandlers = {
+export type TerminalKeyHandlers = {
   readsModifiers: () => boolean;
   find: () => void;
   leave: () => void;
   resizeText: (size: 'bigger' | 'smaller' | 'usual-size') => void;
 };
 
-function runAct(terminal: Terminal, act: MacKeyAct, handlers: MacKeyHandlers) {
+function runAct(terminal: Terminal, act: TerminalKeyAct, handlers: TerminalKeyHandlers) {
   switch (act.type) {
     case 'send':
       return terminal.input(act.text, true);
+    case 'copy':
+      return copySelection(terminal);
     case 'find':
       return handlers.find();
     case 'leave':
@@ -36,18 +42,21 @@ function runAct(terminal: Terminal, act: MacKeyAct, handlers: MacKeyHandlers) {
 }
 
 /**
- * The Mac's editing keys, through `macKeyAct`. Attached after the typed-text rule on the same element, so
+ * The editing keys of this system, through `macKeyAct` or `linuxKeyAct`. Attached after the typed-text rule on the same element, so
  * the syllable being typed is sent before the cursor moves or the word is erased.
  */
-export function attachMacKeys(terminal: Terminal, handlers: MacKeyHandlers): IDisposable {
+export function attachTerminalKeys(terminal: Terminal, handlers: TerminalKeyHandlers): IDisposable {
   const { root, textarea } = openedParts(terminal);
+  const isApple = isApplePlatform();
+  const keyAct = isApple ? macKeyAct : linuxKeyAct;
   function onKeyDown(event: KeyboardEvent) {
     if (event.target !== textarea) return;
     const key: MacKey = { code: event.code, character: event.key, command: event.metaKey, option: event.altKey, control: event.ctrlKey, shift: event.shiftKey };
     const typedByInputMethod = event.keyCode === INPUT_METHOD_KEY_CODE || event.key.charCodeAt(0) > 0x7f;
-    const control = typedByInputMethod ? controlCharacter(key) : null;
+    // Elsewhere than on a Mac, Control with Shift is a key of the terminal or the app.
+    const control = typedByInputMethod && (isApple || !event.shiftKey) ? controlCharacter(key) : null;
     const program = { readsModifiers: handlers.readsModifiers(), applicationCursor: terminal.modes.applicationCursorKeysMode };
-    const act = control ? ({ type: 'send', text: control } as const) : macKeyAct(key, program);
+    const act = control ? ({ type: 'send', text: control } as const) : keyAct(key, program);
     if (!act) return;
     event.preventDefault();
     event.stopImmediatePropagation();

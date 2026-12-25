@@ -8,7 +8,7 @@ import { heldSamples, NO_SAMPLES, vitalsOf } from '../bar/computer-vitals';
 import { shareOf } from './computer-line';
 import { FOOT_CLASS } from './work-classes';
 
-/** This computer in one line at the list's foot; a press opens Resources, with Timeline and Worktrees beside it. */
+/** This computer in one line at the list's foot; a press opens Resources, with Timeline and Worktrees beside it, or on Linux, where no load is read, Worktrees. */
 export function ComputerLine({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus');
   const { load: { sample }, nowMs, go } = monitor;
@@ -19,7 +19,7 @@ export function ComputerLine({ monitor }: { monitor: Monitor }) {
   const shares = (['cpu', 'memory'] as const).map((id) => ({ id, share: shareOf(vitals[id]) })).filter(({ share }) => share.kind !== 'reading');
   const both = shares.length === 2 && shares[0]!.share.kind === shares[1]!.share.kind ? shares[0]!.share.kind : null;
   return (
-    <button type="button" data-testid="work-computer" title={t('bar.open')} onClick={() => go.openTab('resources')} className={FOOT_CLASS}>
+    <button type="button" data-testid="work-computer" title={t('bar.open')} onClick={() => go.openTab(monitor.platform === 'linux' ? 'worktrees' : 'resources')} className={FOOT_CLASS}>
       <span>{t('startWork.computer')}</span>
       <span className="flex gap-2.25">
         {both === 'unread' || both === 'off' ? t(`startWork.vitals.${both}`) : shares.map(({ id, share }) => (
