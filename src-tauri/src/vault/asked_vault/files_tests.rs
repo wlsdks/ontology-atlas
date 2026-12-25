@@ -57,7 +57,11 @@ fn a_feature_reads_a_granted_folder_by_the_names_in_it_alone() {
     for nowhere in ["gone.md", ".env", "deep/secret.md", "../plan.md"] {
         assert!(files.open_file(nowhere).unwrap().is_none(), "{nowhere}");
     }
-    assert_eq!(files.read_text(vault.join("plan.md").to_str().unwrap()), Ok(None), "a path is no name");
+    assert_eq!(
+        files.read_text(vault.join("plan.md").to_str().unwrap()),
+        Ok(None),
+        "a path is no name"
+    );
     std::fs::write(vault.join("plan.md"), [0xff]).unwrap();
     assert_eq!(files.read_text("plan.md"), Err(VaultRefused::Unreadable));
 }

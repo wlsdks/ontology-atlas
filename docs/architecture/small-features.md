@@ -49,7 +49,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    - **Drawn on one screen**, it has no `shell`: export the part from `src/features/desk-lamp/index.ts`, and one
      file of `src/views/` or `src/widgets/` draws `<FeaturePart id="deskLamp"><DeskLamp /></FeaturePart>`
      (`@/shared/ui/features/feature-part`).
-2. `messages/<locale>/deskLamp.json` holds its words, one file for each folder of `messages/`:
+2. `src/features/desk-lamp/messages/<locale>/deskLamp.json` holds its words, for `en`, `ko`, `ja` and `zh`:
    `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`. Korean is polite
    and never formal (the `-haeyo` ending), and Japanese uses full-width punctuation.
 3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
@@ -103,9 +103,13 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    `vault_path.claim(name)` and takes it away with `remove_file`, while it still holds what was shown. A test
    of the feature grants a `TestFolder` with `EnforcedScope::granting`.
 7. A failure code of its own has its sentence in every `messages/<locale>/deskLamp.json`, under
-   `failures.<code>`. An operation that reads a disk outside the open folder is named in
+   `failures.<code>`; one of the app's own, as every code of `VaultRefused`, has the app's. An operation that reads a disk outside the open folder is named in
    `REACHES_ELSEWHERE` of the same file as `MAY_USE`, below, and has its section in
    `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
+
+**Where it can stand** is what `Feature` in `src/shared/lib/features/feature.ts` names, and one screen. A row in
+Needs you, a tab or a layer of the map has no place there yet, because no feature on the list asked for one: the
+first that does adds it to `Feature` as `shell` and `settings` were added, and the next pays one line.
 
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
 short list `MAY_USE` in `src-tauri/crates/source-rules/tests/structure_rules/feature_folders.rs`; a module of the app

@@ -35,13 +35,17 @@ macro_rules! features {
     };
 }
 
-features! {
-    agent_attention;
-}
-
 /// What a feature may ask of a person's folder, named here because no feature on the list asks it yet.
 const _: () = {
-    let _ = (AskedVault::files, AskedVault::claim, VaultFiles::remove_file);
+    let _ = (
+        AskedVault::files,
+        AskedVault::claim,
+        VaultFiles::remove_file,
+    );
     let _ = (VaultFiles::notes, VaultFiles::names);
     let _ = (VaultFiles::read_text, VaultFiles::open_file);
 };
+
+features! {
+    agent_attention;
+}
