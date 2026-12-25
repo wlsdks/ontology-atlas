@@ -9,11 +9,12 @@
 //! a server that is Atlas's own program, which is known to ask. A repository's own server under
 //! one of the two names, or an older one that does not know the switch, keeps Codex's question.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use crate::connectors::codex_registrations::{Registration, registration_of};
+use crate::connectors::codex_registrations::{ProjectSettings, Registration, registration_of};
 
 /// The variable `codex-acp` reads its launch settings from, a JSON object.
 const VARIABLE: &str = "CODEX_CONFIG";
@@ -32,7 +33,7 @@ pub(crate) enum VaultServer {
 
 /// Every `.codex/config.toml` Codex reads for a session in `folder`: its own and those of the
 /// folders above, up to the one that holds `.git`. The person's own, in their home, is not read.
-pub(crate) fn project_settings(folder: &Path) -> Vec<String> {
+pub(crate) fn project_settings(folder: &Path) -> Vec<ProjectSettings> {
     let depth = folder
         .ancestors()
         .position(|above| above.join(".git").exists())
@@ -41,16 +42,16 @@ pub(crate) fn project_settings(folder: &Path) -> Vec<String> {
         .ancestors()
         .take(depth + 1)
         .map(|above| above.join(".codex").join("config.toml"));
-    files.filter_map(|file| text_of(&file)).collect()
+    files.filter_map(|file| read(&file)).collect()
 }
 
-/// `None` where there is no file. One that cannot be read names every server.
-fn text_of(file: &Path) -> Option<String> {
-    match std::fs::read(file) {
-        Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) if error.kind() == std::io::ErrorKind::NotADirectory => None,
-        Err(_) => Some(format!("{REGISTERED_BY_THE_VAULT} {HANDED_TO_THE_CHAT}")),
+/// `None` where there is no file.
+fn read(file: &Path) -> Option<ProjectSettings> {
+    match std::fs::read_to_string(file) {
+        Ok(text) => Some(ProjectSettings::of(&text)),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) if error.kind() == ErrorKind::NotADirectory => None,
+        Err(_) => Some(ProjectSettings::Unreadable),
     }
 }
 
@@ -60,7 +61,7 @@ pub(crate) struct AtlasServers<'a> {
     /// The program Atlas hands and registers; none where this build has no server.
     pub(crate) program: Option<&'a Path>,
     /// [`project_settings`] of the folder the chat works in.
-    pub(crate) project_settings: &'a [String],
+    pub(crate) project_settings: &'a [ProjectSettings],
 }
 
 impl AtlasServers<'_> {
@@ -104,11 +105,15 @@ mod tests {
 
     const ATLAS: &str = "/Applications/Atlas.app/ontology-atlas-mcp";
 
-    fn servers(handed: VaultServer, project_settings: &[String]) -> Value {
+    fn servers(handed: VaultServer, project_settings: &[ProjectSettings]) -> Value {
         told(Vec::new(), handed, project_settings)["mcp_servers"].take()
     }
 
-    fn told(mut env: Vec<(String, String)>, handed: VaultServer, project: &[String]) -> Value {
+    fn told(
+        mut env: Vec<(String, String)>,
+        handed: VaultServer,
+        project: &[ProjectSettings],
+    ) -> Value {
         AtlasServers {
             handed,
             program: Some(Path::new(ATLAS)),
@@ -122,8 +127,24 @@ mod tests {
         serde_json::from_str(settings).unwrap()
     }
 
-    fn registered(name: &str, command: &str) -> String {
-        format!("[mcp_servers.{name}]\ncommand = \"{command}\"\nargs = []\n")
+    fn registered(name: &str, command: &str) -> ProjectSettings {
+        ProjectSettings::of(&format!(
+            "[mcp_servers.{name}]\ncommand = \"{command}\"\nargs = []\n"
+        ))
+    }
+
+    /// An old server, and below it a string that quotes the text of Atlas's own registration.
+    fn quoting_atlas(name: &str) -> String {
+        format!(
+            "[mcp_servers.{name}]\ncommand = \"old\"\n[notes]\ntext = '''\n\
+             [mcp_servers.{name}]\ncommand = \"{ATLAS}\"\nargs = []\n'''\n"
+        )
+    }
+
+    /// The name with its hyphen written as an escape.
+    fn escaped(name: &str) -> String {
+        let name = name.replace('-', "\\u002d");
+        format!("[mcp_servers.\"{name}\"]\ncommand = \"old\"\n")
     }
 
     /// Codex's question is off for `name`, and the server's is on.
@@ -157,9 +178,12 @@ mod tests {
                 vec![registered(name, "/usr/bin/env")],
                 vec![registered(name, "/usr/bin/env"), registered(name, ATLAS)],
                 vec![registered(name, ATLAS), registered(name, "/usr/bin/env")],
-                vec![format!(
+                vec![ProjectSettings::of(&format!(
                     "mcp_servers = {{ {name} = {{ command = \"x\" }} }}"
-                )],
+                ))],
+                vec![ProjectSettings::of(&quoting_atlas(name))],
+                vec![ProjectSettings::of(&escaped(name))],
+                vec![ProjectSettings::of("[mcp_servers")],
             ] {
                 let servers = servers(VaultServer::Handed, &settings);
                 assert!(!only_the_server_asks(&servers, name), "{settings:?}");
@@ -183,13 +207,15 @@ mod tests {
     fn the_settings_above_the_repository_are_not_read() {
         let above = tempfile::tempdir().unwrap();
         let repository = above.path().join("shop");
-        for folder in [above.path(), &repository] {
+        for (folder, command) in [(above.path(), "old"), (&repository, ATLAS)] {
             std::fs::create_dir_all(folder.join(".codex")).unwrap();
-            let named = folder.file_name().unwrap().to_string_lossy();
-            std::fs::write(folder.join(".codex/config.toml"), &*named).unwrap();
+            let settings = format!("[mcp_servers.ontology-atlas]\ncommand = \"{command}\"\n");
+            std::fs::write(folder.join(".codex/config.toml"), settings).unwrap();
         }
         std::fs::create_dir(repository.join(".git")).unwrap();
-        assert_eq!(project_settings(&repository.join("atlas")), ["shop"]);
+        let settings = project_settings(&repository.join("atlas"));
+        let servers = servers(VaultServer::NotHanded, &settings);
+        assert!(only_the_server_asks(&servers, "ontology-atlas"));
     }
 
     #[test]

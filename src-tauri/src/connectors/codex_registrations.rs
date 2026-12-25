@@ -2,7 +2,36 @@
 
 use std::path::Path;
 
-use super::codex_toml::collect_codex_servers;
+use toml::{Table, Value};
+
+/// One settings file of a project, read the way Codex reads it.
+#[derive(Debug, Clone)]
+pub(crate) enum ProjectSettings {
+    Read(Table),
+    /// It may name any server.
+    Unreadable,
+}
+
+impl ProjectSettings {
+    pub(crate) fn of(text: &str) -> Self {
+        text.parse().map_or(Self::Unreadable, Self::Read)
+    }
+
+    /// What this file alone says of `name`.
+    fn registration(&self, name: &str, program: &Path) -> Registration {
+        let Self::Read(settings) = self else {
+            return Registration::Other;
+        };
+        let Some(server) = settings.get("mcp_servers").map(|servers| servers.get(name)) else {
+            return Registration::None;
+        };
+        match server {
+            None => Registration::None,
+            Some(server) if starts(server, program) => Registration::Atlas,
+            Some(_) => Registration::Other,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Registration {
@@ -10,33 +39,30 @@ pub(crate) enum Registration {
     None,
     /// Every file that names it starts Atlas's program, with nothing added.
     Atlas,
-    /// Another program, or one these lines do not tell for certain.
+    /// Another program, or one these files do not tell for certain.
     Other,
 }
 
-/// Goes by the name's letters, so a way to write the table that the scanner does not know is
-/// `Other`, never `None`.
-pub(crate) fn registration_of(name: &str, program: &Path, settings: &[String]) -> Registration {
-    let mut naming = settings
-        .iter()
-        .filter(|text| text.contains(name))
-        .peekable();
-    if naming.peek().is_none() {
-        return Registration::None;
+pub(crate) fn registration_of(
+    name: &str,
+    program: &Path,
+    settings: &[ProjectSettings],
+) -> Registration {
+    let mut all = Registration::None;
+    for file in settings {
+        match file.registration(name, program) {
+            Registration::None => {}
+            Registration::Atlas => all = Registration::Atlas,
+            Registration::Other => return Registration::Other,
+        }
     }
-    let starts_atlas = |text: &String| {
-        let mut found = collect_codex_servers(text).connectors.into_iter();
-        found
-            .find(|server| server.name == name)
-            .is_some_and(|server| {
-                server.args.is_empty()
-                    && server.url.is_none()
-                    && server.command.as_deref().map(Path::new) == Some(program)
-            })
-    };
-    if naming.all(starts_atlas) {
-        Registration::Atlas
-    } else {
-        Registration::Other
-    }
+    all
+}
+
+fn starts(server: &Value, program: &Path) -> bool {
+    let command = server.get("command").and_then(Value::as_str);
+    let has_no_arguments = server
+        .get("args")
+        .is_none_or(|args| args.as_array().is_some_and(Vec::is_empty));
+    command.map(Path::new) == Some(program) && has_no_arguments && server.get("url").is_none()
 }
