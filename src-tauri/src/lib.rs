@@ -154,6 +154,7 @@ fn conversations_of(app: &tauri::AppHandle) -> acp::conversations::Conversations
         agents: acp::session::hosted_agents::HostedAgents::of(app),
         door: app.state::<act_door::Door>().inner().clone(),
         check: std::sync::Arc::new(checked_document),
+        data_folder: app.path().app_data_dir().ok(),
     })
 }
 

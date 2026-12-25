@@ -325,7 +325,7 @@ impl Chat {
     }
 
     pub(super) fn answers_card(&mut self, id: AskId, option: &str) -> Answered {
-        let answered = self.conversation.answer(id, &OptionId::new(option));
+        let answered = self.conversation.answer(id, Some(&OptionId::new(option)));
         self.take();
         answered
     }

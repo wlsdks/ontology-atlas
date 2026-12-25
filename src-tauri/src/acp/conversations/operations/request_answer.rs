@@ -22,7 +22,8 @@ pub(crate) struct RequestAnswer;
 pub(crate) struct RequestAnswerInput {
     conversation: Text<LONGEST_NAME>,
     card: u32,
-    option: Text<LONGEST_NAME>,
+    /// One the card offers; null refuses, also where the program offers no such answer.
+    option: Option<Text<LONGEST_NAME>>,
     /// Whether the turn's later removals go without a card too.
     allows_later_removals: bool,
 }
@@ -116,7 +117,7 @@ impl Performs<RequestAnswer> for Conversations {
     fn offer(&self, input: RequestAnswerInput, _: &Budget) -> OfferOf<RequestAnswer, Self> {
         let answer = PersonAnswer {
             ask: AskId::told(input.card),
-            option: OptionId::new(input.option.as_str()),
+            option: input.option.map(|option| OptionId::new(option.as_str())),
             rest: if input.allows_later_removals {
                 Rest::Allowed
             } else {
@@ -147,7 +148,10 @@ impl Performs<RequestAnswer> for Conversations {
                 let card = card.ok_or(RequestAnswerFailure::NotOpen)?;
                 Ok(RequestAnswerSeen::Card {
                     id: card.id,
-                    allows: card.allows_by(&answer.option),
+                    allows: answer
+                        .option
+                        .as_ref()
+                        .is_some_and(|option| card.allows_by(option)),
                 })
             }
         }
@@ -201,7 +205,8 @@ fn answered(
     let Some(card) = conversation.card(answer.ask) else {
         return Became::NotDone(RequestAnswerFailure::NotOpen);
     };
-    if card.allows_by(&answer.option) && card.does != CallDoes::Reads {
+    let allows = (answer.option.as_ref()).is_some_and(|option| card.allows_by(option));
+    if allows && card.does != CallDoes::Reads {
         // The person was asked, so it goes on without an undo too.
         before_it_writes(conversation, card.call.as_ref());
     }

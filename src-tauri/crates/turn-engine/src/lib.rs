@@ -22,7 +22,7 @@ pub use conversation::{
     Judged, LogNote, Memory, ModeAdvice, ModesBefore, MovedInto, NotChosen, NotSent, OfferedMode,
     OfferedModel, Offers, OpenedBy, Past, PastConversation, Phase, PlanProgress, PlanSteps,
     ProgramEnd, Refusal, RefusedBecause, Remark, Remembered, Request, Resume, Row, RowBody,
-    RowChange, RowId, Rows, Ruling, Standing, StopTaken, Subject, Told, Trouble, TurnId,
+    RowChange, RowId, Rows, Ruling, Standing, StopTaken, Subject, Told, ToldTool, Trouble, TurnId,
     TurnOutcome, TurnStage, Usage, View, WaitsFor,
 };
 pub use protocol::client::{

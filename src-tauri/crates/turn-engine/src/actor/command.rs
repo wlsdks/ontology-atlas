@@ -69,7 +69,8 @@ pub enum FromProgram {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersonAnswer {
     pub ask: AskId,
-    pub option: OptionId,
+    /// One the card offers. `None` refuses, also where the program offers no such answer.
+    pub option: Option<OptionId>,
     pub rest: Rest,
 }
 

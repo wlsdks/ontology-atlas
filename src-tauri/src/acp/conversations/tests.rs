@@ -129,6 +129,7 @@ impl App {
             agents: HostedAgents::through(programs.clone()),
             door: door.clone(),
             check,
+            data_folder: None,
         });
         let mut catalogue = CatalogueBuilder::with_door(door);
         operations::register(&mut catalogue, &conversations);

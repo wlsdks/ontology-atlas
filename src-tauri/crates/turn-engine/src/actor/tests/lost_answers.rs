@@ -53,7 +53,7 @@ fn a_lost_answer_leaves_no_card_nobody_can_answer() {
         let last = app.shown.cards.last().expect("a card").id;
         let refused = PersonAnswer {
             ask: last,
-            option: agent_protocol::OptionId::new("reject"),
+            option: Some(agent_protocol::OptionId::new("reject")),
             rest: Rest::Asks,
         };
         assert_eq!(app.handle.answer(refused).await, Ok(Answered::Taken));
@@ -66,7 +66,7 @@ fn a_lost_answer_leaves_no_card_nobody_can_answer() {
         assert!(app.shown.cards.is_empty());
         let allowed = PersonAnswer {
             ask: left,
-            option: agent_protocol::OptionId::new("allow"),
+            option: Some(agent_protocol::OptionId::new("allow")),
             rest: Rest::Asks,
         };
         let closed = Answered::AlreadySo(Closing::ProgramEnded);

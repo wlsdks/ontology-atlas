@@ -585,10 +585,11 @@ impl<H: Host> Actor<H> {
     }
 
     fn answer(&mut self, answer: &PersonAnswer) -> Answered {
-        let allows = self.conversation.would_allow(answer.ask, &answer.option);
+        let option = answer.option.as_ref();
+        let allows = option.is_some_and(|option| self.conversation.would_allow(answer.ask, option));
         let cards = &self.conversation.view().cards;
         let card = cards.iter().find(|card| card.id == answer.ask).cloned();
-        let answered = self.conversation.answer(answer.ask, &answer.option);
+        let answered = self.conversation.answer(answer.ask, option);
         if answered == Answered::Taken
             && allows
             && let Some(card) = card

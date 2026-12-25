@@ -36,7 +36,8 @@ use std::time::Instant;
 
 pub use calls::{CallPatch, CallRow, CallState, Told};
 pub use cards::{
-    AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Closing, Judged, Ruling, Subject,
+    AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Closing, Judged, Ruling,
+    Subject, ToldTool,
 };
 pub use choices::{OfferedMode, OfferedModel, Offers};
 pub use effect::{Effect, EndBecause, LogNote, Memory, Remembered, Standing};

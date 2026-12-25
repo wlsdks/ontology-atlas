@@ -1,6 +1,7 @@
 //! Which conversations the app holds, and what each is reached by.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -10,6 +11,7 @@ use turn_engine::{AskId, Asking, Card, ConversationHandle, Standing};
 
 use super::facts::CheckDocument;
 use super::operations::{AgentConversation, ConversationItem};
+use super::switch::Switch;
 use super::undo::UndoOfTurns;
 use crate::acp::session::held_program::Programs;
 use crate::acp::session::hosted_agents::HostedAgents;
@@ -21,6 +23,8 @@ pub(crate) struct NeedsOfConversations {
     pub(crate) door: Door,
     /// Another module of the app knows which documents Atlas checks, and how.
     pub(crate) check: CheckDocument,
+    /// Where the app keeps its own files; `None` where it has no such folder.
+    pub(crate) data_folder: Option<PathBuf>,
 }
 
 /// The conversations with agents that the app holds, whichever page shows them.
@@ -182,6 +186,11 @@ impl Conversations {
                 .collect()
         };
         drop(gone);
+    }
+
+    pub(super) fn programs_in_app(&self) -> Vec<String> {
+        let needs = self.0.needs.as_ref();
+        Switch::ConversationsInApp.programs(needs.and_then(|needs| needs.data_folder.as_deref()))
     }
 
     /// Tells a window apart from one of the same label that was closed before.

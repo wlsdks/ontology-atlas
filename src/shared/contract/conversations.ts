@@ -167,7 +167,11 @@ files: Array<string>,
 /**
  * The answers that let it go.
  */
-allowing: Array<OptionId>, subject: Subject, does: CallDoes, because: AskBecause, };
+allowing: Array<OptionId>,
+/**
+ * The tool of a tool server, where the program told of the call before it asked.
+ */
+toldTool: ToldTool | null, subject: Subject, does: CallDoes, because: AskBecause, };
 
 export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "card-opened", card: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
 
@@ -380,7 +384,11 @@ shown: string | null,
  */
 author: Author | null, };
 
-export type RequestAnswerInput = { conversation: string, card: number, option: string,
+export type RequestAnswerInput = { conversation: string, card: number,
+/**
+ * One the card offers; null refuses, also where the program offers no such answer.
+ */
+option?: string | null,
 /**
  * Whether the turn's later removals go without a card too.
  */
@@ -437,6 +445,8 @@ target: string, concept: string | null, };
  * Only a call told live is something to act on.
  */
 export type Told = "live" | "in-history";
+
+export type ToldTool = { server: string, tool: string, };
 
 export type ToolCallId = string;
 
