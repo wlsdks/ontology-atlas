@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { editorHoldsText } from '@/entities/docs-vault';
-import { fileAt, isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, type FileLook } from '@/entities/vault-session';
+import { fileAt, isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, VaultConflictError, type FileLook } from '@/entities/vault-session';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
@@ -139,7 +139,7 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     } catch (error) {
       // The page shows what stands now before the removal is asked for again.
       await folder.reread();
-      return whyNot('remove.failed', error);
+      return error instanceof VaultConflictError ? t('remove.changed') : whyNot('remove.failed', error);
     }
   }, [files, folder, offerUndo, t, whyNot]);
 

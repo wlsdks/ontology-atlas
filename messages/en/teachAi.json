@@ -172,6 +172,7 @@
     "file": "This deletes the file {path}.",
     "confirm": "Remove",
     "failed": "It was not removed. {reason}",
+    "changed": "It was not removed: its file changed meanwhile. Look at what changed, then remove it again.",
     "unsaved": "It was not removed: its file has text you have not saved. Save it in Documents first."
   }
 }

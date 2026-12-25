@@ -85,9 +85,9 @@ it('says a refused name under the field, keeps what was typed, and takes the wor
 });
 
 it('says what a removal takes, removes only what stood as it asked, and stays when that failed', async () => {
-  const seen = Promise.resolve({ text: 'x' });
+  const [seen, now] = [Promise.resolve({ text: 'x' }), Promise.resolve({ text: 'y' })];
   const remove = vi.fn(async () => 'No.' as string | null);
-  show({ rules: null, sentence: 'Write quotes', cases: [newCase(1, 'x')] }, { lookAt: () => seen, remove });
+  show({ rules: null, sentence: 'Write quotes', cases: [newCase(1, 'x')] }, { lookAt: vi.fn(() => now).mockReturnValueOnce(seen), remove });
   openMenu(words.remove.press);
   const question = screen.getByRole('alertdialog');
   expect(question.textContent).toContain(words.remove.wordsAndResults);
@@ -96,7 +96,9 @@ it('says what a removal takes, removes only what stood as it asked, and stays wh
   await press(words.remove.confirm);
   expect(remove).toHaveBeenCalledWith('a', seen);
   expect(screen.getByRole('alert').textContent).toBe('No.');
+  // The refusal shows the file as it stands now, so the next yes is about that one.
   remove.mockResolvedValue(null);
   await press(words.remove.confirm);
+  expect(remove).toHaveBeenLastCalledWith('a', now);
   expect(tab().getAttribute('aria-expanded')).toBe('false');
 });

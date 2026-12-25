@@ -93,6 +93,12 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
     if (why === null) onDone();
     return why;
   };
+  const remove = async (seen: Promise<FileLook> | null) => {
+    const why = await run(acts.remove(work.id, seen));
+    // The page shows the file as it stands now, so the next yes is about that.
+    if (why !== null) setStep({ kind: 'remove', seen: acts.lookAt(work.id) });
+    return why;
+  };
   const isMenu = step.kind === 'menu';
   const walk = (event: KeyboardEvent) => {
     if (event.key === 'Tab') return onClose(true);
@@ -124,7 +130,7 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
       ) : step.kind === 'rename' ? (
         <Rename work={work} isBusy={isBusy} onCancel={() => onClose(true)} onRename={(name) => run(acts.rename(work.id, name))} />
       ) : (
-        <Remove work={work} isBusy={isBusy} onCancel={() => onClose(true)} onRemove={() => run(acts.remove(work.id, step.seen))} />
+        <Remove work={work} isBusy={isBusy} onCancel={() => onClose(true)} onRemove={() => remove(step.seen)} />
       )}
     </Surface>
   );

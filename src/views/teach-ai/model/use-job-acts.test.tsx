@@ -4,6 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it } from 'vitest';
 
 import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
+import { VaultConflictError } from '@/entities/vault-session';
 import { pressNewestUndo, ToastProvider } from '@/shared/ui';
 
 import messages from '../../../../messages/ko.json';
@@ -21,7 +22,7 @@ async function shop(text = 'old name') {
   shops += 1;
   const disk = new Map([[PATH, text]]);
   const over = (path: string, seen: string) => {
-    if (disk.get(path) !== seen) throw new Error('changed');
+    if (disk.get(path) !== seen) throw new VaultConflictError(path, 1, 2);
   };
   const files: JobFiles = {
     look: async (path) => ({ text: disk.get(path)! }),
@@ -76,7 +77,7 @@ it('removes nothing that was written since it asked, or that is typed on in the 
   const seen = set.result.current.lookAt(set.id);
   await seen;
   set.disk.set(PATH, 'a teammate wrote');
-  await act(async () => expect(await set.result.current.remove(set.id, seen)).toBe(words.remove.failed.replace(' {reason}', '')));
+  await act(async () => expect(await set.result.current.remove(set.id, seen)).toBe(words.remove.changed));
   expect(set.disk.get(PATH)).toBe('a teammate wrote');
 
   const release = holdEditorText(documentDraftScope(set.folder.rootPath), PATH.replace('.md', ''));
