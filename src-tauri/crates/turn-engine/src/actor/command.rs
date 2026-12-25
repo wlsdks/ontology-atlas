@@ -1,6 +1,7 @@
 use tokio::sync::oneshot;
 use turn_judge::Asking;
 
+use super::ProgramLines;
 use super::host::{AllowTaken, JudgedAnswer, Says, TurnTerms, UndoTaken};
 use crate::conversation::{
     AlreadyRuns, Answered, AskId, Beginning, NotChosen, NotSent, ProgramEnd, Request, TurnId,
@@ -18,6 +19,24 @@ impl Pressing {
     pub(super) const fn new(asking: Asking) -> Self {
         Self { asking, stop: None }
     }
+}
+
+/// A line for a program. No later line has its number, of this program or the next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct LineId(pub(super) u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reached {
+    TheProgram,
+    Nobody(Lost),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Lost {
+    Call(CallId),
+    Answer,
+    /// Its turn has a deadline already.
+    Stop,
 }
 
 /// What the holder of the program hears of it, in this order: nothing comes after its end.
@@ -45,7 +64,10 @@ pub enum Rest {
 
 #[derive(Debug)]
 pub(super) enum Command {
-    Open(Box<Beginning>, oneshot::Sender<Result<(), AlreadyRuns>>),
+    Open(
+        Box<Beginning>,
+        oneshot::Sender<Result<ProgramLines, AlreadyRuns>>,
+    ),
     Prompt(
         Request,
         Box<TurnTerms>,
@@ -61,5 +83,5 @@ pub(super) enum Command {
     /// An allow never reached the conversation.
     NotAllowed(AskId),
     UndoTaken(TurnId, Option<UndoTaken>),
-    NotWritten(CallId),
+    Wrote(LineId, Reached),
 }

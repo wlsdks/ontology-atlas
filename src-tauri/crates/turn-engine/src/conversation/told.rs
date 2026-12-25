@@ -1,6 +1,7 @@
 //! What an agent tells beside its rows: its plan, its commands, how full the conversation is, and
 //! what it still waits for.
 
+use atlas_contract::{Count, Fraction, wire};
 use std::collections::HashSet;
 
 use serde_json::{Map, Number, Value};
@@ -9,17 +10,19 @@ use super::calls::CallRow;
 use super::rows::{RowBody, Rows};
 use crate::limits::{PLAN_ENTRIES, PLAN_ENTRY_LETTERS};
 use agent_programs::Limits;
-use agent_protocol::{ContextWindow, Cost, Json, Plan, PlanEntry, SlashCommand};
+use agent_protocol::{ContextWindow, Json, Plan, PlanEntry, SlashCommand};
 
 /// How far the agent says it is with its own plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub struct PlanProgress {
-    pub total: usize,
-    pub done: usize,
+    pub total: Count,
+    pub done: Count,
     pub steps: PlanSteps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum PlanSteps {
     AsFirstTold,
     /// Their number changed since, so the done ones are no steady progress.
@@ -34,8 +37,8 @@ impl PlanProgress {
         if !is_plan || !entries.iter().all(is_step) {
             return None;
         }
-        let total = entries.len();
-        let done = entries.iter().filter(|entry| is_done(entry)).count();
+        let total = Count::of(entries.len() as u64);
+        let done = Count::of(entries.iter().filter(|entry| is_done(entry)).count() as u64);
         let has_changed =
             before.is_some_and(|plan| plan.steps == PlanSteps::Replanned || plan.total != total);
         let steps = if has_changed {
@@ -62,11 +65,27 @@ fn is_step(entry: &PlanEntry) -> bool {
         && is_among(&entry.status, ["pending", "in_progress", "completed"])
 }
 
+/// A command of the program's own, which a person may type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
+pub struct Command {
+    pub name: String,
+    pub description: Option<String>,
+}
+
+/// A file as the agent names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
+pub struct File {
+    pub path: String,
+    pub line: Option<Count>,
+}
+
 /// The commands with a name to type, each once.
-pub(super) fn commands(told: Option<Vec<SlashCommand>>) -> Vec<SlashCommand> {
+pub(super) fn commands(told: Option<Vec<SlashCommand>>) -> Vec<Command> {
     let mut seen = HashSet::new();
     let told = told.unwrap_or_default().into_iter();
-    let named = told.map(|command| SlashCommand {
+    let named = told.map(|command| Command {
         name: command.name.trim().to_string(),
         description: command
             .description
@@ -80,16 +99,27 @@ pub(super) fn commands(told: Option<Vec<SlashCommand>>) -> Vec<SlashCommand> {
 
 /// The last figures the agent gave of each.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[wire(output)]
 pub struct Usage {
     pub context: Option<ContextFill>,
     pub cost: Option<Cost>,
     pub limits: Limits,
 }
 
+/// What the conversation cost so far, as the agent says.
+#[derive(Debug, Clone, PartialEq)]
+#[wire(output)]
+pub struct Cost {
+    pub amount: Fraction,
+    /// Three capital letters, such as `USD`.
+    pub currency: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct ContextFill {
-    pub used_tokens: Number,
-    pub window_tokens: Number,
+    pub used_tokens: Count,
+    pub window_tokens: Count,
 }
 
 impl Usage {
@@ -98,14 +128,8 @@ impl Usage {
         let context = told
             .used
             .zip(told.size)
-            .filter(|(used, size)| is_count(used) && is_count(size) && size.as_f64() != Some(0.0));
-        let context = context.map(|(used_tokens, window_tokens)| ContextFill {
-            used_tokens,
-            window_tokens,
-        });
-        let cost = told
-            .cost
-            .filter(|cost| is_count(&cost.amount) && is_currency(&cost.currency));
+            .and_then(|(used, size)| ContextFill::read(&used, &size));
+        let cost = told.cost.as_ref().and_then(Cost::read);
         Self {
             context: context.or_else(|| self.context.clone()),
             cost: cost.or_else(|| self.cost.clone()),
@@ -117,8 +141,33 @@ impl Usage {
     }
 }
 
-fn is_count(number: &Number) -> bool {
-    number.as_f64().is_some_and(|number| number >= 0.0)
+impl ContextFill {
+    fn read(used: &Number, size: &Number) -> Option<Self> {
+        Some(Self {
+            used_tokens: tokens(used)?,
+            window_tokens: tokens(size).filter(|window| window.get() > 0)?,
+        })
+    }
+}
+
+impl Cost {
+    fn read(told: &agent_protocol::Cost) -> Option<Self> {
+        let amount = Fraction::of(told.amount.as_f64()?)?;
+        let is_plain = amount.get() >= 0.0 && is_currency(&told.currency);
+        is_plain.then(|| Self {
+            amount,
+            currency: told.currency.clone(),
+        })
+    }
+}
+
+/// Some programs write a whole number as `1200.0`.
+fn tokens(number: &Number) -> Option<Count> {
+    let whole = number.as_u64().or_else(|| {
+        let number = number.as_f64().filter(|number| number.fract() == 0.0)?;
+        format!("{number:.0}").parse().ok()
+    });
+    whole.map(Count::of)
 }
 
 fn is_currency(code: &str) -> bool {
@@ -127,8 +176,9 @@ fn is_currency(code: &str) -> bool {
 
 /// The commands the agent left running and waits for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[wire(output)]
 pub struct WaitsFor {
-    pub count: usize,
+    pub count: Count,
     /// The ones a call of the conversation is known to have started, as they were written.
     pub commands: Vec<String>,
 }
@@ -150,7 +200,7 @@ impl WaitsFor {
             Some(command.split_whitespace().collect::<Vec<_>>().join(" "))
         });
         Self {
-            count: described.len(),
+            count: Count::of(described.len() as u64),
             commands: commands.collect(),
         }
     }
@@ -163,7 +213,7 @@ struct Started {
 
 impl Started {
     fn read(body: &RowBody) -> Option<Self> {
-        let RowBody::Call(call) = body else {
+        let RowBody::Call { call } = body else {
             return None;
         };
         let CallRow { input, .. } = call.as_ref();

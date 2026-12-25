@@ -16,7 +16,7 @@ fn a_write_the_judge_allows_is_answered_once_the_door_brought_it() {
         assert!(app.answers_written().is_empty());
         assert_eq!(app.carries().await, AllowTaken::Sent);
         assert_eq!(app.answers_written(), ["answer 7 allow"]);
-        assert!(matches!(app.remarks()[..], [Remark::AppliedUnasked(_)]));
+        assert!(matches!(app.remarks()[..], [Remark::AppliedUnasked { .. }]));
     });
 }
 
@@ -28,7 +28,7 @@ fn under_ask_before_every_write_there_is_only_a_card() {
         app.wants_to_write(7).await;
         app.judges().await;
         assert!(app.allowed().is_none());
-        assert_eq!(app.shown.view.cards.len(), 1);
+        assert_eq!(app.shown.cards.len(), 1);
         let taken = app.person_answers("allow", Rest::Asks).await;
         assert_eq!(taken, Answered::Taken);
         assert_eq!(app.answers_written(), ["answer 7 allow"]);
@@ -43,14 +43,14 @@ fn a_question_nobody_judged_or_nobody_brought_is_the_persons() {
         app.wants_to_write(7).await;
         drop(app.question());
         app.settle().await;
-        assert_eq!(app.shown.view.cards.len(), 1);
+        assert_eq!(app.shown.cards.len(), 1);
         app.person_answers("reject", Rest::Asks).await;
 
         app.wants_to_write(8).await;
         app.judges().await;
         drop(app.allowed().expect("an allow"));
         app.settle().await;
-        assert_eq!(app.shown.view.cards.len(), 1);
+        assert_eq!(app.shown.cards.len(), 1);
         assert_eq!(app.answers_written(), ["answer 7 reject"]);
     });
 }
@@ -74,9 +74,9 @@ fn questions_are_judged_one_after_another_each_with_what_the_last_one_did() {
         }
         app.judges().await;
         assert!(app.allowed().is_none());
-        let card = app.shown.view.cards.first().expect("a card");
+        let card = app.shown.cards.first().expect("a card");
         let removed: Vec<String> = (1..=6).map(|id| format!("concept-{id}")).collect();
-        assert_eq!(card.because, AskBecause::Removals(removed));
+        assert_eq!(card.because, AskBecause::Removals { concepts: removed });
 
         app.person_answers("allow", Rest::Allowed).await;
         app.wants_to_remove(9).await;
@@ -143,7 +143,7 @@ fn an_answer_that_comes_after_the_end_of_its_turn_changes_nothing() {
         }
         assert_ne!(taken, Ok(AllowTaken::Sent));
         assert!(!app.wrote("answer 7 allow"));
-        assert!(app.shown.view.cards.is_empty());
+        assert!(app.shown.cards.is_empty());
     });
 }
 
@@ -164,7 +164,7 @@ fn a_proof_for_another_question_sends_nothing() {
         }
         assert!(app.allowed().is_none());
         assert!(app.answers_written().is_empty());
-        assert_eq!(app.shown.view.cards.len(), 2, "both are the person's");
+        assert_eq!(app.shown.cards.len(), 2, "both are the person's");
     });
 }
 
@@ -178,7 +178,7 @@ fn a_question_nobody_can_read_is_the_persons_whatever_is_answered() {
         assert!(judging.put(|_| ()).is_none());
         drop(found);
         app.settle().await;
-        let card = app.shown.view.cards.first().expect("a card");
+        let card = app.shown.cards.first().expect("a card");
         assert_eq!(card.subject.target, "Write");
         assert_eq!(card.does, CallDoes::Runs);
     });
@@ -219,7 +219,7 @@ fn a_card_names_a_file_as_the_vault_does_and_a_write_of_atlas_by_its_tool_and_co
             app.asks("Go.").await;
             app.wants(7, tool, input).await;
             app.judges().await;
-            let card = app.shown.view.cards.first().expect("a card");
+            let card = app.shown.cards.first().expect("a card");
             assert_eq!(card.subject.target, target);
             assert_eq!(card.subject.concept.as_deref(), concept);
             assert_eq!(card.does, CallDoes::Writes);

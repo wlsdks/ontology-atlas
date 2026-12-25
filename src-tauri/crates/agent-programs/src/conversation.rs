@@ -1,6 +1,7 @@
 //! What one agent program does its own way, as far as its conversation reads it.
 
 use agent_protocol::{Meta, SessionId, ToolCall, Unknown};
+use atlas_contract::{Fraction, Moment, wire};
 
 use crate::modes::{ModeHabits, ModeNews};
 use crate::requests::Requests;
@@ -80,14 +81,16 @@ pub enum WorkWord {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[wire(output)]
 pub struct Limits {
     pub five_hours: Option<LimitUse>,
     pub week: Option<LimitUse>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[wire(output)]
 pub struct LimitUse {
     /// Past 1 where the plan lets a person go over.
-    pub used_fraction: f64,
-    pub resets_at_ms: i64,
+    pub used_fraction: Fraction,
+    pub resets_at: Moment,
 }

@@ -120,10 +120,9 @@ impl HeldIn {
             return CallDoes::Reads;
         }
         match stated.kind {
-            Some(ToolKind::Read | ToolKind::Search | ToolKind::Fetch | ToolKind::SwitchMode) => {
-                CallDoes::Reads
-            }
+            Some(ToolKind::Read | ToolKind::Search | ToolKind::Fetch) => CallDoes::Reads,
             Some(ToolKind::Edit | ToolKind::Delete | ToolKind::Move) => CallDoes::Writes,
+            // Another mode may let more go than the one it leaves.
             _ => CallDoes::Runs,
         }
     }

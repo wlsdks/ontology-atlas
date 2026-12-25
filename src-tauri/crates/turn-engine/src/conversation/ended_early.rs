@@ -18,7 +18,9 @@ impl EndedRequest {
     /// The last request of `rows`, or `None` when nothing was asked.
     pub(super) fn last_of(rows: &Rows, how: EndedEarly) -> Option<Self> {
         let texts = rows.iter().filter_map(|row| match &row.body {
-            RowBody::Person(Request { text, .. }) => Some(text),
+            RowBody::Person {
+                request: Request { text, .. },
+            } => Some(text),
             _ => None,
         });
         let texts: Vec<&String> = texts.collect();
@@ -38,21 +40,30 @@ impl EndedEarly {
         mut rows: impl Iterator<Item = &'a Row> + Clone,
     ) -> Option<Remark> {
         let last = rows.clone().last();
-        if last.is_some_and(|row| matches!(row.body, RowBody::Remark(Remark::EndedEarly(_)))) {
+        if last.is_some_and(|row| {
+            matches!(
+                row.body,
+                RowBody::Remark {
+                    remark: Remark::EndedEarly { .. }
+                }
+            )
+        }) {
             return None;
         }
         let is_unanswered = self == Self::Stopped && !rows.any(|row| row.body.is_work());
-        Some(Remark::EndedEarly(if is_unanswered {
-            Self::StoppedBeforeAnswer
-        } else {
-            self
-        }))
+        Some(Remark::EndedEarly {
+            how: if is_unanswered {
+                Self::StoppedBeforeAnswer
+            } else {
+                self
+            },
+        })
     }
 }
 
 /// The rows after the last request.
 pub(super) fn since_last_request(rows: &Rows) -> impl Iterator<Item = &Row> + Clone {
-    let is_request = |row: &Row| matches!(row.body, RowBody::Person(_));
+    let is_request = |row: &Row| matches!(row.body, RowBody::Person { .. });
     let from = rows.iter().rposition(is_request).map_or(0, |at| at + 1);
     rows.iter().skip(from)
 }
@@ -68,11 +79,14 @@ pub(super) fn marked(rows: Vec<Row>, ended: &[EndedRequest], ids: &mut RowIds) -
     let mut close = |told: &mut Vec<Row>, open: Option<(EndedEarly, usize)>| {
         let Some((how, from)) = open else { return };
         if let Some(mark) = how.mark(told.iter().skip(from)) {
-            told.push(ids.row(RowBody::Remark(mark)));
+            told.push(ids.row(RowBody::Remark { remark: mark }));
         }
     };
     for row in rows {
-        if let RowBody::Person(Request { text, .. }) = &row.body {
+        if let RowBody::Person {
+            request: Request { text, .. },
+        } = &row.body
+        {
             close(&mut told, open.take());
             let repeat = repeats.entry(text.clone()).or_default();
             let found = ended

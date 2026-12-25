@@ -3,6 +3,7 @@
 use super::programs::{claude_opens_in, tasks_told};
 use super::*;
 use agent_programs::LimitUse;
+use atlas_contract::{Count, Fraction, Moment};
 
 fn working() -> Chat {
     let mut chat = resting(Asking::ByTheRule);
@@ -59,8 +60,11 @@ fn a_call_changes_its_newest_row_and_only_what_changed_is_published() {
         .collect();
     assert_eq!(states, [CallState::Pending, CallState::Completed]);
     assert_eq!(chat.calls_shown()[1].files.len(), 1);
-    let last = chat.published.last().map(|published| &published.change);
-    let Some(Change::Row(RowChange::Call { patch, .. })) = last else {
+    let last = chat.published.last().map(|published| published);
+    let Some(Change::Row {
+        change: RowChange::Call { patch, .. },
+    }) = last
+    else {
         panic!("{last:?}");
     };
     let only_state = CallPatch {
@@ -97,8 +101,13 @@ fn a_long_answer_is_kept_as_its_count() {
     let Some(CallOutput::Preview { letters, found, .. }) = &chat.calls_shown()[0].output else {
         panic!("a preview");
     };
-    assert!(*letters > 100_000);
-    assert_eq!(*found, Some(Found::Total(20_000)));
+    assert!(letters.get() > 100_000);
+    assert_eq!(
+        *found,
+        Some(Found::Total {
+            count: Count::of(20_000)
+        })
+    );
 }
 
 #[test]
@@ -106,16 +115,16 @@ fn a_plan_counts_and_says_when_it_was_made_anew() {
     let mut chat = working();
     chat.updates(plan(&[("Read", "completed"), ("Light", "pending")]));
     let progress = PlanProgress {
-        total: 2,
-        done: 1,
+        total: Count::of(2),
+        done: Count::of(1),
         steps: PlanSteps::AsFirstTold,
     };
     assert_eq!(chat.view().plan, Some(progress));
     chat.updates(plan(&[("Read", "completed")]));
     let steps = PlanSteps::Replanned;
     let progress = PlanProgress {
-        total: 1,
-        done: 1,
+        total: Count::of(1),
+        done: Count::of(1),
         steps,
     };
     assert_eq!(chat.view().plan, Some(progress));
@@ -144,11 +153,11 @@ fn a_figure_that_is_none_leaves_the_one_before_it() {
     }));
     let usage = &chat.view().usage;
     let context = usage.context.as_ref().expect("figures");
-    assert_eq!(context.used_tokens.as_u64(), Some(10));
+    assert_eq!(context.used_tokens, Count::of(10));
     assert_eq!(usage.cost.as_ref().expect("a cost").currency, "USD");
     let five_hours = LimitUse {
-        used_fraction: 0.25,
-        resets_at_ms: 1_788_000_000_000,
+        used_fraction: Fraction::of(0.25).expect("a number"),
+        resets_at: Moment::at_epoch_ms(1_788_000_000_000).expect("a moment"),
     };
     assert_eq!(usage.limits.five_hours, Some(five_hours));
     assert_eq!(usage.limits.week, None);
@@ -190,7 +199,7 @@ fn a_command_waited_for_is_named_as_its_call_wrote_it() {
     }
     chat.hear(tasks_told(&["Wait for the lamp", "make", "unheard of"]));
     let waits_for = &chat.view().waits_for;
-    assert_eq!(waits_for.count, 3);
+    assert_eq!(waits_for.count, Count::of(3));
     assert_eq!(waits_for.commands, ["sleep 8; echo lamp", "make"]);
     chat.hear(tasks_told(&[]));
     assert_eq!(chat.view().waits_for, WaitsFor::default());
@@ -240,7 +249,9 @@ fn what_only_the_holder_knows_is_a_row_too() {
     chat.take();
     assert_eq!(
         chat.remarks(),
-        [&Remark::Holder(HolderRemark::UndoNotReady)]
+        [&Remark::Holder {
+            says: HolderRemark::UndoNotReady
+        }]
     );
 }
 

@@ -3,28 +3,33 @@
 use super::calls::{CallPatch, CallRow};
 use super::remark::Remark;
 use agent_protocol::ToolCallId;
+use atlas_contract::wire;
 
 /// Stays a row's own while the conversation is held; a conversation told again has new ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct RowId(pub(super) u64);
+#[wire(output)]
+pub struct RowId(pub(super) u32);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct Row {
     pub id: RowId,
     pub body: RowBody,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum RowBody {
-    Person(Request),
-    Agent(String),
-    Thought(String),
-    Call(Box<CallRow>),
-    Remark(Remark),
+    Person { request: Request },
+    Agent { text: String },
+    Thought { text: String },
+    Call { call: Box<CallRow> },
+    Remark { remark: Remark },
 }
 
 /// What the agent was asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct Request {
     pub text: String,
     /// The one line that stands for a request Atlas wrote.
@@ -35,6 +40,7 @@ pub struct Request {
 
 /// Only the person's own words go back to their box when a request fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum Author {
     Person,
     Atlas,
@@ -42,10 +48,15 @@ pub enum Author {
 
 /// What changed of the rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum RowChange {
     /// The history of a loaded conversation, before whatever stands there.
-    Told(Vec<Row>),
-    Added(Row),
+    Told {
+        rows: Vec<Row>,
+    },
+    Added {
+        row: Row,
+    },
     /// Words that go on at the end of a row.
     Joined {
         row: RowId,
@@ -59,10 +70,13 @@ pub enum RowChange {
         row: RowId,
         remark: Remark,
     },
-    Removed(RowId),
+    Removed {
+        row: RowId,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[wire(output)]
 pub struct Rows(Vec<Row>);
 
 impl<'a> IntoIterator for &'a Rows {
@@ -80,7 +94,9 @@ impl Rows {
     /// The newest row of a call: a program may number its calls again in a later turn.
     pub(super) fn call(&self, id: &ToolCallId) -> Option<(RowId, &CallRow)> {
         self.0.iter().rev().find_map(|row| match &row.body {
-            RowBody::Call(call) if call.call.as_ref() == Some(id) => Some((row.id, call.as_ref())),
+            RowBody::Call { call } if call.call.as_ref() == Some(id) => {
+                Some((row.id, call.as_ref()))
+            }
             _ => None,
         })
     }
@@ -104,14 +120,16 @@ impl Rows {
 
     pub(super) fn take(&mut self, change: &RowChange) {
         match change {
-            RowChange::Told(rows) => drop(self.0.splice(..0, rows.iter().cloned())),
-            RowChange::Added(row) => self.0.push(row.clone()),
+            RowChange::Told { rows } => drop(self.0.splice(..0, rows.iter().cloned())),
+            RowChange::Added { row } => self.0.push(row.clone()),
             RowChange::Joined { row, text } => {
                 if let Some(Row {
                     body:
-                        RowBody::Agent(said)
-                        | RowBody::Thought(said)
-                        | RowBody::Person(Request { text: said, .. }),
+                        RowBody::Agent { text: said }
+                        | RowBody::Thought { text: said }
+                        | RowBody::Person {
+                            request: Request { text: said, .. },
+                        },
                     ..
                 }) = self.get_mut(*row)
                 {
@@ -120,7 +138,7 @@ impl Rows {
             }
             RowChange::Call { row, patch } => {
                 if let Some(Row {
-                    body: RowBody::Call(call),
+                    body: RowBody::Call { call },
                     ..
                 }) = self.get_mut(*row)
                 {
@@ -129,14 +147,14 @@ impl Rows {
             }
             RowChange::Remark { row, remark } => {
                 if let Some(Row {
-                    body: RowBody::Remark(said),
+                    body: RowBody::Remark { remark: said },
                     ..
                 }) = self.get_mut(*row)
                 {
                     said.clone_from(remark);
                 }
             }
-            RowChange::Removed(id) => {
+            RowChange::Removed { row: id } => {
                 if let Some(at) = self.0.iter().rposition(|row| row.id == *id) {
                     self.0.remove(at);
                 }
@@ -149,16 +167,16 @@ impl RowBody {
     /// Whether it shows that the agent answered or was let do something.
     pub(super) const fn is_work(&self) -> bool {
         match self {
-            Self::Agent(_) | Self::Call(_) => true,
-            Self::Remark(remark) => remark.is_work(),
-            Self::Person(_) | Self::Thought(_) => false,
+            Self::Agent { .. } | Self::Call { .. } => true,
+            Self::Remark { remark } => remark.is_work(),
+            Self::Person { .. } | Self::Thought { .. } => false,
         }
     }
 }
 
 /// Numbers the rows of one conversation.
 #[derive(Debug, Default)]
-pub(super) struct RowIds(u64);
+pub(super) struct RowIds(u32);
 
 impl RowIds {
     pub(super) const fn next(&mut self) -> RowId {

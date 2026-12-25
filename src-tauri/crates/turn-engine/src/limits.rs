@@ -11,6 +11,14 @@ pub(crate) const MODE_ANSWER: Duration = Duration::from_secs(5); // not a budget
 /// How long a stopped turn may take to end before its program is ended.
 pub(crate) const STOP_ANSWER: Duration = Duration::from_secs(5); // Q47
 
+/// How long the look at the disk and the door may take over one question. Past it the person is asked, and
+/// a later word on it finds its card.
+pub(crate) const JUDGE_ANSWER: Duration = Duration::from_secs(10); // not a budget: a card is never wrong, only slower
+/// How long a turn waits for its undo to be taken. Past it its writes ask.
+pub(crate) const UNDO_ANSWER: Duration = Duration::from_secs(30); // not a budget: a large folder on a slow disk takes seconds
+/// Each open question keeps its whole request. One more is refused.
+pub(crate) const OPEN_QUESTIONS: usize = 64; // not a budget: a program asks about the few calls it runs at once
+
 /// Past this a tool's answer is kept as its length, its hash and its count.
 pub(crate) const KEPT_OUTPUT_LETTERS: usize = 64 * 1024; // not a budget: a row needs no more than the count
 /// The files a call may name on its row.

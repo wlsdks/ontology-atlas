@@ -3,7 +3,7 @@
 use super::cards::{AskId, Asked};
 use super::ended_early::EndedRequest;
 use super::turn::{OpenedBy, TurnId, TurnOutcome};
-use super::view::Published;
+use super::view::Change;
 use crate::protocol::client::{CallFailure, Notice};
 use agent_protocol::{AtlasSaid, ModeId, ModelId, RpcError, SessionId};
 
@@ -11,7 +11,7 @@ use agent_protocol::{AtlasSaid, ModeId, ModelId, RpcError, SessionId};
 pub enum Effect {
     /// Goes to the program's input, whole and before any later one.
     Write(AtlasSaid),
-    Publish(Published),
+    Publish(Change),
     /// Waits for [`super::Conversation::judged`].
     Judge(Asked),
     TurnOpened {
@@ -53,6 +53,10 @@ pub enum EndBecause {
     StopUnanswered,
     /// The conversation did not open, or not in a mode that asks.
     NotOpened,
+    /// An answer did not reach it, and it waits for one.
+    NotWritten,
+    /// Nobody holds the conversation any more.
+    LetGo,
 }
 
 /// What a program does not bring back with a conversation.
@@ -74,6 +78,9 @@ pub enum LogNote {
     Protocol(Notice),
     /// The program could not read a line of Atlas: a stop may be lost, which its deadline covers.
     LineLost(RpcError),
+    AnswerNotWritten,
+    /// It has more questions open than anyone answers, and this one was refused.
+    TooManyQuestions,
     NotLoaded(CallFailure),
     NotListed(CallFailure),
     ModelNotSet(CallFailure),

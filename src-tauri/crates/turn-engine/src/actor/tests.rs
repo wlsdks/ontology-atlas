@@ -2,6 +2,7 @@
 //! and the real judge between them.
 
 mod judged;
+mod nobody_waits;
 mod played;
 mod taken_back;
 mod undone;
@@ -29,7 +30,7 @@ fn a_request_waits_for_its_undo_and_then_goes() {
         app.answers("session/prompt", json!({ "stopReason": "end_turn" }))
             .await;
         assert_eq!(app.ended, [(turn, TurnOutcome::Completed)]);
-        assert_eq!(app.shown.view.phase, Phase::Ready);
+        assert_eq!(app.shown.phase, Phase::Ready);
     });
 }
 
@@ -41,7 +42,7 @@ fn a_request_whose_line_is_lost_fails_its_turn() {
         app.asks("Go.").await;
         assert!(matches!(
             app.ended.as_slice(),
-            [(_, TurnOutcome::Failed(_))]
+            [(_, TurnOutcome::Failed { .. })]
         ));
     });
 }
@@ -55,7 +56,12 @@ fn a_program_that_ends_by_itself_breaks_its_turn_after_its_last_words() {
         let ended = FromProgram::Ended(crate::ProgramEnd::ByItself);
         app.lines.tell(ended).await.unwrap();
         app.settle().await;
-        assert_eq!(app.shown.view.phase, Phase::Broken(Trouble::ProgramEnded));
+        assert_eq!(
+            app.shown.phase,
+            Phase::Broken {
+                trouble: Trouble::ProgramEnded
+            }
+        );
         assert_eq!(app.agent_words(), ["Last."]);
         assert_eq!(app.standing, Some(Standing::NoProgram));
     });
@@ -93,7 +99,14 @@ fn what_is_shown_is_told_in_one_unbroken_line() {
         }
         let whole: String = (0..40).map(|number| number.to_string()).collect();
         assert_eq!(app.agent_words(), [whole]);
-        let is_known = |change: &Change| matches!(change, Change::Phase(Phase::Working { .. }));
+        let is_known = |change: &Change| {
+            matches!(
+                change,
+                Change::Phase {
+                    phase: Phase::Working { .. }
+                }
+            )
+        };
         assert!(app.changes.iter().any(is_known));
     });
 }

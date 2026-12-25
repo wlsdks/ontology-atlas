@@ -64,15 +64,13 @@ fn a_request_atlas_wrote_shows_its_line_and_sends_it_too() {
         "Ontology Atlas: `Reading the lamps`\n\nRead the lamps."
     );
     chat.conversation.prompt(written.clone()).expect("it opens");
-    let row = &chat
-        .conversation
-        .shown()
-        .view
-        .rows
-        .last()
-        .expect("a row")
-        .body;
-    assert_eq!(*row, RowBody::Person(written.clone()));
+    let row = &chat.conversation.view().rows.last().expect("a row").body;
+    assert_eq!(
+        *row,
+        RowBody::Person {
+            request: written.clone()
+        }
+    );
     let told = Request::told_again(&sent);
     assert_eq!((told.text, told.shown), (written.text, written.shown));
 }
@@ -122,7 +120,11 @@ fn a_stop_that_arrives_too_late_still_reads_as_a_stop() {
     chat.refuses("session/prompt", "aborted");
     assert_eq!(chat.turn_ended(), Some(&TurnOutcome::Stopped));
     chat.asks("And now?");
-    let mark = RowBody::Remark(Remark::EndedEarly(EndedEarly::Stopped));
+    let mark = RowBody::Remark {
+        remark: Remark::EndedEarly {
+            how: EndedEarly::Stopped,
+        },
+    };
     assert_eq!(
         chat.view().rows.iter().nth(2).map(|row| &row.body),
         Some(&mark)
@@ -138,7 +140,9 @@ fn the_next_request_says_that_nothing_was_answered() {
     chat.ends_turn("cancelled");
     assert_eq!(chat.remarks(), Vec::<&Remark>::new());
     chat.asks("And now?");
-    let mark = Remark::EndedEarly(EndedEarly::StoppedBeforeAnswer);
+    let mark = Remark::EndedEarly {
+        how: EndedEarly::StoppedBeforeAnswer,
+    };
     assert_eq!(chat.remarks(), [&mark]);
 }
 
@@ -148,7 +152,12 @@ fn a_program_that_ends_the_turn_over_a_refusal_says_so_at_once() {
     chat.asks("Go.");
     chat.ends_turn("cancelled");
     assert_eq!(chat.turn_ended(), Some(&TurnOutcome::OnRefusal));
-    assert_eq!(chat.remarks(), [&Remark::EndedEarly(EndedEarly::OnRefusal)]);
+    assert_eq!(
+        chat.remarks(),
+        [&Remark::EndedEarly {
+            how: EndedEarly::OnRefusal
+        }]
+    );
     chat.asks("Elsewhere.");
     assert_eq!(chat.remarks().len(), 1);
 }
@@ -158,7 +167,7 @@ fn an_answer_cut_short_says_why_and_rests() {
     let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.ends_turn("max_tokens");
-    let Some(TurnOutcome::CutShort(reason)) = chat.turn_ended() else {
+    let Some(TurnOutcome::CutShort { reason }) = chat.turn_ended() else {
         panic!("{:?}", chat.turn_ended());
     };
     assert_eq!(*reason, agent_protocol::StopReason::MaxTokens);
@@ -177,7 +186,9 @@ fn a_failure_is_said_once_and_the_next_request_goes_out() {
     assert_eq!(words(&chat), ["person: Go."]);
     assert!(matches!(
         chat.view().phase,
-        Phase::Failed(Trouble::Refused(_))
+        Phase::Failed {
+            trouble: Trouble::Refused { .. }
+        }
     ));
     chat.asks("Again.");
     assert!(matches!(chat.view().phase, Phase::Working { .. }));
@@ -250,9 +261,16 @@ fn a_program_that_ends_by_itself_breaks_a_turn_and_not_a_rest() {
     chat.asks("Go.");
     chat.updates(json!({ "sessionUpdate": "tool_call", "toolCallId": "a", "title": "Read" }));
     chat.ends(ProgramEnd::ByItself);
-    assert_eq!(chat.view().phase, Phase::Broken(Trouble::ProgramEnded));
+    assert_eq!(
+        chat.view().phase,
+        Phase::Broken {
+            trouble: Trouble::ProgramEnded
+        }
+    );
     assert_eq!(chat.calls_shown()[0].state, CallState::Interrupted);
-    let ended = TurnOutcome::Failed(Trouble::ProgramEnded);
+    let ended = TurnOutcome::Failed {
+        trouble: Trouble::ProgramEnded,
+    };
     assert_eq!(chat.turn_ended(), Some(&ended));
 }
 
@@ -288,5 +306,10 @@ fn a_line_that_was_not_written_fails_its_turn() {
     let call = written.expect("a call");
     chat.conversation.not_written(call, chat.now);
     chat.take();
-    assert_eq!(chat.view().phase, Phase::Failed(Trouble::NotWritten));
+    assert_eq!(
+        chat.view().phase,
+        Phase::Failed {
+            trouble: Trouble::NotWritten
+        }
+    );
 }

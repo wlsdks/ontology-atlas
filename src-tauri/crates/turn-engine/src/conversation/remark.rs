@@ -2,16 +2,26 @@
 
 use super::cards::{CallDoes, Subject};
 use agent_protocol::{Json, ModeId};
+use atlas_contract::wire;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum Remark {
     /// A rule of Atlas's own allowed it.
-    AllowedByRule(Subject),
+    AllowedByRule {
+        subject: Subject,
+    },
     /// It applied because not every write asks.
-    AppliedUnasked(Subject),
-    RefusedByRule(Refusal),
+    AppliedUnasked {
+        subject: Subject,
+    },
+    RefusedByRule {
+        refusal: Refusal,
+    },
     /// The agent took its question back.
-    QuestionWithdrawn(Subject),
+    QuestionWithdrawn {
+        subject: Subject,
+    },
     /// It was allowed just before a stop, so it may have happened whatever the agent says of it.
     StoppedAfterAllow {
         subject: Subject,
@@ -19,7 +29,9 @@ pub enum Remark {
     },
     /// A change the agent did not describe was refused. Once for all of them after a request.
     UnstatedChange,
-    EndedEarly(EndedEarly),
+    EndedEarly {
+        how: EndedEarly,
+    },
     /// The history stopped in the middle: the agent could not load the rest, and a new one opened.
     HistoryCutShort,
     /// The agent could not load the conversation, and a new one opened.
@@ -49,10 +61,13 @@ pub enum Remark {
     /// The work's own mode was not taken, so each command asks.
     CommandsAsk,
     /// What the holder of the program knows and the program does not say.
-    Holder(HolderRemark),
+    Holder {
+        says: HolderRemark,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum HolderRemark {
     /// The program was started without what makes it ask outside the folder.
     GateOff,
@@ -67,6 +82,7 @@ pub enum HolderRemark {
 
 /// Why an answer is not whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum EndedEarly {
     Stopped,
     /// Stopped with nothing answered and nothing allowed.
@@ -77,6 +93,7 @@ pub enum EndedEarly {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum MovedInto {
     Asking,
     Unchecked,
@@ -87,24 +104,28 @@ pub enum MovedInto {
 
 /// A write refused without a card.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct Refusal {
     pub subject: Subject,
     pub because: Option<RefusedBecause>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum RefusedBecause {
     /// The turn may write in this folder of the vault only.
-    OnlyFolder(String),
+    OnlyFolder { folder: String },
     /// The problems found in the document, in the shape of the judge that found them.
-    Problems(Json),
+    Problems { problems: Json },
 }
 
 impl Remark {
     pub(super) const fn is_work(&self) -> bool {
         matches!(
             self,
-            Self::AppliedUnasked(_) | Self::AllowedByRule(_) | Self::StoppedAfterAllow { .. }
+            Self::AppliedUnasked { .. }
+                | Self::AllowedByRule { .. }
+                | Self::StoppedAfterAllow { .. }
         )
     }
 }

@@ -133,7 +133,7 @@ fn a_request_waits_for_the_mode_and_is_not_sent_without_it() {
         mode: Some(mode("default")),
         advice: ModeAdvice::TryAgain,
     };
-    assert_eq!(chat.view().phase, Phase::Failed(trouble));
+    assert_eq!(chat.view().phase, Phase::Failed { trouble });
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn a_new_chat_points_to_the_setting_once_the_mode_failed_before() {
         chat.refuses("session/set_mode", "no");
         let mode = Some(mode("default"));
         let trouble = Trouble::ModeNotTaken { mode, advice };
-        assert_eq!(chat.view().phase, Phase::Failed(trouble));
+        assert_eq!(chat.view().phase, Phase::Failed { trouble });
     }
 }
 

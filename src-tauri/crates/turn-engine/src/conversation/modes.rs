@@ -13,7 +13,7 @@ use super::trouble::{ModeAdvice, Trouble};
 use super::view::{Change, Phase};
 use super::{Conversation, Waiting};
 use crate::protocol::client::{CallFailure, ModeMove, Reply};
-use agent_programs::{ModeKind, RunningTurn};
+use agent_programs::{ModeHabits, ModeKind, RunningTurn};
 use agent_protocol::{ModeId, ModelId};
 
 /// Why a mode or a model was not asked for.
@@ -178,7 +178,9 @@ impl Conversation {
     pub(super) fn model_answered(&mut self, model: ModelId, answer: Result<Reply, CallFailure>) {
         match answer {
             Ok(_) => {
-                self.publish(Change::Model(Some(model.clone())));
+                self.publish(Change::Model {
+                    model: Some(model.clone()),
+                });
                 self.effects.push_back(Effect::RememberModel(model));
             }
             Err(failure) => self.log(LogNote::ModelNotSet(failure)),
@@ -189,13 +191,19 @@ impl Conversation {
         self.adapter.modes.kind(&self.listed_modes, mode)
     }
 
+    /// Whether a question asked in `asked_in` is one of a plan, or would be now.
+    pub(crate) fn plans(&self, asked_in: Option<&ModeId>) -> bool {
+        let mut modes = asked_in.into_iter().chain(&self.view().mode);
+        modes.any(|mode| ModeHabits::plans(&self.listed_modes, mode))
+    }
+
     /// Whether the program is where every write asks, or need not be.
     pub(super) fn is_asking_now(&self) -> bool {
         self.modes.asking == Asking::ByTheRule
             || match &self.view().mode {
                 Some(mode) => self.mode_kind(mode) == ModeKind::Asks,
                 // A program that states no modes has none that skips asking.
-                None => self.view().offers.modes.is_empty(),
+                None => self.listed_modes.is_empty(),
             }
     }
 
@@ -242,9 +250,9 @@ impl Conversation {
         let offers = &self.view().offers;
         if !offers.has_mode(&mode) && self.mode_kind(&mode).is_offered() {
             let offers = offers.with_unlisted(&mode);
-            self.publish(Change::Offers(offers));
+            self.publish(Change::Offers { offers });
         }
-        self.publish(Change::Mode(Some(mode)));
+        self.publish(Change::Mode { mode: Some(mode) });
     }
 
     pub(super) fn remark_move(&mut self, from: Option<ModeId>, to: ModeId) {
@@ -296,7 +304,9 @@ impl Conversation {
         self.show_known_mode();
         if self.modes.asking == Asking::ByTheRule && !is_known(answer) {
             // Switched off meanwhile, so nothing is broken; the move is still to be said.
-            self.publish(Change::Row(RowChange::Removed(row)));
+            self.publish(Change::Row {
+                change: RowChange::Removed { row },
+            });
             if let Some(mode) = self.view().mode.clone() {
                 self.remark_move(None, mode);
             }
@@ -326,7 +336,9 @@ impl Conversation {
             None => Remark::ModeNotSetBack { from },
         };
         match row {
-            Some(row) => self.publish(Change::Row(RowChange::Remark { row, remark })),
+            Some(row) => self.publish(Change::Row {
+                change: RowChange::Remark { row, remark },
+            }),
             None => drop(self.add_remark(remark)),
         }
         if runs && !is_held {
@@ -338,7 +350,9 @@ impl Conversation {
     pub(super) fn abandon_modes(&mut self) {
         if let Some(SettingBack { row, from }) = self.modes.setting_back.take() {
             let remark = Remark::ModeNotSetBack { from };
-            self.publish(Change::Row(RowChange::Remark { row, remark }));
+            self.publish(Change::Row {
+                change: RowChange::Remark { row, remark },
+            });
         }
         self.modes.chosen = None;
         self.modes.next = None;

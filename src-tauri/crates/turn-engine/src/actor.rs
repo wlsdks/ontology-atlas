@@ -13,7 +13,7 @@ mod write_groups;
 #[cfg(test)]
 mod tests;
 
-use actor_kit::{Address, Mailbox, Waiting};
+use actor_kit::{Address, Mailbox};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -28,7 +28,7 @@ pub use host::{
 use crate::conversation::{
     AlreadyRuns, Answered, Beginning, Conversation, NotChosen, NotSent, Request, TurnId,
 };
-use crate::limits::{WAITING_COMMANDS, WAITING_LINES};
+use crate::limits::WAITING_COMMANDS;
 use agent_programs::Adapter;
 use agent_protocol::{ModeId, ModelId};
 use command::{Command, Pressing};
@@ -45,16 +45,16 @@ pub struct ConversationHandle {
     commands: mpsc::Sender<Command>,
 }
 
-/// Where the holder of the program puts what it says. A program that talks faster than its
-/// conversation listens waits at its own pipe.
-#[derive(Debug, Clone)]
+/// Where the holder of one program puts what it says. A program that talks faster than its
+/// conversation listens waits at its own pipe. Each program has its own, and once the next is opened
+/// nothing of this one is heard. Dropped without a word of its end, the program counts as ended.
+#[derive(Debug)]
 pub struct ProgramLines(mpsc::Sender<FromProgram>);
 
 /// A conversation that just began to be held.
 #[derive(Debug)]
 pub struct Held {
     pub handle: ConversationHandle,
-    pub lines: ProgramLines,
     /// Ends with the conversation, and with an error where its task failed: it is not started again.
     pub ends: JoinHandle<()>,
 }
@@ -66,25 +66,22 @@ pub fn hold(
     asking: Asking,
     host: impl Host,
 ) -> Held {
-    let waiting = Waiting {
-        commands: WAITING_COMMANDS,
-        lines: WAITING_LINES,
-    };
-    let (address, mailbox) = Mailbox::new(Pressing::new(asking), waiting);
-    let Address {
-        cell,
-        commands,
-        lines,
-    } = address;
+    let (address, mailbox) = Mailbox::new(Pressing::new(asking), WAITING_COMMANDS);
+    let Address { cell, commands } = address;
     let to_itself = commands.downgrade();
-    let actor = Actor::new(held_in, Conversation::new(adapter), host, to_itself, asking);
+    let actor = Actor::new(
+        held_in,
+        Conversation::new(adapter),
+        host,
+        to_itself,
+        mailbox,
+    );
     Held {
         handle: ConversationHandle {
             pressing: cell,
             commands,
         },
-        lines: ProgramLines(lines),
-        ends: on.spawn(actor.run(mailbox)),
+        ends: on.spawn(actor.run()),
     }
 }
 
@@ -95,11 +92,11 @@ impl ProgramLines {
 }
 
 impl ConversationHandle {
-    /// Stops this turn and no later one. It is taken before anything that waits, and nobody has to
+    /// Stops this turn and no later one: a late word on an earlier turn takes back no stop. It is taken before anything that waits, and nobody has to
     /// wait for it.
     pub fn stop(&self, turn: TurnId) {
         self.pressing
-            .send_modify(|pressing| pressing.stop = Some(turn));
+            .send_modify(|pressing| pressing.stop = pressing.stop.max(Some(turn)));
     }
 
     /// The person's setting, which counts from the next answer to the program on. Switched on, it
@@ -109,8 +106,12 @@ impl ConversationHandle {
             .send_modify(|pressing| pressing.asking = asking);
     }
 
-    /// A program was started and is to be spoken to. Whether every write asks is the setting's.
-    pub async fn open(&self, beginning: Beginning) -> Result<Result<(), AlreadyRuns>, Gone> {
+    /// A program was started and is to be spoken to; what it says goes to the lines this answers. Whether
+    /// every write asks is the setting's. It may come before the end of the program before it was told.
+    pub async fn open(
+        &self,
+        beginning: Beginning,
+    ) -> Result<Result<ProgramLines, AlreadyRuns>, Gone> {
         self.tell(|told| Command::Open(Box::new(beginning), told))
             .await
     }
@@ -124,13 +125,15 @@ impl ConversationHandle {
             .await
     }
 
-    /// The person's answer to a card.
+    /// The person's answer to a card. Whoever brings one that allows a write has the undo store set the
+    /// changes of others apart first, for from here on a change may be the program's.
     pub async fn answer(&self, answer: PersonAnswer) -> Result<Answered, Gone> {
         self.tell(|told| Command::Answer(answer, told)).await
     }
 
-    /// Sends the answer the judge allowed, if it still holds: the person may have switched to asking,
-    /// or stopped the turn, since it was judged.
+    /// Sends the answer the judge allowed, once every line before it has reached the program and if it
+    /// still holds then: the person may have switched to asking, or stopped the turn, since it was
+    /// judged. The changes of others are set apart before it, as for [`Self::answer`].
     pub async fn allow(&self, judged: JudgedAnswer) -> Result<AllowTaken, Gone> {
         self.tell(|told| Command::Allow(Box::new(judged), told))
             .await

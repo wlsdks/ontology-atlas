@@ -22,7 +22,8 @@ pub use operation::{Act, Answers, Cue, Fetch, Fetches, Gives, Operation, Query, 
 pub use reading::{Reading, Why};
 pub use subject::Subject;
 pub use wire::{
-    ByteSize, Count, Definite, List, Millis, Moment, OtherFields, Text, WireInput, WireOutput,
+    ByteSize, Count, Definite, Fraction, List, Millis, Moment, OtherFields, Text, WireInput,
+    WireOutput,
 };
 pub use wire_shape::{lists_codes, wire};
 

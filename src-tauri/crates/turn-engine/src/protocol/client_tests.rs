@@ -463,3 +463,20 @@ fn a_setting_chosen_tells_the_mode_too() {
     pipe.answers(set, "result", &answer).expect("the settings");
     assert_eq!(pipe.mode(), Some("free"));
 }
+
+#[test]
+fn a_late_word_on_a_call_of_the_program_before_is_of_no_call_of_this_one() {
+    let mut pipe = Pipe::new(ModeNews::MaybeNone);
+    let now = pipe.1;
+    let before = pipe.0.open(plain_opening(), now);
+    pipe.0.starts_again();
+    let open = pipe.0.open(plain_opening(), now);
+    pipe.steps();
+    pipe.0.not_written(before);
+    assert_eq!(
+        pipe.says(&json!({ "jsonrpc": "2.0", "id": before, "result": { "sessionId": "old" } })),
+        []
+    );
+    let opened = pipe.answers(open, "result", &json!({ "sessionId": "s1" }));
+    assert!(opened.is_ok());
+}

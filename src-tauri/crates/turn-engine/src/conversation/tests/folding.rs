@@ -101,7 +101,7 @@ fn play(chat: &mut Chat, dice: &mut Dice, step: u64) {
 
 impl Chat {
     fn wants_to_write_or_not(&mut self, id: u64) -> Option<AskId> {
-        let is_open = !matches!(self.view().phase, Phase::Starting | Phase::Broken(_));
+        let is_open = !matches!(self.view().phase, Phase::Starting | Phase::Broken { .. });
         let judged = self.asked().map(|asked| asked.id);
         if !is_open {
             return None;
@@ -139,7 +139,7 @@ impl Chat {
 /// What has to hold whatever came before.
 fn holds(chat: &Chat, seed: u64) {
     let view = chat.view();
-    let is_running = !matches!(view.phase, Phase::AtRest | Phase::Broken(_));
+    let is_running = !matches!(view.phase, Phase::AtRest | Phase::Broken { .. });
     assert!(
         view.cards.is_empty() || is_running,
         "{seed}: a card and no program"
@@ -188,34 +188,19 @@ fn whoever_attaches_at_any_point_folds_to_what_the_first_one_has() {
         };
         chat.begin(beginning(Resume::New, Asking::EveryWrite));
         chat.opens();
-        let mut late: Vec<Shown> = Vec::new();
+        let mut late: Vec<(usize, View)> = Vec::new();
         for step in 0..80 {
-            late.push(chat.shown.clone());
+            late.push((chat.published.len(), chat.shown.clone()));
             play(&mut chat, &mut dice, step);
             holds(&chat, seed);
         }
-        for mut shown in late {
-            let from = shown.position;
-            for published in &chat.published {
-                let followed = shown.follow(published);
-                let is_known = published.position <= from;
-                assert_eq!(followed == Followed::Known, is_known, "{seed}");
-                assert_ne!(followed, Followed::Missed, "{seed}");
+        for (from, mut shown) in late {
+            for change in &chat.published[from..] {
+                shown.take(change);
             }
-            assert_eq!(shown, chat.shown, "{seed} from {from:?}");
+            assert_eq!(shown, chat.shown, "{seed} from {from}");
         }
     }
-}
-
-#[test]
-fn a_change_that_was_missed_is_told_and_changes_nothing() {
-    let mut chat = resting(Asking::ByTheRule);
-    let mut late = chat.shown.clone();
-    chat.asks("Go.");
-    let last = chat.published.last().expect("a change").clone();
-    let before = late.clone();
-    assert_eq!(late.follow(&last), Followed::Missed);
-    assert_eq!(late, before);
 }
 
 #[test]
@@ -239,10 +224,14 @@ fn streamed_words_are_published_once_each() {
     let streamed = &chat.published[from..];
     let letters: usize = streamed
         .iter()
-        .map(|published| match &published.change {
-            Change::Row(RowChange::Joined { text, .. }) => text.len(),
-            Change::Row(RowChange::Added(row)) => match &row.body {
-                RowBody::Agent(text) => text.len(),
+        .map(|published| match published {
+            Change::Row {
+                change: RowChange::Joined { text, .. },
+            } => text.len(),
+            Change::Row {
+                change: RowChange::Added { row },
+            } => match &row.body {
+                RowBody::Agent { text } => text.len(),
                 body => panic!("{body:?}"),
             },
             change => panic!("{change:?}"),

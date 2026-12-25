@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use turn_judge::{Asking, Known, Mandate, TurnId as MandateOf, TurnRemovals, TurnStart, Undo};
 
 use super::command::Rest;
@@ -19,7 +21,7 @@ pub(super) struct OpenTurn {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TurnUndo {
-    BeingTaken,
+    BeingTaken { until: Instant },
     Is(Undo),
 }
 
@@ -59,19 +61,27 @@ pub(super) fn mandate_of(
 }
 
 impl OpenTurn {
-    pub(super) const fn new(id: TurnId, mandate: Option<Mandate>) -> Self {
+    pub(super) const fn new(id: TurnId, mandate: Option<Mandate>, undo_until: Instant) -> Self {
         Self {
             id,
             mandate,
-            undo: TurnUndo::BeingTaken,
+            undo: TurnUndo::BeingTaken { until: undo_until },
             removed: Vec::new(),
             rest: Rest::Asks,
             undo_told: UndoTold::No,
         }
     }
 
-    pub(super) fn takes_its_undo(&self) -> bool {
-        self.undo == TurnUndo::BeingTaken
+    pub(super) const fn takes_its_undo(&self) -> bool {
+        self.undo_deadline().is_some()
+    }
+
+    /// When the store has had its time to take the undo; `None` once it is known.
+    pub(super) const fn undo_deadline(&self) -> Option<Instant> {
+        match self.undo {
+            TurnUndo::BeingTaken { until } => Some(until),
+            TurnUndo::Is(_) => None,
+        }
     }
 
     pub(super) const fn undo_taken(&mut self, taken: &UndoTaken) {
@@ -84,7 +94,7 @@ impl OpenTurn {
     pub(super) fn did(&self) -> WhatTurnDid {
         WhatTurnDid {
             undo: Known::Yes(match self.undo {
-                TurnUndo::BeingTaken => Undo::NotReady,
+                TurnUndo::BeingTaken { .. } => Undo::NotReady,
                 TurnUndo::Is(undo) => undo,
             }),
             removals: Known::Yes(match self.rest {

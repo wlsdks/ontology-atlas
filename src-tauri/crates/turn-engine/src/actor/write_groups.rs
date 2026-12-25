@@ -24,8 +24,8 @@ impl WriteGroups {
     /// What the undo store is told of a change of the rows, in order.
     pub(super) fn follow(&mut self, change: &RowChange) -> Vec<UndoStep> {
         match change {
-            RowChange::Added(row) => match &row.body {
-                RowBody::Call(call) if call.told == Told::Live => self.arrived(row.id, call),
+            RowChange::Added { row } => match &row.body {
+                RowBody::Call { call } if call.told == Told::Live => self.arrived(row.id, call),
                 _ => Vec::new(),
             },
             RowChange::Call { row, patch } => self.changed(*row, patch),

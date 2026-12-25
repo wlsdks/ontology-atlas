@@ -1,5 +1,6 @@
 //! The names both sides call things by.
 
+use atlas_contract::{Definite, PageType, WireOutput};
 use serde::{Deserialize, Serialize};
 
 use super::json::Json;
@@ -7,9 +8,12 @@ use super::json::Json;
 macro_rules! text_ids {
     ($($(#[$said:meta])* $name:ident;)*) => {$(
         $(#[$said])*
-        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-        #[serde(transparent)]
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, PageType)]
+        #[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
         pub struct $name(String);
+
+        impl WireOutput for $name {}
+        impl Definite for $name {}
 
         impl $name {
             pub fn new(id: impl Into<String>) -> Self {

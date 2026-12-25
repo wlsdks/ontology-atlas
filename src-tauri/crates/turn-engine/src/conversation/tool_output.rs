@@ -1,5 +1,6 @@
 //! What a conversation keeps of a tool's answer.
 
+use atlas_contract::{Count, wire};
 use std::borrow::Cow;
 
 use serde::Deserialize;
@@ -9,12 +10,15 @@ use crate::limits::KEPT_OUTPUT_LETTERS;
 use agent_protocol::Json;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum CallOutput {
-    Whole(Json),
+    Whole {
+        output: Json,
+    },
     /// What is left of a large one: enough to say how much came back, and to tell two apart.
     Preview {
         /// Of its text, in UTF-16 units.
-        letters: usize,
+        letters: Count,
         hash: String,
         found: Option<Found>,
     },
@@ -22,9 +26,10 @@ pub enum CallOutput {
 
 /// How many the answer says it found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum Found {
-    Total(u64),
-    Count(u64),
+    Total { count: Count },
+    Count { count: Count },
 }
 
 impl CallOutput {
@@ -37,10 +42,12 @@ impl CallOutput {
         // A letter of UTF-16 takes at least a byte here, so a short text needs no count.
         let letters = || text.encode_utf16().count();
         if text.len() <= KEPT_OUTPUT_LETTERS || letters() <= KEPT_OUTPUT_LETTERS {
-            return Some(Self::Whole(output.clone()));
+            return Some(Self::Whole {
+                output: output.clone(),
+            });
         }
         Some(Self::Preview {
-            letters: letters(),
+            letters: Count::of(letters() as u64),
             hash: hash(text),
             found: found(text),
         })
@@ -97,7 +104,7 @@ fn stated(result: &str) -> Option<Found> {
         count: Option<&'a RawValue>,
     }
     let counts: Counts = serde_json::from_str(result).ok()?;
-    let whole = |number: Option<&RawValue>| number?.get().parse().ok();
-    let total = whole(counts.total).map(Found::Total);
-    total.or_else(|| whole(counts.count).map(Found::Count))
+    let whole = |number: Option<&RawValue>| number?.get().parse().ok().map(Count::of);
+    let total = whole(counts.total).map(|count| Found::Total { count });
+    total.or_else(|| whole(counts.count).map(|count| Found::Count { count }))
 }

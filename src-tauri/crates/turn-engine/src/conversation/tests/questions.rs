@@ -53,7 +53,10 @@ fn a_person_may_choose_the_option_that_allows_more_and_atlas_never_does() {
     let (mut chat, ask) = asking_turn();
     chat.judges(ask, Ruling::Allow(AllowedBy::Rule));
     assert_eq!(answers(&chat), ["answer 7 allow"]);
-    assert_eq!(chat.remarks(), [&Remark::AllowedByRule(subject())]);
+    assert_eq!(
+        chat.remarks(),
+        [&Remark::AllowedByRule { subject: subject() }]
+    );
     let ask = chat.wants_to_write(8, "two.txt");
     chat.shows_card(ask);
     chat.answers_card(ask, "always");
@@ -67,16 +70,21 @@ fn what_the_judge_says_is_written_and_told() {
     assert!(chat.remarks().is_empty());
     let ask = chat.wants_to_write(8, "two.txt");
     chat.judges(ask, Ruling::Allow(AllowedBy::Setting));
-    assert_eq!(chat.remarks(), [&Remark::AppliedUnasked(subject())]);
+    assert_eq!(
+        chat.remarks(),
+        [&Remark::AppliedUnasked { subject: subject() }]
+    );
     let refusal = Refusal {
         subject: subject(),
-        because: Some(RefusedBecause::OnlyFolder("notes".to_string())),
+        because: Some(RefusedBecause::OnlyFolder {
+            folder: "notes".to_string(),
+        }),
     };
     let ask = chat.wants_to_write(9, "three.txt");
     chat.judges(ask, Ruling::Refuse(Some(refusal.clone())));
     assert_eq!(
         chat.remarks().last(),
-        Some(&&Remark::RefusedByRule(refusal))
+        Some(&&Remark::RefusedByRule { refusal })
     );
     assert_eq!(answers(&chat).last(), Some(&"answer 9 reject"));
 }
@@ -85,7 +93,8 @@ fn what_the_judge_says_is_written_and_told() {
 fn an_allow_of_the_setting_is_a_card_once_every_write_asks() {
     let (mut chat, ask) = asking_turn();
     chat.conversation.ask(Asking::EveryWrite, chat.now);
-    chat.judges(ask, Ruling::Allow(AllowedBy::Setting));
+    let judged = chat.judges(ask, Ruling::Allow(AllowedBy::Setting));
+    assert_eq!(judged, Answered::LeftToPerson);
     assert_eq!(chat.view().cards.len(), 1);
     assert!(answers(&chat).is_empty());
 }
@@ -116,7 +125,10 @@ fn a_question_taken_back_closes_its_card_and_a_late_allow_writes_nothing() {
         }));
     }
     assert!(chat.view().cards.is_empty());
-    assert_eq!(chat.remarks(), [&Remark::QuestionWithdrawn(subject())]);
+    assert_eq!(
+        chat.remarks(),
+        [&Remark::QuestionWithdrawn { subject: subject() }]
+    );
     let already = Answered::AlreadySo(Closing::TakenBack);
     assert_eq!(chat.answers_card(ask, "allow"), already);
     assert_eq!(chat.judges(unseen, Ruling::Allow(AllowedBy::Rule)), already);
@@ -142,7 +154,7 @@ fn a_stop_is_written_before_it_answers_every_question_cancelled() {
         let Effect::Publish(published) = effect else {
             return false;
         };
-        matches!(published.change, Change::CardClosed { .. })
+        matches!(published, Change::CardClosed { .. })
     });
     assert!(
         written < closed,
@@ -270,7 +282,7 @@ fn a_question_that_offers_no_answer_is_refused_and_not_left_open() {
     chat.shows_card(ask);
     assert!(chat.view().cards.is_empty());
     assert_eq!(answers(&chat), ["answer 8 cancelled"]);
-    assert!(matches!(chat.remarks()[..], [Remark::RefusedByRule(_)]));
+    assert!(matches!(chat.remarks()[..], [Remark::RefusedByRule { .. }]));
 }
 
 #[test]

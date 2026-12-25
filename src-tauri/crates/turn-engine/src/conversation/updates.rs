@@ -65,7 +65,7 @@ impl Conversation {
             WorkWord::Rests => self.agent_rests(),
             WorkWord::WaitsFor(described) => {
                 let waits_for = WaitsFor::read(&described, &self.view().rows);
-                self.publish(Change::WaitsFor(waits_for));
+                self.publish(Change::WaitsFor { waits_for });
             }
         }
     }
@@ -78,17 +78,19 @@ impl Conversation {
                 // A long history is no silence of the load it belongs to.
                 self.client.extend_deadlines(now);
                 if let SessionUpdate::AvailableCommandsUpdate(told) = update {
-                    self.publish(Change::Commands(commands(told.available_commands)));
+                    self.publish(Change::Commands {
+                        commands: commands(told.available_commands),
+                    });
                 } else {
                     history.hold(&update, &self.adapter, &mut self.row_ids);
                 }
                 return;
             }
             if History::draws(&update) {
-                let rows = &self.shown.view.rows;
+                let rows = &self.view.rows;
                 let change = history.tell(rows, &update, &self.adapter, &mut self.row_ids);
                 if let Some(change) = change {
-                    self.publish(Change::Row(change));
+                    self.publish(Change::Row { change });
                 }
                 return;
             }
@@ -98,17 +100,23 @@ impl Conversation {
             return;
         }
         match update {
-            SessionUpdate::AgentMessageChunk(chunk) => self.words(&chunk, RowBody::Agent),
-            SessionUpdate::AgentThoughtChunk(chunk) => self.words(&chunk, RowBody::Thought),
+            SessionUpdate::AgentMessageChunk(chunk) => {
+                self.words(&chunk, |text| RowBody::Agent { text });
+            }
+            SessionUpdate::AgentThoughtChunk(chunk) => {
+                self.words(&chunk, |text| RowBody::Thought { text });
+            }
             SessionUpdate::ToolCall(call) => self.call_told(&call),
             SessionUpdate::ToolCallUpdate(call) => self.call_updated(&call),
             SessionUpdate::Plan(plan) if self.turn.is_some() => {
                 let plan = PlanProgress::read(self.view().plan.as_ref(), &plan);
-                self.publish(Change::Plan(plan));
+                self.publish(Change::Plan { plan });
             }
             SessionUpdate::UsageUpdate(told) => self.usage_told(told),
             SessionUpdate::AvailableCommandsUpdate(told) => {
-                self.publish(Change::Commands(commands(told.available_commands)));
+                self.publish(Change::Commands {
+                    commands: commands(told.available_commands),
+                });
             }
             SessionUpdate::CurrentModeUpdate(_) | SessionUpdate::ConfigOptionUpdate(_) => {
                 self.mode_told(now);
@@ -124,7 +132,7 @@ impl Conversation {
         let limits = told.meta.as_ref().map(self.adapter.limits);
         let usage = self.view().usage.with(told, limits.unwrap_or_default());
         if usage != self.view().usage {
-            self.publish(Change::Usage(usage));
+            self.publish(Change::Usage { usage });
         }
     }
 
@@ -138,8 +146,10 @@ impl Conversation {
         let goes_on =
             last.filter(|row| std::mem::discriminant(&row.body) == std::mem::discriminant(&new));
         match (goes_on.map(|row| row.id), new) {
-            (Some(row), RowBody::Agent(text) | RowBody::Thought(text)) => {
-                self.publish(Change::Row(RowChange::Joined { row, text }));
+            (Some(row), RowBody::Agent { text } | RowBody::Thought { text }) => {
+                self.publish(Change::Row {
+                    change: RowChange::Joined { row, text },
+                });
             }
             (_, new) => drop(self.add_row(new)),
         }
@@ -148,7 +158,9 @@ impl Conversation {
     fn call_told(&mut self, call: &ToolCall) {
         let name = (self.adapter.tool_name)(call);
         let row = CallRow::read(Told::Live, call, name.as_deref());
-        self.add_row(RowBody::Call(Box::new(row)));
+        self.add_row(RowBody::Call {
+            call: Box::new(row),
+        });
     }
 
     fn call_updated(&mut self, call: &ToolCall) {
@@ -171,7 +183,9 @@ impl Conversation {
         let is_over = patch.state.as_ref().is_some_and(CallState::is_over);
         if !patch.is_empty() {
             let patch = Box::new(patch);
-            self.publish(Change::Row(RowChange::Call { row, patch }));
+            self.publish(Change::Row {
+                change: RowChange::Call { row, patch },
+            });
         }
         if is_over {
             self.allowed.take(id);
@@ -181,8 +195,12 @@ impl Conversation {
     /// An agent can try the same undescribed change many times, so one row stands for all of them
     /// after a request.
     fn refused_unstated(&mut self) {
-        let is_told = since_last_request(&self.view().rows)
-            .any(|row| row.body == RowBody::Remark(Remark::UnstatedChange));
+        let is_told = since_last_request(&self.view().rows).any(|row| {
+            row.body
+                == RowBody::Remark {
+                    remark: Remark::UnstatedChange,
+                }
+        });
         if !is_told {
             self.add_remark(Remark::UnstatedChange);
         }

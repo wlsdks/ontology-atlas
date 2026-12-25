@@ -120,7 +120,11 @@ impl History {
                 }
                 let name = (adapter.tool_name)(call);
                 let row = CallRow::read(Told::InHistory, call, name.as_deref());
-                Some(RowChange::Added(ids.row(RowBody::Call(Box::new(row)))))
+                Some(RowChange::Added {
+                    row: ids.row(RowBody::Call {
+                        call: Box::new(row),
+                    }),
+                })
             }
             SessionUpdate::ToolCallUpdate(call) => {
                 updated_call(rows, call, adapter).and_then(patched)
@@ -146,16 +150,24 @@ impl History {
             || self.starts_message(rows, chunk.message_id.as_ref());
         self.last_message.clone_from(&chunk.message_id);
         let last = rows.last().filter(|row| match voice {
-            Voice::Person => matches!(row.body, RowBody::Person(_)) && !is_new,
-            Voice::Agent => matches!(row.body, RowBody::Agent(_)),
-            Voice::Thought => matches!(row.body, RowBody::Thought(_)),
+            Voice::Person => matches!(row.body, RowBody::Person { .. }) && !is_new,
+            Voice::Agent => matches!(row.body, RowBody::Agent { .. }),
+            Voice::Thought => matches!(row.body, RowBody::Thought { .. }),
         });
         let Some(last) = last else {
-            return Some(RowChange::Added(ids.row(match voice {
-                Voice::Person => RowBody::Person(Request::told_again(text)),
-                Voice::Agent => RowBody::Agent(text.to_string()),
-                Voice::Thought => RowBody::Thought(text.to_string()),
-            })));
+            return Some(RowChange::Added {
+                row: ids.row(match voice {
+                    Voice::Person => RowBody::Person {
+                        request: Request::told_again(text),
+                    },
+                    Voice::Agent => RowBody::Agent {
+                        text: text.to_string(),
+                    },
+                    Voice::Thought => RowBody::Thought {
+                        text: text.to_string(),
+                    },
+                }),
+            });
         };
         let between = match voice {
             Voice::Person => "\n",
@@ -175,7 +187,7 @@ impl History {
             return message != self.last_message.as_ref();
         }
         rows.last().is_some_and(|row| match &row.body {
-            RowBody::Person(request) => request.shown.is_some(),
+            RowBody::Person { request } => request.shown.is_some(),
             _ => false,
         })
     }

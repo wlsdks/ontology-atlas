@@ -3,10 +3,9 @@
 use std::borrow::Cow;
 use std::fmt;
 
-#[cfg(any(test, feature = "test-hooks"))]
-use serde::Serialize;
+use atlas_contract::{Definite, PageType, WireOutput};
 use serde::de::{DeserializeOwned, IgnoredAny, MapAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 
 use super::ids::{ModeId, ModelId, OptionId, RequestId, SessionId};
@@ -278,7 +277,11 @@ impl AgentAsk {
     fn read(method: String, params: &RawValue) -> Self {
         if method == REQUEST_PERMISSION {
             // Asked in a shape nobody knows, it offers no option, and is still answered.
-            return Self::Permission(lenient::read_object(params).unwrap_or_default());
+            let read: Option<PermissionRequest> = lenient::read_object(params);
+            return Self::Permission(Box::new(PermissionRequest {
+                whole: Some(Json::of(params)),
+                ..read.unwrap_or_default()
+            }));
         }
         Self::Unknown(Unknown {
             method,
@@ -321,9 +324,12 @@ impl AgentNews {
 }
 
 /// An error an agent answered, whole: programs put their own words and codes in it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs", type = "unknown")]
 pub struct RpcError(Json);
+
+impl WireOutput for RpcError {}
+impl Definite for RpcError {}
 
 impl RpcError {
     pub const METHOD_NOT_FOUND: i64 = -32601;
@@ -357,6 +363,9 @@ pub struct PermissionRequest {
     #[serde(rename = "_meta", deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+    /// All of it as it was sent, for a person to be shown.
+    #[serde(skip)]
+    pub whole: Option<Json>,
 }
 
 impl PermissionRequest {

@@ -10,8 +10,8 @@ macro_rules! words {
         }
     )*) => {$(
         $(#[$said])*
-        #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-        #[serde(from = "String")]
+        #[derive(Debug, Clone, PartialEq, Eq, atlas_contract::PageType)]
+        #[ts(crate = "::atlas_contract::for_the_macro::ts_rs", type = "string")]
         pub enum $name {
             $($(#[$about])* $variant,)*
             /// A word these types do not know. Nothing may be allowed on the strength of it.
@@ -36,12 +36,20 @@ macro_rules! words {
             }
         }
 
-        #[cfg(any(test, feature = "test-hooks"))]
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+                String::deserialize(from).map(Self::from)
+            }
+        }
+
         impl serde::Serialize for $name {
             fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
                 to.serialize_str(self.as_str())
             }
         }
+
+        impl atlas_contract::WireOutput for $name {}
+        impl atlas_contract::Definite for $name {}
     )*};
 }
 

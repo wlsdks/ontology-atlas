@@ -20,7 +20,7 @@ fn a_switch_to_asking_between_the_verdict_and_the_line_lets_nothing_through() {
 
         app.judges().await;
         assert!(app.allowed().is_none());
-        assert_eq!(app.shown.view.cards.len(), 1);
+        assert_eq!(app.shown.cards.len(), 1);
     });
 }
 
@@ -34,7 +34,7 @@ fn a_switch_while_the_judge_looks_has_it_look_again() {
         app.judges().await;
         assert!(app.allowed().is_none());
         app.judges().await;
-        assert_eq!(app.shown.view.cards.len(), 1);
+        assert_eq!(app.shown.cards.len(), 1);
     });
 }
 
@@ -47,7 +47,7 @@ fn asking_switched_off_does_not_widen_the_open_turn() {
         app.wants_to_write(7).await;
         app.judges().await;
         assert!(app.allowed().is_none());
-        assert_eq!(app.shown.view.cards.len(), 1);
+        assert_eq!(app.shown.cards.len(), 1);
     });
 }
 
@@ -69,8 +69,16 @@ fn a_stop_passes_everything_the_program_still_has_to_say() {
             panic!("nothing changed")
         };
         let stage = TurnStage::Stopping;
-        assert_eq!(*first, Change::Phase(Phase::Working { turn, stage }));
-        assert!(rest.iter().any(|change| matches!(change, Change::Row(_))));
+        assert_eq!(
+            *first,
+            Change::Phase {
+                phase: Phase::Working { turn, stage }
+            }
+        );
+        assert!(
+            rest.iter()
+                .any(|change| matches!(change, Change::Row { .. }))
+        );
     });
 }
 

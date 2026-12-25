@@ -41,10 +41,14 @@ fn a_history_is_shown_whole_once_the_load_is_answered() {
     chat.opens();
     let rows = ["person: Light\nthe lamp.", "agent: Lit.\n\nIt glows."];
     assert_eq!(words(&chat), rows);
-    let told = chat
-        .published
-        .iter()
-        .filter(|published| matches!(published.change, Change::Row(RowChange::Told(_))));
+    let told = chat.published.iter().filter(|published| {
+        matches!(
+            published,
+            Change::Row {
+                change: RowChange::Told { .. }
+            }
+        )
+    });
     assert_eq!(told.count(), 1);
 }
 
@@ -101,7 +105,7 @@ fn an_answer_that_ended_early_is_marked_again() {
         chat.updates(chunk("agent_message_chunk", answer));
     }
     chat.opens();
-    let mark = |how| format!("remark: {:?}", Remark::EndedEarly(how));
+    let mark = |how| format!("remark: {:?}", Remark::EndedEarly { how });
     let failed = mark(EndedEarly::Failed);
     let stopped = mark(EndedEarly::Stopped);
     let unanswered = mark(EndedEarly::StoppedBeforeAnswer);
@@ -156,7 +160,8 @@ fn a_request_atlas_wrote_reads_by_its_line_and_does_not_swallow_the_next() {
         words(&chat),
         ["person: Read the lamps.", "person: And light them."]
     );
-    let RowBody::Person(first) = &chat.view().rows.iter().next().expect("a row").body else {
+    let RowBody::Person { request: first } = &chat.view().rows.iter().next().expect("a row").body
+    else {
         panic!("a request");
     };
     assert_eq!(first.shown.as_deref(), Some("Reading the lamps"));

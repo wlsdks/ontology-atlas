@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use atlas_contract::{Definite, PageType, WireOutput};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
@@ -11,9 +12,13 @@ use super::lenient;
 
 /// A JSON value as the text it was sent as, read only when something wants it. Two are equal when
 /// their texts are.
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Serialize, Deserialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs", type = "unknown")]
 pub struct Json(Box<RawValue>);
+
+impl WireOutput for Json {}
+/// Of an agent's own making, so `null` in it is the agent's word and not Atlas's.
+impl Definite for Json {}
 
 impl Json {
     pub(super) fn of(text: &RawValue) -> Self {
@@ -81,10 +86,11 @@ impl Meta {
         rows.into_iter().map(|text| Self(Json::of(text))).collect()
     }
 
-    /// A text that says something, without the space around it.
+    /// A text that says something, without the space around it. A byte order mark is space, as it is to
+    /// the page.
     pub fn word(&self) -> Option<String> {
         let text: String = self.0.parse().ok()?;
-        let word = text.trim();
+        let word = text.trim_matches(|letter: char| letter.is_whitespace() || letter == '\u{feff}');
         (!word.is_empty()).then(|| word.to_string())
     }
 

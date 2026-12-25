@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+use super::super::cards::AskState;
 use super::programs::{claude, claude_opens_in, codex, opens_in, scripted};
 use super::script::{Load, Said, Script};
 use super::*;
@@ -108,7 +109,7 @@ const KILLED_CODEX: &str = "programs/codex-acp-2.18.0/killed-with-a-card-open";
 struct Replay {
     chat: Chat,
     session: String,
-    late: Vec<Shown>,
+    late: Vec<(usize, View)>,
     judged: usize,
 }
 
@@ -182,7 +183,8 @@ impl Replay {
                 break;
             }
         }
-        self.late.push(self.chat.shown.clone());
+        self.late
+            .push((self.chat.published.len(), self.chat.shown.clone()));
     }
 
     fn plays(&mut self, rest: &[Said]) {
@@ -233,7 +235,11 @@ impl Replay {
                 let option = message["result"]["outcome"]["optionId"].as_str();
                 let cards = &self.chat.view().cards;
                 let card = cards.iter().find(|card| {
-                    serde_json::to_value(&card.question.id).is_ok_and(|id| id == message["id"])
+                    let asked = self.chat.conversation.asks.state(card.id);
+                    let Some(AskState::Open { question, .. }) = asked else {
+                        return false;
+                    };
+                    serde_json::to_value(&question.id).is_ok_and(|id| id == message["id"])
                 });
                 if let (Some(option), Some(card)) = (option, card.map(|card| card.id)) {
                     assert_eq!(self.chat.answers_card(card, option), Answered::Taken);
@@ -247,11 +253,11 @@ impl Replay {
         let mut dump = vec![status(&self.chat.view().phase).to_string()];
         for row in &self.chat.view().rows {
             dump.push(match &row.body {
-                RowBody::Person(request) => format!("user {}", json!(request.text)),
-                RowBody::Agent(text) => format!("agent {}", json!(text)),
-                RowBody::Thought(text) => format!("thought {}", json!(text)),
-                RowBody::Call(call) => format!("tool {}", call_told(call)),
-                RowBody::Remark(remark) => format!("notice {}", json!(remark_told(remark))),
+                RowBody::Person { request } => format!("user {}", json!(request.text)),
+                RowBody::Agent { text } => format!("agent {}", json!(text)),
+                RowBody::Thought { text } => format!("thought {}", json!(text)),
+                RowBody::Call { call } => format!("tool {}", call_told(call)),
+                RowBody::Remark { remark } => format!("notice {}", json!(remark_told(remark))),
             });
         }
         let sent = self.chat.wrote.iter();
@@ -264,11 +270,14 @@ impl Replay {
 
 fn status(phase: &Phase) -> &'static str {
     match phase {
-        Phase::AtRest | Phase::Broken(Trouble::ProgramEnded) => "exited",
+        Phase::AtRest
+        | Phase::Broken {
+            trouble: Trouble::ProgramEnded,
+        } => "exited",
         Phase::Starting => "starting",
         Phase::Ready => "ready",
         Phase::Working { .. } => "thinking",
-        Phase::Failed(_) | Phase::Broken(_) => "error",
+        Phase::Failed { .. } | Phase::Broken { .. } => "error",
     }
 }
 
@@ -280,7 +289,7 @@ fn call_told(call: &CallRow) -> Value {
         CallState::Failed => "failed",
         CallState::Cancelled => "cancelled",
         CallState::Interrupted => "interrupted",
-        CallState::Unknown(word) => word,
+        CallState::Other { word } => word,
     };
     let id = call.call.as_ref().map_or("", |id| id.as_str());
     json!([
@@ -295,20 +304,28 @@ fn call_told(call: &CallRow) -> Value {
 fn remark_told(remark: &Remark) -> (&'static str, Option<&str>) {
     let of = |subject: &'static str| (subject, Some("one.txt"));
     match remark {
-        Remark::QuestionWithdrawn(_) => of("question-withdrawn"),
+        Remark::QuestionWithdrawn { .. } => of("question-withdrawn"),
         Remark::StoppedAfterAllow { .. } => of("stopped-after-allow"),
         Remark::UnstatedChange => ("unstated-change", None),
-        Remark::EndedEarly(EndedEarly::Stopped) => ("turn-stopped", None),
-        Remark::EndedEarly(EndedEarly::StoppedBeforeAnswer) => ("turn-stopped-before-answer", None),
-        Remark::EndedEarly(EndedEarly::Failed) => ("turn-failed", None),
-        Remark::EndedEarly(EndedEarly::OnRefusal) => ("turn-ended-on-refusal", None),
+        Remark::EndedEarly {
+            how: EndedEarly::Stopped,
+        } => ("turn-stopped", None),
+        Remark::EndedEarly {
+            how: EndedEarly::StoppedBeforeAnswer,
+        } => ("turn-stopped-before-answer", None),
+        Remark::EndedEarly {
+            how: EndedEarly::Failed,
+        } => ("turn-failed", None),
+        Remark::EndedEarly {
+            how: EndedEarly::OnRefusal,
+        } => ("turn-ended-on-refusal", None),
         Remark::ModeSetBack { .. } => ("mode-set-back", None),
         Remark::ModeNotSetBack { .. } => ("mode-not-set-back", None),
         Remark::ModeMoved {
             into: MovedInto::Asking,
             ..
         } => ("mode-moved-asking", None),
-        Remark::RefusedByRule(_) => of("auto-refused"),
+        Remark::RefusedByRule { .. } => of("auto-refused"),
         remark => panic!("the page showed none of these: {remark:?}"),
     }
 }
@@ -357,9 +374,9 @@ fn every_recording_shows_and_sends_what_the_page_did() {
         if ours != page {
             writeln!(told, "== {name}\n-- page\n{page}\n-- ours\n{ours}").expect("a string");
         }
-        for mut late in replay.late {
-            for published in &replay.chat.published {
-                assert_ne!(late.follow(published), Followed::Missed, "{name}");
+        for (from, mut late) in replay.late {
+            for change in &replay.chat.published[from..] {
+                late.take(change);
             }
             assert_eq!(late, replay.chat.shown, "{name}");
         }

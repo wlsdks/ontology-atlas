@@ -1,19 +1,12 @@
 use std::future::{Future, poll_fn};
 use std::pin::pin;
-use std::task::Poll;
+use std::task::{Poll, ready};
 
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Instant, sleep_until};
 
 #[cfg(test)]
 mod tests;
-
-/// How many inputs wait before whoever sends one waits too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Waiting {
-    pub commands: usize,
-    pub lines: usize,
-}
 
 /// What reaches one actor, the most pressing first: its cell, then a command, then a line of the
 /// program it holds. So a stop passes whatever the program still has to say, and a program that
@@ -22,16 +15,16 @@ pub struct Waiting {
 pub struct Mailbox<Cell, Command, Line> {
     cell: watch::Receiver<Cell>,
     commands: mpsc::Receiver<Command>,
-    lines: mpsc::Receiver<Line>,
+    /// Of the program it holds now.
+    lines: Option<mpsc::Receiver<Line>>,
 }
 
 /// Where others leave what an actor is to hear.
 #[derive(Debug)]
-pub struct Address<Cell, Command, Line> {
+pub struct Address<Cell, Command> {
     /// Written at once, however busy the actor is. The last value counts.
     pub cell: watch::Sender<Cell>,
     pub commands: mpsc::Sender<Command>,
-    pub lines: mpsc::Sender<Line>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -40,6 +33,8 @@ pub enum Next<Command, Line> {
     Cell,
     Command(Command),
     Line(Line),
+    /// Nobody can send a line of the program any more, and none waits. Told once.
+    LinesEnded,
     /// The deadline has passed.
     Time,
     /// Nobody can send a command any more, and none waits.
@@ -47,21 +42,33 @@ pub enum Next<Command, Line> {
 }
 
 impl<Cell, Command, Line> Mailbox<Cell, Command, Line> {
-    pub fn new(cell: Cell, waiting: Waiting) -> (Address<Cell, Command, Line>, Self) {
+    /// `waiting` commands wait before whoever sends one waits too.
+    pub fn new(cell: Cell, waiting: usize) -> (Address<Cell, Command>, Self) {
         let (cell, cell_read) = watch::channel(cell);
-        let (commands, commands_read) = mpsc::channel(waiting.commands);
-        let (lines, lines_read) = mpsc::channel(waiting.lines);
-        let address = Address {
-            cell,
-            commands,
-            lines,
-        };
+        let (commands, commands_read) = mpsc::channel(waiting);
+        let address = Address { cell, commands };
         let mailbox = Self {
             cell: cell_read,
             commands: commands_read,
-            lines: lines_read,
+            lines: None,
         };
         (address, mailbox)
+    }
+
+    /// Where the lines of a program go from now on, of which `waiting` wait. Nothing more is heard of the
+    /// program before it, not even what it had said already.
+    pub fn listen(&mut self, waiting: usize) -> mpsc::Sender<Line> {
+        let (lines, lines_read) = mpsc::channel(waiting);
+        self.lines = Some(lines_read);
+        lines
+    }
+
+    pub fn stop_listening(&mut self) {
+        self.lines = None;
+    }
+
+    pub const fn is_listening(&self) -> bool {
+        self.lines.is_some()
     }
 
     /// What the cell holds now, which then counts as heard.
@@ -101,11 +108,14 @@ impl<Cell, Command, Line> Mailbox<Cell, Command, Line> {
             if time.as_mut().poll(context).is_ready() {
                 return Poll::Ready(Next::Time);
             }
-            match self.lines.poll_recv(context) {
-                Poll::Ready(Some(line)) => Poll::Ready(Next::Line(line)),
-                // No program is held now, and another may be.
-                Poll::Ready(None) | Poll::Pending => Poll::Pending,
+            let Some(lines) = &mut self.lines else {
+                return Poll::Pending;
+            };
+            let line = ready!(lines.poll_recv(context));
+            if line.is_none() {
+                self.lines = None;
             }
+            Poll::Ready(line.map_or(Next::LinesEnded, Next::Line))
         })
         .await
     }

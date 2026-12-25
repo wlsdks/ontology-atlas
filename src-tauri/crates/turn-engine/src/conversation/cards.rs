@@ -1,16 +1,18 @@
 //! The agent's questions: each is judged first, and one the judge leaves to a person is a card that
 //! stays until it is answered, taken back, or its turn ends.
 
+use atlas_contract::wire;
 use std::sync::Arc;
 
 use super::remark::{Refusal, Remark};
 use super::turn::TurnId;
 use crate::protocol::question::Question;
-use agent_protocol::{ModeId, OptionId, OptionKind, RequestId};
+use agent_protocol::{Json, ModeId, OptionId, OptionKind, RequestId};
 
 /// A question by Atlas's own number: a program numbers its questions again each time it starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct AskId(usize);
+#[wire(output)]
+pub struct AskId(u32);
 
 /// A question for the judge, with what it was asked under.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +34,7 @@ pub struct Judged {
 
 /// What a row or a card calls the question's object.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct Subject {
     /// A file as its folder names it, or a tool.
     pub target: String,
@@ -39,6 +42,7 @@ pub struct Subject {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum CallDoes {
     Reads,
     Writes,
@@ -64,18 +68,23 @@ pub enum AllowedBy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum AskBecause {
     Permission,
     /// The turn has removed as many concepts as go without a card: those, and this one.
-    Removals(Vec<String>),
+    Removals {
+        concepts: Vec<String>,
+    },
 }
 
 /// A question a person answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct Card {
     pub id: AskId,
     pub turn: Option<TurnId>,
-    pub question: Arc<Question>,
+    /// What the program sent, for a person to be shown.
+    pub request: Option<Json>,
     pub subject: Subject,
     pub does: CallDoes,
     pub because: AskBecause,
@@ -83,6 +92,7 @@ pub struct Card {
 
 /// How a question ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum Closing {
     Allowed,
     Refused,
@@ -118,7 +128,10 @@ pub(super) struct Ask {
 #[derive(Debug, Clone)]
 pub(super) enum AskState {
     Judging(Arc<Question>),
-    Open(Arc<Card>),
+    Open {
+        question: Arc<Question>,
+        card: Arc<Card>,
+    },
     Closed(Closing),
 }
 
@@ -139,7 +152,7 @@ impl Asks {
         turn: Option<TurnId>,
         question: Arc<Question>,
     ) -> AskId {
-        let id = AskId(self.0.len());
+        let id = AskId(u32::try_from(self.0.len()).unwrap_or(u32::MAX));
         self.0.push(Ask {
             id,
             request,
@@ -150,7 +163,11 @@ impl Asks {
     }
 
     pub(super) fn get_mut(&mut self, id: AskId) -> Option<&mut Ask> {
-        self.0.get_mut(id.0)
+        self.0.get_mut(id.0 as usize)
+    }
+
+    pub(super) fn state(&self, id: AskId) -> Option<&AskState> {
+        Some(&self.0.get(id.0 as usize)?.state)
     }
 
     /// The open question the program knows by `request`. The last ones are the open ones.
@@ -188,8 +205,12 @@ impl AllowedBy {
     pub(super) fn remark(self, subject: &Subject) -> Option<Remark> {
         match self {
             Self::Reading => None,
-            Self::Rule => Some(Remark::AllowedByRule(subject.clone())),
-            Self::Setting => Some(Remark::AppliedUnasked(subject.clone())),
+            Self::Rule => Some(Remark::AllowedByRule {
+                subject: subject.clone(),
+            }),
+            Self::Setting => Some(Remark::AppliedUnasked {
+                subject: subject.clone(),
+            }),
         }
     }
 }

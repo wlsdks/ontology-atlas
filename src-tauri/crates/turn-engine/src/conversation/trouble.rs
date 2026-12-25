@@ -2,11 +2,15 @@
 
 use crate::protocol::client::CallFailure;
 use agent_protocol::{ModeId, RpcError};
+use atlas_contract::wire;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum Trouble {
     /// The program's own error, whole: what kind it is can be read only from its words.
-    Refused(RpcError),
+    Refused {
+        error: RpcError,
+    },
     TimedOut,
     NotWritten,
     /// It opened a conversation without a name.
@@ -21,6 +25,7 @@ pub enum Trouble {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum ModeAdvice {
     TryAgain,
     /// A new chat would fail the same way: only the setting that every write asks is left.
@@ -30,7 +35,7 @@ pub enum ModeAdvice {
 impl From<CallFailure> for Trouble {
     fn from(failure: CallFailure) -> Self {
         match failure {
-            CallFailure::Refused(error) => Self::Refused(error),
+            CallFailure::Refused(error) => Self::Refused { error },
             CallFailure::TimedOut => Self::TimedOut,
             CallFailure::NotWritten => Self::NotWritten,
             CallFailure::Unnamed => Self::Unnamed,
@@ -45,7 +50,7 @@ const SHORTEST_ECHO_LETTERS: usize = 16;
 impl Trouble {
     /// Whether the agent's words only say this trouble again.
     pub(super) fn is_echoed_by(&self, said: &str) -> bool {
-        let Self::Refused(error) = self else {
+        let Self::Refused { error } = self else {
             return false;
         };
         let one_spaced = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");

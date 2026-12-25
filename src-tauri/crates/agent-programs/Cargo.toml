@@ -16,6 +16,7 @@ doctest = false
 
 [dependencies]
 agent-protocol = { path = "../agent-protocol" }
+atlas-contract = { path = "../atlas-contract" }
 serde_json = "1.0.157"
 
 [dev-dependencies]

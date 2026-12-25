@@ -1,5 +1,6 @@
 //! A turn: from a request, or from the program going on by itself, to its end.
 
+use atlas_contract::wire;
 use std::fmt;
 use std::time::Instant;
 
@@ -14,8 +15,10 @@ use crate::limits::STOP_ANSWER;
 use crate::protocol::client::{CallFailure, Reply};
 use agent_protocol::{PromptBlock, StopReason, TurnEnded};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TurnId(pub(super) u64);
+/// Later turns are greater.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[wire(output)]
+pub struct TurnId(pub(super) u32);
 
 impl fmt::Display for TurnId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -32,6 +35,7 @@ pub enum OpenedBy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum TurnStage {
     /// The request has not gone to the agent.
     Preparing,
@@ -40,6 +44,7 @@ pub enum TurnStage {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum TurnOutcome {
     Completed,
     /// By the person or Atlas, whatever the agent said of it.
@@ -47,8 +52,12 @@ pub enum TurnOutcome {
     /// The agent ended the whole turn over one refusal.
     OnRefusal,
     /// The agent stopped short, for a reason of its own.
-    CutShort(StopReason),
-    Failed(Trouble),
+    CutShort {
+        reason: StopReason,
+    },
+    Failed {
+        trouble: Trouble,
+    },
 }
 
 /// Why a request was not taken.
@@ -144,14 +153,14 @@ impl Conversation {
         if self.turn.is_some() {
             return Err(NotSent::TurnOpen);
         }
-        if !matches!(self.view().phase, Phase::Ready | Phase::Failed(_)) {
+        if !matches!(self.view().phase, Phase::Ready | Phase::Failed { .. }) {
             return Err(NotSent::NotOpen);
         }
         self.modes.give_another_chance();
         self.end_history();
-        self.publish(Change::Plan(None));
+        self.publish(Change::Plan { plan: None });
         self.mark_ended_early();
-        self.add_row(RowBody::Person(request));
+        self.add_row(RowBody::Person { request });
         let id = self.open_turn(OpenedBy::Request, Progress::Preparing, Phase::Ready);
         self.tell_standing();
         Ok(id)
@@ -178,7 +187,12 @@ impl Conversation {
         }
         if !self.is_asking_now() {
             let trouble = self.mode_trouble();
-            return self.end_turn(TurnOutcome::Failed(trouble.clone()), Phase::Failed(trouble));
+            return self.end_turn(
+                TurnOutcome::Failed {
+                    trouble: trouble.clone(),
+                },
+                Phase::Failed { trouble },
+            );
         }
         let Some(session) = self.view().session.clone() else {
             return;
@@ -189,7 +203,7 @@ impl Conversation {
             .iter()
             .rev()
             .find_map(|row| match &row.body {
-                RowBody::Person(request) => Some(request.as_sent()),
+                RowBody::Person { request } => Some(request.as_sent()),
                 _ => None,
             });
         let prompt = vec![PromptBlock::Text {
@@ -226,7 +240,7 @@ impl Conversation {
             return StopTaken::Yes;
         }
         self.cancel_at_agent();
-        self.publish(Change::Phase(phase));
+        self.publish(Change::Phase { phase });
         self.cut_off_allowed_calls();
         StopTaken::Yes
     }
@@ -274,10 +288,12 @@ impl Conversation {
                 let outcome = if turn.is_stopping() {
                     TurnOutcome::Stopped
                 } else {
-                    TurnOutcome::Failed(trouble.clone())
+                    TurnOutcome::Failed {
+                        trouble: trouble.clone(),
+                    }
                 };
                 self.drop_echo(&trouble);
-                self.end_turn(outcome, Phase::Failed(trouble));
+                self.end_turn(outcome, Phase::Failed { trouble });
             }
         }
     }
@@ -287,7 +303,7 @@ impl Conversation {
     pub(super) fn agent_works(&mut self, now: Instant) {
         self.works = Works::Yes;
         let rests_as = self.view().phase.clone();
-        if self.turn.is_some() || !matches!(rests_as, Phase::Ready | Phase::Failed(_)) {
+        if self.turn.is_some() || !matches!(rests_as, Phase::Ready | Phase::Failed { .. }) {
             return;
         }
         self.end_history();
@@ -323,7 +339,7 @@ impl Conversation {
         };
         let (id, phase) = (turn.id, turn.phase());
         self.turn = Some(turn);
-        self.publish(Change::Phase(phase));
+        self.publish(Change::Phase { phase });
         self.effects.push_back(Effect::TurnOpened { turn: id, by });
         id
     }
@@ -332,7 +348,7 @@ impl Conversation {
         if let Some(turn) = &mut self.turn {
             turn.progress = progress;
             let phase = turn.phase();
-            self.publish(Change::Phase(phase));
+            self.publish(Change::Phase { phase });
         }
     }
 }
@@ -348,6 +364,6 @@ fn outcome(ended: TurnEnded) -> TurnOutcome {
     match ended.stop_reason {
         None | Some(StopReason::EndTurn) => TurnOutcome::Completed,
         Some(StopReason::Cancelled) => TurnOutcome::OnRefusal,
-        Some(reason) => TurnOutcome::CutShort(reason),
+        Some(reason) => TurnOutcome::CutShort { reason },
     }
 }

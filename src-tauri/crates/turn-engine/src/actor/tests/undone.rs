@@ -95,15 +95,17 @@ fn without_an_undo_the_request_goes_and_every_write_asks() {
             assert!(app.wrote("session/prompt"));
             app.wants_to_write(7).await;
             app.judges().await;
-            assert_eq!(app.shown.view.cards.len(), 1);
+            assert_eq!(app.shown.cards.len(), 1);
             let reason = if lost {
                 "store-unavailable"
             } else {
                 "too-many-files"
             };
-            let said = Remark::Holder(HolderRemark::UndoUnavailable {
-                reason: reason.to_string(),
-            });
+            let said = Remark::Holder {
+                says: HolderRemark::UndoUnavailable {
+                    reason: reason.to_string(),
+                },
+            };
             assert_eq!(app.remarks(), [&said], "said once");
         }
     });
@@ -123,7 +125,12 @@ fn a_write_that_would_go_with_an_undo_says_once_why_it_asks() {
             app.wants_to_write(id).await;
             app.judges().await;
         }
-        assert_eq!(app.shown.view.cards.len(), 2);
-        assert_eq!(app.remarks(), [&Remark::Holder(HolderRemark::UndoNotReady)]);
+        assert_eq!(app.shown.cards.len(), 2);
+        assert_eq!(
+            app.remarks(),
+            [&Remark::Holder {
+                says: HolderRemark::UndoNotReady
+            }]
+        );
     });
 }

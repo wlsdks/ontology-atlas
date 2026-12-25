@@ -17,13 +17,13 @@ pub use actor::{
 };
 pub use conversation::{
     AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Author, Beginning, CallDoes,
-    CallOutput, CallPatch, CallRow, CallState, Card, Change, Closing, ContextFill, Conversation,
-    Effect, EndBecause, EndedEarly, EndedRequest, Followed, Found, HolderRemark, Judged, LogNote,
-    Memory, ModeAdvice, ModesBefore, MovedInto, NotChosen, NotSent, Offered, Offers, OpenedBy,
-    Past, Phase, PlanProgress, PlanSteps, Position, ProgramEnd, Published, Refusal, RefusedBecause,
-    Remark, Remembered, Request, Resume, Row, RowBody, RowChange, RowId, Rows, Ruling, Shown,
-    Standing, StopTaken, Subject, Told, Trouble, TurnId, TurnOutcome, TurnStage, Usage, View,
-    WaitsFor,
+    CallOutput, CallPatch, CallRow, CallState, Card, Change, Closing, Command, ContextFill,
+    Conversation, Cost, Effect, EndBecause, EndedEarly, EndedRequest, File, Found, HolderRemark,
+    Judged, LogNote, Memory, ModeAdvice, ModesBefore, MovedInto, NotChosen, NotSent, OfferedMode,
+    OfferedModel, Offers, OpenedBy, Past, PastConversation, Phase, PlanProgress, PlanSteps,
+    ProgramEnd, Refusal, RefusedBecause, Remark, Remembered, Request, Resume, Row, RowBody,
+    RowChange, RowId, Rows, Ruling, Standing, StopTaken, Subject, Told, Trouble, TurnId,
+    TurnOutcome, TurnStage, Usage, View, WaitsFor,
 };
 pub use protocol::client::{
     CallFailure, Heard, ModeMove, Notice, OpenedSession, Opening, ProtocolClient, Reply, Step,

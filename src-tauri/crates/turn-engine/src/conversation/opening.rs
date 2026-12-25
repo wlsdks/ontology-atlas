@@ -1,6 +1,7 @@
 //! How a conversation opens on a program that just started: which one, with which model, and in which
 //! mode. Nothing is sent before the mode is known.
 
+use atlas_contract::Moment;
 use std::cmp::Reverse;
 use std::time::Instant;
 
@@ -14,9 +15,9 @@ use super::modes::{Chat, ModesBefore, is_known};
 use super::remark::Remark;
 use super::rows::{RowBody, RowChange};
 use super::trouble::Trouble;
-use super::view::{Change, Past, Phase};
+use super::view::{Change, Past, PastConversation, Phase};
 use super::{Conversation, Waiting};
-use crate::protocol::client::{CallFailure, OpenedSession, Opening, ProtocolClient, Reply};
+use crate::protocol::client::{CallFailure, OpenedSession, Opening, Reply};
 use agent_programs::OpensIn;
 use agent_protocol::{ClientInfo, ModeId, ModelId, SessionId, SessionRow};
 
@@ -82,12 +83,14 @@ pub(super) enum WorkMode {
 impl Conversation {
     /// Speaks to a program that just started. The conversation's own rows stay where they are.
     pub fn open(&mut self, beginning: Beginning, now: Instant) -> Result<(), AlreadyRuns> {
-        if !matches!(self.view().phase, Phase::AtRest | Phase::Broken(_)) {
+        if !self.has_no_program() {
             return Err(AlreadyRuns);
         }
-        self.client = ProtocolClient::new(self.adapter);
+        self.client.starts_again();
         self.modes.begin(beginning.asking, beginning.modes_before);
-        self.publish(Change::Phase(Phase::Starting));
+        self.publish(Change::Phase {
+            phase: Phase::Starting,
+        });
         let call = self.client.initialize(beginning.client_info.clone(), now);
         self.waiting.push((call, Waiting::Opening));
         self.start = Some(Start {
@@ -129,7 +132,7 @@ impl Conversation {
             }
             (Stage::SettingModel(model), answer) => {
                 match answer {
-                    Ok(_) => self.publish(Change::Model(Some(model))),
+                    Ok(_) => self.publish(Change::Model { model: Some(model) }),
                     Err(failure) => self.log(LogNote::ModelNotSet(failure)),
                 }
                 self.set_opening_mode(start, now);
@@ -176,16 +179,17 @@ impl Conversation {
     }
 
     fn newest(&self, resume: &Resume) -> Option<SessionId> {
-        let Past::Listed(rows) = &self.view().past else {
+        let Past::Listed {
+            conversations: rows,
+        } = &self.view().past
+        else {
             return None;
         };
         let Resume::Latest { first } = resume else {
             return None;
         };
-        let asked = rows
-            .iter()
-            .find(|row| Some(&row.session_id) == first.as_ref());
-        Some(asked.or_else(|| rows.first())?.session_id.clone())
+        let asked = rows.iter().find(|row| Some(&row.session) == first.as_ref());
+        Some(asked.or_else(|| rows.first())?.session.clone())
     }
 
     fn load_or_make(&mut self, start: Start, session: Option<SessionId>, now: Instant) {
@@ -212,14 +216,23 @@ impl Conversation {
     /// What came of the history stays, also when the new conversation does not open either.
     fn not_loaded(&mut self, start: Start, asked: SessionId, failure: CallFailure, now: Instant) {
         self.log(LogNote::NotLoaded(failure));
-        let told = self.history.take().map(|history| history.rows.into_vec());
-        let mut told = told.unwrap_or_default();
-        let instead_of = told.is_empty().then_some(asked);
-        if !told.is_empty() {
-            told.push(self.row_ids.row(RowBody::Remark(Remark::HistoryCutShort)));
-            self.show_history(told);
+        let is_shown = self.keep_history_told();
+        self.make(start, (!is_shown).then_some(asked), now);
+    }
+
+    /// Shows what was told of a conversation whose load goes no further. Whether there was any.
+    pub(super) fn keep_history_told(&mut self) -> bool {
+        let is_loading = |history: &mut History| history.stage != Loading::Answered;
+        let told = self.history.take_if(is_loading);
+        let mut told = told.map_or_default(|history| history.rows.into_vec());
+        if told.is_empty() {
+            return false;
         }
-        self.make(start, instead_of, now);
+        told.push(self.row_ids.row(RowBody::Remark {
+            remark: Remark::HistoryCutShort,
+        }));
+        self.show_history(told);
+        true
     }
 
     fn loaded(
@@ -257,14 +270,18 @@ impl Conversation {
     /// The program neither ends nor asks again for a call an interruption left open.
     fn show_history(&mut self, told: Vec<super::Row>) {
         if !told.is_empty() {
-            self.publish(Change::Row(RowChange::Told(told)));
+            self.publish(Change::Row {
+                change: RowChange::Told { rows: told },
+            });
         }
         self.interrupt_calls(super::Told::InHistory, super::RowId(0));
     }
 
     fn adopt(&mut self, start: Start, opened: &OpenedSession, now: Instant) {
         self.listed_modes = listed_modes(opened).to_vec();
-        self.publish(Change::Session(opened.session_id.clone()));
+        self.publish(Change::Session {
+            session: opened.session_id.clone(),
+        });
         let offers = Offers::read(opened, &self.adapter);
         let models = opened.opened.models.as_ref();
         let current = models.and_then(|models| models.current_model_id.clone());
@@ -272,9 +289,11 @@ impl Conversation {
             let is_offered = offers.models.iter().any(|model| model.id == *kept);
             is_offered && current.as_ref() != Some(kept)
         });
-        self.publish(Change::Offers(offers));
-        self.publish(Change::Model(current));
-        self.publish(Change::Mode(opened.mode.clone()));
+        self.publish(Change::Offers { offers });
+        self.publish(Change::Model { model: current });
+        self.publish(Change::Mode {
+            mode: opened.mode.clone(),
+        });
         // Before the mode, so the mode is the last thing this start sets.
         if let Some(model) = kept {
             let session = opened.session_id.clone();
@@ -289,7 +308,9 @@ impl Conversation {
         self.show_known_mode();
         let mode = self.view().mode.clone();
         self.modes.has_opened(start.chat);
-        self.publish(Change::Phase(Phase::Ready));
+        self.publish(Change::Phase {
+            phase: Phase::Ready,
+        });
         if let Some(mode) = mode {
             let left = seen.filter(|seen| *seen != mode);
             let is_offered = self.mode_kind(&mode).is_offered();
@@ -313,11 +334,17 @@ impl Conversation {
 
     pub(super) fn past_answered(&mut self, answer: Result<Reply, CallFailure>) {
         match answer {
-            Ok(Reply::Listed(rows)) => self.publish(Change::Past(Past::Listed(newest_first(rows)))),
+            Ok(Reply::Listed(rows)) => self.publish(Change::Past {
+                past: Past::Listed {
+                    conversations: newest_first(&rows),
+                },
+            }),
             Ok(_) => {}
             Err(failure) => {
                 self.log(LogNote::NotListed(failure));
-                self.publish(Change::Past(Past::Unreadable));
+                self.publish(Change::Past {
+                    past: Past::Unreadable,
+                });
             }
         }
     }
@@ -326,17 +353,26 @@ impl Conversation {
         self.start = None;
         self.history = None;
         self.waiting.clear();
-        self.publish(Change::Phase(Phase::Broken(trouble)));
+        self.publish(Change::Phase {
+            phase: Phase::Broken { trouble },
+        });
         self.effects
             .push_back(Effect::EndProgram(EndBecause::NotOpened));
     }
 }
 
 /// A row without a readable time stays below the dated ones, in the program's own order.
-fn newest_first(mut rows: Vec<SessionRow>) -> Vec<SessionRow> {
-    rows.sort_by_cached_key(|row| {
-        let told = row.updated_at.as_deref();
-        Reverse(told.and_then(iso_time::parse_iso))
-    });
-    rows
+fn newest_first(rows: &[SessionRow]) -> Vec<PastConversation> {
+    let read = |row: &SessionRow| PastConversation {
+        session: row.session_id.clone(),
+        title: row.title.clone(),
+        updated_at: row.updated_at.as_deref().and_then(told_moment),
+    };
+    let mut past: Vec<_> = rows.iter().map(read).collect();
+    past.sort_by_key(|conversation| Reverse(conversation.updated_at));
+    past
+}
+
+fn told_moment(text: &str) -> Option<Moment> {
+    iso_time::parse_iso(text).and_then(Moment::at_epoch_ms)
 }

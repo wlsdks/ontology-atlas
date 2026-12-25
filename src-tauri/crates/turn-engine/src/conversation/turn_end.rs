@@ -15,11 +15,13 @@ impl Conversation {
     /// The agent often says its failure in its own words too, and the trouble says it once.
     pub(super) fn drop_echo(&mut self, trouble: &Trouble) {
         let echo = self.view().rows.last().filter(|row| match &row.body {
-            RowBody::Agent(said) => trouble.is_echoed_by(said),
+            RowBody::Agent { text: said } => trouble.is_echoed_by(said),
             _ => false,
         });
         if let Some(row) = echo.map(|row| row.id) {
-            self.publish(Change::Row(RowChange::Removed(row)));
+            self.publish(Change::Row {
+                change: RowChange::Removed { row },
+            });
         }
     }
 
@@ -41,8 +43,10 @@ impl Conversation {
             self.allowed.forget_ended();
         }
         self.note_ended_early(&outcome, turn.is_with_agent());
-        self.publish(Change::LastTurn(outcome.clone()));
-        self.publish(Change::Phase(phase));
+        self.publish(Change::LastTurn {
+            outcome: outcome.clone(),
+        });
+        self.publish(Change::Phase { phase });
         let turn = turn.id;
         self.effects.push_back(Effect::TurnEnded { turn, outcome });
     }
@@ -51,13 +55,15 @@ impl Conversation {
     pub(super) fn interrupt_calls(&mut self, told: Told, after: RowId) {
         let rows = self.view().rows.iter();
         let open = rows.filter(|row| match &row.body {
-            RowBody::Call(call) => call.told == told && row.id > after && call.state.is_open(),
+            RowBody::Call { call } => call.told == told && row.id > after && call.state.is_open(),
             _ => false,
         });
         let open: Vec<RowId> = open.map(|row| row.id).collect();
         for row in open {
             let patch = CallPatch::interrupted();
-            self.publish(Change::Row(RowChange::Call { row, patch }));
+            self.publish(Change::Row {
+                change: RowChange::Call { row, patch },
+            });
         }
     }
 
@@ -66,7 +72,7 @@ impl Conversation {
             TurnOutcome::Completed => return,
             TurnOutcome::Stopped => EndedEarly::Stopped,
             TurnOutcome::OnRefusal => EndedEarly::OnRefusal,
-            TurnOutcome::CutShort(_) | TurnOutcome::Failed(_) => EndedEarly::Failed,
+            TurnOutcome::CutShort { .. } | TurnOutcome::Failed { .. } => EndedEarly::Failed,
         };
         self.unmarked = Some(how);
         // The end of any other turn is told by `LastTurn` until something is asked again.

@@ -1,6 +1,7 @@
 //! Claude, through `claude-agent-acp`. Recorded with 0.119.2.
 
 use agent_protocol::{Meta, PermissionRequest, SessionId, ToolCall, Unknown};
+use atlas_contract::{Fraction, Moment};
 use serde_json::Value;
 
 use crate::Program;
@@ -99,9 +100,9 @@ fn limit(window: &Meta) -> Option<LimitUse> {
     let resets_at = window.member("resetsAt")?.number()?.as_i64()?;
     let is_plain =
         (0.0..=10.0).contains(&used_fraction) && (1..100_000_000_000).contains(&resets_at);
-    is_plain.then_some(LimitUse {
-        used_fraction,
-        resets_at_ms: resets_at * 1000,
+    Some(LimitUse {
+        used_fraction: Fraction::of(used_fraction).filter(|_| is_plain)?,
+        resets_at: Moment::at_epoch_ms(resets_at * 1000)?,
     })
 }
 

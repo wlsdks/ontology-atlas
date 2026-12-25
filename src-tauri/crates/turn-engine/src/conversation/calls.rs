@@ -1,14 +1,17 @@
 //! The row of a tool call.
 
+use super::told::File;
 use super::tool_output::CallOutput;
 use super::visible::is_hidden;
 use crate::limits::{CALLED_FILE_BYTES, CALLED_FILES};
 use agent_protocol::{Json, Location, ToolCall, ToolCallId, ToolKind, ToolStatus};
+use atlas_contract::{Count, wire};
 
 /// A tool of a tool server keeps its machine name for a title: every reader of the row goes by it.
 const OF_A_SERVER: &str = "mcp__";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub struct CallRow {
     pub call: Option<ToolCallId>,
     pub title: String,
@@ -16,19 +19,21 @@ pub struct CallRow {
     pub state: CallState,
     pub input: Option<Json>,
     /// The files the call says it touches: untrusted text, not files found.
-    pub files: Vec<Location>,
+    pub files: Vec<File>,
     pub output: Option<CallOutput>,
     pub told: Told,
 }
 
 /// Only a call told live is something to act on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[wire(output)]
 pub enum Told {
     Live,
     InHistory,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[wire(output)]
 pub enum CallState {
     Pending,
     InProgress,
@@ -38,17 +43,21 @@ pub enum CallState {
     Cancelled,
     /// Its turn or its program ended first. What it did is unknown.
     Interrupted,
-    Unknown(String),
+    /// In a word nobody has recorded.
+    Other {
+        word: String,
+    },
 }
 
 /// What an update changed of a call; `None` is unchanged.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[wire(output)]
 pub struct CallPatch {
     pub title: Option<String>,
     pub kind: Option<ToolKind>,
     pub state: Option<CallState>,
     pub input: Option<Json>,
-    pub files: Option<Vec<Location>>,
+    pub files: Option<Vec<File>>,
     pub output: Option<CallOutput>,
 }
 
@@ -60,7 +69,7 @@ impl From<&ToolStatus> for CallState {
             ToolStatus::Completed => Self::Completed,
             ToolStatus::Failed => Self::Failed,
             ToolStatus::Cancelled => Self::Cancelled,
-            ToolStatus::Unknown(word) => Self::Unknown(word.clone()),
+            ToolStatus::Unknown(word) => Self::Other { word: word.clone() },
         }
     }
 }
@@ -152,10 +161,14 @@ fn title<'a>(call: &'a ToolCall, name: Option<&'a str>) -> Option<&'a str> {
 }
 
 /// The files in the order sent, without a path that reads as another or is longer than a file's.
-fn files(locations: &[Location]) -> Vec<Location> {
+fn files(locations: &[Location]) -> Vec<File> {
     let is_plain = |path: &str| {
         !path.trim().is_empty() && path.len() <= CALLED_FILE_BYTES && !path.contains(is_hidden)
     };
     let plain = locations.iter().filter(|file| is_plain(&file.path));
-    plain.take(CALLED_FILES).cloned().collect()
+    let files = plain.take(CALLED_FILES).map(|file| File {
+        path: file.path.clone(),
+        line: file.line.map(Count::of),
+    });
+    files.collect()
 }

@@ -11,8 +11,8 @@ use turn_judge::{
 use crate::actor::*;
 use crate::conversation::tests::{SESSION, a_program, beginning, request};
 use crate::conversation::{
-    Change, EndBecause, LogNote, Published, Remark, Remembered, Resume, RowBody, Shown, Standing,
-    TurnId, TurnOutcome,
+    Change, EndBecause, LogNote, Remark, Remembered, Resume, RowBody, Standing, TurnId,
+    TurnOutcome, View,
 };
 use agent_protocol::test_goldens::value;
 use agent_protocol::{AgentLine, ModelId, OptionId};
@@ -39,7 +39,7 @@ pub(super) enum Did {
 enum Told {
     Did(Did),
     Wrote(String, oneshot::Sender<()>),
-    Published(Published),
+    Published(Change),
     Stands(Standing),
     Ended(TurnId, TurnOutcome),
     EndProgram(EndBecause),
@@ -62,8 +62,8 @@ impl Host for App {
         self.tell(Told::EndProgram(because));
     }
 
-    fn publish(&mut self, published: Published) {
-        self.tell(Told::Published(published));
+    fn publish(&mut self, change: Change) {
+        self.tell(Told::Published(change));
     }
 
     fn stands(&mut self, standing: Standing) {
@@ -102,8 +102,10 @@ pub(super) struct Played {
     /// Every line, by its method or as `answer <id> <option>`.
     pub(super) written: Vec<String>,
     pub(super) loses_lines: bool,
+    /// Its pipe is full: a line is given and nobody says that it arrived.
+    pub(super) keeps_lines: Option<Vec<oneshot::Sender<()>>>,
     pub(super) did: VecDeque<Did>,
-    pub(super) shown: Shown,
+    pub(super) shown: View,
     pub(super) changes: Vec<Change>,
     pub(super) standing: Option<Standing>,
     pub(super) ended: Vec<(TurnId, TurnOutcome)>,
@@ -133,11 +135,10 @@ impl Played {
         let (tells, told) = mpsc::channel(1024);
         let on = Handle::current();
         let held = hold(&on, held_in(), a_program(), asking, App(tells));
-        let Held {
-            handle,
-            lines,
-            ends,
-        } = held;
+        let Held { handle, ends } = held;
+        // The setting is the conversation's own, whatever the beginning says.
+        let beginning = beginning(Resume::New, Asking::EveryWrite);
+        let lines = handle.open(beginning).await.unwrap().unwrap();
         let mut app = Self {
             handle,
             lines,
@@ -146,21 +147,22 @@ impl Played {
             calls: HashMap::new(),
             written: Vec::new(),
             loses_lines: false,
+            keeps_lines: None,
             did: VecDeque::new(),
-            shown: Shown::default(),
+            shown: View::default(),
             changes: Vec::new(),
             standing: None,
             ended: Vec::new(),
             ended_programs: Vec::new(),
         };
-        // The setting is the conversation's own, whatever the beginning says.
-        let opened = app
-            .handle
-            .open(beginning(Resume::New, Asking::EveryWrite))
-            .await;
-        assert_eq!(opened, Ok(Ok(())));
         app.settle().await;
-        app.answers("initialize", json!({ "protocolVersion": 1 }))
+        app.opens().await;
+        app
+    }
+
+    /// The program answers all it is asked as it opens.
+    pub(super) async fn opens(&mut self) {
+        self.answers("initialize", json!({ "protocolVersion": 1 }))
             .await;
         let modes = json!({
             "sessionId": SESSION,
@@ -169,9 +171,21 @@ impl Played {
                 "availableModes": [{ "id": "default", "name": "Default" }],
             },
         });
-        app.answers("session/new", modes).await;
-        assert_eq!(app.standing, Some(Standing::Rests), "{:?}", app.written);
-        app
+        self.answers("session/new", modes).await;
+        assert_eq!(self.standing, Some(Standing::Rests), "{:?}", self.written);
+    }
+
+    /// Nobody can reach the conversation any more.
+    pub(super) async fn let_go(&mut self) {
+        let another = hold(
+            &Handle::current(),
+            held_in(),
+            a_program(),
+            Asking::EveryWrite,
+            App(mpsc::channel(8).0),
+        );
+        drop(std::mem::replace(&mut self.handle, another.handle));
+        self.settle().await;
     }
 
     /// Takes whatever happens until everybody waits.
@@ -181,9 +195,9 @@ impl Played {
             match told {
                 Told::Did(did) => self.did.push_back(did),
                 Told::Wrote(line, written) => self.wrote_line(&line, written),
-                Told::Published(published) => {
-                    self.shown.follow(&published);
-                    self.changes.push(published.change);
+                Told::Published(change) => {
+                    self.shown.take(&change);
+                    self.changes.push(change);
                 }
                 Told::Stands(standing) => self.standing = Some(standing),
                 Told::Ended(turn, outcome) => self.ended.push((turn, outcome)),
@@ -210,7 +224,10 @@ impl Played {
         if self.loses_lines {
             return;
         }
-        let _ = written.send(());
+        match &mut self.keeps_lines {
+            Some(kept) => kept.push(written),
+            None => drop(written.send(())),
+        }
         if line.get("id").is_some() && !method.is_empty() {
             let calls = self.calls.entry(method).or_default();
             calls.push_back(line["id"].clone());
@@ -264,17 +281,29 @@ impl Played {
 
     /// The program asks before a call it names `tool`.
     pub(super) async fn wants(&mut self, id: u64, tool: &str, input: Value) {
+        self.wants_in(SESSION, id, tool, input).await;
+    }
+
+    pub(super) async fn wants_of_kind(&mut self, kind: &str, id: u64, tool: &str, input: Value) {
+        self.asks_for(SESSION, kind, id, tool, input).await;
+    }
+
+    pub(super) async fn wants_in(&mut self, session: &str, id: u64, tool: &str, input: Value) {
+        self.asks_for(session, "edit", id, tool, input).await;
+    }
+
+    async fn asks_for(&mut self, session: &str, kind: &str, id: u64, tool: &str, input: Value) {
         self.updates(json!({
             "sessionUpdate": "tool_call", "toolCallId": format!("call-{id}"), "title": tool,
-            "kind": "edit", "status": "pending", "rawInput": input,
+            "kind": kind, "status": "pending", "rawInput": input,
         }))
         .await;
         self.says(json!({
             "jsonrpc": "2.0", "id": id, "method": "session/request_permission",
             "params": {
-                "sessionId": SESSION,
+                "sessionId": session,
                 "toolCall": {
-                    "toolCallId": format!("call-{id}"), "title": tool, "kind": "edit",
+                    "toolCallId": format!("call-{id}"), "title": tool, "kind": kind,
                     "rawInput": input,
                 },
                 "options": [
@@ -331,7 +360,7 @@ impl Played {
     }
 
     pub(super) async fn person_answers(&mut self, option: &str, rest: Rest) -> Answered {
-        let card = self.shown.view.cards.first().expect("a card").id;
+        let card = self.shown.cards.first().expect("a card").id;
         let answer = PersonAnswer {
             ask: card,
             option: OptionId::new(option),
@@ -360,18 +389,18 @@ impl Played {
     }
 
     pub(super) fn remarks(&self) -> Vec<&Remark> {
-        let rows = self.shown.view.rows.iter();
+        let rows = self.shown.rows.iter();
         let remarks = rows.filter_map(|row| match &row.body {
-            RowBody::Remark(remark) => Some(remark),
+            RowBody::Remark { remark } => Some(remark),
             _ => None,
         });
         remarks.collect()
     }
 
     pub(super) fn agent_words(&self) -> Vec<&str> {
-        let rows = self.shown.view.rows.iter();
+        let rows = self.shown.rows.iter();
         let words = rows.filter_map(|row| match &row.body {
-            RowBody::Agent(words) => Some(words.as_str()),
+            RowBody::Agent { text: words } => Some(words.as_str()),
             _ => None,
         });
         words.collect()

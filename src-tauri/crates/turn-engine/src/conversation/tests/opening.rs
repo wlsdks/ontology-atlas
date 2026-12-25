@@ -71,10 +71,15 @@ fn a_mode_that_is_not_taken_opens_nothing_and_ends_the_program() {
             mode: Some(mode("default")),
             advice: ModeAdvice::TryAgain,
         };
-        assert_eq!(chat.view().phase, Phase::Broken(trouble.clone()));
+        assert_eq!(
+            chat.view().phase,
+            Phase::Broken {
+                trouble: trouble.clone()
+            }
+        );
         assert_eq!(chat.ended_programs(), [EndBecause::NotOpened]);
         chat.ends(ProgramEnd::Asked);
-        assert_eq!(chat.view().phase, Phase::Broken(trouble));
+        assert_eq!(chat.view().phase, Phase::Broken { trouble });
         assert_eq!(
             chat.conversation.prompt(request("Go.")),
             Err(NotSent::NotOpen)
@@ -117,7 +122,7 @@ fn a_new_conversation_whose_asking_mode_is_unsure_points_to_the_setting() {
         mode: Some(mode("default")),
         advice: ModeAdvice::ChangeTheSetting,
     };
-    assert_eq!(chat.view().phase, Phase::Broken(trouble));
+    assert_eq!(chat.view().phase, Phase::Broken { trouble });
 }
 
 #[test]
@@ -149,10 +154,13 @@ fn the_newest_conversation_opens_unless_the_one_wanted_is_listed() {
         answer["sessionId"] = json!(opened);
         chat.answers("session/load", answer);
         assert_eq!(chat.view().session, Some(SessionId::new(opened)));
-        let Past::Listed(past) = &chat.view().past else {
+        let Past::Listed {
+            conversations: past,
+        } = &chat.view().past
+        else {
             panic!("{:?}", chat.view().past);
         };
-        let order: Vec<&str> = past.iter().map(|row| row.session_id.as_str()).collect();
+        let order: Vec<&str> = past.iter().map(|row| row.session.as_str()).collect();
         assert_eq!(order, ["new", "old", "undated"]);
     }
 }
@@ -218,7 +226,12 @@ fn a_program_that_ends_as_it_starts_is_broken_and_can_be_opened_again() {
     let mut chat = Chat::new(claude());
     chat.begin(beginning(Resume::New, Asking::ByTheRule));
     chat.ends(ProgramEnd::ByItself);
-    assert_eq!(chat.view().phase, Phase::Broken(Trouble::ProgramEnded));
+    assert_eq!(
+        chat.view().phase,
+        Phase::Broken {
+            trouble: Trouble::ProgramEnded
+        }
+    );
     chat.begin(beginning(Resume::New, Asking::ByTheRule));
     chat.opens();
     assert_eq!(chat.view().phase, Phase::Ready);

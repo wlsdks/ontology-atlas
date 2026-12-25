@@ -170,6 +170,14 @@ impl ProtocolClient {
         }
     }
 
+    /// For a program that starts after the one spoken to so far.
+    pub fn starts_again(&mut self) {
+        *self = Self {
+            calls: Calls::after(&self.calls),
+            ..Self::new(self.adapter)
+        };
+    }
+
     pub fn next_step(&mut self) -> Option<Step> {
         self.steps.pop_front()
     }

@@ -7,7 +7,7 @@ use turn_judge::{
 };
 
 use crate::conversation::{
-    Answered, Asked, EndBecause, LogNote, Published, RefusedBecause, Remembered, Standing, Subject,
+    Answered, Asked, Change, EndBecause, LogNote, RefusedBecause, Remembered, Standing, Subject,
     TurnId, TurnOutcome,
 };
 use agent_protocol::{ModelId, ToolCallId};
@@ -16,17 +16,17 @@ use agent_protocol::{ModelId, ToolCallId};
 /// called, and one that owes an answer is given where to put it. An answer that is dropped counts as
 /// the careful one.
 pub trait Host: Send + 'static {
-    /// The line goes to the program's input, whole and before any later one. `written` is answered
-    /// once it did.
+    /// The line goes to the input of the program opened last, whole and before any later one. `written` is
+    /// answered once it did, and dropped with a line that never will.
     fn write(&mut self, line: String, written: oneshot::Sender<()>);
     /// The program's whole process group is to end, and its end told with its lines.
     fn end_program(&mut self, because: EndBecause);
-    fn publish(&mut self, published: Published);
+    fn publish(&mut self, change: Change);
     fn stands(&mut self, standing: Standing);
-    /// Dropped, the person is asked.
+    /// Dropped, or not answered in time, the person is asked.
     fn judge(&mut self, judging: Judging, found: oneshot::Sender<Says>);
     /// Carries the judge's allow through the door, which hands it back to
-    /// [`super::ConversationHandle::allow`]. Dropped, the person is asked.
+    /// [`super::ConversationHandle::allow`]. Dropped, or not back in time, the person is asked.
     fn allow(&mut self, judged: JudgedAnswer);
     fn undo(&mut self, step: UndoStep);
     fn turn_ended(&mut self, turn: TurnId, outcome: &TurnOutcome);

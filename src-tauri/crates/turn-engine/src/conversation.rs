@@ -38,18 +38,18 @@ pub use calls::{CallPatch, CallRow, CallState, Told};
 pub use cards::{
     AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Closing, Judged, Ruling, Subject,
 };
-pub use choices::{Offered, Offers};
+pub use choices::{OfferedMode, OfferedModel, Offers};
 pub use effect::{Effect, EndBecause, LogNote, Memory, Remembered, Standing};
 pub use ended_early::EndedRequest;
 pub use modes::{ModesBefore, NotChosen};
 pub use opening::{AlreadyRuns, Beginning, Resume};
 pub use remark::{EndedEarly, HolderRemark, MovedInto, Refusal, RefusedBecause, Remark};
 pub use rows::{Author, Request, Row, RowBody, RowChange, RowId, Rows};
-pub use told::{ContextFill, PlanProgress, PlanSteps, Usage, WaitsFor};
+pub use told::{Command, ContextFill, Cost, File, PlanProgress, PlanSteps, Usage, WaitsFor};
 pub use tool_output::{CallOutput, Found};
 pub use trouble::{ModeAdvice, Trouble};
 pub use turn::{NotSent, OpenedBy, StopTaken, TurnId, TurnOutcome, TurnStage};
-pub use view::{Change, Followed, Past, Phase, Position, Published, Shown, View};
+pub use view::{Change, Past, PastConversation, Phase, View};
 
 use allowed::AllowedCalls;
 use cards::Asks;
@@ -78,11 +78,11 @@ pub struct Conversation {
     client: ProtocolClient,
     /// The calls of the client whose answer changes something here.
     waiting: Vec<(CallId, Waiting)>,
-    shown: Shown,
+    view: View,
     row_ids: RowIds,
     start: Option<Start>,
     history: Option<History>,
-    turns: u64,
+    turns: u32,
     turn: Option<Turn>,
     works: Works,
     asks: Asks,
@@ -116,7 +116,7 @@ impl Conversation {
             client: ProtocolClient::new(adapter),
             adapter,
             waiting: Vec::new(),
-            shown: Shown::default(),
+            view: View::default(),
             row_ids: RowIds::default(),
             start: None,
             history: None,
@@ -137,12 +137,6 @@ impl Conversation {
 
     pub fn next_effect(&mut self) -> Option<Effect> {
         self.effects.pop_front()
-    }
-
-    /// Where someone who attaches now begins. Changes still waiting in [`Self::next_effect`] are part
-    /// of it, and [`Shown::follow`] passes over them.
-    pub const fn shown(&self) -> &Shown {
-        &self.shown
     }
 
     /// A line of the program.
@@ -171,7 +165,26 @@ impl Conversation {
 
     /// Something only the holder of the program knows.
     pub fn remark(&mut self, remark: HolderRemark) {
-        self.add_remark(Remark::Holder(remark));
+        self.add_remark(Remark::Holder { says: remark });
+    }
+
+    /// Whether a program may be opened: none runs, as far as this conversation knows.
+    pub(crate) fn has_no_program(&self) -> bool {
+        matches!(self.view().phase, Phase::AtRest | Phase::Broken { .. })
+    }
+
+    /// An answer did not reach the program, which waits for it without end: nothing else will either.
+    pub(crate) fn answer_not_written(&mut self) {
+        self.log(LogNote::AnswerNotWritten);
+        let trouble = Trouble::NotWritten;
+        let phase = Phase::Broken {
+            trouble: trouble.clone(),
+        };
+        self.end_turn(TurnOutcome::Failed { trouble }, phase.clone());
+        self.publish_changed(Change::Phase { phase });
+        self.effects
+            .push_back(Effect::EndProgram(EndBecause::NotWritten));
+        self.tell_standing();
     }
 
     /// The program is gone. The rows stay, and [`Self::open`] goes on with them.
@@ -180,7 +193,7 @@ impl Conversation {
         self.cut_off_allowed_calls();
         self.allowed = AllowedCalls::default();
         self.abandon_modes();
-        self.client = ProtocolClient::new(self.adapter);
+        self.client.starts_again();
         self.waiting.clear();
         self.heard.clear();
         for ask in self.asks.open_where(|_| true) {
@@ -188,43 +201,52 @@ impl Conversation {
         }
         let outcome = match how {
             ProgramEnd::Asked => TurnOutcome::Stopped,
-            ProgramEnd::ByItself => TurnOutcome::Failed(Trouble::ProgramEnded),
+            ProgramEnd::ByItself => TurnOutcome::Failed {
+                trouble: Trouble::ProgramEnded,
+            },
         };
         self.end_turn(outcome, phase.clone());
+        self.keep_history_told();
         self.end_history();
         // What the program had started ended with it.
         self.interrupt_calls(Told::Live, RowId(0));
         self.start = None;
         self.works = Works::No;
-        self.publish_changed(Change::Plan(None));
-        self.publish_changed(Change::WaitsFor(WaitsFor::default()));
-        self.publish_changed(Change::Phase(phase));
+        self.publish_changed(Change::Plan { plan: None });
+        self.publish_changed(Change::WaitsFor {
+            waits_for: WaitsFor::default(),
+        });
+        self.publish_changed(Change::Phase { phase });
         self.tell_standing();
     }
 
     fn phase_without_program(&self, how: ProgramEnd) -> Phase {
         let is_stopping = self.turn.as_ref().is_some_and(Turn::is_stopping);
         match &self.view().phase {
-            Phase::Broken(trouble) => Phase::Broken(trouble.clone()),
+            Phase::Broken { trouble } => Phase::Broken {
+                trouble: trouble.clone(),
+            },
             _ if how == ProgramEnd::Asked || is_stopping => Phase::AtRest,
-            Phase::Failed(trouble) => Phase::Broken(trouble.clone()),
+            Phase::Failed { trouble } => Phase::Broken {
+                trouble: trouble.clone(),
+            },
             Phase::Ready if self.view().cards.is_empty() => Phase::AtRest,
             Phase::AtRest => Phase::AtRest,
-            Phase::Starting | Phase::Ready | Phase::Working { .. } => {
-                Phase::Broken(Trouble::ProgramEnded)
-            }
+            Phase::Starting | Phase::Ready | Phase::Working { .. } => Phase::Broken {
+                trouble: Trouble::ProgramEnded,
+            },
         }
     }
 
-    const fn view(&self) -> &View {
-        &self.shown.view
+    pub(crate) const fn view(&self) -> &View {
+        &self.view
     }
 
     /// The conversation the program has open and takes a request in.
     fn open_session(&self) -> Option<SessionId> {
         let is_open = matches!(
             self.view().phase,
-            Phase::Ready | Phase::Failed(_) | Phase::Working { .. }
+            Phase::Ready | Phase::Failed { .. } | Phase::Working { .. }
         );
         self.view().session.clone().filter(|_| is_open)
     }
@@ -237,23 +259,21 @@ impl Conversation {
 
     fn has_rows(&self) -> bool {
         let mut rows = self.view().rows.iter();
-        rows.any(|row| !matches!(row.body, RowBody::Remark(_)))
+        rows.any(|row| !matches!(row.body, RowBody::Remark { .. }))
     }
 
     /// The only way this conversation's state changes.
     fn publish(&mut self, change: Change) {
-        let position = self.shown.position.next();
-        let published = Published { position, change };
-        self.shown.follow(&published);
-        self.effects.push_back(Effect::Publish(published));
+        self.view.take(&change);
+        self.effects.push_back(Effect::Publish(change));
     }
 
     fn publish_changed(&mut self, change: Change) {
         let view = self.view();
         let is_known = match &change {
-            Change::Plan(plan) => view.plan == *plan,
-            Change::WaitsFor(waits_for) => view.waits_for == *waits_for,
-            Change::Phase(phase) => view.phase == *phase,
+            Change::Plan { plan } => view.plan == *plan,
+            Change::WaitsFor { waits_for } => view.waits_for == *waits_for,
+            Change::Phase { phase } => view.phase == *phase,
             _ => false,
         };
         if !is_known {
@@ -264,12 +284,14 @@ impl Conversation {
     fn add_row(&mut self, body: RowBody) -> RowId {
         let row = self.row_ids.row(body);
         let id = row.id;
-        self.publish(Change::Row(RowChange::Added(row)));
+        self.publish(Change::Row {
+            change: RowChange::Added { row },
+        });
         id
     }
 
     fn add_remark(&mut self, remark: Remark) -> RowId {
-        self.add_row(RowBody::Remark(remark))
+        self.add_row(RowBody::Remark { remark })
     }
 
     fn remember(&mut self, remembered: Remembered) {
@@ -325,14 +347,14 @@ impl Conversation {
     fn tell_standing(&mut self) {
         let view = self.view();
         let standing = match (&view.phase, view.cards.first()) {
-            (Phase::AtRest | Phase::Broken(_), _) => Standing::NoProgram,
-            (Phase::Starting, _) => Standing::Starting,
+            (Phase::AtRest | Phase::Broken { .. }, _) => Standing::NoProgram,
+            (Phase::Starting, None) => Standing::Starting,
             (_, Some(card)) => Standing::WaitsForPerson {
                 card: card.id,
                 turn: card.turn,
             },
             (Phase::Working { turn, .. }, None) => Standing::Works(*turn),
-            (Phase::Ready | Phase::Failed(_), None) => Standing::Rests,
+            (Phase::Ready | Phase::Failed { .. }, None) => Standing::Rests,
         };
         if standing != self.standing {
             self.standing = standing;

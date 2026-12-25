@@ -53,6 +53,14 @@ pub(super) struct Calls {
 }
 
 impl Calls {
+    /// None, numbered on from those of `before`: a late word on one of them is of no call made now.
+    pub(super) const fn after(before: &Self) -> Self {
+        Self {
+            made: before.made,
+            open: Vec::new(),
+        }
+    }
+
     pub(super) fn open(&mut self, asked: Asked, now: Instant) -> CallId {
         self.made += 1;
         let id = CallId(self.made);

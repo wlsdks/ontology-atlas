@@ -18,6 +18,7 @@ doctest = false
 actor-kit = { path = "../actor-kit" }
 agent-programs = { path = "../agent-programs" }
 agent-protocol = { path = "../agent-protocol" }
+atlas-contract = { path = "../atlas-contract" }
 iso-time = { path = "../iso-time" }
 serde = { version = "1", features = ["derive"] }
 # `raw_value` measures a tool's answer without a copy of it.

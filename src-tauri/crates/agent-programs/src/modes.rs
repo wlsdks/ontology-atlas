@@ -43,9 +43,21 @@ const PROFILE: &str = "permission-profile:";
 /// Kinds a program tells beside a mode: one approves for the person, the other stops asking.
 const NEVER_ASKING_KINDS: [&str; 2] = ["auto_review", "full_access"];
 /// The kinds that leave a measured mode what it was measured to be.
-const PLAIN_KINDS: [&str; 2] = ["standard", "plan"];
+const PLAIN_KINDS: [&str; 2] = ["standard", PLAN];
+const PLAN: &str = "plan";
 
 impl ModeHabits {
+    /// Whether `mode` is for a plan: a person who chose it wants nothing changed yet. A program may have
+    /// such a mode under another name, and says so by its kind.
+    pub fn plans(offered: &[ModeChoice], mode: &ModeId) -> bool {
+        let wanted = plain(mode.as_str());
+        let is_told_so = offered.iter().any(|choice| {
+            let is_wanted = |id: &ModeId| plain(id.as_str()) == wanted;
+            choice.id.as_ref().is_some_and(is_wanted) && kind_told(choice).as_deref() == Some(PLAN)
+        });
+        wanted == PLAN || is_told_so
+    }
+
     /// Judged on the list the program offered: a mode that is not on it, or is on it twice, is never
     /// [`ModeKind::Asks`].
     pub fn kind(&self, offered: &[ModeChoice], mode: &ModeId) -> ModeKind {

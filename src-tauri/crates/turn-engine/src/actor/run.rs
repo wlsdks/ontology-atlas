@@ -8,7 +8,8 @@ use turn_judge::{
     Allowed, Asking, Because, JudgedAllow, Mandate, Narrowing, Request, Verdict, WithUndo,
 };
 
-use super::command::{Command, FromProgram, PersonAnswer, Pressing, Rest};
+use super::ProgramLines;
+use super::command::{Command, FromProgram, LineId, Lost, PersonAnswer, Pressing, Reached, Rest};
 use super::host::{
     AllowTaken, HeldIn, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
     WhatTurnDid,
@@ -16,10 +17,12 @@ use super::host::{
 use super::open_turn::{OpenTurn, UndoTold, mandate_of};
 use super::write_groups::WriteGroups;
 use crate::conversation::{
-    AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Change, Conversation, Effect,
-    HolderRemark, Judged, OpenedBy, Published, Refusal, RefusedBecause, Ruling, Subject, TurnId,
+    AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Beginning, CallDoes, Card, Change,
+    Conversation, Effect, EndBecause, HolderRemark, Judged, OpenedBy, ProgramEnd, Refusal,
+    RefusedBecause, Ruling, Subject, TurnId,
 };
-use agent_protocol::{AtlasSaid, OptionKind};
+use crate::limits::{JUDGE_ANSWER, UNDO_ANSWER, WAITING_LINES};
+use agent_protocol::AtlasSaid;
 
 /// The one folder a turn on the organization may change.
 const ORGANIZATION: &str = "organization";
@@ -35,6 +38,7 @@ pub(super) struct Actor<H> {
     host: H,
     /// Weak: a conversation nobody else reaches ends.
     to_itself: mpsc::WeakSender<Command>,
+    mailbox: Mailbox<Pressing, Command, FromProgram>,
     asking: Asking,
     /// Of the request being taken.
     terms: Option<Box<TurnTerms>>,
@@ -44,7 +48,20 @@ pub(super) struct Actor<H> {
     groups: WriteGroups,
     /// Judged one after another, for one that is allowed counts for the next.
     questions: VecDeque<Asked>,
-    judging: Option<(Asked, Judgement)>,
+    judging: Option<BeingJudged>,
+    /// It waits for the lines before it.
+    carried: Option<(JudgedAnswer, oneshot::Sender<AllowTaken>)>,
+    lines: u64,
+    /// The lines nobody has said to have reached the program, in order.
+    on_their_way: Vec<LineId>,
+}
+
+/// With the host: first for a verdict, and after an allow with the door.
+#[derive(Debug)]
+struct BeingJudged {
+    asked: Asked,
+    judgement: Judgement,
+    until: Instant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,13 +77,15 @@ impl<H: Host> Actor<H> {
         conversation: Conversation,
         host: H,
         to_itself: mpsc::WeakSender<Command>,
-        asking: Asking,
+        mut mailbox: Mailbox<Pressing, Command, FromProgram>,
     ) -> Self {
+        let asking = mailbox.cell().asking;
         Self {
             held_in: Arc::new(held_in),
             conversation,
             host,
             to_itself,
+            mailbox,
             asking,
             terms: None,
             turn: None,
@@ -74,24 +93,56 @@ impl<H: Host> Actor<H> {
             groups: WriteGroups::default(),
             questions: VecDeque::new(),
             judging: None,
+            carried: None,
+            lines: 0,
+            on_their_way: Vec::new(),
         }
     }
 
-    pub(super) async fn run(mut self, mut mailbox: Mailbox<Pressing, Command, FromProgram>) {
+    pub(super) async fn run(mut self) {
         loop {
-            let deadline = self.conversation.next_deadline();
-            let (next, now) = mailbox.next(deadline).await;
-            let pressing = *mailbox.cell();
+            let deadline = self.next_deadline();
+            let (next, now) = self.mailbox.next(deadline).await;
+            let pressing = *self.mailbox.cell();
             // Whatever came, no answer goes out under a setting or a turn the person took back.
             self.hear_pressing(pressing, now);
             match next {
                 Next::Cell => {}
                 Next::Command(command) => self.take(command, now),
                 Next::Line(said) => self.hear(said, now),
-                Next::Time => self.conversation.pass_time(now),
-                Next::Closed => return,
+                Next::LinesEnded => self.program_ended(ProgramEnd::ByItself),
+                Next::Time => self.pass_time(now),
+                Next::Closed => return self.let_go(now),
             }
-            self.do_what_follows();
+            self.do_what_follows(now);
+        }
+    }
+
+    fn next_deadline(&self) -> Option<Instant> {
+        let judged = self.judging.as_ref().map(|judging| judging.until);
+        let undo = self.turn.as_ref().and_then(OpenTurn::undo_deadline);
+        let conversation = self.conversation.next_deadline();
+        conversation.into_iter().chain(judged).chain(undo).min()
+    }
+
+    fn pass_time(&mut self, now: Instant) {
+        if let Some(late) = self.judging.take_if(|judging| judging.until <= now) {
+            self.rule(&late.asked, ASKS);
+        }
+        if let Some(turn) = &self.turn
+            && turn.undo_deadline().is_some_and(|until| until <= now)
+        {
+            self.undo_taken(turn.id, None, now);
+        }
+        self.conversation.pass_time(now);
+    }
+
+    /// Nobody can reach the conversation any more, so whatever it had begun ends with it.
+    fn let_go(mut self, now: Instant) {
+        if self.mailbox.is_listening() {
+            self.host.end_program(EndBecause::LetGo);
+            self.program_ended(ProgramEnd::Asked);
+            self.do_what_follows(now);
         }
     }
 
@@ -108,26 +159,45 @@ impl<H: Host> Actor<H> {
         if stop.is_some() && stop == self.turn.as_ref().map(|turn| turn.id) {
             self.conversation.stop(now);
         }
-        self.do_what_follows();
+        self.do_what_follows(now);
     }
 
     fn hear(&mut self, said: FromProgram, now: Instant) {
         match said {
             FromProgram::Said(line) => self.conversation.hear(line, now),
             FromProgram::IsFetched => self.conversation.is_fetching(now),
-            FromProgram::Ended(how) => {
-                self.questions.clear();
-                self.conversation.program_ended(how);
-            }
+            FromProgram::Ended(how) => self.program_ended(how),
         }
+    }
+
+    fn program_ended(&mut self, how: ProgramEnd) {
+        self.mailbox.stop_listening();
+        self.on_their_way.clear();
+        self.conversation.program_ended(how);
+    }
+
+    fn open(
+        &mut self,
+        mut beginning: Beginning,
+        now: Instant,
+    ) -> Result<ProgramLines, AlreadyRuns> {
+        if !self.conversation.has_no_program() {
+            return Err(AlreadyRuns);
+        }
+        if self.mailbox.is_listening() {
+            // The program before is not known to have ended, and nothing more is heard of it.
+            self.program_ended(ProgramEnd::Asked);
+        }
+        beginning.asking = self.asking;
+        self.conversation.open(beginning, now)?;
+        Ok(ProgramLines(self.mailbox.listen(WAITING_LINES)))
     }
 
     /// An answer nobody waits for any more is no failure of the conversation.
     fn take(&mut self, command: Command, now: Instant) {
         match command {
-            Command::Open(mut beginning, told) => {
-                beginning.asking = self.asking;
-                let _ = told.send(self.conversation.open(*beginning, now));
+            Command::Open(beginning, told) => {
+                let _ = told.send(self.open(*beginning, now));
             }
             Command::Prompt(request, terms, told) => {
                 self.terms = Some(terms);
@@ -136,9 +206,7 @@ impl<H: Host> Actor<H> {
             Command::Answer(answer, told) => {
                 let _ = told.send(self.answer(&answer));
             }
-            Command::Allow(judged, told) => {
-                let _ = told.send(self.allow(*judged));
-            }
+            Command::Allow(judged, told) => self.arrived(*judged, told),
             Command::ChooseModel(model, told) => {
                 let _ = told.send(self.conversation.choose_model(model, now));
             }
@@ -147,7 +215,7 @@ impl<H: Host> Actor<H> {
             }
             Command::Judged(ask, found) => {
                 if let Some((asked, judgement)) = self.end_judging(ask) {
-                    self.judged(asked, judgement, found.map(|found| *found));
+                    self.judged(asked, judgement, found.map(|found| *found), now);
                 }
             }
             Command::NotAllowed(ask) => {
@@ -156,17 +224,17 @@ impl<H: Host> Actor<H> {
                 }
             }
             Command::UndoTaken(turn, taken) => self.undo_taken(turn, taken, now),
-            Command::NotWritten(call) => self.conversation.not_written(call, now),
+            Command::Wrote(line, reached) => self.wrote(line, reached, now),
         }
     }
 
-    fn do_what_follows(&mut self) {
+    fn do_what_follows(&mut self, now: Instant) {
         while let Some(effect) = self.conversation.next_effect() {
             match effect {
                 Effect::Write(said) => self.write(&said),
-                Effect::Publish(published) => self.publish(published),
+                Effect::Publish(change) => self.publish(change),
                 Effect::Judge(asked) => self.questions.push_back(asked),
-                Effect::TurnOpened { turn, by } => self.turn_opened(turn, by),
+                Effect::TurnOpened { turn, by } => self.turn_opened(turn, by, now),
                 Effect::TurnEnded { turn, outcome } => {
                     if let Some(ended) = self.turn.take() {
                         self.last_mandate = ended.mandate;
@@ -181,38 +249,56 @@ impl<H: Host> Actor<H> {
                 Effect::Log(note) => self.host.log(note),
             }
         }
-        self.judge_next();
+        if self.send_carried(now) {
+            return self.do_what_follows(now);
+        }
+        self.judge_next(now);
     }
 
-    /// A lost answer or stop has no answer of its own: the stop's deadline covers it.
     fn write(&mut self, said: &AtlasSaid) {
-        let written = match said {
-            AtlasSaid::Calls { id, .. } => {
-                let call = *id;
-                self.owes(move |written: Option<()>| match written {
-                    Some(()) => None,
-                    None => Some(Command::NotWritten(call)),
-                })
-            }
-            AtlasSaid::Cancels(_) | AtlasSaid::Answers { .. } => oneshot::channel().0,
+        self.lines += 1;
+        let line = LineId(self.lines);
+        self.on_their_way.push(line);
+        let lost = match said {
+            AtlasSaid::Calls { id, .. } => Lost::Call(*id),
+            AtlasSaid::Answers { .. } => Lost::Answer,
+            AtlasSaid::Cancels(_) => Lost::Stop,
         };
+        let written = self.owes(move |written: Option<()>| {
+            let reached = written.map_or(Reached::Nobody(lost), |()| Reached::TheProgram);
+            Some(Command::Wrote(line, reached))
+        });
         if let Ok(line) = said.line() {
             self.host.write(line, written);
         }
     }
 
-    fn publish(&mut self, published: Published) {
+    fn wrote(&mut self, line: LineId, reached: Reached, now: Instant) {
+        let on_its_way = self.on_their_way.iter().position(|one| *one == line);
+        let Some(at) = on_its_way else {
+            // It was for a program that has ended.
+            return;
+        };
+        self.on_their_way.remove(at);
+        match reached {
+            Reached::TheProgram | Reached::Nobody(Lost::Stop) => {}
+            Reached::Nobody(Lost::Call(call)) => self.conversation.not_written(call, now),
+            Reached::Nobody(Lost::Answer) => self.conversation.answer_not_written(),
+        }
+    }
+
+    fn publish(&mut self, change: Change) {
         if self.turn.is_some()
-            && let Change::Row(change) = &published.change
+            && let Change::Row { change } = &change
         {
             for step in self.groups.follow(change) {
                 self.host.undo(step);
             }
         }
-        self.host.publish(published);
+        self.host.publish(change);
     }
 
-    fn turn_opened(&mut self, turn: TurnId, by: OpenedBy) {
+    fn turn_opened(&mut self, turn: TurnId, by: OpenedBy, now: Instant) {
         let mandate = match by {
             OpenedBy::Request => {
                 let terms = self.terms.take();
@@ -223,14 +309,15 @@ impl<H: Host> Actor<H> {
                 kept.map(|kept| Mandate::made_again(kept, self.asking))
             }
         };
-        self.turn = Some(OpenTurn::new(turn, mandate));
+        self.turn = Some(OpenTurn::new(turn, mandate, now + UNDO_ANSWER));
         self.groups = WriteGroups::default();
         let taken = self.owes(move |taken| Some(Command::UndoTaken(turn, taken)));
         self.host.undo(UndoStep::Begin { turn, taken });
     }
 
     fn undo_taken(&mut self, turn: TurnId, taken: Option<UndoTaken>, now: Instant) {
-        let Some(open) = self.turn.as_mut().filter(|open| open.id == turn) else {
+        let is_waited_for = |open: &&mut OpenTurn| open.id == turn && open.takes_its_undo();
+        let Some(open) = self.turn.as_mut().filter(is_waited_for) else {
             return;
         };
         let taken = taken.unwrap_or_else(|| UndoTaken::Unavailable {
@@ -245,46 +332,71 @@ impl<H: Host> Actor<H> {
         self.conversation.turn_prepared(turn, now);
     }
 
-    fn judge_next(&mut self) {
+    /// One question after another. One that closed meanwhile holds up nobody.
+    fn judge_next(&mut self, now: Instant) {
+        let conversation = &self.conversation;
+        self.judging
+            .take_if(|judging| !conversation.is_judging(judging.asked.id));
+        self.questions
+            .retain(|asked| conversation.is_judging(asked.id));
         if self.judging.is_some() || self.turn.as_ref().is_some_and(OpenTurn::takes_its_undo) {
             return;
         }
         if let Some(asked) = self.questions.pop_front() {
-            self.judge(asked, Judgement::First);
+            self.judge(asked, Judgement::First, now);
         }
     }
 
-    fn judge(&mut self, asked: Asked, judgement: Judgement) {
+    fn judge(&mut self, asked: Asked, judgement: Judgement, now: Instant) {
         let turn = self.turn_of(&asked);
         let judging = Judging {
             asked: asked.clone(),
             held_in: Arc::clone(&self.held_in),
-            mandate: turn.and_then(|turn| turn.mandate.clone()),
+            mandate: self.mandate_for(&asked),
             turn: turn.map_or(WhatTurnDid::NOTHING_KNOWN, OpenTurn::did),
         };
         let ask = asked.id;
-        self.judging = Some((asked, judgement));
+        self.is_judging(asked, judgement, now);
         let found = self.owes(move |found| Some(Command::Judged(ask, found.map(Box::new))));
         self.host.judge(judging, found);
     }
 
-    fn end_judging(&mut self, ask: AskId) -> Option<(Asked, Judgement)> {
-        self.judging.take_if(|(asked, _)| asked.id == ask)
+    fn is_judging(&mut self, asked: Asked, judgement: Judgement, now: Instant) {
+        self.judging = Some(BeingJudged {
+            asked,
+            judgement,
+            until: now + JUDGE_ANSWER,
+        });
     }
 
-    fn judged(&mut self, asked: Asked, judgement: Judgement, found: Option<Says>) {
+    fn end_judging(&mut self, ask: AskId) -> Option<(Asked, Judgement)> {
+        let judging = self.judging.take_if(|judging| judging.asked.id == ask)?;
+        Some((judging.asked, judging.judgement))
+    }
+
+    /// What the turn may do as this question is asked: in a plan nothing changes without the person,
+    /// though the turn may leave its plan and go on.
+    fn mandate_for(&self, asked: &Asked) -> Option<Mandate> {
+        let mut mandate = self.turn_of(asked)?.mandate.clone()?;
+        if self.conversation.plans(asked.mode.as_ref()) {
+            mandate.narrow(Narrowing::ReadOnly);
+        }
+        Some(mandate)
+    }
+
+    fn judged(&mut self, asked: Asked, judgement: Judgement, found: Option<Says>, now: Instant) {
         let ruling = match found {
             None => ASKS,
             Some(Says::RefusesTheText(because)) => self.refuses(&asked, Some(because)),
             Some(Says::Judge(Verdict::Refuse(refusal))) => self.refuses_by(&asked, &refusal),
             Some(Says::Judge(Verdict::AskPerson(because))) => {
-                Ruling::AskPerson(self.asks_because(because))
+                Ruling::AskPerson(self.asks_because(&asked, because))
             }
             Some(Says::Judge(Verdict::Allow(proof))) => {
                 return if self.still_holds(&asked, &proof) {
-                    self.carry(asked, judgement, proof);
+                    self.carry(asked, judgement, proof, now);
                 } else {
-                    self.judge_again(asked, judgement);
+                    self.judge_again(asked, judgement, now);
                 };
             }
         };
@@ -308,10 +420,10 @@ impl<H: Host> Actor<H> {
     }
 
     /// Through the door, which records it before the program hears it.
-    fn carry(&mut self, asked: Asked, judgement: Judgement, proof: JudgedAllow) {
+    fn carry(&mut self, asked: Asked, judgement: Judgement, proof: JudgedAllow, now: Instant) {
         let ask = asked.id;
         let (subject, _) = self.tells(&asked);
-        self.judging = Some((asked.clone(), judgement));
+        self.is_judging(asked.clone(), judgement, now);
         let arrives = self.owes(move |arrived: Option<()>| match arrived {
             Some(()) => None,
             None => Some(Command::NotAllowed(ask)),
@@ -324,7 +436,29 @@ impl<H: Host> Actor<H> {
         });
     }
 
-    fn allow(&mut self, judged: JudgedAnswer) -> AllowTaken {
+    /// Back from the door. A line still on its way may wait at a full pipe, and what is handed to the
+    /// host after it could not be taken back.
+    fn arrived(&mut self, judged: JudgedAnswer, told: oneshot::Sender<AllowTaken>) {
+        if let Some((_, before)) = self.carried.replace((judged, told)) {
+            // Its question is no longer the one that is judged.
+            let _ = before.send(AllowTaken::NotSent(Answered::NotAsked));
+        }
+    }
+
+    /// Whether there was one to send.
+    fn send_carried(&mut self, now: Instant) -> bool {
+        let is_judged = |ask| self.conversation.is_judging(ask);
+        let waits = |(judged, _): &(JudgedAnswer, _)| {
+            !self.on_their_way.is_empty() && is_judged(judged.asked.id)
+        };
+        let Some((judged, told)) = self.carried.take_if(|carried| !waits(carried)) else {
+            return false;
+        };
+        let _ = told.send(self.allow(judged, now));
+        true
+    }
+
+    fn allow(&mut self, judged: JudgedAnswer, now: Instant) -> AllowTaken {
         let JudgedAnswer {
             asked,
             proof,
@@ -332,11 +466,13 @@ impl<H: Host> Actor<H> {
             ..
         } = judged;
         let _ = arrives.send(());
-        let Some((asked, judgement)) = self.end_judging(asked.id) else {
-            return AllowTaken::NotSent(Answered::NotAsked);
+        let ask = asked.id;
+        let Some((asked, judgement)) = self.end_judging(ask) else {
+            let found = self.conversation.found_closed(ask);
+            return AllowTaken::NotSent(found.unwrap_or(Answered::NotAsked));
         };
         if !self.still_holds(&asked, &proof) {
-            self.judge_again(asked, judgement);
+            self.judge_again(asked, judgement, now);
             return AllowTaken::JudgedAgain;
         }
         let allowed = proof.into_allowed();
@@ -362,16 +498,16 @@ impl<H: Host> Actor<H> {
     /// Whether `proof` is for this question and the turn may still do as much. A question whose turn is
     /// over is no longer open, and says so when it is judged.
     fn still_holds(&self, asked: &Asked, proof: &JudgedAllow) -> bool {
-        let mandate = self.turn_of(asked).and_then(|turn| turn.mandate.as_ref());
+        let mandate = self.mandate_for(asked);
         let conversation = &self.held_in.conversation;
         let is_for = |request: &Request<'_>| proof.is_for(conversation, request.question);
-        mandate.is_some_and(|mandate| !proof.is_stale(mandate))
+        mandate.is_some_and(|mandate| !proof.is_stale(&mandate))
             && self.held_in.put(&asked.question, is_for) == Some(true)
     }
 
-    fn judge_again(&mut self, asked: Asked, judgement: Judgement) {
+    fn judge_again(&mut self, asked: Asked, judgement: Judgement, now: Instant) {
         match judgement {
-            Judgement::First => self.judge(asked, Judgement::Second),
+            Judgement::First => self.judge(asked, Judgement::Second, now),
             Judgement::Second => drop(self.rule(&asked, ASKS)),
         }
     }
@@ -389,21 +525,24 @@ impl<H: Host> Actor<H> {
             // Its moment is over, and there is nobody to tell.
             NoTurn => Ruling::Refuse(None),
             OutsideItsPlace { .. } => {
-                let only = RefusedBecause::OnlyFolder(ORGANIZATION.to_string());
+                let only = RefusedBecause::OnlyFolder {
+                    folder: ORGANIZATION.to_string(),
+                };
                 self.refuses(asked, Some(only))
             }
             OutsideOpenedFolders | NotOffered | NobodyToAsk(_) => self.refuses(asked, None),
         }
     }
 
-    fn asks_because(&mut self, because: Because) -> AskBecause {
-        let Some(turn) = &mut self.turn else {
+    fn asks_because(&mut self, asked: &Asked, because: Because) -> AskBecause {
+        let turn = self.turn.as_mut();
+        let Some(turn) = turn.filter(|turn| Some(turn.id) == asked.turn) else {
             return AskBecause::Permission;
         };
         match because {
-            Because::OverBudget { removes, .. } => {
-                AskBecause::Removals(turn.removals_with(removes))
-            }
+            Because::OverBudget { removes, .. } => AskBecause::Removals {
+                concepts: turn.removals_with(removes),
+            },
             Because::UndoNotReady {
                 with_undo: WithUndo::Applies,
                 ..
@@ -417,12 +556,13 @@ impl<H: Host> Actor<H> {
     }
 
     fn answer(&mut self, answer: &PersonAnswer) -> Answered {
-        let cards = &self.conversation.shown().view.cards;
+        let allows = self.conversation.would_allow(answer.ask, &answer.option);
+        let cards = &self.conversation.view().cards;
         let card = cards.iter().find(|card| card.id == answer.ask).cloned();
         let answered = self.conversation.answer(answer.ask, &answer.option);
         if answered == Answered::Taken
+            && allows
             && let Some(card) = card
-            && allows(&card, answer)
         {
             self.count_removal(&card, answer.rest);
         }
@@ -430,7 +570,7 @@ impl<H: Host> Actor<H> {
     }
 
     fn count_removal(&mut self, card: &Card, rest: Rest) {
-        let AskBecause::Removals(concepts) = &card.because else {
+        let AskBecause::Removals { concepts } = &card.because else {
             return;
         };
         let turn = self.turn.as_mut().filter(|turn| Some(turn.id) == card.turn);
@@ -468,12 +608,4 @@ impl<H: Host> Actor<H> {
         });
         answers
     }
-}
-
-fn allows(card: &Card, answer: &PersonAnswer) -> bool {
-    let mut options = card.question.request.options.iter().flatten();
-    let chosen = options.find(|option| option.option_id == answer.option);
-    chosen.is_some_and(|option| {
-        matches!(option.kind, OptionKind::AllowOnce | OptionKind::AllowAlways)
-    })
 }

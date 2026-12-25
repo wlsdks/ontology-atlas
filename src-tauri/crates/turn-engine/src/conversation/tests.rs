@@ -72,10 +72,10 @@ pub(crate) fn a_program() -> Adapter {
 pub(super) struct Chat {
     pub(super) conversation: Conversation,
     pub(super) now: Instant,
-    pub(super) shown: Shown,
+    pub(super) shown: View,
     /// Everything the conversation had others do and nobody took yet.
     pub(super) effects: Vec<Effect>,
-    pub(super) published: Vec<Published>,
+    pub(super) published: Vec<Change>,
     /// The program's unanswered calls, by method.
     calls: HashMap<String, Vec<Value>>,
     /// Every line written, for a person to read.
@@ -89,7 +89,7 @@ impl Chat {
         Self {
             conversation: Conversation::new(adapter),
             now: a_moment(),
-            shown: Shown::default(),
+            shown: View::default(),
             effects: Vec::new(),
             published: Vec::new(),
             calls: HashMap::new(),
@@ -102,16 +102,16 @@ impl Chat {
     pub(super) fn take(&mut self) {
         while let Some(effect) = self.conversation.next_effect() {
             match &effect {
-                Effect::Publish(published) => {
-                    assert_eq!(self.shown.follow(published), Followed::Taken);
-                    self.published.push(published.clone());
+                Effect::Publish(change) => {
+                    self.shown.take(change);
+                    self.published.push(change.clone());
                 }
                 Effect::Write(said) => self.wrote(said),
                 _ => {}
             }
             self.effects.push(effect);
         }
-        assert_eq!(&self.shown, self.conversation.shown());
+        assert_eq!(&self.shown, self.conversation.view());
     }
 
     fn wrote(&mut self, said: &AtlasSaid) {
@@ -330,13 +330,13 @@ impl Chat {
     }
 
     pub(super) fn view(&self) -> &View {
-        &self.shown.view
+        &self.shown
     }
 
     pub(super) fn remarks(&self) -> Vec<&Remark> {
         let rows = self.view().rows.iter();
         let remarks = rows.filter_map(|row| match &row.body {
-            RowBody::Remark(remark) => Some(remark),
+            RowBody::Remark { remark } => Some(remark),
             _ => None,
         });
         remarks.collect()
@@ -345,7 +345,7 @@ impl Chat {
     pub(super) fn calls_shown(&self) -> Vec<&CallRow> {
         let rows = self.view().rows.iter();
         let calls = rows.filter_map(|row| match &row.body {
-            RowBody::Call(call) => Some(call.as_ref()),
+            RowBody::Call { call } => Some(call.as_ref()),
             _ => None,
         });
         calls.collect()
@@ -389,11 +389,11 @@ pub(super) fn mode(id: &str) -> ModeId {
 pub(super) fn words(chat: &Chat) -> Vec<String> {
     let rows = chat.view().rows.iter();
     let words = rows.map(|row| match &row.body {
-        RowBody::Person(request) => format!("person: {}", request.text),
-        RowBody::Agent(text) => format!("agent: {text}"),
-        RowBody::Thought(text) => format!("thought: {text}"),
-        RowBody::Call(call) => format!("call: {} {:?}", call.title, call.state),
-        RowBody::Remark(remark) => format!("remark: {remark:?}"),
+        RowBody::Person { request } => format!("person: {}", request.text),
+        RowBody::Agent { text } => format!("agent: {text}"),
+        RowBody::Thought { text } => format!("thought: {text}"),
+        RowBody::Call { call } => format!("call: {} {:?}", call.title, call.state),
+        RowBody::Remark { remark } => format!("remark: {remark:?}"),
     });
     words.collect()
 }
