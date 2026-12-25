@@ -62,6 +62,15 @@ fn a_verify_line_still_has_no_tools_key_at_all() {
 /// The source briefing's log is this one under the app's own folder, and nothing of it is read.
 #[cfg(any(unix, windows))]
 #[test]
+fn a_line_is_dated_with_rfc_3339_text_in_utc_to_the_millisecond() {
+    let now = now_iso();
+    assert!(
+        now.len() == 24 && now.ends_with('Z') && rfc3339_time::is_rfc3339(&now),
+        "{now}"
+    );
+}
+
+#[test]
 fn a_newer_source_briefing_log_is_kept_as_it_is() {
     let folder = temp_vault("newer-source-briefing");
     let newer = "{\"v\":2,\"when\":\"2027\"}\n";

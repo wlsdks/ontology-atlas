@@ -319,7 +319,7 @@ The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it n
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 `secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
-(`agent_undo`, `connectors`, `source_text`, the archives);
+(`connectors`, `source_text`);
 `harness_improve`; `git`; `workarounds` and `vault_agent_tools`;
 `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
@@ -335,7 +335,7 @@ built. The names are working names, settled as each leaves.
 | `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
-| `vault-archives` | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
+| `vault-archives` (left) | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
 | `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
 | `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` | `workarounds` | 5,357 | `git-calls` | 18 % |
@@ -372,8 +372,8 @@ that the list does not, the list holds. A dev-dependency that closes a circle is
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
-what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` becomes a
-foundation crate of its own when its first user leaves: five of the areas use it, it needs a library, and `iso-time`
+what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. RFC 3339
+text is in `rfc3339-time`, a foundation crate of its own: five of the areas use it, it needs a library, and `iso-time`
 takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git

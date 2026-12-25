@@ -15,7 +15,8 @@ where
     actor_kit::blocking::run_blocking(runtime, work).await
 }
 
-/// As [`actor_kit::blocking::start_blocking`], on the runtime every command runs on.
+/// What a quit waits for in a test. As [`actor_kit::blocking::start_blocking`], on the runtime every command runs on.
+#[cfg(test)]
 pub(crate) fn start_blocking(work: impl FnOnce() + Send + 'static) {
     actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
 }

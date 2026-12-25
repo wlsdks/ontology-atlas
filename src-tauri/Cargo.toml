@@ -60,6 +60,7 @@ members = [
   "crates/actor-kit",
   "crates/wire-shape",
   "crates/iso-time",
+  "crates/rfc3339-time",
   "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
@@ -82,6 +83,7 @@ members = [
   "crates/connected-code",
   "crates/git-calls",
   "crates/source-library",
+  "crates/vault-archives",
   "crates/changed-file",
 ]
 
@@ -229,10 +231,8 @@ toml = "1.2.3"
 # measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
 # `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.
 sha2 = { version = "0.11.1", default-features = false }
-# The calendar arithmetic under `rfc3339.rs` and the worktree lock's start time. Already in the
-# graph through tauri (cookie, plist); it replaces chrono, which RustSec marks unmaintained
-# (RUSTSEC-2026-0543). The text formats are written by hand so they stay byte for byte what
-# chrono printed.
+# The days the history of workarounds counts by, at the version of `rfc3339-time`, which says why it
+# is linked.
 time = { version = "0.3.47", default-features = false, features = ["std"] }
 # 0.8 brings notify 9, whose FSEvents callback catches panics. Through notify 8 a path that is not
 # UTF-8, a flag bit newer than the crate or a panicking handler panics inside that callback, which
@@ -316,6 +316,10 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
+# The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
+vault-archives = { path = "crates/vault-archives" }
+# A moment as RFC 3339 text: `lib.rs` names it `rfc3339`.
+rfc3339-time = { path = "crates/rfc3339-time" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -360,8 +364,6 @@ project-meaning = { path = "crates/project-meaning" }
 answer-format = { path = "crates/answer-format" }
 # The palette's name search over the open folder (`open_vault/search.rs`).
 name-match = { path = "crates/name-match" }
-# Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
-analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
 # answers with, so the map and an agent judge a summary alike.
 vault-validation = { path = "crates/vault-validation" }
@@ -388,8 +390,6 @@ whole-characters = { path = "crates/whole-characters" }
 # What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
 # the MCP server list (`src/connectors.rs`).
 secret-text = { path = "crates/secret-text" }
-# The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
-meaning-transition-record = { path = "crates/meaning-transition-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
 # harness read may open.
 agent-file-scan = { path = "crates/agent-file-scan" }

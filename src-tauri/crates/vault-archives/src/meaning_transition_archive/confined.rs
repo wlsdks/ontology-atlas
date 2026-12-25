@@ -54,8 +54,8 @@ pub(super) fn publish_confined(
         return Err("archive payload exceeds byte budget".into());
     }
     checked_root(root_path, expected)?;
-    let root_handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
-    let (parent, name) = crate::confined_files::open_entry_parent(&root_handle, relative)?;
+    let root_handle = confined_files::folder_entries::open_absolute_directory_no_follow(root)?;
+    let (parent, name) = confined_files::folder_entries::open_entry_parent(&root_handle, relative)?;
     checked_root(root_path, expected)?;
     verify_named_parent(root, relative, &parent)?;
     let metadata = parent.metadata().map_err(|error| error.to_string())?;
@@ -68,7 +68,7 @@ pub(super) fn publish_confined(
 /// The vault-open sweep removes a leftover only under a name it recognises.
 #[cfg(any(unix, test))]
 pub(super) fn temporary_name() -> String {
-    ::confined_files::next_create_temporary_name()
+    confined_files::next_create_temporary_name()
 }
 
 #[cfg(unix)]
@@ -78,7 +78,7 @@ pub(super) fn publish_in_open_parent(
     bytes: &[u8],
     limit: usize,
 ) -> Result<bool, String> {
-    use crate::directory_handles::{create_new_file_at, link_at, remove_file_at};
+    use confined_files::directory_handles::{create_new_file_at, link_at, remove_file_at};
     use std::os::unix::fs::MetadataExt;
     if bytes.len() > limit {
         return Err("archive payload exceeds byte budget".into());
@@ -126,7 +126,7 @@ pub(super) fn publish_in_open_parent(
 /// vault-open sweep. Every other link counts, so a member also named elsewhere stays refused.
 #[cfg(unix)]
 fn links_besides_leftovers(parent: &fs::File, metadata: &fs::Metadata) -> Result<u64, String> {
-    use crate::directory_handles::{entry_facts_at, entry_names};
+    use confined_files::directory_handles::{entry_facts_at, entry_names};
     use std::os::unix::fs::MetadataExt;
     let links = metadata.nlink();
     if links <= 1 {
@@ -135,9 +135,7 @@ fn links_besides_leftovers(parent: &fs::File, metadata: &fs::Metadata) -> Result
     let mut leftovers = 0;
     for name in entry_names(parent).map_err(|error| error.to_string())? {
         let name = name.map_err(|error| error.to_string())?;
-        let is_leftover = name
-            .to_str()
-            .is_ok_and(::confined_files::is_atlas_temporary)
+        let is_leftover = name.to_str().is_ok_and(confined_files::is_atlas_temporary)
             && entry_facts_at(parent, name.as_c_str())
                 .is_ok_and(|facts| facts.device == metadata.dev() && facts.inode == metadata.ino());
         leftovers += u64::from(is_leftover);
@@ -172,7 +170,7 @@ fn existing_matches(
     expected: &[u8],
     limit: usize,
 ) -> Result<bool, String> {
-    let mut file = crate::directory_handles::open_file_at(parent, name)
+    let mut file = confined_files::directory_handles::open_file_at(parent, name)
         .map_err(|_| "existing meaning transition member cannot be read safely".to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file()
@@ -225,9 +223,9 @@ pub(super) fn read_confined(
 ) -> Result<Vec<u8>, String> {
     checked_root(root_path, expected)?;
     let root = std::path::PathBuf::from(&expected.canonical_path);
-    let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
+    let root_handle = confined_files::folder_entries::open_absolute_directory_no_follow(&root)?;
     let (parent, name) = open_existing_parent(&root_handle, relative)?;
-    let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
+    let mut file = confined_files::directory_handles::open_file_at(&parent, name.as_c_str())
         .map_err(|(_, error)| error.to_string())?;
     let before = file.metadata().map_err(|error| error.to_string())?;
     if !before.is_file()
@@ -277,10 +275,10 @@ fn open_existing_parent(
             }
             _ => return Err("meaning transition path contains an unsafe component".into()),
         };
-        current = crate::directory_handles::open_folder_at(
+        current = confined_files::directory_handles::open_folder_at(
             &current,
             name.as_c_str(),
-            crate::directory_handles::FolderOpening::Listable,
+            confined_files::directory_handles::FolderOpening::Listable,
         )
         .map_err(|(_, error)| error.to_string())?;
     }
@@ -309,7 +307,7 @@ pub(super) fn read_confined(
     limit: usize,
 ) -> Result<Vec<u8>, String> {
     checked_root(root_path, expected)?;
-    let file = crate::vault::GrantedVault::named(root_path)?.open_file(relative)?;
+    let file = granted_vault::GrantedVault::named(root_path)?.open_file(relative)?;
     if file.metadata().map_err(|e| e.to_string())?.len() > limit as u64 {
         return Err("meaning transition member is not a bounded regular file".into());
     }

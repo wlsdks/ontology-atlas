@@ -381,6 +381,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
+| `rfc3339-time` | foundation | shared | `src-tauri/crates/rfc3339-time` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
 | `session-signals` | foundation | hosted-sessions | `src-tauri/crates/session-signals` |
 | `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
@@ -436,6 +437,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
 | `source-library` | area | library | `src-tauri/crates/source-library` |
+| `vault-archives` | area | record | `src-tauri/crates/vault-archives` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
 | `site-data` | program | vault | `src-tauri/crates/site-data` |
@@ -1030,8 +1032,8 @@ reader, for the app (`vault_analyses`) and the MCP server;
 `features/acp-session` captures the map conversation's actual full-body
 results; `widgets/analysis-workbench` renders the map dock's conversation only,
 with the save state of a recorded turn. The native
-`analysis_archive` module exclusively appends inside the captured vault's
-`.ontology-atlas/analyses/`. MCP reads the same format without compiling it
+`src-tauri/crates/vault-archives/src/analysis_append.rs` exclusively appends inside the
+captured vault's `.ontology-atlas/analyses/`. MCP reads the same format without compiling it
 into ontology nodes. A dated architecture observation is reconstructed
 only against its matching profile snapshot. [Contract and boundaries](contracts/analysis-records.md).
 

@@ -15,14 +15,14 @@ const MAX_ARTIFACTS: usize = 32;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct MeaningTransitionArtifactInput {
+pub struct MeaningTransitionArtifactInput {
     pub(super) digest: String,
     pub(super) content: String,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct MeaningTransitionArtifactResult {
+pub struct MeaningTransitionArtifactResult {
     digest: String,
     file_name: String,
     created: bool,
@@ -30,21 +30,21 @@ pub(crate) struct MeaningTransitionArtifactResult {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct MeaningTransitionAppendResult {
+pub struct MeaningTransitionAppendResult {
     record_file_name: String,
     record_created: bool,
     artifacts: Vec<MeaningTransitionArtifactResult>,
 }
 
 #[tauri::command]
-pub(crate) async fn append_meaning_transition_bundle(
+pub async fn append_meaning_transition_bundle(
     root_path: String,
     expected_root_identity: MeaningTransitionRootIdentity,
     record_file_name: String,
     record_content: String,
     artifacts: Vec<MeaningTransitionArtifactInput>,
 ) -> Result<MeaningTransitionAppendResult, String> {
-    crate::blocking::run_blocking(move || {
+    granted_vault::blocking::run_blocking(move || {
         append_meaning_transition_bundle_blocking(
             root_path,
             expected_root_identity,
@@ -119,8 +119,8 @@ fn append_bundle_after_artifacts(
         .map_err(|error| error.to_string())?;
     #[cfg(unix)]
     let archive_handle = {
-        let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
-        let (handle, _) = crate::confined_files::open_entry_parent(
+        let root_handle = confined_files::folder_entries::open_absolute_directory_no_follow(&root)?;
+        let (handle, _) = confined_files::folder_entries::open_entry_parent(
             &root_handle,
             &format!("{DIRECTORY}/.record"),
         )?;

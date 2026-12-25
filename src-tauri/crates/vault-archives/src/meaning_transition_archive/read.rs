@@ -9,15 +9,15 @@ use super::envelope::{
 use super::{
     ARTIFACT_DIRECTORY, ARTIFACT_LIMIT, DIRECTORY, MeaningTransitionRootIdentity, RECORD_LIMIT,
 };
-use ::confined_files::frontmatter_tag_is_newer;
+use confined_files::frontmatter_tag_is_newer;
 
 #[tauri::command(async)]
-pub(crate) fn read_meaning_transition_record_text(
+pub fn read_meaning_transition_record_text(
     root_path: String,
     expected_root_identity: MeaningTransitionRootIdentity,
     file_name: String,
 ) -> Result<String, String> {
-    crate::blocking::in_place(|| {
+    actor_kit::blocking::in_place(|| {
         validate_record_file_name(&file_name)?;
         let bytes = read_confined(
             &root_path,
@@ -35,12 +35,12 @@ pub(crate) fn read_meaning_transition_record_text(
 }
 
 #[tauri::command(async)]
-pub(crate) fn read_meaning_transition_artifact_text(
+pub fn read_meaning_transition_artifact_text(
     root_path: String,
     expected_root_identity: MeaningTransitionRootIdentity,
     digest: String,
 ) -> Result<String, String> {
-    crate::blocking::in_place(|| {
+    actor_kit::blocking::in_place(|| {
         let name = artifact_file_name(&digest)?;
         let bytes = read_confined(
             &root_path,

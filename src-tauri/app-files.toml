@@ -559,7 +559,7 @@ newer_case = "a_newer_library_collections_file_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "analyses/<record>.md"
-owner = "ontology_atlas::analysis_archive"
+owner = "vault_archives::analysis_append"
 written_by = ["append_after_open"]
 kind = "record"
 format = "atlas-analysis/v1"
@@ -570,7 +570,7 @@ newer_case = "a_newer_analysis_record_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "meaning-transitions/<record>.md"
-owner = "ontology_atlas::meaning_transition_archive::append"
+owner = "vault_archives::meaning_transition_archive::append"
 written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 format = "atlas-meaning-transition/v2"
@@ -581,7 +581,7 @@ newer_case = "a_newer_meaning_transition_record_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "meaning-transitions/artifacts/<sha256>.artifact"
-owner = "ontology_atlas::meaning_transition_archive::append"
+owner = "vault_archives::meaning_transition_archive::append"
 written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 cap = "1,000,000 bytes"

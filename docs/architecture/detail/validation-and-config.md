@@ -33,7 +33,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`granted-vault/src/granted.rs`) resolves and checks the grant, and answers with a `GrantedVault` or a `GrantedSource` | MEASURED |
 | the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`granted-vault/src/grants.rs`, `is_granted`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
-| moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339.rs` (`Z` and `+00:00`) | MEASURED |
+| moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339-time` (`Z` and `+00:00`) | MEASURED |
 | unions | tag names in use: `kind` 15, `ask` 4, `test` 3, `status` 2, `state` 2, `phase` and others; 31 untagged | MEASURED |
 | absent values | `skip_serializing_if` on 300 fields, so the page sees `undefined`, `null` or a missing key for "none" | MEASURED |
 | the page's stored keys | about 55 keys under seven prefixes; a test lists about 26 of them | MEASURED; `preference-storage-keys.test.ts:332` |

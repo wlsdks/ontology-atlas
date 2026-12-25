@@ -3773,6 +3773,7 @@ dependencies = [
  "machine-calls",
  "objc2",
  "reqwest",
+ "rfc3339-time",
  "rustix",
  "rustls",
  "safetensors",
@@ -4360,7 +4361,6 @@ dependencies = [
  "agent-programs",
  "agent-protocol",
  "agent-undo",
- "analysis-archive-format",
  "answer-format",
  "atlas-contract",
  "automation-flow",
@@ -4391,7 +4391,6 @@ dependencies = [
  "map-analysis-record",
  "map-layout",
  "map-model",
- "meaning-transition-record",
  "model-calls",
  "name-match",
  "notify-debouncer-full",
@@ -4411,6 +4410,7 @@ dependencies = [
  "regex",
  "repository-survey",
  "reqwest",
+ "rfc3339-time",
  "rfd",
  "rustix",
  "secret-text",
@@ -4447,6 +4447,7 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid",
+ "vault-archives",
  "vault-document",
  "vault-edit",
  "vault-index",
@@ -5305,6 +5306,14 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "rfc3339-time"
+version = "0.1.0"
+dependencies = [
+ "iso-time",
+ "time",
 ]
 
 [[package]]
@@ -7497,6 +7506,30 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "vault-archives"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-undo",
+ "analysis-archive-format",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "meaning-transition-record",
+ "model-calls",
+ "rfc3339-time",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "vault-index",
 ]
 
 [[package]]
