@@ -190,17 +190,12 @@ impl<S: Surroundings> Source for Lists<S> {
         let watched = held
             .filter(|watched| watched.holds_for(&settings))
             .unwrap_or_else(|| Watched::on(settings, self.heard.clone(), Arc::clone(&self.around)));
-        let some_unwatched = !watched.watch.unwatched().is_empty();
         self.watched = Some(watched);
         let homes = self.around.lists();
         let projects = Projects::of(&self.around.chosen(), |folder| {
             self.around.worktrees_of(folder)
         });
-        Ok(Look {
-            homes,
-            projects,
-            some_unwatched,
-        })
+        Ok(Look { homes, projects })
     }
 }
 

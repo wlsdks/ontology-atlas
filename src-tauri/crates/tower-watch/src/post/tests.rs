@@ -6,7 +6,6 @@ use super::*;
 struct Desk {
     began: Instant,
     post: Post,
-    some_unwatched: bool,
 }
 
 const WAITS: Doing = Doing::WaitsForLeave;
@@ -18,7 +17,6 @@ impl Desk {
         Self {
             began,
             post: Post::new(&["/own".into()], began),
-            some_unwatched: false,
         }
     }
 
@@ -37,7 +35,6 @@ impl Desk {
                 }
                 _ => vec![],
             }),
-            some_unwatched: self.some_unwatched,
         };
         self.post.begins(now);
         self.post.looked(&look, moment(milliseconds), now, now);
@@ -145,7 +142,6 @@ fn looks_that_never_once_succeed_are_trouble_too() {
 #[test]
 fn reads_switched_off_keep_nothing_and_ask_nothing_until_they_are_on_again() {
     let mut desk = Desk::new();
-    desk.some_unwatched = true;
     desk.look(0, told([session(1, "/code/shop", Doing::Works)]));
     let answer = desk.look(10_000, None);
     assert_eq!(answer.sentence, Sentence::NotReadYet);
@@ -157,13 +153,10 @@ fn reads_switched_off_keep_nothing_and_ask_nothing_until_they_are_on_again() {
 }
 
 #[test]
-fn a_settings_folder_with_no_sessions_yet_is_looked_at_now_and_then() {
+fn with_no_session_a_look_is_taken_now_and_then() {
     let mut desk = Desk::new();
     desk.look(0, told([]));
-    assert_eq!(desk.post.due_at(), None, "every folder is watched");
-    desk.some_unwatched = true;
-    desk.look(10_000, told([]));
-    assert_eq!(desk.next_after(10_000), Some(UNWATCHED_EVERY));
+    assert_eq!(desk.next_after(0), Some(NOW_AND_THEN));
 }
 
 #[test]
@@ -172,7 +165,7 @@ fn sessions_that_change_without_a_notice_twice_are_looked_at_every_minute() {
     desk.look(0, does(Doing::Works));
     desk.look(300_000, does(WAITS));
     desk.look(600_000, does(WAITS));
-    assert_eq!(desk.next_after(600_000), Some(UNWATCHED_EVERY), "once");
+    assert_eq!(desk.next_after(600_000), Some(NOW_AND_THEN), "once");
     desk.look(900_000, does(Doing::Works));
     desk.look(1_200_000, does(Doing::Works));
     assert_eq!(desk.next_after(1_200_000), Some(EVERY_MINUTE), "twice");
@@ -181,7 +174,6 @@ fn sessions_that_change_without_a_notice_twice_are_looked_at_every_minute() {
 /// Goes through `round` four times, 1,000 s apart, and tells whether the looks still wait for notices.
 fn still_trusts_notices(round: impl Fn(&mut Desk, u64)) -> bool {
     let mut desk = Desk::new();
-    desk.some_unwatched = true;
     for start in [0, 1_000_000, 2_000_000, 3_000_000] {
         round(&mut desk, start);
     }
@@ -190,7 +182,7 @@ fn still_trusts_notices(round: impl Fn(&mut Desk, u64)) -> bool {
         desk.changes(milliseconds - 5_000, 1);
         desk.look(milliseconds, does(Doing::Works));
     }
-    desk.next_after(4_100_000) == Some(UNWATCHED_EVERY)
+    desk.next_after(4_100_000) == Some(NOW_AND_THEN)
 }
 
 fn does(doing: Doing) -> Vec<ToldHome> {

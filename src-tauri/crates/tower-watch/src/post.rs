@@ -14,9 +14,10 @@ mod tests;
 /// A wait that stood for less was not the person's to answer: a hook answers one in a third of a
 /// second.
 const STANDS: Duration = Duration::from_secs(1);
-/// Between looks while no notice can come of a settings folder. Where no session ran, a look lists a
-/// folder and starts no program.
-const UNWATCHED_EVERY: Duration = Duration::from_mins(5);
+/// Between looks that nothing asked for. One finds what no notice tells of: a folder the person chose,
+/// an account they added, a first session where none ever ran. Where no session left a file it only
+/// lists a folder or two, and starts no program.
+const NOW_AND_THEN: Duration = Duration::from_mins(5);
 /// Between looks once sessions were seen to change with no notice of it, and while the list of one
 /// settings folder cannot be read: the others go on at their own pace.
 const EVERY_MINUTE: Duration = Duration::from_mins(1);
@@ -46,8 +47,6 @@ pub(crate) struct Look {
     /// `None`: the person has the read of the lists off, so nothing was run.
     pub(crate) homes: Option<Vec<ToldHome>>,
     pub(crate) projects: Projects,
-    /// No notice can come of some settings folder, since it holds no sessions yet or cannot be watched.
-    pub(crate) some_unwatched: bool,
 }
 
 /// The tower, when its next look is due and what was told of each session. It keeps no clock.
@@ -56,7 +55,7 @@ pub(crate) struct Post {
     tower: Tower,
     sources: Vec<Source>,
     turns: Turns,
-    /// A look that neither a notice nor a session that runs asks for.
+    /// A look that no change asks for. None while the person has the read off.
     beside: Option<Instant>,
     /// When each session was told of last.
     told: HashMap<u32, Instant>,
@@ -155,11 +154,11 @@ impl Post {
         self.turns.ended(how, now);
         let some_failed = homes.iter().any(|home| home.sessions.is_none());
         let every = if some_failed || self.untold_looks >= UNTOLD_LOOKS {
-            Some(EVERY_MINUTE)
+            EVERY_MINUTE
         } else {
-            look.some_unwatched.then_some(UNWATCHED_EVERY)
+            NOW_AND_THEN
         };
-        self.beside = every.map(|every| now + every);
+        self.beside = Some(now + every);
     }
 
     /// Whether Claude Code still tells of its changes is seen only here: a look finds a session in
