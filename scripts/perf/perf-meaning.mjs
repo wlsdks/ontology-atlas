@@ -13,7 +13,7 @@
 // deleted unless --keep.
 //
 // `--builtin [--model-store=<dir>]` measures the app itself instead: its job and search
-// (`src-tauri/crates/granted-vault/src/vectors.rs`) with the built-in model in a real worker, driven by the release
+// (`src-tauri/crates/vault-search/src/vectors.rs`) with the built-in model in a real worker, driven by the release
 // test `vectors::tests::measure`, one process per vault (default 2,000 and 10,000 files).
 // The model store must already be ready: `pnpm perf:builtin-model -- --model-dir=<files> --only=prepare`
 // makes it from local files at the default `--model-store`; nothing is downloaded. It reports
@@ -266,7 +266,7 @@ async function heapOf(pid) {
 function builtinRun(options, vault, indexDir) {
   const questions = join(ROOT, 'tests', 'fixtures', 'meaning-search', 'questions.json');
   const child = spawn('cargo', [
-    'test', '--release', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'granted-vault', '--lib',
+    'test', '--release', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'vault-search', '--lib',
     '--features', 'vault-index/index-dir-override', '--',
     '--ignored', '--nocapture', '--exact', BUILTIN_TEST,
   ], {

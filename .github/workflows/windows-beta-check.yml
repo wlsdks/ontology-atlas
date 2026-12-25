@@ -682,10 +682,10 @@ jobs:
       # fixes, the changes of a person's repository, the sessions and files of a worktree, the agent
       # programs with their sign-in and the nightly check of a map, whose Linux branches these steps read.
       - name: Check the app crate on Linux
-        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls -p git-review -p gray-area -p source-library -p workarounds -p vault-agent -p agent-harness -p vault-archives -p vault-screens -p work-screen -p agent-hosting -p automations --all-targets
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p vault-search -p connected-code -p git-calls -p git-review -p gray-area -p source-library -p workarounds -p vault-agent -p agent-harness -p vault-archives -p vault-screens -p work-screen -p agent-hosting -p automations --all-targets
 
       - name: Lint the app crate on Linux with clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls -p git-review -p gray-area -p source-library -p workarounds -p vault-agent -p agent-harness -p vault-archives -p vault-screens -p work-screen -p agent-hosting -p automations --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p vault-search -p connected-code -p git-calls -p git-review -p gray-area -p source-library -p workarounds -p vault-agent -p agent-harness -p vault-archives -p vault-screens -p work-screen -p agent-hosting -p automations --all-targets -- -D warnings
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest
@@ -698,7 +698,7 @@ jobs:
       # under `cargo test`.
       - name: Run the app's Linux-only tests
         run: >-
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls -p git-review -p gray-area -p source-library -p workarounds -p vault-agent -p agent-harness -p vault-archives -p vault-screens -p work-screen -p agent-hosting -p automations --lib
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas -p model-calls -p granted-vault -p vault-search -p connected-code -p git-calls -p git-review -p gray-area -p source-library -p workarounds -p vault-agent -p agent-harness -p vault-archives -p vault-screens -p work-screen -p agent-hosting -p automations --lib
           on_a_runtime_worker keyring agent_setup:: graphics_tests:: read_folders::
 
       # Work's terminals run real shells, so every test of them runs here: what a kernel says of a

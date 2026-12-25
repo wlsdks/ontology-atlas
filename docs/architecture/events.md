@@ -38,7 +38,7 @@ is the plan beyond that.
 
 | Fault | Evidence |
 |---|---|
-| There is no stated rule for what travels. Seven event names and eleven kinds of channel were each added by one feature | N20. VERIFIED: the names are constants at `acp/runtime.rs:114`, `app_shell/deep_link.rs:20`, `agent-harness/src/harness_improve/contract.rs:14`, `source-library/src/library/dropped.rs:21`, `granted-vault/src/index.rs:140`, `granted-vault/src/vectors.rs:30`, and `vault-changed` at `granted-vault/src/watch.rs:284` |
+| There is no stated rule for what travels. Seven event names and eleven kinds of channel were each added by one feature | N20. VERIFIED: the names are constants at `acp/runtime.rs:114`, `app_shell/deep_link.rs:20`, `agent-harness/src/harness_improve/contract.rs:14`, `source-library/src/library/dropped.rs:21`, `vault-search/src/index.rs:138`, `vault-search/src/vectors.rs:30`, and `vault-changed` at `granted-vault/src/watch.rs:284` |
 | Facts are pulled by page timers instead of announced | N6, N17 |
 | A stream to the page has no bound. A message over 8,192 bytes waits in a map with no size limit until the page fetches it, and `send` does not wait | VERIFIED `tauri-2.11.6/src/ipc/channel.rs:37,48,71,326` (the same code at `tauri-2.13.1`: `:36,47,87,458`) |
 | A conversation pumps every line of the agent into that map, unasked, and a line may be 16 MiB | VERIFIED `acp/session.rs:595-631` (the send is `:617`); N21 |

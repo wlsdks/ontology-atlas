@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 
 /**
- * The installed app's search by meaning (`src-tauri/crates/granted-vault/src/vectors.rs`): a vector for each
+ * The installed app's search by meaning (`src-tauri/crates/vault-search/src/vectors.rs`): a vector for each
  * passage of the folder's Markdown files, kept beside the search index in the OS cache folder and
  * prepared by a model on this computer. Code names it by what it stores, vectors; "meaning" in code
  * already names accepted product meaning. The web has none: every call here answers the `off`

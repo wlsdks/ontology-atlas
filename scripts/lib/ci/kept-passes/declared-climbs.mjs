@@ -190,11 +190,14 @@ export const DECLARED_CLIMBS = {
     reads: ['src/features/*/contract.ts', 'src/shared/contract'],
     notRead: ['src'],
   },
-  'src-tauri/crates/granted-vault/src/index.rs': {
+  'src-tauri/crates/vault-search/src/index.rs': {
+    why: 'climbs only from one temporary folder to the other beside it',
+    climbs: ['let climbed = granted.join("..").join(other.file_name().unwrap())'],
+  },
+  'src-tauri/crates/granted-vault/src/taking_off.rs': {
     why: 'climbs only in temporary folders: between granted ones, and to where a record is kept',
     climbs: [
       '"path": folder.parent().unwrap()',
-      'let climbed = granted.join("..").join(other.file_name().unwrap())',
       'let relative = PathBuf::from("../".repeat(up)).join(vault.strip_prefix("/").unwrap())',
       'let undo = agent_undo::UndoStore::new(place.parent().unwrap(), &map)',
       'let undo = agent_undo::UndoStore::new(place.parent().unwrap(), root)',
