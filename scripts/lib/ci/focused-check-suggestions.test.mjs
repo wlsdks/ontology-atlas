@@ -1328,6 +1328,8 @@ describe('agent-file surface', () => {
       '.codex/hooks/block-unsafe-git.sh',
       '.githooks/commit-msg',
       '.githooks/commit-msg-language.mjs',
+      '.githooks/commit-msg-map.mjs',
+      'scripts/lib/vault/map-looks.mjs',
       '.codex/hooks/block-secret-read.sh',
       'scripts/lib/guards/git-verdict.mjs',
       '.gitignore',
