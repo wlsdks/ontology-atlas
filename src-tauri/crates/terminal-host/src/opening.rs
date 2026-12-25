@@ -78,6 +78,7 @@ pub enum Agent {
     /// good. No Claude Code was started and no message was passed.
     Starting,
     /// It may still be asking whether to trust the folder, before any conversation.
+    /// Also told of a terminal that was closed in a flood of output, which may have hidden the start.
     Running,
     /// The person pressed Ctrl+Z and is in a shell beside it.
     Paused,

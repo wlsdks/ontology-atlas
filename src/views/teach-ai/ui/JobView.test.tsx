@@ -7,6 +7,7 @@ import { docsVaultAddress } from '@/entities/docs-vault';
 import messages from '../../../../messages/ko.json';
 import { newCase, newWork, withOneOpen, type JobWork, type TaughtCase } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
+import { keepSignature } from '@/shared/lib/preferences/taught-job-preference';
 import type { KeepRules } from '../model/use-keep-rules';
 import { JobView } from './JobView';
 import { NotRead } from './teach-parts';
@@ -106,6 +107,22 @@ it('holds no words of a rule that was only looked at', () => {
   expect(field).toHaveValue('It is in.');
   fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
   expect([work.panel, work.drafts]).toEqual([null, {}]);
+});
+
+it('takes a rule no case asked for, and keeps the words when that is called off', async () => {
+  const keep = vi.fn(() => Promise.resolve(null));
+  keepSignature('/shop', 'Owner');
+  show([], { jobPath: 'q.md', file: 'there' }, { keep });
+  const press = screen.getByTestId('teach-add-rule');
+  fireEvent.click(press);
+  const field = () => screen.getByRole('textbox', { name: words.rules.add });
+  fireEvent.change(field(), { target: { value: 'Delivery is $3' } });
+  fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
+  expect(press).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(press);
+  expect(field()).toHaveValue('Delivery is $3');
+  await act(async () => screen.getByTestId('teach-keep').click());
+  expect(keep).toHaveBeenCalledWith('a', { kind: 'add', about: words.rules.addedAbout, words: 'Delivery is $3' }, { decidedBy: 'Owner', typedBy: 'Owner' });
 });
 
 it('opens the file that cannot be read, from its job and from the list of such files', () => {

@@ -106,6 +106,10 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   });
   const resized = terminal.onResize(({ cols, rows }) => link.resize(cols, rows));
   const stopListening = link.listen(
+    (cols, rows) => {
+      // Once it is drawn its own place says the size, and the program hears that one.
+      if (!isClosed && !terminal.element) terminal.resize(cols, rows);
+    },
     (bytes) => {
       if (isClosed) return;
       if (bytes.length === 0) return terminal.write(HIDE_CURSOR, end);

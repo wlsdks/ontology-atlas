@@ -21,10 +21,10 @@
     "replayKeywords": "再生 順番 成長　replay"
   },
   "workshop": {
-    "openLabel": "作業状況画面を開く",
+    "openLabel": "作業画面を開く",
     "openCaption": "ここから、または「g w」で開きます。",
     "openKeywords": "エージェント 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
-    "readsGroup": "作業状況画面が読むもの",
+    "readsGroup": "作業画面が読むもの",
     "readsCaption": "すべてこのコンピュータの中だけで読みます。保存も外部への送信もしません。",
     "sessions": {
       "label": "セッションの状態",
@@ -49,7 +49,7 @@
     "steps": {
       "label": "各エージェントがしていること",
       "caption": "エージェントとサブエージェントが今しているステップと、かかった時間を表示します。",
-      "keywords": "ステップ サブエージェント コマンド ファイル ツール 時間 作業状況 読み取り"
+      "keywords": "ステップ サブエージェント コマンド ファイル ツール 時間 作業 読み取り"
     }
   },
   "library": {
