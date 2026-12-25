@@ -152,7 +152,7 @@ fn a_project_keeps_its_own_account_and_never_gets_another_in_silence() {
     assert_eq!(desk.chosen(&project), own(work, true));
     assert_eq!(desk.chosen(&desk.at("other")), own(home, false));
     let rows = desk.accounts.list(None).unwrap().accounts;
-    assert_eq!(rows[2].used_in, [project.canonicalize().unwrap()]);
+    assert_eq!(rows[2].used_in, [confined_files::real_path(&project).unwrap()]);
 
     desk.accounts.take_off(work).unwrap();
     assert_eq!(desk.chosen(&project), Chosen::NotListed);
