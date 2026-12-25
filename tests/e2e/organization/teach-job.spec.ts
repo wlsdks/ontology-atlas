@@ -262,13 +262,15 @@ test("a job at rest is corrected, looked into and handed its first text on one p
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedFirstRunSeen(page);
   const jobPath = "organization/rules/Quotes.md";
+  const other = "organization/rules/Reports.md";
   const harness = await installLibraryWorkHarness(page, {
-    files: { "organization/_template.md": TEMPLATE, [jobPath]: '---\ntype: rules\ntitle: "Quotes"\n---\n\n# Quotes\n' }, runtimeIds: ["claude-acp"], listsConversations: true,
+    files: { "organization/_template.md": TEMPLATE, [jobPath]: '---\ntype: rules\ntitle: "Quotes"\n---\n\n# Quotes\n', [other]: '---\ntype: rules\ntitle: "Reports"\n---\n\n# Reports\n' }, runtimeIds: ["claude-acp"], listsConversations: true,
   });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
   const { jobs, asked } = await standInForJobs(page, harness);
   const said = { decidedBy: "Owner", typedBy: "Owner", day: "2026-12-24", question: null, replaces: null };
   jobs[SHOP]![jobPath] = { name: "Quotes", rules: [{ ...said, number: 1, about: "Quotes", words: "Write quotes.", isJobSentence: true }] };
+  jobs[SHOP]![other] = { name: "Reports", rules: [{ ...said, number: 1, about: "Reports", words: "Write reports.", isJobSentence: true }] };
   await page.goto("/en/?guides=off");
   await page.getByTestId("first-run-open").click();
   await page.waitForURL(/\/en\/teach\//);
@@ -321,5 +323,14 @@ test("a job at rest is corrected, looked into and handed its first text on one p
     await expect.poll(async () => (await boxOf("teach-panel-frame")).height).toBeGreaterThan(rest.height + 100);
     const { x, y, width } = await boxOf("teach-panel-frame");
     expect({ x, y, width }).toEqual({ x: rest.x, y: rest.y, width: rest.width });
+  });
+
+  await test.step("a file is handed over in the conversation of another job at rest", async () => {
+    await page.getByRole("tab", { name: "Reports" }).click();
+    await expect(page.getByTestId("teach-sentence")).toHaveText(/Write reports\./);
+    await page.getByTestId("teach-talk").click();
+    await expect(page.getByTestId("acp-chat-panel").getByRole("textbox")).toHaveValue(/^Do the job “Reports” by its rules\./);
+    await expect(page.getByTestId("teach-list")).toBeVisible();
+    await expect(page.getByTestId("teach-rest")).toHaveCount(0);
   });
 });
