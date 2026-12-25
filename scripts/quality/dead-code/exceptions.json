@@ -568,8 +568,8 @@
     {
       "key": "frontend:runtime:files:src/shared/lib/atlas-client/open-stream.ts:src/shared/lib/atlas-client/open-stream.ts",
       "reason": "The page side of streams, held by its tests until the conversation screen reads the first one (S16), which takes this entry out.",
-      "consumer": "src/shared/lib/atlas-client/open-stream.test.ts",
-      "witness": "openStream"
+      "consumer": "src-tauri/crates/actor-kit/src/stream/tests/page.rs",
+      "witness": "src/shared/lib/atlas-client/open-stream.ts"
     },
     {
       "key": "frontend:runtime:types:src/shared/lib/atlas-client/call.ts:Streams",
