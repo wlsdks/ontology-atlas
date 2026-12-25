@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use turn_engine::{Judging, RefusedBecause, Says};
 use turn_judge::{
-    AgentRuns, Call, Fact, HostedCall, JudgeFacts, Known, Mandate, PlainCommand, Request, judge,
-    turns_on,
+    AgentRuns, Call, Fact, HostedCall, JudgeFacts, Known, Mandate, PlainCommand, Request, Verdict,
+    judge, turns_on,
 };
 
 use crate::acp::session::hosted_agents::HostedAgents;
@@ -44,16 +44,17 @@ pub(super) struct FactsOf {
 impl FactsOf {
     /// Blocks on the disk. `None` where nobody can read what was asked, so a person decides.
     pub(super) fn found(&self, judging: &Judging) -> Option<Says> {
-        judging.put(|request| self.says(judging, request))
+        judging.put(|request| self.says(judging, request))?
     }
 
-    fn says(&self, judging: &Judging, request: &Request<'_>) -> Says {
+    fn says(&self, judging: &Judging, request: &Request<'_>) -> Option<Says> {
         let checked = match &request.call {
             Call::Hosted(call) => (self.check)(&self.vault, call),
             Call::BuiltIn(_) | Call::TurnRead(_) => DocumentCheck::NotOne,
         };
+        let is_unread = checked == DocumentCheck::Unread;
         let fits = match checked {
-            DocumentCheck::Refused(because) => return Says::RefusesTheText(because),
+            DocumentCheck::Refused(because) => return Some(Says::RefusesTheText(because)),
             DocumentCheck::Fits(document) => Some(document),
             DocumentCheck::NotOne | DocumentCheck::Unread => None,
         };
@@ -67,7 +68,10 @@ impl FactsOf {
         if let Some(mandate) = mandate {
             self.read_what_decides(mandate, request, &mut facts);
         }
-        Says::Judge(judge(mandate, request, &facts))
+        let verdict = judge(mandate, request, &facts);
+        // No rule allows a change of a document that nobody could check.
+        let is_for_a_person = is_unread && matches!(verdict, Verdict::Allow(_));
+        (!is_for_a_person).then_some(Says::Judge(verdict))
     }
 
     fn read_what_decides(

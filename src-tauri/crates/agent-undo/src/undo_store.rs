@@ -519,6 +519,14 @@ impl UndoStore {
             .ok_or(UndoError::NoOpenTurn)
     }
 
+    /// Whether what is written now can be put back: another turn of the conversation, or of the vault,
+    /// may have closed this one.
+    pub fn is_turn_open(&self, conversation_id: &str, turn_id: &str) -> bool {
+        let cell = self.state();
+        let state = cell.lock();
+        Self::open_turn(&state, conversation_id, turn_id).is_ok()
+    }
+
     /// Closes a write group of the open turn: the files that moved since the last scan. With
     /// `join_latest` they join the turn's latest group instead, for a write that began while that
     /// group was being scanned. What changed outside `window` is someone else's and joins no group.

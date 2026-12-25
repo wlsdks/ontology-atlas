@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use act_door::StreamOwner;
 use agent_programs::adapter_of;
 use agent_protocol::ModeId;
+use serde_json::{Map, Value};
 use tauri::async_runtime::block_on;
 use turn_engine::{Beginning, HeldIn, HolderRemark, Standing, hold};
 
@@ -139,9 +140,9 @@ fn speak(
         match started.fix {
             Some(fix) => {
                 beginning.work_mode = Some(ModeId::new(fix.mode));
-                if let Some(serde_json::Value::Object(meta)) = fix.session_meta {
+                if let Some(Value::Object(meta)) = fix.session_meta {
                     let told = beginning.opening.meta.get_or_insert_default();
-                    told.extend(meta);
+                    add_to(told, meta);
                 }
             }
             None => beginning.remarks.push(HolderRemark::CommandsAsk),
@@ -179,4 +180,14 @@ fn speak(
         was_asked: running.was_asked,
     });
     Ok(())
+}
+
+/// What Atlas itself starts the program with goes over what the page says of the same.
+fn add_to(told: &mut Map<String, Value>, of_atlas: Map<String, Value>) {
+    for (name, value) in of_atlas {
+        match (told.get_mut(&name), value) {
+            (Some(Value::Object(told)), Value::Object(value)) => told.extend(value),
+            (_, value) => drop(told.insert(name, value)),
+        }
+    }
 }

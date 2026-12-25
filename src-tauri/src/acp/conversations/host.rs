@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use act_door::{Door, StreamOwner};
 use tokio::sync::{mpsc, oneshot};
 use turn_engine::{
-    Change, EndBecause, Host, JudgedAnswer, Judging, LogNote, Remembered, Says, Standing, TurnId,
-    TurnOutcome, UndoStep,
+    Change, EndBecause, Host, JudgedAnswer, Judging, LogNote, Notice, Remembered, Says, Standing,
+    TurnId, TurnOutcome, UndoStep,
 };
 
 use agent_protocol::ModelId;
@@ -161,6 +161,27 @@ impl Host for AppHost {
     }
 
     fn log(&mut self, note: LogNote) {
-        log::info!("a conversation with an agent: {note:?}");
+        match note {
+            LogNote::Protocol(Notice::Declined { method }) => {
+                let method = named_in_the_protocol(&method).unwrap_or("one not of the protocol");
+                log::info!("a conversation with an agent: it asked for {method}, and was refused");
+            }
+            note => log::info!("a conversation with an agent: {note:?}"),
+        }
     }
+}
+
+/// The rest of what a program asks for is its own text, which the log of the app takes none of.
+fn named_in_the_protocol(method: &str) -> Option<&'static str> {
+    let of_the_client = [
+        "elicitation/create",
+        "fs/read_text_file",
+        "fs/write_text_file",
+        "terminal/create",
+        "terminal/kill",
+        "terminal/output",
+        "terminal/release",
+        "terminal/wait_for_exit",
+    ];
+    of_the_client.into_iter().find(|known| *known == method)
 }

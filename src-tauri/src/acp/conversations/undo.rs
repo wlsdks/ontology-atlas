@@ -20,8 +20,17 @@ enum Told {
     /// The agent's own name for the conversation, by which its undo is kept.
     Conversation(String),
     Step(UndoStep, i64),
-    /// The program is to be let write: answered once what others saved until now is set apart.
-    BeforeWrite(String, i64, oneshot::Sender<()>),
+    /// The program is to be let write by this call: answered once what others saved until now is set
+    /// apart.
+    BeforeWrite(Option<String>, i64, oneshot::Sender<Behind>),
+}
+
+/// What stands behind a write about to be let go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Behind {
+    /// An open turn of the undo store, which can put it back.
+    Undo,
+    Nothing,
 }
 
 /// Where a conversation tells its undo. Dropped, the open turn is ended.
@@ -86,12 +95,13 @@ impl UndoOfTurns {
     }
 
     /// Before the program may write by `call`. Without an open turn there is nothing to set apart.
-    pub(super) async fn before_write(&self, call: String) {
+    pub(super) async fn before_write(&self, call: Option<String>) -> Behind {
         let (done, is_done) = oneshot::channel();
         let told = Told::BeforeWrite(call, now_ms(), done);
-        if self.0.send(told).await.is_ok() {
-            let _ = is_done.await;
+        if self.0.send(told).await.is_err() {
+            return Behind::Nothing;
         }
+        is_done.await.unwrap_or(Behind::Nothing)
     }
 }
 
@@ -114,8 +124,10 @@ impl Undo {
                 }
                 Some(Told::Step(step, at)) => self.take(step, at).await,
                 Some(Told::BeforeWrite(call, at, done)) => {
-                    self.set_others_apart(&call, at).await;
-                    let _ = done.send(());
+                    if let Some(call) = call {
+                        self.set_others_apart(&call, at).await;
+                    }
+                    let _ = done.send(self.behind().await);
                 }
                 None => return self.end().await,
             }
@@ -182,6 +194,24 @@ impl Undo {
         self.close_group().await;
         if let Some(open) = &mut self.open {
             open.tools.let_go(call, now_ms());
+        }
+    }
+
+    /// Asked of the store itself: a second program on the same conversation closes this turn there.
+    async fn behind(&self) -> Behind {
+        let Some(open) = &self.open else {
+            return Behind::Nothing;
+        };
+        let (vault, conversation) = (self.vault.clone(), self.conversation.clone());
+        let named = open.named.clone();
+        let is_open = run_blocking(move || {
+            let (store, _) = store_of(&vault)?;
+            Ok(store.is_turn_open(&conversation, &named))
+        });
+        if is_open.await == Ok(true) {
+            Behind::Undo
+        } else {
+            Behind::Nothing
         }
     }
 

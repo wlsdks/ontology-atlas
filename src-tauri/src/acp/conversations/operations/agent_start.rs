@@ -143,6 +143,8 @@ pub(crate) struct AgentStartTarget {
 #[derive(PartialEq, Eq)]
 pub(crate) struct AgentStartSeen {
     is_held: bool,
+    /// A window closed since the offer comes back for no conversation.
+    window_closings: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -379,6 +381,7 @@ impl Performs<AgentStart> for Conversations {
     fn look(&self, target: &AgentStartTarget) -> Result<AgentStartSeen, AgentStartFailure> {
         Ok(AgentStartSeen {
             is_held: self.get(&target.place.id).is_some(),
+            window_closings: self.closings_of(&target.place.window),
         })
     }
 

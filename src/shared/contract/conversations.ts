@@ -20,7 +20,7 @@ export interface ConversationsActs {
   /** Starts the program of an agent and opens a conversation with it in a vault. */
   agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-vault-not-granted' };
   /** Answers what an agent asks before a tool call. */
-  request_answer: { kind: 'act'; input: RequestAnswerInput; shown: null; did: null; code: 'request-conversation-gone' | 'request-judged-again' | 'request-not-offered' | 'request-not-open' };
+  request_answer: { kind: 'act'; input: RequestAnswerInput; shown: null; did: null; code: 'request-conversation-gone' | 'request-judged-again' | 'request-not-offered' | 'request-not-open' | 'request-not-undoable' };
 }
 
 export interface ConversationsStreams {

@@ -32,6 +32,8 @@ struct Shared {
     needs: Option<NeedsOfConversations>,
     held: Mutex<HashMap<String, Arc<HeldConversation>>>,
     asking: Mutex<Asking>,
+    /// How often a window of each label was closed.
+    closings: Mutex<HashMap<String, u32>>,
 }
 
 /// One conversation. It ends once nobody holds this any more.
@@ -137,6 +139,7 @@ impl Conversations {
             held: Mutex::default(),
             // Until the page tells the person's setting, every write asks.
             asking: Mutex::new(Asking::EveryWrite),
+            closings: Mutex::default(),
         }))
     }
 
@@ -170,12 +173,21 @@ impl Conversations {
 
     /// No page comes back for the conversations of a closed window.
     pub(crate) fn window_closed(&self, window: &str) {
+        *locked(&self.0.closings)
+            .entry(window.to_string())
+            .or_default() += 1;
         let gone: Vec<_> = {
             let mut held = locked(&self.0.held);
             held.extract_if(|_, conversation| conversation.window == window)
                 .collect()
         };
         drop(gone);
+    }
+
+    /// Tells a window apart from one of the same label that was closed before.
+    pub(super) fn closings_of(&self, window: &str) -> u32 {
+        let closings = locked(&self.0.closings);
+        closings.get(window).copied().unwrap_or_default()
     }
 
     /// Whether the undo of a turn of this agent's conversation goes on, whatever page comes and goes.

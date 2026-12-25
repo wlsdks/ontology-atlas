@@ -13,6 +13,7 @@ use turn_judge::Allowed;
 use crate::acp::conversations::Conversations;
 use crate::acp::conversations::held::{HeldConversation, locked};
 use crate::acp::conversations::operations::agent_start::LONGEST_NAME;
+use crate::acp::conversations::undo::Behind;
 
 /// What an agent asks for, answered by the person's press or by the judge's proof.
 pub(crate) struct RequestAnswer;
@@ -40,7 +41,11 @@ enum Answer {
 #[derive(PartialEq, Eq)]
 pub(crate) enum RequestAnswerSeen {
     /// This card is open. What it shows never changes.
-    Card(AskId),
+    Card {
+        id: AskId,
+        /// Whether the answer lets the call go, by the options of the program.
+        allows: bool,
+    },
     /// The engine itself holds the proof against the question and the turn as they are.
     ProvenThere,
 }
@@ -52,6 +57,8 @@ pub(crate) enum RequestAnswerFailure {
     NotOffered,
     /// The turn may do less than when it was judged, so it is judged again.
     JudgedAgain,
+    /// Its undo is gone since it was judged, so a person decides.
+    NotUndoable,
 }
 
 #[lists_codes]
@@ -62,12 +69,15 @@ impl FailureCode for RequestAnswerFailure {
             Self::NotOpen => "request-not-open",
             Self::NotOffered => "request-not-offered",
             Self::JudgedAgain => "request-judged-again",
+            Self::NotUndoable => "request-not-undoable",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::ConversationGone | Self::NotOpen | Self::JudgedAgain => FailureClass::Changed,
+            Self::ConversationGone | Self::NotOpen | Self::JudgedAgain | Self::NotUndoable => {
+                FailureClass::Changed
+            }
             Self::NotOffered => FailureClass::Invalid,
         }
     }
@@ -94,10 +104,9 @@ const fn word_of(allowed: &Allowed) -> &'static str {
 }
 
 /// A call that may write waits until what others changed before it is a step of the undo of its own.
-fn before_it_writes(conversation: &HeldConversation, call: Option<&ToolCallId>, may: CallDoes) {
-    if let Some(call) = call.filter(|_| may != CallDoes::Reads) {
-        block_on(conversation.undo.before_write(call.as_str().to_string()));
-    }
+fn before_it_writes(conversation: &HeldConversation, call: Option<&ToolCallId>) -> Behind {
+    let call = call.map(|call| call.as_str().to_string());
+    block_on(conversation.undo.before_write(call))
 }
 
 impl Performs<RequestAnswer> for Conversations {
@@ -136,15 +145,22 @@ impl Performs<RequestAnswer> for Conversations {
             Answer::OfThePerson(answer) => {
                 let card = conversation.card(answer.ask);
                 let card = card.ok_or(RequestAnswerFailure::NotOpen)?;
-                Ok(RequestAnswerSeen::Card(card.id))
+                Ok(RequestAnswerSeen::Card {
+                    id: card.id,
+                    allows: card.allows_by(&answer.option),
+                })
             }
         }
     }
 
-    fn recorded(target: &RequestAnswerTarget, _: &RequestAnswerSeen) -> Record {
+    /// Never the option itself, which is the program's own text.
+    fn recorded(target: &RequestAnswerTarget, seen: &RequestAnswerSeen) -> Record {
         let record = Record::default().name("conversation", &target.conversation);
         match &target.answer {
-            Answer::OfThePerson(answer) => record.name("option", answer.option.as_str()),
+            Answer::OfThePerson(_) => {
+                let is_allow = matches!(seen, RequestAnswerSeen::Card { allows: true, .. });
+                record.name("answer", if is_allow { "allow" } else { "not-allow" })
+            }
             Answer::OfTheJudge(judged) => match &*locked(judged) {
                 Some(judged) => record.name("allowed", word_of(judged.proof().allowed())),
                 None => record,
@@ -185,8 +201,9 @@ fn answered(
     let Some(card) = conversation.card(answer.ask) else {
         return Became::NotDone(RequestAnswerFailure::NotOpen);
     };
-    if card.allows_by(&answer.option) {
-        before_it_writes(conversation, card.call.as_ref(), card.does);
+    if card.allows_by(&answer.option) && card.does != CallDoes::Reads {
+        // The person was asked, so it goes on without an undo too.
+        before_it_writes(conversation, card.call.as_ref());
     }
     match block_on(conversation.handle.answer(answer.clone())) {
         Ok(Answered::Taken) => Became::Done(()),
@@ -202,11 +219,18 @@ fn allowed(
     conversation: &HeldConversation,
     judged: JudgedAnswer,
 ) -> Became<(), RequestAnswerFailure> {
-    let may = match judged.proof().allowed() {
-        Allowed::Reads { .. } => CallDoes::Reads,
-        Allowed::EditsFix { .. } | Allowed::Applies { .. } => CallDoes::Writes,
+    let needs_undo = match judged.proof().allowed() {
+        Allowed::Reads { .. } => None,
+        // Its worktree goes as a whole.
+        Allowed::EditsFix { .. } => Some(false),
+        Allowed::Applies { .. } => Some(true),
     };
-    before_it_writes(conversation, judged.call(), may);
+    if let Some(needs_undo) = needs_undo {
+        let behind = before_it_writes(conversation, judged.call());
+        if needs_undo && behind == Behind::Nothing {
+            return Became::NotDone(RequestAnswerFailure::NotUndoable);
+        }
+    }
     match block_on(conversation.handle.allow(judged)) {
         Ok(AllowTaken::Sent) => Became::Done(()),
         Ok(AllowTaken::JudgedAgain) => Became::NotDone(RequestAnswerFailure::JudgedAgain),

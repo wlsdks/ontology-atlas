@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use act_door::{CatalogueBuilder, Dispatched, Door, Turns};
 use agent_protocol::AgentLine;
+use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::{Value, json};
 use tauri::async_runtime::block_on;
 use tokio::runtime::Builder;
@@ -20,7 +21,7 @@ use crate::acp::session::AcpSessions;
 use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked, Programs, Sent};
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
-use crate::vault::{EnforcedScope, initialize_undo_store, store_of};
+use crate::vault::{EnforcedScope, begin_turn, initialize_undo_store, store_of};
 use crate::work_status::acts_in_tests::Acts;
 use crate::workarounds::fix_worktree::FixStarts;
 
@@ -546,4 +547,77 @@ fn an_end_keeps_what_was_said_or_nothing_and_a_closed_window_keeps_nothing() {
     app.conversations.window_closed("main");
     assert!(app.conversations.get(&another).is_none());
     assert!(!app.conversations.hold(SESSION));
+}
+
+#[test]
+fn a_change_of_a_document_nobody_could_check_waits_for_the_person() {
+    let mut app = App::checking("unread", Arc::new(|_, _| DocumentCheck::Unread));
+    let talk = app.opens(&app.start_asked());
+    app.asks(&talk, "Go.").unwrap();
+    app.wants(7, "MultiEdit", &app.vault.join("note.md"));
+    let card = app.card(&talk);
+    app.presses(&talk, card, "reject").unwrap();
+    assert_eq!(app.answered(7), "reject");
+}
+
+#[test]
+fn a_write_whose_undo_was_closed_by_another_waits_for_the_person() {
+    let mut app = App::new("undo-taken");
+    let talk = app.opens(&app.start_asked());
+    app.asks(&talk, "Go.").unwrap();
+    app.prompted();
+    // As a second program on the same conversation does.
+    begin_turn(&app.vault.to_string_lossy(), SESSION, false).unwrap();
+    let note = app.vault.join("note.md");
+    app.wants(7, "Write", &note);
+    let card = app.card(&talk);
+    app.presses(&talk, card, "allow").unwrap();
+    assert_eq!(app.answered(7), "allow");
+}
+
+#[test]
+fn no_word_a_program_chose_reaches_the_log() {
+    let mut app = App::new("words");
+    let talk = app.opens(&app.start_asked());
+    app.asks(&talk, "Go.").unwrap();
+    app.wants(7, "Write", Path::new("/elsewhere/a.md"));
+    let card = app.card(&talk);
+    let of_the_program = "/Users/someone/salary.md";
+    let pressed = app.presses(&talk, card, of_the_program);
+    assert_eq!(pressed, refused("request-not-offered"));
+    let model = json!({ "kind": "model", "model": of_the_program });
+    let chosen = json!({ "conversation": talk, "of": model });
+    drop(app.act("agent_choice", &chosen));
+    let log = app.log();
+    assert!(
+        log.contains("agent_choice") && !log.contains("salary"),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_press_offered_to_a_window_that_was_closed_starts_nothing() {
+    let app = App::new("closed-window");
+    let offer = app.acts.offer("agent_start", &app.start_asked()).unwrap();
+    app.conversations.window_closed("main");
+    let pressed = app
+        .acts
+        .pressed(&json!({ "act": "agent_start", "id": offer["id"] }));
+    assert!(app.conversations.all().is_empty(), "{pressed:?}");
+    assert_eq!(app.programs.started.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn an_agent_can_be_ended_on_a_disk_without_room_for_the_line() {
+    let mut app = App::new("full-disk");
+    let talk = app.opens(&app.start_asked());
+    let _full = FaultRun::under(app.data.path(), 0, Fault::DiskFull);
+    app.act("agent_prompt", &json!({ "conversation": talk, "text": "Go.", "shown": null, "author": "person", "readsOnly": false, "isOnTheOrganization": false }))
+        .unwrap_err();
+    app.act(
+        "agent_end",
+        &json!({ "conversation": talk, "keeps": "what-was-said" }),
+    )
+    .unwrap();
+    assert_eq!(*app.programs.ended.lock().unwrap(), ["program-1"]);
 }

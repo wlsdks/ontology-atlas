@@ -376,7 +376,11 @@ impl PermissionRequest {
 
 /// What a permission request asks about.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize), serde(untagged))]
+#[cfg_attr(
+    any(test, feature = "test-hooks"),
+    derive(serde::Serialize),
+    serde(untagged)
+)]
 pub enum AskedCall {
     #[default]
     Unstated,

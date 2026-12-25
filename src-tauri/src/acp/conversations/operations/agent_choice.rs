@@ -101,10 +101,12 @@ impl Performs<AgentChoice> for Conversations {
 
     fn recorded(target: &AgentChoiceTarget, _: &ProgramSeen) -> Record {
         let record = Record::default().name("conversation", &target.conversation);
-        match &target.of {
-            Choice::Model(model) => record.name("model", model.as_str()),
-            Choice::Mode(mode) => record.name("mode", mode.as_str()),
-        }
+        // Never which: the name is the program's own text.
+        let of = match &target.of {
+            Choice::Model(_) => "model",
+            Choice::Mode(_) => "mode",
+        };
+        record.name("of", of)
     }
 
     fn perform(
