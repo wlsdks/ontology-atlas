@@ -14,6 +14,7 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { heavyArgs, leasePlan, quote } from "../lib/heavy-slots.mjs";
 import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 import { Drive, STEPS, parseWalkStep } from "./drive.mjs";
 import { countedGit, GIT_LOG } from "./idle.mjs";
@@ -22,7 +23,8 @@ import { applyNativeHarness, applyPageHarness, assertPageKeepsCopies } from "./h
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const APP = "Atlas Walk.app";
 const USAGE = `usage: pnpm walk -- <command> [--dir=<folder>]
-  build [--ref=<commit>]        build the hidden app from a commit (HEAD); 3 to 5 minutes
+  build [--ref=<commit>]        build the hidden app from a commit (HEAD); minutes, once it
+                                has its turn among the heavy steps
   start <walker> [--lang=ko]    start this walker's app, with an empty home the first time
         [--count-git]           have the step idle:<seconds> count the Git programs too
   do <walker> <step> ...        take steps in order: ${Object.keys(STEPS).join(", ")}
@@ -70,7 +72,15 @@ function must(command, args, options = {}) {
   if (done.status !== 0) throw new Error(`${command} ${args.join(" ")} failed`);
 }
 
+/** The arguments that start this build again in a heavy slot; null when it needs none, or holds one. */
+export function buildInTurn(argv, env = process.env, { lockf } = {}) {
+  if (!leasePlan(env, lockf ? { lockf } : {}).lease) return null;
+  return heavyArgs([process.execPath, fileURLToPath(import.meta.url), ...argv].map(quote).join(" "), "walk build");
+}
+
 function build({ dir, ref }) {
+  const inTurn = buildInTurn(process.argv.slice(2));
+  if (inTurn) return must(process.execPath, inTurn);
   const source = path.join(dir, "source");
   mkdirSync(dir, { recursive: true });
   if (existsSync(source)) {
