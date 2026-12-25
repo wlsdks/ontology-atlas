@@ -136,14 +136,14 @@ impl<'tree> ScopedVisitor<'tree> for DependencyReader<'_, '_, 'tree> {
                 if !self.has_room() {
                     return Visit::Stop;
                 }
-                let path_attribute = match attributes.as_slice() {
-                    [only] => path_attribute_of(parsed.text_of(*only)),
-                    _ => None,
-                };
+                let texts = attributes
+                    .iter()
+                    .map(|attribute| parsed.text_of(*attribute));
+                let path_attribute = texts.clone().find_map(path_attribute_of);
                 let first = attributes.first().copied().unwrap_or(node);
                 self.found.push(RustDependency::Module {
                     name: parsed.text_of(name).to_string(),
-                    conditional: !attributes.is_empty() && path_attribute.is_none(),
+                    conditional: texts.clone().any(decides_the_module),
                     path_attribute,
                     statement: statement_text(parsed, first, node),
                 });
@@ -203,15 +203,27 @@ fn statement_text(parsed: &ParsedSource<'_>, first: Node<'_>, last: Node<'_>) ->
 }
 
 /// `x` of `#[path = "x"]`, when the attribute is exactly that and `x` is a one-line string.
+/// What stands inside `#[...]`.
+fn inside_attribute(attribute: &str) -> Option<&str> {
+    let inside = attribute.trim().strip_prefix('#')?.trim_start();
+    Some(inside.strip_prefix('[')?.strip_suffix(']')?.trim())
+}
+
+/// Whether the attribute may leave the module out, or give it another file, in some build.
+fn decides_the_module(attribute: &str) -> bool {
+    inside_attribute(attribute).is_some_and(|inside| {
+        inside
+            .split_once('(')
+            .is_some_and(|(name, given)| match name.trim() {
+                "cfg" => true,
+                "cfg_attr" => given.contains("path"),
+                _ => false,
+            })
+    })
+}
+
 fn path_attribute_of(attribute: &str) -> Option<String> {
-    let inner = attribute
-        .trim()
-        .strip_prefix('#')?
-        .trim_start()
-        .strip_prefix('[')?
-        .strip_suffix(']')?
-        .trim();
-    let after_name = inner
+    let after_name = inside_attribute(attribute)?
         .strip_prefix("path")?
         .trim_start()
         .strip_prefix('=')?
@@ -468,7 +480,9 @@ mod tests {
             "mod a;\n#[path = \"x/y.rs\"] mod b;\n#[cfg(unix)] mod c;\nmod inline { use hidden::x; }\n\
              macro_rules! m { () => { use in_macro::y; } }\nfn f() { use in_fn::z; }\n\
              include!(\"gen.rs\");\ninclude_str!(r#\"raw.txt\"#);\n\
-             #[cfg(a)] // between\n#[cfg(b)] mod d;\n#[cfg(e)] fn f() {}\nmod g;\n",
+             #[cfg(a)] // between\n#[cfg(b)] mod d;\n#[cfg(e)] fn f() {}\nmod g;\n\
+             #[macro_use] mod h;\n#[allow(dead_code)]\n#[path = \"z.rs\"]\nmod i;\n\
+             #[cfg_attr(unix, path = \"u.rs\")] mod j;\n",
         );
         let kinds: Vec<String> = found
             .iter()
@@ -496,6 +510,9 @@ mod tests {
                 "include Some(\"raw.txt\")",
                 "mod d None true",
                 "mod g None false",
+                "mod h None false",
+                "mod i Some(\"z.rs\") false",
+                "mod j None true",
             ]
         );
     }

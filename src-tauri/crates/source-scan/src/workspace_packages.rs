@@ -544,33 +544,21 @@ fn path_slug(value: &str) -> String {
 
 /// One name against one pattern segment, `*` standing for any run of characters.
 fn segment_matches(pattern: &str, value: &str) -> bool {
-    if !pattern.contains('*') {
+    let Some((start, rest)) = pattern.split_once('*') else {
         return pattern == value;
-    }
-    let mut cursor = 0usize;
-    let mut saw_fragment = false;
-    let mut final_end = 0usize;
-    for fragment in pattern.split('*') {
-        if fragment.is_empty() {
-            continue;
-        }
-        let Some(found) = value.get(cursor..).and_then(|rest| rest.find(fragment)) else {
-            return false;
-        };
-        let found = cursor + found;
-        if !saw_fragment && !pattern.starts_with('*') && found != 0 {
-            return false;
-        }
-        saw_fragment = true;
-        cursor = found + fragment.len();
-        final_end = cursor;
-    }
-    pattern.ends_with('*')
-        || if saw_fragment {
-            final_end == value.len()
-        } else {
-            value.is_empty()
-        }
+    };
+    let (middle, end) = rest.rsplit_once('*').unwrap_or(("", rest));
+    let Some(mut left) = value
+        .strip_prefix(start)
+        .and_then(|left| left.strip_suffix(end))
+    else {
+        return false;
+    };
+    middle.split('*').all(|fragment| {
+        let found = left.split_once(fragment);
+        left = found.map_or("", |(_, after)| after);
+        found.is_some()
+    })
 }
 
 #[cfg(test)]
@@ -591,6 +579,9 @@ mod tests {
         assert!(!matches("apps/web-*", "apps/api"));
         assert!(matches(".", "."));
         assert!(matches("**/pkg", "pkg"));
+        assert!(matches("*-config", "eslint-config-base-config"));
+        assert!(matches("a*b*c", "a-b-b-c"));
+        assert!(!matches("a*ab", "ab"));
     }
 
     #[test]

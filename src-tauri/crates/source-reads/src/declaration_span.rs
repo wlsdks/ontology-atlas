@@ -2,6 +2,8 @@
 //! language read line by line, a declaration runs to the line before the next one at its own indent
 //! or shallower, trailing blank lines left off.
 
+use source_scan::rust_subject_of;
+
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
 use crate::source_lines::{Lines, indent_at};
 
@@ -56,16 +58,6 @@ pub fn last_name(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
 }
 
-/// The type a declaration is a body of: `Cart` for `Cart`, for the Rust blocks `Cart<T>` and
-/// `fmt::Display for shop::Cart<T>`.
-fn owner_named_by(name: &str) -> &str {
-    let subject = name
-        .rsplit_once(" for ")
-        .map_or(name, |(_, subject)| subject);
-    let path = subject.split(['<', ' ']).next().unwrap_or(subject);
-    path.rsplit("::").next().unwrap_or(path)
-}
-
 /// The declaration a symbol names. An exact name wins (Go outlines `Node.Subscribe`); `Owner.member`
 /// otherwise finds the member inside its owner (Python, TypeScript) or in any block that adds to it
 /// (a Rust `impl`, a part of a C# class); a bare name also finds a Go
@@ -104,7 +96,7 @@ pub fn find_declaration<'a>(
     if let Some((owner, member)) = symbol.split_once('.') {
         let bodies: Vec<(usize, usize)> = code
             .iter()
-            .filter(|declaration| owner_named_by(&declaration.name) == owner)
+            .filter(|declaration| rust_subject_of(&declaration.name) == owner)
             .map(|body| {
                 let end = declaration_end(lines, declarations, body, Ends::AtAnyDeclaration);
                 (body.line, end)

@@ -25,6 +25,7 @@ use crate::source_lines::{SourceLines, decode_source};
 use crate::source_row::{ContextRole, ServedVersion, SourceEvidence, SourceRow};
 
 const FILE_LIMIT: usize = 20_000;
+/// Past it the range served longest ago is forgotten.
 const RANGES_PER_FILE: usize = 256;
 
 /// A range of lines this session served, with what served it.
@@ -85,7 +86,10 @@ impl Files {
         if !entry.roots.iter().any(|held| held == root) {
             entry.roots.push(root.to_path_buf());
         }
-        if entry.ranges.len() < RANGES_PER_FILE {
+        if !entry.ranges.contains(&range) {
+            if entry.ranges.len() >= RANGES_PER_FILE {
+                entry.ranges.remove(0);
+            }
             entry.ranges.push(range);
         }
         self.order.push_back((recorded, absolute));
@@ -398,13 +402,32 @@ mod tests {
             !files.entries.contains_key(&path(1)),
             "f1 is now the oldest"
         );
-        assert_eq!(
-            files.entries.get(&path(0)).map(|entry| entry.ranges.len()),
-            Some(2)
-        );
         files.record(path(FILE_LIMIT + 1), root, range);
         assert!(!files.entries.contains_key(&path(2)));
         assert!(files.entries.contains_key(&path(0)));
+    }
+
+    #[test]
+    fn a_range_served_again_and_again_takes_no_room_from_a_later_one() {
+        let (_base, range) = served_range();
+        let mut files = Files::default();
+        let ranges_after = |files: &mut Files, range: ReadRange| {
+            files.record(path(0), Path::new("/repo"), range);
+            let entry = files.entries.get(&path(0)).expect("recorded");
+            (entry.ranges.len(), entry.ranges.last().cloned())
+        };
+        for _ in 0..=RANGES_PER_FILE {
+            assert_eq!(ranges_after(&mut files, range.clone()).0, 1);
+        }
+        for end_line in 2..RANGES_PER_FILE + 10 {
+            let later = ReadRange {
+                end_line,
+                ..range.clone()
+            };
+            let (kept, last) = ranges_after(&mut files, later.clone());
+            assert!(kept <= RANGES_PER_FILE);
+            assert_eq!(last, Some(later));
+        }
     }
 
     #[test]

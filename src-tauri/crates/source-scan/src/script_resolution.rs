@@ -10,6 +10,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use crate::config_json::Json;
 use crate::import_edges::{Findings, UnresolvedReason};
@@ -46,6 +47,8 @@ pub struct ScriptResolver<'facts, 'files> {
     alias_sets: RefCell<HashMap<String, usize>>,
     /// What a specifier leads to under each alias set.
     named: RefCell<HashMap<(usize, String), Placement>>,
+    /// The `package.json` of each package asked about.
+    manifests: RefCell<HashMap<PathBuf, Option<Rc<Json>>>>,
 }
 
 impl<'facts, 'files> ScriptResolver<'facts, 'files> {
@@ -57,6 +60,7 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
             relative: RefCell::default(),
             alias_sets: RefCell::default(),
             named: RefCell::default(),
+            manifests: RefCell::default(),
         }
     }
 
@@ -200,15 +204,23 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         }
     }
 
-    fn entry_candidates(&self, package_root: &Path, subpath: &str) -> Vec<PathBuf> {
-        let mut candidates: Vec<PathBuf> = Vec::new();
-        let manifest = self
+    fn manifest_of(&self, package_root: &Path) -> Option<Rc<Json>> {
+        let mut manifests = self.manifests.borrow_mut();
+        if let Some(known) = manifests.get(package_root) {
+            return known.clone();
+        }
+        let text = self
             .facts
             .files()
-            .read_text(&package_root.join("package.json"))
-            .ok()
-            .and_then(|text| Json::parse(&text));
-        if let Some(manifest) = &manifest {
+            .read_text(&package_root.join("package.json"));
+        let manifest = text.ok().and_then(|text| Json::parse(&text)).map(Rc::new);
+        manifests.insert(package_root.to_path_buf(), manifest.clone());
+        manifest
+    }
+
+    fn entry_candidates(&self, package_root: &Path, subpath: &str) -> Vec<PathBuf> {
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        if let Some(manifest) = self.manifest_of(package_root) {
             if subpath.is_empty() {
                 for field in ["source", "module", "main", "types"] {
                     if let Some(entry) = manifest.get(field).and_then(Json::as_text) {

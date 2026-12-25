@@ -18,7 +18,9 @@ use crate::batch_reading::{Batched, read_in_batches};
 use crate::file_reading::FileReading;
 use crate::go_imports::{GoPackageEvidence, scan_go_packages};
 use crate::import_coverage::ImportCoverage;
-use crate::import_edges::{ExternalImport, Findings, ImportEdge, UnresolvedImport};
+use crate::import_edges::{
+    ExternalImport, Findings, ImportEdge, UnresolvedImport, UnresolvedReason,
+};
 use crate::import_rollup::EdgeStats;
 use crate::jvm_resolution::{JvmSource, place_jvm_imports};
 use crate::kept_readings;
@@ -154,8 +156,15 @@ pub fn scan_imports(
     let mut jvm_sources: Vec<JvmSource> = Vec::new();
 
     read_in_batches(files, &facts, &listed, |batched| {
-        let Batched::Read(pending, reading) = batched else {
-            return;
+        let (pending, reading) = match batched {
+            Batched::Read(pending, reading) => (pending, reading),
+            Batched::Unreadable(file) => {
+                if let Some(from) = facts.relative(file) {
+                    let reason = UnresolvedReason::SourceNotParsed;
+                    findings.could_not_place(&from, "<source-text>", reason);
+                }
+                return;
+            }
         };
         let (file, from) = (&pending.path, &pending.from);
         match reading {

@@ -362,8 +362,7 @@ pub fn reaches(
     let paths = cache
         .paths
         .entry(consumer.to_path_buf())
-        .or_insert_with(|| written_paths(text))
-        .clone();
+        .or_insert_with(|| written_paths(text));
     let names_into_crate: Vec<Vec<&str>> = paths
         .iter()
         .filter_map(|path| resolve(path, &from))
