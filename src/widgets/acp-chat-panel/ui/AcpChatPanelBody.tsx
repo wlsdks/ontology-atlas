@@ -131,6 +131,8 @@ const folderNameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).a
 /** A screen whose own rules decide writes, and a fix, are not of these: no rule of a screen reaches the app. */
 export type HeldChatPanelBodyProps = Omit<AcpChatPanelBodyProps, 'autoDecide' | 'fixId' | 'useSession'>;
 
+export { HolderUnknown } from './chat-panel/HolderUnknown';
+
 /** The panel of a conversation that the app holds. */
 export function HeldChatPanelBody(props: HeldChatPanelBodyProps) {
   return <AcpChatPanelBody {...props} useSession={useHeldSession} />;

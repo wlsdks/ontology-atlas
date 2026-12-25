@@ -10,7 +10,11 @@ import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true, Channel: class {} }));
-vi.mock('./AcpChatPanelBody', () => ({ AcpChatPanelBody: () => <p>held by the page</p>, HeldChatPanelBody: () => <p>held by the app</p> }));
+vi.mock('./AcpChatPanelBody', async () => ({
+  AcpChatPanelBody: () => <p>held by the page</p>,
+  HeldChatPanelBody: () => <p>held by the app</p>,
+  HolderUnknown: (await import('./chat-panel/HolderUnknown')).HolderUnknown,
+}));
 
 /** One answer of the app holds for a page, so each test loads the page anew. */
 async function draw(props: Pick<AcpChatPanelBodyProps, 'runtimeId' | 'mapsTheRest' | 'autoDecide' | 'fixId'>) {
