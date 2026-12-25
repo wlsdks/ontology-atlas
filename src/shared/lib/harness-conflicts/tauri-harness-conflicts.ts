@@ -3,7 +3,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { AgentTool } from '@/shared/lib/work-status/tauri-work-status';
 
 /**
- * The installed app's Harness Conflicts (`src-tauri/src/harness_conflicts.rs`): every type mirrors a
+ * The installed app's Harness Conflicts (`src-tauri/crates/work-screen/src/harness_conflicts.rs`): every type mirrors a
  * Rust payload field for field. The web has none: `readHarnessConflicts` answers null there.
  */
 

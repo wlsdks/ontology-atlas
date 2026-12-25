@@ -672,7 +672,7 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
         for place in [
             "atlas_contract::wire",
             "agent_protocol::ids",
-            "ontology_atlas::work_status::asked_repository",
+            "work_screen::work_status::asked_repository",
         ] {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }
@@ -689,7 +689,7 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
         );
         lines_afterwards::offences(&planted(path, &declares)).len()
     };
-    let clears = "ontology_atlas::work_status::operations::build_output_clear";
+    let clears = "work_screen::work_status::operations::build_output_clear";
     let ends = "ontology_atlas::acp::conversations::operations::agent_end";
     let adds = "ontology_atlas::notes::operations::note_add";
     for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (adds, 1, 1)] {
@@ -1000,8 +1000,8 @@ fn a_port_named_for_the_pattern_or_faked_twice_is_named() {
     // Spelled in two parts, or this file would be one that fakes the port.
     let fake = &format!("impl {} for FakeProcesses {{}}", "Processes");
     only(
-        &service_crates::fake_offences("src/work_status/x_tests.rs", fake),
-        "[R-TEST-4] `FakeProcesses` in `src/work_status/x_tests.rs`",
+        &service_crates::fake_offences("crates/work-screen/src/work_status/x_tests.rs", fake),
+        "[R-TEST-4] `FakeProcesses` in `crates/work-screen/src/work_status/x_tests.rs`",
     );
     let home = "crates/machine-calls/src/scripted.rs";
     assert_eq!(
@@ -1021,7 +1021,7 @@ fn a_second_owner_of_this_computer_is_named() {
         "[I1] `ontology_atlas::shelf` starts",
     );
     assert_eq!(
-        of("ontology_atlas::work_status::running"),
+        of("work_screen::work_status::running"),
         Vec::<String>::new()
     );
 }

@@ -2,7 +2,7 @@ import type { FieldFolder, FieldLeaf, FieldLight, FieldLightsRead, FieldRead } f
 
 /**
  * A field of any size for Work's specs and pictures: invented folders and files, laid out as
- * `src-tauri/src/work_status/field/drawing.rs` does, whose rules are the Build sheet's of
+ * `src-tauri/crates/work-screen/src/work_status/field/drawing.rs` does, whose rules are the Build sheet's of
  * `docs/specs/2026-12-22-work-monitor.md`. It stands in for Rust, so nothing here proves the layout.
  */
 

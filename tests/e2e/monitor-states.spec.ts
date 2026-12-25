@@ -10,7 +10,7 @@ import { REPO_ROOT, askedOf, bridgeCalls, failOnConsoleNoise, installWorkStatusB
 /**
  * Every state of Monitor's frame (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
  * stubbed: with no repository there is no toolbar, and with one a figure that was not read is a
- * word. The largest repository's dots are measured in `src-tauri/src/work_status/field`, and every
+ * word. The largest repository's dots are measured in `src-tauri/crates/work-screen/src/work_status/field`, and every
  * answer to a stop in `monitor-resources.spec.ts`.
  */
 

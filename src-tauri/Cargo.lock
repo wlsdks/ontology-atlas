@@ -4455,7 +4455,6 @@ dependencies = [
  "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
- "build-output",
  "changed-file",
  "command-pool",
  "confined-files",
@@ -4521,6 +4520,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "terminal-host",
+ "test-acts",
  "test-folder",
  "test-git-settings",
  "time",
@@ -4540,11 +4540,9 @@ dependencies = [
  "vault-edit",
  "vault-index",
  "vault-validation",
- "whole-characters",
  "windows-sys 0.101.0",
+ "work-screen",
  "workarounds",
- "worktree-conflicts",
- "zeroize",
  "zip",
 ]
 
@@ -8578,6 +8576,53 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "work-screen"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-accounts",
+ "answer-format",
+ "atlas-contract",
+ "base64 0.23.1",
+ "build-output",
+ "confined-files",
+ "connected-code",
+ "control-tower",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "notify-debouncer-full",
+ "rfc3339-time",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "started-work",
+ "tauri",
+ "tempfile",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "time",
+ "tokio",
+ "tower-watch",
+ "ts-rs",
+ "unicode-segmentation",
+ "uuid",
+ "vault-index",
+ "whole-characters",
+ "worktree-conflicts",
+ "zeroize",
+]
 
 [[package]]
 name = "workaround-count"

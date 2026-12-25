@@ -22,7 +22,7 @@ mod stream;
 mod tests;
 
 pub(crate) use ending::{PageGone, page_gone, terminate_all_acp_sessions};
-pub(crate) use registry::{AcpSessions, HostedAgent};
+pub(crate) use registry::AcpSessions;
 pub(crate) use runtime_removal::BusyChat;
 
 use crate::acp::launch::codex_config::VaultServer;

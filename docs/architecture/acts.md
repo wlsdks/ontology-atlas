@@ -412,7 +412,7 @@ which answers one of three things:
 | cannot tell | anything else, including a program that is still running, and a "will do" of an act whose port starts a program but with no step line | unsettled, shown with what is there now |
 
 "Untouched" alone is not enough. A Git effect runs as a program the app started, with no group of its own (VERIFIED at `abd83933b4`
-`work_status/cleanup/removal.rs`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
+`work-screen/src/work_status/cleanup/removal.rs`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
 that program is still removing it. The log is never read to answer a fact about the world.
 [failure-modes.md](failure-modes.md), section 2.1, walks each point where the crash can fall, and
 test T21 holds it for every act.

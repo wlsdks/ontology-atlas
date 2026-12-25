@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import type { LoadRead, StepTrailRead } from './tauri-work-status';
 import type { FieldLightsRead, FieldRead } from './tauri-work-status-field';
 
-/** The answers `src-tauri/src/work_status/contract_samples/mod.rs` compares with its Rust structs. */
+/** The answers `src-tauri/crates/work-screen/src/work_status/contract_samples.rs` compares with its Rust structs. */
 const sample = (name: string): unknown =>
-  JSON.parse(readFileSync(path.join(process.cwd(), 'src-tauri/src/work_status/contract_samples', `${name}.json`), 'utf8'));
+  JSON.parse(readFileSync(path.join(process.cwd(), 'src-tauri/crates/work-screen/src/work_status/contract_samples', `${name}.json`), 'utf8'));
 
 const NOW_MS = 1_766_400_000_000;
 const MIB = 1024 ** 2;
