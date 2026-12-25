@@ -430,11 +430,26 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
             &desk,
             "sleep 60 & precmd() { sleep 0.05; }; PROMPT_COMMAND='sleep 0.05'",
         );
-        desk.program("asks", "#!/bin/bash\necho ask''ing\nread -n 1\n");
+        // Each says itself that it runs: before that a key goes to the shell, and what runs may be the
+        // helper of the last prompt.
+        desk.program("asks", "#!/bin/bash\necho it runs\nread -n 1\n");
+        desk.program(
+            "long",
+            "#!/bin/sh\necho it runs > /dev/tty\nexec sleep 61\n",
+        );
         let (id, screen) = desk.shell();
         let runs = || desk.terminals.runs_a_program(&id).unwrap();
         assert_eq!(runs(), Some(false), "{shell}, nothing typed yet");
-        let begun = |line: &str| {
+        let said = || screen.text().matches("it runs").count();
+        let run_until_begun = |line: &str| {
+            let before = said();
+            desk.run(&id, line);
+            let says_so = line.contains("long") || line == "asks";
+            until(
+                &format!("word of {line} in {shell}"),
+                || !says_so || said() > before,
+                || screen.text(),
+            );
             until(
                 &format!("{line} in {shell}"),
                 || runs() == Some(true),
@@ -456,21 +471,21 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
         };
         at_a_prompt("the start");
         for (line, stop) in [
-            ("sleep 61", "\u{3}"),
-            ("sleep 61 &", "kill %%\r"),
-            ("x=$(sleep 61)", "\u{3}"),
-            ("rm -f stop; while [ ! -e stop ]; do sleep 0.01; done", ""),
+            ("long", "\u{3}"),
+            ("long &", "kill %%\r"),
+            ("x=$(long)", "\u{3}"),
+            ("while [ ! -e stop ]; do sleep 0.01; done", ""),
             ("asks", "k"),
             ("/bin/bash", "exit\r"),
         ] {
-            desk.run(&id, line);
-            begun(line);
+            // Here and not in the line: a slow removal there took the file of this turn with it.
+            let _ = fs::remove_file(desk.work().join("stop"));
+            run_until_begun(line);
             fs::write(desk.work().join("stop"), "").unwrap();
             desk.terminals.write(&id, stop).unwrap();
             at_a_prompt(line);
         }
-        desk.run(&id, "sleep 61");
-        begun("sleep 61");
+        run_until_begun("long");
         desk.terminals.write(&id, "\u{1a}").unwrap();
         until(
             "word that it is paused",
