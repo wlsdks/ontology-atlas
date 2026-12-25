@@ -536,7 +536,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S15. `turn-engine` with the API runner; streams bounded by acknowledgement** |
 |---|---|
-| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule in `agent-writes` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: `turn-judge`; the conversation actor; the API runner's loop behind its four traits; a stream that starts with a snapshot and holds at most Q27 unacknowledged |
+| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule, today in `turn-judge` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: the conversation actor; the API runner's loop behind its four traits; a stream that starts with a snapshot and holds at most Q27 unacknowledged |
 | Owns | `turn-engine`; the new crate `turn-judge`; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
 | Fails today | a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
@@ -1410,3 +1410,18 @@ pass the door (S10).
   - What a program says its own way stands in two places, `question.rs` and the `ModeHabits` its adapter fills.
     The list of modes that ask is still the page's and moves with the adapters.
   - Not built: the process it speaks to, the actor above it, and the switch.
+- 2026-12-25: the judge of S16 is built: `agent-writes` became `turn-judge`, whose one function `judge`
+  answers both roads from a mandate and facts. Every recorded answer of the old rule stands.
+  - The crate was taken in and not depended on. Two crates would have left the old functions open to a caller
+    that holds no mandate; now they are private.
+  - The two roads still differ in four places, kept as they were. A read of the Atlas server that names the
+    project beside the vault goes for the built-in agent whatever the setting, and for a hosted one by the
+    setting and the undo. A hosted read is judged by the first path it names, a built-in one by all of them.
+    A read outside the opened folders is a card for a hosted agent and a refusal for the built-in one. A map
+    write of the tool server asks the undo store about its files on the built-in road alone.
+  - A mandate cannot widen, and a hosted turn of today can: with Ask before every write switched off in
+    mid-turn, its next write goes without a card. Under the actor it waits until the next turn.
+  - Not built: the holder of a mandate. A deliverable's own names, the checks of a round and the judgement of
+    a page's text are still the screen's rules.
+  - Unlisting a folder has no narrowing yet. Each write asks whether its vault is still granted, and S17,
+    which brings the revocation, says what a turn left without a place does.

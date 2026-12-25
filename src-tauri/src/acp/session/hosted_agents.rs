@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use agent_writes::{Placed, PlainCommand};
 use tauri::{AppHandle, Manager, Runtime};
+use turn_judge::{Placed, PlainCommand};
 
 use super::AcpSessions;
 use super::placement::{place_in_session, reads_inside_project};
@@ -39,6 +39,11 @@ impl HostedAgents {
 
     pub(in crate::acp) fn places(&self, session_id: &str, path: Option<&str>) -> Placed {
         place_in_session(self.0.sessions(), self.0.starts(), session_id, path)
+    }
+
+    /// Whether this session was started for a fix, in its own worktree.
+    pub(in crate::acp) fn works_on_a_fix(&self, session_id: &str) -> bool {
+        matches!(self.0.sessions().fix_session(session_id), Ok(Some(_)))
     }
 
     /// Whether `folder` is where this session was started.
