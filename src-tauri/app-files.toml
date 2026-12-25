@@ -60,6 +60,16 @@ newer_case = "a_newer_last_places_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "agent-accounts/accounts.json"
+owner = "agent_accounts::account_list"
+written_by = ["change"]
+kind = "record"
+format = 1
+cap = "one, of 16 accounts and a line a project"
+newer_case = "a_newer_list_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "started-work/<conversation>.json"
 owner = "started_work::kept_lines"
 written_by = ["KeptLines::save"]

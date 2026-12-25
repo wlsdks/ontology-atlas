@@ -1,9 +1,10 @@
 //! The page's side of work that starts from a sentence. Every answer, a refusal too, is a value that
 //! says what is true now; an error is only the app itself failing.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use act_door::Turns;
+use agent_accounts::{AccountId, Accounts, Chosen, Refusal as AccountRefusal};
 use serde::Serialize;
 use started_work::{
     Ask, EndAnswer, LostLine, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork,
@@ -15,13 +16,13 @@ use crate::blocking::run_blocking;
 
 #[derive(Serialize)]
 #[serde(tag = "is", rename_all = "camelCase")]
-pub(crate) enum Told<T> {
+pub(crate) enum Told<T, R = Refusal> {
     Done { value: T },
-    Refused { why: Refusal },
+    Refused { why: R },
 }
 
-impl<T> From<Result<T, Refusal>> for Told<T> {
-    fn from(answer: Result<T, Refusal>) -> Self {
+impl<T, R> From<Result<T, R>> for Told<T, R> {
+    fn from(answer: Result<T, R>) -> Self {
         match answer {
             Ok(value) => Self::Done { value },
             Err(why) => Self::Refused { why },
@@ -43,26 +44,49 @@ pub(crate) async fn started_work_preview(
 }
 
 /// Answers once the agent's terminal is open, which is after the repository's own set-up. Meanwhile
-/// `started_work_list` holds a row for it. `task` is the id of the box it was typed in.
+/// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
+/// `account` the task opens on the project's.
 #[tauri::command]
+#[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
     work: State<'_, StartedWork>,
     task: Uuid,
     repository_path: String,
     message: String,
     branch: Option<String>,
+    account: Option<AccountId>,
     cols: u16,
     rows: u16,
 ) -> Result<StartAnswer, String> {
     let work = work.inner().clone();
-    let ask = Ask {
-        id: task,
-        repository: repository_path.into(),
-        message,
-        branch,
-        size: Size { cols, rows },
-    };
-    run_blocking(move || Ok(work.start(&Turns::of_the_app(), &ask))).await
+    run_blocking(move || {
+        let repository = PathBuf::from(repository_path);
+        let account = account.map_or_else(|| project_account(&repository), Ok);
+        let account = match account {
+            Ok(account) => account,
+            Err(why) => {
+                let why = Refusal::Account { why };
+                return Ok(StartAnswer::Refused { why });
+            }
+        };
+        let ask = Ask {
+            id: task,
+            repository,
+            message,
+            branch,
+            account,
+            size: Size { cols, rows },
+        };
+        Ok(work.start(&Turns::of_the_app(), &ask))
+    })
+    .await
+}
+
+fn project_account(repository: &Path) -> Result<AccountId, AccountRefusal> {
+    match Accounts::of_the_app().list(Some(repository))?.chosen {
+        Some(Chosen::Account { id, .. }) => Ok(id),
+        Some(Chosen::NotListed) | None => Err(AccountRefusal::NotListed),
+    }
 }
 
 #[tauri::command]
@@ -159,7 +183,8 @@ mod tests {
             }
         }
         let _scope = EnforcedScope::granting(std::slice::from_ref(&shop));
-        let work = StartedWork::new(crate::STARTED_WORK, terminal_host::Terminals::default());
+        let (host, accounts) = (terminal_host::Terminals::default(), Accounts::default());
+        let work = StartedWork::new(crate::STARTED_WORK, host, accounts);
         let Preview::Would { from, folder, .. } = work.preview(&shop, "fix login", None) else {
             panic!("it is granted")
         };

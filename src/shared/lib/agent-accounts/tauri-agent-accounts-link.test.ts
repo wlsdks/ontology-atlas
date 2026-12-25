@@ -4,7 +4,7 @@ const native = vi.hoisted(() => ({ invoke: vi.fn(), tauri: true }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => native.tauri }));
 
-import { signedInAtWork } from './agent-accounts.fixture';
+import { signedInAtWork, workAccount } from './agent-accounts.fixture';
 import { agentAccountsLink } from './tauri-agent-accounts-link';
 
 describe('agentAccountsLink', () => {
@@ -13,15 +13,45 @@ describe('agentAccountsLink', () => {
     native.tauri = true;
   });
 
-  it('names a tool and hands the answer on', async () => {
+  it('gives each command what it takes and hands its answer on', async () => {
     native.invoke.mockResolvedValueOnce(signedInAtWork);
-    await expect(agentAccountsLink.whoIsSignedIn('claude')).resolves.toBe(signedInAtWork);
-    expect(native.invoke.mock.calls).toEqual([['agent_sign_in', { tool: 'claude' }]]);
+    await expect(agentAccountsLink.whoIsSignedIn('claude', workAccount)).resolves.toBe(signedInAtWork);
+    const link = agentAccountsLink;
+    await link.list('/code/shop');
+    await link.find();
+    await link.chooseFolder('Choose');
+    await link.add(workAccount);
+    await link.rename(workAccount, 'Work');
+    await link.accept('computer');
+    await link.openNewTasksOn('computer');
+    await link.useInProject(workAccount, '/code/shop');
+    await link.takeOff(workAccount);
+    await link.putBack(workAccount);
+    await link.repick(workAccount, 'Choose');
+    await link.showFolder(workAccount);
+    const account = workAccount;
+    expect(native.invoke.mock.calls).toEqual([
+      ['agent_sign_in', { tool: 'claude', account }],
+      ['agent_accounts_list', { repositoryPath: '/code/shop' }],
+      ['agent_accounts_find', {}],
+      ['agent_accounts_choose_folder', { dialogTitle: 'Choose' }],
+      ['agent_accounts_add', { found: account }],
+      ['agent_accounts_rename', { account, name: 'Work' }],
+      ['agent_accounts_accept', { account: 'computer' }],
+      ['agent_accounts_open_new_tasks_on', { account: 'computer' }],
+      ['agent_accounts_use_in_project', { account, repositoryPath: '/code/shop' }],
+      ['agent_accounts_take_off', { account }],
+      ['agent_accounts_put_back', { account }],
+      ['agent_accounts_repick', { account, dialogTitle: 'Choose' }],
+      ['agent_accounts_show_folder', { account }],
+    ]);
   });
 
   it('answers outside the app that nobody can be asked here', async () => {
     native.tauri = false;
-    await expect(agentAccountsLink.whoIsSignedIn('codex')).resolves.toEqual({ is: 'notSupportedHere' });
+    const refused = { is: 'refused', why: { is: 'notSupportedHere' } };
+    await expect(agentAccountsLink.whoIsSignedIn('codex')).resolves.toEqual(refused);
+    await expect(agentAccountsLink.list()).resolves.toEqual(refused);
     expect(native.invoke).not.toHaveBeenCalled();
   });
 });

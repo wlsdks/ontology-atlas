@@ -6,6 +6,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use agent_accounts::Account;
 use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
     remove_left_temporaries, remove_stored, replace_stored,
@@ -38,6 +39,9 @@ pub(crate) struct KeptLine {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
     tool: String,
+    /// The account of the tool it runs on for good. Without one it is the terminal's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) account: Option<Account>,
     /// The first one, and the spare where there is one.
     pub(crate) conversations: Vec<Uuid>,
     pub(crate) started_at: i64,
@@ -56,6 +60,7 @@ impl KeptLine {
             work: String::new(),
             name: None,
             tool: CLAUDE_CODE.into(),
+            account: None,
             conversations: Vec::new(),
             started_at: 0,
             later: Map::new(),

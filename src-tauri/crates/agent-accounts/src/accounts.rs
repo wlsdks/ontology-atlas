@@ -1,0 +1,583 @@
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::SystemTime;
+
+use confined_files::{
+    ProbeFolder, StoredError, is_same_folder, prune_set_aside, real_path, remove_left_temporaries,
+};
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::account_list::{
+    Account, AccountId, AccountList, ProjectChoice, Unreadable, change, load, name_of,
+};
+use crate::folders::{found_folders, is_an_account_folder};
+
+pub const MOST_ACCOUNTS: usize = 16;
+
+/// What the tool said of a folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SignedIn {
+    /// None where the tool names no address.
+    As(Option<String>),
+    Nobody,
+    /// It was not asked, gave no answer, or uses a key before any sign-in.
+    Unknown,
+}
+
+/// A folder that may hold an account and is not on the list. Its id asks about it and adds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FoundFolder {
+    pub id: Uuid,
+    pub folder: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountRow {
+    pub id: AccountId,
+    /// None for the terminal's own account, as is its folder.
+    pub name: Option<String>,
+    pub folder: Option<String>,
+    /// The address last accepted.
+    pub address: Option<String>,
+    pub folder_is_there: bool,
+    pub opens_new_tasks: bool,
+    /// The projects that are still on the disk and have this account for their own.
+    pub used_in: Vec<PathBuf>,
+}
+
+/// What a new task of a project opens on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Chosen {
+    Account {
+        id: AccountId,
+        /// Of the project itself, and not the one that opens new tasks everywhere.
+        is_own: bool,
+    },
+    /// The project's own account left the list. Nothing takes its place until the person picks.
+    NotListed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Listed {
+    /// The terminal's own account first, then in the order they were added.
+    pub accounts: Vec<AccountRow>,
+    /// None when no project was asked about.
+    pub chosen: Option<Chosen>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Refusal {
+    NotSupportedHere,
+    NotGranted,
+    /// No account of the list, and no folder that was found, has this id.
+    NotListed,
+    FolderGone,
+    /// This account is on the list already.
+    Listed {
+        account: AccountId,
+    },
+    /// Claude Code never ran in this folder, or says that nobody is signed in there.
+    NotSignedIn,
+    /// The tool did not say who is signed in there.
+    NotKnown,
+    /// Another account is signed in there. `now` is None where the tool names no address.
+    OtherAccount {
+        now: Option<String>,
+    },
+    /// The folder does not hold the task's conversation.
+    NoConversation,
+    /// So many tasks run with this account.
+    InUse {
+        count: usize,
+    },
+    TooMany {
+        most: usize,
+    },
+    NameEmpty,
+    /// The list cannot be read, so nothing is known of any account but the terminal's.
+    ListLost {
+        why: Unreadable,
+    },
+    NotKept {
+        reason: String,
+    },
+}
+
+impl From<Unreadable> for Refusal {
+    fn from(why: Unreadable) -> Self {
+        Self::ListLost { why }
+    }
+}
+
+impl From<StoredError> for Refusal {
+    fn from(error: StoredError) -> Self {
+        match error {
+            StoredError::WrittenByNewerAtlas => Unreadable::WrittenByNewerAtlas.into(),
+            error => Self::NotKept {
+                reason: error.to_string(),
+            },
+        }
+    }
+}
+
+/// The accounts of this person. A clone is the same accounts.
+#[derive(Clone, Default)]
+pub struct Accounts(Arc<Shared>);
+
+#[derive(Default)]
+struct Shared {
+    file: OnceLock<PathBuf>,
+    looks_in: OnceLock<Places>,
+    memory: Mutex<Memory>,
+}
+
+/// Where an account may be signed in already.
+struct Places {
+    home: PathBuf,
+    /// The folders another program keeps accounts in, below the home.
+    others: fn(&Path) -> Vec<PathBuf>,
+}
+
+/// Of this run of Atlas only.
+#[derive(Default)]
+struct Memory {
+    found: Vec<FoundFolder>,
+    taken_off: Vec<TakenOff>,
+    /// The address the tool last named, for the person to accept.
+    seen: Vec<(AccountId, String)>,
+    /// The folders tasks run on, which may be of accounts that left the list.
+    of_tasks: Vec<String>,
+}
+
+struct TakenOff {
+    account: Account,
+    opened_new_tasks: bool,
+}
+
+impl Accounts {
+    /// The one list of this program: its commands change it, and a task and a read of the sessions ask
+    /// it for folders.
+    pub fn of_the_app() -> Self {
+        static THE_APP: LazyLock<Accounts> = LazyLock::new(Accounts::default);
+        THE_APP.clone()
+    }
+
+    /// Has [`Self::find`] look for `<home>/.claude-*`, and in what `others` names.
+    pub fn look_in(&self, home: PathBuf, others: fn(&Path) -> Vec<PathBuf>) {
+        let _ = self.0.looks_in.set(Places { home, others });
+    }
+
+    /// Keeps the list in `folder` from here on. Without this call there is no account but the
+    /// terminal's, and none can be added.
+    pub fn keep_in(&self, folder: &Path) {
+        let now = SystemTime::now();
+        prune_set_aside(folder, now);
+        remove_left_temporaries(folder, now);
+        let _ = self.0.file.set(folder.join("accounts.json"));
+    }
+
+    fn memory(&self) -> MutexGuard<'_, Memory> {
+        self.0.memory.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn load(&self) -> Result<AccountList, Refusal> {
+        Ok(match self.0.file.get() {
+            Some(file) => load(file)?,
+            None => AccountList::default(),
+        })
+    }
+
+    fn change<T>(
+        &self,
+        begins: bool,
+        how: impl Fn(&mut AccountList) -> Result<T, Refusal>,
+    ) -> Result<T, Refusal> {
+        let file = self.0.file.get().ok_or(Refusal::NotSupportedHere)?;
+        change(file, begins, how)
+    }
+
+    /// The accounts, and what a new task of `repository` opens on.
+    pub fn list(&self, repository: Option<&Path>) -> Result<Listed, Refusal> {
+        let list = self.load()?;
+        let row = |id: AccountId, account: Option<&Account>| AccountRow {
+            id,
+            name: account.map(|account| account.name.clone()),
+            folder: account.map(|account| account.folder.clone()),
+            address: account.map_or_else(
+                || list.terminal_address.clone(),
+                |account| account.address.clone(),
+            ),
+            folder_is_there: account.is_none_or(|account| is_there(&account.folder)),
+            opens_new_tasks: list.new_tasks == id,
+            used_in: list
+                .projects
+                .iter()
+                .filter(|project| project.account == id && is_a_folder(&project.repository))
+                .map(|project| project.repository.clone())
+                .collect(),
+        };
+        let own = list.accounts.iter();
+        let own = own.map(|account| row(AccountId::Own(account.id), Some(account)));
+        let accounts = std::iter::once(row(AccountId::Terminal, None)).chain(own);
+        let chosen = repository.map(|repository| {
+            let repository = spelled(repository);
+            let own = list
+                .projects
+                .iter()
+                .find(|one| one.repository == repository);
+            match own {
+                Some(own) if !list.has(own.account) => Chosen::NotListed,
+                Some(own) => Chosen::Account {
+                    id: own.account,
+                    is_own: true,
+                },
+                None => Chosen::Account {
+                    id: list.new_tasks,
+                    is_own: false,
+                },
+            }
+        });
+        Ok(Listed {
+            accounts: accounts.collect(),
+            chosen,
+        })
+    }
+
+    /// The account a task is to open on: None for the terminal's own.
+    pub fn to_open(&self, id: AccountId) -> Result<Option<Account>, Refusal> {
+        let AccountId::Own(id) = id else {
+            return Ok(None);
+        };
+        let account = self.load()?.find(id).cloned().ok_or(Refusal::NotListed)?;
+        if !is_there(&account.folder) {
+            return Err(Refusal::FolderGone);
+        }
+        self.is_of_a_task(&account.folder);
+        Ok(Some(account))
+    }
+
+    /// As the list has it now, which a task follows as long as its account is on it.
+    pub fn as_listed(&self, id: Uuid) -> Option<Account> {
+        self.load().ok()?.find(id).cloned()
+    }
+
+    /// A task runs, or ran, on this folder, so [`Self::folders`] names it.
+    pub fn is_of_a_task(&self, folder: &str) {
+        let mut memory = self.memory();
+        if !memory.of_tasks.iter().any(|one| one == folder) {
+            memory.of_tasks.push(folder.into());
+        }
+    }
+
+    /// Every folder a conversation of the person's accounts may be in.
+    pub fn folders(&self) -> Vec<PathBuf> {
+        let listed = self.load().map_or_default(|list| list.accounts);
+        let mut folders: Vec<String> = listed.into_iter().map(|account| account.folder).collect();
+        for folder in &self.memory().of_tasks {
+            if !folders.contains(folder) {
+                folders.push(folder.clone());
+            }
+        }
+        folders.into_iter().map(PathBuf::from).collect()
+    }
+
+    /// Which folder the tool is asked in: None for the terminal's own account.
+    pub fn folder_to_ask_in(&self, id: AccountId) -> Result<Option<String>, Refusal> {
+        let AccountId::Own(id) = id else {
+            return Ok(None);
+        };
+        let found = {
+            let memory = self.memory();
+            let mut found = memory.found.iter();
+            let found = found.find(|one| one.id == id);
+            found.map(|one| one.folder.clone())
+        };
+        let folder = match found {
+            Some(folder) => folder,
+            None => self
+                .load()?
+                .find(id)
+                .ok_or(Refusal::NotListed)?
+                .folder
+                .clone(),
+        };
+        if !is_there(&folder) {
+            return Err(Refusal::FolderGone);
+        }
+        Ok(Some(folder))
+    }
+
+    /// Notes what the tool said of `id`. The first address is taken for the person's; another one
+    /// later waits for [`Self::accept`], and the address before it is the answer.
+    pub fn told(&self, id: AccountId, signed_in: &SignedIn) -> Result<Option<String>, Refusal> {
+        let SignedIn::As(Some(address)) = signed_in else {
+            return Ok(None);
+        };
+        {
+            let mut memory = self.memory();
+            memory.seen.retain(|(seen, _)| *seen != id);
+            memory.seen.push((id, address.clone()));
+        }
+        let mut list = self.load()?;
+        match list.address(id) {
+            // A folder that was found and is not on the list.
+            None => Ok(None),
+            Some(Some(before)) => Ok((before != address).then(|| before.clone())),
+            Some(None) => self.accept(id).map(|()| None),
+        }
+    }
+
+    /// The account of the list that has this address.
+    pub fn with_address(&self, address: &str) -> Option<AccountId> {
+        let list = self.load().ok()?;
+        same_address(&list, address)
+    }
+
+    /// The person takes the address the tool last named for theirs.
+    pub fn accept(&self, id: AccountId) -> Result<(), Refusal> {
+        let seen = {
+            let memory = self.memory();
+            let mut seen = memory.seen.iter();
+            seen.find(|(seen, _)| *seen == id)
+                .map(|(_, address)| address.clone())
+        };
+        let seen = seen.ok_or(Refusal::NotKnown)?;
+        self.change(false, |list| {
+            *list.address(id).ok_or(Refusal::NotListed)? = Some(seen.clone());
+            Ok(())
+        })
+    }
+
+    /// The folders where an account may be signed in already and that are not on the list. Only the tool
+    /// says whether one is.
+    pub fn find(&self) -> Result<Vec<FoundFolder>, Refusal> {
+        let list = self.load()?;
+        let Some(Places { home, others }) = self.0.looks_in.get() else {
+            return Ok(Vec::new());
+        };
+        let mut folders = found_folders(home);
+        folders.extend(others(home));
+        folders.retain(|folder| is_an_account_folder(folder));
+        let is_listed = |folder: &Path| {
+            let mut listed = list.accounts.iter();
+            listed.any(|account| is_same_folder(Path::new(&account.folder), folder))
+        };
+        let new = folders.into_iter().filter(|folder| !is_listed(folder));
+        let new: Vec<FoundFolder> = new.filter_map(|folder| self.found_one(&folder)).collect();
+        Ok(new.into_iter().take(MOST_ACCOUNTS).collect())
+    }
+
+    /// The id of a folder that the person chose or that was found. None for a path that is no text.
+    pub fn found_one(&self, folder: &Path) -> Option<FoundFolder> {
+        let folder = folder.to_str()?.to_owned();
+        let mut memory = self.memory();
+        if let Some(known) = memory.found.iter().find(|one| one.folder == folder) {
+            return Some(known.clone());
+        }
+        let found = FoundFolder {
+            id: Uuid::new_v4(),
+            folder,
+        };
+        memory.found.push(found.clone());
+        Some(found)
+    }
+
+    /// Puts a found folder on the list, named by its address until the person renames it.
+    pub fn add(&self, id: Uuid, signed_in: &SignedIn) -> Result<AccountId, Refusal> {
+        let folder = {
+            let memory = self.memory();
+            let mut found = memory.found.iter();
+            let found = found.find(|one| one.id == id);
+            found.ok_or(Refusal::NotListed)?.folder.clone()
+        };
+        let address = match signed_in {
+            SignedIn::As(address) => address.clone(),
+            SignedIn::Nobody => return Err(Refusal::NotSignedIn),
+            SignedIn::Unknown => return Err(Refusal::NotKnown),
+        };
+        let own_name = Path::new(&folder)
+            .file_name()
+            .map(|name| name.to_string_lossy());
+        let name = address.clone().or_else(|| own_name.map(Into::into));
+        let account = Account {
+            id,
+            name: name.unwrap_or_else(|| folder.clone()),
+            folder,
+            address,
+        };
+        self.change(true, |list| {
+            put_on(list, &account)?;
+            Ok(AccountId::Own(id))
+        })
+    }
+
+    pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
+        let name = name_of(name).ok_or(Refusal::NameEmpty)?;
+        self.change(false, |list| {
+            let account = list.find(id).ok_or(Refusal::NotListed)?;
+            account.name.clone_from(&name);
+            Ok(())
+        })
+    }
+
+    /// Takes the account off the list and leaves its folder as it is. New tasks open on the terminal's
+    /// account where they opened on this one; a project of its own is left without one.
+    pub fn take_off(&self, id: Uuid) -> Result<(), Refusal> {
+        let taken_off = self.change(false, |list| {
+            let account = list.find(id).ok_or(Refusal::NotListed)?.clone();
+            list.accounts.retain(|account| account.id != id);
+            let opened_new_tasks = list.new_tasks == AccountId::Own(id);
+            if opened_new_tasks {
+                list.new_tasks = AccountId::Terminal;
+            }
+            Ok((account, opened_new_tasks))
+        })?;
+        let (account, opened_new_tasks) = taken_off;
+        self.memory().taken_off.push(TakenOff {
+            account,
+            opened_new_tasks,
+        });
+        Ok(())
+    }
+
+    /// Undoes a [`Self::take_off`] of this run.
+    pub fn put_back(&self, id: Uuid) -> Result<(), Refusal> {
+        let (account, opened_new_tasks) = {
+            let memory = self.memory();
+            let mut taken_off = memory.taken_off.iter().rev();
+            let one = taken_off.find(|one| one.account.id == id);
+            let one = one.ok_or(Refusal::NotListed)?;
+            (one.account.clone(), one.opened_new_tasks)
+        };
+        self.change(false, |list| {
+            if list.has(AccountId::Own(id)) {
+                return Ok(());
+            }
+            put_on(list, &account)?;
+            if opened_new_tasks && list.new_tasks == AccountId::Terminal {
+                list.new_tasks = AccountId::Own(id);
+            }
+            Ok(())
+        })
+    }
+
+    /// Names the folder again where the account is now, as after it was moved.
+    pub fn repick(&self, id: Uuid, folder: &str, signed_in: &SignedIn) -> Result<(), Refusal> {
+        self.change(false, |list| {
+            let mut others = list.accounts.iter().filter(|account| account.id != id);
+            let is_it = |one: &&Account| is_same_folder(Path::new(&one.folder), Path::new(folder));
+            if let Some(other) = others.find(is_it) {
+                let account = AccountId::Own(other.id);
+                return Err(Refusal::Listed { account });
+            }
+            let account = list.find(id).ok_or(Refusal::NotListed)?;
+            repicked(account, folder, signed_in)
+        })
+    }
+
+    /// The account every new task opens on whose project has none of its own.
+    pub fn open_new_tasks_on(&self, id: AccountId) -> Result<(), Refusal> {
+        self.change(false, |list| {
+            if !list.has(id) {
+                return Err(Refusal::NotListed);
+            }
+            list.new_tasks = id;
+            Ok(())
+        })
+    }
+
+    /// The account of one project's new tasks. The tasks it has keep theirs.
+    pub fn use_in_project(&self, id: AccountId, repository: &Path) -> Result<(), Refusal> {
+        let repository = spelled(repository);
+        self.change(false, |list| {
+            if !list.has(id) {
+                return Err(Refusal::NotListed);
+            }
+            list.projects.retain(|one| one.repository != repository);
+            list.projects.push(ProjectChoice {
+                repository: repository.clone(),
+                account: id,
+            });
+            Ok(())
+        })
+    }
+}
+
+/// Points `account` at `folder`, where the tool names the same address or nobody: a sign-in belongs to
+/// the folder's old path, so a folder that was only moved has none.
+pub(crate) fn repicked(
+    account: &mut Account,
+    folder: &str,
+    signed_in: &SignedIn,
+) -> Result<(), Refusal> {
+    match signed_in {
+        SignedIn::Unknown => return Err(Refusal::NotKnown),
+        SignedIn::As(now) if account.address.is_some() && account.address != *now => {
+            return Err(Refusal::OtherAccount { now: now.clone() });
+        }
+        SignedIn::As(now) => account.address.clone_from(now),
+        SignedIn::Nobody => {}
+    }
+    folder.clone_into(&mut account.folder);
+    Ok(())
+}
+
+impl Account {
+    /// As [`Accounts::repick`], for a task whose account left the list.
+    pub fn repick(&mut self, folder: &str, signed_in: &SignedIn) -> Result<(), Refusal> {
+        repicked(self, folder, signed_in)
+    }
+
+    pub fn folder_is_there(&self) -> bool {
+        is_there(&self.folder)
+    }
+}
+
+fn put_on(list: &mut AccountList, account: &Account) -> Result<(), Refusal> {
+    let folder = Path::new(&account.folder);
+    let mut listed = list.accounts.iter();
+    let same = listed
+        .find(|one| is_same_folder(Path::new(&one.folder), folder))
+        .map(|one| AccountId::Own(one.id));
+    let same = same.or_else(|| same_address(list, account.address.as_deref()?));
+    if let Some(account) = same {
+        return Err(Refusal::Listed { account });
+    }
+    if list.accounts.len() >= MOST_ACCOUNTS {
+        return Err(Refusal::TooMany {
+            most: MOST_ACCOUNTS,
+        });
+    }
+    list.accounts.push(account.clone());
+    Ok(())
+}
+
+fn same_address(list: &AccountList, address: &str) -> Option<AccountId> {
+    if list.terminal_address.as_deref() == Some(address) {
+        return Some(AccountId::Terminal);
+    }
+    let mut own = list.accounts.iter();
+    own.find(|account| account.address.as_deref() == Some(address))
+        .map(|account| AccountId::Own(account.id))
+}
+
+/// An empty folder at the account's path is not the account's.
+fn is_there(folder: &str) -> bool {
+    is_an_account_folder(Path::new(folder))
+}
+
+fn is_a_folder(path: &Path) -> bool {
+    ProbeFolder::open(path).is_ok()
+}
+
+/// One spelling of a project's folder, whichever way it was named.
+fn spelled(repository: &Path) -> PathBuf {
+    real_path(repository).unwrap_or_else(|_| repository.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests;

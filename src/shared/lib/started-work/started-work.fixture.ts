@@ -25,6 +25,7 @@ export const startedTask: StartedTask = {
   name: null,
   branch: plannedStart.branch,
   folder: plannedStart.folder,
+  account: null,
   commit: plannedStart.from.commit,
   startedAt: 1_798_000_100_000,
   phase: { is: 'ready' },
@@ -51,6 +52,7 @@ export function scriptedStartedWork(calls: Partial<StartedWorkLink> = {}) {
     continueTask: vi.fn<StartedWorkLink['continueTask']>(async () => ({ is: 'done', value: 't2' })),
     openTerminal: vi.fn<StartedWorkLink['openTerminal']>(async () => ({ is: 'done', value: 't2' })),
     end: vi.fn<StartedWorkLink['end']>(async () => ({ is: 'done', value: { is: 'over', stillRun: 0 } })),
+    repickAccount: vi.fn<StartedWorkLink['repickAccount']>(async () => ({ is: 'done', value: null })),
     takeOff: vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'done', value: null })),
     ...calls,
   };

@@ -17,12 +17,11 @@
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
-   - a started work's worktree, beside its repository, and its branch, until
-     the person removes them;
-   - a line per started work (repository, worktree, branch, what the work was
-     in at most 80 characters, the name if the person typed one, tool,
-     conversation ids, start time) until the person takes it off the list or its
-     folder is gone and Git no longer lists it;
+   - a started work's worktree and its branch, until the person removes them;
+   - a line per started work (repository, worktree, branch, what it was in
+     short, a typed name, tool, account, conversation ids, start time) until
+     taken off the list, or gone from the disk and Git;
+   - each Claude account's name, folder, address and uses, until taken off;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.

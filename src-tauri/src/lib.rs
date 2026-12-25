@@ -322,7 +322,11 @@ pub fn run() {
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(terminals.clone())
         .manage(terminal_host::SignIns::default())
-        .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
+        .manage(started_work::StartedWork::new(
+            STARTED_WORK,
+            terminals,
+            agent_accounts::Accounts::of_the_app(),
+        ))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
@@ -370,6 +374,11 @@ pub fn run() {
                 git::find_repo_root(folder).ok().flatten()
             });
             if let Some(store) = app_data {
+                let accounts = agent_accounts::Accounts::of_the_app();
+                accounts.keep_in(&store.join("agent-accounts"));
+                if let Some(home) = crate::home::home_folder() {
+                    accounts.look_in(home, terminal_profiles::terminal_profile_homes);
+                }
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
@@ -511,6 +520,19 @@ pub fn run() {
             app_shell::started_work::started_work_lost,
             app_shell::started_work::started_work_rename,
             app_shell::agent_accounts::agent_sign_in,
+            app_shell::agent_accounts::agent_accounts_list,
+            app_shell::agent_accounts::agent_accounts_find,
+            app_shell::agent_accounts::agent_accounts_choose_folder,
+            app_shell::agent_accounts::agent_accounts_add,
+            app_shell::agent_accounts::agent_accounts_rename,
+            app_shell::agent_accounts::agent_accounts_accept,
+            app_shell::agent_accounts::agent_accounts_open_new_tasks_on,
+            app_shell::agent_accounts::agent_accounts_use_in_project,
+            app_shell::agent_accounts::agent_accounts_take_off,
+            app_shell::agent_accounts::agent_accounts_put_back,
+            app_shell::agent_accounts::agent_accounts_repick,
+            app_shell::agent_accounts::agent_accounts_show_folder,
+            app_shell::agent_accounts::started_work_repick_account,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -855,6 +877,7 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
         })
     },
     have_begun: work_status::begun_among,
+    holds_conversation: work_status::holds_conversation,
 };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {

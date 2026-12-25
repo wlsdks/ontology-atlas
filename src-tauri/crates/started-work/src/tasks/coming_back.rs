@@ -67,6 +67,9 @@ impl StartedWork {
             })
             .filter_map(Task::brought_back)
             .collect();
+        for account in kept.iter().filter_map(|task| task.account.as_ref()) {
+            self.accounts.is_of_a_task(&account.folder);
+        }
         held.tasks.splice(0..0, kept);
         held.lost = lost;
         held.is_brought_back = true;
@@ -255,6 +258,8 @@ impl Task {
             message: None,
             branch: line.branch,
             folder: line.worktree,
+            account_is_there: line.account.is_none(),
+            account: line.account,
             commit: None,
             started_at: line.started_at,
             phase: Phase::Ready,
@@ -278,6 +283,7 @@ impl Task {
         );
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
+        line.account.clone_from(&self.account);
         line.conversations = self.conversations().collect();
         line.started_at = self.started_at;
         line

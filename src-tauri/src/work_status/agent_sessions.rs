@@ -58,7 +58,15 @@ use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
+pub(crate) use session_files::holds_conversation;
+#[cfg(target_os = "macos")]
 use session_files::{Follower, Target, config_homes};
+
+/// No task has an account on this system.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn holds_conversation(_: &Path, _: &Path, _: &[uuid::Uuid]) -> bool {
+    false
+}
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;

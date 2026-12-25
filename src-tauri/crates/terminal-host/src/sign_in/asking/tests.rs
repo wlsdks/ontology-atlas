@@ -73,12 +73,19 @@ impl Home {
 
     fn ask(&self, tool: Tool) -> Answered {
         let sign_ins = self.sign_ins(Limits::default());
-        sign_ins.ask(&Question { tool }, PATIENCE).unwrap()
+        let account = None;
+        sign_ins.ask(&Question { tool, account }, PATIENCE).unwrap()
     }
 }
 
-const CLAUDE_ASKED: Question = Question { tool: Tool::Claude };
-const CODEX_ASKED: Question = Question { tool: Tool::Codex };
+const CLAUDE_ASKED: Question = Question {
+    tool: Tool::Claude,
+    account: None,
+};
+const CODEX_ASKED: Question = Question {
+    tool: Tool::Codex,
+    account: None,
+};
 
 fn at_work() -> SignIn {
     SignIn::SignedIn {
@@ -130,6 +137,31 @@ fn the_answer_is_what_the_person_s_own_shell_opens() {
         let told = home.ask(Tool::Claude);
         assert_eq!(told, found(Some(file), key), "{shell}");
         assert!(!format!("{told:?}").contains("planted"));
+    }
+}
+
+#[test]
+fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() {
+    for shell in SHELLS {
+        let home = Home::new(shell);
+        home.startup("export CLAUDE_CONFIG_DIR=of@the.file");
+        let names_its_folder = CLAUDE.replace("sam@work.example", "'\"$CLAUDE_CONFIG_DIR\"'");
+        home.tool("claude", &names_its_folder);
+        let sign_ins = home.sign_ins(Limits::default());
+        let on = |account: Option<&str>| {
+            let account = account.map(Into::into);
+            let tool = Tool::Claude;
+            match sign_ins.ask(&Question { tool, account }, PATIENCE) {
+                Some(Answered::Program {
+                    sign_in: SignIn::SignedIn { address },
+                    ..
+                }) => address.unwrap(),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(on(Some("/one@work/")), "/one@work/", "{shell}");
+        assert_eq!(on(Some("/one@work")), "/one@work", "{shell}");
+        assert_eq!(on(None), "of@the.file", "{shell}");
     }
 }
 

@@ -1,0 +1,28 @@
+[package]
+name = "agent-accounts"
+version = "0.1.0"
+description = "Which folder a person's Claude account lives in, and which account each project opens on"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+confined-files = { path = "../confined-files" }
+# The list on the disk and the answers as the page reads them; already in the graph.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

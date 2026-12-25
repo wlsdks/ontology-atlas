@@ -18,6 +18,8 @@ const PATIENCE: Duration = Duration::from_secs(20);
 struct Desk {
     folder: TempDir,
     account: Account,
+    /// The folder of the account of Claude Code's that a terminal is opened on.
+    chosen: Option<PathBuf>,
     terminals: Terminals,
 }
 
@@ -45,6 +47,7 @@ impl Desk {
         Self {
             folder,
             account,
+            chosen: None,
             terminals: Terminals::default(),
         }
     }
@@ -69,6 +72,7 @@ impl Desk {
             folder: self.work(),
             size: Size { cols: 80, rows: 24 },
             program,
+            account: self.chosen.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -629,6 +633,7 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             folder,
             size,
             program,
+            account: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -646,6 +651,7 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         folder: folder.into(),
         size: Size { cols: 80, rows: 24 },
         program: Program::Shell,
+        account: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -716,6 +722,45 @@ fn claude_code_gets_the_first_message_as_one_argument_and_the_person_keeps_a_she
         }
         desk.run(&id, "exit");
         screen.wait_for_the_end();
+    }
+}
+
+#[test]
+fn claude_code_opens_on_the_chosen_account_and_so_do_the_shells_of_the_task() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let mut desk = Desk::with(shell);
+        desk.program(
+            "claude",
+            "#!/bin/sh\necho \"on <$CLAUDE_CONFIG_DIR> left <$ATLAS_ACCOUNT>\"\n",
+        );
+        // Letter for letter, as another spelling is another sign-in.
+        let chosen = "/no such/it's \"$HOME\"//";
+        desk.chosen = Some(chosen.into());
+        let first = || ClaudeStart::First {
+            session: Uuid::new_v4(),
+            message: String::new(),
+        };
+        let agent = desk.open(Program::Claude(first()));
+        let screen = desk.watch(&agent);
+        desk.run(&agent, "claude; echo do''ne");
+        let text = screen.wait_for("done");
+        let named = format!("on <{chosen}> left <>");
+        assert_eq!(text.matches(&named).count(), 2, "{shell}: {text}");
+        let (plain, screen) = desk.shell();
+        desk.run(&plain, "claude");
+        screen.wait_for(&named);
+
+        for file in [".zshrc", ".bash_profile"] {
+            let file = desk.account.home.join(file);
+            let own = fs::read_to_string(&file).unwrap();
+            let own = format!("{own}export CLAUDE_CONFIG_DIR=/of/the/file\n");
+            fs::write(file, own).unwrap();
+        }
+        let agent = desk.open(Program::Claude(first()));
+        desk.watch(&agent).wait_for(&named);
+        desk.chosen = None;
+        let agent = desk.open(Program::Claude(first()));
+        desk.watch(&agent).wait_for("on </of/the/file> left <>");
     }
 }
 

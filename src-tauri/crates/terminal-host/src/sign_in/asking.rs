@@ -1,7 +1,6 @@
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read};
-#[cfg(any(test, feature = "test-hooks"))]
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -14,10 +13,10 @@ use super::line::Name;
 use super::{Answered, Question, SignIn};
 use crate::Size;
 use crate::account::Account;
-use crate::claude_line::line_shell;
+use crate::claude_line::{account_variables, line_shell};
 use crate::environment::environment;
 use crate::pseudo_terminal::{Start, start};
-use crate::terminals::login_name;
+use crate::terminals::{login_name, of_atlas};
 
 const LONGEST_ANSWER: usize = 256 * 1024;
 
@@ -31,7 +30,7 @@ struct Shared {
     held: Mutex<Held>,
     changed: Condvar,
     limits: Limits,
-    #[cfg(any(test, feature = "test-hooks"))]
+    /// Whose home it asks in. None for that of the person who runs Atlas.
     account: Option<Account>,
 }
 
@@ -72,11 +71,7 @@ impl Shared {
     }
 
     fn account(&self) -> Option<Account> {
-        #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(account) = &self.account {
-            return Some(account.clone());
-        }
-        Account::of_this_person()
+        self.account.clone().or_else(Account::of_this_person)
     }
 
     /// Waits for the turn of a question, and gives its number.
@@ -171,13 +166,18 @@ impl SignIns {
 /// Puts `question` to the tool, tells the answer, and collects the shell once it ended.
 fn put(account: &Account, question: &Question, startup: Duration, told: impl FnOnce(Answered)) {
     let name = Name::new();
-    let line = name.line(question.tool);
+    let line = name.line(question);
+    let mut variables = environment(account, &account.home, of_atlas);
+    variables.extend(account_variables(
+        question.account.as_deref().map(Path::new),
+        true,
+    ));
     let shell = line_shell(&account.shell);
     let started = start(Start {
         program: &shell,
         called: login_name(&shell),
         arguments: ["-i", "-c", &line].map(OsStr::new).to_vec(),
-        environment: environment(account, &account.home, |name| std::env::var_os(name)),
+        environment: variables,
         folder: &account.home,
         size: Size { cols: 80, rows: 24 },
     });

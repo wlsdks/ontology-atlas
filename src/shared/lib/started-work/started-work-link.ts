@@ -1,3 +1,5 @@
+import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
+
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
 /** Where the new branch begins: the branch Monitor compares with, as this computer last fetched it. */
@@ -46,6 +48,8 @@ export type StartedWorkRefusal =
   | { is: 'folderReplaced' }
   | { is: 'folderUnfinished' }
   | { is: 'folderUnknown' }
+  /** The account of Claude Code cannot be opened: `folderGone`, `notListed`, or `listLost`; for a new folder `noConversation`, `otherAccount`, `notSignedIn` or `notKnown`. */
+  | { is: 'account'; why: AccountRefusal }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
   /** The system started no terminal; `reason` is its own, in English. */
@@ -125,6 +129,15 @@ export interface LostLine {
   why: 'damaged' | 'writtenByNewerAtlas' | 'unreadable';
 }
 
+export interface TaskAccount {
+  id: string;
+  /** As the list of accounts has it, or had it last. */
+  name: string;
+  folder: string;
+  /** Without its folder there is no Continue: the conversation is in it. `repickAccount` names it again. */
+  folderIsThere: boolean;
+}
+
 export interface StartedTask {
   /** The id its box was opened with; after a restart of Atlas that of its first conversation. */
   id: string;
@@ -139,6 +152,8 @@ export interface StartedTask {
   branch: string;
   /** Spelled as `git worktree list` gives it, so it equals Monitor's path of the same worktree. */
   folder: string;
+  /** The account of Claude Code it runs on for good. Null for the terminal's own. */
+  account: TaskAccount | null;
   /** The commit the branch began at. Null after a restart. */
   commit: string | null;
   startedAt: number;
@@ -213,6 +228,8 @@ export interface StartRequest {
   message: string;
   /** The name as it stands on the screen, made exactly so or refused. Null takes the proposed one, or the next free. */
   branch: string | null;
+  /** The account the box shows, so that no other opens. Left out, the project's own opens, else the one of new tasks. */
+  account?: AccountId;
 }
 
 /**
@@ -242,6 +259,11 @@ export interface StartedWorkLink {
    * Git has not finished is cleared and the row fails; a finished folder stays, without an agent.
    */
   end(task: string): Promise<Told<EndAnswer>>;
+  /**
+   * Opens the system's folder picker, titled `dialogTitle`, for the account of a task whose folder was
+   * moved. The folder must hold the task's conversation. Null when the person chose nothing.
+   */
+  repickAccount(task: string, dialogTitle: string): Promise<Told<null> | null>;
   /** Forgets the task, its message and its kept line; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
 }

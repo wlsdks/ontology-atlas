@@ -2,6 +2,8 @@
 //! shell, so the answer is about what a terminal of Work opens. Atlas opens no sign-in file and no
 //! keychain item, and keeps the answer in memory only.
 
+use std::ffi::OsString;
+
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
@@ -19,10 +21,12 @@ pub enum Tool {
     Codex,
 }
 
-/// The terminal's own sign-in to `tool`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
     pub tool: Tool,
+    /// The folder of one account of Claude Code's, letter for letter. No path, as two paths that differ
+    /// by a slash at the end are equal and two sign-ins. None for the terminal's own.
+    pub account: Option<OsString>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

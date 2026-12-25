@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use agent_accounts::Refusal as AccountRefusal;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -94,6 +95,10 @@ pub enum Refusal {
     FolderUnfinished,
     /// See [`Place::Unknown`].
     FolderUnknown,
+    /// Its account of Claude Code cannot be opened.
+    Account {
+        why: AccountRefusal,
+    },
     /// The kept line of the work could not be removed, so the work stays listed.
     LineStays {
         reason: String,
@@ -201,6 +206,8 @@ pub struct StartedTask {
     pub name: Option<String>,
     pub branch: String,
     pub folder: PathBuf,
+    /// The account of Claude Code it runs on for good. `None` for the terminal's own.
+    pub account: Option<TaskAccount>,
     /// The commit the branch began at.
     /// `None` once Atlas was started again, as it is not kept.
     pub commit: Option<String>,
@@ -228,6 +235,17 @@ pub struct StartedTask {
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and until a
     /// conversation is known to have begun, where none was found or no agent runs any more.
     pub unsent: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskAccount {
+    pub id: Uuid,
+    /// As the list of accounts has it, or had it last.
+    pub name: String,
+    pub folder: String,
+    /// Without its folder the task cannot go on: its conversation is there.
+    pub folder_is_there: bool,
 }
 
 /// Each is what Git and the disk say now, whatever was kept.
@@ -356,6 +374,12 @@ mod tests {
             name: Some("Login".into()),
             branch: "fix".into(),
             folder: "/shop-worktrees/fix".into(),
+            account: Some(TaskAccount {
+                id: Uuid::nil(),
+                name: "Work".into(),
+                folder: "/of/work".into(),
+                folder_is_there: false,
+            }),
             commit: None,
             started_at: 1,
             place: Some(Place::Gone {
@@ -403,6 +427,12 @@ mod tests {
             "name": "Login",
             "branch": "fix",
             "folder": "/shop-worktrees/fix",
+            "account": {
+                "id": "00000000-0000-0000-0000-000000000000",
+                "name": "Work",
+                "folder": "/of/work",
+                "folderIsThere": false,
+            },
             "commit": null,
             "startedAt": 1,
             "place": { "is": "gone", "branchIsThere": true },
@@ -468,6 +498,13 @@ mod tests {
             "problem": { "is": "tooLong", "most": 1, "count": 2 },
         });
         assert_eq!(serde_json::to_value(preview).unwrap(), told);
+        let why = Refusal::Account {
+            why: AccountRefusal::FolderGone,
+        };
+        assert_eq!(
+            serde_json::to_value(why).unwrap(),
+            json!({ "is": "account", "why": { "is": "folderGone" } })
+        );
         let refused = |why| serde_json::to_value(StartAnswer::Refused { why }).unwrap();
         let why = Refusal::NotSupportedHere;
         assert_eq!(

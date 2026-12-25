@@ -12,6 +12,14 @@ use crate::opening::{ClaudeStart, Refusal};
 
 const FIRST_MESSAGE: &str = "ATLAS_FIRST";
 
+/// Which folder Claude Code keeps an account in.
+const ACCOUNT_FOLDER: &str = "CLAUDE_CONFIG_DIR";
+
+/// The folder of the chosen account, which the line sets again: a startup file may name another.
+const CHOSEN_FOLDER: &str = "ATLAS_ACCOUNT";
+pub(crate) const SET_CHOSEN_FOLDER: &str =
+    r#"export CLAUDE_CONFIG_DIR="$ATLAS_ACCOUNT"; unset ATLAS_ACCOUNT"#;
+
 /// The system starts no program with more than 1 MiB of arguments and environment together, and the
 /// message is Claude Code's argument, beside all that the person's shell exports.
 const LONGEST_MESSAGE: usize = 512 * 1024;
@@ -20,6 +28,20 @@ pub(crate) struct ClaudeLine {
     pub(crate) shell: PathBuf,
     pub(crate) line: String,
     pub(crate) variable: Option<(&'static str, OsString)>,
+}
+
+/// What a shell gets for `account`. A shell that `runs_a_line` gets the folder twice, as the line sets
+/// it again after the startup files.
+pub(crate) fn account_variables(
+    account: Option<&Path>,
+    runs_a_line: bool,
+) -> Vec<(&'static str, OsString)> {
+    let Some(folder) = account.map(Path::as_os_str) else {
+        return Vec::new();
+    };
+    let names = [Some(ACCOUNT_FOLDER), runs_a_line.then_some(CHOSEN_FOLDER)];
+    let names = names.into_iter().flatten();
+    names.map(|name| (name, folder.to_owned())).collect()
 }
 
 /// The options a startup file set hold in the line too, so an ended Claude Code must not end the
@@ -51,6 +73,7 @@ fn and_after(left_so: &str, mark: &str, claude: &str) -> String {
 pub(crate) fn claude_line(
     account_shell: &Path,
     start: &ClaudeStart,
+    has_account: bool,
     marks: &AgentMarks,
 ) -> Result<ClaudeLine, Refusal> {
     let message = match start {
@@ -88,10 +111,15 @@ pub(crate) fn claude_line(
     } else {
         String::new()
     };
+    let account = if has_account {
+        format!("{SET_CHOSEN_FOLDER}; ")
+    } else {
+        String::new()
+    };
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
         line: format!(
-            "{BEFORE}; {}; {taken}{claude}; {NOT_THERE}; {}",
+            "{BEFORE}; {}; {account}{taken}{claude}; {NOT_THERE}; {}",
             marks.runs(),
             afterwards(marks)
         ),
@@ -134,7 +162,7 @@ mod tests {
 
     fn told(start: &ClaudeStart) -> Result<(ClaudeLine, String), Refusal> {
         let marks = AgentMarks::new();
-        let told = claude_line(Path::new("/bin/zsh"), start, &marks)?;
+        let told = claude_line(Path::new("/bin/zsh"), start, false, &marks)?;
         let own = told
             .line
             .strip_prefix(&format!("{BEFORE}; {}; ", marks.runs()));

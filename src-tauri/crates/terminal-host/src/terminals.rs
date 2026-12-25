@@ -13,7 +13,7 @@ use crate::account::Account;
 use crate::agent_marks::AgentMarks;
 use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
 use crate::carrier::{Carried, carry};
-use crate::claude_line::claude_line;
+use crate::claude_line::{account_variables, claude_line};
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
@@ -307,21 +307,29 @@ impl Held {
     }
 }
 
+/// What Atlas itself has in a variable.
+pub(crate) fn of_atlas(name: &str) -> Option<OsString> {
+    std::env::var_os(name)
+}
+
 fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal> {
     if !opening.folder.is_dir() {
         return Err(Refusal::NoFolder);
     }
-    let held = |name: &str| std::env::var_os(name);
-    let mut environment = environment(account, &opening.folder, held);
+    let mut environment = environment(account, &opening.folder, of_atlas);
     let marks = AgentMarks::new();
     let (kind, shell, line) = match opening.program {
         Program::Shell => (Kind::Shell, account.shell.clone(), None),
         Program::Claude(start) => {
-            let told = claude_line(&account.shell, &start, &marks)?;
+            let told = claude_line(&account.shell, &start, opening.account.is_some(), &marks)?;
             environment.extend(told.variable);
             (Kind::Claude, told.shell, Some(told.line))
         }
     };
+    environment.extend(account_variables(
+        opening.account.as_deref(),
+        line.is_some(),
+    ));
     let arguments = line.as_ref().map(|line| ["-i", "-c", line].map(OsStr::new));
     let (carried, listener) =
         Carried::new(line.is_some().then_some(marks)).map_err(Refusal::NotStarted)?;

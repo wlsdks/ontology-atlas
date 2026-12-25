@@ -1,0 +1,287 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the tests plant a home and read back what is there"
+)]
+
+use std::collections::BTreeMap;
+use std::fs;
+
+use tempfile::TempDir;
+
+use super::*;
+
+/// A person's home with folders of accounts in it, and the list in the app's data beside it.
+struct Desk {
+    folder: TempDir,
+    accounts: Accounts,
+}
+
+impl Desk {
+    fn new() -> Self {
+        let desk = Self {
+            folder: tempfile::tempdir().unwrap(),
+            accounts: Accounts::default(),
+        };
+        desk.accounts.keep_in(&desk.at("data"));
+        desk
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    fn account_folder(&self, name: &str) -> PathBuf {
+        let folder = self.at(name);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(".claude.json"), "{}").unwrap();
+        folder
+    }
+
+    /// Adds the account signed in as `address` in the folder `name`.
+    fn add(&self, name: &str, address: &str) -> Uuid {
+        let found = self.accounts.found_one(&self.account_folder(name)).unwrap();
+        self.accounts.add(found.id, &signed_in(address)).unwrap();
+        found.id
+    }
+
+    /// Another run of Atlas over the same data.
+    fn restart(&mut self) {
+        self.accounts = Accounts::default();
+        self.accounts.keep_in(&self.at("data"));
+    }
+
+    fn chosen(&self, project: &Path) -> Chosen {
+        self.accounts.list(Some(project)).unwrap().chosen.unwrap()
+    }
+
+    fn everything_in(&self, name: &str) -> BTreeMap<PathBuf, Vec<u8>> {
+        let files = fs::read_dir(self.at(name)).unwrap();
+        files
+            .map(|file| file.unwrap().path())
+            .map(|file| (file.clone(), fs::read(file).unwrap()))
+            .collect()
+    }
+}
+
+fn signed_in(address: &str) -> SignedIn {
+    SignedIn::As(Some(address.into()))
+}
+
+fn own(id: Uuid, is_own: bool) -> Chosen {
+    let id = AccountId::Own(id);
+    Chosen::Account { id, is_own }
+}
+
+#[test]
+fn only_folders_claude_code_ran_in_are_found_and_a_listed_one_is_not_found_again() {
+    let desk = Desk::new();
+    let work = desk.account_folder(".claude-work");
+    fs::create_dir(desk.at(".claude-notes")).unwrap();
+    fs::write(desk.at(".claude-file"), "").unwrap();
+    let elsewhere = desk.account_folder("elsewhere");
+    let accounts = &desk.accounts;
+    accounts.look_in(desk.folder.path().into(), |home| {
+        vec![home.join("elsewhere"), home.join("no-such")]
+    });
+    let found = accounts.find().unwrap();
+    let folders: Vec<&Path> = found.iter().map(|one| Path::new(&one.folder)).collect();
+    assert_eq!(folders, [&*work, &*elsewhere]);
+    assert_eq!(accounts.find().unwrap(), found, "an id changed");
+
+    let id = found[0].id;
+    let nobody = accounts.add(id, &SignedIn::Nobody);
+    assert_eq!(nobody, Err(Refusal::NotSignedIn));
+    assert_eq!(accounts.add(id, &SignedIn::Unknown), Err(Refusal::NotKnown));
+    accounts.add(id, &signed_in("sam@work.example")).unwrap();
+    assert_eq!(accounts.find().unwrap(), found[1..]);
+
+    let row = &accounts.list(None).unwrap().accounts[1];
+    assert_eq!(row.name.as_deref(), Some("sam@work.example"));
+    assert_eq!(row.folder.as_deref(), work.to_str());
+}
+
+#[test]
+fn an_account_on_the_list_is_not_added_twice_by_folder_or_address() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    accounts
+        .told(AccountId::Terminal, &signed_in("sam@home.example"))
+        .unwrap();
+    let work = desk.add("work", "sam@work.example");
+    let copy = accounts.found_one(&desk.account_folder("copy")).unwrap();
+    let again = |address| accounts.add(copy.id, &signed_in(address));
+    let listed = |account| Err(Refusal::Listed { account });
+    assert_eq!(again("sam@work.example"), listed(AccountId::Own(work)));
+    assert_eq!(again("sam@home.example"), listed(AccountId::Terminal));
+    let slash = PathBuf::from(format!("{}/", desk.at("work").display()));
+    let same = accounts.found_one(&slash).unwrap();
+    assert_eq!(
+        accounts.add(same.id, &signed_in("other@work.example")),
+        listed(AccountId::Own(work))
+    );
+}
+
+#[test]
+fn a_project_keeps_its_own_account_and_never_gets_another_in_silence() {
+    let mut desk = Desk::new();
+    let project = desk.at("shop");
+    fs::create_dir(&project).unwrap();
+    let (home, work) = (desk.add("home", "a@x"), desk.add("work", "b@x"));
+    let terminal = Chosen::Account {
+        id: AccountId::Terminal,
+        is_own: false,
+    };
+    assert_eq!(desk.chosen(&project), terminal);
+
+    desk.accounts
+        .open_new_tasks_on(AccountId::Own(home))
+        .unwrap();
+    assert_eq!(desk.chosen(&project), own(home, false));
+    desk.accounts
+        .use_in_project(AccountId::Own(work), &project)
+        .unwrap();
+    desk.restart();
+    assert_eq!(desk.chosen(&project), own(work, true));
+    assert_eq!(desk.chosen(&desk.at("other")), own(home, false));
+    let rows = desk.accounts.list(None).unwrap().accounts;
+    assert_eq!(rows[2].used_in, [project.canonicalize().unwrap()]);
+
+    desk.accounts.take_off(work).unwrap();
+    assert_eq!(desk.chosen(&project), Chosen::NotListed);
+    desk.accounts.put_back(work).unwrap();
+    assert_eq!(desk.chosen(&project), own(work, true));
+
+    desk.accounts.take_off(home).unwrap();
+    assert_eq!(desk.chosen(&desk.at("other")), terminal);
+    desk.accounts.put_back(home).unwrap();
+    assert_eq!(desk.chosen(&desk.at("other")), own(home, false));
+
+    desk.accounts.take_off(work).unwrap();
+    desk.accounts
+        .use_in_project(AccountId::Terminal, &project)
+        .unwrap();
+    let id = AccountId::Terminal;
+    assert_eq!(desk.chosen(&project), Chosen::Account { id, is_own: true });
+}
+
+#[test]
+fn another_address_waits_until_the_person_accepts_it() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let work = AccountId::Own(desk.add("work", "old@x"));
+    for id in [AccountId::Terminal, work] {
+        accounts.told(id, &signed_in("old@x")).unwrap();
+        assert_eq!(accounts.told(id, &signed_in("old@x")), Ok(None));
+        let before = Some("old@x".to_owned());
+        assert_eq!(accounts.told(id, &signed_in("new@x")), Ok(before.clone()));
+        assert_eq!(accounts.told(id, &signed_in("new@x")), Ok(before));
+        assert_eq!(accounts.told(id, &SignedIn::Nobody), Ok(None));
+        accounts.accept(id).unwrap();
+        assert_eq!(accounts.told(id, &signed_in("new@x")), Ok(None));
+    }
+}
+
+#[test]
+fn a_moved_folder_is_gone_until_it_is_picked_again_with_the_same_account_or_nobody() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let id = desk.add("work", "sam@x");
+    let work = AccountId::Own(id);
+    assert!(accounts.to_open(work).unwrap().is_some());
+    fs::rename(desk.at("work"), desk.at("moved")).unwrap();
+    // A tool that ran at the old path since made a folder there.
+    fs::create_dir(desk.at("work")).unwrap();
+    assert_eq!(accounts.to_open(work), Err(Refusal::FolderGone));
+    assert_eq!(accounts.folder_to_ask_in(work), Err(Refusal::FolderGone));
+    assert!(!accounts.list(None).unwrap().accounts[1].folder_is_there);
+
+    let moved = desk.at("moved").display().to_string();
+    let now = Some("other@x".to_owned());
+    assert_eq!(
+        accounts.repick(id, &moved, &SignedIn::As(now.clone())),
+        Err(Refusal::OtherAccount { now })
+    );
+    assert_eq!(
+        accounts.repick(id, &moved, &SignedIn::Unknown),
+        Err(Refusal::NotKnown)
+    );
+    accounts.repick(id, &moved, &SignedIn::Nobody).unwrap();
+    let account = accounts.to_open(work).unwrap().unwrap();
+    assert_eq!(account.folder, moved);
+    // Whoever signs in there next is held against the account's own address.
+    let before = Some("sam@x".to_owned());
+    assert_eq!(accounts.told(work, &signed_in("other@x")), Ok(before));
+}
+
+#[test]
+fn an_account_s_folder_is_the_same_after_all_that_is_done_with_it() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let folder = desk.account_folder("work");
+    fs::write(folder.join("settings.json"), "{\"a\": 1}").unwrap();
+    let before = desk.everything_in("work");
+    let id = desk.add("work", "sam@x");
+    let work = AccountId::Own(id);
+    let project = desk.at("work");
+    accounts.told(work, &signed_in("new@x")).unwrap();
+    accounts.accept(work).unwrap();
+    accounts.rename(id, "Work").unwrap();
+    accounts.open_new_tasks_on(work).unwrap();
+    accounts.use_in_project(work, &project).unwrap();
+    accounts.to_open(work).unwrap();
+    accounts.take_off(id).unwrap();
+    accounts.put_back(id).unwrap();
+    accounts.take_off(id).unwrap();
+    assert_eq!(desk.everything_in("work"), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_list_is_for_the_person_alone_and_holds_what_was_allowed_and_no_more() {
+    use std::os::unix::fs::PermissionsExt;
+    let desk = Desk::new();
+    let id = desk.add("work", "sam@x");
+    let file = desk.at("data/accounts.json");
+    let mode = fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    let kept: serde_json::Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+    let folder = desk.at("work");
+    let told = serde_json::json!({
+        "format": 1,
+        "accounts": [{ "id": id, "name": "sam@x", "folder": folder, "address": "sam@x" }],
+        "newTasks": "computer",
+        "projects": [],
+    });
+    assert_eq!(kept, told);
+}
+
+#[test]
+fn a_newer_list_is_kept_as_it_is() {
+    let mut desk = Desk::new();
+    let id = desk.add("work", "sam@x");
+    let file = desk.at("data/accounts.json");
+    let whole = fs::read_to_string(&file).unwrap();
+    let newer = whole.replace("\"format\":1", "\"format\":2");
+    fs::write(&file, &newer).unwrap();
+    desk.restart();
+    let why = Unreadable::WrittenByNewerAtlas;
+    let lost = Refusal::ListLost { why };
+    assert_eq!(desk.accounts.list(None), Err(lost.clone()));
+    assert_eq!(desk.accounts.to_open(AccountId::Own(id)), Err(lost.clone()));
+    assert_eq!(desk.accounts.rename(id, "x"), Err(lost));
+    assert_eq!(fs::read_to_string(&file).unwrap(), newer);
+}
+
+#[test]
+fn a_damaged_list_is_never_an_empty_one_until_an_account_is_added() {
+    let desk = Desk::new();
+    desk.add("work", "sam@x");
+    fs::write(desk.at("data/accounts.json"), "{").unwrap();
+    let why = Unreadable::Damaged;
+    let lost = Refusal::ListLost { why };
+    assert_eq!(desk.accounts.list(None), Err(lost.clone()));
+    let nothing = desk.accounts.open_new_tasks_on(AccountId::Terminal);
+    assert_eq!(nothing, Err(lost));
+    desk.add("work", "sam@x");
+    assert_eq!(desk.accounts.list(None).unwrap().accounts.len(), 2);
+}

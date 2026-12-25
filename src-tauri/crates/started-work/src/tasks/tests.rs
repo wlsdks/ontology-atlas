@@ -20,6 +20,7 @@ use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
 mod coming_back;
+mod on_an_account;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
@@ -32,6 +33,9 @@ cd "$HOME/said" || exit 9
 echo "$OLDPWD" >> folders
 kept="${CLAUDE_CONFIG_DIR:-.}"
 case "$1" in
+auth)
+  echo "$3 on ${CLAUDE_CONFIG_DIR:-the terminal account}" >> accounts
+  exit 0 ;;
 --resume)
   echo "resume $2" >> calls
   [ -e "$kept/began-$2" ] && [ ! -e "refused-$2" ] || exit 1 ;;
@@ -60,6 +64,10 @@ const SETTINGS: Settings = Settings {
     environment: || std::env::vars_os().collect(),
     base_line,
     have_begun: |_| Vec::new(),
+    holds_conversation: |folder, _, conversations| {
+        let mut began = conversations.iter().map(|one| format!("began-{one}"));
+        began.any(|one| folder.join(one).exists())
+    },
 };
 const TOKEN: &str = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
 
@@ -85,10 +93,12 @@ impl Desk {
         fs::create_dir(home.join("said")).unwrap();
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
+        let accounts = Accounts::default();
+        accounts.keep_in(&root.join("home/accounts"));
         let desk = Self {
             _folder: folder,
             root,
-            work: StartedWork::new(SETTINGS, host),
+            work: StartedWork::new(SETTINGS, host, accounts),
         };
         desk.work.keep_in(&desk.at("home/kept"));
         desk.write_program("home/bin/claude", STAND_IN);
@@ -110,7 +120,9 @@ impl Desk {
     fn another_atlas(&self) -> StartedWork {
         let home = self.at("home");
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
-        let work = StartedWork::new(self.work.settings, host);
+        let accounts = Accounts::default();
+        accounts.keep_in(&self.at("home/accounts"));
+        let work = StartedWork::new(self.work.settings, host, accounts);
         work.keep_in(&self.at("home/kept"));
         work
     }
@@ -169,6 +181,7 @@ impl Desk {
             repository: self.at("shop"),
             message: message.into(),
             branch: None,
+            account: AccountId::Terminal,
             size: SIZE,
         }
     }
@@ -763,7 +776,7 @@ fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
         is_granted: |folder| !folder.ends_with("shop"),
         ..SETTINGS
     };
-    let work = StartedWork::new(settings, desk.work.host.clone());
+    let work = StartedWork::new(settings, desk.work.host.clone(), Accounts::default());
     fs::create_dir(desk.at("shop/below")).unwrap();
     for folder in ["shop", "shop/below"] {
         let ask = Ask {
@@ -1036,7 +1049,11 @@ fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() 
     let start = desk.start_as_far_as_began("late");
     let most = terminal_host::MOST_TERMINALS;
     let others: Vec<String> = (0..most)
-        .map(|_| terminals::open_shell(&desk.work.host, &desk.root, SIZE).unwrap())
+        .map(|_| {
+            let folder = &desk.root;
+            let account = None;
+            terminals::open_shell(&desk.work.host, At { folder, account }, SIZE).unwrap()
+        })
         .collect();
     let before = desk.all_there_is();
     let why = Refusal::TooManyTerminals { most };
@@ -1136,7 +1153,7 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
     desk.ignore_here(".env\n");
     fs::write(shop.join(".env"), "x").unwrap();
     let fetched = fs::metadata(shop.join(".git/worktrees/linked/FETCH_HEAD")).unwrap();
-    let now = StartedWork::new(SETTINGS, desk.work.host.clone());
+    let now = StartedWork::new(SETTINGS, desk.work.host.clone(), Accounts::default());
     let (_, _, from, left_out, _) = preview(&now, "fix login", None);
     assert_eq!((from.name.as_str(), from.is_remote), ("origin/main", true));
     assert_eq!(
@@ -1315,7 +1332,7 @@ fn a_folder_that_only_names_a_repository_starts_nothing_in_it() {
         is_granted: |folder| folder.to_string_lossy().contains("/bait"),
         ..SETTINGS
     };
-    let work = StartedWork::new(settings, desk.work.host.clone());
+    let work = StartedWork::new(settings, desk.work.host.clone(), Accounts::default());
     let before = desk.all_there_is();
     let mut told = Vec::new();
     for name in [

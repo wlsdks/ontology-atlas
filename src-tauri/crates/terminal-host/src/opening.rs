@@ -14,6 +14,9 @@ pub struct Opening {
     pub folder: PathBuf,
     pub size: Size,
     pub program: Program,
+    /// The folder of the account Claude Code opens on, letter for letter: spelled another way it is
+    /// another sign-in. None for the terminal's own, for which nothing is set.
+    pub account: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

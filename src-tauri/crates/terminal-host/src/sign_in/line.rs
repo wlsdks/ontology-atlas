@@ -3,7 +3,8 @@
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::{Answered, SignIn, Tool};
+use super::{Answered, Question, SignIn, Tool};
+use crate::claude_line::SET_CHOSEN_FOLDER;
 
 /// An address is no longer than this, whatever a tool says.
 const LONGEST_ADDRESS: usize = 320;
@@ -29,11 +30,12 @@ impl Name {
         Self(Uuid::new_v4().to_string())
     }
 
-    pub(super) fn line(&self, tool: Tool) -> String {
+    pub(super) fn line(&self, asked: &Question) -> String {
         let Self(name) = self;
         let tell = |step: &str, value: &str| {
             format!(r#"builtin printf "%s" "{name}{step}:{value}{name}""#)
         };
+        let tool = asked.tool;
         let (command, question) = match tool {
             Tool::Claude => ("claude", "claude auth status"),
             Tool::Codex => ("codex", "codex login status"),
@@ -50,8 +52,12 @@ impl Name {
                 r#"IFS=. read -r atlas_a atlas_b atlas_c <<< "${{atlas_version%%[!0-9.]*}}"; [ $((${{atlas_a:-0}} * 1000000 + ${{atlas_b:-0}} * 1000 + ${{atlas_c:-0}})) -ge {ASKED_SINCE} ] && {{ {asks}; }}"#
             ),
         };
+        let account = match asked.account {
+            Some(_) => SET_CHOSEN_FOLDER,
+            None => ":",
+        };
         format!(
-            r#"{BEFORE}; atlas_found=$(command -v {command}); {}; [ -z "$atlas_found" ] || {{ atlas_version=$({command} --version </dev/null); {}; {asks}; }}; {}"#,
+            r#"{BEFORE}; {account}; atlas_found=$(command -v {command}); {}; [ -z "$atlas_found" ] || {{ atlas_version=$({command} --version </dev/null); {}; {asks}; }}; {}"#,
             tell("found", "${atlas_found}"),
             tell("version", "${atlas_version}"),
             tell("end", ""),

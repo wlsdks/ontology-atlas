@@ -23,12 +23,106 @@ export type SignInAnswer =
   /** `path` is null where the shell opens an alias or a function of the person's. */
   | { is: 'program'; path: string | null; version: string | null; signIn: SignIn };
 
+/** `computer` is the terminal's own account, for which Atlas sets nothing. Any other is a UUID. */
+export type AccountId = string;
+export const terminalAccount: AccountId = 'computer';
+
+/** Why nothing was changed or told. */
+export type AccountRefusal =
+  | { is: 'notSupportedHere' }
+  /** The person did not give Atlas the project's folder. */
+  | { is: 'notGranted' }
+  | { is: 'notListed' }
+  | { is: 'folderGone' }
+  /** On the list already, as `account`. */
+  | { is: 'listed'; account: AccountId }
+  | { is: 'notSignedIn' }
+  /** The tool did not say who is signed in there: no answer, a key it uses first, or a version Atlas does not ask. */
+  | { is: 'notKnown' }
+  /** `now` is null where the tool names no address. */
+  | { is: 'otherAccount'; now: string | null }
+  /** The folder does not hold the task's conversation. */
+  | { is: 'noConversation' }
+  | { is: 'inUse'; count: number }
+  | { is: 'tooMany'; most: number }
+  | { is: 'nameEmpty' }
+  /** Never show an empty list then: a project's account is not known. Adding an account replaces a `damaged` one. */
+  | { is: 'listLost'; why: 'damaged' | 'writtenByNewerAtlas' | 'unreadable' }
+  | { is: 'notKept'; reason: string };
+
+export type AccountTold<T> = { is: 'done'; value: T } | { is: 'refused'; why: AccountRefusal };
+
+export type SignInSeen = SignInAnswer & {
+  /** The address last accepted, where the tool names another one now. `accept` takes the new one. */
+  before: string | null;
+  /** The account of the list that has this address already: a folder that was found is then no new account. */
+  sameAs: AccountId | null;
+};
+
+export interface AccountRow {
+  id: AccountId;
+  /** Null for the terminal's own account, as is `folder`. */
+  name: string | null;
+  folder: string | null;
+  /** The address last accepted, to show while the tool is asked. */
+  address: string | null;
+  folderIsThere: boolean;
+  opensNewTasks: boolean;
+  /** The folders of the projects that have this account for their own. */
+  usedIn: string[];
+}
+
+/** What a new task of a project opens on. */
+export type ChosenAccount =
+  /** `isOwn`: the project's own, not the one of new tasks everywhere. */
+  | { is: 'account'; id: AccountId; isOwn: boolean }
+  /** The project's own account left the list. Start stays off until the person picks one. */
+  | { is: 'notListed' };
+
+export interface AccountList {
+  /** The terminal's own account first. */
+  accounts: AccountRow[];
+  /** Null when no project was asked about. */
+  chosen: ChosenAccount | null;
+}
+
+export interface FoundFolder {
+  /** What `whoIsSignedIn` and `add` take, for this run of Atlas. */
+  id: AccountId;
+  folder: string;
+}
+
+/** A call rejects only when the app itself fails; every refusal is an answer. */
 export interface AgentAccountsLink {
   /**
    * Call it only when a person looks. An answer is shared for a minute, so calling again costs
-   * nothing, and one tool is asked at a time.
+   * nothing, and one question runs at a time. `account` counts for Claude Code only.
    *
    * Null after 20 seconds without an answer. The tool is still asked: call again to wait for it.
    */
-  whoIsSignedIn: (tool: SignInTool) => Promise<SignInAnswer | null>;
+  whoIsSignedIn(
+    tool: SignInTool,
+    account?: AccountId,
+  ): Promise<SignInSeen | { is: 'refused'; why: AccountRefusal } | null>;
+  /** With the folder of a project, also what its new tasks open on. */
+  list(repositoryPath?: string): Promise<AccountTold<AccountList>>;
+  /** The folders where an account may be signed in. Show only those of which `whoIsSignedIn` says so. */
+  find(): Promise<AccountTold<FoundFolder[]>>;
+  /** Opens the system's folder picker, titled `dialogTitle`. Null when the person chose nothing. */
+  chooseFolder(dialogTitle: string): Promise<AccountTold<FoundFolder> | null>;
+  /** Named by its address until it is renamed. Atlas writes nothing in the folder. */
+  add(found: AccountId): Promise<AccountTold<AccountId>>;
+  rename(account: AccountId, name: string): Promise<AccountTold<null>>;
+  /** Takes the address `whoIsSignedIn` named last for this account's. */
+  accept(account: AccountId): Promise<AccountTold<null>>;
+  openNewTasksOn(account: AccountId): Promise<AccountTold<null>>;
+  /** For the project's new tasks. The tasks it has keep their account. */
+  useInProject(account: AccountId, repositoryPath: string): Promise<AccountTold<null>>;
+  /** `inUse` while a program of a task runs on it. New tasks open on the terminal's account where they opened on this one. */
+  takeOff(account: AccountId): Promise<AccountTold<null>>;
+  /** Undoes `takeOff`, until Atlas quits. */
+  putBack(account: AccountId): Promise<AccountTold<null>>;
+  /** Names the folder of an account again, in the system's picker. Null when the person chose nothing. */
+  repick(account: AccountId, dialogTitle: string): Promise<AccountTold<null> | null>;
+  showFolder(account: AccountId): Promise<AccountTold<null>>;
 }
