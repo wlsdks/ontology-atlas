@@ -72,7 +72,6 @@ pub struct SignIns(());
 
 #[cfg(not(target_os = "macos"))]
 impl SignIns {
-    #[expect(clippy::unused_self, reason = "the same call as on macOS")]
     pub fn ask(&self, _question: &Question, _patience: std::time::Duration) -> Option<Answered> {
         Some(Answered::NotSupportedHere)
     }

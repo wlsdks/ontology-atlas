@@ -862,6 +862,7 @@ mod elsewhere_tests {
             base_line: |_| None,
             have_begun: |_| Vec::new(),
             holds_conversation: |_, _, _| false,
+            own_status_line: |_, _| panic!("no settings are read"),
         };
         let work = StartedWork::new(settings, Terminals::default(), Accounts::default());
         let why = Refusal::NotSupportedHere;

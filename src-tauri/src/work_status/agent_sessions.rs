@@ -321,7 +321,7 @@ fn read_held(
     #[cfg(target_os = "macos")]
     let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask.then_some(root));
     #[cfg(not(target_os = "macos"))]
-    let _ = (steps_ask, list_read, root);
+    let _ = (steps_ask, list_read, root, worktrees);
     #[cfg(target_os = "macos")]
     if !sessions.is_empty()
         && !reader.reads_steps_elsewhere(root)
