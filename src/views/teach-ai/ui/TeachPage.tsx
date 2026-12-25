@@ -13,6 +13,7 @@ import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
+import { useCopyRules } from '../model/use-copy-rules';
 import { useJobActs, useJobFiles } from '../model/use-job-acts';
 import { useKeepRules } from '../model/use-keep-rules';
 import { useTeachFolder } from '../model/use-teach-folder';
@@ -52,6 +53,7 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const { folder, state, agent } = useTeachFolder(rootPath, folderStamp);
   const rules = useKeepRules(folder);
   const acts = useJobActs(folder, useJobFiles(rootPath));
+  const copyRules = useCopyRules(rootPath);
   const undoLast = () => {
     if (acts.last) void acts.undo(acts.last);
   };
@@ -85,7 +87,7 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
             <LastHandWriteLine className="max-w-96" label={t('undo.removedLine')} what={acts.removed} undoLabel={t('undo.press')} closeLabel={t('undo.letGo')} onUndo={undoLast} onLetGo={acts.letGo} />
           )}
           tabs={hasJobs ? (
-            <JobTabs works={works} open={tab} isAdding={isFirst} first={first} strip={strip} acts={acts} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
+            <JobTabs works={works} open={tab} isAdding={isFirst} first={first} strip={strip} acts={acts} onCopy={(path) => void copyRules(path)} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
           ) : undefined}
           actions={hasJobs ? (
             <>

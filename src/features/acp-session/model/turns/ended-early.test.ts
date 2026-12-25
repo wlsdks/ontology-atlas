@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AcpEvent } from '../conversation/acp-events';
-import { noteEndedEarly, withEndedEarlyMarks } from './ended-early';
+import { lastTurnEndedEarly, noteEndedEarly, withEndedEarlyMarks } from './ended-early';
 
 const user = (id: string, text: string): AcpEvent => ({ kind: 'user', id, text });
 const agent = (id: string, text: string): AcpEvent => ({ kind: 'agent', id, text });
@@ -20,6 +20,9 @@ describe('an answer that ended early keeps its mark', () => {
     const events = [user('u1', 'Again'), agent('a1', 'Whole.'), user('u2', 'Again'), agent('a2', 'Ha')];
     noteEndedEarly('told-again', events, 'u2', 'failed');
     const told = [user('r1', 'Again'), agent('r2', 'Whole.'), user('r3', 'Again'), agent('r4', 'Ha')];
+    expect(lastTurnEndedEarly('told-again', told)).toBe(true);
+    expect(lastTurnEndedEarly('told-again', told.slice(0, 2))).toBe(false);
+    expect(lastTurnEndedEarly('another', told)).toBe(false);
     expect(shape(withEndedEarlyMarks('told-again', told))).toEqual(['user:Again', 'agent:Whole.', 'user:Again', 'agent:Ha', 'turn-failed']);
   });
 

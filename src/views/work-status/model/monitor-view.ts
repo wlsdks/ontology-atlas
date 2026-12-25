@@ -4,6 +4,7 @@ import type { RunningAgent, RunningBoard, RunningChoice } from '@/shared/lib/wor
 import type { HandKey, TrailStep, WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 
+import type { TaskSessions } from './use-task-sessions';
 import type { WorktreeLoadState } from './use-worktree-load';
 
 export type MonitorTab = 'sessions' | 'timeline' | 'resources' | 'worktrees';
@@ -98,6 +99,7 @@ export interface Monitor {
   waits: readonly MonitorSession[];
   /** By number. */
   sessions: readonly MonitorSession[];
+  inTasks: TaskSessions;
   address: MonitorAddress;
   selected: MonitorSession | null;
   /** The port pressed in the toolbar; each press is an object of its own, so the same port can be asked for again. */

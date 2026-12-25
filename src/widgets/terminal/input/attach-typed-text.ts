@@ -73,7 +73,8 @@ export function attachTypedText(terminal: Terminal): TypedTextRule {
   function answer(typed: TypedTextEvent): boolean {
     const step = reduceTypedText(state, typed);
     state = step.state;
-    if (step.send) terminal.input(step.send, true);
+    // Only a key goes back to the end: a syllable sent because the person left, or clicked, moves no line.
+    if (step.send) terminal.input(step.send, typed.type !== 'finish');
     showPreview();
     return step.swallow;
   }

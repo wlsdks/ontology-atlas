@@ -5,7 +5,8 @@
 pub(crate) mod agent_process;
 mod ending;
 pub(crate) mod fix_scope;
-pub(crate) mod permission_verdict;
+pub(crate) mod hosted_agents;
+pub(crate) mod placement;
 mod registry;
 mod requests;
 mod runtime_removal;
@@ -25,9 +26,6 @@ use crate::vault::{GrantedVault, vault_root_rejection};
 use crate::{connectors, git};
 #[cfg(test)]
 use machine_calls::process_key::ProcessKey;
-use permission_verdict::{
-    command_reads_inside_project, permission_verdict_for_session, verdict_wire_name,
-};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -348,41 +346,6 @@ pub(crate) fn acp_start(
 
         Ok(session_id)
     })
-}
-
-/// Off the main thread: for a fix session the answer reads the fix again from Git.
-#[tauri::command(async)]
-pub(crate) fn acp_permission_verdict(
-    sessions: State<'_, AcpSessions>,
-    starts: State<'_, crate::workarounds::fix_worktree::FixStarts>,
-    session_id: String,
-    file_path: Option<String>,
-) -> String {
-    crate::blocking::in_place(|| {
-        let verdict =
-            permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
-        verdict_wire_name(verdict).to_string()
-    })
-}
-
-/// `allow-inside-code-folder` when a shell command only reads inside the session's code folder or
-/// vault (`shell_lookup`), else `ask`. `cwd` is where the adapter says it runs; without one it runs
-/// in the vault, the session's working folder.
-#[tauri::command]
-pub(crate) fn acp_command_verdict(
-    sessions: State<'_, AcpSessions>,
-    session_id: String,
-    command: String,
-    cwd: Option<String>,
-) -> String {
-    use acp::session::permission_verdict::PermissionVerdict;
-    let reads = command_reads_inside_project(&sessions, &session_id, &command, cwd.as_deref());
-    verdict_wire_name(if reads {
-        PermissionVerdict::AllowInsideCodeFolder
-    } else {
-        PermissionVerdict::Ask
-    })
-    .to_string()
 }
 
 /// How the screen starts the agent of fix session `session_id` so its commands run in the agent's

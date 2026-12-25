@@ -10,11 +10,11 @@ import { StartBox } from './StartBox';
 
 afterEach(cleanup);
 
-function draw(box: Partial<Box> = {}) {
+function draw(box: Partial<Box> = {}, unusable?: string) {
   const [onStart, onEdit] = [vi.fn(), vi.fn()];
   render(
     <IntlProvider locale="en" messages={en}>
-      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} onEdit={onEdit} onPreview={async () => null} onStart={onStart} />
+      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} onEdit={onEdit} onPreview={async () => null} onStart={onStart} />
     </IntlProvider>,
   );
   return { onStart, onEdit, field: screen.getByTestId('work-box-text') };
@@ -52,6 +52,20 @@ it('writes the home folder as ~ and ends a line of the folder only after a slash
   draw({ areOptionsOpen: true, preview: { ...plannedStart, folder: '/Users/sample/dev/shop-worktrees/fix-login' } });
   const path = screen.getByTitle('/Users/sample/dev/shop-worktrees/fix-login');
   expect([...path.children].map(({ textContent }) => textContent)).toEqual(['~/', 'dev/', 'shop-worktrees/', 'fix-login']);
+});
+
+it('lets the system rewrite nothing that is typed', () => {
+  const { field } = draw();
+  for (const [name, value] of [['spellcheck', 'false'], ['autocorrect', 'off'], ['autocapitalize', 'off']] as const) expect(field).toHaveAttribute(name, value);
+});
+
+it('keeps the sentence where nothing can start, and says why', () => {
+  const { onStart, field } = draw({}, 'plain is not a Git repository');
+  expect(field).toHaveValue('fix login');
+  expect(screen.getByRole('alert')).toHaveTextContent('plain is not a Git repository');
+  expect(screen.getByTestId('work-box-start')).toBeDisabled();
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(onStart).not.toHaveBeenCalled();
 });
 
 it('says in place of its promise why it cannot start', () => {

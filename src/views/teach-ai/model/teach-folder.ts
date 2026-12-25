@@ -8,6 +8,7 @@ import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, forgetJob, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
+import { settled, underName } from './job-talk';
 import {
   asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withAskedAgain, withDecider, withOneOpen, without, withoutDraft, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
@@ -112,6 +113,8 @@ export class JobNameTaken extends Error {}
 export type ToKeep =
   | { kind: 'answer'; words: string; settled: Settled; typed: string }
   | { kind: 'wrong'; caseId: number; about: string; words: string }
+  /** A rule no case asked for. */
+  | { kind: 'add'; about: string; words: string }
   | { kind: 'correct'; rule: JobEntry; words: string; settled: Settled; typed: string }
   | { kind: 'sentence' };
 
@@ -333,7 +336,7 @@ export class TeachFolder {
   /** The job is called `name` now, in its file too when it has one. */
   callIt(id: string, name: string): void {
     this.listing += 1;
-    this.update(id, (work) => ({ ...work, name }));
+    this.update(id, (work) => ({ ...work, name, talk: underName(work.talk) }));
   }
 
   /** The job and its place in the list, as they stand. */
@@ -368,7 +371,8 @@ export class TeachFolder {
     // A list read since the file came back made another job of it.
     const path = work.jobPath && composedPath(work.jobPath);
     const works = (this.state.works ?? []).filter((other) => other.id !== work.id && (!path || !other.jobPath || composedPath(other.jobPath) !== path));
-    works.splice(at, 0, work);
+    // Its turn was stopped with it, and nobody was there to be told.
+    works.splice(at, 0, work.talk ? { ...work, talk: settled(work.talk) } : work);
     this.set({ works, open: work.id, adding: false });
     if (work.jobPath) {
       noteJobUsed(this.rootPath, work.jobPath);
@@ -713,7 +717,7 @@ export class TeachFolder {
     const changesResults = said.kind !== 'sentence' && !isResigned;
     const isSentence = said.kind === 'correct' && said.rule.isJobSentence;
     const touch: Touch = {
-      all: said.kind === 'wrong' || isSentence,
+      all: said.kind === 'wrong' || said.kind === 'add' || isSentence,
       blank: said.kind === 'answer' ? asked?.key : said.kind === 'correct' ? blankKey(said.rule.about) : null,
       rule: replaced?.number ?? null,
     };
@@ -837,7 +841,7 @@ const joined = (ids: readonly number[], more: readonly number[]) => [...new Set(
 const isTyping = (work: JobWork) => work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
 
 /** Whether a job holds what leaving it out of the list would lose. */
-const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null || isTyping(work);
+const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null || isTyping(work) || (work.talk !== null && work.talk.state !== 'unsent');
 
 /** Whether a job holds a person's words that are nowhere else yet: quitting asks about them. */
 const holdsTyped = (work: JobWork) =>
@@ -854,6 +858,7 @@ function typedWords(work: JobWork, said: ToKeep, by: SaidBy): KeptWrite['typed']
   switch (said.kind) {
     case 'answer': return work.asked && { key: draftKey({ kind: 'ask', key: work.asked.key }), words: said.typed, decider };
     case 'wrong': return { key: draftKey({ kind: 'wrong', caseId: said.caseId }), words: said.words, decider };
+    case 'add': return { key: draftKey({ kind: 'add' }), words: said.words, decider };
     case 'correct': return { key: draftKey({ kind: 'correct', rule: said.rule.number }), words: said.typed, decider };
     case 'sentence': return null;
   }
@@ -887,6 +892,7 @@ function saidWords(work: JobWork, said: ToKeep): SaidWords | null {
     case 'answer': return work.asked && { about: work.asked.about, question: work.asked.question, words: said.words };
     case 'correct':
     case 'sentence': return null;
+    case 'add':
     case 'wrong': return { about: said.about, question: null, words: said.words };
   }
 }

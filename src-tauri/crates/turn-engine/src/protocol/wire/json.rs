@@ -28,8 +28,12 @@ impl Json {
         serde_json::from_str(self.text())
     }
 
+    pub(in crate::protocol) fn is_object(&self) -> bool {
+        self.text().starts_with('{')
+    }
+
     /// An agent's object, its members read leniently.
-    pub(super) fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
+    pub(in crate::protocol) fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
         lenient::read_object(&self.0)
     }
 }

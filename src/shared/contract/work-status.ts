@@ -14,7 +14,7 @@ export interface WorkStatusOperations {
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
   /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
   work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
-  /** What each Claude Code session in the repository's worktrees says of itself (waiting, working or done), and how the last read of the list went. */
+  /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
   work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
   /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
   work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
@@ -71,7 +71,7 @@ folder: Array<PlainText>, load: SessionLoad, };
 
 export type AgentSessionRow = {
 /**
- * The worktree the session's own folder lies in.
+ * The worktree the session's own folder lies in, or the task under `inTasks`.
  */
 worktreeId: string, pid: number,
 /**
@@ -116,7 +116,12 @@ readSerial: number,
  * Absent when the ask already held `readSerial`: nothing changed since. Absent from every
  * `refused` answer.
  */
-rows?: Array<AgentSessionRow>, };
+rows?: Array<AgentSessionRow>,
+/**
+ * The sessions in the folder of a task Atlas started that is no worktree of the repository
+ * asked for, each with its task's id as `worktreeId`. Absent with `rows`, and when none is.
+ */
+inTasks?: Array<AgentSessionRow>, };
 
 /**
  * How the last read of the list went: what the status line says beside its switch.
@@ -204,6 +209,11 @@ export type AskedRepository = string;
  * does not answer would freeze the window.
  */
 export type AskedVault = string;
+
+/**
+ * `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
+ */
+export type Attached = { attach: number, cols: number, rows: number, };
 
 export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep, };
 
@@ -718,6 +728,10 @@ export type PushTarget = { remote: string, refspecs: Array<string>, };
  */
 export type RuleNews = {
 /**
+ * Atlas clears by itself in some repository.
+ */
+isOn: boolean,
+/**
  * Free now on the fullest disk where a rule can clear no more; `null` while there is none.
  */
 shortFreeBytes: ByteSize | null,
@@ -900,7 +914,11 @@ export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktre
 
 export type WorkStatusActivityStampsInput = { repositoryPath: AskedRepository, baseBranch?: AskedBranch | null, };
 
-export type WorkStatusAgentSessionsInput = { repositoryPath: AskedRepository,
+export type WorkStatusAgentSessionsInput = {
+/**
+ * None asks for the started tasks alone, where the page has no repository to read.
+ */
+repositoryPath?: AskedRepository | null,
 /**
  * The serial of the answer the page holds, a plain integer and nothing else: an answer that
  * has not changed since comes without rows.

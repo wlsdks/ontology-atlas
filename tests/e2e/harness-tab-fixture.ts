@@ -477,6 +477,10 @@ export async function installHarnessRuntime(
             return Promise.resolve(null);
           case "acp_prepare_adapter":
             return Promise.resolve("ready");
+          // No task was started here.
+          case "started_work_list":
+          case "started_work_lost":
+            return Promise.resolve({ is: "done", value: [] });
           case "acp_detect_runtimes":
             return Promise.resolve([]);
           case "discover_mcp_connectors":

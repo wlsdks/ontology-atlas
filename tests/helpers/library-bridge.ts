@@ -15,7 +15,6 @@ import {
   type VectorStatus,
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
-import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
@@ -25,7 +24,7 @@ import { createOpenVaultBridge } from './open-vault-bridge';
 import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
-import { writeRuleFakes } from './write-rule-stand-in';
+import { writeRule, writeRuleFakes, type PlacedFiles } from './write-rule-stand-in';
 
 const CONNECTORS = '.ontology-atlas/connectors.json';
 
@@ -103,8 +102,8 @@ export interface LibraryBridgeOptions {
   permissionText?: string;
   permissionKind?: 'wiki' | 'ontology-patch';
   filePermission?: boolean;
-  /** What Rust says of the file a request names; `ask` when absent, which keeps every write on its card. */
-  pathVerdict?: AcpPermissionVerdict;
+  /** Where Rust places the files a request names; `elsewhere` when absent, which keeps every write on its card. */
+  placed?: PlacedFiles;
   /** Whether the folder's disk opens `Wiki/` as `wiki/`; absent, the page check cannot tell. */
   foldsCase?: boolean;
   /** Detected agents; none for a machine without one. */
@@ -367,6 +366,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
+  writeRule.placed = options.placed ?? 'elsewhere';
   const operation = invokeOf({ ...recordFakes(text, () => files.keys()), ...writeRuleFakes }, (command, args) => {
     if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
     if (openVault.answers(command)) return openVault.invoke(command, args);
@@ -406,7 +406,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         } catch { /* a line the agent cannot parse is dropped, as the adapter does */ }
         return null;
       }
-      case 'acp_permission_verdict': return options.pathVerdict ?? 'ask';
       case 'acp_stop': case 'start_vault_watch': case 'ensure_vault_directory': case 'arm_source_drop': return null;
       case 'agent_undo_begin_turn': return { turnId: '1', cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 };
       case 'agent_undo_close_group': return 0;

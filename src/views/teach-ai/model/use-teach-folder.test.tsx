@@ -24,12 +24,12 @@ const agentOf = () => renderHook(() => useTeachFolder('/shop', null)).result.cur
 
 it('gives the work to Claude while the chat holds Codex', () => {
   Object.assign(chat, { runtime: CODEX, runtimes: [CODEX, CLAUDE] });
-  expect(agentOf()).toEqual({ state: 'ready', name: 'Claude Code' });
+  expect(agentOf()).toMatchObject({ state: 'ready', name: 'Claude Code', id: 'claude-acp' });
   expect(handTo).toHaveBeenLastCalledWith('claude-acp');
 });
 
 it('gives it to nobody where only another program is ready', () => {
   Object.assign(chat, { runtime: CODEX, runtimes: [CODEX] });
-  expect(agentOf()).toEqual({ state: 'missing', name: '' });
+  expect(agentOf()).toMatchObject({ state: 'missing', name: '', id: null });
   expect(handTo).toHaveBeenLastCalledWith(null);
 });

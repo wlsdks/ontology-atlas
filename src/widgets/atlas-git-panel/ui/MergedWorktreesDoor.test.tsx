@@ -22,11 +22,11 @@ afterEach(() => {
   native.readWorkStatus.mockReset();
 });
 
-it("opens Monitor's Worktrees with how many merged worktrees are left", async () => {
+it("opens the Worktrees of Work with how many merged worktrees are left", async () => {
   read("merged", "merged", "ahead", "merged");
   draw();
   const door = await screen.findByTestId("atlas-git-merged-worktrees");
-  expect(door).toHaveTextContent("2 merged worktrees left. Clean up in Monitor");
+  expect(door).toHaveTextContent("2 merged worktrees left. Clean up in Work");
   expect(door).toHaveAttribute("href", expect.stringContaining("/work-status/?view=worktrees"));
 });
 
