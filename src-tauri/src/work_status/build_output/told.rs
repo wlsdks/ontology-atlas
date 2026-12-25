@@ -146,6 +146,8 @@ pub(crate) enum ClearPhase {
 pub(crate) struct LastBuildOutputClear {
     pub(super) ended_at: Moment,
     pub(super) ending: ClearEnding,
+    /// Atlas began it, by the rule, and nobody pressed.
+    pub(super) is_by_rule: bool,
 }
 
 #[wire(output)]

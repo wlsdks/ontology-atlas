@@ -14,7 +14,7 @@ const rule = (keepsFree: AmountKept | null, patch: Partial<BuildOutputRuleTold> 
 const offered = (patch: Partial<Offered>): Offered => ({
   kind: 'offered', diskBytes: 994.6 * GB, freeBytes: 318.2 * GB, figure: null, isMeasuring: false, clearing: null, lastClear: null, rule: rule(null), ...patch,
 });
-const ended = (ending: ClearEnding, patch: Partial<Offered>) => offered({ lastClear: { endedAt: minutesAgo(1), ending }, ...patch });
+const ended = (ending: ClearEnding, patch: Partial<Offered>) => offered({ lastClear: { endedAt: minutesAgo(1), ending, isByRule: Boolean(patch.rule?.keepsFree) }, ...patch });
 
 /** What `build_output_read` answers in each state of `docs/specs/2026-12-25-build-output.md`. */
 export const buildOutputAnswers = () => ({

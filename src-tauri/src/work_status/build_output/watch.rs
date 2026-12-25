@@ -204,8 +204,10 @@ impl Clear<'_> {
             let budget = Budget::of(BuildOutputClear::DEADLINE);
             let on_step: act_door::OnStep = Box::new(|_| {});
             let why = match door.by_rule::<BuildOutputClear, _>(running, input, &budget, &on_step) {
-                Ok(()) => None,
-                Err(RuleHalt::NotOffered(Halt::Refused(FolderNotCleared::NothingToClear))) => None,
+                Ok(())
+                | Err(RuleHalt::NotOffered(Halt::Refused(FolderNotCleared::NothingToClear))) => {
+                    None
+                }
                 Err(RuleHalt::NotOffered(Halt::Refused(refused))) => Some(refused.code()),
                 Err(RuleHalt::NotOffered(_)) => Some("late"),
                 Err(RuleHalt::Refused(refused)) => Some(refused.code()),

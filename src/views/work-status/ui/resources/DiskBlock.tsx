@@ -45,8 +45,8 @@ function useLineWords(nowMs: number) {
     if (line.key === 'ruleChecked') return t('disk.rule.checked');
     if (line.key === 'ruleMissed') return t('disk.rule.missed', { age: age(nowMs - line.sinceMs) });
     if (line.key === 'line') return t('disk.line', { size: line.sizeGb });
-    if (line.key === 'result' || line.key === 'resultShort') {
-      return t(`disk.${line.key}`, { when: t('age.ago', { age: age(nowMs - Date.parse(line.endedAt)) }), size: line.sizeGb });
+    if (line.key === 'result' || line.key === 'resultShort' || line.key === 'ruleResult') {
+      return t(line.key === 'ruleResult' ? 'disk.rule.result' : `disk.${line.key}`, { when: t('age.ago', { age: age(nowMs - Date.parse(line.endedAt)) }), size: line.sizeGb });
     }
     return t(`disk.${line.key}`);
   };

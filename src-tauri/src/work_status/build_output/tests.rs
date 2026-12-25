@@ -31,7 +31,7 @@ use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::catalogue_of;
 use crate::transports::page::tests::MINT;
-use crate::work_status::operations::BuildOutputClear;
+use crate::work_status::operations::{BuildOutputClear, BuildOutputRuleSet};
 use crate::work_status::running::Running;
 
 /// Each file is this large, and each of its bytes stands for a thousand.
@@ -258,6 +258,19 @@ pub(crate) fn clearing_scene(door: Door) -> Scene {
         catalogue,
         input: json!({ "repositoryPath": desk.main(), "step": "incremental" }),
         flips: profile.join("incremental"),
+        keeps: Box::new(desk),
+    }
+}
+
+/// No rule yet, on a disk that takes one.
+pub(crate) fn rule_scene(door: Door) -> Scene {
+    let desk = desk();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<BuildOutputRuleSet>(Running::of(desk.app.handle()));
+    Scene {
+        catalogue,
+        input: json!({ "repositoryPath": desk.main(), "amount": "gb200" }),
+        flips: desk.build_output.rule_file(),
         keeps: Box::new(desk),
     }
 }
@@ -1115,8 +1128,14 @@ fn it_clears_under_the_amount_alone() {
     assert!(!profile.join("incremental").exists(), "at 99");
     assert!(profile.join("deps").exists(), "step one was enough");
     assert_eq!(desk.begun_by_the_rule(), ["incremental"]);
-    let ending = &desk.at_rest(false)["lastClear"]["ending"];
+    let ending = desk.at_rest(false)["lastClear"]["ending"].clone();
     assert_eq!(ending["kind"], "cleared");
+    assert_eq!(desk.at_rest(false)["lastClear"]["isByRule"], true);
+    let gained = || desk.ask("build_output_rule_news", &json!({})).unwrap()["gainedBytes"].clone();
+    assert_eq!(gained(), ending["gainedBytes"]);
+    desk.clear("whole-profile");
+    assert_eq!(desk.at_rest(false)["lastClear"]["isByRule"], false);
+    assert_eq!(gained(), ending["gainedBytes"], "a press is no news");
 }
 
 #[test]
@@ -1159,7 +1178,8 @@ fn it_says_when_nothing_is_left_and_the_disk_still_runs_out() {
     desk.set_rule(&json!("gb200")).unwrap();
     desk.check();
     assert_eq!(desk.rule()["isRunningOut"], true);
-    let runs_out = || desk.ask("build_output_runs_out", &json!({})).unwrap()["freeBytes"].clone();
+    let runs_out =
+        || desk.ask("build_output_rule_news", &json!({})).unwrap()["shortFreeBytes"].clone();
     assert_eq!(runs_out(), 40_000_000_000_u64);
     assert!(busy.join("incremental").exists());
     assert!(desk.begun_by_the_rule().is_empty());

@@ -11,7 +11,7 @@ decisions: []
 
 ## Decision
 
-**Build.** The person sets one rule once: "Clear by itself below 200 GB free". Atlas then clears Cargo's build output
+**Build.** The person sets one rule once: "Auto-clear build cache when space is low", below 200 GB. Atlas then clears Cargo's build output
 without asking, first what the next build needs least. One button does the same on a press.
 
 The owner asked on 2026-12-25 (translated): "it keeps piling up", the rule; "far too much rubbish", the button and the
@@ -127,22 +127,23 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 
 | State | Line | Note | Button |
 |---|---|---|---|
-| Reading, no figure yet | Measuring build output | Your code and finished apps stay. Only the next build is slower. | Clear |
-| Something for step one | About {size} GB of build output to clear | The same | Clear |
-| Clearing; then waiting for space | Clearing build output | The same | Stop; then none |
+| Reading, no figure yet | Measuring build cache | Your code and finished apps stay. Only the next build is slower. | Clear |
+| Something for step one | About {size} GB of build cache to clear | The same | Clear |
+| Clearing; then waiting for space | Clearing build cache | The same | Stop; then none |
 | Ended, step two has 1 GB or more | {when} · {size} GB more free | Your code stays. The next build starts over. | Clear {size} GB more |
-| Ended, or the rule cleared last | {when} · Cleared build output, {size} GB more free | Your code stays. | None |
+| Ended | {when} · Cleared build cache, {size} GB more free | Your code stays. | None |
 | Free space did not grow | Cleared, but free space did not grow | Space can come back late, or other files were saved. | Clear |
-| Something could not be deleted, and free space did not grow for it | Some build output could not be deleted | As before the press | Clear |
-| Failed | Build output could not be cleared | As before the press | Clear |
-| Nothing safe left | No build output to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
-| No `target`; Windows and Linux | No Cargo build output; Clearing build output works on macOS. | None | None, and no rule row |
-| Rule on, nothing done yet | Disk checked just now | Your code stays. | None |
-| Rule could not check | Disk not checked for {age} | The same | None |
+| Something could not be deleted, and free space did not grow for it | Some build cache could not be deleted | As before the press | Clear |
+| Failed | The build cache could not be cleared | As before the press | Clear |
+| Nothing safe left | No build cache to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
+| No `target`; Windows and Linux | No Cargo build cache; Clearing works on macOS. | None | None, and no rule row |
+| Rule on, nothing done yet | Auto-clear on | Your code stays. Only the first build after a clear is slower. | None |
+| The rule cleared last | Auto-clear on · {size} GB freed {when} | The same | None |
+| Rule could not check | Disk not checked for {age} | Your code stays. | None |
 
-- **Rule row:** Clear by itself when space runs short, with the choice at its end: Off, or Below {size} GB. **Its list:** What the
+- **Rule row:** Auto-clear build cache when space is low, with the choice at its end: Off, or Below {size} GB. **Its list:** What the
   next build needs least goes first, without asking. In this repository, while Atlas is open.
-- **Toolbar and notice:** Disk {free} GB left. The notice adds: No build output left to clear. Builds may stop soon.
+- **Toolbar and notice:** Disk {free} GB left. The notice adds: Atlas can clear no more. Builds may stop soon.
 
 ## Room for shared caching
 
@@ -236,3 +237,8 @@ None.
   itself, 30 seconds passed and free space grew. The rule belongs to the repository, whichever worktree is open, and does
   nothing without the grant; the choice stays, since a grant not read yet looks like none. A try that did not help is told in the block, and a folder too small to clear is not begun again for a day,
   because each try costs two lines of a log that keeps only its newest part.
+- 2026-12-25: a reader who had not seen the block could not say from its words that it deletes, what, or that it was on, and
+  "build output" sounded like the finished app. It is **build cache** now, Cargo's own word, and the line starts with
+  **Auto-clear on**. The owner asked that a clear of its own be told, so a message says it on whatever screen is open.
+- 2026-12-25: the first try in the built app lost the choice at a restart: the watch looked before the grants were
+  read. It begins after them, and no check removes a choice.

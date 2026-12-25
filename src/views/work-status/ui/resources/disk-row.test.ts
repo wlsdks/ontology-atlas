@@ -31,8 +31,8 @@ describe('the line, the note and the button', () => {
     ['failed', ['failed', 'slower', 'clear incremental']],
     ['nothingToClear', ['nothing', 'inUse', null]],
     ['noOutput', ['none', null, null]],
-    ['ruleChecked', ['ruleChecked', 'stays', null]],
-    ['ruleCleared', ['result 44', 'stays', null]],
+    ['ruleChecked', ['ruleChecked', 'ruled', null]],
+    ['ruleCleared', ['ruleResult 44', 'ruled', null]],
     ['ruleClearing', ['clearing', 'slower', null]],
     ['ruleMissed', ['ruleMissed', 'stays', null]],
     ['ruleRunsOut', ['nothing', 'inUse', null]],
@@ -50,6 +50,12 @@ describe('the line, the note and the button', () => {
   it('offer merged worktrees under a rule only once it has nothing left', () => {
     expect(drawn('ruleRunsOut', true)).toEqual(['nothing', 'inUseMerged', 'cleanUp']);
     expect(drawn('ruleChecked', true)).toEqual(drawn('ruleChecked'));
+  });
+
+  it('credit the rule with its own clears alone', () => {
+    const { ruleCleared } = answers;
+    const pressed = { ...ruleCleared, lastClear: { ...ruleCleared.lastClear!, isByRule: false } };
+    expect(diskRowOf(pressed, false).line.key).toBe('ruleChecked');
   });
 
   it('say that the disk was not checked before what an older check found', () => {
@@ -80,7 +86,7 @@ describe('the line, the note and the button', () => {
   });
 
   it('tell what went when a clear is stopped, and offer the rest of the same step', () => {
-    const disk = { ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared' as const, gainedBytes: 12 * GB } } };
+    const disk = { ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared' as const, gainedBytes: 12 * GB }, isByRule: false } };
     expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, note: 'slower', button: { kind: 'clearMore', step: 'incremental', sizeGb: 80 } });
   });
 
@@ -90,13 +96,13 @@ describe('the line, the note and the button', () => {
   });
 
   it('say that something could not be deleted where that kept the space from growing, and else what came back', () => {
-    const after = (gainedBytes: number) => diskRowOf({ ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared-in-part' as const, gainedBytes } } }, false);
+    const after = (gainedBytes: number) => diskRowOf({ ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared-in-part' as const, gainedBytes }, isByRule: false } }, false);
     expect(after(0.03 * GB)).toEqual({ line: { key: 'partly' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: false } });
     expect(after(12 * GB)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, button: { kind: 'clearMore' } });
   });
 
   it('go back to the figure after a clear that found nothing', () => {
-    const disk = { ...answers.nothingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'nothing-to-clear' as const } } };
+    const disk = { ...answers.nothingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'nothing-to-clear' as const }, isByRule: false } };
     expect(diskRowOf(disk, false).line.key).toBe('nothing');
   });
 });

@@ -6,8 +6,8 @@ import type { Reading } from './reading';
 export interface WorkStatusOperations {
   /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
   build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
-  /** Whether a disk runs out although Atlas clears build output by itself. */
-  build_output_runs_out: { kind: 'fetch'; input: BuildOutputRunsOutInput; output: RunsOut; code: never };
+  /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
+  build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
   /** Ends a clear of build output after the folder being cleared. */
   build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
   /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
@@ -264,6 +264,8 @@ export type BuildOutputReadInput = { repositoryPath: AskedRepository,
  */
 readsFigure: boolean, };
 
+export type BuildOutputRuleNewsInput = Record<symbol, never>;
+
 /**
  * What the rule of a repository is from now on.
  */
@@ -300,8 +302,6 @@ isRunningOut: boolean,
  * deleted, or free space did not grow.
  */
 hasFailed: boolean, };
-
-export type BuildOutputRunsOutInput = Record<symbol, never>;
 
 /**
  * How much a press clears.
@@ -536,7 +536,11 @@ export type HandKey = { pid: number, subagent: number | null, };
  */
 export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
-export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding, };
+export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
+/**
+ * Atlas began it, by the rule, and nobody pressed.
+ */
+isByRule: boolean, };
 
 export type LeftAgent = { pid: number, tool: AgentTool,
 /**
@@ -710,13 +714,17 @@ atMs: number, count: number, };
 export type PushTarget = { remote: string, refspecs: Array<string>, };
 
 /**
- * For a notice on whatever screen is open: it names no repository.
+ * For a message on whatever screen is open: it names no repository.
  */
-export type RunsOut = {
+export type RuleNews = {
 /**
- * Free now on the fullest disk where a rule has nothing left to clear; `null` while there is none.
+ * Free now on the fullest disk where a rule can clear no more; `null` while there is none.
  */
-freeBytes: ByteSize | null, };
+shortFreeBytes: ByteSize | null,
+/**
+ * How much free space all clears of a rule gained since Atlas started.
+ */
+gainedBytes: ByteSize, };
 
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.

@@ -101,6 +101,11 @@ impl RuleStore {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn file(&self) -> Option<PathBuf> {
+        self.path.clone()
+    }
+
     /// Every repository with a rule. A file that is damaged or a newer Atlas's allows nothing.
     pub(super) fn all(&self) -> io::Result<BTreeMap<PathBuf, Rule>> {
         let _one = self.one();
@@ -148,10 +153,6 @@ fn read(path: &Path) -> io::Result<StoredRecord<RuleFile>> {
 }
 
 #[cfg(test)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "these tests plant the file another start left"
-)]
 mod tests {
     use std::fs;
 
@@ -159,9 +160,9 @@ mod tests {
 
     const SHOP: &str = "/work/shop";
 
-    fn keeping(amount: Amount) -> Option<Rule> {
+    fn keeping(amount: Amount) -> Rule {
         let folder = SHOP.into();
-        Some(Rule { amount, folder })
+        Rule { amount, folder }
     }
 
     fn store(folder: &tempfile::TempDir) -> RuleStore {
@@ -173,7 +174,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let shop = Path::new(SHOP);
         assert_eq!(store(&folder).of(shop).unwrap(), None);
-        store(&folder).set(shop, keeping(Amount::Gb200)).unwrap();
+        store(&folder)
+            .set(shop, Some(keeping(Amount::Gb200)))
+            .unwrap();
         let next_start = store(&folder);
         assert_eq!(next_start.of(shop).unwrap(), Some(Amount::Gb200));
         assert_eq!(next_start.of(Path::new("/work/other")).unwrap(), None);
@@ -194,7 +197,7 @@ mod tests {
         let file = json!({ "format": 1, "repositories": rules });
         fs::write(&path, file.to_string()).unwrap();
         let all = store(&folder).all().unwrap();
-        let chosen = keeping(Amount::Gb200).unwrap();
+        let chosen = keeping(Amount::Gb200);
         assert_eq!(all, BTreeMap::from([(PathBuf::from("/c"), chosen)]));
         for damaged in ["", "[]", "{\"format\":1,\"repositories\":[200]}"] {
             fs::write(&path, damaged).unwrap();
@@ -211,7 +214,7 @@ mod tests {
                 .to_string();
         fs::write(&path, &newer).unwrap();
         assert!(store(&folder).all().unwrap().is_empty());
-        let refused = store(&folder).set(Path::new(SHOP), keeping(Amount::Gb100));
+        let refused = store(&folder).set(Path::new(SHOP), Some(keeping(Amount::Gb100)));
         assert!(matches!(refused, Err(StoredError::WrittenByNewerAtlas)));
         assert_eq!(fs::read_to_string(&path).unwrap(), newer);
     }
@@ -223,7 +226,7 @@ mod tests {
         let file = json!({ "format": 1, "repositories": {}, "tools": ["gradle"] });
         fs::write(&path, file.to_string()).unwrap();
         store(&folder)
-            .set(Path::new(SHOP), keeping(Amount::Gb100))
+            .set(Path::new(SHOP), Some(keeping(Amount::Gb100)))
             .unwrap();
         let now: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(now["tools"], json!(["gradle"]));

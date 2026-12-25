@@ -424,38 +424,40 @@
   },
   "disk": {
     "heading": "Disk {total} GB",
-    "line": "About {size} GB of build output to clear",
-    "measuring": "Measuring build output",
+    "line": "About {size} GB of build cache to clear",
+    "measuring": "Measuring build cache",
     "clear": "Clear",
     "clearMore": "Clear {size} GB more",
-    "clearing": "Clearing build output",
+    "clearing": "Clearing build cache",
     "stop": "Stop",
-    "result": "{when} · Cleared build output, {size} GB more free",
+    "result": "{when} · Cleared build cache, {size} GB more free",
     "resultShort": "{when} · {size} GB more free",
     "noGain": "Cleared, but free space did not grow",
-    "failed": "Build output could not be cleared",
-    "partly": "Some build output could not be deleted",
-    "nothing": "No build output to clear",
+    "failed": "The build cache could not be cleared",
+    "partly": "Some build cache could not be deleted",
+    "nothing": "No build cache to clear",
     "cleanUp": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
-    "none": "No Cargo build output",
+    "none": "No Cargo build cache",
     "note": {
       "slower": "Your code and finished apps stay. Only the next build is slower.",
       "startsOver": "Your code stays. The next build starts over.",
       "stays": "Your code stays.",
       "inUse": "All in use or just used. Your code and finished apps stay.",
       "inUseMerged": "All in use or just used. Cleaning up worktrees keeps your code.",
-      "noGain": "Space can come back late, or other files were saved."
+      "noGain": "Space can come back late, or other files were saved.",
+      "ruled": "Your code stays. Only the first build after a clear is slower."
     },
     "low": "Disk <figure>{free}</figure> GB left",
     "rule": {
-      "label": "Clear by itself when space runs short",
+      "label": "Auto-clear build cache when space is low",
       "stateOff": "Off",
       "choice": "Below {size} GB",
       "consent": "What the next build needs least goes first, without asking.",
-      "whileOpen": "In every worktree of this repository, while Atlas is open. After whole folders go, the next build starts over.",
-      "checked": "Watching the disk",
+      "whileOpen": "In every worktree of this repository, while Atlas is open. After a large clear, the next build starts over.",
+      "checked": "Auto-clear on",
       "missed": "Disk not checked for {age}",
-      "refused": "The choice could not be saved"
+      "refused": "The choice could not be saved",
+      "result": "Auto-clear on · {size} GB freed {when}"
     }
   },
   "trees": {

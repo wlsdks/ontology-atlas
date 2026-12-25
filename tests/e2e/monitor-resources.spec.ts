@@ -279,7 +279,7 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
     const lines = {
       measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
       endedWithMore: "resultShort", endedWithNothingMore: "result", freeSpaceDidNotGrow: "noGain", failed: "failed", nothingToClear: "nothing",
-      ruleChecked: "ruleChecked", ruleCleared: "result", ruleClearing: "clearing", ruleMissed: "ruleMissed", ruleRunsOut: "nothing", ruleFailed: "failed", ruleGainedNothing: "noGain",
+      ruleChecked: "ruleChecked", ruleCleared: "ruleResult", ruleClearing: "clearing", ruleMissed: "ruleMissed", ruleRunsOut: "nothing", ruleFailed: "failed", ruleGainedNothing: "noGain",
     } satisfies Record<keyof typeof offered, string>;
     const cut = () => disk(page).evaluate((block) => {
       const room = block.getBoundingClientRect();
@@ -304,18 +304,18 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
 
 test("a clear pressed twice is one, goes on while another tab is open, and its result is told once", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
-  await expect(diskLine(page)).toHaveText("About 80 GB of build output to clear");
+  await expect(diskLine(page)).toHaveText("About 80 GB of build cache to clear");
   await guardOver(page);
   await diskAct(page).dblclick();
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
   await page.getByTestId("monitor-tab-worktrees").click();
   await page.getByTestId("monitor-tab-resources").click();
-  await expect(diskLine(page)).toHaveText("Clearing build output");
+  await expect(diskLine(page)).toHaveText("Clearing build cache");
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
   await expect(disk(page).getByRole("status")).toHaveText("");
 
   // The minutes grow while the file's other tests run.
-  const told = /^\d+ min ago · Cleared build output, 78 GB more free$/;
+  const told = /^\d+ min ago · Cleared build cache, 78 GB more free$/;
   await setBuildOutput(page, DISK.endedAndMeasuring);
   await expect(diskLine(page)).toHaveText(told);
   await expect(disk(page).getByRole("status")).toHaveText(told);
@@ -362,13 +362,13 @@ test("an amount is picked, kept and switched off again, and Clear is there witho
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
   const rule = page.getByTestId("monitor-disk-rule");
   const choice = page.getByTestId("monitor-disk-rule-select");
-  await expect(rule).toContainText("Clear by itself when space runs short");
+  await expect(rule).toContainText("Auto-clear build cache when space is low");
   await choice.click();
   const list = page.getByTestId("monitor-disk-rule-select-listbox");
   await expect(list).toContainText("without asking");
   await list.getByRole("option", { name: "Below 200 GB" }).click();
   await expect(choice).toHaveText("Below 200 GB");
-  await expect(diskLine(page)).toHaveText("Watching the disk");
+  await expect(diskLine(page)).toHaveText("Auto-clear on");
   await expect(diskAct(page)).toHaveCount(0);
   await page.getByTestId("monitor-tab-worktrees").click();
   await page.getByTestId("monitor-tab-resources").click();

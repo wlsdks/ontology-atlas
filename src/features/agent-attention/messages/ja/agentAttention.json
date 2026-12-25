@@ -28,6 +28,10 @@
     "diskShort": {
       "title": "ディスク残り{free} GB",
       "body": "Atlasがこれ以上削除できるものはありません。まもなくビルドが止まるかもしれません。"
+    },
+    "diskCleared": {
+      "message": "ビルドキャッシュを自動削除し{size} GB確保しました",
+      "open": "表示"
     }
   },
   "settings": {

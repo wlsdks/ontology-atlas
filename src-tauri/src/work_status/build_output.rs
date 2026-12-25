@@ -79,6 +79,8 @@ struct Now {
     /// How often a clear was asked to stop.
     stops: u64,
     watched: watch::WatchedAll,
+    /// By every clear of a rule since Atlas started.
+    gained_by_rules: u64,
     /// By which of its worktrees each repository was asked after last.
     opened: HashMap<PathBuf, PathBuf>,
     /// What a clear of the rule found it could not clear.
@@ -194,6 +196,11 @@ impl BuildOutput {
         Ok(())
     }
 
+    #[cfg(test)]
+    fn rule_file(&self) -> PathBuf {
+        self.0.rules.file().unwrap()
+    }
+
     /// Whether `amount` is one of the amounts offered for the disk of `root`.
     pub(super) fn offers(&self, root: &Path, amount: Amount) -> bool {
         let computer = self.0.computer.as_ref();
@@ -204,6 +211,10 @@ impl BuildOutput {
     /// Ends a clear after the folder that goes now.
     pub(super) fn stop(&self) {
         self.now().stop();
+    }
+
+    pub(super) fn gained_by_rules(&self) -> ByteSize {
+        ByteSize::of(self.now().gained_by_rules)
     }
 
     /// The free space of the fullest disk on which a rule can clear no more.

@@ -41,7 +41,7 @@ export function diskNow({ read, press }: DiskRun): OfferedDisk | null {
     return { ...read, clearing: { phase: press.isStopWanted ? 'stopping' : 'clearing', step: press.step } };
   }
   if (read.clearing !== null || press === null) return read;
-  return press.isRefused ? { ...read, lastClear: { endedAt: '', ending: { kind: 'failed' } } } : read;
+  return press.isRefused ? { ...read, lastClear: { endedAt: '', ending: { kind: 'failed' }, isByRule: false } } : read;
 }
 
 /** Takes an answer to an ask that began after the last press settled; a failed one leaves what is known. */

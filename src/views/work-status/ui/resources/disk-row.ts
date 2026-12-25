@@ -9,9 +9,9 @@ export type DiskLine =
   | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'partly' | 'nothing' | 'none' | 'ruleChecked' }
   | { key: 'ruleMissed'; sinceMs: number }
   | { key: 'line'; sizeGb: number }
-  | { key: 'result' | 'resultShort'; sizeGb: number; endedAt: string };
+  | { key: 'result' | 'resultShort' | 'ruleResult'; sizeGb: number; endedAt: string };
 
-export type DiskNote = 'slower' | 'startsOver' | 'stays' | 'inUse' | 'inUseMerged' | 'noGain';
+export type DiskNote = 'slower' | 'ruled' | 'startsOver' | 'stays' | 'inUse' | 'inUseMerged' | 'noGain';
 
 export type DiskButton =
   | { kind: 'clear'; step: BuildOutputStep; isPrimary: boolean }
@@ -118,9 +118,9 @@ function ruledRow({ rule, clearing, lastClear }: OfferedDisk, canCleanUp: boolea
   if (checkedAtMs !== null && nowMs - checkedAtMs > MISSED_AFTER_MS) return { line: { key: 'ruleMissed', sinceMs: checkedAtMs }, note: 'stays', button: null };
   if (rule?.hasFailed) return { line: { key: lastClear?.ending.kind === 'free-space-did-not-grow' ? 'noGain' : 'failed' }, note: 'stays', button: null };
   if (rule?.isRunningOut) return nothingRow(canCleanUp);
-  const sizeGb = lastClear !== null && 'gainedBytes' in lastClear.ending ? gainedGb(lastClear.ending.gainedBytes) : 0;
-  if (lastClear !== null && sizeGb > 0) return { line: { key: 'result', sizeGb, endedAt: lastClear.endedAt }, note: 'stays', button: null };
-  return { line: { key: checkedAtMs === null ? 'measuring' : 'ruleChecked' }, note: 'stays', button: null };
+  const sizeGb = lastClear?.isByRule && 'gainedBytes' in lastClear.ending ? gainedGb(lastClear.ending.gainedBytes) : 0;
+  if (lastClear !== null && sizeGb > 0) return { line: { key: 'ruleResult', sizeGb, endedAt: lastClear.endedAt }, note: 'ruled', button: null };
+  return { line: { key: 'ruleChecked' }, note: 'ruled', button: null };
 }
 
 /**

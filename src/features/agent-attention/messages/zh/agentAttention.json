@@ -28,6 +28,10 @@
     "diskShort": {
       "title": "磁盘剩余 {free} GB",
       "body": "Atlas 已无法再清除更多内容，构建可能很快会停止。"
+    },
+    "diskCleared": {
+      "message": "已自动清除构建缓存，多出 {size} GB",
+      "open": "查看"
     }
   },
   "settings": {

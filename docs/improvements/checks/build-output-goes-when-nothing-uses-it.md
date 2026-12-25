@@ -61,8 +61,11 @@ alone.
 
 - One Mac, one repository, one try, Cargo on macOS only. Step two never ran to its end, by choice: other
   sessions' next builds would have started over.
-- It is not automatic yet, and whether space stays free over weeks is unknown. The plan's forecast, that the
-  owner keeps the automatic rule on, is read on 2027-01-31.
+- Since 2026-12-25 it is automatic where a person picks an amount. In the built app, with three worktrees of a
+  made-up project (2.0 GB of `incremental` each, unused for 3, 6 and 9 hours), 297.5 GB free and an amount of 300, the
+  two longest unused went within 20 seconds, one at a time; at 301.1 GB it ended and the third stayed, because each folder
+  is asked for again only while space is short. All three built again. One Mac and one try: whether space stays free
+  over weeks is unknown. The plan's forecast, that the owner keeps the rule on, is read on 2027-01-31.
 - "Unused" means "not compiled in". A review with real Cargo found builds that change only `deps` (1.95) or
   one `fingerprint` folder (1.100), so a folder just built in looked unused. Both now count; a new Cargo
   version can move this again.

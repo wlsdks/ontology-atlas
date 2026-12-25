@@ -28,6 +28,10 @@
     "diskShort": {
       "title": "Disk {free} GB left",
       "body": "Atlas can clear no more. Builds may stop soon."
+    },
+    "diskCleared": {
+      "message": "Build cache auto-cleared: {size} GB more free",
+      "open": "Show"
     }
   },
   "settings": {

@@ -155,6 +155,12 @@ impl BuildOutput {
             return;
         }
         let mut now = self.now();
+        if self.1.is_some()
+            && let ClearEnding::Cleared { gained_bytes }
+            | ClearEnding::ClearedInPart { gained_bytes } = ending
+        {
+            now.gained_by_rules = now.gained_by_rules.saturating_add(gained_bytes.get());
+        }
         let told = now
             .repositories
             .entry(repository.to_path_buf())
@@ -162,6 +168,7 @@ impl BuildOutput {
         told.last_clear = Some(LastBuildOutputClear {
             ended_at: this_moment(),
             ending,
+            is_by_rule: self.1.is_some(),
         });
     }
 }

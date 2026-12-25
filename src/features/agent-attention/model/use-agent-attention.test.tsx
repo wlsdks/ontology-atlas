@@ -12,6 +12,7 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
+vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>()), useNavigate: () => vi.fn(), useRouter: () => ({ latestLocation: { search: {} } }) }));
 const vault = vi.hoisted(() => ({ log: [] as ActivityEntry[] }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => ({ agentActivityLog: { kind: 'read', entries: vault.log }, handle: { name: 'launch' } }),
@@ -51,7 +52,7 @@ beforeEach(() => {
     attention_readiness: () => ({ platform: 'macos', notifications: 'available' }),
     attention_notify: () => null,
     attention_request: () => null,
-    build_output_runs_out: () => ({ freeBytes: null }),
+    build_output_rule_news: () => ({ shortFreeBytes: null, gainedBytes: 0 }),
   }));
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
 });
@@ -65,7 +66,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-const READS = new Set(['attention_window_focused', 'attention_readiness', 'build_output_runs_out']);
+const READS = new Set(['attention_window_focused', 'attention_readiness', 'build_output_rule_news']);
 const sent = () => tauri.invoke.mock.calls.filter(([command]) => !READS.has(command));
 
 function mount() {
