@@ -3,7 +3,7 @@ use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
 use tauri::async_runtime::block_on;
-use turn_engine::{Author, NotSent, Request, TurnId, TurnTerms};
+use turn_engine::{Author, Delivery, NotSent, Request, TurnId, TurnTerms};
 use turn_judge::{OpenedFolders, StartedBy, TurnTools, Within, Work};
 
 use crate::acp::conversations::Conversations;
@@ -24,6 +24,8 @@ pub(crate) struct AgentPromptInput {
     reads_only: bool,
     /// It may change the vault's `organization/` folder alone.
     is_on_the_organization: bool,
+    /// Each answer of a tool that is too large for its row comes whole, once.
+    wants_large_answers: bool,
 }
 
 #[wire(input)]
@@ -50,6 +52,8 @@ pub(crate) enum AgentPromptFailure {
     Blank,
     TurnOpen,
     NotOpen,
+    /// Its turn ended before the request was sent.
+    Stopped,
 }
 
 #[lists_codes]
@@ -60,12 +64,13 @@ impl FailureCode for AgentPromptFailure {
             Self::Blank => "prompt-blank",
             Self::TurnOpen => "prompt-turn-open",
             Self::NotOpen => "prompt-not-open",
+            Self::Stopped => "prompt-stopped",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::ConversationGone => FailureClass::Changed,
+            Self::ConversationGone | Self::Stopped => FailureClass::Changed,
             Self::Blank => FailureClass::Invalid,
             Self::TurnOpen | Self::NotOpen => FailureClass::NotNow,
         }
@@ -119,6 +124,7 @@ impl Performs<AgentPrompt> for Conversations {
                 },
                 within,
                 tools: TurnTools::default(),
+                wants_large_answers: input.wants_large_answers,
             },
         };
         Ok(Offered {
@@ -134,8 +140,8 @@ impl Performs<AgentPrompt> for Conversations {
     }
 
     /// Nothing of what was asked: it is the person's words.
-    fn recorded(target: &AgentPromptTarget, _: &ProgramSeen) -> Record {
-        Record::default().name("conversation", &target.conversation)
+    fn recorded(target: &AgentPromptTarget, seen: &ProgramSeen) -> Record {
+        seen.recorded(&target.conversation)
     }
 
     fn perform(
@@ -149,12 +155,18 @@ impl Performs<AgentPrompt> for Conversations {
         let sent = held
             .handle
             .prompt(target.request.clone(), target.terms.clone());
-        match block_on(sent) {
-            Ok(Ok(turn)) => Became::Done(PromptSent { turn }),
-            Ok(Err(NotSent::Blank)) => Became::NotDone(AgentPromptFailure::Blank),
-            Ok(Err(NotSent::TurnOpen)) => Became::NotDone(AgentPromptFailure::TurnOpen),
-            Ok(Err(NotSent::NotOpen)) => Became::NotDone(AgentPromptFailure::NotOpen),
-            Err(_) => Became::NotDone(AgentPromptFailure::ConversationGone),
+        let Ok(taken) = block_on(sent) else {
+            return Became::NotDone(AgentPromptFailure::ConversationGone);
+        };
+        match taken.answer {
+            Ok(turn) => match block_on(taken.delivery()) {
+                Delivery::Reached => Became::Done(PromptSent { turn }),
+                Delivery::NotSent => Became::NotDone(AgentPromptFailure::Stopped),
+                Delivery::Unknown => Became::Unknown,
+            },
+            Err(NotSent::Blank) => Became::NotDone(AgentPromptFailure::Blank),
+            Err(NotSent::TurnOpen) => Became::NotDone(AgentPromptFailure::TurnOpen),
+            Err(NotSent::NotOpen) => Became::NotDone(AgentPromptFailure::NotOpen),
         }
     }
 

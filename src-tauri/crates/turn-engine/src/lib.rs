@@ -11,9 +11,9 @@ mod limits;
 mod protocol;
 
 pub use actor::{
-    AllowTaken, CallMay, ConversationHandle, FromProgram, Gone, Held, HeldIn, Host, JudgedAnswer,
-    Judging, PersonAnswer, ProgramLines, Rest, Says, TurnTerms, UndoStep, UndoTaken, WhatTurnDid,
-    hold,
+    AllowTaken, CallMay, ConversationHandle, Delivery, FromProgram, Gone, Held, HeldIn, Host,
+    JudgedAnswer, Judging, PersonAnswer, ProgramLines, Rest, Says, Taken, TurnTerms, UndoStep,
+    UndoTaken, WhatTurnDid, hold,
 };
 pub use conversation::{
     AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Author, Beginning, CallDoes,

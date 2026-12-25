@@ -42,6 +42,7 @@ export function takeChange(view: View, change: Change): void {
     case 'phase': view.phase = change.phase; return;
     case 'last-turn': view.lastTurn = change.outcome; return;
     case 'row': return takeRow(view.rows, change.change);
+    case 'large-answer': return;
     case 'card-opened': view.cards = [...view.cards, change.card]; return;
     case 'card-closed': view.cards = view.cards.filter((card) => card.id !== change.card); return;
     case 'plan': view.plan = change.plan; return;

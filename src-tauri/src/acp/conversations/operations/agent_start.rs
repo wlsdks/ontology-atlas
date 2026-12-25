@@ -15,6 +15,7 @@ use turn_engine::{
 use uuid::Uuid;
 
 use crate::acp::conversations::Conversations;
+use crate::acp::conversations::held::recorded;
 use crate::acp::conversations::start::{NotStarted, Place};
 use crate::acp::launch::codex_config::VaultServer;
 use crate::vault::AskedVault;
@@ -386,9 +387,13 @@ impl Performs<AgentStart> for Conversations {
     }
 
     fn recorded(target: &AgentStartTarget, _: &AgentStartSeen) -> Record {
-        Record::default()
-            .name("conversation", &target.place.id)
-            .name("runtime", &target.place.runtime_id)
+        let Place {
+            id,
+            runtime_id,
+            vault,
+            ..
+        } = &target.place;
+        recorded(id, runtime_id, vault)
     }
 
     fn perform(

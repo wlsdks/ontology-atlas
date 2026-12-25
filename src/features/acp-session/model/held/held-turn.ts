@@ -1,9 +1,10 @@
-import type { TurnId, TurnOutcome } from '@/shared/contract/conversations';
+import type { Change, TurnId, TurnOutcome } from '@/shared/contract/conversations';
 import { noteAppKeptUndoTurn } from '@/shared/lib/agent-undo';
 import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
 import type { AcpEvent } from '../conversation/acp-events';
 import type { TaskBaselineCaptureResult } from '../tauri-task-baseline';
+import { keepToolOutput, type ToolOutputEvidence } from '../tool-calls/tool-output';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart } from '../turns/acp-turn';
 
 /** What the page keeps of a turn beside what the app tells of it. */
@@ -26,12 +27,14 @@ export interface HeldTurn {
   isStopping: boolean;
   taskBaseline: TaskBaselineCaptureResult | null;
   writes: TurnWrites | null;
+  /** What an analysis reads of answers too large for their row, by the call. */
+  largeAnswers: Map<string, ToolOutputEvidence>;
 }
 
 export type TurnTerms = Pick<HeldTurn, 'observer' | 'investigation' | 'readOnly' | 'outlivesScreen'>;
 
 export const newTurn = (start: AcpTurnStart, after: number, terms: TurnTerms): HeldTurn => ({
-  start, after, shownAs: {}, id: null, isHeard: false, isClaimed: false, isStopping: false, taskBaseline: null, writes: null, ...terms,
+  start, after, shownAs: {}, id: null, isHeard: false, isClaimed: false, isStopping: false, taskBaseline: null, writes: null, largeAnswers: new Map(), ...terms,
 });
 
 interface TurnWrites {
@@ -64,8 +67,15 @@ export function endingOf(outcome: TurnOutcome | null): Ending {
   }
 }
 
+/** Keeps what an analysis reads of an answer too large for its row, and nothing where nobody watches. */
+export function noteLargeAnswer(turn: HeldTurn | null, { call, output }: Extract<Change, { kind: 'large-answer' }>): void {
+  if (!turn?.observer) return;
+  const { evidence } = keepToolOutput(output, { evidence: true });
+  if (evidence) turn.largeAnswers.set(call, evidence);
+}
+
 /** Hands what the turn did to whoever watched it. A failure to keep it says nothing of the turn itself. */
-export async function tellObserver({ start, observer, isStopping }: HeldTurn, { outcome, stopReason }: Ending, events: readonly AcpEvent[]): Promise<string | null> {
+export async function tellObserver({ start, observer, isStopping, largeAnswers }: HeldTurn, { outcome, stopReason }: Ending, events: readonly AcpEvent[]): Promise<string | null> {
   if (!observer) return null;
   try {
     await observer({
@@ -73,7 +83,9 @@ export async function tellObserver({ start, observer, isStopping }: HeldTurn, { 
       endedAt: new Date().toISOString(),
       outcome: isStopping ? 'cancelled' : outcome,
       stopReason,
-      events: turnEventsSnapshot(events, start.userEventId),
+      events: turnEventsSnapshot(events, start.userEventId).map((event) => (
+        event.kind === 'tool' && largeAnswers.has(event.id) ? { ...event, outputEvidence: largeAnswers.get(event.id) } : event
+      )),
     });
     return null;
   } catch (error) {

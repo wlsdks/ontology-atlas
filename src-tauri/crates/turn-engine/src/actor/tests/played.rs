@@ -126,6 +126,7 @@ pub(super) fn terms() -> TurnTerms {
         work: Work::Changes,
         within: None,
         tools: TurnTools::default(),
+        wants_large_answers: false,
     }
 }
 
@@ -263,7 +264,7 @@ impl Played {
     /// A turn that has its undo, and whose request is with the program.
     pub(super) async fn asks(&mut self, text: &str) -> TurnId {
         let sent = self.handle.prompt(request(text), terms()).await;
-        let turn = sent.unwrap().unwrap();
+        let turn = sent.unwrap().answer.unwrap();
         self.settle().await;
         self.gives_undo(UndoTaken::Ready).await;
         turn
@@ -354,7 +355,7 @@ impl Played {
     /// Carries the judge's allow through the door.
     pub(super) async fn carries(&mut self) -> AllowTaken {
         let judged = self.allowed().expect("an allow");
-        let taken = self.handle.allow(judged).await.unwrap();
+        let taken = self.handle.allow(judged).await.unwrap().answer;
         self.settle().await;
         taken
     }
@@ -366,7 +367,7 @@ impl Played {
             option: Some(OptionId::new(option)),
             rest,
         };
-        let answered = self.handle.answer(answer).await.unwrap();
+        let answered = self.handle.answer(answer).await.unwrap().answer;
         self.settle().await;
         answered
     }
@@ -427,4 +428,8 @@ pub(super) fn judged(judging: &Judging) -> Says {
     };
     let verdict = judging.put(|request| judge(judging.mandate.as_ref(), request, &facts));
     Says::Judge(verdict.expect("a question that can be read"))
+}
+
+pub(super) fn answer_of<T>(taken: Result<Taken<T>, Gone>) -> Result<T, Gone> {
+    taken.map(|taken| taken.answer)
 }

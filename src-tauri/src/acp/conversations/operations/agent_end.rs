@@ -64,8 +64,8 @@ impl Performs<AgentEnd> for Conversations {
         Ok(conversation.program_seen())
     }
 
-    fn recorded(target: &AgentEndTarget, _: &ProgramSeen) -> Record {
-        Record::default().name("conversation", &target.conversation)
+    fn recorded(target: &AgentEndTarget, seen: &ProgramSeen) -> Record {
+        seen.recorded(&target.conversation)
     }
 
     fn perform(

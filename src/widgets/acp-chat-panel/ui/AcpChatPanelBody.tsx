@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, useHeldSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -96,6 +96,8 @@ import { useTurnEnd } from './chat-panel/turn/use-turn-end';
  */
 export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   mapsTheRest?: boolean;
+  /** Holds its conversation, one and the same as long as it is mounted. */
+  useSession?: UseSession;
   /** Its screen was left with nothing to wait for, so its agent ends unless a command it started runs. */
   leftAtRest?: boolean;
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
@@ -124,6 +126,11 @@ const collapsedMappingFolders = new Set<string>();
 const NO_FIGURES: MappingFiguresReader = { widest: async () => null, project: async () => null };
 
 const folderNameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
+
+/** The panel of a conversation that the app holds. */
+export function HeldChatPanelBody(props: AcpChatPanelBodyProps) {
+  return <AcpChatPanelBody {...props} useSession={useHeldSession} />;
+}
 
 export function AcpChatPanelBody({
   runtimeId,
@@ -198,6 +205,7 @@ export function AcpChatPanelBody({
   askDoor,
   fixId = null,
   onTurnEnded,
+  useSession = useAcpSession,
 }: AcpChatPanelBodyProps) {
   const t = useTranslations('acpChat');
   const tGray = useTranslations('grayArea');
@@ -261,7 +269,7 @@ export function AcpChatPanelBody({
     reopen,
     retry,
     restOn,
-  } = useAcpSession({
+  } = useSession({
     runtimeId,
     runtimeLabel,
     vaultRoot,

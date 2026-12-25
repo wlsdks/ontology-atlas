@@ -30,7 +30,7 @@ fn play(chat: &mut Chat, dice: &mut Dice, step: u64) {
         "turbo",
     ];
     let call = format!("call-{}", dice.below(6));
-    match dice.below(26) {
+    match dice.below(28) {
         0..=3 => chat.says("lamp "),
         4 => chat.updates(chunk("agent_thought_chunk", "hm ")),
         5 => chat.updates(chunk("user_message_chunk", "told again")),
@@ -87,6 +87,13 @@ fn play(chat: &mut Chat, dice: &mut Dice, step: u64) {
             let asking = *dice.of(&[Asking::EveryWrite, Asking::ByTheRule]);
             chat.begin(beginning(dice.of(&resume).clone(), asking));
         }
+        25 => chat.updates(json!({
+            "sessionUpdate": "available_commands_update",
+            "availableCommands": [{ "name": format!("review-{}", dice.below(3)) }],
+        })),
+        26 => chat.updates(json!({
+            "sessionUpdate": "usage_update", "used": dice.below(200), "size": 200,
+        })),
         24 | 23 => chat.answers_anything(dice.below(8) == 0),
         _ => {
             chat.answers_anything(false);
@@ -175,19 +182,50 @@ fn holds(chat: &Chat, seed: u64) {
     assert_eq!(answered.len(), answers, "{seed}: a question answered twice");
 }
 
+fn opened_by(seed: u64) -> (Chat, Dice) {
+    let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let is_claude = dice.below(2) == 0;
+    let mut chat = Chat::new(if is_claude { claude() } else { codex() });
+    chat.opens_as = if is_claude {
+        claude_opens_in(dice.of(&["default", "acceptEdits"]))
+    } else {
+        opens_in("workspace-write", &["read-only", "workspace-write"])
+    };
+    chat.begin(beginning(Resume::New, Asking::EveryWrite));
+    chat.opens();
+    (chat, dice)
+}
+
+/// The page folds the same changes to the same view (`conversation-fold.contract.test.ts`).
+#[test]
+fn the_page_is_held_to_the_same_fold() {
+    let mut plays = String::new();
+    for seed in 1..=6 {
+        let (mut chat, mut dice) = opened_by(seed);
+        for step in 0..60 {
+            play(&mut chat, &mut dice, step);
+        }
+        let play =
+            json!({ "from": View::default(), "changes": chat.published, "shown": chat.shown });
+        plays.push_str(&play.to_string());
+        plays.push('\n');
+    }
+    let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/goldens/fold.jsonl");
+    if std::env::var_os("ATLAS_WRITE_GOLDENS").is_some() {
+        std::fs::write(golden, &plays).unwrap();
+    }
+    let committed = std::fs::read_to_string(golden).unwrap_or_default();
+    let is_same = committed.replace("\r\n", "\n") == plays;
+    assert!(
+        is_same,
+        "run ATLAS_WRITE_GOLDENS=1 cargo test -p turn-engine --lib fold"
+    );
+}
+
 #[test]
 fn whoever_attaches_at_any_point_folds_to_what_the_first_one_has() {
     for seed in 1..=400_u64 {
-        let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        let is_claude = dice.below(2) == 0;
-        let mut chat = Chat::new(if is_claude { claude() } else { codex() });
-        chat.opens_as = if is_claude {
-            claude_opens_in(dice.of(&["default", "acceptEdits"]))
-        } else {
-            opens_in("workspace-write", &["read-only", "workspace-write"])
-        };
-        chat.begin(beginning(Resume::New, Asking::EveryWrite));
-        chat.opens();
+        let (mut chat, mut dice) = opened_by(seed);
         let mut late: Vec<(usize, View)> = Vec::new();
         for step in 0..80 {
             late.push((chat.published.len(), chat.shown.clone()));

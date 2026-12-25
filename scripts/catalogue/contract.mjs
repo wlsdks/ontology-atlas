@@ -18,7 +18,7 @@ const CRATES = 'src-tauri/crates';
 /** The five homes a domain can have. `module` is what an operation's file writes before a name of it. */
 export const appModule = (id) => ({ id, crate: 'ontology-atlas', module: `crate::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${id.replaceAll('-', '_')}`) });
 /** A part of an app module `of` that holds operations of its own. */
-export const partOfModule = (of, id) => ({ id, crate: 'ontology-atlas', module: `crate::${of.replaceAll('-', '_')}::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${of.replaceAll('-', '_')}/${id.replaceAll('-', '_')}`) });
+const partOfModule = (of, id) => ({ id, crate: 'ontology-atlas', module: `crate::${of.replaceAll('-', '_')}::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${of.replaceAll('-', '_')}/${id.replaceAll('-', '_')}`) });
 export const composition = (id) => ({ id, crate: 'ontology-atlas', module: `crate::compositions::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/compositions/${id.replaceAll('-', '_')}`) });
 export const feature = (id) => ({ id, crate: 'ontology-atlas', module: `crate::features::${id.replaceAll('-', '_')}::`, contract: featureContract(id), ...filesIn(`${APP}/features/${id.replaceAll('-', '_')}`) });
 export const ownCrate = (id) => ({ id, crate: id, module: 'crate::', ...filesIn(`${CRATES}/${id}/src`) });

@@ -44,6 +44,8 @@ pub struct TurnTerms {
     pub work: Work,
     pub within: Option<Within>,
     pub tools: TurnTools,
+    /// Told whole, once, beside the preview that a row keeps.
+    pub wants_large_answers: bool,
 }
 
 /// What a conversation is held for.

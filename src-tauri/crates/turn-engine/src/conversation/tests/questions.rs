@@ -1,6 +1,7 @@
 //! A question from the program's word to its one answer.
 
 use super::*;
+use agent_programs::{NamedIn, Tool};
 
 fn asking_turn() -> (Chat, AskId) {
     let mut chat = resting(Asking::ByTheRule);
@@ -46,6 +47,40 @@ fn a_card_stays_until_the_first_answer_and_a_second_is_told() {
     assert_eq!(chat.judges(ask, Ruling::Refuse(None)), already);
     assert_eq!(answers(&chat), ["answer 7 allow"]);
     assert!(chat.view().cards.is_empty());
+}
+
+#[test]
+fn a_person_can_refuse_where_the_program_offers_no_such_answer() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    chat.hear(json!({
+        "jsonrpc": "2.0", "id": 7, "method": "session/request_permission",
+        "params": {
+            "sessionId": SESSION, "toolCall": { "toolCallId": "call-7", "title": "Write" },
+            "options": [{ "optionId": "allow", "kind": "allow_once", "name": "Allow" }],
+        },
+    }));
+    let ask = chat.asked().expect("a question").id;
+    chat.shows_card(ask);
+    assert_eq!(chat.conversation.answer(ask, None), Answered::Taken);
+    chat.take();
+    assert_eq!(answers(&chat), ["answer 7 cancelled"]);
+    assert!(chat.view().cards.is_empty());
+}
+
+#[test]
+fn a_card_names_the_tool_of_a_server_only_as_its_program_told_it() {
+    let tool = |named_in| Tool {
+        name: "mcp__atlas-vault__patch_concept".to_string(),
+        named_in,
+        server: Some("atlas-vault".to_string()),
+    };
+    let told = ToldTool {
+        server: "atlas-vault".to_string(),
+        tool: "patch_concept".to_string(),
+    };
+    assert_eq!(ToldTool::of(&tool(NamedIn::ToldCall)), Some(told));
+    assert_eq!(ToldTool::of(&tool(NamedIn::ATitle)), None);
 }
 
 #[test]

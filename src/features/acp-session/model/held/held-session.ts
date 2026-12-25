@@ -27,7 +27,7 @@ import { keepEndedEarly } from '../turns/ended-early';
 import type { RequestAuthor } from '../turns/send-turn';
 import { act, endLeftBehind, noteBegunHere, offerStart } from './conversation-calls';
 import { take } from './held-conversation';
-import { endingOf, newTurn, tellObserver, turnWrites, type HeldTurn, type TurnTerms } from './held-turn';
+import { endingOf, newTurn, noteLargeAnswer, tellObserver, turnWrites, type HeldTurn, type TurnTerms } from './held-turn';
 import { latest } from './latest';
 import { shownRequest } from './shown-card';
 import { createRowsReader, type RowsReader } from './shown-rows';
@@ -320,7 +320,11 @@ export function createHeldSession(first: HeldSessionOptions) {
     if (turn?.isHeard && turn.id !== phase.turn) finishTurn(endingOf(lastTurn));
     if (session === null) return;
     turn ??= ownTurn(session);
-    turn.id = phase.turn;
+    if (turn.id === null) {
+      turn.id = phase.turn;
+      // Pressed before the app had a name for the turn.
+      if (turn.isStopping && held) void call('agent_turn_stop', { conversation: held.conversation, turn: turn.id });
+    }
     turn.isHeard = true;
     if (phase.stage === 'stopping') turn.isStopping = true;
     if (phase.stage !== 'preparing' && turn.writes === null && wishes.vaultRoot) turn.writes = turnWrites(wishes.vaultRoot, session, !isUndoMissing(turn.after));
@@ -381,13 +385,11 @@ export function createHeldSession(first: HeldSessionOptions) {
       if (why !== null) return why;
       const sent = await act('agent_prompt', {
         conversation, text, shown: shownAs ?? null, author: author === 'person' ? 'person' : 'atlas',
-        readsOnly: readOnly || guard !== undefined, isOnTheOrganization: false,
+        readsOnly: readOnly || guard !== undefined, isOnTheOrganization: false, wantsLargeAnswers: observer !== null,
       });
       if (sent.kind === 'refused') return sent.code ?? 'prompt-unknown';
       hasLostItsMode = false;
       current.id ??= sent.did.turn;
-      // Pressed before the app had a name for the turn.
-      if (current.isStopping && turn === current) void call('agent_turn_stop', { conversation, turn: sent.did.turn });
       return null;
     };
     const why = await notSent();
@@ -452,6 +454,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     else if (item.kind === 'model-kept') rememberModel(wishes.vaultRoot, wishes.runtimeId, item.model);
     else if (item.kind === 'changed') {
       if (item.change.kind === 'usage' && present.view.session !== null) agentUsage.record({ runtimeId: wishes.runtimeId, name: wishes.runtimeLabel }, usageReport(present.view.session, item.change.usage));
+      else if (item.change.kind === 'large-answer') noteLargeAnswer(turn, item.change);
       else if (item.change.kind === 'offers') rememberOfferedModels(wishes.runtimeId, item.change.offers.models);
     }
     if (item.kind === 'not-started' || (item.kind === 'changed' && item.change.kind === 'phase')) hearPhase(present, false);

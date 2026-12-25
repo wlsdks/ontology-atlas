@@ -8,7 +8,7 @@ pub(crate) mod operations;
 mod start;
 mod switch;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod undo;
 
 pub(crate) use facts::DocumentCheck;

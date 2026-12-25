@@ -15,7 +15,6 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
-  'agent-programs: adapter_of': 'the adapter of a program by its id, held to the recordings until whoever starts a program asks for it (the conversation actor, S16)',
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
   'confined-files: check_modified_time': 'the rule of a changed time, which the planted writes hold to its millisecond',

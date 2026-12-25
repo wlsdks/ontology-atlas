@@ -12,6 +12,9 @@ import { createHeldSession, tellAsking, type HeldSessionOptions } from './held-s
 /** What a screen may ask of a conversation the app holds: the person's own chat, with no rule of the screen over its writes. */
 export type UseHeldSessionOptions = Omit<UseAcpSessionOptions, 'autoDecide' | 'onToolSettled' | 'readMoreServers' | 'fixId' | 'rememberChoices' | 'undoableTurns'>;
 
+/** Either way to hold a conversation. */
+export type UseSession = (options: UseAcpSessionOptions) => ReturnType<typeof useHeldSession>;
+
 /**
  * One conversation with an agent, held by the app and only drawn here. It returns what `useAcpSession`
  * does, so a panel takes either.

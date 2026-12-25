@@ -192,6 +192,20 @@ describe('a conversation the app holds', () => {
     expect(session.read().status).toBe('ready');
   });
 
+  it('hands whoever watches a turn the whole of an answer its row keeps only a preview of', async () => {
+    const watched: AcpTurnCompletion[] = [];
+    const session = await opened({ onTurnStarted: () => (turn) => void watched.push(turn) });
+    await session.send('Read it all.');
+    const rows = [{ slug: 'domains/x', frontmatter: { title: 'X' }, body: 'x'.repeat(70_000), bodyInfo: { mode: 'full', truncated: false, returnedChars: 70_000 } }];
+    const output = [{ type: 'text', text: JSON.stringify({ concepts: rows }) }];
+    app.says({ kind: 'call', call: { call: 'c1', title: 'mcp__atlas-vault__get_concepts', kind: 'other', state: { kind: 'completed' }, input: { body: 'full' }, files: [], output: { kind: 'preview', letters: 70_200, hash: 'a.b', found: null }, told: 'live' } });
+    app.changed({ kind: 'large-answer', call: 'c1', output });
+    app.rests();
+    const call = watched[0]!.events.find((event) => event.kind === 'tool');
+    expect(call).toMatchObject({ outputEvidence: { fullBody: [{ slug: 'domains/x' }] } });
+    expect(session.read().events.some((event) => event.kind === 'tool' && event.outputEvidence)).toBe(false);
+  });
+
   it('sends nothing twice, nothing while it starts, and nothing whose start was stopped', async () => {
     let captured: () => void = () => {};
     const session = await opened({ captureTaskBaseline: () => new Promise((resolve) => { captured = () => resolve(null as never); }) });

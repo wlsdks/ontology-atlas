@@ -183,7 +183,7 @@ fn speak(
 }
 
 /// What Atlas itself starts the program with goes over what the page says of the same.
-fn add_to(told: &mut Map<String, Value>, of_atlas: Map<String, Value>) {
+pub(super) fn add_to(told: &mut Map<String, Value>, of_atlas: Map<String, Value>) {
     for (name, value) in of_atlas {
         match (told.get_mut(&name), value) {
             (Some(Value::Object(told)), Value::Object(value)) => told.extend(value),

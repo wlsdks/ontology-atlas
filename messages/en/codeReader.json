@@ -8,6 +8,22 @@
     "changedHere": "The code changed after this document was written.",
     "goneHere": "This file is not at that path in this repository."
   },
+  "link": {
+    "why": "Link a code file, and this concept shows in Review when that code changes.",
+    "whyUncompared": "Link a code file, and its path is written in the document. To show in Review when that code changes, the map and the code must both be in a Git repository.",
+    "pick": "Link a code file",
+    "pickAnother": "Link another file",
+    "pickerTitle": "Choose this concept’s code file",
+    "linked": "Wrote the path {path} in the document. Commit it, and Atlas compares it with the code.",
+    "linkedOnly": "Wrote the path {path} in the document. This concept will not show in Review when that code changes.",
+    "unlink": "Unlink",
+    "unlinked": "Removed the path {path} from the document.",
+    "outside": "Not linked: this file is outside the code folder, {folder}.",
+    "secret": "Not linked: a file with this name can hold keys or passwords.",
+    "failed": "Could not choose a file. Press again.",
+    "unconnected": "Connect a code folder to choose this concept’s code file.",
+    "unread": "The connected code folder cannot be read now."
+  },
   "title": "Code for {concept}",
   "lines": {
     "range": "L{start}–{end}",
