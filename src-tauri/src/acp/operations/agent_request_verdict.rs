@@ -3,9 +3,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
 use turn_judge::{
     AgentRuns, Allowed, Arguments, Asking, Because, Call, Fact, HostedCall, JudgeFacts, Known,
-    Mandate, OpenedFolders, PlainCommand, Question, ReadIn, Request, Review, StartedBy,
-    ToolName, TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path,
-    judge, turns_on,
+    Mandate, OpenedFolders, PlainCommand, Question, ReadIn, Request, Review, StartedBy, ToolName,
+    TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path, judge,
+    turns_on,
 };
 
 use crate::acp::session::hosted_agents::HostedAgents;
