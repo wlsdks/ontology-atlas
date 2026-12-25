@@ -10,7 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { latestCases, progressLeft, progressOf, type JobWork, type NoAnswer } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { RunRepair } from './RunRepair';
-import { ConnectAgent, StopButton, TERTIARY, useDeclinedWords, Working } from './teach-parts';
+import { ConnectAgent, StopRun, TERTIARY, useDeclinedWords, Working } from './teach-parts';
 import { useRunFailure } from './use-run-failure';
 
 /** Over the rows: what they are, how far a run is with its Stop, or what the last one left and the press that goes on. */
@@ -69,7 +69,7 @@ export function ListHead({ work, agent, onStop, onGoOn, onFind }: { work: JobWor
       <div ref={label} className="flex min-h-7 items-center gap-2.5">
         {announcer}
         {isRunning && count === 0 ? <div className="min-w-0 flex-1"><Working run={last.run!} /></div> : <p data-testid="teach-head" className={cn(TERTIARY, 'min-w-0 flex-1 tabular-nums')}>{says}</p>}
-        {isRunning ? <StopButton size="xs" onStop={onStop} /> : goOn}
+        {isRunning ? <StopRun size="xs" onStop={onStop} /> : goOn}
       </div>
       {isRealDone ? <p data-testid="teach-until-quit" className={cn(TERTIARY, 'motion-swap-in pb-1.5 text-pretty')}>{t('results.untilQuit')}</p> : null}
     </div>

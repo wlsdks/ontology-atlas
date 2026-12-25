@@ -9,6 +9,7 @@ import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, controlClass, RowDisclosure } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
+import { SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { draftKey, withDecider, type JobWork } from '../model/job-work';
@@ -16,7 +17,7 @@ import { blankLabel } from '../model/result-text';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel, type Signing } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
-import { FIELD_GROUND, FOCUS_RING, KeepFailure, SECTION_WORD, TERTIARY, useOpenFile, Warning } from './teach-parts';
+import { FIELD_GROUND, FOCUS_RING, KeepFailure, TERTIARY, useOpenFile, Warning } from './teach-parts';
 import { useSignedLine } from './use-rule-words';
 
 const LINK = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });

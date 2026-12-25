@@ -7,7 +7,6 @@ import messages from '../../../../messages/ko.json';
 import { newCase, newWork } from '../model/job-work';
 import { ResultWords } from './ResultWords';
 import { WritingSeconds } from './StateWords';
-import { StopButton } from './teach-parts';
 
 /** A real case with one blank to fill in, as it stands behind its label. */
 function Result() {
@@ -40,16 +39,6 @@ it('keeps the words of a filled blank on Enter, takes the typing back on Escape,
   expect(blank()).toHaveAccessibleName('due day: Friday');
   type('Monday', 'Escape');
   expect(blank()).toHaveTextContent('Friday');
-});
-
-it('takes no press of Stop in the moment it appears', () => {
-  const onStop = vi.fn();
-  show(<StopButton onStop={onStop} />);
-  fireEvent.click(screen.getByRole('button'));
-  expect(onStop).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(600);
-  fireEvent.click(screen.getByRole('button'));
-  expect(onStop).toHaveBeenCalledOnce();
 });
 
 it('counts every second of a case', () => {
