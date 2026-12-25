@@ -648,7 +648,7 @@ export function AcpChatPanelBody({
       lastTurnUpdateAt,
       work: mappingWork,
       otherRequestWaiting: waitingLead !== null || openingWaiting,
-      send,
+      send: (text, shown, take) => send(text, shown, undefined, take),
       newConversation: async () => {
         setHistoryOpen(false);
         setPresentationOpen(false);

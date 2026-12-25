@@ -198,6 +198,26 @@ describe('the map conversation maps the rest of the code from one press', () => 
     act(() => workRuns.stopRun(`mapping:${FOLDER}`));
   });
 
+  it('sends nothing more once it is stopped while its agent begins anew', async () => {
+    writeAskBeforeEveryWrite(true);
+    vault.uncovered = 96;
+    renderMapConversation();
+    await agentStarts(1);
+    fireEvent.click(await screen.findByTestId('mapping-run-action'));
+    await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
+    writeRule.keptAllow = 'goes-unasked';
+    await agentStarts(2);
+    await waitFor(() => expect(sentOf('initialize')).toHaveLength(3));
+    writeRule.keptAllow = 'none';
+    act(() => workRuns.stopRun(`mapping:${FOLDER}`));
+    await waitFor(() => expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'stopped'));
+    await agentStarts(3);
+    await act(async () => {});
+    expect(sentOf('session/prompt')).toEqual([]);
+    expect(document.querySelectorAll('[data-acp-entry="user"]')).toHaveLength(0);
+    expect(keptPanels.read()[0]?.busy).toBe(false);
+  });
+
   it('gives its place to a permission card, and stands again once the card is answered', async () => {
     vault.uncovered = 96;
     renderMapConversation();
