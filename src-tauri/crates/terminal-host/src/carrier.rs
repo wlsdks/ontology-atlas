@@ -22,6 +22,9 @@ const READ_AT_ONCE: usize = 64 * 1024;
 /// A program that closed its terminal and runs on is looked at this often. Nothing else is polled.
 const LOOK_FOR_THE_EXIT: Duration = Duration::from_millis(50);
 
+/// How long a close reads what the program drew before it. A flood never ends, and End waits for this.
+const LAST_READ: Duration = Duration::from_millis(100);
+
 /// What the commands and a terminal's thread share.
 pub(crate) struct Carried {
     flow: Mutex<Flow>,
@@ -95,7 +98,9 @@ pub(crate) fn carry(
             continue;
         }
         if turn.life == Life::Closing {
-            terminal = None;
+            if let Some(terminal) = terminal.take() {
+                read_the_rest(&terminal.file, carried, &mut buffer, LAST_READ);
+            }
             carried.changed_life(Flow::has_closed);
             continue;
         }
@@ -123,7 +128,7 @@ pub(crate) fn carry(
         if happened.writable {
             type_into(file, carried);
         }
-        if happened.readable && !read_from(file, carried, &mut buffer) {
+        if happened.readable && read_from(file, carried, &mut buffer) == Left::Closed {
             terminal = None;
             carried.changed_life(Flow::has_closed);
         }
@@ -182,24 +187,46 @@ fn wait(
     })
 }
 
-/// Reads what the program drew, no more than a page may wait for. `false` when its terminal is closed.
-fn read_from(mut terminal: &File, carried: &Carried, buffer: &mut [u8]) -> bool {
+/// The program may have drawn what a slow page kept waiting, a mark of Atlas's line among it.
+fn read_the_rest(terminal: &File, carried: &Carried, buffer: &mut [u8], limit: Duration) {
+    let until = Instant::now() + limit;
+    while read_from(terminal, carried, buffer) == Left::More {
+        if Instant::now() >= until {
+            carried.flow().leaves_output_unread();
+            return;
+        }
+    }
+}
+
+/// What is left to read after a read.
+#[derive(PartialEq, Eq)]
+enum Left {
+    /// The buffer was full.
+    More,
+    Nothing,
+    /// The program's terminal is closed.
+    Closed,
+}
+
+/// Reads what the program drew, no more than a page may wait for.
+fn read_from(mut terminal: &File, carried: &Carried, buffer: &mut [u8]) -> Left {
     let mut filled = 0;
-    let is_open = loop {
+    let left = loop {
         let Some(room) = buffer.get_mut(filled..).filter(|room| !room.is_empty()) else {
-            break true;
+            break Left::More;
         };
         match terminal.read(room) {
-            Ok(0) => break false,
+            Ok(0) => break Left::Closed,
             Ok(read) => filled += read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => break error.kind() == io::ErrorKind::WouldBlock,
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => break Left::Nothing,
+            Err(_) => break Left::Closed,
         }
     };
     carried
         .flow()
         .drew(buffer.get(..filled).unwrap_or_default());
-    is_open
+    left
 }
 
 fn type_into(mut terminal: &File, carried: &Carried) {
@@ -212,5 +239,73 @@ fn type_into(mut terminal: &File, carried: &Carried) {
             // Nothing will read it: the program closed its terminal.
             Ok(_) | Err(_) => flow.forget_input(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+    use std::thread;
+
+    use super::*;
+    use crate::pseudo_terminal::{Start, start};
+    use crate::{Agent, Size};
+
+    /// How Claude Code stands when `close` comes before anything of `line` was read.
+    fn unread(
+        line: impl FnOnce(&AgentMarks) -> String,
+        close: impl FnOnce(&Carried, &Listener, AtlasSide, Child),
+    ) -> Option<Agent> {
+        let folder = tempfile::tempdir().unwrap();
+        let marks = AgentMarks::new();
+        let line = format!("{}; : > drawn; exec sleep 60", line(&marks));
+        let started = start(Start {
+            program: Path::new("/bin/bash"),
+            called: "bash".into(),
+            arguments: ["-c", &line].map(AsRef::as_ref).into(),
+            environment: vec![("PATH", "/usr/bin:/bin".into())],
+            folder: folder.path(),
+            size: Size { cols: 80, rows: 24 },
+        })
+        .unwrap();
+        let limit = Instant::now() + Duration::from_secs(20);
+        while fs::metadata(folder.path().join("drawn")).is_err() {
+            assert!(Instant::now() < limit, "nothing was drawn");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let (carried, listener) = Carried::new(Some(marks)).unwrap();
+        close(&carried, &listener, started.atlas_side, started.program);
+        carried.flow().agent()
+    }
+
+    #[test]
+    fn what_was_drawn_before_a_close_is_read() {
+        let closed = |line: fn(&AgentMarks) -> String| {
+            unread(line, |carried, listener, side, program| {
+                carried.flow().close();
+                carried.flow().dismiss();
+                carry(carried, listener, Arc::new(side), program);
+            })
+        };
+        assert_eq!(closed(AgentMarks::runs), Some(Agent::Running));
+        assert_eq!(closed(|marks| marks.left("0")), Some(Agent::Left(0)));
+        assert_eq!(closed(|_| "echo hello".into()), Some(Agent::Starting));
+    }
+
+    #[test]
+    fn output_left_unread_at_the_limit_never_says_that_nothing_was_started() {
+        let read_for = |limit| {
+            unread(
+                |_| "echo a line that is longer than one read".into(),
+                |carried, _, side, mut program| {
+                    read_the_rest(&side.file, carried, &mut [0; 16], limit);
+                    drop(side);
+                    program.wait().unwrap();
+                },
+            )
+        };
+        assert_eq!(read_for(Duration::ZERO), Some(Agent::Running));
+        assert_eq!(read_for(Duration::from_secs(20)), Some(Agent::Starting));
     }
 }

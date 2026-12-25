@@ -192,7 +192,7 @@
     },
     "broughtIn": "머지로 들여옴"
   },
-  "monitorWorktrees": "머지된 워크트리 {count}개가 남아 있어요. 작업 현황에서 정리",
+  "monitorWorktrees": "머지된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
   "tabs": {
     "repository": "저장소",
     "ontology": "온톨로지",

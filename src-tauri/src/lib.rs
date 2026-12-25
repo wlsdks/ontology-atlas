@@ -229,6 +229,9 @@ pub fn run() {
     ) {
         system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
+    // Before the first webview, which reads these settings once.
+    #[cfg(target_os = "macos")]
+    system_calls::macos::typed_text::keep_typed_text_as_typed();
     // Before the updater plugin's first check, which builds a client of its own.
     llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
@@ -371,7 +374,8 @@ pub fn run() {
             });
             work_status::build_output::watch_from_now_on(app.handle());
             if let Some(store) = app_data {
-                app.state::<started_work::StartedWork>().keep_in(&store);
+                app.state::<started_work::StartedWork>()
+                    .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
@@ -508,6 +512,7 @@ pub fn run() {
             app_shell::started_work::started_work_open_terminal,
             app_shell::started_work::started_work_end,
             app_shell::started_work::started_work_take_off,
+            app_shell::started_work::started_work_lost,
             app_shell::started_work::started_work_rename,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
@@ -853,7 +858,6 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
         })
     },
     have_begun: work_status::begun_among,
-    is_not_kept: |why| log::warn!("started work is not kept for the next launch: {why}"),
 };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {

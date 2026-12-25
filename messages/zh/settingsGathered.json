@@ -21,10 +21,10 @@
     "replayKeywords": "播放 重放 顺序 成长 replay"
   },
   "workshop": {
-    "openLabel": "打开工作状态页面",
+    "openLabel": "打开工作页面",
     "openCaption": "可以在这里打开，或按 g w 打开。",
     "openKeywords": "智能体 打开 工作树 会话 房间 快捷键 workshop g w",
-    "readsGroup": "工作状态页面读取的内容",
+    "readsGroup": "工作页面读取的内容",
     "readsCaption": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "sessions": {
       "label": "会话状态",
@@ -49,7 +49,7 @@
     "steps": {
       "label": "每个智能体在做什么",
       "caption": "显示智能体和子智能体当前的步骤和已用时间。",
-      "keywords": "步骤 子智能体 命令 文件 工具 时间 工作状态 读取"
+      "keywords": "步骤 子智能体 命令 文件 工具 时间 工作 读取"
     }
   },
   "library": {
