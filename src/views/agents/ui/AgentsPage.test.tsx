@@ -316,7 +316,7 @@ describe('chat agents tab', () => {
   });
 
   describe('installing an agent Atlas can install', () => {
-    const grok = (state: AcpRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { isolated: false, installable: true, cliInApp: state === 'ready' });
+    const grok = (state: AcpRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { isolated: false, installable: true, cliInApp: state === 'ready', cliPath: state === 'ready' ? '/Application Support/bin/grok' : null });
     beforeEach(() => {
       installing.last = {};
       installing.node.mockReset().mockResolvedValue([]);
@@ -346,7 +346,7 @@ describe('chat agents tab', () => {
       expect(screen.getByTestId('agents-chat-row-grok-build')).toHaveTextContent(ko.agents.chat.cell.installing);
       detection.list = [runtime('claude-acp', 'Claude Agent', 'ready'), grok('ready')];
       end();
-      expect(await within(sheet).findByTestId('agents-connect-path')).toHaveTextContent('/usr/local/bin/grok-build');
+      expect(await within(sheet).findByTestId('agents-connect-path')).toHaveTextContent('"/Application Support/bin/grok"');
       expect(installing.program).toHaveBeenCalledTimes(1);
       expect(within(screen.getByTestId('agents-here')).getByTestId('agents-chat-row-grok-build')).toBeInTheDocument();
       fireEvent.click(within(sheet).getByTestId('agents-connect-close'));

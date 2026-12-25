@@ -95,6 +95,8 @@ function GuideLink({ entry, className }: { entry: ChatAgentEntry; className: str
 function InstallElsewhere({ entry, finding, onFindAgain }: InstallStepProps) {
   const t = useTranslations('agents');
   const cliPath = entry.runtime.cliPath ?? '';
+  // The app's folder has a space in its name on macOS; a terminal would stop at it.
+  const typed = cliPath.includes(' ') ? `"${cliPath}"` : cliPath;
   const step = { 'data-testid': 'agents-connect-install', 'data-install': entry.install, title: t('chat.connect.installStep') };
   const guide = <GuideLink entry={entry} className={buttonVariants({ variant: 'outline', size: 'sm' })} />;
   if (entry.install === 'unknown') {
@@ -119,8 +121,8 @@ function InstallElsewhere({ entry, finding, onFindAgain }: InstallStepProps) {
   return entry.runtime.cliInApp ? (
     <Step {...step} state={t('chat.here')}>
       <p className="break-keep">{t('chat.connect.inApp')}</p>
-      <EntryText testId="agents-connect-path">{cliPath}</EntryText>
-      <div className={PRESSES}><CopyPress text={cliPath} label={t('chat.connect.copyPath')} testId="agents-connect-copy-path" /></div>
+      <EntryText testId="agents-connect-path">{typed}</EntryText>
+      <div className={PRESSES}><CopyPress text={typed} label={t('chat.connect.copyPath')} testId="agents-connect-copy-path" /></div>
     </Step>
   ) : (
     <Step {...step} state={<>{t('chat.here')}<span className={PATH}>{homeRelative(cliPath)}</span></>} />
