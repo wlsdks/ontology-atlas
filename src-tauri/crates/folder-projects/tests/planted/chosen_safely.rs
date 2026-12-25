@@ -490,3 +490,39 @@ fn an_open_project_that_a_stopped_look_never_reached_stays_open_and_is_not_told_
     assert_eq!(names(&opened.projects), ["a", "b", "c"]);
     assert!(opened.projects.iter().all(|one| !one.is_gone), "{opened:?}");
 }
+
+#[test]
+fn a_look_that_was_stopped_never_lets_the_whole_folder_be_opened() {
+    let planted = Planted::new();
+    planted.repository("dev/shop", "", &[]);
+    planted.repository("dev/secret", "", &[]);
+    let desk = desk();
+    stopped_before_it_saw_a_project(&desk, &planted.at("dev"));
+    assert_eq!(desk.allow_as_one(), Err(NotOpened::NotListed));
+}
+
+#[test]
+fn a_folder_brought_back_by_its_name_is_never_opened_as_one() {
+    let (planted, dev) = chosen();
+    planted.repository("dev/1/2/3/4/5/deep", "", &[]);
+    for name in ["a", "b", "c", "oss"] {
+        std::fs::remove_dir_all(dev.join(name)).expect("gone");
+    }
+    let desk = started(&planted);
+    let is_nothing = |desk: &Desk| {
+        let seen =
+            wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over && seen.look.is_some()));
+        matches!(seen.look, Some(folder_projects::Look::Nothing { .. }))
+    };
+    desk.begin_reopening(dev.clone());
+    assert!(is_nothing(&desk));
+    assert_eq!(desk.allow_as_one(), Err(NotOpened::NotListed));
+    // To look again is no pick.
+    desk.begin_again();
+    assert!(is_nothing(&desk));
+    assert_eq!(desk.allow_as_one(), Err(NotOpened::NotListed));
+
+    desk.begin(&dev);
+    assert!(is_nothing(&desk));
+    assert_eq!(desk.allow_as_one(), Ok(dev));
+}

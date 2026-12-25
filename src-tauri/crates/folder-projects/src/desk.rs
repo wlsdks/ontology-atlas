@@ -13,7 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use atlas_contract::wire;
 use confined_files::{prune_set_aside, remove_left_temporaries};
 
-use crate::answer::Look;
+use crate::answer::{Ended, Look, Stage};
 use crate::asking::Asker;
 use crate::choices::{Choices, Start};
 use crate::kept::{Followed, KeptFolder, Sighting};
@@ -53,6 +53,8 @@ pub struct Desk {
 #[derive(Default)]
 struct Held {
     folder: Option<PathBuf>,
+    /// The person named it in the system's panel, and not the page by a name it remembers.
+    is_picked: bool,
     /// Grows with every answer and every new look, so an older one is never taken for a newer.
     number: u32,
     looked: Option<Looked>,
@@ -161,10 +163,10 @@ impl Desk {
 
     /// Looks through `folder` in place of the one before.
     pub fn begin(&self, folder: &Path) {
-        self.look(folder, self.choices.of(folder));
+        self.look(folder, self.choices.of(folder), true);
     }
 
-    fn look(&self, folder: &Path, kept: Option<KeptFolder>) {
+    fn look(&self, folder: &Path, kept: Option<KeptFolder>, is_picked: bool) {
         let is_stopped = Arc::new(AtomicBool::new(false));
         let looking = Looking {
             folder: folder.to_path_buf(),
@@ -182,6 +184,7 @@ impl Desk {
             let was_looked_at = held.is_open_looked_at();
             held.end_look();
             held.folder = Some(folder.to_path_buf());
+            held.is_picked = is_picked;
             held.is_over = false;
             held.is_stopped = is_stopped;
             held.kept = kept;
@@ -212,9 +215,12 @@ impl Desk {
     /// Looks through the same folder again, as after the system was told to allow it; nothing where
     /// none was picked.
     pub fn begin_again(&self) {
-        let folder = self.held().folder.clone();
+        let (folder, is_picked) = {
+            let held = self.held();
+            (held.folder.clone(), held.is_picked)
+        };
         if let Some(folder) = &folder {
-            self.begin(folder);
+            self.look(folder, self.choices.of(folder), is_picked);
         }
     }
 
@@ -300,16 +306,20 @@ impl Desk {
         Ok(())
     }
 
-    /// Opens what was open in `folder`, without a question, and looks behind the person for what moved
-    /// and what is new.
+    /// Opens what was open in `folder`, which the person picked again, without a question, and looks
+    /// behind them for what moved and what is new.
     pub fn reopen(&self, folder: &Path) -> Result<(), NotOpened> {
+        self.reopen_as(folder, true)
+    }
+
+    fn reopen_as(&self, folder: &Path, is_picked: bool) -> Result<(), NotOpened> {
         let before = self.chosen_in(folder)?;
         let there = self.there_of(before.open().map(Path::to_path_buf), folder);
         let _turn = self.turn();
         let kept = self.chosen_in(folder)?;
         let is_kept = self.choices.is_saved(folder);
         self.show(kept.clone(), &there, Followed::default(), is_kept);
-        self.look(folder, Some(kept));
+        self.look(folder, Some(kept), is_picked);
         Ok(())
     }
 
@@ -324,7 +334,7 @@ impl Desk {
     pub fn begin_reopening(&self, folder: PathBuf) {
         let desk = self.clone();
         std::thread::spawn(move || {
-            if desk.reopen(&folder).is_err() {
+            if desk.reopen_as(&folder, false).is_err() {
                 desk.held().open_number += 1;
             }
         });
@@ -661,10 +671,21 @@ impl Held {
         self.open.as_ref().map(|open| &*open.kept.folder)
     }
 
+    /// None in a folder that only its name brought back: of it, no more is open than what was chosen.
     fn as_one(&self) -> Option<PathBuf> {
+        if !self.is_picked {
+            return None;
+        }
         match self.told()? {
             Look::Whole => self.folder.clone(),
-            Look::Nothing { .. } => self.folder.clone().filter(|_| self.is_over),
+            // A look that was stopped may have ended before the first project, which none chose yet.
+            Look::Nothing { found } => {
+                let ended = Stage::Done {
+                    ended: Ended::Stopped,
+                };
+                let is_told = self.is_over && found.stage != ended;
+                self.folder.clone().filter(|_| is_told)
+            }
             Look::One { path } | Look::Inside { path, .. } => Some(path.into()),
             Look::Several { .. } | Look::Refused | Look::Gone => None,
         }

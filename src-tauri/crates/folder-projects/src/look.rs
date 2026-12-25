@@ -522,20 +522,26 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// A folder that holds one project, or none, is no question to the person, so nothing is told yet.
+    /// A folder that holds one project, or none, is no question to the person, so of it only how much
+    /// was looked at is told.
     fn tell(&mut self) {
         self.gather();
         self.told_at = Instant::now();
-        if self.found.projects.len() > 1 {
-            let looked = Looked {
-                look: Look::Several {
-                    found: self.found.clone(),
-                },
-                sightings: self.sightings.clone(),
-                sight: Sight::default(),
-            };
-            (self.hear)(&looked);
+        let mut found = self.found.clone();
+        let is_question = found.projects.len() > 1;
+        if !is_question {
+            found.projects.clear();
         }
+        let looked = Looked {
+            look: Look::of(found),
+            sightings: if is_question {
+                self.sightings.clone()
+            } else {
+                Vec::new()
+            },
+            sight: Sight::default(),
+        };
+        (self.hear)(&looked);
     }
 
     /// Decides for the person only what a look that saw everything can decide.

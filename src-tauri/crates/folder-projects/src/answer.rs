@@ -21,6 +21,7 @@ pub enum Look {
         found: Found,
     },
     /// No project in the folders looked at. `found` says how many those were, and what was not seen.
+    /// Until its stage is `Done`, one may have been found that a page is not told of yet.
     Nothing {
         found: Found,
     },
