@@ -19,6 +19,7 @@ use ::confined_files::directory_handles;
 use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use atlas_contract::coded_error;
+use connected_code::{code_reader, harness_source};
 use granted_vault as vault;
 use machine_calls::home;
 #[cfg(all(test, unix))]
@@ -45,7 +46,6 @@ mod app_shell;
 mod automations;
 mod blocking;
 mod child_process;
-mod code_reader;
 mod compositions;
 mod connectors;
 mod features;
@@ -54,13 +54,14 @@ mod gray_area;
 mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
-mod harness_source;
 mod jev;
 mod library;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
 }
+#[cfg(test)]
+mod area_crates;
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;

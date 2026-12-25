@@ -147,9 +147,9 @@ export const DECLARED_CLIMBS = {
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
-  'src-tauri/src/harness_source/tests/experiments.rs': {
+  'src-tauri/crates/connected-code/src/harness_source/tests/experiments.rs': {
     why: 'reads the repository\'s own experiment posts',
-    climbs: ['let root = crate::verbatim::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).unwrap()'],
+    climbs: ['let root = confined_files::verbatim::canonicalize( Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."), ) .unwrap()'],
     reads: ['docs/experiments', 'tests/fixtures/experiment-records'],
     notRead: ['README.md', 'docs', 'samples'],
   },

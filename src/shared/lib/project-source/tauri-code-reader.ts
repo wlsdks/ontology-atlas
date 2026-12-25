@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-/** One read of a file in the vault's connected code folder; `src-tauri/src/code_reader/` bounds it. */
+/** One read of a file in the vault's connected code folder; `src-tauri/crates/connected-code/src/code_reader/` bounds it. */
 export interface CodeWindow {
   lines: string[];
   firstLine: number;

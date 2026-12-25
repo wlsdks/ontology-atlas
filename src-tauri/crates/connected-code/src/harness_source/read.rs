@@ -17,12 +17,12 @@ fn io_failure(relative: &Path, error: &std::io::Error) -> String {
 // fails here rather than being followed.
 #[cfg(unix)]
 pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, String> {
-    use crate::directory_handles::{Refusal, open_file_at};
+    use confined_files::directory_handles::{Refusal, open_file_at};
 
     let changed = || "harness-path-changed".to_string();
-    let root_fd =
-        crate::confined_files::open_absolute_directory_no_follow(root).map_err(|_| changed())?;
-    let parent = crate::confined_files::open_relative_directory(
+    let root_fd = confined_files::folder_entries::open_absolute_directory_no_follow(root)
+        .map_err(|_| changed())?;
+    let parent = confined_files::folder_entries::open_relative_directory(
         &root_fd,
         relative.parent().unwrap_or_else(|| Path::new("")),
     )

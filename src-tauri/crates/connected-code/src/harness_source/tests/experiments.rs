@@ -23,7 +23,7 @@ fn reads_the_contract_fixture_folder() {
     let f = Fixture::new();
     let _scope = f.grant();
     let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/experiment-records");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/experiment-records");
     for entry in fs::read_dir(fixture).unwrap() {
         let entry = entry.unwrap();
         let name = entry.file_name().into_string().unwrap();
@@ -202,8 +202,10 @@ fn no_folder_is_an_empty_answer_and_an_unreadable_one_fails() {
 #[cfg(unix)]
 #[test]
 fn reads_this_repositorys_experiment_posts() {
-    let root =
-        crate::verbatim::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).unwrap();
+    let root = confined_files::verbatim::canonicalize(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."),
+    )
+    .unwrap();
     let folder = root.join("docs/experiments");
     let mut posts = Vec::new();
     let mut followed = Vec::new();
@@ -282,8 +284,8 @@ fn the_general_read_refuses_every_experiment_file() {
 fn the_experiments_pass_never_writes_anything() {
     let sources = [
         include_str!("../experiments.rs"),
-        include_str!("../../../crates/agent-file-scan/src/experiments/mod.rs"),
-        include_str!("../../../crates/agent-file-scan/src/experiments/record.rs"),
+        include_str!("../../../../agent-file-scan/src/experiments/mod.rs"),
+        include_str!("../../../../agent-file-scan/src/experiments/record.rs"),
     ];
     for source in sources {
         let body = source.split("#[cfg(test)]").next().unwrap();

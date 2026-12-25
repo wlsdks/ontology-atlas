@@ -1,6 +1,6 @@
 use super::{HIDDEN, OUTSIDE, SECRET};
 use crate::harness_source::scope::{ReadClass, is_denied_name, read_class};
-use crate::vault::normalize_relative_path;
+use granted_vault::normalize_relative_path;
 
 const PATH_MAX_BYTES: usize = 1024;
 
@@ -166,7 +166,7 @@ fn is_git_folder(part: &str) -> bool {
 /// folder too; a Git folder and a dot path the Harness read does not show as plain text are
 /// `HIDDEN`; a path that leaves the folder is `OUTSIDE`. Dot files the Harness read projects
 /// (`.mcp.json`) are refused rather than shown raw.
-pub(crate) fn path_refusal(path: &str) -> Option<&'static str> {
+pub fn path_refusal(path: &str) -> Option<&'static str> {
     if path.is_empty() || path.len() > PATH_MAX_BYTES || path.contains('\0') || path.contains('\\')
     {
         return Some(OUTSIDE);

@@ -319,8 +319,8 @@ The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it n
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 `secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
-(`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
-`code_reader` and `harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
+(`agent_undo`, `connectors`, `source_text`, the archives);
+`harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
 `library` and `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).

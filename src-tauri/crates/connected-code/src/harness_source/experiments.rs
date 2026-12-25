@@ -103,7 +103,7 @@ fn read_candidate_once(root: &Path, name: &str) -> Result<Option<CandidateText>,
 
 /// Every declared record in the repository's `docs/experiments`, newest first; an empty answer
 /// when there is no such folder. An error is this tab's alone: the scan never waits on it.
-pub(crate) fn read_experiment_records(root: &Path) -> Result<ExperimentRecords, String> {
+pub fn read_experiment_records(root: &Path) -> Result<ExperimentRecords, String> {
     let Some((names, more_not_read)) = newest_names(root)? else {
         return Ok(ExperimentRecords::default());
     };
@@ -117,7 +117,7 @@ pub(crate) fn read_experiment_records(root: &Path) -> Result<ExperimentRecords, 
 
 /// The text of the one record the person selected. A name that is no candidate, a file that does
 /// not declare itself or does not read as a record is refused, so no other file's text leaves.
-pub(crate) fn read_experiment_text(root: &Path, file: &str) -> Result<ExperimentText, String> {
+pub fn read_experiment_text(root: &Path, file: &str) -> Result<ExperimentText, String> {
     if !is_candidate_name(file) {
         return Err("harness-path-invalid".into());
     }

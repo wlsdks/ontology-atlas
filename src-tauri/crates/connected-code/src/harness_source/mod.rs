@@ -3,13 +3,13 @@
 
 mod experiments;
 pub(crate) mod read;
-pub(crate) use agent_file_scan::read_scope as scope;
+pub use agent_file_scan::read_scope as scope;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use experiments::{read_experiment_records, read_experiment_text};
+pub use experiments::{read_experiment_records, read_experiment_text};
 
-use crate::vault::{normalize_relative_path, resolve_binding_metadata};
+use granted_vault::{normalize_relative_path, resolve_binding_metadata};
 use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -18,23 +18,20 @@ const LISTING_MAX_ENTRIES: usize = 20_000;
 const PROJECT_SLUG_MAX_BYTES: usize = 256;
 
 #[derive(Debug)]
-pub(crate) struct HarnessSourceEntry {
-    pub(crate) name: String,
-    pub(crate) kind: &'static str,
+pub struct HarnessSourceEntry {
+    pub name: String,
+    pub kind: &'static str,
 }
 
 #[derive(Debug)]
-pub(crate) struct HarnessSourceText {
-    pub(crate) text: String,
-    pub(crate) bytes: u64,
+pub struct HarnessSourceText {
+    pub text: String,
+    pub bytes: u64,
 }
 
 /// The repository a vault's project binding names, after every check a harness read relies on.
-pub(crate) fn authorized_source_root(
-    vault_path: &str,
-    project_slug: &str,
-) -> Result<PathBuf, String> {
-    let vault = crate::vault::GrantedVault::named(vault_path)?;
+pub fn authorized_source_root(vault_path: &str, project_slug: &str) -> Result<PathBuf, String> {
+    let vault = granted_vault::GrantedVault::named(vault_path)?;
     if project_slug.is_empty()
         || project_slug.len() > PROJECT_SLUG_MAX_BYTES
         || project_slug.contains('\0')
@@ -62,7 +59,7 @@ pub(crate) fn authorized_source_root(
     }
     binding
         .granted()
-        .map(crate::vault::GrantedSource::into_path)
+        .map(granted_vault::GrantedSource::into_path)
 }
 
 const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
@@ -70,12 +67,12 @@ const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
 /// The project the person opened around a map that has recorded no connection yet, as
 /// `<project>/atlas` stands in it, or the folder itself when it is code opened as it is. A record, even an empty or a damaged one, says which folder may
 /// be read, so beside one this answers nothing.
-pub(crate) fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
-    let vault = crate::vault::GrantedVault::named(vault_path)?;
+pub fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
+    let vault = granted_vault::GrantedVault::named(vault_path)?;
     let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
     let project = is_unrecorded
-        .then(|| crate::vault::opened_code(&vault))
+        .then(|| granted_vault::opened_code(&vault))
         .flatten()
         .ok_or("harness-no-opened-project")?;
     if cfg!(unix) {
@@ -97,7 +94,7 @@ enum Want {
     List,
 }
 
-pub(crate) fn relative_text(relative: &Path) -> Option<String> {
+pub fn relative_text(relative: &Path) -> Option<String> {
     let mut parts = Vec::new();
     for component in relative.components() {
         let Component::Normal(part) = component else {
@@ -126,13 +123,14 @@ fn resolve_inside(root: &Path, relative_path: &str, want: &Want) -> Result<Resol
     check_class(want, relative_path)?;
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
-    let canonical = crate::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
-        if is_missing(&error) {
-            "harness-path-missing".to_string()
-        } else {
-            format!("harness-read-failed: {relative_path}: {error}")
-        }
-    })?;
+    let canonical =
+        confined_files::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
+            if is_missing(&error) {
+                "harness-path-missing".to_string()
+            } else {
+                format!("harness-read-failed: {relative_path}: {error}")
+            }
+        })?;
     let relative = canonical
         .strip_prefix(root)
         .map_err(|_| "harness-path-missing".to_string())?
@@ -147,10 +145,7 @@ fn resolve_inside(root: &Path, relative_path: &str, want: &Want) -> Result<Resol
     })
 }
 
-pub(crate) fn list_directory(
-    root: &Path,
-    relative_path: &str,
-) -> Result<Vec<HarnessSourceEntry>, String> {
+pub fn list_directory(root: &Path, relative_path: &str) -> Result<Vec<HarnessSourceEntry>, String> {
     let target = resolve_inside(root, relative_path, &Want::List)?;
     if !target.canonical.is_dir() {
         return Err("harness-not-a-directory".into());
@@ -186,7 +181,7 @@ pub(crate) fn list_directory(
     Ok(entries)
 }
 
-pub(crate) fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
+pub fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
     let target = resolve_inside(root, relative_path, &Want::Read)?;
     // An experiment file's text leaves only through `read_experiment_text`, which first checks that
     // the file declares itself a record; this general read would send any `.md` there.
@@ -202,7 +197,7 @@ pub(crate) fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourc
     })
 }
 
-pub(crate) fn path_exists(root: &Path, relative_path: &str) -> Result<bool, String> {
+pub fn path_exists(root: &Path, relative_path: &str) -> Result<bool, String> {
     match read_class(relative_path) {
         ReadClass::Invalid => return Err("harness-path-invalid".into()),
         ReadClass::Denied => return Ok(false),
@@ -210,7 +205,7 @@ pub(crate) fn path_exists(root: &Path, relative_path: &str) -> Result<bool, Stri
     }
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
-    let Ok(canonical) = crate::verbatim::canonicalize(root.join(requested)) else {
+    let Ok(canonical) = confined_files::verbatim::canonicalize(root.join(requested)) else {
         return Ok(false);
     };
     let Ok(relative) = canonical.strip_prefix(root) else {

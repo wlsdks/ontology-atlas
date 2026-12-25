@@ -1791,7 +1791,7 @@ fn listed_area_edges() -> Vec<(String, String)> {
     lines
         .expect("the list `area_edges`")
         .iter()
-        .map(|line| edge(line).unwrap_or_else(|| panic!("{line} is not `from -> to`")))
+        .map(|line| edge(line).expect("a line of `area_edges` is `from -> to`"))
         .collect()
 }
 

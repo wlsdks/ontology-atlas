@@ -1112,6 +1112,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "connected-code"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-file-scan",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "project-source",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "vault-index",
+]
+
+[[package]]
 name = "console"
 version = "0.16.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4291,6 +4311,7 @@ dependencies = [
  "build-output",
  "changed-file",
  "confined-files",
+ "connected-code",
  "dirs",
  "dunce",
  "flate2",

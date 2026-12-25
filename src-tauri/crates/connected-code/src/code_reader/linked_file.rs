@@ -5,13 +5,13 @@ use std::path::Path;
 use super::refusal::path_refusal;
 use super::{OUTSIDE, SECRET};
 use crate::harness_source::relative_text;
-use crate::verbatim::canonicalize;
+use confined_files::verbatim::canonicalize;
 
 const NOT_A_FILE: &str = "concept-code-file-not-a-file";
 
 /// Where `file` really lies under `root`, spelled as the disk spells it, by the code reader's rule:
 /// a link cannot name what the file it points at could not.
-pub(crate) fn path_in(root: &Path, file: &Path) -> Result<String, String> {
+pub fn path_in(root: &Path, file: &Path) -> Result<String, String> {
     let real = |path: &Path| canonicalize(path).map_err(|_| OUTSIDE.to_string());
     let file = real(file)?;
     let relative = file.strip_prefix(real(root)?).map_err(|_| OUTSIDE)?;

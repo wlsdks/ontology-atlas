@@ -21,6 +21,7 @@ members = [
   "crates/analysis-archive-format",
   "crates/answer-format",
   "crates/confined-files",
+  "crates/connected-code",
   "crates/hardened-git",
   "crates/vault-document",
   "crates/ontology-graph",
@@ -298,6 +299,8 @@ model-calls = { path = "crates/model-calls" }
 # The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
 # `vault`.
 granted-vault = { path = "crates/granted-vault" }
+# Checked reads inside the code folder connected to a vault: `lib.rs` names its two modules.
+connected-code = { path = "crates/connected-code" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.

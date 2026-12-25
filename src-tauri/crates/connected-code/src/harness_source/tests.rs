@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 
-use crate::vault::{EnforcedScope, grant_source_root};
+use granted_vault::{EnforcedScope, grant_source_root};
 
 const SECRET: &str = "sk-test-SECRET";
 
@@ -383,7 +383,7 @@ fn refuses_a_fifo_without_blocking() {
     let f = Fixture::new();
     let _scope = f.grant();
     fs::create_dir_all(f.repo.join(".claude/rules")).unwrap();
-    crate::directory_handles::make_fifo(&f.repo.join(".claude/rules/pipe.md"));
+    confined_files::directory_handles::make_fifo(&f.repo.join(".claude/rules/pipe.md"));
     assert_eq!(
         f.read(".claude/rules/pipe.md").unwrap_err(),
         "harness-not-a-file"
@@ -497,18 +497,6 @@ fn answers_existence_without_leaving_the_repository() {
     assert_eq!(f.exists(".env"), Ok(false));
     #[cfg(unix)]
     assert_eq!(f.exists("escape.md"), Ok(false));
-}
-
-#[test]
-fn the_harness_scan_is_registered() {
-    let source = include_str!("../lib.rs");
-    let handler = source
-        .split("tauri::generate_handler![")
-        .nth(1)
-        .and_then(|rest| rest.split("])").next())
-        .expect("Tauri invoke handler");
-    assert!(handler.contains("agent_files::scan_agent_files"));
-    assert!(!handler.contains("harness_source::"));
 }
 
 #[cfg(unix)]

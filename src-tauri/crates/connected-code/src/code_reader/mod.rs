@@ -7,8 +7,8 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-pub(crate) mod linked_file;
-pub(crate) mod refusal;
+pub mod linked_file;
+pub mod refusal;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -25,9 +25,9 @@ pub(crate) const NOT_CONNECTED: &str = "code-reader-not-connected";
 pub(crate) const ACCESS_LOST: &str = "code-reader-access-lost";
 pub(crate) const OTHER_SYSTEM: &str = "code-reader-other-system";
 pub(crate) const GONE: &str = "code-reader-gone";
-pub(crate) const SECRET: &str = "code-reader-secret";
-pub(crate) const OUTSIDE: &str = "code-reader-outside";
-pub(crate) const HIDDEN: &str = "code-reader-hidden";
+pub const SECRET: &str = "code-reader-secret";
+pub const OUTSIDE: &str = "code-reader-outside";
+pub const HIDDEN: &str = "code-reader-hidden";
 pub(crate) const TOO_LARGE: &str = "code-reader-too-large";
 pub(crate) const NOT_TEXT: &str = "code-reader-not-text";
 
@@ -37,7 +37,7 @@ const BINDINGS_FILE: &str = ".ontology-atlas/project-sources.json";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CodeWindow {
+pub struct CodeWindow {
     lines: Vec<String>,
     first_line: u32,
     total_lines: u32,
@@ -49,7 +49,7 @@ pub(crate) struct CodeWindow {
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CodeFileStamp {
+pub struct CodeFileStamp {
     last_modified: u64,
     bytes: u64,
 }
@@ -66,7 +66,7 @@ fn only_bound_project(sidecar: &str) -> Option<String> {
 
 fn connected_code_root(vault_path: &str) -> Result<PathBuf, String> {
     let vault =
-        crate::vault::GrantedVault::named(vault_path).map_err(|_| ACCESS_LOST.to_string())?;
+        granted_vault::GrantedVault::named(vault_path).map_err(|_| ACCESS_LOST.to_string())?;
     let sidecar = match vault.read_text(Path::new(BINDINGS_FILE)) {
         Ok(text) => text,
         Err(code) if code == "unsupported_platform" => return Err(OTHER_SYSTEM.into()),
@@ -106,15 +106,16 @@ fn resolve_inside(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
         return Err(refusal.into());
     }
     let requested =
-        crate::vault::normalize_relative_path(relative_path).map_err(|_| OUTSIDE.to_string())?;
-    let canonical = crate::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
-        if is_missing(&error) {
-            missing_answer(root, &requested)
-        } else {
-            OUTSIDE
-        }
-        .to_string()
-    })?;
+        granted_vault::normalize_relative_path(relative_path).map_err(|_| OUTSIDE.to_string())?;
+    let canonical =
+        confined_files::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
+            if is_missing(&error) {
+                missing_answer(root, &requested)
+            } else {
+                OUTSIDE
+            }
+            .to_string()
+        })?;
     let relative = canonical
         .strip_prefix(root)
         .map_err(|_| OUTSIDE.to_string())?
@@ -199,13 +200,13 @@ fn stamp(root: &Path, relative_path: &str) -> Result<CodeFileStamp, String> {
 }
 
 #[tauri::command(async)]
-pub(crate) fn read_code_window(
+pub fn read_code_window(
     vault_path: String,
     relative_path: String,
     first_line: u32,
     line_count: u32,
 ) -> Result<CodeWindow, String> {
-    crate::blocking::in_place(|| {
+    actor_kit::blocking::in_place(|| {
         let root = connected_code_root(&vault_path)?;
         read_window(&root, &relative_path, first_line, line_count)
     })
@@ -213,11 +214,8 @@ pub(crate) fn read_code_window(
 
 /// Size and time only, so a check while the reader is open reads no content.
 #[tauri::command(async)]
-pub(crate) fn code_file_stamp(
-    vault_path: String,
-    relative_path: String,
-) -> Result<CodeFileStamp, String> {
-    crate::blocking::in_place(|| {
+pub fn code_file_stamp(vault_path: String, relative_path: String) -> Result<CodeFileStamp, String> {
+    actor_kit::blocking::in_place(|| {
         let root = connected_code_root(&vault_path)?;
         stamp(&root, &relative_path)
     })
