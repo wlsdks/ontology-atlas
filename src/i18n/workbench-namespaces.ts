@@ -31,6 +31,7 @@ export const LAYOUT_NAMESPACES = [
   'ontologyBlocks',
   'ontologyChangeReview',
   'organization',
+  'projects',
   'searchWidgets',
   'settings',
   'settingsAbout',

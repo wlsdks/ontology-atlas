@@ -197,7 +197,8 @@ The twenty-second, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`
 | Read | names in the folder the person picked, four folders down, and at a project's top, source folders and map places; of each repository its `.git` line, both ends of `logs/HEAD` and of its worktrees', and `config`: regular files, 64 KB at most; of each folder above, up to home, whether `.git` is there (`crates/folder-projects`) |
 | When | on that pick, or a press of "again"; the page names no folder |
 | Returned | names, paths, a date, a language, whether a map is there, which is a copy of which |
-| Never | a program, Git included; a link followed anywhere on the way; an address, a name or a line of those files, told, logged or kept; a grant; anything only in the cloud listed or read; more than 2 seconds for one folder |
+| Opened as one | the picked folder, or the one project the look told, on a press or where the look left nothing to ask; the page names no path, and what a folder opened today is granted is granted then (`projects_folder_as_one`) |
+| Never | a program, Git included, but `open` with the fixed address of the system's Files & Folders page, on that press; a link followed anywhere on the way; an address, a name or a line of those files, told, logged or kept; a grant; anything only in the cloud listed or read; more than 2 seconds for one folder |
 | Gate | `crates/folder-projects/tests/planted/`; `a_look_through_a_folder_grants_nothing_in_it` (`src-tauri/src/compositions/projects_folder/`) |
 | Record | `8f1d16f6` |
 

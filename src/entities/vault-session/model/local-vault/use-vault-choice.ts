@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SEVERAL_PROJECTS } from '@/shared/config/several-projects';
 import {
   CURRENT_LOCAL_FS_HANDLE_ID,
   deleteLocalFsHandle,
@@ -11,12 +12,14 @@ import {
 } from '@/entities/local-fs-handle';
 import type { RemovalsTold } from '@/shared/contract/vault';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
+import { pickProjectsFolder, type PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { NO_AGENT_WORK } from '@/shared/lib/agent-activity/agent-work';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   pickTauriVaultDirectory,
   vaultRootRejectionReason,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
+import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import {
   getTauriVaultRootPath,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -82,6 +85,9 @@ export function useVaultChoice({
   /** A picked code folder with no map, waiting for the person to confirm `<project>/atlas`. */
   const [pickedCodeProject, setPickedCodeProject] = useState<string | null>(null);
   const dismissPickedCodeProject = useCallback(() => setPickedCodeProject(null), []);
+  /** A picked folder that may hold several projects, with the number of its pick: the window asks which to open. */
+  const [pickedProjects, setPickedProjects] = useState<(PickedProjects & { pick: number }) | null>(null);
+  const dismissPickedProjects = useCallback(() => setPickedProjects(null), []);
   const [recentVaults, setRecentVaults] = useState<LocalFsHandleRecord[]>([]);
 
   const refreshRecentVaults = useCallback(async () => {
@@ -121,21 +127,22 @@ export function useVaultChoice({
   );
 
   /**
-   * Picks a folder and opens it. `options.starter` is a creation door's request, written before
-   * the folder is first shown if it holds no documents. The result says whether each landed.
+   * Opens the folder that `choose` answers, which may ask the person. Nothing on screen changes before it
+   * answered, and nothing at all where it answers `null`.
    */
-  const open = useCallback(async (options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
+  const openChosen = useCallback(async (
+    choose: (pick: number) => Promise<{ handle: FileSystemDirectoryHandle; picked: string | null } | null>,
+    options: VaultOpenOptions = {},
+  ): Promise<VaultOpenResult> => {
     const pickerSequence = ++pickerSequenceRef.current;
     let session = vaultReadSessionRef.current;
     const isCurrent = () => mountedRef.current && pickerSequenceRef.current === pickerSequence &&
       vaultReadSessionRef.current === session;
     try {
-      // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
-      // drawn while the picker is up: nothing has been chosen yet.
-      const handle = await pickTauriVaultDirectory(pickerTitle);
+      const chosen = await choose(pickerSequence);
       if (!isCurrent()) return NOT_OPENED;
-      // Nothing changed while the picker was up, so a cancel leaves the state as it now is.
-      if (!handle) return NOT_OPENED;
+      if (!chosen) return NOT_OPENED;
+      const { handle, picked } = chosen;
       /*
        * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
        * another folder than the picked one. Code with no map is handed to the create confirm.
@@ -175,7 +182,7 @@ export function useVaultChoice({
        * Add to the recent list only after the read succeeds: updating it first removes the
        * first-run surface, so a failed read would leave a silent sample map.
        */
-      const loaded = await load(openHandle, { ...options, picked: getTauriVaultRootPath(handle) });
+      const loaded = await load(openHandle, { ...options, picked });
       if (!isCurrent()) return NOT_OPENED;
       await refreshRecentVaults();
       if (!isCurrent()) return NOT_OPENED;
@@ -207,7 +214,34 @@ export function useVaultChoice({
       }));
       return NOT_OPENED;
     }
-  }, [pickerTitle, beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+  }, [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+
+  /**
+   * Picks a folder and opens it. `options.starter` is a creation door's request, written before
+   * the folder is first shown if it holds no documents. The result says whether each landed.
+   */
+  const open = useCallback(
+    (options: VaultOpenOptions = {}) =>
+      openChosen(async (pick) => {
+        // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
+        // drawn while the picker is up: nothing has been chosen yet.
+        if (SEVERAL_PROJECTS && !options.starter) {
+          const projects = await pickProjectsFolder(pickerTitle);
+          if (projects && mountedRef.current && pickerSequenceRef.current === pick) setPickedProjects({ ...projects, pick });
+          return null;
+        }
+        const handle = await pickTauriVaultDirectory(pickerTitle);
+        return handle && { handle, picked: getTauriVaultRootPath(handle) ?? null };
+      }, options),
+    [openChosen, pickerTitle, mountedRef, pickerSequenceRef],
+  );
+
+  /** Opens the folder at `path`, which Rust let Atlas open. `isOfChoice`: a project chosen among several, whose permission is kept with that choice. */
+  const openAt = useCallback(
+    (path: string, { isOfChoice }: { isOfChoice: boolean }) =>
+      openChosen(() => Promise.resolve({ handle: createTauriVaultHandle(path), picked: isOfChoice ? null : path })),
+    [openChosen],
+  );
 
   const openRecent = useCallback(
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
@@ -516,6 +550,9 @@ export function useVaultChoice({
     openedInsidePickedFolder,
     pickedCodeProject,
     dismissPickedCodeProject,
+    pickedProjects,
+    dismissPickedProjects,
+    openAt,
     setOpenedInsidePickedFolder,
     recentVaults,
     readListedPictures,

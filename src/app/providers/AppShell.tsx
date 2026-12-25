@@ -69,6 +69,7 @@ import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
 const NewFolderDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.NewFolderDialog })));
 const PickedCodeProjectDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.PickedCodeProjectDialog })));
+const PickedProjectsWindow = import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on" ? lazy(() => import("@/views/pick-projects").then((module) => ({ default: module.PickedProjectsWindow }))) : null;
 
 /** Stays true once `value` was: what it mounts keeps its leaving motion and its late outcome. */
 function useWasEverTrue(value: boolean): boolean {
@@ -81,6 +82,12 @@ function PickedCodeProjectSeat() {
   const { pickedCodeProject } = useLocalVault("pickedCodeProject");
   const asked = useWasEverTrue(pickedCodeProject !== null);
   return asked ? <SilentSuspense><PickedCodeProjectDialog /></SilentSuspense> : null;
+}
+
+function PickedProjectsSeat() {
+  const { pickedProjects } = useLocalVault("pickedProjects");
+  const asked = useWasEverTrue(pickedProjects !== null);
+  return asked && PickedProjectsWindow ? <SilentSuspense><PickedProjectsWindow /></SilentSuspense> : null;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -378,6 +385,7 @@ function AppNavRailSlot() {
       {/* Without the rail's top cell the window needs another grip. */}
       {railHidden ? <TitleBarDragStrip /> : null}
       <PickedCodeProjectSeat />
+      <PickedProjectsSeat />
     </>
   );
 }

@@ -1,0 +1,89 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { Found, Look, Project } from '@/shared/contract/projects-folder';
+import type { PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
+import { invokeOf, type OperationFakes } from '@/tests/helpers/fake-operations';
+import { waitFor } from '@/tests/helpers/wait-for';
+
+import failures from '../../../../messages/en/failures.json';
+import projects from '../../../../messages/en/projects.json';
+import { ProjectsWindow, type ProjectsWindowProps } from './ProjectsWindow';
+
+const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
+afterEach(cleanup);
+
+const FOLDER = '/dev';
+const shop: Project = { name: 'shop', path: '/dev/shop', above: '', hasGit: true, worktrees: 0, isHere: true, isTicked: true, facts: { kind: 'read', language: 'Go', worked: { kind: 'unknown' }, hasMap: false, copyOf: null } };
+const found = (more: Partial<Found> = {}): Found => ({ projects: [], stage: { kind: 'done', ended: 'whole' }, looked: 3, refused: 0, slow: 0, isDeeper: false, ...more });
+
+function openWindow(look: Look, { picked = { folder: FOLDER, isOpen: false }, isOver = true, ...props }: Partial<ProjectsWindowProps> & { picked?: PickedProjects; isOver?: boolean } = {}) {
+  const fakes: OperationFakes = {
+    projects_folder_seen: ({ after }) => ({ number: 1, look: after === 0 ? look : null, isOver }),
+    projects_folder_look_again: () => null,
+    projects_folder_stop: () => null,
+    projects_folder_as_one: () => ({ path: '/dev/one' }),
+  };
+  runtime.invoke.mockImplementation(invokeOf(fakes));
+  const does = { onOpenAsOne: vi.fn(), onOpenChosen: vi.fn(async () => null), onPickAnother: vi.fn(), onClose: vi.fn() };
+  const shown = (isOpen: boolean) => (
+    <IntlProvider locale="en" timeZone="UTC" messages={{ projects, failures }}>
+      <ProjectsWindow picked={picked} isOpen={isOpen} endsChats={false} {...does} {...props} />
+    </IntlProvider>
+  );
+  const { rerender } = render(shown(true));
+  return { ...does, close: () => rerender(shown(false)) };
+}
+const window = () => screen.findByTestId('projects-window');
+
+describe('where there is no list, each case is told and leads on', () => {
+  const CASES: [string, Look, PickedProjects?][] = [
+    ['nothing', { kind: 'nothing', found: found() }],
+    ['inside', { kind: 'inside', path: '/dev/one', name: 'one' }],
+    ['refused', { kind: 'refused' }],
+    ['gone', { kind: 'gone' }],
+    ['barred', { kind: 'gone' }, { barred: 'home-directory' }],
+    ['unanswered', { kind: 'gone' }, { barred: null }],
+  ];
+  it.each(CASES)('%s', async (kind, look, picked) => {
+    const { onPickAnother, onClose } = openWindow(look, { picked });
+    const stopped = await screen.findByTestId(`projects-window-${kind}`);
+    expect(stopped.querySelectorAll('p').length, 'it says why').toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Pick another folder' }));
+    expect(onPickAnother).toHaveBeenCalledOnce();
+    fireEvent.keyDown(await window(), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a folder that needs no question', () => {
+  it.each<[Look]>([[{ kind: 'one', path: '/dev/one' }], [{ kind: 'whole' }]])('opens as today: %o', async (look) => {
+    const { onOpenAsOne } = openWindow(look);
+    await waitFor(() => expect(onOpenAsOne).toHaveBeenCalledExactlyOnceWith('/dev/one'));
+    expect(screen.queryByTestId('projects-window')).toBeNull();
+  });
+});
+
+describe('a folder of several projects', () => {
+  it('opens the ticked ones, says why it could not, and ends its look where the person leaves', async () => {
+    const onOpenChosen = vi.fn(async () => 'It did not open.');
+    const { onClose } = openWindow({ kind: 'several', found: found({ projects: [shop] }) }, { onOpenChosen });
+    fireEvent.click(await screen.findByTestId('projects-window-open'));
+    expect(onOpenChosen).toHaveBeenCalledExactlyOnceWith(['/dev/shop']);
+    expect((await screen.findByRole('alert')).textContent).toBe('It did not open.');
+    fireEvent.click(screen.getByTestId('projects-window-close'));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(runtime.invoke.mock.calls.map(([name]) => name)).toContain('projects_folder_stop');
+  });
+
+  it('asks nothing more once it is closed', async () => {
+    const { close } = openWindow({ kind: 'several', found: found({ projects: [shop], stage: { kind: 'names' } }) }, { isOver: false });
+    await screen.findByTestId('projects-window-open');
+    close();
+    const asked = runtime.invoke.mock.calls.length;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(runtime.invoke.mock.calls.length - asked, 'the answer that was on its way at most').toBeLessThanOrEqual(1);
+  });
+});
