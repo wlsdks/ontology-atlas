@@ -48,6 +48,11 @@ pub(crate) fn without_optional_locks(environment: &mut Vec<(OsString, OsString)>
     environment.extend(owned(&[NO_OPTIONAL_LOCKS]));
 }
 
+/// For a question whose index is its own to write.
+pub(crate) fn with_optional_locks(environment: &mut Vec<(OsString, OsString)>) {
+    environment.retain(|(name, _)| !is_listed(name, NO_OPTIONAL_LOCKS.0));
+}
+
 /// No run may open a window or wait on a terminal nobody watches: a credential helper or
 /// `SSH_ASKPASS` would, and so would an editor, which a repository asks a pull for with
 /// `branch.<name>.mergeOptions=--edit` and names with `core.editor`. `:` is the editor `git` does

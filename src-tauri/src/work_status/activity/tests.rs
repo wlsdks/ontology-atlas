@@ -14,13 +14,24 @@ use super::{
     COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, clean_subject, exclusively,
     join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
 };
+use crate::git::PageIndexes;
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
 /// read take turns.
 static READS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn read_activity(root: &Path, id: &str, base: Option<&str>) -> Option<super::WorktreeActivity> {
-    super::read_activity(root, id, base, &Budget::of(Duration::from_mins(1))).expect("in time")
+    read_over(&PageIndexes::default(), root, id, base)
+}
+
+fn read_over(
+    indexes: &PageIndexes,
+    root: &Path,
+    id: &str,
+    base: Option<&str>,
+) -> Option<super::WorktreeActivity> {
+    let budget = Budget::of(Duration::from_mins(1));
+    super::read_activity(root, id, base, indexes, &budget).expect("in time")
 }
 
 const SEP: char = '\u{1f}';
@@ -255,6 +266,26 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
 }
 
 /// The badge on Git's tile and Monitor stand in one menu, so they tell one number.
+/// The Work screen asks this of every worktree again and again.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_uncommitted_files_come_from_an_index_the_app_keeps() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let repo = dir.path().join("repo");
+    test_git_settings::repository(&repo, &test_git_settings::TESTER);
+    commit(&repo, "one.md", "one");
+    fs::write(repo.join("one.md"), "another").unwrap();
+    let indexes = PageIndexes::inside(dir.path());
+    let read = read_over(&indexes, &repo, "main", None).expect("the checkout reads");
+    assert_eq!(read.uncommitted, Some(1));
+    let of_this_process = std::process::id().to_string();
+    let kept = fs::read_dir(dir.path().join("kept-indexes").join(of_this_process));
+    assert_eq!(kept.expect("the folder").count(), 1);
+}
+
 #[test]
 fn a_worktree_counts_the_files_that_gits_own_badge_counts() {
     let _turn = READS
@@ -282,7 +313,7 @@ fn a_worktree_counts_the_files_that_gits_own_badge_counts() {
         let read = read_activity(&main, "main", Some("main")).expect("the checkout reads");
         (read.uncommitted, read.files, read.removed_files)
     };
-    let badge = || crate::git::git_changed_file_count(git_arg(&main));
+    let badge = || crate::git::changed_file_count(&git_arg(&main), &PageIndexes::default());
     assert_eq!((counted().0, badge()), (Some(0), Some(0)));
 
     fs::write(main.join("edited.md"), "another text").unwrap();
@@ -526,8 +557,14 @@ impl Pair {
     }
 
     fn read_within(&self, limit: Duration) -> Result<super::WorktreeActivity, Late> {
-        super::read_activity(&self.main, "feat", Some("main"), &Budget::of(limit))
-            .map(|read| read.expect("no other read runs"))
+        super::read_activity(
+            &self.main,
+            "feat",
+            Some("main"),
+            &PageIndexes::default(),
+            &Budget::of(limit),
+        )
+        .map(|read| read.expect("no other read runs"))
     }
 
     fn read_hung_on(

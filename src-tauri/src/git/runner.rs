@@ -14,6 +14,7 @@ use machine_calls::program_search::{
     Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
 };
 
+use super::kept_indexes::PageIndexes;
 use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
@@ -544,6 +545,21 @@ pub(super) fn run_git_with_input(
     run_local_with_input(cwd, LocalRun::Read, args, stdin)
 }
 
+/// A local question that a page asks again and again, over one of `indexes`. A step that goes on to
+/// change files by the answer asks [`run_local`].
+pub(super) fn run_repeated_question(
+    cwd: &Path,
+    args: &[&str],
+    indexes: &PageIndexes,
+) -> Result<GitOutput, String> {
+    let kind = LocalRun::Read;
+    let terms = RunTerms {
+        indexes: Some(indexes),
+        ..kind.terms()
+    };
+    run_own(cwd, kind, args, terms)
+}
+
 /// A local question about the index in `index_file`, as `git` spells it from `cwd`, in place of the
 /// repository's own.
 pub(super) fn run_git_on_index(
@@ -595,6 +611,8 @@ struct RunTerms<'a> {
     network: bool,
     stdin: Option<&'a [u8]>,
     index_file: Option<&'a Path>,
+    /// For a question asked again and again.
+    indexes: Option<&'a PageIndexes>,
     variables: &'a [(&'a str, Option<OsString>)],
     max_output: usize,
     deadline: Duration,
@@ -609,6 +627,7 @@ impl RunTerms<'_> {
             network: false,
             stdin: None,
             index_file: None,
+            indexes: None,
             variables: &[],
             max_output: DEADLINE_RUN_MAX_OUTPUT,
             deadline,
@@ -808,6 +827,7 @@ struct GroupRun {
     network: bool,
     stdin: Option<Vec<u8>>,
     index_file: Option<PathBuf>,
+    indexes: PageIndexes,
     max_output: usize,
     deadline: Duration,
     environment: Vec<(OsString, OsString)>,
@@ -832,6 +852,7 @@ impl GroupRun {
             network: terms.network,
             stdin: terms.stdin.map(<[u8]>::to_vec),
             index_file: terms.index_file.map(Path::to_path_buf),
+            indexes: terms.indexes.cloned().unwrap_or_default(),
             max_output: terms.max_output,
             deadline: terms.deadline,
             environment,
@@ -850,6 +871,7 @@ impl GroupRun {
         invocation.stop = Some(&given_up);
         invocation.stdin = self.stdin.as_deref();
         invocation.index_file = self.index_file.as_deref();
+        invocation.kept = self.indexes.kept();
         invocation.end_group = Some(&end_group);
         invocation.environment = Some(self.environment);
         #[cfg(windows)]
@@ -923,7 +945,29 @@ pub(crate) fn local_git_read(
     args: &[&str],
     budget: &Budget,
 ) -> Result<String, Halt<LocalReadFailure>> {
-    let terms = RunTerms::within(Purpose::Ask, budget.left()?);
+    read_within(cwd, args, None, budget)
+}
+
+/// [`local_git_read`] for a question a page asks again and again, over one of `indexes`.
+pub(crate) fn repeated_local_git_read(
+    cwd: &Path,
+    args: &[&str],
+    indexes: &PageIndexes,
+    budget: &Budget,
+) -> Result<String, Halt<LocalReadFailure>> {
+    read_within(cwd, args, Some(indexes), budget)
+}
+
+fn read_within(
+    cwd: &Path,
+    args: &[&str],
+    indexes: Option<&PageIndexes>,
+    budget: &Budget,
+) -> Result<String, Halt<LocalReadFailure>> {
+    let terms = RunTerms {
+        indexes,
+        ..RunTerms::within(Purpose::Ask, budget.left()?)
+    };
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
         Ok(_) => Err(Halt::Refused(LocalReadFailure::Refused)),

@@ -51,6 +51,7 @@ impl Fetches<WorkStatusActivity> for Running {
             &root,
             &input.worktree_id,
             base_branch,
+            &self.indexes,
             budget,
         )?)
     }

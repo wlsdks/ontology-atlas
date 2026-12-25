@@ -7,7 +7,7 @@
 //! would compare every touched file a second time for an index nobody reads again.
 
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -16,10 +16,11 @@ use std::time::{Duration, SystemTime};
 use crate::argv::{subcommand_at, subcommand_of};
 use crate::git_folder::git_folder;
 use crate::named_programs::ReadRepository;
-use crate::pre_read::{Environment, Place};
+use crate::pre_read::{Environment, Place, read_up_to};
 use crate::repository_files::INDEX_LIMIT;
 
-/// A copy of a repository's index in a folder of its own, which goes with it.
+/// A copy of an index in a folder of its own, which goes with it.
+#[derive(Debug)]
 pub(crate) struct IndexCopy {
     folder: PathBuf,
 }
@@ -45,29 +46,32 @@ impl IndexCopy {
         Self::of(&index, &temporary).ok().flatten()
     }
 
-    /// `None` for what is no index: opening a pipe waits for ever, and a copy of a file without end
-    /// fills the disk.
     fn of(index: &Path, within: &Path) -> io::Result<Option<Self>> {
-        let index = open_now(index)?;
-        let found = index.metadata()?;
-        if !found.is_file() || found.len() > INDEX_LIMIT {
+        let Some(open) = open_index(index, INDEX_LIMIT)? else {
             return Ok(None);
-        }
+        };
         let copy = Self {
             folder: new_folder(within)?,
         };
-        // Written, not cloned: a clone keeps a mark that lets nobody delete it.
-        let mut file = File::create_new(copy.file())?;
-        if io::copy(&mut index.take(INDEX_LIMIT + 1), &mut file)? > INDEX_LIMIT {
-            return Ok(None);
-        }
-        // `git` reads the content of a file as new as the index.
-        file.set_modified(found.modified()?)?;
+        open.write_to(&copy.file())?;
         File::create_new(copy.folder.join("index.lock"))?;
         Ok(Some(copy))
     }
 
-    fn file(&self) -> PathBuf {
+    /// One that `git` may write, of a file [`OpenIndex::write_to`] or `git` made here. A disk that can
+    /// lets the two share their content.
+    pub(crate) fn to_be_written(index: &Path, within: &Path) -> io::Result<Self> {
+        let copy = Self {
+            folder: new_folder(within)?,
+        };
+        let written = fs::metadata(index)?.modified()?;
+        fs::copy(index, copy.file())?;
+        let file = File::options().write(true).open(copy.file())?;
+        file.set_modified(written)?;
+        Ok(copy)
+    }
+
+    pub(crate) fn file(&self) -> PathBuf {
         self.folder.join("index")
     }
 
@@ -80,6 +84,35 @@ impl IndexCopy {
 impl Drop for IndexCopy {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+/// The bytes of an index, and when it was written.
+pub(crate) struct OpenIndex {
+    pub(crate) bytes: Vec<u8>,
+    written: SystemTime,
+}
+
+/// `None` for what is no index: opening a pipe waits for ever, and a copy of a file without end fills
+/// the disk.
+pub(crate) fn open_index(index: &Path, limit: u64) -> io::Result<Option<OpenIndex>> {
+    let index = open_now(index)?;
+    let found = index.metadata()?;
+    if !found.is_file() || found.len() > limit {
+        return Ok(None);
+    }
+    let (bytes, is_over) = read_up_to(index, limit);
+    let written = found.modified()?;
+    Ok((!is_over).then_some(OpenIndex { bytes, written }))
+}
+
+impl OpenIndex {
+    /// Written, not cloned: a clone keeps a mark that lets nobody delete it.
+    pub(crate) fn write_to(&self, file: &Path) -> io::Result<()> {
+        let mut file = File::create_new(file)?;
+        file.write_all(&self.bytes)?;
+        // `git` reads the content of a file as new as the index.
+        file.set_modified(self.written)
     }
 }
 
@@ -166,7 +199,7 @@ fn create_private(folder: &Path) -> io::Result<()> {
 /// Whether the run may look at files on disk and then write the index: a `diff`, unless its words
 /// show that it compares the index or two commits. A copy made for nothing costs less than a wrong
 /// answer.
-fn compares_the_disk<S: AsRef<str>>(args: &[S]) -> bool {
+pub(crate) fn compares_the_disk<S: AsRef<str>>(args: &[S]) -> bool {
     if subcommand_of(args) != Some("diff") {
         return false;
     }
