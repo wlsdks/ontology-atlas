@@ -499,7 +499,7 @@ export function useAcpSession({
   /** The mode a person's own choice is being set to. */
   const chosenModeRef = useRef<string | null>(null);
   const choosingModeRef = useRef<Promise<void> | null>(null);
-  /** The person's choice of a mode while the agent has not taken it: until then the mode it is in proves nothing. */
+  /** The person's choice of a mode, from the press until the agent took it: until then the mode it is in proves nothing. */
   const untilModeChosen = useCallback(() => (readAskBeforeEveryWrite() ? choosingModeRef.current : null), []);
   /** Nothing has been said in the conversation yet. */
   const isNewChatRef = useRef(false);
@@ -1044,18 +1044,21 @@ export function useAcpSession({
   }, [rememberChoices, runtimeId, setChoices, vaultRoot]);
 
   const chooseMode = useCallback(async (modeId: string) => {
-    if (!modeKeepsGate(modeId)) return;
-    if (readAskBeforeEveryWrite() && !modeAsks(choicesRef.current, modeId)) return;
-    if (settingBackRef.current) await settingBackRef.current;
     const client = clientRef.current;
     const sessionId = sessionIdRef.current;
     if (!client || !sessionId) return;
+    const isHere = () => clientRef.current === client && sessionIdRef.current === sessionId;
+    const mayChoose = () => modeKeepsGate(modeId) && (!readAskBeforeEveryWrite() || modeAsks(choicesRef.current, modeId));
+    if (!mayChoose()) return;
     changingModeRef.current += 1;
     chosenModeRef.current = modeId;
     const choose = async () => {
       try {
+        if (settingBackRef.current) await settingBackRef.current;
+        // The setting may have gone on again meanwhile.
+        if (!isHere() || !mayChoose()) return;
         const isTaken = await client.setMode(sessionId, modeId);
-        if (clientRef.current !== client || sessionIdRef.current !== sessionId) return;
+        if (!isHere()) return;
         const now = client.modeOf(sessionId);
         if (now !== null) setChoices((previous) => applyCurrentMode(previous, now));
         if (isTaken && now === modeId && rememberChoices) rememberSeenMode(sessionId, modeId);
@@ -1071,9 +1074,8 @@ export function useAcpSession({
     } finally {
       if (choosingModeRef.current === choosing) choosingModeRef.current = null;
     }
-    if (clientRef.current !== client || sessionIdRef.current !== sessionId) return;
     // Asking may have been switched on while the agent changed.
-    void holdAskingMode();
+    if (isHere()) void holdAskingMode();
   }, [holdAskingMode, rememberChoices, setChoices]);
 
   /** The agent often says the failure in its own words too; the error says it once, also after a retry clears it. */

@@ -610,6 +610,33 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     expect(methods()).toEqual(['session/set_mode default', 'session/prompt']);
   });
 
+  it.each([
+    ['sends no unchecked mode once the setting is on again', 'turbo', []],
+    ['sends no request before the program took the mode', 'plan', ['session/set_mode plan']],
+  ] as const)('%s, where the choice waited for the program to be set back', async (_what, modeId, goesOut) => {
+    program.openResult = openedWith('acceptEdits', [MANUAL, { id: 'acceptEdits', name: 'Accept edits' }, { id: 'plan', name: 'Plan' }, { id: 'turbo', name: 'Turbo' }]);
+    const { chat } = await opened({ rememberChoices: true });
+    const answers: Array<() => void> = [];
+    program.onSetMode = (id, set) => { answers.push(() => { program.hear?.(movedTo(set)); program.hear?.(taken(id)); }); };
+    act(() => { writeAskBeforeEveryWrite(true); });
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => { writeAskBeforeEveryWrite(false); });
+    act(() => { void chat.current.chooseMode(modeId); });
+    act(() => { writeAskBeforeEveryWrite(true); });
+    program.sent = [];
+    await act(async () => { void chat.current.send('Go.'); });
+    await waitFor(() => expect(chat.current.status).toBe('thinking'));
+    await act(async () => { answers[0]!(); });
+    if (goesOut.length > 0) {
+      await waitFor(() => expect(answers).toHaveLength(2));
+      expect(methods(), 'the request did not wait for the mode').toEqual(goesOut);
+      await act(async () => { answers[1]!(); });
+    }
+    await waitFor(() => expect(prompts()).toBe(1));
+    expect(methods()).toEqual([...goesOut, 'session/prompt']);
+    expect(chat.current.writesWithoutCard).toBe(false);
+  });
+
   it('takes the one that may not ask of two modes the program names at once', async () => {
     program.openedIn = 'default';
     writeAskBeforeEveryWrite(true);
