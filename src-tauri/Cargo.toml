@@ -292,9 +292,6 @@ task-changes = { path = "crates/task-changes" }
 # What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
 model-calls = { path = "crates/model-calls" }
 changed-file = { path = "crates/changed-file" }
-# Who waits, and the watch that keeps it true, for the menu bar.
-control-tower = { path = "crates/control-tower" }
-tower-watch = { path = "crates/tower-watch" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"
@@ -434,6 +431,9 @@ tauri-plugin-notification = "2.8.1"
 # `NSDateFormatter`, which tray-icon and tao link already. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
+# Who waits, and the watch that keeps it true, for the menu bar.
+control-tower = { path = "crates/control-tower" }
+tower-watch = { path = "crates/tower-watch" }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }

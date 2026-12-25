@@ -194,8 +194,6 @@ pub(crate) fn take_install_link(waiting: State<'_, WaitingInstallLink>) -> Optio
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::*;
 
     /// Every word written in this file. A second spelling the door accepts has to be written
@@ -583,6 +581,8 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_line_of_the_menu_bar_hands_over_a_screen_the_page_has() {
+        use std::path::Path;
+
         let window = mock_window();
         for (page, address) in [
             (OwnPage::NeedsYou, "/for-you/"),
