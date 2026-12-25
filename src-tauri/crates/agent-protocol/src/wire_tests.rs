@@ -1,5 +1,6 @@
 //! The types held to every line of `tests/goldens/`.
 
+use proptest::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 
 use serde::de::IgnoredAny;
@@ -392,6 +393,55 @@ fn a_request_too_long_to_read_keeps_its_id() {
     assert_eq!(of(&cut), None);
     assert_eq!(of(&format!(r#"{{"id":null,{asks}"#)), None);
     assert_eq!(of(r#"{"id":7,"result":{"x":""#), None);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 1000, failure_persistence: None, ..ProptestConfig::default() })]
+
+    /// An answer under another id would leave the agent waiting, or answer another question.
+    #[test]
+    fn the_front_of_a_line_names_the_id_of_the_whole_line_or_none(
+        members in Just(vec![
+            ("jsonrpc", vec!["\"2.0\""]),
+            ("id", vec!["0", "17", "-3", "1.5", "\"\"", "\"17\"", "\"a\\\"b\"", "\"a\\ud83d\"", "\"한\"", "null", "{\"id\":4}"]),
+            ("method", vec!["\"session/request_permission\"", "\"x\"", "\"\\u0078\"", "null", "5"]),
+            ("params", vec!["{}", "null", "[]", "{\"id\":99,\"method\":\"y\"}", "{\"x\":\"\\ud83d }, \\\"id\\\":98\"}"]),
+            ("more", vec!["true", "{\"id\":[97]}"]),
+        ]).prop_shuffle(),
+        picks in proptest::collection::vec(0..60_usize, 5),
+        said in 1..=5_usize,
+        gap in proptest::sample::select(vec!["", " ", "\t "]),
+    ) {
+        let mut line = String::from("{");
+        // The id counts once the name of the member after it stands there.
+        let mut told_by = usize::MAX;
+        for ((name, values), pick) in members.iter().zip(&picks).take(said) {
+            if line.len() > 1 {
+                line.push(',');
+            }
+            line.push_str(&format!("{gap}\"{name}\""));
+            told_by = told_by.min(line.len());
+            line.push_str(&format!("{gap}:{gap}{}{gap}", values[pick % values.len()]));
+            if matches!(*name, "id" | "method") {
+                told_by = usize::MAX;
+            }
+        }
+        line.push('}');
+        let whole = match AgentLine::read(line.clone()).into_said() {
+            Ok(AgentSaid::Asks { id, .. }) => Some(id),
+            Ok(_) | Err(Unread::NotAMessage) => None,
+            Err(refused) => panic!("{line} is JSON: {refused:?}"),
+        };
+        for (cut, _) in line.char_indices() {
+            let front = AgentLine::too_long(&line[..cut], line.len());
+            let Err(Unread::TooLong { ask, .. }) = front.into_said() else {
+                panic!("it is too long");
+            };
+            let named = ask.map(|ask| ask.id);
+            let may_be_unknown = named.is_none() && cut < told_by;
+            prop_assert!(may_be_unknown || named == whole, "{named:?} in {:?} of {line}", &line[..cut]);
+        }
+    }
 }
 
 #[test]

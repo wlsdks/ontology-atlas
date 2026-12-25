@@ -123,6 +123,7 @@ fn open(
         program,
         account: place.account.map(|account| account.folder.clone().into()),
         status_line,
+        asks: None,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {

@@ -234,6 +234,8 @@ pub fn read_line(text: &str) -> Option<Inbound> {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     fn request(line: &str) -> Request {
@@ -371,5 +373,62 @@ mod tests {
     fn a_lone_surrogate_in_any_other_string_reads_as_the_replacement_character() {
         let request = request(r#"{"jsonrpc":"2.0","id":1,"method":"a\ud800b"}"#);
         assert_eq!(request.method, "a\u{fffd}b");
+    }
+
+    /// The UTF-16 units of a JavaScript string, and one way to write them as JSON.
+    fn javascript_string() -> impl Strategy<Value = (Vec<u16>, String)> {
+        let unit = prop_oneof![
+            proptest::sample::select(vec![
+                0xd83d_u16, 0xde00, 0xd800, 0xdfff, 0x5c, 0x22, 0x75, 0x64
+            ]),
+            any::<u16>(),
+        ];
+        proptest::collection::vec((unit, any::<bool>()), 0..8).prop_map(|units| {
+            let mut json = String::from("\"");
+            for &(unit, is_escaped) in &units {
+                match char::from_u32(unit.into()) {
+                    Some(plain)
+                        if !is_escaped && !plain.is_control() && !matches!(plain, '"' | '\\') =>
+                    {
+                        json.push(plain);
+                    }
+                    _ => json.push_str(&format!("\\u{unit:04x}")),
+                }
+            }
+            json.push('"');
+            (units.into_iter().map(|(unit, _)| unit).collect(), json)
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, ..ProptestConfig::default() })]
+
+        #[test]
+        fn an_id_is_told_back_as_it_was_sent_and_its_cancellation_finds_it((units, json) in javascript_string()) {
+            let sent = Id::Text(units.into());
+            let line = format!(r#"{{"jsonrpc":"2.0","id":{json},"method":"ping"}}"#);
+            let id = request(&line).id;
+            prop_assert_eq!(&id, &sent, "{}", line);
+            prop_assert_eq!(Id::from_raw(&id.to_raw()), Some(sent.clone()), "{}", id.to_json());
+            let line = format!(
+                r#"{{"jsonrpc":"2.0","method":"notifications/cancelled","params":{{"requestId":{json}}}}}"#
+            );
+            prop_assert_eq!(cancelled(&line), Some(sent), "{}", line);
+        }
+
+        #[test]
+        fn the_arguments_named_as_malformed_are_those_that_hold_half_a_pair(
+            values in proptest::collection::vec(javascript_string(), 0..4)
+        ) {
+            let arguments = values.iter().enumerate().map(|(at, (_, json))| format!(r#""a{at}":{json}"#));
+            let arguments = arguments.collect::<Vec<_>>().join(",");
+            let line = format!(
+                r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"arguments":{{{arguments}}}}}}}"#
+            );
+            let mut named = request(&line).params.expect("params").malformed_arguments;
+            named.sort();
+            let halved = values.iter().enumerate().filter(|(_, (units, _))| String::from_utf16(units).is_err());
+            prop_assert_eq!(named, halved.map(|(at, _)| format!("a{at}")).collect::<Vec<_>>(), "{}", line);
+        }
     }
 }

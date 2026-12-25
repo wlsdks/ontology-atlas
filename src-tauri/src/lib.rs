@@ -245,23 +245,6 @@ const DEFAULT_APP_LOCALE: &str = "en";
 /// Set for the app alone by `LSEnvironment` in `Info.plist`: malloc gives freed large blocks back.
 const MALLOC_LARGE_CACHE_ENV: &str = "MallocLargeCache";
 
-/// Present only while NVIDIA's proprietary driver is loaded.
-#[cfg(target_os = "linux")]
-const NVIDIA_DRIVER_PROBE: &str = "/proc/driver/nvidia/version";
-/// WebKitGTK's DMABUF renderer paints a blank window on that driver; the fallback path loses some
-/// CSS effects, which the map's canvas fallbacks already cover.
-#[cfg(target_os = "linux")]
-const WEBKIT_DMABUF_ENV: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
-
-/// A value the person set, even `0`, always wins over the guard.
-#[cfg(any(target_os = "linux", test))]
-fn dmabuf_renderer_needs_disabling(
-    nvidia_probe: &std::path::Path,
-    current: Option<&std::ffi::OsStr>,
-) -> bool {
-    current.is_none() && nvidia_probe.exists()
-}
-
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
     llm::meaning::is_embed_worker(args)
 }
@@ -290,12 +273,7 @@ pub fn run() {
     }
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
     #[cfg(target_os = "linux")]
-    if dmabuf_renderer_needs_disabling(
-        std::path::Path::new(NVIDIA_DRIVER_PROBE),
-        std::env::var_os(WEBKIT_DMABUF_ENV).as_deref(),
-    ) {
-        system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
-    }
+    app_shell::webkit_graphics::avoid_a_blank_window_on_nvidia();
     // Before the first webview, which reads these settings once.
     #[cfg(target_os = "macos")]
     system_calls::macos::typed_text::keep_typed_text_as_typed();
@@ -324,6 +302,11 @@ pub fn run() {
         }));
         // Right after single-instance, so a second link press routes the existing window.
         builder = builder.plugin(tauri_plugin_deep_link::init());
+    }
+
+    #[cfg(target_os = "linux")]
+    if app_shell::webkit_graphics::ends_the_app_on_a_view_transition() {
+        builder = builder.plugin(app_shell::webkit_graphics::without_view_transitions());
     }
 
     // Read-only diagnostic, independent of the verifier.
@@ -1261,34 +1244,6 @@ mod shutdown_tests {
             code.contains(&step),
             "quitting while a folder is made leaves its half behind"
         );
-    }
-}
-
-#[cfg(test)]
-mod graphics_tests {
-    use super::dmabuf_renderer_needs_disabling;
-    use std::ffi::OsStr;
-
-    #[test]
-    fn the_nvidia_driver_disables_the_dmabuf_renderer_only_when_unset() {
-        let dir = crate::test_folder::TestFolder::new("nvidia-probe");
-        let probe = dir.join("version");
-        assert!(
-            !dmabuf_renderer_needs_disabling(&probe, None),
-            "no driver, no change"
-        );
-        std::fs::write(
-            &probe,
-            "NVRM version: NVIDIA UNIX x86_64 Kernel Module  550.54\n",
-        )
-        .unwrap();
-        assert!(dmabuf_renderer_needs_disabling(&probe, None));
-        for chosen in ["0", "1", ""] {
-            assert!(
-                !dmabuf_renderer_needs_disabling(&probe, Some(OsStr::new(chosen))),
-                "the person's value {chosen:?} was overridden"
-            );
-        }
     }
 }
 
