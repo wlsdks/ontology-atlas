@@ -85,5 +85,28 @@
     "lookingStill": "디스크가 답하기를 기다리고 있어요.",
     "leadFacts": "{count, number}개 중 {read, number}개를 읽었어요. 지금 골라도 돼요.",
     "folded": "{count, number}개{ticked, plural, =0 {} other { · #개 고름}}"
+  },
+  "all": {
+    "title": "모든 프로젝트",
+    "count": "프로젝트 {count, number}개",
+    "waits": "{name}에서 AI가 답을 기다려요",
+    "waitsMany": "프로젝트 {count, number}개에서 AI가 답을 기다려요",
+    "lead": "프로젝트마다 자기 지도예요. 누르면 확대돼요",
+    "waitsJust": "방금부터 답을 기다려요",
+    "waitsFor": "{minutes, number}분째 답을 기다려요",
+    "waitsHours": "{hours, number}시간째 답을 기다려요",
+    "works": "AI가 작업 중",
+    "noMap": "지도 아직 없음",
+    "gone": "찾을 수 없음",
+    "tooLarge": "큰 지도",
+    "unread": "지도를 읽지 못함",
+    "inFolder": "{folder} 폴더",
+    "choose": "고르기",
+    "emptyTitle": "열린 프로젝트가 없어요",
+    "emptyBody": "폴더에서 볼 것을 골라 주세요.",
+    "endsTitle": "{name} 프로젝트를 열까요?",
+    "endsBody": "지금 에이전트가 일하고 있는 대화가 있어요. 다른 프로젝트를 열면 그 대화는 끝나요. 이미 고친 파일은 그대로예요.",
+    "stay": "그대로 있기",
+    "open": "열기"
   }
 }

@@ -236,6 +236,11 @@ export function useVaultChoice({
     [openChosen, pickerTitle, mountedRef, pickerSequenceRef],
   );
 
+  /** Asks which projects of `folder` to open, which is open already: no panel of the system comes first. */
+  const chooseProjects = useCallback((folder: string) => {
+    setPickedProjects({ folder, isOpen: false, pick: ++pickerSequenceRef.current });
+  }, [pickerSequenceRef]);
+
   /** Opens the folder at `path`, which Rust let Atlas open. `isOfChoice`: a project chosen among several, whose permission is kept with that choice. */
   const openAt = useCallback(
     (path: string, { isOfChoice }: { isOfChoice: boolean }) =>
@@ -552,6 +557,7 @@ export function useVaultChoice({
     dismissPickedCodeProject,
     pickedProjects,
     dismissPickedProjects,
+    chooseProjects,
     openAt,
     setOpenedInsidePickedFolder,
     recentVaults,

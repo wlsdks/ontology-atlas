@@ -32,6 +32,10 @@ export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;
 const BAR_TITLE =
   'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' as const;
 
+/** A screen above this one, named before it and pressed to go there. */
+export const TITLE_BAR_CRUMB =
+  '-mx-1.5 shrink-0 whitespace-nowrap rounded-chip px-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]' as const;
+
 /**
  * The one title bar of a workbench page, `--app-title-bar-height` tall: the open folder's switcher
  * and the page's name read as a breadcrumb, a fact on their baseline, and the page's actions on the
@@ -110,7 +114,7 @@ export function PageHeaderBar({
                   type="button"
                   data-testid={parent.testId}
                   onClick={parent.onOpen}
-                  className="-mx-1.5 shrink-0 whitespace-nowrap rounded-chip px-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+                  className={TITLE_BAR_CRUMB}
                 >
                   {parent.label}
                 </button>

@@ -85,5 +85,28 @@
     "lookingStill": "ディスクの応答を待っています。",
     "leadFacts": "{count, number}件中{read, number}件を読み取りました。今選んでもかまいません。",
     "folded": "{count, number}件{ticked, plural, =0 {} other { · #件選択}}"
+  },
+  "all": {
+    "title": "すべてのプロジェクト",
+    "count": "プロジェクト{count, number}件",
+    "waits": "{name}でAIが返事を待っています",
+    "waitsMany": "{count, number}件のプロジェクトでAIが返事を待っています",
+    "lead": "プロジェクトごとの地図です。押すと開きます。",
+    "waitsJust": "返事を待ち始めたところです",
+    "waitsFor": "{minutes, number}分前から返事を待っています",
+    "waitsHours": "{hours, number}時間前から返事を待っています",
+    "works": "AIが作業中",
+    "noMap": "地図はまだありません",
+    "gone": "見つかりません",
+    "tooLarge": "大きな地図",
+    "unread": "地図を読めませんでした",
+    "inFolder": "{folder}フォルダ",
+    "choose": "プロジェクトを選ぶ",
+    "emptyTitle": "開いているプロジェクトはありません",
+    "emptyBody": "フォルダから見るものを選んでください。",
+    "endsTitle": "{name}を開きますか？",
+    "endsBody": "開いている会話でエージェントが作業しています。別のプロジェクトを開くと、その会話は終わります。変更済みのファイルはそのままです。",
+    "stay": "このままにする",
+    "open": "開く"
   }
 }

@@ -6,12 +6,17 @@ export function resolveActiveNavDestination(pathname: string): RailDestinationId
   return destinationAt(stripLocalePrefix(pathname || "/"));
 }
 
+/** All projects belongs to no folder, so it stands whichever is open, while one opens, and with none. */
+export function isAllProjectsRoute(pathname: string): boolean {
+  return stripLocalePrefix(pathname || "/").startsWith("/all-projects");
+}
+
 /**
- * Whether the address draws the map's canvas. Map's Documents view (`/docs`) shares the Map
- * destination but not the canvas, so arriving there is a screen change, not a map arrival.
+ * Whether the address draws the map's canvas. Map's Documents view (`/docs`) and All projects share the
+ * Map destination but not the canvas, so arriving there is a screen change, not a map arrival.
  */
 export function isMapCanvasRoute(pathname: string): boolean {
-  return resolveActiveNavDestination(pathname) === "map" && !stripLocalePrefix(pathname || "/").startsWith("/docs");
+  return resolveActiveNavDestination(pathname) === "map" && !isAllProjectsRoute(pathname) && !stripLocalePrefix(pathname || "/").startsWith("/docs");
 }
 
 /** `/ko/foo` → `/foo`, so route matching never trips over a locale prefix. */

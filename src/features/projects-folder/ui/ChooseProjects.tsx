@@ -29,7 +29,7 @@ export interface ChooseProjectsProps {
   isOver: boolean;
   ticks: Ticks;
   onTick: (projects: readonly Project[], isOn: boolean) => void;
-  endsChats: boolean;
+  endsChats: (paths: readonly string[]) => boolean;
   failure: string | null;
   onOpen: (paths: readonly string[]) => Promise<void>;
   onAdd: () => void;
@@ -63,6 +63,7 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
   const isFinding = query.trim() !== '';
   const isRowTicked = (project: Project) => isTicked(ticks, project);
   const chosen = projects.filter(isRowTicked);
+  const ends = chosen.length > 0 && endsChats(chosen.map(({ path }) => path));
 
   const open = async (paths: readonly string[]) => {
     if (isOpening || paths.length === 0) return;
@@ -148,10 +149,10 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
         <p className="mt-3 break-keep text-label text-[color:var(--color-text-tertiary)]">{t('untouched')}</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[color:var(--color-divider)] px-6 py-4">
-        {failure !== null || endsChats ? (
+        {failure !== null || ends ? (
           <div className="flex-[1_0_100%] break-keep text-body">
             {failure !== null ? <p role="alert" className="text-[color:var(--color-danger-text)]">{failure}</p> : null}
-            {endsChats ? <p data-testid="projects-window-ends-chats" className="text-[color:var(--color-text-secondary)]">{t('endsChats')}</p> : null}
+            {ends ? <p data-testid="projects-window-ends-chats" className="text-[color:var(--color-text-secondary)]">{t('endsChats')}</p> : null}
           </div>
         ) : null}
         <TextPress onClick={onAdd}>{t('addByHand')}</TextPress>

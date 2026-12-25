@@ -31,7 +31,7 @@ function openWindow(look: Look, { picked = { folder: FOLDER, isOpen: false }, is
   const does = { onOpenAsOne: vi.fn(), onOpenChosen: vi.fn(async () => null), onPickAnother: vi.fn(async (): Promise<unknown> => undefined), onClose: vi.fn() };
   const shown = (isOpen: boolean) => (
     <IntlProvider locale="en" timeZone="UTC" messages={{ projects, failures }}>
-      <ProjectsWindow picked={picked} isOpen={isOpen} endsChats={false} {...does} {...props} />
+      <ProjectsWindow picked={picked} isOpen={isOpen} endsChats={() => false} {...does} {...props} />
     </IntlProvider>
   );
   const { rerender } = render(shown(true));
@@ -124,7 +124,7 @@ describe('while the folder is still read', () => {
 });
 
 it('says what it could not see where it found no project, and that a conversation ends', async () => {
-  openWindow({ kind: 'nothing', found: found({ refused: 1 }) }, { endsChats: true });
+  openWindow({ kind: 'nothing', found: found({ refused: 1 }) }, { endsChats: () => true });
   expect((await screen.findByTestId('projects-window-not-seen')).textContent).toContain('1');
   expect(screen.getByTestId('projects-window-ends-chats')).toBeTruthy();
 });

@@ -50,6 +50,12 @@ export const stopLooking = () => call('projects_folder_stop', {});
 export const lookAgain = () => call('projects_folder_look_again', {});
 /** Lets Atlas open what the look told as one, and says which folder that is. */
 export const allowAsOne = () => call('projects_folder_as_one', {});
+/** Opens the projects that were chosen together with the one at `inFront`, on a thread of Atlas's own. */
+export const reopenProjectsOf = (inFront: string) => call('projects_folder_reopen', { inFront });
+/** Looks through the folder that is open, for the person to choose from it anew. */
+export const lookForChoosing = () => call('projects_folder_choose', {});
+/** The map of one open project, drawn small. */
+export const smallMapOf = (path: string) => call('projects_folder_map', { path });
 export const projectsOpened = (after: number) => call('projects_folder_opened', { after });
 
 /** Opens or closes projects of the folder, and keeps the choice. */

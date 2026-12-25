@@ -22,8 +22,8 @@ export interface ProjectsWindowProps {
   picked: PickedProjects;
   /** False while it leaves the screen. */
   isOpen: boolean;
-  /** An agent works in a conversation of the open folder, which ends as another opens. */
-  endsChats: boolean;
+  /** Whether opening these of the list, or `null` for the folder as one, ends a conversation an agent works in. */
+  endsChats: (paths: readonly string[] | null) => boolean;
   /** Opens the one folder at `path` as today, which Atlas may open now; the window closes first. */
   onOpenAsOne: (path: string) => void;
   /** Opens these of the list; what went wrong, or `null`. */
@@ -146,7 +146,7 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
           key={now.kind}
           folder={folder}
           at={now}
-          endsChats={endsChats}
+          endsChats={endsChats(null)}
           failure={failure}
           isLooking={!seen.isOver}
           onAgain={'folder' in picked ? again : null}

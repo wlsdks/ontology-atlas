@@ -85,5 +85,28 @@
     "lookingStill": "Waiting for the disk to answer.",
     "leadFacts": "{read, number} of {count, number} read. You can choose already.",
     "folded": "{count, number}{ticked, plural, =0 {} other { · # ticked}}"
+  },
+  "all": {
+    "title": "All projects",
+    "count": "{count, plural, one {# project} other {# projects}}",
+    "waits": "AI is waiting for your answer in {name}",
+    "waitsMany": "AI is waiting for your answer in {count, number} projects",
+    "lead": "Each project has its own map. Press one to open it.",
+    "waitsJust": "Just asked for your answer",
+    "waitsFor": "Waiting for your answer for {minutes, plural, one {# minute} other {# minutes}}",
+    "waitsHours": "Waiting for your answer for {hours, plural, one {# hour} other {# hours}}",
+    "works": "AI is working",
+    "noMap": "No map yet",
+    "gone": "Cannot be found",
+    "tooLarge": "Large map",
+    "unread": "Map could not be read",
+    "inFolder": "{folder} folder",
+    "choose": "Choose projects",
+    "emptyTitle": "No project is open",
+    "emptyBody": "Choose what to see from a folder.",
+    "endsTitle": "Open {name}?",
+    "endsBody": "An agent is working in the open conversation. Opening another project ends that conversation; files already changed stay.",
+    "stay": "Stay",
+    "open": "Open"
   }
 }

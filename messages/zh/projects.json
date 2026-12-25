@@ -85,5 +85,28 @@
     "lookingStill": "正在等待磁盘响应。",
     "leadFacts": "已读取 {read, number} / {count, number} 个。现在就可以选择。",
     "folded": "{count, number} 个{ticked, plural, =0 {} other { · 已选 # 个}}"
+  },
+  "all": {
+    "title": "所有项目",
+    "count": "{count, number} 个项目",
+    "waits": "AI 正在 {name} 等你回答",
+    "waitsMany": "AI 正在 {count, number} 个项目等你回答",
+    "lead": "每个项目都有自己的地图，点按即可打开。",
+    "waitsJust": "刚开始等你回答",
+    "waitsFor": "已等你回答 {minutes, number} 分钟",
+    "waitsHours": "已等你回答 {hours, number} 小时",
+    "works": "AI 正在工作",
+    "noMap": "还没有地图",
+    "gone": "找不到",
+    "tooLarge": "大地图",
+    "unread": "无法读取地图",
+    "inFolder": "{folder} 文件夹",
+    "choose": "选择项目",
+    "emptyTitle": "没有打开的项目",
+    "emptyBody": "请从文件夹中选择要看的项目。",
+    "endsTitle": "要打开 {name} 吗？",
+    "endsBody": "智能体正在当前对话中工作。打开其他项目会结束这段对话，已修改的文件保持不变。",
+    "stay": "留在这里",
+    "open": "打开"
   }
 }
