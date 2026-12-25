@@ -35,7 +35,8 @@ are idle. Then Open Ontology Atlas and Quit Ontology Atlas.
 
 - **A press.** For the repository open in the window, a line that waits opens
   [Needs you](for-you.md) and any other opens [Work](work-status.md), without loading the page again.
-  Atlas shows no session of another project, or of a folder outside Git, so that line opens a submenu instead: it says to
+  Atlas shows no session of another project, of a folder outside Git, or that runs in the
+  background with no terminal, so such a line opens a submenu instead: it says to
   answer where the session runs, and lists the project's other sessions.
 - **Times.** "Since 3:12 PM" is written as the Mac writes times, with the weekday for another day. It
   stands only where Atlas saw the change; a session that waited already when Atlas first looked has no
@@ -49,7 +50,7 @@ are idle. Then Open Ontology Atlas and Quit Ontology Atlas.
 
 ## What it reads
 
-It asks for the session lists that Work reads, under the same switch, **Session status**: when Atlas
+It asks for the session lists that Work reads, under the same switch, **Session status** (Settings › Work, which the menu opens while it is off): when Atlas
 starts, a second after a session's file changed, never oftener than every ten seconds, and every five
 minutes otherwise. It asks every minute while one list cannot be read, or after sessions twice changed
 with no file telling of it, until one tells again. Only sessions in folders you chose in Atlas count, in

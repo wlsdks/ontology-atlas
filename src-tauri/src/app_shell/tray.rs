@@ -25,6 +25,7 @@ const NATIVE_TRAY_ID: &str = "ontology-atlas-tray";
 const NATIVE_TRAY_OPEN_ID: &str = "ontology-atlas-tray-open";
 const NATIVE_TRAY_NEEDS_YOU_ID: &str = "ontology-atlas-tray-needs-you";
 const NATIVE_TRAY_WORK_ID: &str = "ontology-atlas-tray-work";
+const NATIVE_TRAY_SESSION_STATUS_ID: &str = "ontology-atlas-tray-session-status";
 const NATIVE_TRAY_QUIT_ID: &str = "ontology-atlas-tray-quit";
 
 /// The item and its whole menu as they are to look.
@@ -91,6 +92,7 @@ fn pressed(app: &AppHandle, id: &str) {
         NATIVE_TRAY_OPEN_ID => show_main_window(app),
         NATIVE_TRAY_NEEDS_YOU_ID => show_page(app, OwnPage::NeedsYou),
         NATIVE_TRAY_WORK_ID => show_page(app, OwnPage::Work),
+        NATIVE_TRAY_SESSION_STATUS_ID => show_page(app, OwnPage::SessionStatus),
         NATIVE_TRAY_QUIT_ID => ask_to_quit(app),
         _ => {}
     }
@@ -179,6 +181,7 @@ fn drawn(app: &AppHandle, line: &Line) -> tauri::Result<Box<dyn IsMenuItem<Wry>>
                 Press::Window => NATIVE_TRAY_OPEN_ID,
                 Press::NeedsYou => NATIVE_TRAY_NEEDS_YOU_ID,
                 Press::Work => NATIVE_TRAY_WORK_ID,
+                Press::SessionStatus => NATIVE_TRAY_SESSION_STATUS_ID,
                 Press::Quit => NATIVE_TRAY_QUIT_ID,
             };
             Box::new(MenuItem::with_id(app, id, plain(text), true, None::<&str>)?)

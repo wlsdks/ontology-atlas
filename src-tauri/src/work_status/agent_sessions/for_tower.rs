@@ -103,6 +103,7 @@ fn told_sessions(text: &str) -> Option<Vec<ToldSession>> {
             started_at_ms: entry.get("startedAt")?.as_i64()?,
             folder: normalize(&word(entry, "cwd")?),
             doing: doing_of(said),
+            is_in_background: word(entry, "kind").as_deref() == Some("background"),
         });
     }
     Some(told)
@@ -151,6 +152,18 @@ mod tests {
         ] {
             assert_eq!(states(&of(words)), Some(vec![(7, state)]), "{words}");
         }
+    }
+
+    #[test]
+    fn a_session_with_no_terminal_is_told_as_one_in_the_background() {
+        let of = |kind: &str| {
+            let told = told_sessions(&format!(
+                r#"[{{"pid":7,"cwd":"/code","startedAt":1,"kind":"{kind}","state":"blocked"}}]"#
+            ));
+            told.expect("a list")[0].is_in_background
+        };
+        assert!(of("background"));
+        assert!(!of("interactive"));
     }
 
     #[test]

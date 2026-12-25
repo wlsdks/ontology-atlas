@@ -163,10 +163,10 @@ impl Phrase<'_> {
                 "正在读取 Claude Code 会话列表",
             ]),
             Self::SwitchedOff => same([
-                "Turn on session status in Work…",
-                "작업 화면에서 세션 상태 켜기…",
-                "「作業」でセッション状態をオンにする…",
-                "在“工作”中打开会话状态…",
+                "Turn on session status in Settings…",
+                "설정에서 세션 상태 켜기…",
+                "設定でセッション状態をオンにする…",
+                "在设置中打开会话状态…",
             ]),
             Self::Calm => same([
                 "No session needs you",

@@ -28,6 +28,8 @@ pub(super) enum Press {
     Window,
     NeedsYou,
     Work,
+    /// The setting that has the lists read.
+    SessionStatus,
     Quit,
 }
 
@@ -104,7 +106,7 @@ pub(super) fn item(standing: &Standing, language: Language) -> Item {
 }
 
 /// The whole menu. `open` is the folder the window holds: only its sessions can be answered or seen
-/// there, and only where it is a repository, so a press on any other line opens what is known of it
+/// there, and only where it is a repository, and none that runs in the background, so a press on any other line opens what is known of it
 /// instead. `clock` writes a moment as the system does.
 pub(super) fn lines(
     standing: &Standing,
@@ -122,7 +124,9 @@ pub(super) fn lines(
     };
     let mut parts = match standing.not_asked {
         Some(NotAsked::NoFolder) => vec![vec![writer.press(Phrase::NoFolder, Press::Window)]],
-        Some(NotAsked::SwitchedOff) => vec![vec![writer.press(Phrase::SwitchedOff, Press::Work)]],
+        Some(NotAsked::SwitchedOff) => vec![vec![
+            writer.press(Phrase::SwitchedOff, Press::SessionStatus),
+        ]],
         Some(NotAsked::NotToldYet) => vec![vec![writer.aside(Phrase::Reading)]],
         None => writer.known(standing),
     };
@@ -243,7 +247,9 @@ impl Writer<'_> {
             (_, None) => String::new(),
         };
         let text = self.language.row(self.name(project), &what);
-        if self.is_open(project) {
+        // Needs you and Work show the sessions of a window or a terminal alone.
+        let is_shown = here.iter().any(|row| !row.is_in_background);
+        if self.is_open(project) && is_shown {
             let press = match state {
                 Strongest::Waits => Press::NeedsYou,
                 _ => Press::Work,

@@ -39,6 +39,8 @@ pub struct ToldSession {
     pub folder: PathBuf,
     /// `Unclear` where it runs in words we do not know. It may wait.
     pub doing: Doing,
+    /// It runs in no window or terminal.
+    pub is_in_background: bool,
 }
 
 /// Why no list was asked for, so that nothing is known.
@@ -257,6 +259,7 @@ impl Post {
                 project: projects.holding(&session.folder)?.clone(),
                 title: None,
                 doing,
+                is_in_background: session.is_in_background,
                 is_from_before: self.counted.holding(&session.folder).is_none(),
             })
         });

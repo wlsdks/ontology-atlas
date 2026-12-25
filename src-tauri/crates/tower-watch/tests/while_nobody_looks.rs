@@ -70,6 +70,7 @@ impl Surroundings for Claude {
             started_at_ms: 1,
             folder: "/code/shop/src".into(),
             doing,
+            is_in_background: false,
         };
         let doing = *self.does.borrow();
         Ok(vec![ToldHome {

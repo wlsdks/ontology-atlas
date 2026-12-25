@@ -66,6 +66,7 @@ fn session(process: u32, folder: &str, doing: Doing) -> ToldSession {
         started_at_ms: 1,
         folder: folder.into(),
         doing,
+        is_in_background: false,
     }
 }
 

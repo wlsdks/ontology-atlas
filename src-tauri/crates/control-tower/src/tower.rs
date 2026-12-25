@@ -70,6 +70,8 @@ pub struct Agent {
     /// What it was asked, or its session's name.
     pub title: Option<String>,
     pub doing: Doing,
+    /// It runs in no window or terminal.
+    pub is_in_background: bool,
     /// Its project did not count at the reading before, so it may have done this for hours.
     pub is_from_before: bool,
 }
@@ -273,6 +275,7 @@ fn projects(agents: &BTreeMap<(Kind, &AgentId), Told<'_>>) -> Vec<Project> {
             agent: id.0.clone(),
             title: agent.title.clone(),
             doing: agent.doing,
+            is_in_background: agent.is_in_background,
             since_at: *since_at,
             standing: *standing,
         });

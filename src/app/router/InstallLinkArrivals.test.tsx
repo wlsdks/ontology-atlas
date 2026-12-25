@@ -5,12 +5,13 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
 import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
+import { OPEN_SETTINGS_EVENT, useSurfaceRequest, useSurfacesCloseRequest } from '@/shared/lib/keyboard/surface-requests';
 import { Dialog } from '@/shared/ui';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 
@@ -49,11 +50,12 @@ function Screen() {
   );
 }
 
-const open = () =>
+const open = (beside: ReactNode = null) =>
   renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
       <InstallLinkArrivals />
       <Screen />
+      {beside}
     </IntlProvider>,
     { address: '/ko/topology/?p=concept' },
   );
@@ -149,5 +151,39 @@ describe('a line pressed in the menu bar', () => {
     }
     history.back();
     await waitFor(() => expect(router.state.location.href).toBe('/ko/topology/?p=concept'));
+  });
+
+  it('opens a setting over the screen on show, in a settings sheet that was open or not', async () => {
+    /** Opens and closes as `AppSettingsMenu` does. */
+    function Settings() {
+      const [isOpen, setOpen] = useState(false);
+      const [shown, setShown] = useState('');
+      useSurfacesCloseRequest(isOpen, () => setOpen(false));
+      useSurfaceRequest(OPEN_SETTINGS_EVENT, ({ settingId = '' }) => {
+        setShown(settingId);
+        if (!isOpen) setOpen(true);
+        return true;
+      });
+      return isOpen ? <p>{`settings at ${shown}`}</p> : null;
+    }
+    const { router } = await open(<Settings />);
+    fireEvent.click(screen.getByText('Open another dialog'));
+    await screen.findByTestId('other-dialog');
+    for (const _press of [1, 2]) {
+      waiting = 'setting:workshop-read-sessions';
+      await act(() => emit('install-link-waiting'));
+      await screen.findByText('settings at workshop-read-sessions');
+    }
+
+    await waitFor(() => expect(screen.queryByTestId('other-dialog')).toBeNull());
+    expect(router.state.location.href).toBe('/ko/topology/?p=concept');
+  });
+
+  it('goes to Work for a setting where the screen on show has none', async () => {
+    const { router } = await open();
+    waiting = 'setting:workshop-read-sessions';
+    await act(() => emit('install-link-waiting'));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ko/work-status/'));
   });
 });

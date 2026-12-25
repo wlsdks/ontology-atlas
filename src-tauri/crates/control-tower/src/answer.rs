@@ -100,6 +100,8 @@ pub struct Row {
     pub agent: String,
     pub title: Option<String>,
     pub doing: Doing,
+    /// It runs in no window or terminal, so a screen that finds sessions by theirs does not show it.
+    pub is_in_background: bool,
     /// When it was first seen doing this, late by at most the time between two looks. None where it did
     /// so at the first look that is held, since it may have begun long before.
     pub since_at: Option<Moment>,

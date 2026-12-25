@@ -27,6 +27,7 @@ fn agents(sessions: &[(u32, &str, Doing)]) -> Vec<Agent> {
         },
         title: None,
         doing: *doing,
+        is_in_background: false,
         is_from_before: false,
     };
     sessions.iter().map(agent).collect()
@@ -238,6 +239,19 @@ fn a_wait_outside_a_repository_is_not_sent_to_a_screen_that_does_not_show_it() {
 }
 
 #[test]
+fn a_wait_in_the_background_is_not_sent_to_a_screen_that_does_not_show_it() {
+    let mut waits = agents(&[(1, "/code/atlas", Doing::WaitsForLeave)]);
+    waits[0].is_in_background = true;
+    let mut tower = Tower::default();
+    tower.ask([source()]);
+    tower.read(&source(), Ok(waits), at(0));
+    assert_eq!(
+        menu(&standing(&tower), "/code/atlas"),
+        "atlas: waiting for approval\n  (Answer where this session runs)\n"
+    );
+}
+
+#[test]
 fn looks_that_never_succeeded_read_as_reading_and_not_as_calm() {
     let mut standing = not_asked(NotAsked::NotToldYet);
     standing.not_asked = None;
@@ -269,7 +283,7 @@ fn each_reason_to_know_nothing_has_its_own_line_and_never_reads_as_calm() {
         ),
         (
             NotAsked::SwitchedOff,
-            "Turn on session status in Work… > Work\n",
+            "Turn on session status in Settings… > SessionStatus\n",
             "Ontology Atlas, session status off",
         ),
         (

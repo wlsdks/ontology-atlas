@@ -153,12 +153,14 @@ pub(crate) fn keep_install_link<R: Runtime>(
     keep_address(app, format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"))
 }
 
-/// A screen the menu bar's menu leads to. No link from outside names one.
+/// Where the menu bar's menu leads. No link from outside names one.
 #[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OwnPage {
     NeedsYou,
     Work,
+    /// The setting that has session lists read, over the screen on show.
+    SessionStatus,
 }
 
 /// Has the page go to one of its own screens, as [`keep_install_link`] does for the form.
@@ -167,6 +169,7 @@ pub(crate) fn keep_own_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) -> ta
     let address = match page {
         OwnPage::NeedsYou => "/for-you/",
         OwnPage::Work => "/work-status/",
+        OwnPage::SessionStatus => "setting:workshop-read-sessions",
     };
     keep_address(app, address.to_string())
 }
@@ -592,5 +595,14 @@ mod tests {
             let screen = routes.join(format!("{}.tsx", address.trim_matches('/')));
             assert!(screen.is_file(), "{}", screen.display());
         }
+        keep_own_page(window.app_handle(), OwnPage::SessionStatus).unwrap();
+        let taken = taken_by_the_page(&window).expect("a setting");
+        let id = taken
+            .strip_prefix("setting:")
+            .expect("the page's word for one");
+        let settings = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../src/widgets/app-settings-menu/model/catalog/workshop.ts");
+        let settings = std::fs::read_to_string(settings).unwrap();
+        assert!(settings.contains(&format!("id: '{id}'")), "{id}");
     }
 }

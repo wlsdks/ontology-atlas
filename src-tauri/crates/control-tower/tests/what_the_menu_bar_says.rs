@@ -19,6 +19,7 @@ fn agent(id: &str, project: &str, doing: Doing) -> Agent {
         },
         title: None,
         doing,
+        is_in_background: false,
         is_from_before: false,
     }
 }
