@@ -1,7 +1,7 @@
 [package]
 name = "turn-engine"
 version = "0.1.0"
-description = "Every conversation with an agent and its turns; today the agent protocol: its lines, and the client that speaks it"
+description = "Every conversation with an agent and its turns: the agent protocol, and the state of a conversation"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -20,6 +20,7 @@ doctest = false
 test-hooks = []
 
 [dependencies]
+iso-time = { path = "../iso-time" }
 # The lines are JSON-RPC. `raw_value` keeps what an agent nests in a line as the text it sent, unread
 # until something wants it. The published `agent-client-protocol-schema` is not used: it switches on
 # `serde_json`'s `preserve_order` for the whole app and refuses lines the app accepts today.

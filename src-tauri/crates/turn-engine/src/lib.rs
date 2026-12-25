@@ -1,11 +1,23 @@
-//! Conversations with an agent. So far it holds the pipe to an agent program: the lines of the agent
-//! protocol and the client that speaks it. The conversations themselves still run in the page.
+//! Conversations with an agent: the lines of the agent protocol, the client that speaks it, and the
+//! state of one conversation. Nothing here starts a program or judges a question, and no command
+//! reaches a conversation yet: those of the app still run in the page.
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
+mod conversation;
 mod limits;
 mod protocol;
 
+pub use conversation::{
+    Adapter, AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Asking, Author, Beginning,
+    CallDoes, CallOutput, CallPatch, CallRow, CallState, Card, Change, Closing, ContextFill,
+    Conversation, Effect, EndBecause, EndedEarly, EndedRequest, Followed, Found, HolderRemark,
+    Judged, LimitUse, Limits, LogNote, Memory, ModeAdvice, ModeKind, ModesBefore, MovedInto,
+    NotChosen, NotSent, Offered, Offers, OpenedBy, OpensIn, Past, Phase, PlanProgress, PlanSteps,
+    Position, ProgramEnd, Published, Refusal, RefusedBecause, Remark, Remembered, Request, Resume,
+    Row, RowBody, RowChange, RowId, Rows, Ruling, RunningTurn, Shown, Standing, StopTaken, Subject,
+    Told, ToldWork, Trouble, TurnId, TurnOutcome, TurnStage, Usage, View, WaitsFor, WorkWord,
+};
 pub use limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
 pub use protocol::client::{
     CallFailure, Heard, ModeHabits, ModeMove, ModeNews, Notice, OpenedSession, Opening,

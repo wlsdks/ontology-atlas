@@ -8,7 +8,7 @@ macro_rules! goldens {
     };
 }
 
-pub(super) const GOLDENS: [(&str, &str); 15] = goldens![
+pub(crate) const GOLDENS: [(&str, &str); 15] = goldens![
     "agent-errors",
     "broken-lines",
     "claude-history",
@@ -27,7 +27,7 @@ pub(super) const GOLDENS: [(&str, &str); 15] = goldens![
 ];
 
 /// Lines of a real program, which the page never read here: they hold the types and no reading.
-pub(super) const PROGRAMS: [(&str, &str); 38] = goldens![
+pub(crate) const PROGRAMS: [(&str, &str); 38] = goldens![
     "programs/claude-agent-acp-0.119.2/allow-sent-after-cancel",
     "programs/claude-agent-acp-0.119.2/background-agent-asks-inside-the-turn",
     "programs/claude-agent-acp-0.119.2/background-agent-behind-a-card-then-speech-after-the-turn",
@@ -69,19 +69,19 @@ pub(super) const PROGRAMS: [(&str, &str); 38] = goldens![
 ];
 
 /// A cancel Atlas would have written behind half a line: broken on purpose, so no line of Atlas.
-pub(super) const GLUED: &str = "programs/claude-agent-acp-0.119.2/cancel-glued-to-a-broken-line";
+pub(crate) const GLUED: &str = "programs/claude-agent-acp-0.119.2/cancel-glued-to-a-broken-line";
 
-pub(super) fn all_goldens() -> impl Iterator<Item = (&'static str, &'static str)> {
+pub(crate) fn all_goldens() -> impl Iterator<Item = (&'static str, &'static str)> {
     GOLDENS.into_iter().chain(PROGRAMS)
 }
 
-pub(super) enum Entry<'a> {
+pub(crate) enum Entry<'a> {
     FromAtlas(&'a str),
     FromAgent(String),
     Reading(Value),
 }
 
-pub(super) fn entries(golden: &str) -> impl Iterator<Item = Entry<'_>> {
+pub(crate) fn entries(golden: &str) -> impl Iterator<Item = Entry<'_>> {
     golden.lines().map(|line| {
         let (who, said) = line.split_at(2);
         match who {
@@ -106,7 +106,7 @@ fn expanded(line: &str) -> String {
     format!("{before}{}{after}", letter.repeat(count))
 }
 
-pub(super) fn value(json: &str) -> Value {
+pub(crate) fn value(json: &str) -> Value {
     serde_json::from_str(&whole_characters::in_json_text(
         json.trim_matches('\u{feff}'),
     ))
