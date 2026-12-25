@@ -20,6 +20,9 @@
      an unlisted folder's state;
    - a started work's worktree, beside its repository, and its branch, until
      the person removes them;
+   - a line per started work (where it runs, what it was in at most 80
+     characters, its name, tool, conversation id and start time) until the
+     person takes it off the list or Git no longer lists its worktree;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.
