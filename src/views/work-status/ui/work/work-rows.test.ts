@@ -7,7 +7,7 @@ import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
-import { agentDoingOf, inHeldOrder, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, seenDoing, workRowsOf, type WorkRow } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
 const asks = (agoMs: number | null): Partial<RunningAgent> => ({
@@ -81,9 +81,17 @@ describe('agentDoingOf', () => {
     expect(agentDoingOf(row({ isListed: true, state: 'finished' }), nothing, 'read')).toBe('rests');
   });
 
-  it('claims no start where the list cannot tell: it is off, or named the session before', () => {
+  it('claims no start where the list is off or named the session before', () => {
     const unlisted = row({ isListed: false, state: 'working' });
     expect(agentDoingOf(unlisted, nothing, 'off')).toBe('runs');
     expect(agentDoingOf(unlisted, new Set(['t1']), 'read')).toBe('runs');
+  });
+
+  it('hears nothing of an agent 12 seconds after it was opened, however the list is read, and starts it no second time', () => {
+    for (const list of ['read', 'noSession', 'notFound', 'pending', 'refused'] as const) {
+      const does = agentDoingOf(row(null), nothing, list);
+      expect([11_999, 12_000, 60_000].map((nowMs) => seenDoing(does, 0, nowMs)), list).toEqual(['starts', 'unheard', 'unheard']);
+    }
+    expect(seenDoing('works', 0, 60_000)).toBe('works');
   });
 });

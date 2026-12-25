@@ -133,21 +133,17 @@ describe('the desk', () => {
     expect(desk.read().endedAtMs).toEqual({ [startedTask.id]: 7000 });
   });
 
-  it('counts work from the look that first saw it, through a pause in looking, and never guesses a start', async () => {
+  it('counts a start from the look that first saw it until the agent has begun', async () => {
     const { desk, clock } = deskOver([startedTask]);
     const look = (atMs: number, does: AgentDoing) => {
       clock.nowMs = atMs;
       desk.sawAgents(new Map([[startedTask.id, does]]));
-      return desk.read().workingSinceMs[startedTask.id];
+      return desk.read().startingSinceMs[startedTask.id];
     };
     await desk.refresh();
-    expect(look(-5000, 'works'), 'the first look saw no beginning').toBeUndefined();
-    expect(look(0, 'starts')).toBeUndefined();
-    expect(desk.read().startingSinceMs[startedTask.id]).toBe(0);
-    expect(look(5000, 'works')).toBe(5000);
-    expect(look(600_000, 'works')).toBe(5000);
-    expect(look(605_000, 'rests')).toBeUndefined();
-    expect(look(900_000, 'works')).toBeUndefined();
+    expect(look(0, 'starts')).toBe(0);
+    expect(look(600_000, 'starts')).toBe(0);
+    expect(look(605_000, 'works')).toBeUndefined();
   });
 
   it.each(['is written to', 'works'] as const)('holds an agent that Continue opened as reopened until it %s', async (then) => {
@@ -232,6 +228,37 @@ describe('starting from the box', () => {
     });
     await desk.startBox(NEW_TASK, '/code/shop');
     expect(desk.read().open).toBe(startedTask.id);
+  });
+
+  it.each([[[NEW_TASK]], [['first', NEW_TASK]]])('leaves the person in a new box they pressed for while the start before was on its way (%s)', async (presses) => {
+    const { desk, link, listed } = deskOver([{ ...startedTask, id: 'first' }]);
+    await desk.refresh();
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'fix the total' });
+    vi.mocked(link.start).mockImplementation(async (id) => {
+      const task = { ...startedTask, id };
+      listed.tasks = [task];
+      return { is: 'started', task };
+    });
+    const start = desk.startBox(NEW_TASK, '/code/shop');
+    presses.forEach(desk.openTask);
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: '', isStarting: false });
+    desk.editBox(NEW_TASK, { text: 'next' });
+    expect(await start).toBe('box-1');
+    expect(link.start).toHaveBeenCalledWith('box-1', expect.objectContaining({ message: 'fix the total' }), expect.anything());
+    expect(desk.read().open).toBe(NEW_TASK);
+    expect(Object.entries(desk.read().boxes).map(([key, { text }]) => [key, text])).toEqual([[NEW_TASK, 'next']]);
+  });
+
+  it('gives back the words of a start that was refused after the person pressed for a new box', async () => {
+    const { desk } = deskOver([], { start: vi.fn(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as const) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'fix the total' });
+    const start = desk.startBox(NEW_TASK, '/code/shop');
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'next' });
+    expect(await start).toBeNull();
+    expect(Object.values(desk.read().boxes)).toMatchObject([{ id: 'box-1', text: 'fix the total\n\nnext', isStarting: false, refusal: { is: 'noCommit' } }]);
   });
 });
 

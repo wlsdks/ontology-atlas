@@ -39,7 +39,8 @@ terminals on the right, under
   terminal. A panel never opens by itself.
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
-  says the length and shows no part. A press opens its terminal, where it is
+  shows the agent's own note and the length, never a part. Where nothing names
+  the request it says to answer in the terminal. A press opens its terminal, where it is
   answered. While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
@@ -47,7 +48,8 @@ terminals on the right, under
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
-  with the rest adds up to the total. A place another task also changed says so.
+  with the rest adds up to the total. A file or place another task also changed says so,
+  with that task's name under it.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -68,8 +70,19 @@ terminals on the right, under
 - **Rename, take off.** A name typed over the task's is kept. Taking a row off
   the list removes no file. Its line is gone at the press, so it stays off if Atlas
   quits at once, and **Put back** writes it again.
-- **Opened again.** An agent that Continue opened says **Opened again**, not
-  Finished, until it is given something to do.
+- **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is
+  given something to do, and keeps its changed lines.
+- **Finished** counts from the agent's last answer, also one that ran no command.
+- **Look at its terminal.** An agent that Claude Code's list does not name 12
+  seconds after it was opened asks something there, so the row says that and no
+  longer that it starts or runs. The note about the trust question stands at a
+  first start; after Continue only where the agent is as slow as that.
+- **A folder that went while its agent runs** is named in the row and under the
+  terminal.
+- **What opens first** is who waits longest, else the task last in front, also
+  after a restart.
+- **A task's name** is the first sentence of its message, without its period and
+  at most 80 characters, the same after a restart.
 - **A disk that runs short** is told at the list's foot, and in the title bar
   while the list is folded; a press opens Resources.
 

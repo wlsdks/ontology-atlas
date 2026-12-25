@@ -471,3 +471,62 @@ it('says that the disk runs short at the foot of the list, and above it once tha
   fireEvent.click(screen.getByTestId('work-disk'));
   expect(openTab).toHaveBeenCalledExactlyOnceWith('resources');
 });
+
+const live = { ...ended, id: 't-live', agent: { is: 'running' } } as const;
+
+it.each(['Enter', 'Escape'])('gives the terminal the focus back once a name is given or let go with %s', async (key) => {
+  const focus = vi.fn();
+  focusOf.set(live.id, focus);
+  await drawKept({ title: 'first', terminals: [live], canContinue: false });
+  fireEvent.click(screen.getByTestId('work-name'));
+  fireEvent.click(await screen.findByTestId('work-rename-press'));
+  focus.mockClear();
+  fireEvent.keyDown(screen.getByRole('textbox', { name: words.rename }), { key });
+  await waitFor(() => expect(focus).toHaveBeenCalledOnce());
+});
+
+it('leaves the focus where a press put it that also closed the name', async () => {
+  const focus = vi.fn();
+  focusOf.set(live.id, focus);
+  await drawKept({ title: 'first', terminals: [live], canContinue: false });
+  fireEvent.click(screen.getByTestId('work-name'));
+  fireEvent.click(await screen.findByTestId('work-rename-press'));
+  focus.mockClear();
+  act(() => screen.getByTestId('work-new').focus());
+  await screen.findByTestId('work-name');
+  expect(focus).not.toHaveBeenCalled();
+});
+
+it('speaks of the trust question at a first start, and not to a task Claude Code went on with before', async () => {
+  await drawKept({ id: 'new-one', fromEarlierRun: null, terminals: [{ ...live, id: 't-first' }] });
+  expect(screen.getByTestId('work-trust')).toBeInTheDocument();
+  act(() => workDesk.sawAgents(new Map([['new-one', 'rests']])));
+  cleanup();
+  await drawKept({ id: 'new-one', fromEarlierRun: null, terminals: [{ ...ended, id: 't-first' }, { ...live, id: 't-second' }] });
+  expect(screen.queryByTestId('work-trust'), 'continued in this run').toBeNull();
+  cleanup();
+  listed = [{ ...kept, id: 'kept-one', terminals: [{ ...live, id: 't-again' }] }];
+  await workDesk.refresh();
+  // The desk's clock stands at 0.
+  const { rerender } = render(screenOf(monitorOf({ nowMs: 11_000 })));
+  await screen.findByTestId('work-agent');
+  expect(screen.queryByTestId('work-trust'), 'continued after a restart').toBeNull();
+  rerender(screenOf(monitorOf({ nowMs: 12_000 })));
+  expect(screen.getByTestId('work-trust'), 'it was closed at the question itself').toBeInTheDocument();
+});
+
+it('opens after a restart the task last looked at, by the conversation Atlas keeps of it', async () => {
+  localStorage.setItem('work-last-task', JSON.stringify('s-first'));
+  listed = [{ ...first, id: 'a', session: 's-second', otherConversation: { session: 's-first', hasBegun: true } }, { ...second, id: 'b', session: 's-b' }];
+  await workDesk.refresh();
+  render(screenOf());
+  expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'a');
+  fireEvent.click(rowOf('b'));
+  expect(JSON.parse(localStorage.getItem('work-last-task')!)).toBe('s-b');
+});
+
+it('says under a terminal that still runs that its folder is not in place, and offers to take off nothing that runs', async () => {
+  await drawKept({ terminals: [live], canContinue: false, place: { is: 'gone', branchIsThere: true } });
+  expect(screen.getByTestId('work-place')).toHaveTextContent(words.place.gone);
+  expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
+});

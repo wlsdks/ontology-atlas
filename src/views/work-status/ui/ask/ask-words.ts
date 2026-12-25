@@ -27,9 +27,9 @@ export const goesOn = (line: StepLine | null): boolean => line !== null && line.
 /**
  * The question a request asks: the conversation card's own words, a plain push with how many
  * commits go where, or an outside agent's own question. An outside agent whose question is not
- * known says where to answer instead.
+ * known says `unknown` or, without it, where to answer instead.
  */
-export function useAskQuestion(): (ask: RunningAsk) => string {
+export function useAskQuestion(unknown?: string): (ask: RunningAsk) => string {
   const t = useTranslations('workStatus');
   const card = useTranslations('acpChat.permission');
   const where = useAskWhere();
@@ -40,7 +40,7 @@ export function useAskQuestion(): (ask: RunningAsk) => string {
       if (ask.step?.step.line.full != null) return card('commandTitle');
       const file = writtenFile(ask);
       if (file !== null) return t('ask.changeFile', { file });
-      return ask.waitsFor === 'approval' ? card('unknownTarget') : where(ask);
+      return ask.waitsFor === 'approval' ? (unknown ?? card('unknownTarget')) : where(ask);
     }
     const { question } = ask;
     if (question.kind === 'push') return t('ask.push', { count: question.count, remote: question.remote });

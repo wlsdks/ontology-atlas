@@ -82,7 +82,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
           {isAskedInFull ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1"><TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
-              {glyph === 'done' && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
+              {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
             </span>
           )}
         </span>
@@ -94,10 +94,10 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
   );
 }
 
-/** What a waiting agent asks: its whole command, how long it is where it would not fit, or its question where no command is known. */
+/** What a waiting agent asks: its whole command, the agent's own note of one that would not fit, or its question where no command is known. */
 function Asked({ session }: { session: ListRow }) {
   const t = useTranslations('workStatus.startWork');
-  const question = useAskQuestion();
+  const question = useAskQuestion(t('answerThere'));
   const ask = session.agent.ask!;
   const command = askedCommandOf(session);
   if (command.is === 'whole') {
@@ -107,9 +107,12 @@ function Asked({ session }: { session: ListRow }) {
       </code>
     );
   }
+  const count = command.is === 'long' ? command.letters : 0;
+  const long = command.is === 'unknown' ? null : command.note ? { says: command.note, under: t('noteOf', { count }) } : { says: t('wantsCommand'), under: t(ask.kind === 'atlas' ? 'readInChat' : 'readThere', { count }) };
   return (
-    <span data-testid="work-asked" className="line-clamp-2 pb-0.75 text-body leading-body text-[color:var(--color-text-primary)]">
-      {command.is === 'long' ? t(ask.kind === 'atlas' ? 'longCommandChat' : 'longCommand', { count: command.letters }) : question(ask)}
+    <span data-testid="work-asked" className="block pb-0.75">
+      <span className="line-clamp-2 wrap-anywhere text-body leading-body text-[color:var(--color-text-primary)]">{long ? long.says : question(ask)}</span>
+      {long ? <span data-testid="work-asked-length" className="block text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{long.under}</span> : null}
     </span>
   );
 }

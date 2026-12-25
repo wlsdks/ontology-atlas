@@ -15,6 +15,7 @@ import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { DiskShortLine } from './DiskShortLine';
 import { ElsewhereStage } from './ElsewhereStage';
+import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { NAME_CLASS, TaskHead } from './head/TaskHead';
@@ -28,7 +29,7 @@ import { TaskStage } from './TaskStage';
 import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { useTaskChanges } from './use-task-changes';
 import { WorkList } from './WorkList';
-import { agentDoingOf, inHeldOrder, runsElsewhere, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
@@ -82,7 +83,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     const { key } = row;
     const does = doing.get(key) ?? 'rests';
     const isReopened = row.kind === 'task' && state.reopened.has(agentTerminalOf(row.task)?.id ?? '');
-    return { isReopened, doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
+    return { isReopened, doing: seenDoing(does, state.startingSinceMs[key], nowMs) };
   };
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
@@ -95,7 +96,8 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
-  const opensFirst = selectedTask ?? longestWait ?? state.open ?? newest;
+  const [lastTask] = useState(readLastTask);
+  const opensFirst = selectedTask ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
   const [presses, setPresses] = useState(0);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
@@ -139,6 +141,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const diskShort = (at: 'foot' | 'bar') => (freeGb === null ? null : <DiskShortLine freeGb={freeGb} at={at} onOpen={() => go.openTab('resources')} />);
 
   const task = shown?.kind === 'task' ? shown.task : null;
+  useEffect(() => {
+    if (task) keepLastTask(task);
+  }, [task]);
   const changesOf = useTaskChanges(monitor, work.rows, task);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
@@ -254,7 +259,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
         {elsewhere ? (
           <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
         ) : task && shown ? (
-          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} />
+          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} />
         ) : isShown ? (
           // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
           <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">

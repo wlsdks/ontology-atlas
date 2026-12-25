@@ -116,11 +116,11 @@ function PartRow({ part, name, most, isOpen, isJustNow, onPress }: { part: Part;
 function OverlapLines({ read, taskName, placeName }: { read: ReadChanges; taskName: (task: string) => string | null; placeName: (of: PlaceOf) => string }) {
   const t = useTranslations('workStatus.startWork.pane.overlap');
   const overlaps = overlapsOf(read, taskName);
-  const said = ({ name, paths, of }: (typeof overlaps)[number]) => {
+  const said = ({ paths, of }: (typeof overlaps)[number]) => {
     const [path] = paths;
-    if (path === undefined) return t('part', { task: name, part: placeName(of) });
-    if (paths.length > 1) return t('files', { task: name, count: paths.length });
-    return t.rich('file', { task: name, path: lastOf(path), file: (inner: ReactNode) => <span className="font-terminal text-code">{inner}</span> });
+    if (path === undefined) return t('part', { part: placeName(of) });
+    if (paths.length > 1) return t('files', { count: paths.length });
+    return t.rich('file', { path: lastOf(path), file: (inner: ReactNode) => <span className="font-terminal text-code">{inner}</span> });
   };
   const more = overlaps.length - OVERLAPS_SHOWN;
   if (overlaps.length === 0) return null;
@@ -129,7 +129,10 @@ function OverlapLines({ read, taskName, placeName }: { read: ReadChanges; taskNa
       {overlaps.slice(0, OVERLAPS_SHOWN).map((overlap) => (
         <li key={overlap.task} data-testid="work-overlap" className="flex gap-2">
           <span className="mt-0.75"><OverlapGlyph /></span>
-          <span className="min-w-0 wrap-anywhere">{said(overlap)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block wrap-anywhere">{said(overlap)}</span>
+            <span title={overlap.name} className="block truncate text-[color:var(--color-text-secondary)]">{overlap.name}</span>
+          </span>
         </li>
       ))}
       {more > 0 ? <li className="pl-5.5 text-[color:var(--color-text-secondary)]">{t('rest', { count: more })}</li> : null}

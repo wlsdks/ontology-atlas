@@ -70,8 +70,6 @@ export interface DeskState {
   endedAtMs: Readonly<Record<string, number>>;
   /** Since when a task's agent is seen starting, by task. */
   startingSinceMs: Readonly<Record<string, number>>;
-  /** Since when a task's agent works, by task; none when nobody saw it begin. */
-  workingSinceMs: Readonly<Record<string, number>>;
   /** The box for a new task by `NEW_TASK`, and by its task each failed row the person changed. */
   boxes: Readonly<Record<string, StartBox>>;
   /** Tasks the person ended while they were being started, until the list says they are over. */
@@ -100,8 +98,6 @@ export type AgentDoing = 'starts' | 'runs' | 'works' | 'rests';
 const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>) =>
   Object.keys(one).length === Object.keys(other).length && Object.entries(one).every(([key, value]) => other[key] === value);
 
-/** Monitor reads every five seconds; after longer than this nobody saw when an agent began to work. */
-const UNSEEN_STOP_MS = 15_000;
 /** A row appears as soon as Rust has the start; the whole answer comes after the repository's own set-up. */
 const ROW_POLL_MS = 150;
 const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
@@ -169,7 +165,7 @@ export const stageContinues = (task: StartedTask): boolean => hasEnded(task) && 
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   let lastLook: ListLook | null = null;
@@ -179,8 +175,6 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   const closed = new Set<string>();
   const tidied = new Set<string>();
   const numbers = new Map<string, number>();
-  let seen: ReadonlyMap<string, AgentDoing> = new Map();
-  let lookedAtMs = -Infinity;
   let asked = 0;
 
   function set(next: Partial<DeskState>) {
@@ -336,6 +330,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     set({ boxes });
   }
 
+  /** The box that is being started makes way for an empty one, so the next words are never taken for its own. */
+  function setStartAside() {
+    const { [NEW_TASK]: starting, ...boxes } = state.boxes;
+    if (starting?.isStarting) set({ boxes: { ...boxes, [starting.id]: starting, [NEW_TASK]: { ...boxOf({}, ''), id: newId() } } });
+  }
+
+  /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
+  function takeBack({ id, text }: StartBox, refusal: Refusal | null) {
+    emptyBox(id);
+    if (taskOf(id)) return;
+    const written = boxOf(state.boxes, NEW_TASK).text;
+    editBox(NEW_TASK, { id, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+  }
+
   const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch });
 
   async function previewBox(key: string, repositoryPath: string): Promise<StartPreview> {
@@ -355,19 +363,23 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (box.isStarting) return null;
     editBox(key, { isStarting: true, refusal: null });
     const stay = (refusal: Refusal | null) => {
-      editBox(key, { isStarting: false, refusal });
+      if (isAside()) takeBack(box, refusal);
+      else editBox(key, { isStarting: false, refusal });
       return null;
     };
+    // A new box the person asked for meanwhile took the place of this one.
+    const isAside = () => key === NEW_TASK && boxOf(state.boxes, NEW_TASK).id !== box.id;
+    const at = () => (isAside() ? box.id : key);
     let isShown = false;
     const show = () => {
       if (isShown) return;
       isShown = true;
-      const isInView = state.open === key || state.open === box.id;
-      emptyBox(key);
+      const isInView = state.open === at() || state.open === box.id;
+      emptyBox(at());
       if (isInView) set({ open: box.id, refusal: null });
     };
     try {
-      const preview = await previewBox(key, repositoryPath);
+      const preview = await previewBox(at(), repositoryPath);
       if (preview.is === 'refused') return stay(preview.why);
       if (preview.problem) return stay(null);
       const answering = link.start(box.id, { ...requestOf(box, repositoryPath), branch: preview.branch }, SIZE_BEFORE_SHOWN);
@@ -384,8 +396,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       await refresh();
       if (answer.is === 'refused') {
         // What was on offer may be what was refused, such as a name taken meanwhile.
+        const refused = stay(answer.why);
         void previewBox(key, repositoryPath);
-        return stay(answer.why);
+        return refused;
       }
       show();
       if (answer.is === 'withoutAgent' && answer.why.is !== 'ended') set({ refusal: { task: answer.task.id, why: answer.why } });
@@ -450,6 +463,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     refresh,
     terminal,
     openTask(open: string) {
+      if (open === NEW_TASK) setStartAside();
       // Why this very task could not be changed is what the person opens it to read.
       if (open !== state.open) set({ open, isPlaced: true, refusal: state.refusal?.task === open ? state.refusal : null });
       else if (!state.isPlaced) set({ isPlaced: true });
@@ -478,18 +492,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     sawAnswer(terminal: string) {
       if (!state.answeredBack.has(terminal)) set({ answeredBack: new Set(state.answeredBack).add(terminal) });
     },
-    /**
-     * What each task's agent does at one look of Monitor. Work goes on through a pause in looking: only the
-     * person starts it again after a stop, and they do so here.
-     */
+    /** What each task's agent does at one look of Monitor. */
     sawAgents(doing: ReadonlyMap<string, AgentDoing>) {
       const atMs = now();
-      const isContinued = atMs - lookedAtMs <= UNSEEN_STOP_MS;
-      const wasDoing = seen;
-      lookedAtMs = atMs;
-      seen = doing;
       const startingSinceMs: Record<string, number> = {};
-      const workingSinceMs: Record<string, number> = {};
       const begun = new Set(state.begun);
       let { reopened } = state;
       for (const [id, does] of doing) {
@@ -498,12 +504,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
         if (terminal && (does === 'works' || does === 'rests')) begun.add(terminal.id);
         if (terminal && does === 'works') reopened = without(reopened, terminal.id);
         if (does === 'starts') startingSinceMs[id] = state.startingSinceMs[id] ?? atMs;
-        const before = state.workingSinceMs[id];
-        if ((does === 'works' || does === 'runs') && before !== undefined) workingSinceMs[id] = before;
-        else if (does === 'works' && isContinued && wasDoing.get(id) !== 'works') workingSinceMs[id] = atMs;
       }
-      if (isSame(startingSinceMs, state.startingSinceMs) && isSame(workingSinceMs, state.workingSinceMs) && begun.size === state.begun.size && reopened === state.reopened) return;
-      set({ startingSinceMs, workingSinceMs, begun, reopened });
+      if (isSame(startingSinceMs, state.startingSinceMs) && begun.size === state.begun.size && reopened === state.reopened) return;
+      set({ startingSinceMs, begun, reopened });
     },
     sawEnd(id: string) {
       if (!state.seenEnds.has(id)) set({ seenEnds: new Set(state.seenEnds).add(id) });

@@ -574,9 +574,9 @@
       "notCounted": "未计数",
       "notCountedWhy": "未统计此文件的行数。",
       "overlap": {
-        "file": "{task} 也更改了 <file>{path}</file>",
-        "files": "{task} 也更改了其中 {count} 个文件",
-        "part": "{task} 也更改了 {part}",
+        "file": "另一个任务也更改了 <file>{path}</file>",
+        "files": "另一个任务也更改了其中 {count} 个文件",
+        "part": "另一个任务也更改了{part}",
         "rest": "其他 {count} 个"
       },
       "unread": {
@@ -643,7 +643,6 @@
     "starting": "正在启动",
     "lookThere": "请看终端",
     "runs": "正在运行",
-    "reopened": "已重新打开",
     "agentEndedUnsent": "Claude Code 已结束，你最初写的消息还没有发送。点“继续”会用那条消息开始。",
     "notFound": "没有找到可以接着的对话，所以打开了新的对话。请在那里重新写下要做的事。",
     "notFoundUnsent": "在这里没有找到之前的对话。你最初写的消息在下面，需要的话请复制后发送。",
@@ -716,8 +715,11 @@
     },
     "programFinished": "已结束",
     "programFailed": "失败",
-    "longCommand": "{count} 个字符的命令，在终端中阅读",
-    "longCommandChat": "{count} 个字符的命令，在对话中阅读",
+    "noteOf": "智能体的说明，命令共 {count} 个字符",
+    "wantsCommand": "它想运行一条命令",
+    "readThere": "{count} 个字符，请在终端中阅读",
+    "readInChat": "{count} 个字符，请在对话中阅读",
+    "answerThere": "请在终端中回答",
     "vitals": {
       "unread": "CPU、内存未读取",
       "off": "CPU、内存已关闭"

@@ -11,6 +11,7 @@ import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { ListRow } from '../sessions/list-layout';
+import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
 import type { WorkRow } from './work-rows';
 
@@ -19,7 +20,7 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, isReopened = false) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
@@ -30,7 +31,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         isNewShown={false}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
-        spellOf={() => ({ doing: 'rests', sinceMs: null, isReopened })}
+        spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}
         repositoryOf={() => null}
         changesOf={() => changes}
         nameOf={(row) => row.key}
@@ -50,22 +51,24 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
 }
 
 const rows = () => screen.getAllByTestId('work-row');
-const asks = (command: string | null) => waiting(1, { ...outside, step: command === null ? null : { step: { line: { words: [], full: command, description: null, scriptLines: null, kind: null } } } } as unknown as RunningAsk);
+const glyphs = () => [...document.querySelectorAll<HTMLElement>('[data-glyph]')].map(({ dataset }) => dataset.glyph);
+const asks = (command: string | null, description: string | null = null) => waiting(1, { ...outside, step: command === null ? null : { step: { line: { words: [], full: command, description, scriptLines: null, kind: null } } } } as unknown as RunningAsk);
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-it('writes the whole command a waiting agent asks about, and of a longer one only how long it is', () => {
+it('writes the whole command a waiting agent asks about, and of a longer one the note and the length, never a part', () => {
   const push = 'git push -u origin fix/session-list-config-homes';
   const { show } = drawList([taskRow(asks(push))]);
   expect(screen.getByTestId('work-asked-command')).toHaveTextContent(new RegExp(`^${push}$`));
   const long = `curl ${'x'.repeat(200)}`;
   show([taskRow(asks(long))]);
   expect(screen.queryByTestId('work-asked-command')).toBeNull();
-  expect(screen.getByTestId('work-asked')).toHaveTextContent('205');
-  expect(screen.getByTestId('work-asked')).not.toHaveTextContent('curl');
+  expect(screen.getByTestId('work-asked').textContent).toBe('It wants to run a command205 characters, read it in its terminal');
+  show([taskRow(asks(long, 'Fetch the price list'))]);
+  expect(screen.getByTestId('work-asked').textContent).toBe("Fetch the price listAgent's note, 205-character command");
 });
 
 it('asks the question itself where no command is known, or where the last command is not what it asks about', () => {
@@ -113,14 +116,15 @@ it('writes the name of what ended unseen as strongly as a chosen one, unlike a r
   expect(name()).toContain('--color-text-secondary');
 });
 
-it('calls an agent that Continue opened and nobody has written to yet neither finished nor idle', () => {
+it('calls an agent that Continue opened and nobody has written to yet idle, never finished', () => {
   const at = (state: RunningAgent['state']) => taskRow({ ...sessionOf(1, { state }), group: 'idle' } as ListRow);
-  const { show } = drawList([at('idle')], null, null, true);
+  const { show } = drawList([at('idle')], null, changesIn([{ of: folder('src'), files: [counted('src/a.ts', 7, 1)] }]), { isReopened: true });
   const said = () => screen.getByTestId('work-task-state');
-  expect(said()).toHaveTextContent(/^Opened again$/);
+  expect(said()).toHaveTextContent(/^Idle$/);
   show([at('finished')]);
-  expect(said()).toHaveTextContent(/^Opened again$/);
-  expect(rows()[0]!.querySelector('[data-glyph="done"]')).toBeNull();
+  expect(said()).toHaveTextContent(/^Idle$/);
+  expect(glyphs()).toEqual(['idle']);
+  expect(screen.getByTestId('work-lines'), 'what it changed before still stands').toHaveTextContent('+7−1');
   expect(screen.getByText(startedTask.id).className).toContain('--color-text-secondary');
   show([at('working')]);
   expect(said()).toHaveTextContent(/^Working/);
@@ -138,4 +142,23 @@ it('writes the changed lines of a task once its agent has finished, and not whil
   expect(screen.getByTestId('work-lines')).toHaveTextContent('+214−8');
   show([at('working')]);
   expect(screen.queryByTestId('work-lines')).toBeNull();
+});
+
+it('sends the person to the terminal of an agent nothing is heard of, and does not say that it works', () => {
+  drawList([taskRow(null)], null, null, { doing: 'unheard' });
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(/^Look at its terminal$/);
+  expect(glyphs()).toEqual([]);
+});
+
+it('says where to answer a request nobody can name', () => {
+  const unnamed = waiting(1, { ...outside, question: null } as RunningAsk);
+  drawList([taskRow(unnamed)]);
+  expect(screen.getByTestId('work-asked')).toHaveTextContent(/^Answer in its terminal$/);
+});
+
+it.each(['working', 'finished'] as const)('says that the folder of an agent still %s is not in place', (state) => {
+  const session = { ...sessionOf(1, { state }), group: 'working' } as ListRow;
+  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, place: { is: 'gone', branchIsThere: true } }, session }]);
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(/^Folder not in place$/);
+  expect(glyphs()).toEqual(['stopped']);
 });

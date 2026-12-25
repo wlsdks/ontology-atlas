@@ -574,9 +574,9 @@
       "notCounted": "数えません",
       "notCountedWhy": "このファイルの行数は数えていません。",
       "overlap": {
-        "file": "{task}でも<file>{path}</file>を変更しました",
-        "files": "{task}でもこのうち{count}件を変更しました",
-        "part": "{task}でも{part}を変更しました",
+        "file": "別の作業も<file>{path}</file>を変更しました",
+        "files": "別の作業もこれらのファイルのうち{count}個を変更しました",
+        "part": "別の作業も{part}を変更しました",
         "rest": "ほか{count}件"
       },
       "unread": {
@@ -643,7 +643,6 @@
     "starting": "開始しています",
     "lookThere": "ターミナルを見てください",
     "runs": "実行中",
-    "reopened": "開き直しました",
     "agentEndedUnsent": "Claude Codeが終わり、最初に書いたメッセージはまだ送っていません。「続ける」を押すとそのメッセージで始めます。",
     "notFound": "続ける会話が見つからなかったため、新しい会話が開いています。してほしいことをそこにもう一度書いてください。",
     "notFoundUnsent": "前の会話がここでは見つかりませんでした。最初に書いたメッセージは下にあります。必要ならコピーして送ってください。",
@@ -716,8 +715,11 @@
     },
     "programFinished": "終了",
     "programFailed": "失敗",
-    "longCommand": "{count}文字のコマンド。ターミナルで読めます",
-    "longCommandChat": "{count}文字のコマンド。会話で読めます",
+    "noteOf": "エージェントの説明、コマンドは{count}文字",
+    "wantsCommand": "コマンドを実行しようとしています",
+    "readThere": "{count}文字、ターミナルで読めます",
+    "readInChat": "{count}文字、会話で読めます",
+    "answerThere": "ターミナルで答えてください",
     "vitals": {
       "unread": "CPU、メモリ未取得",
       "off": "CPU、メモリオフ"

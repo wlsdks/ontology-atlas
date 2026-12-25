@@ -78,7 +78,7 @@ it('moves no row while the task goes on, and starts from the largest when it is 
   expect(paths()).toEqual(['docs/a.md', 'cart/a.ts']);
 });
 
-it('says what overlaps by the file, the number of files or the part, and counts further tasks', () => {
+it('says what overlaps by the file, the number of files or the part, then the other task alone, and counts further tasks', () => {
   const read = changesIn([
     { of: concept('cart'), files: [counted('cart/total.ts', 3, 3)], sharedWith: [
       { task: 'A', shares: { kind: 'files', paths: ['cart/total.ts'] } },
@@ -88,7 +88,7 @@ it('says what overlaps by the file, the number of files or the part, and counts 
     ] },
   ]);
   render(drawn(read));
-  expect(screen.getAllByTestId('work-overlap').map((line) => line.textContent)).toEqual(['Task A also changed total.ts', 'Task B also changed Cart total']);
+  expect(screen.getAllByTestId('work-overlap').map((line) => line.textContent)).toEqual(['Another task also changed total.tsTask A', 'Another task also changed Cart totalTask B']);
   expect(screen.getByText('1 more')).toBeVisible();
 });
 

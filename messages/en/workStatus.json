@@ -574,9 +574,9 @@
       "notCounted": "not counted",
       "notCountedWhy": "The lines of this file were not counted.",
       "overlap": {
-        "file": "{task} also changed <file>{path}</file>",
-        "files": "{task} also changed {count} of these files",
-        "part": "{task} also changed {part}",
+        "file": "Another task also changed <file>{path}</file>",
+        "files": "Another task also changed {count} of these files",
+        "part": "Another task also changed {part}",
         "rest": "{count} more"
       },
       "unread": {
@@ -643,7 +643,6 @@
     "starting": "Starting",
     "lookThere": "Look at its terminal",
     "runs": "Running",
-    "reopened": "Opened again",
     "agentEndedUnsent": "Claude Code ended, and your first message was not sent yet. Continue starts with that message.",
     "notFound": "No conversation to go on with was found, so a new one is open. Write there what to do.",
     "notFoundUnsent": "The earlier conversation was not found here. Your first message is below. Copy it and send it if you still need it.",
@@ -716,8 +715,11 @@
     },
     "programFinished": "finished",
     "programFailed": "failed",
-    "longCommand": "A {count}-character command: read it in its terminal",
-    "longCommandChat": "A {count}-character command: read it in its conversation",
+    "noteOf": "Agent's note, {count}-character command",
+    "wantsCommand": "It wants to run a command",
+    "readThere": "{count} characters, read it in its terminal",
+    "readInChat": "{count} characters, read it in its conversation",
+    "answerThere": "Answer in its terminal",
     "vitals": {
       "unread": "CPU, memory not read",
       "off": "CPU, memory off"

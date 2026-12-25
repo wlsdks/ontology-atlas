@@ -32,7 +32,7 @@ export interface TaskHeadProps {
   onRename: (name: string) => Promise<StartedWorkRefusal | null>;
   onEnd: () => void;
   onTakeOff: () => void;
-  /** The question was answered with staying. */
+  /** The question was answered with staying, or another name was given or let go. */
   onStay: () => void;
   ref: Ref<HTMLButtonElement>;
 }
@@ -72,6 +72,8 @@ export function TaskHead({ task, name, isStopping, isTakenOffBelow, runsNothing,
             onClosed={() => {
               setStep(null);
               setRefusal(null);
+              // A press elsewhere closed it too, and has its own focus.
+              if (document.activeElement === document.body) onStay();
             }}
             className={cn(NAME_CLASS, 'w-72')}
           />

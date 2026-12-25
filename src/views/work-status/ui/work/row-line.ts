@@ -4,12 +4,13 @@ import { hasEnded } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
+import { isFolderAway } from './use-place-words';
 import { runsElsewhere, waitsForPerson } from './work-rows';
 
 /** A longer command is read where it is asked: a part of it here would look like the whole. */
 const MOST_LETTERS = 96;
 
-export type AskedCommand = { is: 'whole'; words: string[] } | { is: 'long'; letters: number } | { is: 'unknown' };
+export type AskedCommand = { is: 'whole'; words: string[] } | { is: 'long'; letters: number; note: string | null } | { is: 'unknown' };
 
 /** The command a waiting agent asks about, as the row can show it: whole, or only how long it is. */
 export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
@@ -19,21 +20,23 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
   const words = command.split(/\s+/).filter(Boolean);
   if (words.length === 0) return { is: 'unknown' };
   const letters = [...command].length;
-  return letters > MOST_LETTERS ? { is: 'long', letters } : { is: 'whole', words };
+  return letters > MOST_LETTERS ? { is: 'long', letters, note: line?.description || null } : { is: 'whole', words };
 }
 
-/** The shape before a row; `null` for an agent that has done nothing yet, which none of them says. */
+/** The shape before a row; `null` where only its terminal tells what the agent does. */
 export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>): RowGlyph | null {
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
   if (waitsForPerson(session)) return 'waits';
+  if (task && isFolderAway(task)) return 'stopped';
   if (task && hasEnded(task)) return runsElsewhere(task, session) ? 'works' : 'stopped';
+  if (task && doing === 'unheard') return null;
   if (task && doing !== 'rests') return 'works';
   if (!agent) return 'works';
   const { state, line } = agent;
   // Continue opened it for nothing yet, so whatever it finished was before.
-  if (isReopened && (state === 'finished' || state === 'idle')) return null;
+  if (isReopened && (state === 'finished' || state === 'idle')) return 'idle';
   switch (state) {
     case 'working':
     case 'quiet':
@@ -41,6 +44,6 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
     case 'failed':
       return 'stopped';
     default:
-      return state === 'finished' || line.kind === 'finished' ? 'done' : null;
+      return state === 'finished' || line.kind === 'finished' ? 'done' : 'idle';
   }
 }

@@ -427,3 +427,9 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   `HEAD` tells. This replaces the three ways above. A task keeps its files when main is fast-forwarded to it, and an amend, a
   reset, a rebase of its own commits and a renamed branch hide none. Main's commits that a rebase copied stay main's. Where Git does not tell the task's landed work from the
   work of others, the total says at least.
+- 2026-12-25: a walk in the installed app and a fresh designer's review. A long command's row shows the agent's own note; an
+  overlap says the fact, then the other task's name alone; `Opened again` became Idle with a mark of its own; a task has one
+  name before and after a restart. `finished` follows the last answer, not the last command. A row says when a running
+  agent's folder is gone. New pressed right after Enter wins over the start on its way, whose words come back if it is refused.
+  Still open: a count on Needs you while the person is on another screen needs the session list read there, which `37ad7ca2`
+  and `f251fdf5` leave out, so it becomes a slice with a record of its own.

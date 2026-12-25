@@ -574,9 +574,9 @@
       "notCounted": "세지 않음",
       "notCountedWhy": "이 파일은 줄 수를 세지 않았어요.",
       "overlap": {
-        "file": "{task}에서도 <file>{path}</file> 파일을 바꿨어요",
-        "files": "{task}에서도 이 파일 가운데 {count}개를 바꿨어요",
-        "part": "{task}에서도 {part} 부분을 바꿨어요",
+        "file": "다른 작업도 <file>{path}</file> 파일을 바꿨어요",
+        "files": "다른 작업도 이 파일 가운데 {count}개를 바꿨어요",
+        "part": "다른 작업도 {part} 부분을 바꿨어요",
         "rest": "그 밖 {count}개"
       },
       "unread": {
@@ -643,7 +643,6 @@
     "starting": "시작하는 중",
     "lookThere": "터미널을 봐 주세요",
     "runs": "실행 중",
-    "reopened": "다시 열림",
     "agentEndedUnsent": "Claude Code가 끝났고, 처음에 쓴 메시지는 아직 보내지 않았어요. 이어서를 누르면 그 메시지로 시작해요.",
     "notFound": "이어 갈 대화를 찾지 못해서 새 대화가 열려 있어요. 할 일을 거기에 다시 적어 주세요.",
     "notFoundUnsent": "전에 하던 대화를 여기서 찾지 못했어요. 처음에 쓴 메시지는 아래에 있어요. 필요하면 복사해서 보내 주세요.",
@@ -716,8 +715,11 @@
     },
     "programFinished": "끝남",
     "programFailed": "실패",
-    "longCommand": "{count}자짜리 명령, 터미널에서 읽어요",
-    "longCommandChat": "{count}자짜리 명령, 대화에서 읽어요",
+    "noteOf": "에이전트의 설명, 명령은 {count}자",
+    "wantsCommand": "명령을 실행하려고 해요",
+    "readThere": "{count}자, 터미널에서 읽어요",
+    "readInChat": "{count}자, 대화에서 읽어요",
+    "answerThere": "터미널에서 답해 주세요",
     "vitals": {
       "unread": "CPU, 메모리 읽지 않음",
       "off": "CPU, 메모리 꺼짐"

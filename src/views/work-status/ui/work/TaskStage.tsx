@@ -13,7 +13,7 @@ import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
 import { TaskBox } from './TaskBox';
-import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
@@ -24,6 +24,8 @@ export interface TaskStageProps {
   state: DeskState;
   /** Claude Code's own list names a session in this folder, so its first question was answered. */
   isListed: boolean;
+  /** Claude Code had the time to load, and its list names no session of it yet. */
+  isUnheard: boolean;
   /** An answer was seen in the conversation its last Claude Code runs. */
   hasAnswered: boolean;
   /** Claude Code runs in its folder, and not in a terminal of Atlas. */
@@ -46,19 +48,23 @@ export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
   const agent = agentTerminalOf(task);
-  const lost = hasEnded(task) ? lostPlaceOf(task) : null;
+  const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const refused = refusal === null || (lost && isAboutPlace(refusal)) ? null : wordsOf(refusal);
   if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
   const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
   const ended = hasEnded(task);
+  // Claude Code asks about a folder once. Whether a task of an earlier run ever got that far is not kept, so
+  // the words wait until it is slow to go on.
+  const wasTrusted = task.terminals.some(({ id }) => state.begun.has(id));
+  const mayAskTrust = !isAnswered && !wasTrusted && (task.fromEarlierRun !== 'agentOpened' || isUnheard);
   const again = (word: string) =>
     task.canContinue && !isElsewhere ? (
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
@@ -112,7 +118,7 @@ function StageBody({ task, name, desk, state, isListed, hasAnswered, isElsewhere
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
-      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && !isAnswered ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
+      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
       {/* Enter is only noticed on its way to the terminal, which takes it itself. */}
       <div data-testid="work-agent" data-terminal={agent.id} onKeyDownCapture={onKeyDownCapture} className="flex min-h-0 flex-1 flex-col">
         <TerminalPane terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} onLeave={onLeave} />
