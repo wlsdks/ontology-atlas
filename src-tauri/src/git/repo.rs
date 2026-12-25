@@ -5,7 +5,6 @@ use confined_files::has_no_git_entry;
 use hardened_git::{GitReadError, OperationInProgress};
 use source_scan::{FolderPlacementError, place_folder};
 
-use super::briefing::valid_hash;
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, hardened_repository, run_git};
 use crate::coded_error::coded;
@@ -27,6 +26,10 @@ impl RepositoryTop {
     pub(crate) fn into_path(self) -> PathBuf {
         self.0
     }
+}
+
+pub(super) fn valid_hash(value: &str) -> bool {
+    matches!(value.len(), 40 | 64) && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// What a file inside `.git` holds. Anything else under its name is an error: a pipe there would hold
