@@ -6,7 +6,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '../../app/globals.css';
 import './fonts.css';
 
-import { restWhileCovered } from '@/shared/lib/desktop-shell/covered-window';
+import { restWhileCovered } from '@/shared/lib/desktop-shell/tauri-covered-window';
 
 import { readEmbeddedPage, SiteDocument } from './document/SiteDocument';
 import { createAtlasRouter } from './router/create-atlas-router';

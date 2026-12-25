@@ -2,7 +2,7 @@
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { restWhileCovered } from './covered-window';
+import { restWhileCovered } from './tauri-covered-window';
 
 let system: DocumentVisibilityState;
 let hasFocus: boolean;

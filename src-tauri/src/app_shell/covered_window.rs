@@ -14,7 +14,8 @@ use crate::system_calls::macos::window_list::{Bounds, ScreenWindow, on_screen};
 pub(crate) fn window_covered() -> Option<bool> {
     #[cfg(target_os = "macos")]
     if !crate::webview_verify::stays_out_of_sight() {
-        return Some(is_covered(&on_screen(), i64::from(std::process::id())));
+        let windows = crate::blocking::in_place(on_screen);
+        return Some(is_covered(&windows, i64::from(std::process::id())));
     }
     None
 }
