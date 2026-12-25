@@ -79,11 +79,19 @@ describe('a folder of several projects', () => {
   });
 
   it('asks nothing more once it is closed', async () => {
-    const { close } = openWindow({ kind: 'several', found: found({ projects: [shop], stage: { kind: 'names' } }) }, { isOver: false });
-    await screen.findByTestId('projects-window-open');
-    close();
-    const asked = runtime.invoke.mock.calls.length;
-    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
-    expect(runtime.invoke.mock.calls.length - asked, 'the answer that was on its way at most').toBeLessThanOrEqual(1);
+    vi.useFakeTimers();
+    try {
+      const { close } = openWindow({ kind: 'several', found: found({ projects: [shop], stage: { kind: 'names' } }) }, { isOver: false });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      const asked = () => runtime.invoke.mock.calls.length;
+      expect(asked()).toBeGreaterThan(2);
+      close();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      const before = asked();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(asked()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
