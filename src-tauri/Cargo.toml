@@ -29,6 +29,7 @@ members = [
   "crates/source-reads",
   "crates/meaning-findings",
   "crates/build-depth",
+  "crates/build-output",
   "crates/vault-validation",
   "crates/vault-edit",
   "crates/raw-source-text",
@@ -254,6 +255,8 @@ act-door = { path = "crates/act-door" }
 agent-writes = { path = "crates/agent-writes" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
+# Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
+build-output = { path = "crates/build-output" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # The one owner of which processes run, for everything that shows them (`src/work_status/`).

@@ -422,6 +422,31 @@
     "morePorts": "외 {count}개",
     "processes": "프로그램 {count}개"
   },
+  "disk": {
+    "heading": "디스크 {total} GB",
+    "line": "비울 수 있는 빌드 결과물 약 {size} GB",
+    "measuring": "빌드 결과물 재는 중",
+    "clear": "비우기",
+    "clearMore": "{size} GB 더 비우기",
+    "clearing": "빌드 결과물 비우는 중",
+    "stop": "멈추기",
+    "result": "{when} · 빌드 결과물을 비워 {size} GB 늘었어요",
+    "resultShort": "{when} · 빌드 결과물을 비워 {size} GB 늘었어요",
+    "noGain": "비웠지만 남은 공간은 그대로예요",
+    "failed": "빌드 결과물을 비우지 못했어요",
+    "partly": "빌드 결과물 일부를 지우지 못했어요",
+    "nothing": "비울 빌드 결과물이 없어요",
+    "cleanUp": "{count, plural, =0 {머지된 것 찾기} other {머지된 워크트리 #개 정리}}",
+    "none": "Cargo 빌드 결과물이 없어요",
+    "note": {
+      "slower": "코드와 완성된 앱은 그대로 둬요. 다음 빌드만 느려져요.",
+      "startsOver": "코드는 그대로 둬요. 다음 빌드는 처음부터 해요.",
+      "stays": "코드는 그대로 둬요.",
+      "inUse": "모두 쓰는 중이거나 방금 썼어요. 코드와 완성된 앱은 그대로 둬요.",
+      "inUseMerged": "모두 쓰는 중이거나 방금 썼어요. 워크트리를 정리해도 코드는 남아요.",
+      "noGain": "공간이 늦게 돌아오거나, 그사이 다른 파일이 저장됐을 수 있어요."
+    }
+  },
   "trees": {
     "unfinished": "끝나지 않은 일",
     "unchanged": "변경 없음",

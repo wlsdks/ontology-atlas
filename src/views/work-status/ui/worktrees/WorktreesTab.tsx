@@ -9,28 +9,22 @@ import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { cleanupStanding, pressCleanup, putBackAsked, putBackCount, removedCount, useCleanup, useCutOffRemoval } from '../../model/cleanup-run';
+import { useCutOffRemoval } from '../../model/cleanup-run';
 import type { Monitor } from '../../model/monitor-view';
+import { useCleanupPress } from '../use-cleanup-press';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 
-export function CleanupButton({ root, baseBranch }: { root: string; baseBranch: string }) {
+export function CleanupButton({ root, baseBranch }: { root: string; baseBranch: string | null }) {
   const t = useTranslations('workStatus.cleanup');
-  const cleanup = useCleanup();
-  const standing = cleanupStanding(cleanup);
-  const finished = standing === 'removed' ? t('header.done', { count: removedCount(cleanup) })
-    : standing === 'puttingBack' ? t('title.puttingBack')
-      : t('putBack.done', { count: putBackCount(cleanup), total: putBackAsked(cleanup) });
-  const hint = t('buttonHint', { base: baseBranch });
+  const { label, hint, press } = useCleanupPress(root, baseBranch, t('button'));
   return (
-    <Button size="sm" variant="ghost" data-testid="work-status-cleanup" title={hint} aria-description={hint} className="bg-[color:var(--color-overlay-2)] tabular-nums" onClick={() => void pressCleanup(root)}>
+    <Button size="sm" variant="ghost" data-testid="work-status-cleanup" title={hint} aria-description={hint} className="bg-[color:var(--color-overlay-2)] tabular-nums" onClick={press}>
       <BrushCleaning size={ICON_SIZE.md} aria-hidden />
-      {!cleanup.open && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length })
-        : !cleanup.open && cleanup.phase === 'done' && cleanup.root === root ? finished
-          : t('button')}
+      {label}
     </Button>
   );
 }
@@ -75,7 +69,7 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
                 {t('header.conflicts', { count: conflicts })}
               </Link>
             ) : null}
-            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} /> : null}
+            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch} /> : null}
           </GroupHeading>
           <ul className="flex flex-col gap-1">
             {lines.map(line => (

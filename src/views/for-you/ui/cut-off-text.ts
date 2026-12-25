@@ -11,9 +11,9 @@ import type { ForYouT } from './harness-text';
 export function cutOffWords(t: ForYouT, cutOff: CutOffAct): { title: string; look: string; isOwn: boolean } {
   const { act, on, isOfANewerAtlas } = cutOff;
   if (isOfANewerAtlas) return { title: t('cutOff.newer.title'), look: t('cutOff.newer.look'), isOwn: false };
-  const { place } = cutOffWhere(cutOff);
+  const { screen, place } = cutOffWhere(cutOff);
   const title = `cutOff.act.${act}.title` as 'cutOff.act.work_status_cleanup.title';
   const look = `cutOff.act.${act}.look` as 'cutOff.act.work_status_cleanup.look';
-  if (on !== null && t.has(title) && t.has(look)) return { title: t(title, { on }), look: place === 'here' ? t(look) : t(`cutOff.${place}`), isOwn: true };
+  if ((on !== null || screen) && t.has(title) && t.has(look)) return { title: t(title, { on: on ?? '' }), look: place === 'here' ? t(look) : t(`cutOff.${place}`), isOwn: true };
   return { title: t('cutOff.title'), look: t(place === 'here' ? 'cutOff.look' : `cutOff.${place}`), isOwn: false };
 }

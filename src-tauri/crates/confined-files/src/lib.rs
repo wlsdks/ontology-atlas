@@ -32,6 +32,7 @@ pub mod fault_points;
 mod format_folders;
 #[cfg(windows)]
 mod held_folder;
+mod held_profile;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
@@ -85,6 +86,7 @@ pub use format_folders::{
 };
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
+pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
 pub use literal_path::verbatim_path;
 pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};

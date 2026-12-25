@@ -1,45 +1,85 @@
 ---
-title: "Old build output goes when nothing uses it, not when it is old"
+title: "Build output nothing uses goes, by command or on one press"
 doc_type: improvement
 status: current
 area: process
-date: 2026-12-19
-result: "19.4 GB listed as removable, and the next build compiles nothing again"
+date: 2026-12-25
+result: "one press gave back 68.7 GB in 25 s; the next build is slower, once"
 ---
 
-# Old build output goes when nothing uses it, not when it is old
+# Build output nothing uses goes, by command or on one press
 
 ## The problem
 
-A worktree's build folder reaches 5 to 70 GB, because Cargo keeps every piece it ever built. It does
-not record when it used one, so deleting by age takes the libraries every build still needs.
+Cargo, Rust's build tool, keeps every piece it built in a folder named `target`, one per worktree. On
+2026-12-24 several agents filled the disk: no command started, and 14 of 65 checks failed for that alone.
+
+Adding up file sizes misleads: 26 such folders added up to 571 GB but held 201. New worktrees start
+with copies that share their disk blocks. Reading what each file holds alone showed it.
 
 ## What we did
 
-`pnpm worktrees:prune-builds` keeps what was built in the last seven days and everything that was
-built against, which it reads from the notes Cargo writes. It lists the rest and removes it only with
-`--apply`.
+- **By command** (2026-12-19): `pnpm worktrees:prune-builds` keeps what was built in the last seven days
+  and all it was built against.
+- **On a press** (2026-12-25), in Monitor › Resources, for every worktree. Step one takes `incremental`,
+  the compiler's saved work, where nothing was compiled for 10 minutes. Step two takes the other build
+  parts too, after an hour.
+
+Atlas holds Cargo's locks while it deletes, and Cargo's notes go first. Cargo trusts a piece only with its
+note, so a clear cut off halfway costs time and never a wrong program: real builds were right after stops at
+274 points. With the notes last, 7 of 157 went wrong. The delete is in
+`src-tauri/crates/confined-files/src/held_profile.rs`.
 
 ## What it saved
 
-In the main checkout, 70 GB, it lists 1,000 folders with 19.4 GB in 9 s. On a worktree whose pieces
-were dated 18 days back before one build, 1,504 of 1,671 went and the next build compiled nothing
+One try in the built app, 2026-12-25, 18-core Mac, 21 worktrees, 994 GB disk:
+
+| | Measured | Why, and what shows it |
+|---|---|---|
+| Step one | Said about 65 GB; free space grew 68.7 GB (330.5 to 399.2) in 25 s | 13 `incremental` folders went, by the app's log; the amount is rounded down to 5 GB |
+| Other build files | None of 1,259,611 missing | Step one touches only `incremental`; file lists before and after |
+| Step two, stopped on purpose | 3.9 GB, one folder | Stop ends it after the folder being cleared; the log |
+| First amount on screen | About 70 s, then 14 s | On 14 folders, four readers in place of one took 60 s to 22 s, and a higher priority took that to 8 s |
+
+The app's test build after one edit, load 28 to 39, 3 runs each: 18 to 33 s with `incremental` kept, 103 to
+116 s just after a clear, once. Processor time rose from 20 to 22 s to 100 to 110 s: the compiler does the
+work again. From an empty profile it took 371 s (1 run).
+
+The command removed 1,504 of 1,671 old pieces on one worktree, and the next build compiled nothing
 (2026-12-19).
 
 ## What we compared it with
 
-`cargo clean`, which makes the next build start from empty. Cargo's own collector, which covers its
-download folder only.
+- `incremental` switched off: 117 and 232 s (load 32 and 52) on every edit, not once.
+- Deleting only what stood idle for three hours: 9 GB, because agents build all the time.
+- The Trash, which frees nothing until it is emptied, and `cargo clean`, which empties everything.
+
+[Clearing finished worktrees](../ways-of-working/finished-work-leaves-the-disk.md) leaves work in progress
+alone.
 
 ## What it can miss, and when to go back
 
-A worktree nobody built for a week is emptied, so its next build is a slow one. Space that copied
-files share returns only when the last copy goes, so the disk may gain less than the list says.
+- One Mac, one repository, one try, Cargo on macOS only. Step two never ran to its end, by choice: other
+  sessions' next builds would have started over.
+- It is not automatic yet, and whether space stays free over weeks is unknown. The plan's forecast, that the
+  owner keeps the automatic rule on, is read on 2027-01-31.
+- "Unused" means "not compiled in". A review with real Cargo found builds that change only `deps` (1.95) or
+  one `fingerprint` folder (1.100), so a folder just built in looked unused. Both now count; a new Cargo
+  version can move this again.
+- The command empties a worktree nobody built in for a week.
+
+Go back if a clear takes a file Cargo does not make again or a folder in use, or if a build beside it gives a
+wrong program.
 
 ## Where the idea came from
 
-Cargo's description of its [build cache](https://doc.rust-lang.org/cargo/reference/build-cache.html).
+The project owner asked for a button after the disk filled. Cargo describes its
+[build cache](https://doc.rust-lang.org/cargo/reference/build-cache.html). No code was taken.
 
 ## Commits or pull requests
 
-The commits of branch `feat/seeded-worktrees`, up to `f33b5489eb`.
+- Command: branch `feat/seeded-worktrees`, up to `f33b5489eb`.
+- Press: `1742b2a8e0` (delete), `a3da7f6118` (last use), `8d59a1a6ad` (reading). Tried in an app built from
+  `94594f7d12`.
+- Reasons: [the plan](../../specs/2026-12-25-build-output.md) and decision `031362b2`. The commit of this text
+  lists the figures measured by hand.

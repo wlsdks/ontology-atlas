@@ -422,6 +422,31 @@
     "morePorts": "+{count}",
     "processes": "{count} programs"
   },
+  "disk": {
+    "heading": "Disk {total} GB",
+    "line": "About {size} GB of build output to clear",
+    "measuring": "Measuring build output",
+    "clear": "Clear",
+    "clearMore": "Clear {size} GB more",
+    "clearing": "Clearing build output",
+    "stop": "Stop",
+    "result": "{when} · Cleared build output, {size} GB more free",
+    "resultShort": "{when} · {size} GB more free",
+    "noGain": "Cleared, but free space did not grow",
+    "failed": "Build output could not be cleared",
+    "partly": "Some build output could not be deleted",
+    "nothing": "No build output to clear",
+    "cleanUp": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
+    "none": "No Cargo build output",
+    "note": {
+      "slower": "Your code and finished apps stay. Only the next build is slower.",
+      "startsOver": "Your code stays. The next build starts over.",
+      "stays": "Your code stays.",
+      "inUse": "All in use or just used. Your code and finished apps stay.",
+      "inUseMerged": "All in use or just used. Cleaning up worktrees keeps your code.",
+      "noGain": "Space can come back late, or other files were saved."
+    }
+  },
   "trees": {
     "unfinished": "Unfinished",
     "unchanged": "No changes",

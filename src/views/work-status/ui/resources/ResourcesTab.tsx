@@ -10,12 +10,13 @@ import { Button, EmptyState } from '@/shared/ui';
 import type { Monitor } from '../../model/monitor-view';
 import { withoutNames } from '../../model/use-worktree-load';
 import { heldSamples, NO_SAMPLES, STALE_AFTER_MS } from '../bar/computer-vitals';
+import { DiskBlock } from './DiskBlock';
 import { portLinesOf } from './port-lines';
 import { PortList } from './PortList';
 import { ProgramList } from './ProgramList';
 import { coresBarOf, memoryBarOf } from './resource-bars';
 import { ResourceBar } from './ResourceBar';
-import { gigabytes, type ResourceSize } from './resource-form';
+import { gigabytes, RESOURCE_FORM, type ResourceSize } from './resource-form';
 import { leaveQuestion } from './stop-run';
 
 /**
@@ -46,7 +47,10 @@ function useCause({ judgement: { verdict, cause, queueTimes } }: Monitor['load']
   };
 }
 
-/** What holds this computer's cores, memory and ports now, and a stop for a server a session started. */
+/** Px the panel of the ports stands out to the left of what is above it. */
+const PORTS_OUTDENT = 8;
+
+/** What holds this computer's cores, memory, disk and ports now, a clear of build output, and a stop for a server a session started. */
 export function ResourcesTab({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus');
   const { load, root, selected, focusPort, nowMs, go } = monitor;
@@ -93,7 +97,10 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
         free={memory ? String(totalGb - Math.round(memory.used)) : ''}
         note={cause?.of === 'memory' ? cause.words : null} />
       <div className={cn('flex gap-6', small ? 'mt-2' : 'mt-3.5')}>
-        <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} begunAfterMs={load.begunAfterMs} notRead={namesGone ? reading : t('bar.unread', { what: t('bar.ports') })} size={size} selected={selected} focusPort={focusPort} offersStand={offersStand} dim={dim} nowMs={nowMs} />
+        <div className={cn('flex flex-none flex-col', small ? 'gap-4' : 'gap-5')} style={{ width: RESOURCE_FORM[size].ports - PORTS_OUTDENT }}>
+          <DiskBlock monitor={monitor} />
+          <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} begunAfterMs={load.begunAfterMs} notRead={namesGone ? reading : t('bar.unread', { what: t('bar.ports') })} size={size} selected={selected} focusPort={focusPort} offersStand={offersStand} dim={dim} nowMs={nowMs} />
+        </div>
         <ProgramList sample={latest} sessions={sessions} size={size} selected={selected} areCoresPending={!withCores && !failed} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />
       </div>
     </div>

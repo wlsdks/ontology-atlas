@@ -635,6 +635,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-output"
+version = "0.1.0"
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4159,6 +4163,7 @@ dependencies = [
  "automation-flow",
  "base64 0.23.1",
  "build-depth",
+ "build-output",
  "candle-core",
  "candle-nn",
  "candle-transformers",

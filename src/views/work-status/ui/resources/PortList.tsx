@@ -110,6 +110,9 @@ function LineWords({ line, outcome, stopping, size, low, nowMs }: { line: PortLi
 /** Px of the panel around its rows: the heading above, the air below, and what is left under it. */
 const AROUND_ROWS = 68;
 
+/** Px a question keeps above and below it, in every row but a low one. */
+const QUESTION_AIR = 10;
+
 /** The height left for the rows between the panel's top and the end of the page around it. */
 function useRoomForRows(list: RefObject<HTMLElement | null>): number {
   const [room, setRoom] = useState(Number.POSITIVE_INFINITY);
@@ -122,8 +125,8 @@ function useRoomForRows(list: RefObject<HTMLElement | null>): number {
       setRoom(Math.floor(page.clientHeight - top - AROUND_ROWS));
     });
     resized.observe(page);
-    // What stands above the panel moves its top.
-    for (const part of page.children) resized.observe(part);
+    // What stands above the panel, in its own column too, moves its top.
+    for (const part of [...page.children, list.current?.parentElement]) if (part) resized.observe(part);
     return () => resized.disconnect();
   }, [list]);
   return room;
@@ -247,7 +250,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
           return (
             <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={(session !== null && session.key === selected?.key) || undefined}
               className={cn('-mx-3 flex gap-3 rounded-card px-3 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', tall > 0 ? 'items-start' : 'items-center', session !== null && session.key === selected?.key && 'bg-[color:var(--color-overlay-2)]', dim && '[&>:not(button,[role=group])]:opacity-55')}
-              style={{ minHeight: rowHeight + extraHeight(line.ports.length), paddingBlock: tall > 0 ? air : Math.min(10, air) }}>
+              style={{ minHeight: rowHeight + extraHeight(line.ports.length), paddingBlock: tall > 0 ? air : asked && !low ? QUESTION_AIR : Math.min(QUESTION_AIR, air) }}>
               <PortSocket colour={session && !ended ? sessionColour(session.hue) : 'var(--work-unheld)'} />
               {asked ? (
                 <StopQuestion question={asked} narrow={size === 's'} low={low} takesFocus={takesFocus} />

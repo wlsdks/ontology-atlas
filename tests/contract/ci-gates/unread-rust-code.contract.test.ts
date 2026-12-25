@@ -16,6 +16,7 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
+  'build-output: gigabytes': 'the amount to keep free, which the tests of the rule set; the app sets it once the rule has its timer (docs/specs/2026-12-25-build-output.md, pull request 6)',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
   'confined-files: check_modified_time': 'the rule of a changed time, which the planted writes hold to its millisecond',
   'confined-files: create_text_exclusive': 'the one call that makes a sidecar file, which the family boundary keeps out of read tools',

@@ -23,6 +23,9 @@ pub(crate) use work_status_read::{WorkStatusRead, WorkStatusReadInput};
 
 act_door::operations! {
     pub(crate) register for Running;
+    fetch build_output_read::BuildOutputRead;
+    act build_output_clear::BuildOutputClear;
+    cue build_output_stop::BuildOutputStop;
     act server_stop::ServerStop;
     fetch work_status_activity::WorkStatusActivity;
     fetch work_status_activity_stamps::WorkStatusActivityStamps;
