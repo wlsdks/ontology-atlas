@@ -116,7 +116,16 @@ fn settings_start(line: &str) -> usize {
     line.len() - rest.len()
 }
 
-/// A name, the `=` or `:` after it and what follows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sign {
+    /// `NAME=value` as a settings file or a shell has it.
+    Tight,
+    /// `name = value`.
+    Equal,
+    Colon,
+}
+
+/// A name, the sign after it and what follows.
 struct Given<'a> {
     line: &'a str,
     name: &'a str,
@@ -124,9 +133,7 @@ struct Given<'a> {
     before: Option<char>,
     begins_the_line: bool,
     is_name_quoted: bool,
-    /// `NAME=value` as a settings file or a shell has it.
-    is_tight: bool,
-    is_equal: bool,
+    sign: Sign,
     /// Where the value begins, with its quote.
     value_at: usize,
 }
@@ -170,8 +177,11 @@ impl<'a> Given<'a> {
             begins_the_line: name_at <= start + usize::from(is_name_quoted)
                 && !name.starts_with("data-"),
             is_name_quoted,
-            is_tight: is_equal && !is_spaced,
-            is_equal,
+            sign: match (is_equal, is_spaced) {
+                (true, false) => Sign::Tight,
+                (true, true) => Sign::Equal,
+                (false, _) => Sign::Colon,
+            },
             value_at: line.len() - value.len(),
         })
     }
@@ -216,7 +226,7 @@ impl<'a> Given<'a> {
 
     /// `API_KEY=…`, as a settings file or a shell has it and code hardly ever.
     fn is_setting(&self) -> bool {
-        self.is_tight && !self.name.contains(|c: char| c.is_ascii_lowercase())
+        self.sign == Sign::Tight && !self.name.contains(|c: char| c.is_ascii_lowercase())
     }
 
     fn end_of_value(&self, text: &str, quote: Option<char>) -> usize {
@@ -225,7 +235,7 @@ impl<'a> Given<'a> {
         }
         let end = match quote {
             Some(_) => None,
-            None if self.is_tight && self.begins_the_line => text.find(" #"),
+            None if self.sign == Sign::Tight && self.begins_the_line => text.find(" #"),
             None => text.find(|c: char| {
                 c.is_whitespace() || (!self.begins_the_line && "\"'`;&".contains(c))
             }),
@@ -249,12 +259,12 @@ impl<'a> Given<'a> {
                 && (self.begins_the_line || self.is_name_quoted || !is_wording(written))
         } else if self.begins_the_line {
             let is_code = written.contains(['(', ')', '[', ']', '{', '}', '<', '>'])
-                || (self.is_equal && !self.is_tight && is_path(written));
-            !is_code && !written.ends_with([',', ';']) && (self.is_tight || has_digit)
+                || (self.sign == Sign::Equal && is_path(written));
+            !is_code && !written.ends_with([',', ';']) && (self.sign == Sign::Tight || has_digit)
         } else {
             let is_capital = !self.name.contains(|c: char| c.is_ascii_lowercase());
             let follows = |c: char| ";&?:/".contains(c) || (is_capital && c.is_whitespace());
-            self.is_tight && has_digit && self.before.is_some_and(follows)
+            self.sign == Sign::Tight && has_digit && self.before.is_some_and(follows)
         };
         is_told
             && !written.is_empty()

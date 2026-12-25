@@ -533,7 +533,12 @@ const FAMILY: [(&str, &[&str]); 51] = [
     ),
     (
         "changed-file",
-        &["atlas-contract", "confined-files", "task-changes"],
+        &[
+            "atlas-contract",
+            "confined-files",
+            "secret-text",
+            "task-changes",
+        ],
     ),
     (
         "worktree-conflicts",
