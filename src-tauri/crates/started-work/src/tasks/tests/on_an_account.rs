@@ -263,6 +263,55 @@ fn two_accounts_each_show_how_much_of_their_own_plan_is_used() {
     assert!(matches!(usage(accounts[1].0), Usage::Figures(_)));
 }
 
+#[test]
+fn whoever_signs_in_inside_a_task_leaves_no_figure_at_the_account_it_is_listed_on() {
+    let mut desk = Desk::new();
+    desk.work.settings.own_status_line = |_, _| OwnStatusLine::None;
+    desk.work.settings.have_begun = <[Uuid]>::to_vec;
+    desk.write_program("home/bin/claude", TELLS_USAGE);
+    fs::write(desk.at("home/answer"), "").unwrap();
+    let id = desk.account("work-account");
+    let account = AccountId::Own(id);
+    let talk = desk.at("work-account/projects/-shop/a.jsonl");
+    let resets_at = epoch_milliseconds(SystemTime::now()) / 1000 + 3600;
+    let usage = format!(
+        r#"{{"transcript_path":{talk:?},"rate_limits":{{"five_hour":{{"used_percentage":91,"resets_at":{resets_at}}}}}}}"#
+    );
+    fs::write(desk.at("work-account.usage"), usage).unwrap();
+    let row = |desk: &Desk| {
+        desk.work.hear_usage();
+        let rows = desk.work.accounts.list(None).unwrap().accounts;
+        rows.into_iter().find(|row| row.id == account).unwrap()
+    };
+
+    let who = desk.at("work-account/who");
+    fs::remove_file(&who).unwrap();
+    let task = desk.started_on(account);
+    // They sign in as someone else in that terminal, and get an answer.
+    fs::write(&who, "kim@z").unwrap();
+    desk.press_enter(task.id);
+    desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+    for _ in 0..2 {
+        let row = row(&desk);
+        assert_eq!(row.address.as_deref(), Some("work-account@x"));
+        assert_eq!(row.usage, Usage::AfterAnswer);
+        desk.restart();
+    }
+
+    let task = desk.work.list().unwrap().remove(0);
+    let now = Some("kim@z".to_owned());
+    let listed = Some("work-account@x".to_owned());
+    let why = AccountRefusal::OtherAccount { listed, now };
+    let refused = Err(Refusal::Account { why });
+    assert_eq!(desk.work.continue_task(task.id, SIZE), refused);
+    fs::write(&who, "work-account@x").unwrap();
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    until(
+        || matches!(row(&desk).usage, Usage::Figures(_)),
+        String::new,
+    );
+}
+
 impl Desk {
     fn starts_with(&self, lines: &str) {
         let text = format!("PATH=$HOME/bin:/usr/bin:/bin\n{lines}\n");

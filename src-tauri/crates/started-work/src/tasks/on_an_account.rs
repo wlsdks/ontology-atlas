@@ -8,7 +8,7 @@ use agent_accounts::{AccountId, Figures, Limit, Refusal as AccountRefusal, Signe
 use confined_files::epoch_milliseconds;
 use terminal_host::{StatusLine, Usage};
 
-use super::{OwnStatusLine, Path, Refusal, StartedWork, Uuid};
+use super::{OpensWith, OwnStatusLine, Path, Refusal, StartedWork, Uuid};
 use crate::answers::InTheAccount;
 use crate::terminals::{self, At};
 
@@ -65,7 +65,8 @@ impl StartedWork {
             let held = self.held();
             let tasks = held.tasks.iter().filter_map(|task| {
                 let last = task.last_agent.as_ref()?;
-                let is_silent = silent.contains(&last.terminal);
+                let is_silent =
+                    silent.contains(&last.terminal) && last.with == OpensWith::TheAccount;
                 is_silent.then_some((task, last.opened_at))
             });
             tasks
