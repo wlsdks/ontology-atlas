@@ -725,6 +725,41 @@
       "off": "CPU、メモリオフ"
     },
     "result": "変更したファイルとターミナル",
-    "stopped": "停止中"
+    "stopped": "停止中",
+    "file": {
+      "new": "新しいファイル",
+      "renamed": "名前を変更",
+      "before": "以前の名前",
+      "onlyName": "名前だけが変わり、内容は同じです。",
+      "onlyMode": "内容は同じで、実行の許可だけが変わりました。",
+      "empty": "空のファイルです。",
+      "fold": "変更のない{count, number}行",
+      "restOfLine": "この行の残り{count, number}文字は表示しません",
+      "image": "画像ファイルなので、表示する文字がありません。",
+      "binary": "文字のファイルではないため、表示する行がありません。",
+      "link": "リンクのファイルなので、Atlasはリンク先を開きません。",
+      "filter": "読むには別のプログラムが必要なファイルなので、Atlasは開きません。",
+      "maybeSecret": "秘密の情報を含む可能性があるため、Atlasは内容を表示しません。",
+      "notShown": "このファイルの内容はAtlasでは表示しません。",
+      "tooManyLines": "変更は{count, number}行あります。ここで表示できるのは3,000行までです。",
+      "tooLarge": "8MBを超えるファイルなので、ここでは表示しません。",
+      "reading": "ファイルを読んでいます",
+      "failed": "ファイルを読めませんでした。",
+      "changedAgain": "読んでいる間にまた変わりました",
+      "showNew": "新しい内容を見る",
+      "noLonger": "今は変更がありません",
+      "folderGone": "この仕事のフォルダがなくなりました",
+      "lastRead": "読んでいたファイル",
+      "otherFiles": "ほかのファイル",
+      "closeKey": "閉じる",
+      "close": "ファイルを閉じる",
+      "linesAdded": "{count, number}行追加",
+      "linesRemoved": "{count, number}行削除",
+      "linesRemovedAlone": "{count, number}行削除",
+      "keys": "左右の矢印キーでほかのファイルを開き、Escapeで閉じます。",
+      "added": "追加",
+      "removed": "削除",
+      "closed": "{name}を閉じました。変更したファイルの一覧からもう一度開けます。"
+    }
   }
 }

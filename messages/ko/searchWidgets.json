@@ -211,7 +211,9 @@
       "goTo_deliverables": "산출물로",
       "switchFolder": "다른 폴더 열기",
       "toggleTaskList": "작업 목록 접기 또는 펼치기",
-      "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기"
+      "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기",
+      "stepChangedFiles": "바뀐 파일을 읽는 동안 앞이나 뒤 파일 열기",
+      "closeChangedFile": "읽던 바뀐 파일 닫기"
     },
     "keys": {
       "drag": "드래그",

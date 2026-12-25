@@ -1,0 +1,216 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { StartedWorkFileOutput } from '@/shared/contract/work-changes';
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+
+import en from '../../../../../../messages/en.json';
+import { fileOf, rowsOf } from '../../../model/work/file.fixture';
+import { changesIn, counted, folder } from '../../../model/work/task-changes.fixture';
+import { monitorOf, sessionOf } from '../../../model/monitor.fixture';
+import { workDesk } from '../desk';
+import WorkScreen from '../WorkScreen';
+import { keptFiles } from './kept-files';
+
+const NOW = 1_766_400_000_000;
+const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [{ ...startedTask.terminals[0]!, id: `t-${id}` }] })) as [StartedTask, StartedTask];
+
+const answers = vi.hoisted(() => new Map<string, StartedWorkFileOutput>());
+const lists = vi.hoisted(() => ({ now: null as unknown }));
+vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVault: () => ({ manifest: null }), useOpenFolderManifest: () => ({ docs: [] }) }));
+vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) => ({
+  ...(await original<object>()),
+  startedWorkChanges: async () => ({ kind: 'ok', value: lists.now }),
+  startedWorkFile: async (_repository: string, _task: string, path: string) => ({ kind: 'ok', value: answers.get(path) }),
+}));
+const terminals = vi.hoisted(() => new Map<string, { heard: (() => void)[]; cursorRow: number; reached: string[] }>());
+/** A terminal's field where the library's stands, and beside it the bar that looks for a word. */
+vi.mock('@/widgets/terminal', async (original) => ({
+  ...(await original<object>()),
+  TerminalPane: ({ terminal }: { terminal: { id: string } }) => (
+    <>
+      <div className="xterm"><textarea data-testid={terminal.id} onKeyDown={(event) => terminals.get(terminal.id)!.reached.push(event.key)} /></div>
+      <input data-testid={`find-${terminal.id}`} />
+    </>
+  ),
+}));
+vi.mock('../desk', async () => {
+  const { createWorkDesk } = await import('../../../model/work/work-desk');
+  const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
+  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [first, second] }) });
+  const open = (id: string) => {
+    const held = { heard: [] as (() => void)[], cursorRow: 40, reached: [] as string[] };
+    terminals.set(id, held);
+    return {
+      id, library: { cols: 80, rows: 46 }, close: vi.fn(),
+      focus: () => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.focus(),
+      grid: () => ({ rowHeight: 18, rows: 46, cursorRow: held.cursorRow }),
+      onGrid: () => () => undefined,
+      onEnter: (listener: () => void) => { held.heard.push(listener); return () => void held.heard.splice(held.heard.indexOf(listener), 1); },
+    };
+  };
+  return { workDesk: createWorkDesk({ link, open, end: async () => undefined, runsProgram: async () => null, // Before every answer of this file, so the Enter of one test unsettles no other.
+    now: () => 1, newId: () => 'box' }) };
+});
+
+const files = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 9, 0), counted('src/b.ts', 5, 1), counted('src/c.ts', 1, 0)] }]);
+const listOf = (read: unknown) => ({ kind: 'read', map: 'not-asked', tasks: [first, second].map(({ id }) => ({ task: id, read })) });
+
+const agentAt = (patch: Partial<RunningAgent>) => ({ folder: first.folder, ...patch });
+const RESTS = agentAt({ state: 'finished', line: { kind: 'finished', endedAtMs: NOW - 5000, files: null, sinceMs: null } });
+const ASKS = agentAt({ state: 'waitingApproval' });
+const screenOf = (agent: Partial<RunningAgent>, patch = {}) => {
+  const session = sessionOf(1, agent);
+  const monitor = monitorOf({ root: startedTask.repository, sessions: [session], board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
+  return <IntlProvider locale="en" messages={en}><WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} /></IntlProvider>;
+};
+const text = () => screen.queryByTestId('work-file-text');
+const fileRow = (path: string) => within(document.querySelector<HTMLElement>(`[data-testid="work-file"][data-path="${path}"]`)!).getByRole('button');
+const terminal = () => screen.getByTestId('t-first');
+const enter = () => act(() => terminals.get('t-first')!.heard.forEach((listener) => listener()));
+
+async function openFile(agent: Partial<RunningAgent>, path = 'src/b.ts') {
+  await workDesk.refresh();
+  const drawn = render(screenOf(agent));
+  fireEvent.click(document.querySelector('[data-row-button="first"]')!);
+  await waitFor(() => fileRow(path));
+  fireEvent.click(fileRow(path));
+  await screen.findByText('the new text');
+  return drawn;
+}
+
+beforeEach(() => {
+  window.innerWidth = 1440;
+  Element.prototype.scrollIntoView = vi.fn();
+  lists.now = listOf(files);
+  for (const path of ['src/a.ts', 'src/b.ts', 'src/c.ts']) answers.set(path, { kind: 'asked', answer: { kind: 'read', file: fileOf(rowsOf([' kept', '-the old text', '+the new text'])) } });
+});
+afterEach(() => {
+  cleanup();
+  keptFiles.keep('first', { path: 'none', isOpen: false });
+  for (const held of terminals.values()) Object.assign(held, { cursorRow: 40, reached: [] });
+  expect(JSON.stringify({ ...localStorage })).not.toMatch(/the (old|new) text|src\/b/);
+});
+
+it('stays beside the typing while the agent rests, and closes in the event of the Enter', async () => {
+  await openFile(RESTS);
+  expect(text()).toHaveFocus();
+  act(() => terminal().focus());
+  expect(text()).toBeInTheDocument();
+  expect(terminal()).toHaveFocus();
+  enter();
+  expect(text()).toBeNull();
+  expect(terminal(), 'the typing is not disturbed').toHaveFocus();
+  expect(fileRow('src/b.ts')).toHaveTextContent('last read');
+});
+
+it.each([
+  ['asks', ASKS, {}], ['works', agentAt({ state: 'working' }), {}],
+  ['is known only from a list that was not read again', RESTS, { sessionList: 'unsupported' }],
+])('gives the whole terminal at a turn to it while its agent %s', async (_, agent, patch) => {
+  const { rerender } = await openFile(agent);
+  rerender(screenOf(agent, patch));
+  expect(text()).toBeInTheDocument();
+  act(() => terminal().focus());
+  expect(text()).toBeNull();
+  expect(terminal()).toHaveFocus();
+  expect(screen.getByTestId('work-file-closed')).toHaveTextContent('b.ts is closed.');
+});
+
+it('closes under the keyboard once the agent no longer rests, and stays closed when it rests again', async () => {
+  const { rerender } = await openFile(RESTS);
+  act(() => terminal().focus());
+  rerender(screenOf(ASKS));
+  expect(text()).toBeNull();
+  rerender(screenOf(RESTS));
+  expect(text()).toBeNull();
+});
+
+it('closes at a turn to a terminal whose typing it would hide: the cursor, or the bar that looks for a word', async () => {
+  const { unmount } = await openFile(RESTS);
+  terminals.get('t-first')!.cursorRow = 2;
+  act(() => terminal().focus());
+  expect(text()).toBeNull();
+  unmount();
+  terminals.get('t-first')!.cursorRow = 40;
+  await openFile(RESTS);
+  act(() => screen.getByTestId('find-t-first').focus());
+  expect(text()).toBeNull();
+});
+
+it('closes at Escape once, and a key still held goes to no program', async () => {
+  await openFile(RESTS);
+  fireEvent.keyDown(text()!, { key: 'Escape' });
+  expect(text()).toBeNull();
+  expect(terminal()).toHaveFocus();
+  const { reached } = terminals.get('t-first')!;
+  fireEvent.keyDown(terminal(), { key: 'Escape', repeat: true });
+  expect(reached).toEqual([]);
+  fireEvent.keyDown(terminal(), { key: 'Escape' });
+  fireEvent.keyDown(terminal(), { key: 'Escape', repeat: true });
+  expect(reached, 'a new press is the program\'s, also as it is held').toEqual(['Escape', 'Escape']);
+});
+
+it('leaves Escape in the terminal to the program beside an open file', async () => {
+  await openFile(RESTS);
+  act(() => terminal().focus());
+  fireEvent.keyDown(terminal(), { key: 'Escape' });
+  expect(terminals.get('t-first')!.reached).toEqual(['Escape']);
+  expect(text()).toBeInTheDocument();
+});
+
+it('gives the keyboard to the row at Escape while the agent asks', async () => {
+  await openFile(ASKS);
+  fireEvent.keyDown(text()!, { key: 'Escape' });
+  expect(fileRow('src/b.ts')).toHaveFocus();
+  fireEvent.keyDown(fileRow('src/b.ts'), { key: 'Escape', repeat: true });
+  expect(terminals.get('t-first')!.reached).toEqual([]);
+});
+
+it('walks the files of the panel by arrow, keeps the keyboard, and stops at the end', async () => {
+  await openFile(RESTS);
+  const name = () => screen.getByTestId('work-open-file').dataset.path;
+  fireEvent.keyDown(text()!, { key: 'ArrowRight' });
+  await waitFor(() => expect(name()).toBe('src/c.ts'));
+  fireEvent.keyDown(text()!, { key: 'ArrowRight' });
+  expect(fileRow('src/c.ts')).toHaveAttribute('aria-pressed', 'true');
+  expect(text()).toHaveFocus();
+});
+
+it('keeps the text as it was read when the file changes again, until the person asks', async () => {
+  const { rerender } = await openFile(RESTS);
+  const later = { ...files, files: files.files.map((file) => ({ ...file, changedAt: '2026-12-25T00:00:09.000Z' })) };
+  lists.now = listOf(later);
+  answers.set('src/b.ts', { kind: 'asked', answer: { kind: 'read', file: fileOf(rowsOf(['+the newest text']), { changedAt: '2026-12-25T00:00:09.000Z' }) } });
+  rerender(screenOf({ ...RESTS, state: 'idle' }));
+  expect(await screen.findByText('Changed again while you read')).toBeInTheDocument();
+  expect(screen.getByText('the new text')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('work-file-show-new'));
+  expect(await screen.findByText('the newest text')).toBeInTheDocument();
+  expect(text()).toHaveFocus();
+  expect(screen.queryByText('Changed again while you read')).toBeNull();
+});
+
+it('keeps the file of a task through another task and through leaving the screen, and nothing of its text once closed', async () => {
+  const { unmount } = await openFile(RESTS);
+  fireEvent.click(document.querySelector('[data-row-button="second"]')!);
+  expect(text()).toBeNull();
+  fireEvent.click(document.querySelector('[data-row-button="first"]')!);
+  expect(await screen.findByText('the new text'), 'its agent rests, so the file may stand').toBeInTheDocument();
+  unmount();
+  render(screenOf(RESTS));
+  expect(await screen.findByText('the new text')).toBeInTheDocument();
+  expect(JSON.stringify([...keptFiles.read()])).not.toContain('text');
+});
+
+it('does not stand over a task that asks as the person comes to it', async () => {
+  const { rerender } = await openFile(RESTS);
+  fireEvent.click(document.querySelector('[data-row-button="second"]')!);
+  rerender(screenOf(ASKS));
+  fireEvent.click(document.querySelector('[data-row-button="first"]')!);
+  expect(text()).toBeNull();
+  expect(fileRow('src/b.ts')).toHaveTextContent('last read');
+});

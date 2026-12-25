@@ -36,3 +36,6 @@ export const startedWorkLink: StartedWorkLink = {
  * another: a worktree nothing was written in is not compared again.
  */
 export const startedWorkChanges = (repositoryPath: string, map: AskedMap | null) => call('started_work_changes', { repositoryPath, map });
+
+/** What a task changed in one file of the list, line by line. The answer holds the file's own text: keep it in memory alone. */
+export const startedWorkFile = (repositoryPath: string, task: string, path: string) => call('started_work_file', { repositoryPath, task, path });

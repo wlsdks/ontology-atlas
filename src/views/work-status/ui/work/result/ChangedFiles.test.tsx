@@ -9,13 +9,18 @@ import type { ReadChanges } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { changesIn, concept, counted, folder, manyFiles } from '../../../model/work/task-changes.fixture';
 import { useResultMarks } from '../head/ResultMarks';
-import { ChangedFiles } from './ChangedFiles';
+import { ChangedFiles, type FilePresses } from './ChangedFiles';
+import { usePanelOrder } from './use-panel-order';
 
 const taskName = (task: string) => (task === 'gone' ? null : `Task ${task}`);
 const NOW = Date.parse('2026-12-25T00:00:30.000Z');
-const drawn = (read: TaskChangesRead | null, nowMs = NOW) => (
+const NO_FILE = { openPath: null, lastPath: null, press: () => undefined };
+function Panel({ read, nowMs, file }: { read: TaskChangesRead | null; nowMs: number; file: FilePresses }) {
+  return <ChangedFiles read={read} arranged={usePanelOrder('task', read)} file={file} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />;
+}
+const drawn = (read: TaskChangesRead | null, nowMs = NOW, file: FilePresses = NO_FILE) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <ChangedFiles read={read} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />
+    <Panel read={read} nowMs={nowMs} file={file} />
   </IntlProvider>
 );
 
@@ -48,7 +53,7 @@ it.each([[17, 5], [300, 9]])('folds %i files in %i places into rows that still a
   expect(add([...parts.map((part) => within(part).getAllByRole('button')[0]!), ...rest])).toEqual(total(read));
   const open = parts[0]!;
   const inOpen = [...within(open).getAllByTestId('work-file'), ...within(open).queryAllByTestId('work-files-more')];
-  expect(add(inOpen), 'the open place and its files agree').toEqual(figuresOf(within(open).getByRole('button')));
+  expect(add(inOpen), 'the open place and its files agree').toEqual(figuresOf(within(open).getAllByRole('button')[0]!));
   expect(screen.getByTestId('work-newest')).toBeVisible();
 });
 
@@ -59,11 +64,11 @@ it('unfolds the other places and folds them around the one that is pressed', () 
   expect(all).toHaveLength(9);
   const last = all.at(-1)!;
   const key = last.dataset.part;
-  fireEvent.click(within(last).getByRole('button'));
+  fireEvent.click(within(last).getAllByRole('button')[0]!);
   const five = screen.getAllByTestId('work-part');
   expect(five).toHaveLength(5);
   expect(five.at(-1)!.dataset.part).toBe(key);
-  expect(within(five.at(-1)!).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  expect(within(five.at(-1)!).getAllByRole('button')[0]!).toHaveAttribute('aria-expanded', 'true');
 });
 
 it('moves no row while the task goes on, and starts from the largest when it is chosen again', () => {
@@ -142,4 +147,20 @@ it('does not call a task unchanged where some of its files could not be compared
   expect(screen.getByTestId('work-changes-said').textContent).not.toBe(unchanged);
   rerender(drawn({ ...manyFiles(3, 1), total: { files: 3, added: 21, removed: 9, extent: 'at-least' } }));
   expect(screen.getByTestId('work-changes-total')).toHaveTextContent('At least 3 changed files');
+});
+
+it('opens every file: the rest of a place at a press, and a file out of sight with its place when the arrows reach it', () => {
+  Element.prototype.scrollIntoView = () => undefined;
+  const read = manyFiles(300, 9);
+  const { rerender } = render(drawn(read));
+  const [first] = screen.getAllByTestId('work-part');
+  fireEvent.click(within(first!).getByTestId('work-files-more'));
+  const whole = within(first!).getAllByTestId('work-file');
+  expect(whole.length).toBeGreaterThan(30);
+  expect(within(whole[5]!).getByRole('button'), 'the first file that came has the keyboard').toHaveFocus();
+
+  const hidden = read.files.filter(({ place }) => place === 8).at(-1)!.path;
+  rerender(drawn(read, NOW, { ...NO_FILE, openPath: hidden }));
+  const row = screen.getAllByTestId('work-file').find(({ dataset }) => dataset.path === hidden)!;
+  expect(within(row).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 });

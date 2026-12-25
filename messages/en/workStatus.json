@@ -725,6 +725,41 @@
       "off": "CPU, memory off"
     },
     "result": "Changed files and terminals",
-    "stopped": "Stopped"
+    "stopped": "Stopped",
+    "file": {
+      "new": "new file",
+      "renamed": "renamed",
+      "before": "Was",
+      "onlyName": "Only the name changed. The text is the same.",
+      "onlyMode": "Only the permission to run changed. The text is the same.",
+      "empty": "This file is empty.",
+      "fold": "{count, plural, one {# unchanged line} other {# unchanged lines}}",
+      "restOfLine": "The other {count, number} characters of this line are not shown",
+      "image": "This is an image, so there is no text to show.",
+      "binary": "This is not a text file, so there are no lines to show.",
+      "link": "This is a link, so Atlas does not follow it.",
+      "filter": "Another program is needed to read this file, so Atlas does not open it.",
+      "maybeSecret": "It may hold a secret, so Atlas does not show its text.",
+      "notShown": "Atlas does not show the text of this file.",
+      "tooManyLines": "The change is {count, number} lines long. Up to 3,000 can be shown here.",
+      "tooLarge": "This file is over 8 MB, so it is not shown here.",
+      "reading": "Reading the file",
+      "failed": "The file could not be read.",
+      "changedAgain": "Changed again while you read",
+      "showNew": "Show the change",
+      "noLonger": "Nothing in it differs now",
+      "folderGone": "The folder of this task is gone",
+      "lastRead": "last read",
+      "otherFiles": "other files",
+      "closeKey": "close",
+      "close": "Close file",
+      "linesAdded": "{count, plural, one {# line added} other {# lines added}}",
+      "linesRemoved": "{count, number} removed",
+      "linesRemovedAlone": "{count, plural, one {# line removed} other {# lines removed}}",
+      "keys": "Left and right arrows open other files. Escape closes.",
+      "added": "Added",
+      "removed": "Removed",
+      "closed": "{name} is closed. Open it again from the changed files."
+    }
   }
 }

@@ -1,0 +1,101 @@
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+
+import { linesOf } from '../../../model/work/changed-parts';
+import { blocksOf, lineOnTop, linesIn, numberOf, sumOfRows, type TopLine } from '../../../model/work/file-lines';
+import { FOCUS_CLASS } from '../work-classes';
+import { FileHead } from './FileHead';
+import { FileLines } from './FileLines';
+import { FileSentence } from './FileSentence';
+import { useCover } from './use-cover';
+import type { OpenFileView } from './use-open-file';
+
+const NOTHING_CHANGED = { added: 0, removed: 0 };
+
+/** The rows drawn in `body`, from the top; each stands at a line, a fold at its first. */
+const rowsIn = (body: HTMLElement) => [...body.querySelectorAll<HTMLElement>('[data-line]')];
+
+/** One changed file, over the top of the agent's terminal or above a stage that has none. */
+export function OpenFile({ view }: { view: OpenFileView }) {
+  const t = useTranslations('workStatus.startWork.file');
+  const { shown, found, textRef, opened, listed, terminal } = view;
+  const { answer, path } = shown;
+  const file = answer.is === 'text' ? answer.file : null;
+  const rows = file?.shows.kind === 'rows' ? file.shows.rows : null;
+  const boxRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const keysId = useId();
+  const blocks = useMemo(() => rows && blocksOf(rows, opened), [rows, opened]);
+  const sum = useMemo(() => (rows ? sumOfRows(rows) : listed ? linesOf(listed) : NOTHING_CHANGED), [rows, listed]);
+  const how = file?.how ?? listed?.how ?? null;
+  const cover = useCover(terminal, view.keep, answer, boxRef, bodyRef, view.onCover);
+
+  const topNow = (): TopLine | null => {
+    const [text, body] = [textRef.current, bodyRef.current];
+    if (!text || !body || !rows) return null;
+    const edge = text.getBoundingClientRect().top;
+    const top = rowsIn(body).find((row) => row.getBoundingClientRect().bottom > edge + 1);
+    const line = top && linesIn(rows).find((each) => numberOf(each) === Number(top.dataset.line) && (top.dataset.change === undefined || each.change === top.dataset.change));
+    return line ? { before: line.before, after: line.after, text: line.text } : null;
+  };
+  // Another text begins at its first line, or at the one that was on top.
+  const drawn = useRef<unknown>(null);
+  useLayoutEffect(() => {
+    const [text, body] = [textRef.current, bodyRef.current];
+    if (!text || !body || drawn.current === answer) return;
+    drawn.current = answer;
+    text.scrollTop = 0;
+    const top = rows && view.topOf();
+    const line = top && lineOnTop(linesIn(rows), top);
+    if (!line || rowsIn(body)[0]?.dataset.line === String(numberOf(line))) return;
+    const isAt = (row: HTMLElement) => Number(row.dataset.line) === numberOf(line) && (row.dataset.change ?? line.change) === line.change;
+    // A line inside a fold is as near as the fold, the last row that begins before it.
+    const row = rowsIn(body).find(isAt) ?? rowsIn(body).findLast((each) => Number(each.dataset.line) <= numberOf(line));
+    if (row) text.scrollTop = row.getBoundingClientRect().top - text.getBoundingClientRect().top;
+  });
+  const { onTop } = view;
+  const keepTop = useRef(() => undefined as void);
+  useEffect(() => {
+    keepTop.current = () => {
+      const top = topNow();
+      if (top) onTop(top);
+    };
+  });
+
+  const said = [path, sum.added > 0 ? t('linesAdded', { count: sum.added }) : '', sum.removed > 0 ? t(sum.added > 0 ? 'linesRemoved' : 'linesRemovedAlone', { count: sum.removed }) : ''].filter(Boolean).join(', ');
+  // A press on its head is a press in the file, though nothing there takes the keyboard.
+  const holdKeyboard = () => {
+    if (!boxRef.current?.contains(document.activeElement)) textRef.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div data-open-file onClick={holdKeyboard} onKeyDown={view.onKeyDown} className={cn('flex min-h-0 flex-none flex-col', terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)] pb-2.5' : 'max-h-[calc(100%-14.5rem)]')}>
+      <article ref={boxRef} data-testid="work-open-file" data-path={path} style={cover ? { height: cover.height } : undefined} className="pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-elevated)]">
+        <FileHead path={path} sum={sum} how={how} found={found} hasKeyboard={view.hasKeyboard} hasOthers={view.hasOthers} onShowNew={() => view.onReadAgain(topNow())} onClose={view.onClose} />
+        <div
+          ref={textRef}
+          role="region"
+          tabIndex={0}
+          aria-label={said}
+          aria-describedby={keysId}
+          data-testid="work-file-text"
+          onScroll={() => keepTop.current()}
+          style={cover ? { height: cover.text } : undefined}
+          className={cn('min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:none]', cover ? 'flex-none' : 'mb-3.5', FOCUS_CLASS)}
+        >
+          <div ref={bodyRef} className="font-terminal text-terminal leading-code [font-variant-ligatures:none] [tab-size:2]">
+            {how?.kind === 'renamed' && file ? (
+              <p data-testid="work-file-before" className="flex h-9 items-center gap-2.5 pl-16.75 pr-4.5 font-sans text-label leading-label text-[color:var(--color-text-tertiary)]">
+                {t('before')}
+                <span title={how.before} className="min-w-0 truncate font-terminal text-code leading-code text-[color:var(--color-text-secondary)]">{how.before}</span>
+              </p>
+            ) : null}
+            {blocks ? <FileLines blocks={blocks} isWhole={how?.kind === 'new' || how?.kind === 'deleted'} onOpenFold={view.onOpenFold} /> : <FileSentence answer={answer} onAgain={() => view.onReadAgain(null)} />}
+          </div>
+        </div>
+        <p id={keysId} hidden>{t('keys')}</p>
+      </article>
+    </div>
+  );
+}

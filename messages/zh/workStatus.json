@@ -725,6 +725,41 @@
       "off": "CPU、内存已关闭"
     },
     "result": "已更改的文件和终端",
-    "stopped": "已停止"
+    "stopped": "已停止",
+    "file": {
+      "new": "新文件",
+      "renamed": "已重命名",
+      "before": "原名称",
+      "onlyName": "只更改了名称，内容未变。",
+      "onlyMode": "内容未变，只更改了执行权限。",
+      "empty": "这是一个空文件。",
+      "fold": "{count, number} 行未更改",
+      "restOfLine": "此行其余 {count, number} 个字符不显示",
+      "image": "这是图片文件，没有可显示的文字。",
+      "binary": "这不是文本文件，没有可显示的行。",
+      "link": "这是一个链接文件，因此 Atlas 不会打开它指向的内容。",
+      "filter": "此文件需要通过其他程序读取，因此 Atlas 不会打开。",
+      "maybeSecret": "其中可能含有机密信息，因此 Atlas 不显示其内容。",
+      "notShown": "Atlas 不显示此文件的内容。",
+      "tooManyLines": "更改共有 {count, number} 行，此处最多显示 3,000 行。",
+      "tooLarge": "此文件超过 8 MB，因此不在此处显示。",
+      "reading": "正在读取文件",
+      "failed": "无法读取此文件。",
+      "changedAgain": "阅读期间又有更改",
+      "showNew": "查看新内容",
+      "noLonger": "现在已没有更改",
+      "folderGone": "此任务的文件夹已不存在",
+      "lastRead": "上次阅读",
+      "otherFiles": "其他文件",
+      "closeKey": "关闭",
+      "close": "关闭文件",
+      "linesAdded": "新增 {count, number} 行",
+      "linesRemoved": "删除 {count, number} 行",
+      "linesRemovedAlone": "删除 {count, number} 行",
+      "keys": "用左右箭头键打开其他文件，按 Escape 关闭。",
+      "added": "新增",
+      "removed": "删除",
+      "closed": "已关闭 {name}。可以从已更改的文件列表中再次打开。"
+    }
   }
 }

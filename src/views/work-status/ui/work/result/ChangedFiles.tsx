@@ -1,15 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 
-import { arrange, linesOf, MOST_FILES_OF_PART, overlapsOf, sizeOf, splitParts, sumOf, type LineSum, type Part, type PartsOrder, type ReadChanges } from '../../../model/work/changed-parts';
+import { linesOf, MOST_FILES_OF_PART, overlapsOf, sizeOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
 import { OverlapGlyph } from '../OverlapGlyph';
 import { FOCUS_CLASS } from '../work-classes';
+import type { PanelOrder } from './use-panel-order';
 
 const JUST_NOW_MS = 60_000;
 const OVERLAPS_SHOWN = 2;
@@ -46,19 +48,30 @@ function Figures({ sum, most }: { sum: LineSum; most: number | null }) {
   );
 }
 
-function FileRow({ file, name, isNow, most, isInPart }: { file: ChangedFile; name: string; isNow: boolean; most: number; isInPart?: boolean }) {
+/** Which file is open over the agent, which was last read, and the press that opens one. */
+export interface FilePresses {
+  openPath: string | null;
+  lastPath: string | null;
+  press: (path: string) => void;
+}
+
+function FileRow({ file, name, isNow, most, isInPart, presses }: { file: ChangedFile; name: string; isNow: boolean; most: number; isInPart?: boolean; presses: FilePresses }) {
   const t = useTranslations('workStatus.startWork.pane');
+  const words = useTranslations('workStatus.startWork.file');
   const { lines, how, path } = file;
+  const [isOpen, isLast] = [path === presses.openPath, path === presses.lastPath];
   const uncounted = (why: NotCounted) => (why === 'secret-name' ? { word: t('notRead'), why: t('noText') } : { word: t('notCounted'), why: t('notCountedWhy') });
   const instead = lines.kind === 'counted' ? null : lines.kind === 'binary' ? { word: t(IMAGE.test(path) ? 'image' : 'binary'), why: undefined } : uncounted(lines.why);
-  const note = how.kind === 'deleted' ? t('deleted') : isNow ? t('now') : null;
+  const note = how.kind === 'deleted' ? t('deleted') : isLast ? words('lastRead') : isNow ? t('now') : null;
   return (
-    <li data-testid="work-file" data-path={path} className={cn(ROW_CLASS, 'h-5.5', isInPart && 'pl-8.5')}>
-      <span className="flex min-w-0 gap-2" title={how.kind === 'renamed' ? `${how.before} → ${path}` : path}>
-        <span className={FILE_CLASS}>{name}</span>
-        {note ? <span className="flex-none text-[color:var(--color-text-tertiary)]">{note}</span> : null}
-      </span>
-      {instead ? <span className="col-span-2 truncate text-right text-[color:var(--color-text-tertiary)]" title={instead.why}>{instead.word}</span> : <Figures sum={linesOf(file)} most={most} />}
+    <li data-testid="work-file" data-path={path}>
+      <button type="button" aria-pressed={isOpen} onClick={() => presses.press(path)} className={cn(ROW_CLASS, 'h-6 transition-colors', isInPart && 'pl-8.5', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+        <span className="flex min-w-0 gap-2" title={how.kind === 'renamed' ? `${how.before} → ${path}` : path}>
+          <span className={cn(FILE_CLASS, (isOpen || isLast) && 'text-[color:var(--color-text-primary)]')}>{name}</span>
+          {note ? <span className="flex-none text-[color:var(--color-text-tertiary)]">{note}</span> : null}
+        </span>
+        {instead ? <span className="col-span-2 truncate text-right text-[color:var(--color-text-tertiary)]" title={instead.why}>{instead.word}</span> : <Figures sum={linesOf(file)} most={most} />}
+      </button>
     </li>
   );
 }
@@ -82,13 +95,20 @@ function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => str
   return (of) => (of.kind !== 'concept' && of.folder !== '' && count.get(plain(of))! > 1 ? of.folder : plain(of));
 }
 
-function PartRow({ part, name, most, isOpen, isJustNow, onPress }: { part: Part; name: string; most: number; isOpen: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void }) {
+function PartRow({ part, name, most, isOpen, isWhole, isJustNow, onPress, onWhole, presses }: { part: Part; name: string; most: number; isOpen: boolean; isWhole: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void; onWhole: () => void; presses: FilePresses }) {
   const t = useTranslations('workStatus.startWork.pane');
-  const files = isOpen ? part.files.slice(0, MOST_FILES_OF_PART) : [];
-  const hidden = isOpen ? part.files.slice(MOST_FILES_OF_PART) : [];
+  const shownCount = isWhole ? part.files.length : MOST_FILES_OF_PART;
+  const files = isOpen ? part.files.slice(0, shownCount) : [];
+  const hidden = isOpen ? part.files.slice(shownCount) : [];
   const deleted = hidden.filter(({ how }) => how.kind === 'deleted').length;
   const fileName = namesOf(part.files);
   const Chevron = isOpen ? ChevronDown : ChevronRight;
+  const list = useRef<HTMLUListElement>(null);
+  const showWhole = () => {
+    flushSync(onWhole);
+    // The row that was pressed is gone, and the first file it held stands in its place.
+    list.current?.children[MOST_FILES_OF_PART]?.querySelector('button')?.focus({ preventScroll: true });
+  };
   return (
     <li data-testid="work-part" data-part={part.key}>
       <button type="button" aria-expanded={isOpen} title={name} onClick={onPress} className={cn(ROW_CLASS, 'h-7 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
@@ -99,12 +119,14 @@ function PartRow({ part, name, most, isOpen, isJustNow, onPress }: { part: Part;
         <Figures sum={part} most={most} />
       </button>
       {isOpen ? (
-        <ul>
-          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file)} isNow={isJustNow(file)} most={most} isInPart />)}
+        <ul ref={list}>
+          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file)} isNow={isJustNow(file)} most={most} isInPart presses={presses} />)}
           {hidden.length > 0 ? (
-            <li data-testid="work-files-more" className={cn(ROW_CLASS, 'h-5.5 pl-8.5')}>
-              <span className="truncate text-[color:var(--color-text-tertiary)]">{deleted > 0 ? t('moreDeleted', { count: hidden.length, deleted }) : t('more', { count: hidden.length })}</span>
-              <Figures sum={sumOf(hidden.map(linesOf))} most={most} />
+            <li>
+              <button type="button" data-testid="work-files-more" onClick={showWhole} className={cn(ROW_CLASS, 'h-6 pl-8.5 text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
+                <span className="truncate">{deleted > 0 ? t('moreDeleted', { count: hidden.length, deleted }) : t('more', { count: hidden.length })}</span>
+                <Figures sum={sumOf(hidden.map(linesOf))} most={most} />
+              </button>
             </li>
           ) : null}
         </ul>
@@ -149,25 +171,27 @@ export interface ChangedFilesProps {
   nowMs: number;
   /** A terminal under the files keeps its head and twelve rows. */
   isOverTerminal: boolean;
+  /** `read`'s files in the order they stand in; `null` where there are none. */
+  arranged: PanelOrder | null;
+  file: FilePresses;
 }
 
 /** The files a task changed, or why they are not known. */
-export function ChangedFiles({ read, ...names }: ChangedFilesProps) {
+export function ChangedFiles({ read, arranged, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
-  if (read.kind === 'read') return read.total.files === 0 ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} {...names} />;
+  if (read.kind === 'read') return arranged === null ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} arranged={arranged} {...names} />;
   const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('place.notGranted') : read.why === 'no-repository' ? t('place.repositoryNotFound') : t('pane.unread.unreadable');
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }
 
-function Files({ read, taskName, titleOf, nowMs, isOverTerminal }: Omit<ChangedFilesProps, 'read'> & { read: ReadChanges }) {
+function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isOverTerminal, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged'> & { read: ReadChanges; arranged: PanelOrder }) {
   const t = useTranslations('workStatus.startWork.pane');
-  const [held, setHeld] = useState<PartsOrder | null>(null);
-  const { parts, order } = arrange(read, held);
-  if (order !== held) setHeld(order);
   // The largest part is open until the person presses one; a press on the open one closes it.
   const [pressed, setPressed] = useState<{ key: string | null } | null>(null);
   const [isUnfolded, setIsUnfolded] = useState(false);
+  /** The part whose every file stands. */
+  const [whole, setWhole] = useState<string | null>(null);
   const chosen = pressed ? pressed.key : (parts[0]?.key ?? null);
   const placeName = usePlaceName(parts.map(({ of }) => of), titleOf);
   const { total } = read;
@@ -178,6 +202,21 @@ function Files({ read, taskName, titleOf, nowMs, isOverTerminal }: Omit<ChangedF
   const restSum = sumOf(rest);
   const most = Math.max(1, ...(order.isLong ? [...parts, restSum] : read.files.map(linesOf)).map(sizeOf));
   const newest = read.files.find(({ changedAt }) => changedAt !== null) ?? null;
+  // The arrows can open a file that is not in sight, so its row comes into sight with it.
+  const { openPath } = presses;
+  const [seenPath, setSeenPath] = useState<string | null>(null);
+  if (openPath !== seenPath) {
+    setSeenPath(openPath);
+    const part = openPath === null || openPath === newest?.path ? undefined : parts.find(({ files }) => files.some(({ path }) => path === openPath));
+    if (part && order.isLong) {
+      if (part.key !== chosen) setPressed({ key: part.key });
+      if (part.files.findIndex(({ path }) => path === openPath) >= MOST_FILES_OF_PART) setWhole(part.key);
+    }
+  }
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (openPath !== null) scroller.current?.querySelector(`[data-path="${CSS.escape(openPath)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [openPath]);
   const isJustNow = (file: ChangedFile) => file === newest && nowMs - Date.parse(file.changedAt!) < JUST_NOW_MS;
   return (
     <section data-testid="work-changes" aria-label={t('total', { count: total.files })} className={cn('flex min-h-0 flex-none flex-col', isOverTerminal ? 'max-h-[calc(100%-16.75rem)]' : 'max-h-[calc(100%-2rem)]')}>
@@ -185,11 +224,11 @@ function Files({ read, taskName, titleOf, nowMs, isOverTerminal }: Omit<ChangedF
         <span className="truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t(total.extent === 'whole' ? 'total' : 'atLeast', { count: total.files })}</span>
         <Figures sum={total} most={null} />
       </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain pb-2.5">
+      <div ref={scroller} className="min-h-0 overflow-y-auto overscroll-contain pb-2.5">
         <OverlapLines read={read} taskName={taskName} placeName={placeName} />
         {order.isLong ? (
           <>
-            {newest ? <ul data-testid="work-newest" className="pb-1.5"><FileRow file={newest} name={lastOf(newest.path)} isNow={isJustNow(newest)} most={most} /></ul> : null}
+            {newest ? <ul data-testid="work-newest" className="pb-1.5"><FileRow file={newest} name={lastOf(newest.path)} isNow={isJustNow(newest)} most={most} presses={presses} /></ul> : null}
             <ul>
               {shown.map((part) => (
                 <PartRow
@@ -198,10 +237,14 @@ function Files({ read, taskName, titleOf, nowMs, isOverTerminal }: Omit<ChangedF
                   name={placeName(part.of)}
                   most={most}
                   isOpen={part.key === chosen}
+                  isWhole={part.key === whole}
                   isJustNow={isJustNow}
+                  presses={presses}
+                  onWhole={() => setWhole(part.key)}
                   onPress={() => {
                     setPressed({ key: part.key === chosen ? null : part.key });
                     setIsUnfolded(false);
+                    setWhole(null);
                   }}
                 />
               ))}
@@ -220,7 +263,7 @@ function Files({ read, taskName, titleOf, nowMs, isOverTerminal }: Omit<ChangedF
               return (
                 <li key={part.key} data-testid="work-part" data-part={part.key}>
                   <p title={placeName(part.of)} className="truncate px-4 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{placeName(part.of)}</p>
-                  <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file)} isNow={isJustNow(file)} most={most} />)}</ul>
+                  <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file)} isNow={isJustNow(file)} most={most} presses={presses} />)}</ul>
                 </li>
               );
             })}

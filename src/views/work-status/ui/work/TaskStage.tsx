@@ -1,7 +1,6 @@
-import type { KeyboardEvent } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
@@ -35,7 +34,12 @@ export interface TaskStageProps {
   onChooseFolder: () => void;
   /** The person pressed the key that leaves the terminal. */
   onLeave: () => void;
+  /** The changed file that is open: over the top of the terminal, or above a stage without one. */
+  file: ReactNode;
 }
+
+/** Whether its stage is a terminal, and not words about it. */
+export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && agentTerminalOf(task) !== null;
 
 /** One task's agent: its terminal and nothing over it but what the screen has to say about it. */
 export function TaskStage({ name, task, ...rest }: TaskStageProps) {
@@ -43,12 +47,13 @@ export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   return (
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]">
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
+      {holdsTerminal(task) ? null : rest.file}
       <StageBody key={agentTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
     </section>
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
@@ -108,9 +113,6 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       </>
     );
   }
-  const onKeyDownCapture = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' && !isImeComposing(event)) desk.enterPressed(agent.id);
-  };
   // Beside another Claude Code terminal of the task each says which it is.
   const number = task.terminals.filter(({ kind }) => kind === 'claude').length > 1 ? desk.numberOf(agent.id) : 1;
   return (
@@ -119,9 +121,12 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
-      {/* Enter is only noticed on its way to the terminal, which takes it itself. */}
-      <div data-testid="work-agent" data-terminal={agent.id} onKeyDownCapture={onKeyDownCapture} className="flex min-h-0 flex-1 flex-col">
-        <TerminalPane terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} onLeave={onLeave} />
+      <div data-testid="work-agent" data-terminal={agent.id} className="relative flex min-h-0 flex-1 flex-col">
+        {/* The library stacks its own layers; none may reach above the file. */}
+        <div className="isolate flex min-h-0 flex-1 flex-col">
+          <TerminalPane terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} onLeave={onLeave} />
+        </div>
+        {file}
       </div>
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}

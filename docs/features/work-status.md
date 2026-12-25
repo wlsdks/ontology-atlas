@@ -54,6 +54,14 @@ terminals on the right, under
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
   A folder it cannot read, such as during a merge, gets its reason, not a zero.
+- **What changed in a file.** A press on a file shows its changed lines over the
+  top of the agent's terminal, which keeps its size. `←` and `→` go to the file
+  before and after, `Esc` closes. Typing beside it works while the agent has
+  finished; Enter closes it. While the agent works, asks or its state is not
+  known, turning to the terminal closes it, so nobody answers a question whose
+  top is covered. The text stays as it was read until **Show the change** is pressed. It
+  shows up to 3,000 changed lines, and a file that may hold a secret gets a
+  sentence instead. The text is held in memory only and dropped when it closes.
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
