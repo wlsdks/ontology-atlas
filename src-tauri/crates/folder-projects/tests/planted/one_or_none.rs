@@ -67,6 +67,17 @@ fn a_home_that_is_named_through_a_link_is_the_same_home() {
 }
 
 #[test]
+fn a_lone_checkout_whose_repository_is_elsewhere_is_shown_before_it_opens() {
+    let planted = Planted::new();
+    planted.file("only/part/.git", "gitdir: /gone/.git/modules/part\n");
+    let look = planted.look_at("only");
+    assert!(
+        matches!(&look, Look::Several { found } if found.projects.len() == 1),
+        "{look:?}"
+    );
+}
+
+#[test]
 fn projects_deeper_than_a_look_goes_are_said_to_be_missing() {
     let planted = Planted::new();
     planted.repository("deep/a/b/c/d/five", "", &[]);

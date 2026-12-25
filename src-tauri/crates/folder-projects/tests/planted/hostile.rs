@@ -177,7 +177,20 @@ fn a_folder_the_system_refuses_is_counted_and_the_rest_is_listed() {
     );
     let none = planted.found_nothing("none");
     assert_eq!((none.looked, none.refused), (2, 1));
-    for path in ["locked", "some/locked", "none/locked"] {
+    // One that lets its names be listed and nothing be entered hides what it holds as well.
+    planted.repository("half/ok", "", &[]);
+    planted.repository("half/listed/a", "", &[]);
+    let only_listed = std::fs::Permissions::from_mode(0o444);
+    std::fs::set_permissions(planted.at("half/listed"), only_listed).expect("shut");
+    let half = planted.look_at("half");
+    assert!(
+        matches!(&half, Look::Several { found } if found.refused == 1),
+        "{half:?}"
+    );
+    // Nor is a folder with a document in it all that is there.
+    planted.file("none/todo.txt", "");
+    assert_eq!(planted.found_nothing("none").refused, 1);
+    for path in ["locked", "some/locked", "none/locked", "half/listed"] {
         std::fs::set_permissions(planted.at(path), open.clone()).expect("open");
     }
 }

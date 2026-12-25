@@ -21,30 +21,35 @@ pub(crate) const MOST_LEFT_BEHIND: u32 = 8;
 /// since a question of it downloads it.
 pub(crate) trait Disk: Send + Sync {
     fn list_at(&self, folder: &str) -> io::Result<Vec<ProbeEntry>>;
-    /// `None` when nothing is there or it cannot be told; a link is a link.
-    fn kind_at(&self, path: &str) -> Option<EntryKind>;
+    /// `None` when nothing is there; a link is a link.
+    fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>>;
     fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds>;
     fn is_cloud_at(&self, path: &str) -> bool;
 
     /// Every folder above `path` is a folder of this disk.
     fn is_reached(&self, path: &str) -> bool {
         folders_above(path).all(|above| {
-            self.kind_at(above) == Some(EntryKind::Directory) && !self.is_cloud_at(above)
+            matches!(self.kind_at(above), Ok(Some(EntryKind::Directory)))
+                && !self.is_cloud_at(above)
         })
     }
 
+    /// `None` also where it cannot be told.
     fn kind(&self, path: &str) -> Option<EntryKind> {
-        self.is_reached(path).then(|| self.kind_at(path)).flatten()
+        self.is_reached(path)
+            .then(|| self.kind_at(path).ok().flatten())
+            .flatten()
     }
 
     fn is_only_in_the_cloud(&self, path: &str) -> bool {
         self.is_reached(path) && self.is_cloud_at(path)
     }
 
+    /// An error says why where the system refused it, also for a folder it lets list and not enter.
     fn list(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
-        let is_other = !folder.is_empty()
-            && (self.kind(folder)).is_none_or(|kind| kind != EntryKind::Directory);
-        if is_other || self.is_cloud_at(folder) {
+        let is_folder = folder.is_empty()
+            || self.is_reached(folder) && self.kind_at(folder)? == Some(EntryKind::Directory);
+        if !is_folder || self.is_cloud_at(folder) {
             return Err(io::ErrorKind::NotFound.into());
         }
         self.list_at(folder)
@@ -63,8 +68,8 @@ impl Disk for ProbeFolder {
         self.list(folder)
     }
 
-    fn kind_at(&self, path: &str) -> Option<EntryKind> {
-        Some(self.facts(path).ok()??.kind)
+    fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>> {
+        Ok(self.facts(path)?.map(|facts| facts.kind))
     }
 
     fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {

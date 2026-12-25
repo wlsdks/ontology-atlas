@@ -25,6 +25,18 @@ const LIBRARY: &str = "Library";
 const DOCUMENTS: [&str; 13] = [
     "csv", "doc", "docx", "eml", "hwp", "hwpx", "odt", "pdf", "ppt", "pptx", "txt", "xls", "xlsx",
 ];
+/// What Git keeps in a repository's own folder. A bare one may hold its worktrees beside these.
+const GITS_OWN: [&str; 9] = [
+    "branches",
+    "hooks",
+    "info",
+    "lfs",
+    "logs",
+    "modules",
+    "objects",
+    "refs",
+    "worktrees",
+];
 const FINDER_FILE: &str = ".DS_Store";
 
 /// By its build file, first match first: a TypeScript project has a `package.json` too.
@@ -102,8 +114,6 @@ pub(crate) struct NamesIn {
     pub(crate) sources: usize,
     pub(crate) documents: usize,
     pub(crate) is_empty: bool,
-    /// Git's own folder without a checkout, or a copy of one.
-    pub(crate) is_bare_repository: bool,
     /// Folders worth a look, by name.
     pub(crate) folders: Vec<String>,
 }
@@ -122,6 +132,10 @@ impl NamesIn {
             .map(|entry| entry.name.clone())
             .collect();
         folders.sort();
+        let is_bare_repository = has("HEAD", false) && has("objects", true) && has("refs", true);
+        if is_bare_repository {
+            folders.retain(|name| !GITS_OWN.contains(&name.as_str()));
+        }
         Self {
             has_git_entry: entries.iter().any(|entry| entry.name == ".git"),
             has_build_file: entries.iter().any(|entry| is_a_build_file(&entry.name)),
@@ -129,7 +143,6 @@ impl NamesIn {
             sources: files().filter(|file| is_source_file(&file.name)).count(),
             documents: files().filter(|file| is_document(&file.name)).count(),
             is_empty: entries.iter().all(|entry| entry.name == FINDER_FILE),
-            is_bare_repository: has("HEAD", false) && has("objects", true) && has("refs", true),
             folders,
         }
     }
@@ -244,7 +257,9 @@ mod tests {
     fn a_folder_of_documents_is_no_code_and_a_git_folder_is_no_project() {
         assert!(!NamesIn::of(&entries(&["a.md", "b.pdf", "sort.py"])).is_code());
         assert!(NamesIn::of(&entries(&["a.md", "main.py", "bot.py"])).is_code());
-        assert!(NamesIn::of(&entries(&["HEAD", "objects/", "refs/"])).is_bare_repository);
+        // A bare repository may hold its worktrees beside what is Git's.
+        let bare = NamesIn::of(&entries(&["HEAD", "objects/", "refs/", "hooks/", "main/"]));
+        assert_eq!(bare.folders, ["main"]);
         assert!(NamesIn::of(&entries(&[".DS_Store"])).is_empty);
     }
 }

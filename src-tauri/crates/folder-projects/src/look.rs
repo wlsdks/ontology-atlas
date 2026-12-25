@@ -58,8 +58,8 @@ impl Disk for Unopened {
     fn list_at(&self, _: &str) -> std::io::Result<Vec<confined_files::ProbeEntry>> {
         Err(ErrorKind::NotFound.into())
     }
-    fn kind_at(&self, _: &str) -> Option<EntryKind> {
-        None
+    fn kind_at(&self, _: &str) -> std::io::Result<Option<EntryKind>> {
+        Ok(None)
     }
     fn ends_at(&self, _: &str, _: u64, _: u64) -> std::io::Result<confined_files::ProbedEnds> {
         Err(ErrorKind::NotFound.into())
@@ -86,7 +86,7 @@ pub(crate) fn look_on<D: Disk + ?Sized + 'static>(
             });
             return Look::Nothing { found };
         }
-        Ok(Seen::InTheCloud | Seen::Gone) | Err(_) => return Look::Gone,
+        Ok(Seen::InTheCloud | Seen::Gone | Seen::Unread) | Err(_) => return Look::Gone,
     };
     let is_opened_before = names.has_records
         || asker
@@ -177,10 +177,15 @@ impl GitAt {
 }
 
 enum Seen {
-    Names { names: NamesIn, git: Option<GitAt> },
+    Names {
+        names: NamesIn,
+        git: Option<GitAt>,
+    },
     Refused,
     InTheCloud,
     Gone,
+    /// Its disk answered with an error.
+    Unread,
 }
 
 fn seen_in<D: Disk + ?Sized>(disk: &D, top: &Path, folder: &str) -> Seen {
@@ -197,8 +202,11 @@ fn seen_in<D: Disk + ?Sized>(disk: &D, top: &Path, folder: &str) -> Seen {
                 .flatten();
             Seen::Names { names, git }
         }
-        Err(error) if error.kind() == ErrorKind::PermissionDenied => Seen::Refused,
-        Err(_) => Seen::Gone,
+        Err(error) => match error.kind() {
+            ErrorKind::PermissionDenied => Seen::Refused,
+            ErrorKind::NotFound => Seen::Gone,
+            _ => Seen::Unread,
+        },
     }
 }
 
@@ -248,10 +256,13 @@ struct Walk<'a> {
     top: &'a Path,
     now_ms: i64,
     names: NamesIn,
-    /// Folders to look at, each with whether one that may be a project without Git holds it.
-    pending: VecDeque<(String, bool)>,
+    pending: VecDeque<String>,
     candidates: Vec<Candidate>,
     documents: usize,
+    /// Folders whose own folders are deeper than the look goes.
+    deepest: Vec<String>,
+    /// Folders whose disk answered with an error.
+    unread: u32,
     facts: HashMap<String, Read>,
     found: Found,
     hear: &'a mut dyn FnMut(&Look),
@@ -264,14 +275,12 @@ impl<'a> Walk<'a> {
         Self {
             top,
             now_ms,
-            pending: names
-                .folders
-                .iter()
-                .map(|name| (name.clone(), false))
-                .collect(),
+            pending: names.folders.iter().cloned().collect(),
             documents: names.documents,
             names,
             candidates: Vec::new(),
+            deepest: Vec::new(),
+            unread: 0,
             facts: HashMap::new(),
             found: Found {
                 looked: 1,
@@ -284,26 +293,26 @@ impl<'a> Walk<'a> {
     }
 
     fn go_through<D: Disk + ?Sized + 'static>(&mut self, asker: &mut Asker<D>) {
-        while let Some((folder, is_in_a_guess)) = self.pending.pop_front() {
+        while let Some(folder) = self.pending.pop_front() {
             if self.found.looked >= MOST_FOLDERS {
                 self.ended = Ended::TooMany;
                 break;
             }
             let (top, place) = (self.top.to_path_buf(), folder.clone());
             match asker.ask(move |disk| seen_in(disk, &top, &place)) {
-                Ok(seen) => self.take(&folder, is_in_a_guess, seen),
+                Ok(seen) => self.take(&folder, seen),
                 Err(NoAnswer::Late) => {}
                 Err(why) => {
                     self.ended = ended_by(why);
                     break;
                 }
             }
-            self.found.slow = asker.left_behind;
+            self.found.slow = asker.left_behind + self.unread;
             self.tell_in_time();
         }
     }
 
-    fn take(&mut self, folder: &str, is_in_a_guess: bool, seen: Seen) {
+    fn take(&mut self, folder: &str, seen: Seen) {
         self.found.looked += 1;
         let mut keep = |git, is_here| {
             let folder = folder.to_string();
@@ -320,23 +329,22 @@ impl<'a> Walk<'a> {
                 self.found.refused += 1;
                 return;
             }
+            Seen::Unread => {
+                self.unread += 1;
+                return;
+            }
             Seen::Gone => return,
             Seen::Names { names, git: None } => names,
         };
-        if names.is_bare_repository {
-            return;
-        }
         if names.is_code() {
             keep(None, true);
         }
         self.documents += names.documents;
-        let is_in_a_guess = is_in_a_guess || names.is_code();
         if folder.split('/').count() < DEEPEST {
             let inside = names.folders.iter().map(|name| below(folder, name));
-            self.pending
-                .extend(inside.map(|folder| (folder, is_in_a_guess)));
-        } else if !is_in_a_guess && !names.folders.is_empty() {
-            self.found.is_deeper = true;
+            self.pending.extend(inside);
+        } else if !names.folders.is_empty() {
+            self.deepest.push(folder.to_string());
         }
     }
 
@@ -355,7 +363,7 @@ impl<'a> Walk<'a> {
                     break;
                 }
             }
-            self.found.slow = asker.left_behind;
+            self.found.slow = asker.left_behind + self.unread;
             self.tell_in_time();
         }
     }
@@ -392,7 +400,10 @@ impl<'a> Walk<'a> {
             let read = self.facts.get(&one.folder);
             read.map_or_else(Signs::default, |read| read.signs.clone())
         };
-        let mut at: HashMap<&Path, usize> = HashMap::new();
+        let mut at: HashMap<PathBuf, usize> = HashMap::new();
+        // A build file at the top makes it one project, but not above two repositories.
+        let repositories = self.candidates.iter().filter(|one| one.git.is_some());
+        let is_top_a_project = self.names.has_build_file && repositories.count() < 2;
         let holders: HashSet<&str> = self
             .candidates
             .iter()
@@ -408,14 +419,17 @@ impl<'a> Walk<'a> {
         for (one, path) in with_paths().filter(|(one, _)| !is_worktree(one)) {
             // The outer of two was found first.
             if one.git.is_none() && one.is_here {
-                let is_part = self.names.has_build_file
+                let is_part = is_top_a_project
                     || folders_above(&one.folder).any(|above| guesses.contains(above));
                 if is_part || holders.contains(one.folder.as_str()) {
                     continue;
                 }
                 guesses.insert(&one.folder);
             }
-            at.insert(path, projects.len());
+            if let Some(GitAt::Here(git)) = &one.git {
+                at.insert(place_of(self.top, git), projects.len());
+            }
+            at.insert(path.clone(), projects.len());
             projects.push(self.project(one, path));
             signs.push(signs_of(one));
         }
@@ -424,16 +438,20 @@ impl<'a> Walk<'a> {
                 continue;
             };
             if let Some(project) = at
-                .get(&**repository)
+                .get(repository)
                 .and_then(|index| projects.get_mut(*index))
             {
                 project.worktrees += 1;
                 continue;
             }
-            at.insert(repository, projects.len());
+            at.insert(repository.clone(), projects.len());
             projects.push(self.project(one, path));
             signs.push(signs_of(one));
         }
+        // What lies deep in a project is part of it.
+        self.found.is_deeper = !is_top_a_project
+            && (self.deepest.iter())
+                .any(|deep| !in_and_above(deep).any(|above| guesses.contains(above)));
         tell_apart(&mut projects, &signs, self.now_ms);
         self.found.projects = projects;
     }
@@ -479,14 +497,19 @@ impl<'a> Walk<'a> {
     /// Decides for the person only what a look that saw everything can decide.
     fn answer<D: Disk + ?Sized + 'static>(mut self, asker: &mut Asker<D>) -> Look {
         self.gather();
+        // Of a checkout whose repository lies elsewhere nothing is known.
+        let is_known = |one: &Candidate| one.git != Some(GitAt::Elsewhere);
+        let is_known = self.candidates.iter().all(is_known);
         let opens_as_it_is = self.names.is_code() || self.names.is_empty || self.documents > 0;
         let is_to_the_end = self.ended == Ended::Whole && self.found.slow == 0;
         let is_all_seen = is_to_the_end && self.found.refused == 0 && !self.found.is_deeper;
         match self.found.projects.as_slice() {
-            // Documents go as deep as they like, and a refused folder among them hides no project.
-            [] if opens_as_it_is && is_to_the_end => return Look::Whole,
+            // Documents may lie as deep as they like: a folder of them opens as it always did.
+            [] if opens_as_it_is && is_to_the_end && self.found.refused == 0 => {
+                return Look::Whole;
+            }
             [_] if opens_as_it_is && is_all_seen => return Look::Whole,
-            [one] if is_all_seen && one.is_here => {
+            [one] if is_all_seen && is_known && one.is_here => {
                 return Look::One {
                     path: one.path.clone(),
                 };
@@ -505,6 +528,10 @@ impl<'a> Walk<'a> {
             Look::Several { found }
         }
     }
+}
+
+fn in_and_above(folder: &str) -> impl Iterator<Item = &str> {
+    folders_above(folder).chain(std::iter::once(folder))
 }
 
 const fn ended_by(why: NoAnswer) -> Ended {
@@ -553,10 +580,16 @@ mod tests {
             };
             Ok(names.into_iter().map(entry).collect())
         }
-        fn kind_at(&self, path: &str) -> Option<EntryKind> {
-            path.ends_with("HEAD")
-                .then_some(EntryKind::File)
-                .or(Some(EntryKind::Directory))
+        fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>> {
+            if path == "broken" {
+                return Err(io::ErrorKind::Other.into());
+            }
+            let is_file = path.ends_with("HEAD");
+            Ok(Some(if is_file {
+                EntryKind::File
+            } else {
+                EntryKind::Directory
+            }))
         }
         fn ends_at(&self, file: &str, _: u64, _: u64) -> io::Result<ProbedEnds> {
             Self::assert_is_not_downloaded(file);
@@ -613,6 +646,12 @@ mod tests {
         let ended = Ended::Whole;
         assert_eq!(found.projects.len(), 2);
         assert_eq!((found.slow, found.stage), (1, Stage::Done { ended }));
+    }
+
+    #[test]
+    fn a_folder_whose_disk_answers_with_an_error_is_counted_too() {
+        let found = look(vec!["broken".into(), "shop".into()]);
+        assert_eq!((found.projects.len(), found.slow), (1, 1));
     }
 
     #[test]

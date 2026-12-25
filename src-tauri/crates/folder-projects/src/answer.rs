@@ -40,7 +40,7 @@ pub struct Found {
     pub looked: u32,
     /// How many folders the system did not let Atlas list.
     pub refused: u32,
-    /// How many folders gave no answer in time.
+    /// How many folders gave no answer in time, or an error.
     pub slow: u32,
     /// Some folders stand deeper than the look goes.
     pub is_deeper: bool,

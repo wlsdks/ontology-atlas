@@ -1,7 +1,7 @@
 //! The mixed folder of `docs/research/2026-12-25-finding-projects-and-links.md`: one person's projects
 //! among other people's, with the answer to each.
 
-use folder_projects::{Facts, Worked};
+use folder_projects::{Facts, Look, Worked};
 
 use crate::plant::{Planted, cloned, copied, days_ago, line, project, ticked, worked};
 
@@ -157,6 +157,27 @@ fn a_stray_build_file_above_projects_hides_none_of_them() {
     let mut names: Vec<_> = found.projects.iter().map(|p| p.name.as_str()).collect();
     names.sort_unstable();
     assert_eq!(names, ["a", "b", "c", "other"]);
+    // The same one level up, in the picked folder itself.
+    let look = planted.look_at("work");
+    assert_eq!(
+        look,
+        Look::Whole,
+        "one repository in a project is part of it"
+    );
+    planted.repository("work/d", "", &[]);
+    let look = planted.look_at("work");
+    let count = |look: &Look| match look {
+        Look::Several { found } => found.projects.len(),
+        _ => 0,
+    };
+    assert_eq!(count(&look), 4, "{look:?}");
+    // A folder that is no project after all says that it goes deeper than a look.
+    planted.file("deep/tool/package.json", "{}");
+    planted.repository("deep/tool/b", "", &[]);
+    planted.repository("deep/tool/x/y/z/five", "", &[]);
+    let look = planted.look_at("deep");
+    let is_told = matches!(&look, Look::Several { found } if found.is_deeper);
+    assert!(is_told, "{look:?}");
 }
 
 #[test]
