@@ -306,7 +306,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   const { homeVisible } = home;
   const isFolderCurrent = useCallback(() => latestWorkVaultScopeRef.current === workVaultScope, [workVaultScope]);
   const compileSender = useCompileSender({ agent, model, locale, nativeVaultRootPath, isCurrent: isFolderCurrent, t, toast });
-  const indexColumn = useLibraryIndexColumn({ segment, model });
+  const indexColumn = useLibraryIndexColumn({ segment, model, holdsStrandedWords: stranded.length > 0 });
   const { indexSegment, setReaderEl, indexFolded, libraryIsEmpty } = indexColumn;
   const sourcesHomeShown = homeVisible && indexSegment !== 'wiki';
   const writingScreen = useWritingList({ folder: workVaultScope, model, homeShown: sourcesHomeShown });

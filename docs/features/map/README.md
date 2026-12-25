@@ -49,8 +49,9 @@ the file's last 1 MiB, never writes it, and rereads it on the folder watch.
 Installed app, a folder in a Git repository with TypeScript or JavaScript. The
 map counts, in the background, code that puts a problem off instead of fixing
 its cause: a timer or frame callback that only focuses, sets state, waits for
-layout or another store, or retries with a counter; an error swallowed into
-`null` or an empty value; an empty `catch` with no comment; and a lint rule
+layout or another store, or retries with a counter; an error a promise's
+`.catch()` swallows into `null` or an empty value (a `try` block that returns one
+is not counted); an empty `catch` with no comment; and a lint rule
 turned off. One line counts once, test files and files a program generated
 never. A file belongs to the concept whose own folder holds it most closely,
 else to its folder, off the map; where a folder only sorts files by kind
