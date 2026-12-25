@@ -16,7 +16,7 @@ use confined_files::{ReadBoundary, SourceFiles};
 use crate::autotools_c::detect_autotools_c;
 use crate::batch_reading::{Batched, read_in_batches};
 use crate::file_reading::FileReading;
-use crate::go_imports::{GO_FILE_MAX_BYTES, GoPackageEvidence, scan_go_packages};
+use crate::go_imports::{GoPackageEvidence, scan_go_packages};
 use crate::import_coverage::ImportCoverage;
 use crate::import_edges::{ExternalImport, Findings, ImportEdge, UnresolvedImport};
 use crate::import_rollup::EdgeStats;
@@ -25,21 +25,15 @@ use crate::kept_readings;
 use crate::module_grouping::module_of;
 use crate::path_facts::{PathFacts, join_below};
 use crate::python_resolution::{PythonResolver, discover_root_packages};
-use crate::rust_resolution::{RustResolver, read_root_package_name};
+use crate::rust_resolution::RustResolver;
 use crate::script_resolution::ScriptResolver;
-use crate::source_language::extension_of_file;
-use crate::source_walk::{
-    GO_LANGUAGE, IgnoredNames, LeftUnread, RUST_EXTENSION, list_scanned_files,
-};
-use crate::tsconfig_aliases::read_tsconfig_aliases;
+use crate::source_walk::{GO_LANGUAGE, IgnoredNames, LeftUnread, list_scanned_files};
 use crate::workspace_packages::{
     WorkspaceDiscovery, WorkspacePackage, discover_workspace_packages,
 };
 
 /// The most a script, Python or JVM file may weigh and still be read.
 pub const SOURCE_FILE_MAX_BYTES: usize = 2 * 1024 * 1024;
-/// Rust files are read at the Go limit: a larger one is mostly generated tables.
-pub const RUST_FILE_MAX_BYTES: usize = GO_FILE_MAX_BYTES;
 /// The most files a scan reads when its caller names no number; what lies past it is counted in the
 /// answer.
 pub const DEFAULT_MAX_FILES: usize = 50_000;
@@ -155,20 +149,8 @@ pub fn scan_imports(
 
     let mut findings = Findings::default();
     let python = PythonResolver::new(&facts, &source_folders);
-    let script = ScriptResolver::new(
-        &facts,
-        read_tsconfig_aliases(&facts),
-        workspace_packages.clone(),
-    );
-    let has_rust = listed
-        .iter()
-        .any(|file| extension_of_file(file) == Some(RUST_EXTENSION));
-    let rust = RustResolver::new(
-        &facts,
-        has_rust
-            .then(|| read_root_package_name(&facts, RUST_FILE_MAX_BYTES))
-            .flatten(),
-    );
+    let script = ScriptResolver::new(&facts, workspace_packages.clone());
+    let rust = RustResolver::new(&facts);
     let mut jvm_sources: Vec<JvmSource> = Vec::new();
 
     read_in_batches(files, &facts, &listed, |batched| {

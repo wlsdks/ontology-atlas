@@ -185,7 +185,7 @@ fn a_search_for_packages_that_stopped_before_its_end_makes_every_count_a_lower_b
     write(root, "packages/z/src/a.ts", "");
     assert_eq!(package_search(root), (true, None));
     for name in 0..10_000 {
-        write(root, &format!("assets/{name}.svg"), "");
+        write(root, &format!("packages/{name}.svg"), "");
     }
     let (is_whole, said) = package_search(root);
     assert!(!is_whole);
@@ -393,4 +393,123 @@ fn windows_line_endings_and_a_byte_order_mark_give_the_edges_unix_ones_do() {
         ]
     );
     assert!(found.unresolved.is_empty());
+}
+
+/// A small repository whose one importing file names a file of it and a package from outside.
+struct Layout {
+    name: &'static str,
+    files: &'static [(&'static str, &'static str)],
+    leads_to: &'static str,
+    outside: &'static str,
+}
+
+/// Every row is the ordinary way one tool lays a repository out. Each import leads to the file that
+/// tool would read, and a package from outside stays outside.
+#[test]
+fn an_import_leads_where_the_usual_layout_of_its_language_says() {
+    const WEB: &str = r#"{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }"#;
+    const BASE_URL: &str = r#"{ "compilerOptions": { "baseUrl": "src" } }"#;
+    const CATCH_ALL: &str = r#"{ "compilerOptions": { "paths": { "*": ["./types/*"] } } }"#;
+    const MEMBER: &str = "[package]\nname = \"foo\"\n";
+    const SETTINGS: &str = "onlyBuiltDependencies:\n  - esbuild\n";
+    let layouts = [
+        Layout {
+            name: "an application with its own aliases",
+            files: &[
+                ("package.json", r#"{"workspaces":["apps/*"]}"#),
+                ("apps/web/package.json", "{}"),
+                ("apps/web/tsconfig.json", WEB),
+                ("apps/web/src/b.ts", ""),
+                ("apps/web/src/a.ts", "import '@/b.js'; import 'react';"),
+            ],
+            leads_to: "apps/web/src/b.ts",
+            outside: "react",
+        },
+        Layout {
+            name: "a base folder without aliases",
+            files: &[
+                ("tsconfig.json", BASE_URL),
+                ("src/ui/b.ts", ""),
+                ("src/a.ts", "import 'ui/b'; import 'react';"),
+            ],
+            leads_to: "src/ui/b.ts",
+            outside: "react",
+        },
+        Layout {
+            name: "an alias for everything",
+            files: &[
+                ("tsconfig.json", CATCH_ALL),
+                ("types/old.d.ts", ""),
+                ("src/a.ts", "import 'old'; import 'react';"),
+            ],
+            leads_to: "types/old.d.ts",
+            outside: "react",
+        },
+        Layout {
+            name: "a pnpm file with settings alone",
+            files: &[
+                ("pnpm-workspace.yaml", SETTINGS),
+                ("server/b.ts", ""),
+                ("server/a.ts", "import './b'; import 'react';"),
+            ],
+            leads_to: "server/b.ts",
+            outside: "react",
+        },
+        Layout {
+            name: "a service below the root",
+            files: &[
+                ("backend/app/__init__.py", ""),
+                ("backend/app/core.py", ""),
+                ("backend/app/main.py", "import app.core\nimport fastapi\n"),
+            ],
+            leads_to: "backend/app/core.py",
+            outside: "fastapi",
+        },
+        Layout {
+            name: "a member of a Cargo workspace",
+            files: &[
+                ("Cargo.toml", "[workspace]\n"),
+                ("crates/foo/Cargo.toml", MEMBER),
+                ("crates/foo/src/lib.rs", ""),
+                ("crates/foo/src/x.rs", ""),
+                ("crates/foo/src/a/b.rs", "use crate::x::Y;\nuse serde::Z;\n"),
+            ],
+            leads_to: "crates/foo/src/x.rs",
+            outside: "serde",
+        },
+        Layout {
+            name: "an integration test",
+            files: &[
+                ("Cargo.toml", MEMBER),
+                ("tests/support/mod.rs", ""),
+                ("tests/a.rs", "mod support;\nuse serde::Z;\n"),
+            ],
+            leads_to: "tests/support/mod.rs",
+            outside: "serde",
+        },
+    ];
+    let mut wrong = Vec::new();
+    for layout in layouts {
+        let scratch = Scratch::new("layout");
+        for (name, text) in layout.files {
+            write(scratch.path(), name, text);
+        }
+        let found = scan(scratch.path(), &ImportScanOptions::default());
+        let targets: Vec<&str> = found.edges.iter().map(|edge| edge.to.as_str()).collect();
+        let outside: Vec<&str> = found
+            .external_imports
+            .iter()
+            .map(|import| import.spec.as_str())
+            .collect();
+        if targets != [layout.leads_to]
+            || outside != [layout.outside]
+            || !found.unresolved.is_empty()
+        {
+            wrong.push(format!(
+                "{}: {targets:?} {outside:?} {:?}",
+                layout.name, found.unresolved
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

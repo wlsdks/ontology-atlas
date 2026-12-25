@@ -143,6 +143,8 @@ pub struct Entry<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flow {
     Continue,
+    /// Do not enter the folder just shown.
+    PassOver,
     Stop,
 }
 
@@ -193,10 +195,12 @@ pub fn walk_sorted(
         if !matches!(entry.kind, EntryKind::File | EntryKind::Directory) || !admit(&entry) {
             continue;
         }
-        if visit(&entry) == Flow::Stop {
-            return report;
-        }
-        if entry.kind == EntryKind::Directory && pending.depth < limits.deepest_folder {
+        let is_entered = match visit(&entry) {
+            Flow::Stop => return report,
+            Flow::PassOver => false,
+            Flow::Continue => pending.depth < limits.deepest_folder,
+        };
+        if entry.kind == EntryKind::Directory && is_entered {
             push_listing(
                 files,
                 &pending.path,
