@@ -18,7 +18,10 @@ export function segmentsBelow(root: string, path: string): string[] | null {
   return path.slice(trimmed.length + 1).split(PATH_SEPARATOR).filter(Boolean);
 }
 
+/** What macOS opens as other letters although their lower case is their own: a long s and the ligatures. */
+const WRITTEN_OUT = /[\u017f\ufb00-\ufb06]/g;
+
 /** A folder name as the file system compares it on macOS and Windows: composed, any letter case. */
 export function foldedSegment(segment: string): string {
-  return segment.normalize('NFC').toLowerCase();
+  return segment.normalize('NFC').toLowerCase().replace(WRITTEN_OUT, (letter) => letter.normalize('NFKC'));
 }

@@ -60,6 +60,7 @@ pub(crate) fn beginning(resume: Resume, asking: Asking) -> Beginning {
         kept_model: None,
         work_mode: None,
         remembered: Vec::new(),
+        remarks: Vec::new(),
     }
 }
 

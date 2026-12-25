@@ -522,9 +522,10 @@ fn a_stopped_read_ends_at_once_kills_its_git_and_starts_no_other() {
     support::write_stand_in(
         &bin.join("git"),
         &format!(
-            "case \" $* \" in *' log '*) echo $$ > '{0}.part'; mv '{0}.part' '{0}'; exec sleep 600;; esac\nexec '{1}' \"$@\"",
+            "case \" $* \" in *' log '*) echo $$ > '{0}.part'; mv '{0}.part' '{0}'; while kill -0 {2}; do sleep 0.2; done; exit;; esac\nexec '{1}' \"$@\"",
             started.display(),
-            real.display()
+            real.display(),
+            std::process::id()
         ),
     );
     let search_path = format!("{}:/usr/bin:/bin", bin.display());

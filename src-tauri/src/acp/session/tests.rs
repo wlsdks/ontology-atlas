@@ -245,7 +245,10 @@ impl Drop for StandInAgent {
 fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
     let folder = crate::test_folder::TestFolder::new("acp-send-unread");
     let program = folder.join("agent");
-    crate::test_program::write_stand_in(&program, "exec sleep 600");
+    crate::test_program::write_stand_in(
+        &program,
+        &format!("while kill -0 {}; do sleep 0.2; done", std::process::id()),
+    );
     let mut agent = StandInAgent(
         std::process::Command::new(&program)
             .stdin(Stdio::piped())
@@ -395,6 +398,7 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page: sessions.page_of("main"),
+                    held_by: super::registry::HeldBy::Page,
                     vault_root: fix.worktree.clone(),
                     fix: Some(fix.session()),
                 },
@@ -433,6 +437,7 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page: sessions.page_of(window),
+                    held_by: super::registry::HeldBy::Page,
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                 },
@@ -646,6 +651,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
             .insert_session(
                 id.to_string(),
                 NewSession {
+                    held_by: super::registry::HeldBy::Page,
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page,
@@ -659,7 +665,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
     assert_eq!(register("late", 89, old_page), Registered::Orphaned);
     assert_eq!(
         register("fresh", 90, sessions.page_of("main")),
-        Registered::ForPage
+        Registered::Held
     );
 
     let ended = Mutex::new(Vec::new());
@@ -693,6 +699,7 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
     let registered = sessions.insert_session(
         "started".to_string(),
         registry::NewSession {
+            held_by: super::registry::HeldBy::Page,
             runtime_id: "claude-acp".to_string(),
             key,
             page,
@@ -831,6 +838,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
                 runtime_id: "claude-acp".to_string(),
                 key: ProcessKey::fixture(34),
                 page: sessions.page_of("main"),
+                held_by: super::registry::HeldBy::Page,
                 vault_root: fix.worktree.clone(),
                 fix: Some(fix.session()),
             },

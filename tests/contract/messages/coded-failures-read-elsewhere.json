@@ -398,5 +398,140 @@
       }
     ],
     "why": "One folder that stays or fails ends no press. Rust makes one ending of all of them, which build_output_read tells the page; the page draws that ending and none of these codes."
+  },
+  "conversation-gone": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_conversation.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-already-runs": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-another-conversation": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-conversation-gone": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-meta-unreadable": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-no-app": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-program-failed": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "agent-vault-not-granted": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "choice-*": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_choice.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "prompt-*": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/agent_prompt.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "request-conversation-gone": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "request-judged-again": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "request-not-offered": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "request-not-open": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+  },
+  "request-not-undoable": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+      }
+    ],
+    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
   }
 }

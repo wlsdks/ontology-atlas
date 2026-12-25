@@ -7,6 +7,7 @@
 //! write is prepared or judged from on the folder pool, and every write goes
 //! through the path a person's save takes, checked against the text that was read.
 
+pub(crate) mod agent_write;
 pub(crate) mod flow;
 pub(crate) mod hand;
 pub(crate) mod jobs;
@@ -95,6 +96,13 @@ impl CurrentText {
                 Err(_) => Self::Unreadable(Unreadable::NotUtf8.to_string()),
             },
             Err(reason) => Self::Unreadable(reason),
+        }
+    }
+
+    fn as_text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::Absent | Self::Unreadable(_) => None,
         }
     }
 
@@ -259,17 +267,17 @@ pub(crate) async fn organization_judge_write(
 ) -> Result<WriteJudgement, String> {
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Folder, move || {
-        let folder = read_folder(&vault);
         let current = CurrentText::read(&vault, &path);
-        Ok(judge_write(
-            &path,
-            &text,
-            current.as_current(),
-            &folder,
-            |cited| read_sources(&vault, cited),
-        ))
+        Ok(judged(&vault, &path, &text, &current))
     })
     .await?)
+}
+
+/// What stands against leaving `text` at `path`, where `current` is now.
+fn judged(vault: &VaultRoot, path: &str, text: &str, current: &CurrentText) -> WriteJudgement {
+    let folder = read_folder(vault);
+    let sources = |cited| read_sources(vault, cited);
+    judge_write(path, text, current.as_current(), &folder, sources)
 }
 
 /// The ruling `rule` makes on `slug`, made from one read of the document.
@@ -506,19 +514,19 @@ mod tests {
     use crate::vault::EnforcedScope;
     use tauri::async_runtime::block_on;
 
-    const RULED_DOCUMENT: &str = "---\ntype: decision\ntitle: Threshold\nsummary: When.\nclaims:\n  - says: threshold\n    value: 500\n    basis: written\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"above 500\"\n  - says: threshold\n    value: 700\n    basis: seen\n    when: 2026-11-20\n    source: sources/manual.md\n    quote: \"now 700\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
-    const SLUG: &str = "organization/decisions/threshold";
+    pub(super) const RULED_DOCUMENT: &str = "---\ntype: decision\ntitle: Threshold\nsummary: When.\nclaims:\n  - says: threshold\n    value: 500\n    basis: written\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"above 500\"\n  - says: threshold\n    value: 700\n    basis: seen\n    when: 2026-11-20\n    source: sources/manual.md\n    quote: \"now 700\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+    pub(super) const SLUG: &str = "organization/decisions/threshold";
 
     /// A granted folder holding one decision and two sources, removed when dropped. Every file
     /// is dated long ago, so a write made during the test always moves its modification time.
-    struct Folder {
+    pub(super) struct Folder {
         base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,
     }
 
     impl Folder {
-        fn plant(name: &str) -> Self {
+        pub(in crate::organization) fn plant(name: &str) -> Self {
             let base = crate::test_folder::TestFolder::new(&format!("organization-{name}"));
             let vault = base.join("vault");
             std::fs::create_dir_all(vault.join("organization/decisions")).unwrap();
@@ -536,7 +544,7 @@ mod tests {
             folder
         }
 
-        fn root(&self) -> String {
+        pub(in crate::organization) fn root(&self) -> String {
             self.vault.to_string_lossy().to_string()
         }
 

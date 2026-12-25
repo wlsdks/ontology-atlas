@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use super::{ActLog, BegunBy, CUT_PAST_BYTES, Change, KEPT_BYTES, Record};
+use super::{ActLog, BegunBy, CUT_PAST_BYTES, Change, KEPT_BYTES, KEPT_JUDGED_BYTES, Record};
 use crate::door::OfferId;
 
 fn log_holding(folder: &tempfile::TempDir, lines: &str) -> PathBuf {
@@ -24,12 +24,16 @@ fn unended_acts(folder: &Path) -> Vec<String> {
 
 /// More than a start keeps, of changes that ended.
 fn ended_changes() -> String {
+    ended_changes_that(r#""act":"ended","will":{}"#)
+}
+
+fn ended_changes_that(will: &str) -> String {
     let mut lines = String::new();
     for n in 0.. {
         if lines.len() > CUT_PAST_BYTES {
             break;
         }
-        for says in [r#""act":"ended","will":{}"#, r#""became":"done""#] {
+        for says in [will, r#""became":"done""#] {
             lines.push_str(&format!(r#"{{"v":1,"at":1,"id":"old","n":{n},{says}}}"#));
             lines.push('\n');
         }
@@ -120,6 +124,25 @@ fn a_cut_keeps_the_newest_lines_and_every_older_one_without_an_ending() {
     assert!(cut.len() > KEPT_BYTES - 200, "{}", cut.len());
     assert!(cut.starts_with(open));
     assert_eq!(unended_acts(folder.path()), ["open"], "after the cut");
+}
+
+#[test]
+fn what_an_agent_was_allowed_pushes_out_nothing_a_person_did() {
+    let folder = tempfile::tempdir().unwrap();
+    let person = concat!(
+        r#"{"v":1,"at":1,"id":"mine","n":0,"act":"cleanup","will":{}}"#,
+        "\n",
+        r#"{"v":1,"at":1,"id":"mine","n":0,"became":"done"}"#,
+        "\n",
+    );
+    let judged = ended_changes_that(r#""act":"request_answer","by":"judge","will":{}"#);
+    let path = log_holding(&folder, &format!("{person}{judged}"));
+    drop(ActLog::take(folder.path()).unwrap());
+    let cut = fs::read_to_string(&path).unwrap();
+    let kept = cut.strip_prefix(person).expect("the person's lines");
+    assert!(kept.len() <= KEPT_JUDGED_BYTES, "{}", kept.len());
+    assert!(kept.len() > KEPT_JUDGED_BYTES - 200, "{}", kept.len());
+    assert!(judged.ends_with(kept), "not the newest");
 }
 
 #[test]

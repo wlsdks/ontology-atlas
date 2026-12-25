@@ -25,9 +25,9 @@ pub(super) type AcpStream = tauri::ipc::Channel<AcpStreamEvent>;
 const DEAD_SESSION_WINDOW: Duration = Duration::from_secs(10);
 
 /// How long an exit waits for the last lines, once everything the agent started has ended.
-const LAST_LINES_WAIT: Duration = Duration::from_secs(1);
+pub(super) const LAST_LINES_WAIT: Duration = Duration::from_secs(1);
 
-const DEAD_SESSION_LOG_LINES: usize = 3;
+pub(super) const DEAD_SESSION_LOG_LINES: usize = 3;
 
 pub(super) const DEAD_SESSION_LOG_CHARS: usize = 200;
 
@@ -168,7 +168,12 @@ pub(super) fn tell_page(app: &AppHandle, started: Started, on_event: AcpStream) 
     session_id
 }
 
-fn log_exit(session_id: &str, code: Option<i32>, early: &Mutex<Vec<String>>, started_at: Instant) {
+pub(super) fn log_exit(
+    session_id: &str,
+    code: Option<i32>,
+    early: &Mutex<Vec<String>>,
+    started_at: Instant,
+) {
     log::info!("acp session {session_id} exited with code {code:?}");
     let said = early.lock().map_or_default(|held| held.clone());
     for (index, line) in said.iter().enumerate() {

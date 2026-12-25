@@ -5,6 +5,7 @@
 
 mod asked_call;
 mod command;
+mod delivery;
 mod host;
 mod open_turn;
 mod run;
@@ -20,6 +21,7 @@ use tokio::task::JoinHandle;
 use turn_judge::Asking;
 
 pub use command::{FromProgram, PersonAnswer, Rest};
+pub use delivery::{Delivery, Taken};
 pub use host::{
     AllowTaken, CallMay, HeldIn, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
     WhatTurnDid,
@@ -31,7 +33,7 @@ use crate::conversation::{
 use crate::limits::WAITING_COMMANDS;
 use agent_programs::Adapter;
 use agent_protocol::{ModeId, ModelId};
-use command::{Command, Pressing};
+use command::{Command, LastTurn, Pressing};
 use run::Actor;
 
 /// The conversation is no longer held: it was closed, or its task failed.
@@ -42,6 +44,7 @@ pub struct Gone;
 #[derive(Debug, Clone)]
 pub struct ConversationHandle {
     pressing: watch::Sender<Pressing>,
+    last_turn: LastTurn,
     commands: mpsc::Sender<Command>,
 }
 
@@ -69,16 +72,19 @@ pub fn hold(
     let (address, mailbox) = Mailbox::new(Pressing::new(asking), WAITING_COMMANDS);
     let Address { cell, commands } = address;
     let to_itself = commands.downgrade();
+    let last_turn = LastTurn::default();
     let actor = Actor::new(
         held_in,
         Conversation::new(adapter),
         host,
         to_itself,
         mailbox,
+        last_turn.clone(),
     );
     Held {
         handle: ConversationHandle {
             pressing: cell,
+            last_turn,
             commands,
         },
         ends: on.spawn(actor.run()),
@@ -92,11 +98,14 @@ impl ProgramLines {
 }
 
 impl ConversationHandle {
-    /// Stops this turn and no later one: a late word on an earlier turn takes back no stop. It is taken before anything that waits, and nobody has to
+    /// Stops this turn and no later one: a late word on an earlier turn takes back no stop, and one on a
+    /// turn there never was counts for nothing. It is taken before anything that waits, and nobody has to
     /// wait for it.
     pub fn stop(&self, turn: TurnId) {
-        self.pressing
-            .send_modify(|pressing| pressing.stop = pressing.stop.max(Some(turn)));
+        if self.last_turn.has_opened(turn) {
+            self.pressing
+                .send_modify(|pressing| pressing.stop = pressing.stop.max(Some(turn)));
+        }
     }
 
     /// The person's setting, which counts from the next answer to the program on. Switched on, it
@@ -120,30 +129,30 @@ impl ConversationHandle {
         &self,
         request: Request,
         terms: TurnTerms,
-    ) -> Result<Result<TurnId, NotSent>, Gone> {
+    ) -> Result<Taken<Result<TurnId, NotSent>>, Gone> {
         self.tell(|told| Command::Prompt(request, Box::new(terms), told))
             .await
     }
 
     /// The person's answer to a card. Whoever brings one that allows a write has the undo store set the
     /// changes of others apart first, for from here on a change may be the program's.
-    pub async fn answer(&self, answer: PersonAnswer) -> Result<Answered, Gone> {
+    pub async fn answer(&self, answer: PersonAnswer) -> Result<Taken<Answered>, Gone> {
         self.tell(|told| Command::Answer(answer, told)).await
     }
 
     /// Sends the answer the judge allowed, once every line before it has reached the program and if it
     /// still holds then: the person may have switched to asking, or stopped the turn, since it was
     /// judged. The changes of others are set apart before it, as for [`Self::answer`].
-    pub async fn allow(&self, judged: JudgedAnswer) -> Result<AllowTaken, Gone> {
+    pub async fn allow(&self, judged: JudgedAnswer) -> Result<Taken<AllowTaken>, Gone> {
         self.tell(|told| Command::Allow(Box::new(judged), told))
             .await
     }
 
-    pub async fn choose_model(&self, model: ModelId) -> Result<Result<(), NotChosen>, Gone> {
+    pub async fn choose_model(&self, model: ModelId) -> Result<Taken<Result<(), NotChosen>>, Gone> {
         self.tell(|told| Command::ChooseModel(model, told)).await
     }
 
-    pub async fn choose_mode(&self, mode: ModeId) -> Result<Result<(), NotChosen>, Gone> {
+    pub async fn choose_mode(&self, mode: ModeId) -> Result<Taken<Result<(), NotChosen>>, Gone> {
         self.tell(|told| Command::ChooseMode(mode, told)).await
     }
 

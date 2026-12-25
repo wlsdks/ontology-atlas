@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use super::{FORMAT, Unended};
+use super::{BegunBy, FORMAT, Unended};
 
 type Change<'a> = (&'a str, u64);
 
@@ -35,30 +35,48 @@ impl<'a> HeldLines<'a> {
         lines.filter_map(HeldLine::as_unended).collect()
     }
 
-    /// The newest lines that fit in `bytes`, and before them each older one that has no ending or that
-    /// a newer Atlas wrote. O(lines).
-    pub(super) fn cut_to(&self, bytes: usize) -> Vec<u8> {
+    /// The newest lines that fit in `bytes`, of which those a judge began take at most `judged`, and
+    /// before them each older one that has no ending or that a newer Atlas wrote. O(lines).
+    pub(super) fn cut_to(&self, bytes: usize, judged: usize) -> Vec<u8> {
         let ended = self.ended();
-        let mut size = 0;
-        let newest = self.0.iter().rev().take_while(|line| {
-            size += line.text.len() + 1;
-            size <= bytes
-        });
-        let from = self.0.len() - newest.count();
-        let mut kept = Vec::with_capacity(bytes);
-        for (at, line) in self.0.iter().enumerate() {
-            if at >= from || line.is_unended(&ended) || line.is_of_a_newer_atlas() {
-                kept.extend_from_slice(line.text);
-                kept.push(b'\n');
+        let of_a_judge = self.begun_by_a_judge();
+        let (mut left, mut left_of_judged) = (bytes, judged);
+        let mut kept = Vec::with_capacity(self.0.len());
+        for line in self.0.iter().rev() {
+            let size = line.text.len() + 1;
+            let is_judged = line.change().is_some_and(|of| of_a_judge.contains(&of));
+            let fits = takes(&mut left_of_judged, if is_judged { size } else { 0 })
+                && takes(&mut left, size);
+            if fits || line.is_unended(&ended) || line.is_of_a_newer_atlas() {
+                kept.push(line.text);
             }
         }
-        kept
+        kept.reverse();
+        let mut text = kept.join(&b'\n');
+        text.push(b'\n');
+        text
+    }
+
+    fn begun_by_a_judge(&self) -> HashSet<Change<'_>> {
+        let judge = BegunBy::Proof.word();
+        let lines = self.0.iter();
+        lines
+            .filter(|line| line.says("by").and_then(Value::as_str) == judge)
+            .filter_map(HeldLine::change)
+            .collect()
     }
 
     fn ended(&self) -> HashSet<Change<'_>> {
         let lines = self.0.iter().filter(|line| line.says("became").is_some());
         lines.filter_map(HeldLine::change).collect()
     }
+}
+
+/// Whether `size` still fits. Once something did not, nothing older does.
+fn takes(left: &mut usize, size: usize) -> bool {
+    let fits = left.checked_sub(size);
+    *left = fits.unwrap_or(0);
+    fits.is_some()
 }
 
 /// Read word by word, so that a newer format which changes any other member still says these.
