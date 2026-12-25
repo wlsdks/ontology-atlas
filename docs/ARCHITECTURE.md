@@ -427,6 +427,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `workaround-count` | rule | connected-source | `src-tauri/crates/workaround-count` |
 | `worktree-conflicts` | rule | repository | `src-tauri/crates/worktree-conflicts` |
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
+| `tower-watch` | service | hosted-sessions | `src-tauri/crates/tower-watch` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |

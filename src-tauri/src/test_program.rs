@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-pub(crate) use test_git_settings::write_stand_in;
+pub(crate) use test_git_settings::{place_program, write_stand_in};
 
 /// Shell lines that wait for the file `flag`, for a stand-in whose answer the test holds back. Code
 /// that never ends its program leaves the end to the stand-in: it also ends when the flag's folder

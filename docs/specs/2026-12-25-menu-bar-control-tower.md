@@ -181,19 +181,19 @@ hand for two minutes. Until then the panel is not built, and the native menu sta
 
 ### Slice 1 in pull requests
 
-Each is small and lands alone. Up to the last, everything stands behind one build flag, as Work did before it opened, so nobody meets half of it.
+Each is small and lands alone. What is not whole is not wired into the app, so nobody meets half of it; the house rules allow no build flag (R-FLAG-1, R-FLAG-4 in `docs/architecture/detail/conventions.md`).
 
 | | Holds | Ends when |
 |---|---|---|
 | 1 | the tower's answer as a crate of its own: what each source last said goes in; one state, one sentence's facts and the rows come out | criteria 1 and 3 as Rust tests |
 | 2 | what wakes it: `session-signals` tells when a session's state changed and when a list is due (*Atlas at rest*, 3) | a real write on the disk is told; the times as Rust tests |
-| 2b | the two joined over every granted project, with nobody looking. A wait counts once its session's file was still for 1 s, so that one a hook answers never shows. With a decision record: today the list is read only while a screen that shows it is visible (`236a2b21`, `a4745bcf`, `surface-exceptions-workshop.md`) | no fixed clock; the second row of the budget on scripted sessions; criterion 1 |
+| 2b | the two joined over every granted project, with nobody looking, as the crate `tower-watch`. A wait counts once its session's file was still for 1 s, so that one a hook answers never shows. When changes come without a notice twice, it looks every minute | no fixed clock while notices come; criteria 1 and 3 as Rust tests, one of them on a real folder |
 | 3 | `pnpm perf:app-open -- --rest`, its rows in `budgets.json` and the release check | it fails on a page or a clock put in on purpose |
 | 4 | the page given back: its place and unsent words kept by Rust, the time of the next schedule in Rust, WebKit's helpers ended, a start with no window | criterion 2 and *Atlas at rest* 1, 2 and 4 |
-| 5 | the compass in five states and the native menu, both from the answer | the icon changes only with the state |
+| 5 | the first use, so it may land before 3 and 4: the app hands 2b its lists and folders, and the compass in five states and the native menu show the answer. With a decision record: today the list is read only while a screen that shows it is visible (`236a2b21`, `a4745bcf`, `surface-exceptions-workshop.md`) | the icon changes only with the state; the second row of the budget on scripted sessions; criterion 1 in the built app |
 | 6 | the panel, or a longer menu if the trial by hand fails | keyboard, VoiceOver, light and dark; a `product-designer` that did not draw it |
 | 7 | closing without ending, the quit that names agents, one notice after 5 minutes | criteria 2 and 5 |
-| 8 | opening with the Mac, its line and its switch; the flag goes | criterion 4 on the owner's Mac |
+| 8 | opening with the Mac, its line and its switch | criterion 4 on the owner's Mac |
 
 If the first row of the budget is missed after 4, neither 7 nor 8 ships.
 
@@ -228,3 +228,4 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 
 - 2026-12-25: first draft; then the owner's decisions; then *Unopened, it still works*, from the owner's words that day; then the cost at rest as a gate.
 - 2026-12-25: the probe on waits tried and found not countable; slice 0 read, but for what needs a hand; slice 1 split into eight pull requests.
+- 2026-12-25: no build flag. The parts land unwired, and the app is wired to them together with the icon and the menu.
