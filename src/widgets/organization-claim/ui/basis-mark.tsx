@@ -3,8 +3,6 @@ import { useTranslations } from 'use-intl';
 
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-type BasisName = Basis;
-
 /** The three marks of how something is known: a page for written, a speech mark for said, an eye for seen. */
 export const BASIS_ICON = { written: FileText, said: MessageSquare, seen: Eye } as const;
 
