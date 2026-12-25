@@ -925,6 +925,13 @@ pub enum LocalReadFailure {
     Refused,
 }
 
+impl LocalReadFailure {
+    /// Git ran and refused what it was asked, or its config could not be read: it was not late.
+    pub fn is_refusal(halt: &Halt<Self>) -> bool {
+        matches!(halt, Halt::Refused(Self::Refused))
+    }
+}
+
 /// What a local read printed, through the hardened runner (no hooks, no fsmonitor, no bare
 /// repository planted in the tree, no lazy fetch or transport, no diff, textconv or signature
 /// program the repository names), ended with the program it started within about six seconds of

@@ -34,7 +34,7 @@ fn choose(desk: &Desk) {
 
 #[test]
 fn projects_folder_choose_looks_through_the_open_folder_whichever_was_picked_last() {
-    let folder = TestFolder::canonical("projects-folder-choose");
+    let folder = TestFolder::plain("projects-folder-choose");
     let (desk, dev) = projects_in(&folder);
     desk.open(&[dev.join("shop")].into()).unwrap();
     for name in ["one", "two"] {

@@ -9014,6 +9014,7 @@ dependencies = [
  "connected-code",
  "git-calls",
  "granted-vault",
+ "hardened-git",
  "log",
  "machine-calls",
  "machine-facts",

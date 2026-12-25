@@ -35,7 +35,7 @@ fn plant_a_map(project: &Path) {
 #[test]
 fn projects_folder_map_draws_no_other_project_that_a_link_leads_to() {
     use std::os::unix::fs::symlink;
-    let folder = TestFolder::canonical("projects-folder-map-link");
+    let folder = TestFolder::plain("projects-folder-map-link");
     let (desk, dev) = projects_in(&folder);
     let (shop, blog) = (dev.join("shop"), dev.join("blog"));
     plant_a_map(&blog);
@@ -57,7 +57,7 @@ fn projects_folder_map_draws_no_other_project_that_a_link_leads_to() {
 
 #[test]
 fn projects_folder_map_draws_an_open_project_and_no_other() {
-    let folder = TestFolder::canonical("projects-folder-map");
+    let folder = TestFolder::plain("projects-folder-map");
     let (desk, dev) = projects_in(&folder);
     let (shop, blog) = (dev.join("shop"), dev.join("blog"));
     plant_a_map(&shop);
