@@ -90,23 +90,28 @@ pub fn end_group(leader: &mut Child, wait: Duration) {
         return;
     }
     let _ = signal_group(leader.id(), Signal::TERM);
-    outwait_group(leader, wait);
+    outwait_group(leader, wait, || false);
 }
 
-/// The rest of [`end_group`], for a group that has had its `TERM`.
-pub fn outwait_group(leader: &mut Child, wait: Duration) {
+/// The rest of [`end_group`], for a group that has had its `TERM`. No `KILL` goes out while it `is_spared`,
+/// and `wait` begins anew once it is not.
+pub fn outwait_group(leader: &mut Child, wait: Duration, is_spared: impl Fn() -> bool) {
     if exit_uncollected(leader).is_err() {
         return;
     }
     let group = leader.id();
-    let until = Instant::now() + wait;
+    let mut until = Instant::now() + wait;
     // An error says that no process is left which this one may signal.
     while probe_group(group).is_ok() {
-        if Instant::now() >= until {
+        let mut look_again = Duration::from_millis(5);
+        if is_spared() {
+            until = Instant::now() + wait;
+            look_again = Duration::from_millis(50);
+        } else if Instant::now() >= until {
             let _ = signal_group(group, Signal::KILL);
             return;
         }
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(look_again);
         // Linux counts an exited leader as a member until it is collected. Its number stays the
         // group's own while a member is left. macOS counts it out, so there it keeps its number.
         #[cfg(not(target_os = "macos"))]
@@ -225,7 +230,7 @@ mod tests {
             ),
             ("end_group", |leader| end_group(leader, Duration::ZERO)),
             ("outwait_group", |leader| {
-                outwait_group(leader, Duration::ZERO);
+                outwait_group(leader, Duration::ZERO, || false);
             }),
         ] {
             end(&mut leader);

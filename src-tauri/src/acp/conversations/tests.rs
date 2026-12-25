@@ -15,11 +15,12 @@ use tokio::runtime::Builder;
 use turn_engine::{Asking, FromProgram, ProgramEnd, RefusedBecause, Standing};
 
 use super::facts::CheckDocument;
-use super::held::locked;
+use super::held::{MOST_AGENTS, locked};
 use super::start::add_to;
 use super::{Conversations, DocumentCheck, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
-use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked, Programs, Sent};
+use crate::acp::session::agent_process::Tree;
+use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked, Programs, Sent};
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
 use crate::vault::{EnforcedScope, begin_turn, initialize_undo_store, store_of};
@@ -55,8 +56,18 @@ struct StandIn {
     written: mpsc::Sender<Value>,
     listeners: mpsc::Sender<(String, Listener)>,
     ended: Arc<Mutex<Vec<String>>>,
+    /// How each of `ended` was.
+    ways: Arc<Mutex<Vec<End>>>,
+    /// It goes on when it is only asked to end.
+    does_not_listen: Arc<AtomicBool>,
+    /// Nobody can tell what became of it when it is asked to end.
+    asks_fail: Arc<AtomicBool>,
+    /// What happens while it is asked to end.
+    meanwhile: Arc<Mutex<Option<Meanwhile>>>,
     leaves: Arc<Mutex<Option<Mark>>>,
 }
+
+type Meanwhile = Box<dyn FnOnce() + Send>;
 
 /// What a program is reached by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,10 +140,19 @@ impl Programs for StandIn {
         self.orphans_ended.fetch_add(1, Ordering::Relaxed);
     }
 
-    fn end(&self, session: &str) -> Result<(), String> {
+    fn end(&self, session: &str, how: End) -> Result<Tree, String> {
         self.ended.lock().unwrap().push(session.to_string());
+        self.ways.lock().unwrap().push(how);
         self.reached(Reach::End);
-        Ok(())
+        let meanwhile = locked(&self.meanwhile).take();
+        if let Some(happens) = meanwhile {
+            happens();
+        }
+        if how == End::Asked && self.asks_fail.load(Ordering::Relaxed) {
+            return Err("failed to signal process group 1: EPERM".to_string());
+        }
+        let goes_on = how == End::Asked && self.does_not_listen.load(Ordering::Relaxed);
+        Ok(if goes_on { Tree::StillRuns } else { Tree::Gone })
     }
 }
 
@@ -174,6 +194,10 @@ impl App {
             written: says,
             listeners: listens,
             ended: Arc::default(),
+            ways: Arc::default(),
+            does_not_listen: Arc::default(),
+            asks_fail: Arc::default(),
+            meanwhile: Arc::default(),
             leaves: Arc::default(),
         };
         let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
@@ -393,6 +417,15 @@ impl App {
         files
             .map(|file| file["path"].as_str().unwrap().to_string())
             .collect()
+    }
+
+    /// The names of those a page that was just loaded could take back.
+    fn listed(&self) -> Vec<Value> {
+        let Dispatched::Answered(told) = self.acts.ask("agent_conversations", &json!({})) else {
+            panic!("it reads a map in memory")
+        };
+        let told: Vec<Value> = serde_json::from_str(&told.into_string()).unwrap();
+        told.iter().map(|one| one["conversation"].clone()).collect()
     }
 
     /// Every line of the act log.
@@ -685,7 +718,7 @@ fn a_program_that_did_not_start_or_ended_leaves_the_conversation_to_be_started_a
 fn an_end_keeps_what_was_said_or_nothing_and_a_closed_window_keeps_nothing() {
     let mut app = App::new("end");
     let talk = app.opens(&app.start_asked());
-    let end = |keeps: &str| json!({ "conversation": talk, "keeps": keeps });
+    let end = |keeps: &str| json!({ "conversation": talk, "keeps": keeps, "how": "asked" });
     app.act("agent_end", &end("what-was-said")).unwrap();
     assert_eq!(*app.programs.ended.lock().unwrap(), ["program-1"]);
     assert!(app.conversations.get(&talk).is_some());
@@ -702,6 +735,164 @@ fn an_end_keeps_what_was_said_or_nothing_and_a_closed_window_keeps_nothing() {
     app.conversations.window_closed("main");
     assert!(app.conversations.get(&another).is_none());
     assert!(!app.conversations.hold(SESSION));
+}
+
+/// [Q16] Each agent is some hundred megabytes, so one past the limit is refused by name.
+#[test]
+fn no_more_agents_start_than_may_run_and_one_that_ended_makes_room() {
+    let mut app = App::new("too-many");
+    let talk = app.opens(&app.start_asked());
+    let places: Vec<_> = (1..MOST_AGENTS)
+        .map(|_| app.conversations.take_a_place().unwrap())
+        .collect();
+    let asked = app.start_asked();
+    assert_eq!(app.act("agent_start", &asked), refused("agent-too-many"));
+    assert_eq!(app.conversations.all().len(), 1, "it left a conversation");
+    assert_eq!(app.programs.started.load(Ordering::SeqCst), 1);
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    app.act("agent_end", &end).unwrap();
+    app.opens(&asked);
+    drop(places);
+}
+
+/// [R-LIFE-8] The person's End asks. By force it ends only what was asked, still runs, and is ended again.
+#[test]
+fn an_agent_that_does_not_listen_is_told_to_run_still_and_ends_at_once_only_when_asked_again() {
+    let mut app = App::new("does-not-listen");
+    let talk = app.opens(&app.start_asked());
+    let end = |how: &str| json!({ "conversation": talk, "keeps": "nothing", "how": how });
+    assert_eq!(
+        app.act("agent_end", &end("at-once")),
+        refused("agent-not-asked-yet")
+    );
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let (_, told) = app.told("agent_end", &end("asked")).unwrap();
+    assert_eq!(
+        told["kind"], "unknown",
+        "[R-LIFE-8] an agent that still runs was told as ended"
+    );
+    let held = app.conversations.get(&talk);
+    assert!(held.is_some(), "nobody could end it again");
+    assert_eq!(*locked(&app.programs.ways), [End::Asked]);
+
+    let (_, told) = app.told("agent_end", &end("at-once")).unwrap();
+    assert_eq!(told["kind"], "done");
+    assert_eq!(locked(&app.programs.ways)[..2], [End::Asked, End::AtOnce]);
+    assert!(app.conversations.get(&talk).is_none());
+}
+
+/// [R-LIFE-8] Between the two requests of an End, and while either of them runs.
+#[test]
+fn a_conversation_that_is_ending_is_held_and_nothing_goes_on_in_it_without_a_person() {
+    let mut app = App::new("ending");
+    let talk = app.opens(&app.start_asked());
+    assert_eq!(app.listed(), [json!(talk)]);
+    app.asks(&talk, "Improve the note.").unwrap();
+    let prompt = app.prompted();
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let was_held = Arc::new(AtomicBool::new(false));
+    let (conversations, name, seen) = (
+        app.conversations.clone(),
+        talk.clone(),
+        Arc::clone(&was_held),
+    );
+    *locked(&app.programs.meanwhile) = Some(Box::new(move || {
+        let is_held = conversations.get(&name).is_some_and(|it| it.is_ending());
+        seen.store(is_held, Ordering::Relaxed);
+    }));
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let (_, told) = app.told("agent_end", &end).unwrap();
+    assert_eq!(told["kind"], "unknown");
+    assert!(
+        was_held.load(Ordering::Relaxed),
+        "[R-LIFE-8] no setting and no reload reached it while it was asked to end"
+    );
+
+    assert!(app.listed().is_empty(), "a reload would take it back");
+    app.wants(7, "Write", &app.vault.join("note.md"));
+    let card = app.card(&talk);
+    app.presses(&talk, card, "reject").unwrap();
+    assert_eq!(app.answered(7), "reject");
+    app.turn_ends(&talk, &prompt);
+    assert_eq!(app.asks(&talk, "Go on."), refused("prompt-not-open"));
+}
+
+#[test]
+fn what_a_page_was_ending_ends_for_good_when_that_page_goes_wherever_the_end_stood() {
+    let mut app = App::new("page-gone");
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let end = |talk: &str| json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let ended_for_good = |app: &App, ways: usize| {
+        until("nobody is left to end it, so Atlas does", || {
+            let told = locked(&app.programs.ways);
+            told.len() == ways && told.last() == Some(&End::ForGood)
+        });
+    };
+    let between = app.opens(&app.start_asked());
+    app.told("agent_end", &end(&between)).unwrap();
+    app.conversations.page_gone("another-window");
+    assert!(app.conversations.get(&between).is_some());
+    app.conversations.page_gone("main");
+    assert!(app.conversations.get(&between).is_none());
+    ended_for_good(&app, 2);
+
+    let during = app.opens(&app.start_asked());
+    let conversations = app.conversations.clone();
+    let goes: Meanwhile = Box::new(move || conversations.page_gone("main"));
+    *locked(&app.programs.meanwhile) = Some(goes);
+    app.told("agent_end", &end(&during)).unwrap();
+    assert!(app.conversations.get(&during).is_none());
+    ended_for_good(&app, 4);
+
+    let before = app.opens(&app.start_asked());
+    let offered = app.acts.offer("agent_end", &end(&before)).unwrap();
+    app.conversations.page_gone("main");
+    let kept = app.conversations.get(&before).is_some();
+    assert!(kept, "nobody had begun to end it");
+    let press = json!({ "act": "agent_end", "id": offered["id"] });
+    app.acts.pressed(&press).unwrap();
+    assert!(app.conversations.get(&before).is_none());
+    ended_for_good(&app, 6);
+}
+
+/// macOS answers `EPERM` for a group of which only exited programs are left, and Windows ends no other way.
+#[test]
+fn an_agent_whose_end_failed_can_be_ended_by_force() {
+    let mut app = App::new("ask-fails");
+    let talk = app.opens(&app.start_asked());
+    app.programs.asks_fail.store(true, Ordering::Relaxed);
+    let end = |how: &str| json!({ "conversation": talk, "keeps": "nothing", "how": how });
+    let (_, told) = app.told("agent_end", &end("asked")).unwrap();
+    assert_eq!(told["kind"], "unknown");
+    let forced = app.act("agent_end", &end("at-once"));
+    assert!(forced.is_ok(), "[R-LIFE-8] nobody could end it: {forced:?}");
+    assert!(app.conversations.get(&talk).is_none());
+}
+
+/// [Q16] The one that starts is seen by a count that began before and ends after.
+#[test]
+fn an_agent_that_starts_to_run_while_the_places_are_counted_is_not_missed() {
+    let mut app = App::new("counted");
+    app.opens(&app.start_asked());
+    // Without this end of it the first program is gone.
+    let _first_runs = app.speaks.take();
+    app.session = "the-name-of-the-second";
+    app.opens(&app.start_asked());
+    let mut places: Vec<_> = (2..MOST_AGENTS)
+        .map(|_| app.conversations.take_a_place().unwrap())
+        .collect();
+    let [counted_first, counted_last]: [_; 2] = app.conversations.all().try_into().ok().unwrap();
+    // It has its place still, and no program yet.
+    locked(&counted_first.known).standing = Standing::NoProgram;
+    places.push(app.conversations.take_a_place().unwrap());
+    let is_at_the_last = locked(&counted_last.known);
+    let conversations = app.conversations.clone();
+    let asks = std::thread::spawn(move || conversations.take_a_place().is_some());
+    std::thread::sleep(Duration::from_millis(300));
+    locked(&counted_first.known).standing = Standing::Starting;
+    drop(places.pop());
+    drop(is_at_the_last);
+    assert!(!asks.join().unwrap(), "[Q16] one more than may run started");
 }
 
 #[test]
@@ -771,7 +962,7 @@ fn an_agent_can_be_ended_on_a_disk_without_room_for_the_line() {
         .unwrap_err();
     app.act(
         "agent_end",
-        &json!({ "conversation": talk, "keeps": "what-was-said" }),
+        &json!({ "conversation": talk, "keeps": "what-was-said", "how": "asked" }),
     )
     .unwrap();
     assert_eq!(*app.programs.ended.lock().unwrap(), ["program-1"]);

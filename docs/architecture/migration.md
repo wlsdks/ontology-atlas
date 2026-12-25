@@ -123,10 +123,10 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39 | |
-| built in part | S10 | S10: R-ERR-4, R-STATE-2 |
-| not started | S17, S18, S40, S41 | |
-| held | S20, S21, S22, S23 | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39 | |
+| built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
+| not started | S18, S40, S41 | |
+| held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
 
@@ -563,16 +563,29 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | the same pipes on all three |
 | Size | L |
 
-| | **S17. Agent acts and turn tools** |
+| | **S17. Agent acts** |
 |---|---|
-| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; the page's lists of agent programs become generated from `agent-programs`, whose first adapters came with S16. Adds T11, and T13 for the other crates |
-| Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; `agent-programs` |
+| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the page's lists of agent programs become generated from `agent-programs`, whose first adapters came with S16. Adds T11, and T13 for the other crates |
+| Owns | `src-tauri/src/acp/conversations/`; `agent-programs` |
 | Needs | S10, S16 |
-| Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:211-219`); (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id; (6) unlist the folder during a turn: the next write there is refused, a waiting card for it is refused, and no undo store, index or hosted line for it is written again; End and dismiss of a live hosted session end its tool server and leave no line (turn-engine.md 2.3.2); and, as the slice of the first definitions an agent receives, every field of a turn tool's input and output has its `///` line, and each definition stays under its byte budget (R-DOC-2, R-SIZE-4) |
-| Record | D5 (the part about a person starting and ending agents from Running), D8 |
+| Fails today | (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:211-219`); (6) unlist the folder during a turn: the next write there is refused, a waiting card for it is refused, and no undo store, index or hosted line for it is written again; End and dismiss of a live hosted session end its tool server and leave no line (turn-engine.md 2.3.2). Points (1) and (5) are S17a's |
+| Record | D5 (the part about a person starting and ending agents from Running) |
 | Rides on it | Running's slice 5 (end one; start one here) |
 | Rollback | revert; S16's switch still chooses the client |
-| Deletes | `acp_send(line)`; the page's lists of agent programs |
+| Deletes | the page's lists of agent programs |
+| On Linux, Windows | the same on all three; Windows ends an agent at once, since it has no request a program without a window hears |
+| Size | S, for what is left |
+
+| | **S17a. The turn socket and the turn tools** |
+|---|---|
+| State | held until the first named reader: a bot's planner (S22), or a named set of facts for an agent in a conversation. No operation says today that an agent may read it, and a socket that offers nothing is a door with no use |
+| Does | the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); the agent's line of each failure code; the authority table by caller kind |
+| Owns | `src-tauri/src/transports/turn_socket.rs` |
+| Needs | S10, S16 |
+| Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id; every field of a turn tool's input and output has its `///` line, and each definition stays under its byte budget (R-DOC-2, R-SIZE-4) |
+| Record | D8 |
+| Rollback | revert |
+| Deletes | nothing |
 | On Linux, Windows | Linux: `SO_PEERPIDFD` on 6.5 and later, else `SO_PEERCRED` with the start time. Windows: not offered until the pipe's peer check and job membership exist; the conversation's header says "This agent cannot use Atlas's tools on Windows yet" |
 | Size | M |
 
@@ -834,7 +847,7 @@ pass the door (S10).
 | I4 | S09, for the roll of agents and the session lists |
 | I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), S29 (the owners it left); the two round files with S16 |
 | I5, I6 | S10 |
-| I14 | S17, with the second kind of caller |
+| I14 | S17a, with the second kind of caller |
 | I2 | S10 (Cleanup), S11 (a dev server's stop) and S12 (a fix's worktree) for what has no way back; S36 for the turns of Git; a person's file states what it replaces today |
 | I8 | S16, complete at S18 |
 | I15 | S22 |
@@ -1584,6 +1597,28 @@ pass the door (S10).
     before, the app's tests would have reached the person's own keychain once the store stood in another crate.
   - The size rule waits for the first crate that is over it: this one is not.
   - The owner decides on S40 from the measured times.
+- 2026-12-25: S10 is built whole.
+  - Each ask has an id that its transport's mint makes, and a failure cannot be told to a caller without it.
+  - At its start the door keeps what its log says of every request. Pressed again, one an earlier Atlas had is
+    answered `act-on-record` where every target of its offer has its ending, and `act-cut-off` where nobody can tell. It used
+    to be `offer-expired`, which reads as if nothing had begun. The page takes both as unknown, never as refused.
+  - The answer itself is not kept across a restart: the log holds the word of an ending and none of what a
+    receipt would show.
+- 2026-12-25: S17 is built in part: the lists of agent programs, and what its acts still lacked.
+  - The lists come from `agent-programs`. A chat opens for a program with a file there and for no other, so the
+    file is written only after the run of the installed app that used to be asked of its list.
+  - At most 40 agents run in conversations the app holds, and an end is asked first and forced only when it is
+    asked again. The page asks the second time by itself, and that is the decision: a person who pressed End
+    wants it ended. Until it has ended the conversation is held and marked as ending: no turn, no allow of the
+    judge and no reloaded page takes it up, and the page that was ending it can go without leaving it to run.
+  - Held, as S17a: the turn socket and the turn tools, until the first named reader. That is a bot's planner
+    (S22), or a named set of facts for an agent in a conversation. The rules that only they could break wait
+    with them.
+  - Not reached from here: the end of the conversations that hold a removed connector's values, and what
+    unlisting a folder takes from a turn that runs. Both begin in the code that removes and unlists.
+  - Moved to S18, with R-TURN-3: the end of `acp_send`. The page's own client sends each line of its own by it, and that client
+    is what people use while the switch of S16 is off. `acp_send` and `acp_stop` refuse an agent whose
+    conversation the app holds: a page could write to one, or end it, with no act and no line in the log.
 - 2026-12-25: the crates of S40 stand side by side, not in a line (layers.md 4.4). The owner gave the word for S40 and for this
   shape the same day.
   - Outside reading said that a line of crates gains least, and the plan was one. An engineer who had not drawn it tried to refuse the new

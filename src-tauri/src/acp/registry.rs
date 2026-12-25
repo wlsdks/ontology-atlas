@@ -68,13 +68,9 @@ pub(crate) fn registry_agent(id: &str) -> Option<&'static RegistryAgent> {
 // Config-directory isolation alone proves neither filesystem nor MCP permission control.
 // runtime-gate.ts owns chat eligibility and the required session mode.
 
-/// Runtimes whose permission gate was measured; not the same as `ISOLATION`
-/// (decision (111)). Joining requires an installed-app run showing reject-without-write,
-/// allow-with-write and a fresh question after `allow_once` for every write path.
-pub(crate) const CHAT_ELIGIBLE: &[&str] = &["claude-acp", "codex-acp"];
-
+/// Whether its permission gate was measured; not the same as `ISOLATION` (decision (111)).
 pub(crate) fn chat_eligible(id: &str) -> bool {
-    CHAT_ELIGIBLE.contains(&id)
+    agent_programs::program_of(id).is_some()
 }
 
 #[cfg(test)]

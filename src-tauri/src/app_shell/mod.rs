@@ -8,6 +8,7 @@ pub(crate) mod app_log;
 pub(crate) mod concept_code_file;
 #[cfg(target_os = "macos")]
 pub(crate) mod control_tower;
+pub(crate) mod covered_window;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;

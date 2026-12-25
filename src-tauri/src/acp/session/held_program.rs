@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncRead, BufReader};
 use turn_engine::{Asking, FromProgram, ProgramEnd, ProgramLines};
 
-use super::agent_process::{terminate_tree, wait_tree};
+use super::agent_process::{Tree, kill_tree, terminate_tree, wait_tree};
 use super::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
 use super::fix_scope::FixAgentStart;
 use super::registry::HeldBy;
@@ -56,6 +56,17 @@ pub(crate) struct Listener {
     pub(crate) was_asked: Arc<AtomicBool>,
 }
 
+/// How a program is ended, by who can still ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    /// Somebody can ask again: it is never ended by force.
+    Asked,
+    /// Somebody did ask again, of one that still ran.
+    AtOnce,
+    /// Nobody can: a moment to end by itself, and then by force.
+    ForGood,
+}
+
 pub(crate) type Sent = Pin<Box<dyn Future<Output = Result<(), String>> + Send>>;
 
 /// The programs of the app, as a conversation needs them.
@@ -68,8 +79,8 @@ pub(crate) trait Programs: Send + Sync {
     fn keeps_an_allow(&self, session: &str) -> bool;
     /// Ends each program whose page is gone, held by a conversation or not. Never waits.
     fn end_orphans(&self);
-    /// Blocks until its whole process group is gone.
-    fn end(&self, session: &str) -> Result<(), String>;
+    /// Blocks until its whole process group is gone, or until `how` waits no longer.
+    fn end(&self, session: &str, how: End) -> Result<Tree, String>;
 }
 
 impl Programs for AppHandle {
@@ -113,8 +124,13 @@ impl Programs for AppHandle {
         super::ending::end_orphans(self);
     }
 
-    fn end(&self, session: &str) -> Result<(), String> {
-        self.state::<AcpSessions>().stop(session, terminate_tree)
+    fn end(&self, session: &str, how: End) -> Result<Tree, String> {
+        let sessions = self.state::<AcpSessions>();
+        match how {
+            End::Asked => sessions.ask_to_stop(session),
+            End::AtOnce => sessions.stop(session, kill_tree).map(|()| Tree::Gone),
+            End::ForGood => sessions.stop(session, terminate_tree).map(|()| Tree::Gone),
+        }
     }
 }
 

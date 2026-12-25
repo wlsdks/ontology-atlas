@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { authRepairOf, CODEX_LOGIN_COMMAND } from './auth-repair';
+import { authRepairOf } from './auth-repair';
 
 describe('authRepairOf', () => {
   it('gives Claude no terminal command: the card itself signs in', () => {
@@ -8,8 +8,7 @@ describe('authRepairOf', () => {
   });
 
   it('sends Codex to its own terminal sign-in', () => {
-    expect(authRepairOf('codex-acp')).toEqual({ tool: 'codex', command: CODEX_LOGIN_COMMAND });
-    expect(CODEX_LOGIN_COMMAND).toBe('codex login');
+    expect(authRepairOf('codex-acp')).toEqual({ tool: 'codex', command: 'codex login' });
   });
 
   it('offers no command for a tool it does not know', () => {

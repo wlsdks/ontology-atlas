@@ -80,7 +80,7 @@ and the test style say the same thing. A rule crate cannot name a clock, so it n
 | the dispatcher to the act door | the door suite (T21), with the three scripted worlds of each act | each act's test file |
 | a run to the act door across a restart | the door suite with a scripted ledger port, so a run's crash cases live with the door's | the same suite |
 | the turn engine to an agent | the engine suite, run once on the in-app holder and once through a real keeper | recorded agent lines |
-| the catalogue to the turn socket to the tool server | committed frames of the turn socket, replayed against a real tool server | `tests/fixtures/turn-socket-frames/`, with S17 |
+| the catalogue to the turn socket to the tool server | committed frames of the turn socket, replayed against a real tool server | `tests/fixtures/turn-socket-frames/`, with S17a |
 | Rust to a file | the crash suite of persistence.md | every file kind on the list |
 
 **R-TEST-2. A joint has one suite, and both sides run from one committed file.** This is today's
