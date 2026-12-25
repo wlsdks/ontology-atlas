@@ -103,10 +103,9 @@ Settings can hold a key that outranks the account, so they stay apart.
 
 ## Flow
 
-1. When the person opens Claude in Agents, Atlas shows the accounts under `newTasks`, then the chat, MCP and program rows
-   (`missing` when the shell finds none), and asks each account once. Codex shows whether it is signed in.
-2. When they press `add.action`, the pane lists the accounts already signed in, with `add.hereWhat` behind the info mark of
-   that heading. `add.use` adds one, named by its address until renamed.
+1. When the person opens Agents, each agent has one block: its accounts as rows, with a radio under `column.newTasks` from two
+   on, then its chat. Atlas asks each account once. Codex shows whether it is signed in.
+2. When they press `add.action`, a dialog lists the accounts already signed in, under `add.here` and `add.hereWhat`. `add.use` adds one, named by its address until renamed.
 3. When they press `add.fresh`, a terminal in the pane opens the tool in a new folder of Atlas. The account is added once the
    tool reports it, unless it is on the list (`add.same`).
 4. When they open the box in Work, its line shows the tool, the account's name and its address: the project's, else the one
@@ -130,12 +129,12 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 | Checking before a start, in a task (*words only*) | `taskAccount.checking` | End |
 | A start that the check refused, in a task (*words only*) | `taskAccount.notStarted`, with one of `notChecked`, `otherAccount`, `keyUsed`, `noProgram`, `tooOld`, `scriptDecides` | `tryAgain`, which is Continue; `manage` |
 | Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start: the tool asks first, and the message goes once, after it |
-| The terminal's own account signed out, in Agents | hollow dot, `signedOut`, and nothing to press for now | sign in where they always do, or start: the tool asks. A press that opens a terminal comes with slice 5 |
-| Another account than the one last accepted | amber dot, the new address, `before`; `switched` in the list and under the box | `accept`; in the box `startSwitched`, or another account |
-| A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, once above the list, with the radios off | start on the terminal's account, on the key. A listed one starts nothing |
+| The terminal's own account signed out, in Agents | `signedOut`, and `signInByTerminal` in the figures' place | sign in where they always do; Atlas asks again by itself when they come back to the window. A press that opens a terminal comes with slice 5 |
+| Another account than the one last accepted | amber dot, the new address, `before`; `signInChanged` in the list and under the box; no figure | `accept`; in the box `startSwitched`, or another account |
+| A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, `keyForAll` once above the list, with the radios off | start on the terminal's account, on the key. A listed one starts nothing |
 | Their shell decides the terminal's account, or a script a listed one (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before |
 | Claude Code too old to ask, or its answer not readable (*words only*) | the grey address, and `updateToSee` or `notRead`; never `signedOut` | go on |
-| Usage in Agents (*words only*) | under the address, in the rail's own words: "5-hour limit: 43% used", "Resets 17:40", the same for the week, "as of 14:20" | go on |
+| Usage in Agents | two columns, `column.fiveHour` and `column.weekly`: the percentage used, a bar, when the limit starts anew. Amber from 70 %, red from 85 %. The heads show only while a row has a figure | go on |
 | No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
 | Folder gone, in Agents | amber dot, `folderGone`, the path; no radio | `repick`; `takeOff` in the menu |
 | Folder gone, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
@@ -157,8 +156,7 @@ asks once. In a task the folder must also hold its conversation. Another account
 ## Copy and mistakes
 
 The words are in `messages/{en,ko}`: `agents.json` (`accounts`), `workStatus.json` (`taskAccount`) and `agentSetup.json`
-(`inAgents`, `ownSignIn`); Japanese and Chinese are drafts. The box takes `switched`, `before` and `keyUsed` from `accounts`,
-and usage in Agents takes `limitFigure`, `resets` and `asOf` from `navRail.usage`, so that a limit has one name. Slice 1
+(`inAgents`, `ownSignIn`); Japanese and Chinese are drafts. The box takes `signInChanged`, `before` and `keyUsed` from `accounts`. Slice 1
 rewrites the lines that say a Claude chat uses the terminal's sign-in, and those that call the chat Claude Code. The redrawn page made
 `agents.workspace.agents` "Agents" and `agents.chat.others` "{count} other agents".
 
@@ -191,8 +189,8 @@ looked at. Slice 1 they left to the lead, who chose it; they see its screen befo
    showing; and keeping on this computer the last percentages, when each limit starts anew and when they were read. Nothing
    else of a settings file is read or kept, and none is written.
 
-**Waiting for the owner's word:** the press "Change" beside the program, which the pictures show (`change`, `choose`,
-`unchoose`, `notIt`); and when a sign-in ends (`endsSoon`).
+**Waiting for the owner's word:** the press "Change" beside the program, which earlier pictures showed (its words are gone
+until then); and when a sign-in ends (`endsSoon`).
 
 **Rules that change, each with its record:** exception fifteen goes with slice 1; `local-first.md`, promise 3; the thirteenth
 exception (the question, the variable, the folders, and for slice 4 the settings file and the read of `statusLine`, allowed
@@ -284,3 +282,7 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
   where the account's folder was made anew. Plan figures wait for no lock, and those from before the first known address are dropped.
 - 2026-12-25: a third review signed in as someone else inside a task that had started signed out, and their figures stood at the
   listed account. Such a terminal gives no figures now.
+- 2026-12-25: the owner chose the page's form, and it is built: everything on one page, a block for each agent with its accounts as
+  rows, then its chat. It replaces the list and its page of lines. The chat's row names the address of the chat's own sign-in. That is new for the page: Rust takes it from the answer of
+  `claude auth status` it already asks for in Atlas's folder, hands it over with the setup plan, and stores and logs it nowhere. A
+  terminal's own `CLAUDE_CONFIG_DIR` question and this one stay two questions. Not joined yet: Work's box and its usage line.
