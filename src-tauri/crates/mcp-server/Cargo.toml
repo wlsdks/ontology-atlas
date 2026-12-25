@@ -85,6 +85,8 @@ test-hooks = ["confined-files/test-hooks"]
 differential-inputs = []
 
 [dev-dependencies]
+# Outside input in random pieces.
+proptest = "1"
 mcp-server = { path = ".", features = ["test-hooks"] }
 tempfile = "3"
 test-git-settings = { path = "../test-git-settings" }

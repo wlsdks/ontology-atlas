@@ -280,8 +280,8 @@ The app on Linux needs a job of its own, `check-rust-linux`, because the hosted
 runner lacks the GTK/WebKitGTK headers. It installs them in `ubuntu:22.04`, the
 glibc floor the Linux release promises, and runs `cargo check` and clippy over the
 app crate with an empty stand-in sidecar, then the app tests whose Linux branch
-differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard), since a
-compile cannot see a runtime panic.
+differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard, the folder
+watcher), since a compile cannot see a runtime failure.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
 requires a full-set `Checks` run (a dispatch with no `compare_to`,

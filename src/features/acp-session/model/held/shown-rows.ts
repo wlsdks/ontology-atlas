@@ -97,6 +97,7 @@ function shownRemark(remark: Remark, serverGate: boolean): Omit<Notice, 'kind' |
     case 'ended-early': return { text: ENDED_EARLY[remark.how] };
     case 'history-cut-short': return { text: 'replay-cut-short' };
     case 'not-reopened': return { text: 'not-reopened' };
+    case 'allow-taken-back': return { text: 'allow-taken-back' };
     case 'mode-moved': return { text: MODE_MOVED[remark.into], mode: remark.to, ...left(remark.from), serverGate };
     case 'mode-setting-back': return { text: 'mode-setting-back', mode: remark.to, ...left(remark.from) };
     case 'mode-set-back': return { text: 'mode-set-back', mode: remark.to, ...left(remark.from) };
