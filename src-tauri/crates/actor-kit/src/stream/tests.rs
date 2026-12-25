@@ -2,7 +2,7 @@ use std::convert::Infallible;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
-use atlas_contract::{Operation, Stream, WireOutput, wire};
+use atlas_contract::{Operation, PageType, Stream, WireOutput, wire};
 use proptest::prelude::*;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -31,7 +31,8 @@ struct ShelfNow {
     last_title: Title,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs", type = "string")]
 enum Title {
     Read(String),
     Panics,
