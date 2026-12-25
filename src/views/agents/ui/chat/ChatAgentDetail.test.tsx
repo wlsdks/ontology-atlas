@@ -41,12 +41,15 @@ async function show(state: AcpRuntimeStatus['state'], answers: Record<string, ()
     id: 'claude-acp', label: 'Claude Agent', description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
     launchKind: 'npx', state, cliPath: '/usr/local/bin/claude', adapterPath: null, adapterPackage: null, isolated: true, installable: false,
   } as unknown as AcpRuntimeStatus;
-  const entry = chatAgentListOf([runtime], [], true).here[0]!;
+  const entry = chatAgentListOf([runtime], [], true).chats[0]!;
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
-      <ChatAgentDetail entry={entry} mcpLane={null} onOpenChat={vi.fn()} onOpenMcp={vi.fn()} onRuntimesChanged={vi.fn()} onKeepSelected={vi.fn()} />
+      <ChatAgentDetail entry={entry} hasMcp={false} onOpenChat={vi.fn()} onOpenMcp={vi.fn()} onRuntimesChanged={vi.fn()} onKeepSelected={vi.fn()} />
     </IntlProvider>,
   );
+  // A Remove that failed before is still told, and then Details stands open already.
+  const details = screen.getByTestId('agents-chat-details');
+  if (details.getAttribute('aria-expanded') === 'false') fireEvent.click(details);
 }
 
 const pressRemove = async () => {
@@ -107,7 +110,18 @@ it.each([
   expect(screen.getByTestId('agent-doctor-all-clear')).toBeInTheDocument();
 });
 
-it('takes back a check that found nobody signed in once the card signed in', async () => {
+it.each<[AcpRuntimeStatus['state'], number]>([
+  ['login-needed', 0],
+  ['ready', 1],
+])('with the list at %s, a check that finds no sign-in offers %i presses of its own, so that the page has one', async (state, presses) => {
+  await show(state, { acp_diagnose: () => [{ ...allWell[0], state: 'problem', fixable: true, detail: null }] });
+  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  await screen.findByTestId('agent-doctor-check-login');
+  expect(screen.queryAllByTestId('agent-doctor-fix-login')).toHaveLength(presses);
+  expect(screen.queryAllByTestId('agent-doctor-next-login-sign-in')).toHaveLength(presses);
+});
+
+it('takes back a check that found nobody signed in once the page signed in', async () => {
   await show('login-unknown', {
     acp_setup_plan: () => ({ ...plan, facts: { ...plan.facts, signIn: 'signed-out' }, steps: [{ kind: 'sign-in', version: null, size: null, commands: [] }] }),
     acp_diagnose: () => [{ ...allWell[0], state: 'problem', fixable: true, detail: null }],

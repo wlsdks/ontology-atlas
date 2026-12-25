@@ -214,6 +214,10 @@ impl BuildOutput {
         self.now().stop();
     }
 
+    pub(super) fn has_a_rule(&self) -> bool {
+        self.0.rules.all().is_ok_and(|rules| !rules.is_empty())
+    }
+
     pub(super) fn gained_by_rules(&self) -> ByteSize {
         ByteSize::of(self.now().gained_by_rules)
     }

@@ -42,7 +42,7 @@ describe('the gate: what is said and what is applied must match', () => {
   it('session start and the login check use the same parent-environment blocking function', () => {
     const lib = readFileSync(join(ROOT, 'src-tauri/src/acp/session.rs'), 'utf8');
     const acp = readAcpRust(ROOT);
-    const start = lib.slice(lib.indexOf('fn acp_start('), lib.indexOf('fn acp_permission_verdict('));
+    const start = lib.slice(lib.indexOf('fn acp_start('), lib.indexOf('fn acp_send('));
     // The question is built in one function and run by another, which starts the command as it was built.
     const question = readFileSync(join(ROOT, 'src-tauri/src/acp/isolation/current_login.rs'), 'utf8');
     const probe = question.slice(question.indexOf('fn question_about('));

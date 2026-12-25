@@ -111,9 +111,6 @@
     "installing": "没有删除任何内容。Atlas 仍在安装 {agent}。安装结束后请重试。",
     "failedSignIn": "未能删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试。",
     "done": "已删除。历史对话已保留。",
-    "heldBoth": "Atlas 准备的 Claude Code 和登录",
-    "heldNodeSignIn": "Atlas 准备的 Node.js 和登录",
-    "heldPrograms": "Atlas 为 Claude 安装的程序",
     "title": "要删除 Atlas 准备的内容吗？",
     "bodySignIn": "打开的对话会结束。下次在这里与 Claude 对话时需要重新登录。",
     "cancel": "保留",
@@ -129,7 +126,6 @@
     "staysPrograms": "历史对话会保留。你自己安装的 Claude Code 也保持不变。",
     "waitingKeychain": "正在等待钥匙串响应。如果 macOS 要求输入密码，请输入。",
     "failedKeychain": "钥匙串未允许 Atlas 删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试，并在 macOS 要求时输入密码。",
-    "heldFiles": "Atlas 文件夹中的 Claude 文件",
     "bodyFiles": "删除 Atlas 文件夹中的 Claude 文件，例如设置。打开的对话会结束。"
   },
   "ownSignIn": {
@@ -144,7 +140,6 @@
     "open": "在智能体中连接"
   },
   "signOut": {
-    "row": "对话用的 Claude 登录",
     "action": "退出登录…",
     "title": "要退出对话用的 Claude 登录吗？",
     "stays": "历史对话和终端的登录保持不变。",
@@ -153,6 +148,7 @@
     "done": "已退出登录。历史对话已保留。",
     "computer": "这台电脑另有自己的 Claude 登录，Atlas 无法将其退出。",
     "doneComputer": "已删除 Atlas 的登录。对话仍通过这台电脑的登录保持登录状态。",
-    "doneUnknown": "已删除 Atlas 的登录。未能确认是否还有其他登录。"
+    "doneUnknown": "已删除 Atlas 的登录。未能确认是否还有其他登录。",
+    "computerOnly": "对话使用这台电脑的登录。Atlas 无法将其退出。"
   }
 }

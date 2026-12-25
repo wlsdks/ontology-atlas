@@ -114,7 +114,6 @@ export const VOCABULARY = {
         'agents.models.keyLabel': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'agents.models.jev.keyLabel': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'termHints.mcp.expansion': "a term kept as developers say it; the TermHint beside it carries the explanation",
-        'termHints.acp.expansion': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'termHints.apiKey.expansion': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'termHints.cli.expansion': "a term kept as developers say it; the TermHint beside it carries the explanation",
       },

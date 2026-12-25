@@ -159,7 +159,7 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 
 **Agent writes and scheduled runs:**
 
-51. [One rule says which writes wait](architecture/one-rule-says-which-writes-wait.md): recorded as data first, then compared at random.
+51. [One rule says which requests wait](architecture/one-rule-says-which-writes-wait.md): recorded as data first, then compared at random.
 52. [A scheduled run is paid for once](reliability/a-round-is-paid-for-once.md): one write in the right order, not two new crates.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:

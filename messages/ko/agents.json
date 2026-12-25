@@ -1,7 +1,7 @@
 {
   "workspace": {
     "aria": "에이전트와 모델 보기",
-    "agents": "대화 에이전트",
+    "agents": "에이전트",
     "mcp": "MCP 연결",
     "models": "모델"
   },
@@ -14,7 +14,7 @@
       "loginUnconfirmed": "로그인 확인 못 함",
       "noInAppChat": "앱 안 대화 없음 · MCP로 연결해요",
       "noAcp": "앱 안 대화 없음",
-      "signIn": "로그인 필요",
+      "signIn": "로그인 안 됨",
       "checking": "확인하는 중",
       "cantDetect": "확인 못 함",
       "install": "설치 필요",
@@ -26,7 +26,6 @@
     "chatAction": {
       "chat": "대화 열기",
       "signInGuide": "로그인 방법",
-      "install": "설치",
       "installGuide": "설치 방법",
       "check": "확인하고 고치기",
       "chatName": "대화 열기: {agent}"
@@ -59,9 +58,6 @@
       "copyConfig": "설정 복사",
       "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요",
       "copyCommand": "명령 복사"
-    },
-    "line": {
-      "found": "이 컴퓨터에서 찾았어요"
     },
     "server": {
       "title": "이 폴더의 MCP 서버",
@@ -213,77 +209,36 @@
     }
   },
   "chat": {
-    "lede": "지도 옆에서 대화할 에이전트를 고르고 준비해요.",
     "listLabel": "코딩 에이전트",
-    "here": "이 컴퓨터에 있음",
-    "available": "설치하면 쓸 수 있음",
-    "notHere": "아직 이 앱에서 대화할 수 없음",
-    "hereEmpty": "이 컴퓨터에서 찾은 에이전트가 아직 없어요",
     "detecting": "이 컴퓨터에서 에이전트를 찾는 중…",
     "empty": {
       "title": "대화할 에이전트가 아직 없어요",
       "body": "여기서 Claude를 설치하고 로그인까지 할 수 있어요. 이미 설치한 에이전트가 있으면 다시 찾아보세요."
     },
     "website": "웹사이트",
-    "stepsTitle": "대화까지 준비",
-    "steps": {
-      "install": "설치",
-      "signIn": "로그인",
-      "chat": "대화"
-    },
-    "stepState": {
-      "done": "완료",
-      "current": "지금 단계",
-      "todo": "남은 단계"
-    },
     "signedIn": "로그인됨",
-    "mcpTitle": "에이전트 터미널에서",
     "toMcp": "MCP 연결 열기",
-    "nextEyebrow": "지금 할 일",
     "next": {
-      "chat": {
-        "title": "대화를 열 수 있어요",
-        "body": "지도 옆 대화 패널에서 이 폴더를 두고 바로 일해요."
-      },
       "loginUnconfirmed": {
-        "title": "로그인을 확인하지 못했어요",
         "body": "대화를 열어 보면 로그인돼 있는지 바로 알 수 있어요. 막히면 연결 확인이 원인을 찾아요."
       },
-      "checking": {
-        "title": "로그인 상태를 확인하는 중",
-        "body": "잠시 뒤 다음 단계가 여기 보여요."
-      },
       "signInTerminal": {
-        "title": "터미널에서 로그인해요",
         "body": "{agent}는 터미널의 로그인을 그대로 써요. 아래 명령으로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
       },
       "signInGuide": {
-        "title": "로그인해요",
         "body": "{agent} 안내대로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
       },
-      "installHere": {
-        "title": "앱 폴더에 설치해요",
-        "body": "설치하기 전에 실행할 고정된 명령을 먼저 보여 줘요. 이 컴퓨터의 다른 곳은 건드리지 않아요."
-      },
       "installGuide": {
-        "title": "설치해요",
         "body": "{agent} 안내대로 설치한 뒤 에이전트 다시 찾기를 눌러요."
       },
       "cantDetect": {
-        "title": "실행되는지 확인하지 못했어요",
         "body": "설치 안내를 확인하거나, 이미 설치돼 있다면 에이전트 다시 찾기를 눌러요."
       },
       "needsNode": {
-        "title": "Node.js가 필요해요",
         "body": "확인하고 고치기를 누르면 앱 폴더에 Node.js를 설치하고, 받은 파일의 해시를 확인해요."
       },
       "needsUv": {
-        "title": "uv가 필요해요",
         "body": "확인하고 고치기가 무엇이 빠졌는지 보여 주고, 앱이 고칠 수 있는 것은 그 자리에서 고쳐요."
-      },
-      "detecting": {
-        "title": "이 컴퓨터에서 찾는 중",
-        "body": "잠시 뒤 다음 단계가 여기 보여요."
       },
       "noChat": {
         "title": "앱 안 대화는 아직 없어요",
@@ -293,30 +248,31 @@
     "command": "터미널에서 실행할 명령",
     "copyCommand": "복사",
     "copyCommandName": "명령 복사: {command}",
-    "factsTitle": "이 에이전트",
     "details": "자세히",
     "facts": {
-      "launch": "실행 방식",
-      "program": "프로그램",
-      "adapter": "어댑터",
+      "adapter": "연결 도구",
       "guard": "쓰기 확인",
       "license": "라이선스",
       "proprietary": "독점 소프트웨어",
       "verified": "Atlas 검증",
-      "npx": "npm 패키지 (npx)",
-      "uvx": "Python 패키지 (uvx)",
-      "binary": "실행 파일",
       "notFound": "이 컴퓨터에서 못 찾음",
       "guardOn": "앱의 권한 확인을 거쳐요",
       "guardOff": "앱의 권한 확인 밖에서 돌아요",
-      "verifiedYes": "검증함",
       "verifiedNo": "아직 검증 안 함",
       "none": "없음"
     },
-    "mcpBody": "에이전트가 자기 터미널에서 이 폴더의 개념을 읽고 써요. 앱 안 대화와 따로 연결돼요.",
     "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요.",
-    "showNotHere": "아직 대화할 수 없는 에이전트 {count}개 보기",
-    "hideNotHere": "아직 대화할 수 없는 에이전트 접기"
+    "ownSignIn": "터미널과 따로 로그인",
+    "terminalSignIn": "터미널과 같은 로그인",
+    "needsAccount": "Claude 유료 플랜이나 Anthropic Console 계정이 필요해요.",
+    "pickWay": "고르면 브라우저가 열려요",
+    "waiting": "브라우저에서 로그인을 마쳐 주세요",
+    "waitingNext": "마치면 저절로 넘어가요",
+    "stop": "그만두기",
+    "others": "다른 에이전트 {count}개",
+    "hideOthers": "다른 에이전트 접기",
+    "more": "더 보기: {agent} 대화",
+    "errorDetails": "오류 내용"
   },
   "mcp": {
     "lede": "한 번 연결하면 코딩 에이전트가 자기 터미널에서 일하기 전에 이 지도를 읽어요.",

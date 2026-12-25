@@ -4,10 +4,10 @@ import { useTranslations } from 'use-intl';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { cn } from '@/shared/lib/cn';
-import { Button, buttonVariants } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 
-import type { AgentClient, ChatLane, McpLane, PathState } from '../model/agent-paths';
+import type { AgentClient, McpLane, PathState } from '../model/agent-paths';
 import type { ConnectFeedback } from '../model/use-folder-mcp';
 
 /**
@@ -38,29 +38,15 @@ export function markOf(runtime: AcpRuntimeStatus | null, client: AgentClient | n
   return bundled ? { icon: bundled.icon, ink: runtime?.brandInk ?? bundled.brandInk } : { icon: null, ink: null };
 }
 
-/** A link out of the app; `button` when it is the step's own press, so it reads as one. */
-export function ExternalLink({
-  href,
-  children,
-  testId,
-  button = false,
-}: {
-  href: string;
-  children: ReactNode;
-  testId?: string;
-  button?: boolean;
-}) {
+/** A link out of the app, as a chip, or as `className` draws it. */
+export function ExternalLink({ href, children, testId, className }: { href: string; children: ReactNode; testId?: string; className?: string }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       data-testid={testId}
-      className={
-        button
-          ? buttonVariants({ variant: 'outline', size: 'md' })
-          : controlClass({ shape: 'chip', size: 'md', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })
-      }
+      className={className ?? controlClass({ shape: 'chip', size: 'md', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}
     >
       <span aria-hidden data-external-link-marker>
         ↗
@@ -68,68 +54,6 @@ export function ExternalLink({
       {children}
     </a>
   );
-}
-
-/**
- * The chat path's one press, by what stands in its way: open the chat, install, or run the check
- * that installs what the app owns; the setup card holds the press for an agent Atlas sets up
- * itself. Null when no press moves the agent forward.
- */
-export function ChatPress({
-  lane,
-  runtimeId,
-  agentName,
-  website,
-  onOpenChat,
-  doctor,
-}: {
-  lane: ChatLane;
-  runtimeId: string;
-  agentName: string;
-  website: string | null;
-  onOpenChat: (runtimeId: string) => void;
-  doctor: { scan: () => void; scanning: boolean };
-}) {
-  const t = useTranslations('agents.board');
-  switch (lane.action) {
-    case 'chat':
-      return (
-        <Button
-          size="md"
-          aria-label={t('chatAction.chatName', { agent: agentName })}
-          data-testid={`app-settings-runtime-chat-${runtimeId}`}
-          data-primary-action
-          onClick={() => onOpenChat(runtimeId)}
-        >
-          {t('chatAction.chat')}
-        </Button>
-      );
-    case 'install':
-    case 'check':
-      return (
-        <Button
-          size="md"
-          busy={doctor.scanning}
-          busyLabel={t('server.checking')}
-          onClick={doctor.scan}
-          data-testid={`app-settings-runtime-${lane.action === 'install' ? 'install-here' : 'check'}-${runtimeId}`}
-        >
-          {t(`chatAction.${lane.action}`)}
-        </Button>
-      );
-    case 'setUp':
-      // The setup card stands in the lane's place and holds its own press.
-      return null;
-    case 'signInGuide':
-    case 'installGuide':
-      return website ? (
-        <ExternalLink href={website} testId="app-settings-runtime-install" button>
-          {t(`chatAction.${lane.action}`)}
-        </ExternalLink>
-      ) : null;
-    case null:
-      return null;
-  }
 }
 
 /**

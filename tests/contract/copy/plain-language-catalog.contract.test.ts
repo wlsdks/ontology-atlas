@@ -190,7 +190,6 @@ describe('Korean catalog — untranslated English sentences', () => {
  */
 const TERM_PATTERNS: Record<Exclude<GlossaryTerm, 'cli'>, RegExp> = {
   mcp: /\bMCP\b/,
-  acp: /\bACP\b/,
   apiKey: /\bAPI key\b/,
 };
 

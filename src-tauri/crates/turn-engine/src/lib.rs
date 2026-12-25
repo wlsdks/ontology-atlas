@@ -1,5 +1,5 @@
-//! Conversations with an agent. So far it holds what crosses the pipe to an agent program, the lines
-//! of the agent protocol; the conversations themselves still run in the page.
+//! Conversations with an agent. So far it holds the pipe to an agent program: the lines of the agent
+//! protocol and the client that speaks it. The conversations themselves still run in the page.
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
@@ -7,6 +7,11 @@ mod limits;
 mod protocol;
 
 pub use limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
+pub use protocol::client::{
+    CallFailure, Heard, ModeHabits, ModeMove, ModeNews, Notice, OpenedSession, Opening,
+    ProtocolClient, Reply, Step,
+};
+pub use protocol::question::{AskedTool, Question};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use protocol::wire::UnreadLine;
 pub use protocol::wire::{

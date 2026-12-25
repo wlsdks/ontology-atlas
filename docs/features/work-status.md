@@ -333,7 +333,10 @@ checked, or that a clear failed or freed nothing. Another amount, or **Off**, en
 Whole folders go only once the first step ended by itself and 30 seconds gave its space time to show.
 When Atlas can clear no more and less than half the amount is free, the free figure is amber, **Disk 61 GB
 left** stands in the toolbar on every tab in place of the ports, and one system notice goes out; the next only after
-the amount was free again. The notice follows **Show in Notification Center** in Settings.
+the amount was free again. The notice follows **Show in Notification Center** in Settings. The app says the same in a
+message with **Show**, once the person looks at the window, since macOS shows no banner over the app in front.
+Switching the rule on where none was on sends a notice too (**Build cache auto-clear is on**): macOS keeps back the first
+notice an app ever sends and asks whether to allow them, and that question must not cost the one about the disk.
 A clear of its own is told in a message on whatever screen is open (**Build cache auto-cleared: 4 GB more free**, with
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
 toolbar figure stands under a tenth of the disk.
