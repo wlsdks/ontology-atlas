@@ -1,45 +1,5 @@
 use super::*;
 use crate::acp::registry::registry_agent;
-#[cfg(target_os = "macos")]
-use keychain::{
-    DELETE_ITEM, FIND_ITEM,
-    test_support::{Deletion, KeychainStandIn},
-};
-
-/// One keychain call on the app folder's own item, as the stand-in logs it.
-#[cfg(target_os = "macos")]
-fn app_item_call(verb: &str, config_dir: &Path) -> Vec<String> {
-    vec![
-        verb.to_owned(),
-        "-s".to_owned(),
-        claude_credentials_service(config_dir),
-    ]
-}
-
-/// The calls that ask about or delete the app folder's item as a whole, apart from the copy of the
-/// terminal's login, which names an account.
-#[cfg(target_os = "macos")]
-fn app_item_calls(keychain: &KeychainStandIn, config_dir: &Path) -> Vec<Vec<String>> {
-    let service = claude_credentials_service(config_dir);
-    let mut calls = keychain.calls();
-    calls.retain(|call| call.len() == 3 && call[2] == service);
-    calls
-}
-
-/// A stand-in keychain holding the app folder's own item: a lookup prints its attributes, as
-/// `security find-generic-password` does, and a delete succeeds.
-#[cfg(target_os = "macos")]
-fn keychain_holding_the_app_item(config_dir: &Path) -> KeychainStandIn {
-    let service = claude_credentials_service(config_dir);
-    let attributes = format!(
-        "keychain: \"/Users/probe/Library/Keychains/login.keychain-db\"\n    \"svce\"<blob>=\"{service}\"\n"
-    );
-    KeychainStandIn::install(&[
-        (&[FIND_ITEM, "-s", &service], &attributes),
-        (&[DELETE_ITEM, "-s", &service], ""),
-    ])
-}
-
 /// App sessions must not inherit global settings with pre-allowed `Bash(*)` or `Write(*)`.
 #[test]
 fn isolated_config_never_inherits_a_permissive_allow_list() {
@@ -194,33 +154,6 @@ fn name_matches(pattern: &str, name: &str) -> bool {
 }
 
 #[test]
-fn logged_out_is_only_true_when_the_tool_says_so() {
-    // Measured `claude auth status` output.
-    let out = r#"{"loggedIn": false, "authMethod": "none", "apiProvider": "firstParty"}"#;
-    assert!(claude_status_is_logged_out(out));
-
-    let ok = r#"{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max"}"#;
-    assert!(!claude_status_is_logged_out(ok));
-}
-
-#[test]
-fn unknown_status_is_never_read_as_logged_out() {
-    // Undecidable output must not read as dead.
-    for noise in [
-        "",
-        "not json",
-        "{}",
-        r#"{"loggedIn": null}"#,
-        r#"{"loggedIn": "false"}"#,
-    ] {
-        assert!(
-            !claude_status_is_logged_out(noise),
-            "read unknown output as signed out: {noise:?}"
-        );
-    }
-}
-
-#[test]
 fn the_isolated_codex_config_gates_the_vaults_own_registration() {
     // A session loads the vault's project `.codex/config.toml` even from an isolated
     // home, so without this block its Atlas server is ungated (decision (111)).
@@ -249,7 +182,7 @@ fn an_isolated_codex_session_gets_a_sandbox_floor_not_an_inherited_config() {
     )
     .unwrap();
 
-    let dir = prepare_isolated_config("codex-acp", &app_data, Some(&home), None, "").unwrap();
+    let dir = prepare_isolated_config("codex-acp", &app_data, Some(&home)).unwrap();
     let written = std::fs::read_to_string(dir.join("config.toml")).unwrap();
     assert_eq!(written, ISOLATED_CODEX_CONFIG);
     assert!(
@@ -274,83 +207,57 @@ fn an_isolated_codex_session_gets_a_sandbox_floor_not_an_inherited_config() {
     );
 }
 
+/// The terminal's sign-in belongs to the terminal: a start neither links nor copies it, and takes down
+/// the link an earlier version made without touching what it points at.
 #[test]
-fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
-    let base_temp = tempfile::tempdir().expect("a temporary folder");
-    let base = base_temp.path().join("atlas-acp-cfg");
-    let app_data = base.join("appdata");
-    let home = base.join("home");
+fn a_claude_folder_gets_our_settings_and_nothing_of_the_terminals_sign_in() {
+    let base = crate::test_folder::TestFolder::new("acp-cfg");
+    let (app_data, home) = (base.join("appdata"), base.join("home"));
+    let terminal = home.join(".claude").join(".credentials.json");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
-    std::fs::write(home.join(".claude").join(".credentials.json"), "{\"t\":1}").unwrap();
-    #[cfg(target_os = "macos")]
-    let keychain = KeychainStandIn::install(&[]);
+    std::fs::write(&terminal, "{\"t\":1}").unwrap();
 
-    let dir = prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").unwrap();
-    assert_eq!(
-        std::fs::read_to_string(dir.join("settings.json")).unwrap(),
-        isolated_claude_settings()
-    );
+    let dir = prepare_isolated_config("claude-acp", &app_data, Some(&home)).unwrap();
+    let settings = || std::fs::read_to_string(dir.join("settings.json")).unwrap();
+    assert_eq!(settings(), isolated_claude_settings());
+    let link = dir.join(".credentials.json");
+    assert!(std::fs::symlink_metadata(&link).is_err());
+
     #[cfg(unix)]
-    {
-        let link = dir.join(".credentials.json");
-        assert_eq!(
-            std::fs::read_link(&link).unwrap(),
-            home.join(".claude").join(".credentials.json"),
-            "credentials must be linked, not copied"
-        );
-    }
-
+    std::os::unix::fs::symlink(&terminal, &link).unwrap();
     // Rewritten every time so an edited gate cannot stay open.
     std::fs::write(
         dir.join("settings.json"),
         "{\"permissions\":{\"allow\":[\"Bash(*)\"]}}",
     )
     .unwrap();
-    let dir2 = prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").unwrap();
-    assert_eq!(
-        std::fs::read_to_string(dir2.join("settings.json")).unwrap(),
-        isolated_claude_settings(),
-        "re-preparing must restore our settings"
-    );
-    // Each preparation looks for an app item that would shadow the link, and deletes none.
-    #[cfg(target_os = "macos")]
-    {
-        let find = app_item_call(FIND_ITEM, &dir);
-        assert_eq!(app_item_calls(&keychain, &dir), [find.clone(), find]);
-    }
-}
-
-#[test]
-fn prepare_isolated_config_without_credentials_does_not_invent_a_link() {
-    // No credentials means no link; the screen says to log in.
-    let base_temp = tempfile::tempdir().expect("a temporary folder");
-    let base = base_temp.path().join("atlas-acp-nocred");
-    let home = base.join("home");
-    std::fs::create_dir_all(&home).unwrap();
-    let dir = prepare_isolated_config("claude-acp", &base.join("appdata"), Some(&home), None, "")
-        .unwrap();
-    assert!(!dir.join(".credentials.json").exists());
-}
-
-#[test]
-fn a_folder_signed_in_from_the_app_keeps_its_login_and_links_no_terminal_file() {
-    let base_temp = tempfile::tempdir().expect("a temporary folder");
-    let base = base_temp.path().join("atlas-acp-signed");
-    let app_data = base.join("appdata");
-    let home = base.join("home");
-    std::fs::create_dir_all(home.join(".claude")).expect("home");
-    std::fs::write(home.join(".claude").join(".credentials.json"), "{\"t\":1}").expect("file");
-    let dir = app_data.join("agent-config").join("claude-acp");
-    std::fs::create_dir_all(&dir).expect("folder");
-    std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
-
-    let dir =
-        prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").expect("prepared");
+    prepare_isolated_config("claude-acp", &app_data, Some(&home)).unwrap();
+    assert_eq!(settings(), isolated_claude_settings());
     assert!(
-        std::fs::symlink_metadata(dir.join(".credentials.json")).is_err(),
-        "the terminal's login was linked over the app's own sign-in"
+        std::fs::symlink_metadata(&link).is_err(),
+        "the link an earlier version made is still there"
     );
-    assert!(signed_in_here(&dir));
+    assert_eq!(std::fs::read_to_string(&terminal).unwrap(), "{\"t\":1}");
+
+    // A file Claude itself keeps there is the folder's own sign-in.
+    std::fs::write(&link, "own").unwrap();
+    prepare_isolated_config("claude-acp", &app_data, Some(&home)).unwrap();
+    assert_eq!(std::fs::read_to_string(&link).unwrap(), "own");
+}
+
+/// Codex's chats keep the link to Codex's own file.
+#[test]
+fn a_codex_folder_links_the_terminals_file_and_invents_none() {
+    let base = crate::test_folder::TestFolder::new("acp-codex-link");
+    let (app_data, home) = (base.join("appdata"), base.join("home"));
+    std::fs::create_dir_all(home.join(".codex")).unwrap();
+    let dir = prepare_isolated_config("codex-acp", &app_data, Some(&home)).unwrap();
+    assert!(std::fs::symlink_metadata(dir.join("auth.json")).is_err());
+    let terminal = home.join(".codex").join("auth.json");
+    std::fs::write(&terminal, "{}").unwrap();
+    prepare_isolated_config("codex-acp", &app_data, Some(&home)).unwrap();
+    #[cfg(unix)]
+    assert_eq!(std::fs::read_link(dir.join("auth.json")).unwrap(), terminal);
 }
 
 #[test]
@@ -365,8 +272,7 @@ fn guarded_runtime_isolation_failure_blocks_launch_preparation() {
     let app_data_file = base.join("not-a-directory");
     std::fs::write(&app_data_file, "blocked").unwrap();
 
-    let error =
-        prepare_runtime_isolation("claude-acp", &app_data_file, None, None, "").unwrap_err();
+    let error = prepare_runtime_isolation("claude-acp", &app_data_file, None).unwrap_err();
     assert!(
         error.starts_with("isolation-failed:config-dir-failed:"),
         "an isolation setup failure did not fail the start: {error}"
@@ -380,8 +286,6 @@ fn unguarded_runtime_cannot_cross_the_native_chat_boundary() {
         "amp-acp",
         Path::new("/path/that/does/not/need/to/exist"),
         None,
-        None,
-        "",
     )
     .unwrap_err();
     assert_eq!(error, "permission-gate-unsupported:amp-acp");
@@ -400,132 +304,19 @@ fn every_isolation_entry_points_at_a_real_registry_agent() {
     }
 }
 
-#[cfg(unix)]
-#[test]
-fn the_app_folder_status_check_ignores_an_inherited_environment() {
-    let base_temp = tempfile::tempdir().expect("a temporary folder");
-    let base = base_temp.path().join("atlas-acp-status-env");
-    std::fs::create_dir_all(&base).expect("base");
-    // Each inherited variable the session drops stands in for an API key, which answers
-    // "logged in" for any folder.
-    let dropped = crate::acp::launch::runtime_environment::inherited_names_dropped_for(
-        "claude-acp",
-        &["CLAUDE_CONFIG_DIR"],
-    );
-    let any_passed_on = crate::acp::launch::runtime_environment::any_passed_on_in_shell(&dropped);
-    let cli = base.join("claude");
-    crate::test_program::write_stand_in(
-        &cli,
-        &format!(
-            "if {any_passed_on}; then echo '{{\"loggedIn\":true}}'; else echo '{{\"loggedIn\":false}}'; fi"
-        ),
-    );
-    let logged_out = probe_isolated_logged_out(&cli, &base, "/bin");
-    assert_eq!(logged_out, Some(true));
-}
-
-/// The doctor's shadow check reads the item's presence from the lookup alone.
-#[cfg(target_os = "macos")]
-#[test]
-fn the_doctor_learns_whether_the_app_item_exists() {
-    let dir = crate::test_folder::TestFolder::new("acp-shadow-present");
-    {
-        let keychain = keychain_holding_the_app_item(&dir);
-        assert_eq!(shadow_credentials_present(&dir), Some(true));
-        assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
-    }
-    {
-        let keychain = KeychainStandIn::install(&[]);
-        assert_eq!(shadow_credentials_present(&dir), Some(false));
-        assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
-    }
-    let _locked = KeychainStandIn::locked();
-    assert_eq!(
-        shadow_credentials_present(&dir),
-        None,
-        "a keychain that does not answer read as one without the item"
-    );
-}
-
-/// A start copies the terminal's login. Were it to do so while Remove deletes, the sign-in would be
-/// back after Remove said it was gone.
+/// A start that wrote into the folder while Remove deletes it would leave it behind after Remove said
+/// it was gone.
 #[test]
 fn a_start_prepares_its_folder_only_once_the_sign_in_is_free() {
     let base = crate::test_folder::TestFolder::new("start-waits");
     let app_data = base.join("appdata");
     let deleting = hold_login("claude-acp");
     std::thread::scope(|scope| {
-        let start =
-            scope.spawn(|| prepare_runtime_isolation("claude-acp", &app_data, None, None, "/bin"));
+        let start = scope.spawn(|| prepare_runtime_isolation("claude-acp", &app_data, None));
         std::thread::sleep(std::time::Duration::from_millis(200));
         let waited = !start.is_finished() && !app_data.exists();
         drop(deleting);
         assert!(waited, "the start went ahead during a deletion");
         assert!(start.join().unwrap().is_ok());
     });
-}
-
-/// The deletion of a dead item can raise a dialog nobody answers. The conversation starts without it.
-#[cfg(target_os = "macos")]
-#[test]
-fn a_deletion_that_never_ends_does_not_hold_a_start() {
-    let base = crate::test_folder::TestFolder::new("acp-shadow-stuck");
-    let home = base.join("home");
-    std::fs::create_dir_all(home.join(".claude")).expect("home");
-    std::fs::write(home.join(".claude").join(".credentials.json"), "{}").expect("file");
-    let app_data = base.join("appdata");
-    let service = claude_credentials_service(&app_data.join("agent-config").join("claude-acp"));
-    let cli = base.join("claude");
-    crate::test_program::write_stand_in(&cli, r#"echo '{"loggedIn": false}'"#);
-    let keychain = KeychainStandIn::holding(&service, 1, Deletion::NeverEnds);
-    let started = std::time::Instant::now();
-
-    prepare_isolated_config("claude-acp", &app_data, Some(&home), Some(&cli), "/bin")
-        .expect("prepared");
-
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(30),
-        "the start waited for the deletion"
-    );
-    assert!(keychain.calls().iter().any(|call| call[0] == DELETE_ITEM));
-}
-
-/// An app item shadowing the linked terminal login is deleted only when the folder's own status
-/// check says signed out; a working item, or no way to ask, keeps it.
-#[cfg(target_os = "macos")]
-#[test]
-fn a_shadowing_item_is_deleted_only_once_the_folder_says_it_is_signed_out() {
-    for (status, deleted) in [
-        (None, false),
-        (Some(r#"{"loggedIn": true}"#), false),
-        (Some(r#"{"loggedIn": false}"#), true),
-    ] {
-        let base = crate::test_folder::TestFolder::new("acp-shadow");
-        let home = base.join("home");
-        std::fs::create_dir_all(home.join(".claude")).expect("home");
-        std::fs::write(home.join(".claude").join(".credentials.json"), "{\"t\":1}").expect("file");
-        let app_data = base.join("appdata");
-        let config_dir = app_data.join("agent-config").join("claude-acp");
-        let cli = status.map(|status| {
-            let cli = base.join("claude");
-            crate::test_program::write_stand_in(&cli, &format!("echo '{status}'"));
-            cli
-        });
-        let keychain = keychain_holding_the_app_item(&config_dir);
-
-        let dir =
-            prepare_isolated_config("claude-acp", &app_data, Some(&home), cli.as_deref(), "/bin")
-                .expect("prepared");
-
-        assert_eq!(dir, config_dir);
-        let mut expected = vec![app_item_call(FIND_ITEM, &dir)];
-        if deleted {
-            expected.push(app_item_call(DELETE_ITEM, &dir));
-        }
-        assert_eq!(
-            app_item_calls(&keychain, &dir),
-            expected,
-            "status {status:?}"
-        );
-    }
 }

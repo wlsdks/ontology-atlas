@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ModelConnections } from '@/widgets/app-settings-menu';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
@@ -106,7 +107,8 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         size="sm"
         data-testid="agents-find-again"
         disabled={runtimes.checking || runtimes.runtimes === null}
-        onClick={runtimes.findAgain}
+        // The setup card reads the computer for itself, so it hears the press as the list does.
+        onClick={() => announceAcpRuntimesChanged()}
       >
         {runtimes.checking ? t('board.finding') : t('board.findAgain')}
       </Button>

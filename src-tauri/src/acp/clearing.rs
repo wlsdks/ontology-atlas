@@ -2,6 +2,7 @@
 //! run meanwhile, in which order it is held, and how a press that did not finish is told.
 
 use std::path::{Component, Path};
+use std::time::Duration;
 
 use tauri::Manager;
 
@@ -50,6 +51,7 @@ pub(crate) enum Why {
 pub(crate) enum KeptBy {
     #[cfg(target_os = "macos")]
     Keychain,
+    /// The sign-in's own file, or a `claude` still asked about it, which could write it again.
     File,
     /// The browser sign-in did not end, so its login could still arrive.
     Browser,
@@ -110,6 +112,9 @@ impl<'a> Users<'a> {
     }
 }
 
+/// The longest a press waits for `claude` to finish an answer about the sign-in it deletes.
+const QUESTION_WAIT: Duration = Duration::from_secs(20);
+
 /// Runs `clear` with no install, no conversation and no browser sign-in of `runtime_id` alive, none
 /// starting, and nothing bringing its sign-in back. Installs are held first, conversations second,
 /// the sign-in last; every other caller takes them in that order too. Answers what `clear` did and
@@ -147,7 +152,14 @@ pub(crate) fn once_nothing_runs<T>(
             detail: "sign-in-still-running".to_string(),
         })
     })?;
-    let _no_questions = isolation::hold_questions(config_dir);
+    // Nothing may end a question, so a deletion waits for it.
+    let _no_questions =
+        isolation::hold_questions(config_dir, QUESTION_WAIT).map_err(|isolation::StillAsked| {
+            after(Why::SignInKept {
+                by: KeptBy::File,
+                detail: "sign-in-question-still-running".to_string(),
+            })
+        })?;
     clear().map(|done| (done, chats_ended)).map_err(after)
 }
 

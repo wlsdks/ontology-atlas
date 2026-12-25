@@ -123,7 +123,7 @@
     "notifyGroupMap": "On the map",
     "notifyGroupInbox": "Inbox on the map (bell icon)",
     "runtimes": {
-      "diskNote": "Starting a chat gives Atlas its own settings folder for that agent inside the app, so your own settings for it are left alone. If you are already signed in to the agent in your terminal, you do not have to sign in again. On a Mac, Atlas keeps its own copy of a Claude subscription sign-in in the keychain. A sign-in saved in a file is linked, not copied.",
+      "diskNote": "Starting a chat gives Atlas its own settings folder for that agent inside the app, so your own settings for it are left alone. Claude signs in there once, separately from your terminal, and keeps that sign-in itself. Codex uses the sign-in from your terminal through a link to its file, not a copy.",
       "hintLabel": "What starting a chat creates"
     },
     "scope": {

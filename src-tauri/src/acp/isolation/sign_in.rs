@@ -14,16 +14,15 @@ const SIGN_IN_TIMEOUT: Duration = Duration::from_mins(10);
 const SIGN_IN_POLL: Duration = Duration::from_millis(200);
 
 /// Written into the app's folder only after a sign-in made there succeeds. Its presence is the
-/// one proof the folder's login is the person's own app sign-in and not a mirrored copy, so the
-/// mirror leaves that login alone; reset deletes the folder and the mark with it.
+/// one proof the folder's login is the person's own app sign-in and not a copy an earlier Atlas
+/// made, so nothing but Remove or Reconnect deletes that login, and the mark with it.
 const SIGNED_IN_HERE_MARK: &str = ".atlas-signed-in-here";
 
 /// How long a stop waits for the attempt it ended to be over; the attempt looks at its process
 /// every `SIGN_IN_POLL`.
 const STOP_WAIT: Duration = Duration::from_secs(2);
 
-/// The attempt in flight, so a second one is refused, app exit and Remove can end it, and nothing
-/// copies another login over it; and every press that may still make one, the oldest first.
+/// The attempt in flight, so a second one is refused and app exit and Remove can end it; and every press that may still make one, the oldest first.
 static SLOT: Mutex<Slot> = Mutex::new(Slot {
     presses: Vec::new(),
     attempt: None,
@@ -83,11 +82,15 @@ impl SignInPress {
         end_and_wait(attempt).map_err(|StillRunning| "repair-failed:sign-in-running".to_string())
     }
 
-    /// Claude Code's own subscription sign-in, the command `claude-agent-acp` offers its clients
-    /// (`auth login --claudeai`), run against the app's folder so the login lands where sessions
-    /// read it. Output is never read: it names the account.
-    pub(crate) fn begin(self, cli: &Path, path_env: &str) -> Result<SignIn, String> {
-        let mut command = sign_in_command(cli, &self.0.config_dir, path_env);
+    /// Claude Code's own sign-in, the way the person chose, run against the app's folder so the login
+    /// lands where sessions read it. Output is never read: it names the account.
+    pub(crate) fn begin(
+        self,
+        cli: &Path,
+        way: SignInWay,
+        path_env: &str,
+    ) -> Result<SignIn, String> {
+        let mut command = sign_in_command(cli, way, &self.0.config_dir, path_env);
         self.begin_with(&mut command)
     }
 
@@ -213,7 +216,8 @@ fn slot() -> MutexGuard<'static, Slot> {
     SLOT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether a browser sign-in is open for `config_dir` now, so no other login may be brought there.
+/// Whether a browser sign-in is open for `config_dir` now.
+#[cfg(all(test, unix))]
 pub(crate) fn is_running(config_dir: &Path) -> bool {
     slot()
         .attempt
@@ -251,7 +255,7 @@ pub(super) fn forget_signed_in_here(config_dir: &Path) -> std::io::Result<()> {
     super::gone(std::fs::remove_file(mark_path(config_dir)))
 }
 
-fn mark_path(config_dir: &Path) -> PathBuf {
+pub(super) fn mark_path(config_dir: &Path) -> PathBuf {
     config_dir.join(SIGNED_IN_HERE_MARK)
 }
 
@@ -303,8 +307,30 @@ fn end_and_wait(attempt: Option<Arc<Attempt>>) -> Result<(), StillRunning> {
     }
 }
 
-/// Claude Code's arguments for a subscription sign-in in a browser.
-const SIGN_IN_ARGS: [&str; 3] = ["auth", "login", "--claudeai"];
+/// The ways that sign in Atlas's own folder and nothing else. The person picks one; none is the default
+/// here, since only they know which account pays. `claude auth login --console` is left out: it signs in
+/// the whole computer and can end its subscription sign-in, so people make that one in a terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum SignInWay {
+    /// A Claude subscription.
+    Plan,
+    /// The organization's own sign-in.
+    Sso,
+}
+
+impl SignInWay {
+    pub(crate) const ALL: [Self; 2] = [Self::Plan, Self::Sso];
+
+    fn flag(self) -> &'static str {
+        match self {
+            Self::Plan => "--claudeai",
+            Self::Sso => "--sso",
+        }
+    }
+}
+
 /// The variable that points the sign-in at the app's folder.
 pub(crate) const SIGN_IN_FOLDER_ENV: &str = "CLAUDE_CONFIG_DIR";
 
@@ -336,7 +362,12 @@ fn starts_as_a_windows_program(file: &Path) -> bool {
 }
 
 /// The one sign-in command: the setup sheet shows it and [`SignInPress::begin`] runs it.
-pub(crate) fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
+pub(crate) fn sign_in_command(
+    cli: &Path,
+    way: SignInWay,
+    config_dir: &Path,
+    path_env: &str,
+) -> Command {
     #[cfg(windows)]
     let cli = &sign_in_program(cli);
     let mut command = Command::new(cli);
@@ -349,7 +380,7 @@ pub(crate) fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> 
         path_env,
     );
     command
-        .args(SIGN_IN_ARGS)
+        .args(["auth", "login", way.flag()])
         .env(SIGN_IN_FOLDER_ENV, config_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -364,3 +395,6 @@ pub(crate) static TEST_ATTEMPTS: Mutex<()> = Mutex::new(());
 
 #[cfg(all(test, unix))]
 pub(crate) mod tests;
+
+#[cfg(test)]
+mod bindings_tests;

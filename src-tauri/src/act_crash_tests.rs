@@ -19,7 +19,7 @@ use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
-use crate::work_status::build_output::tests::clearing_scene;
+use crate::work_status::build_output::tests::{clearing_scene, rule_scene};
 use crate::work_status::cleanup::tests::through_the_door::{put_back_scene, removal_scene};
 use crate::work_status::dev_server_stop::tests::stop_scene;
 use crate::workarounds::fix_worktree::deletion::tests::deletion_scene;
@@ -41,16 +41,17 @@ type SceneBehind = fn(Door) -> Scene;
 const SCENES: &[(&str, SceneBehind)] = &[
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
+    #[cfg(target_os = "macos")]
+    ("build_output_rule_set", rule_scene),
     ("fix_worktree_delete", deletion_scene),
     ("server_stop", stop_scene),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];
 
-/// Offered on a Mac's own disk alone, so no other system has a scene to crash.
-const ONLY_ON_A_MAC: &str = "build_output_clear";
-/// Its line names no folder of the person's.
-const SAYS_NOT_ON_WHAT: &str = "build_output_clear";
+/// Offered on a Mac's own disk alone, so no other system has a scene to crash. Their lines name no
+/// folder of the person's.
+const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
@@ -229,7 +230,7 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
             let this = (&json!(act), &json!(pressed.request), &json!(0));
             assert_eq!(named, this, "[T21] at {at}");
             let says_on_what = one["on"].is_string();
-            assert_eq!(says_on_what, act != SAYS_NOT_ON_WHAT, "[T21] {one}");
+            assert_eq!(says_on_what, !OF_THE_DISK.contains(&act), "[T21] {one}");
             if has_happened {
                 Left::CutOffAfter
             } else {
@@ -250,7 +251,7 @@ fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let folder = TestFolder::canonical("crash-registry");
     let mut registered = NextAtlas::over(folder.to_path_buf()).acts();
     if !cfg!(target_os = "macos") {
-        assert!(registered.remove(ONLY_ON_A_MAC));
+        assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
     }
     let with_scene: BTreeSet<_> = SCENES.iter().map(|(act, _)| *act).collect();
     assert_eq!(

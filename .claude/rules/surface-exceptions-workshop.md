@@ -171,13 +171,14 @@ Built (`docs/specs/2026-12-25-build-output.md`), macOS only:
 |---|---|
 | Run | `git ls-files -z` and `git check-ignore` through `runner.rs` in each worktree Git lists |
 | Read | as Resources opens and after a clear, one repository at a time and four folders at once, given up 15 s after the last ask: names, times and private sizes in each `target` beside a tracked `Cargo.toml`. For the figure and before each folder: the program file of each process, and the working folder of each `cargo*`, `rustc`, `rustdoc` and `clippy-driver` of the person. For the log: Cargo's `.rustc_info.json` in `target`, and `Cargo.lock` |
-| Write | on a press, one folder at a time, with Cargo's own locks held: `incremental`, or `.fingerprint`, `build` and `deps` too, deleted and not moved to the Trash; a read-only folder inside them is made writable first. A line before each folder in `<app data>/acts.log`, on a full disk right after it |
-| Never | a folder with no `.cargo-lock`, a held lock, a program running from inside, Cargo at work in its worktree, something compiled within 10 minutes (whole: an hour), something Git tracks or does not ignore, a link in its path, another volume, or under 1 GB to return; anything else in `target`; a lock file made or deleted; a clear nobody pressed; a path from the page beside the granted repository; a path, repository or branch name in the log; the network |
+| Write | on a press, or by the rule below, one folder at a time, with Cargo's own locks held: `incremental`, or `.fingerprint`, `build` and `deps` too, deleted and not moved to the Trash; a read-only folder inside them is made writable first. A line before each folder in `<app data>/acts.log`, on a full disk right after it |
+| Never | a folder with no `.cargo-lock`, a held lock, a program running from inside, Cargo at work in its worktree, something compiled within 10 minutes (whole: an hour), something Git tracks or does not ignore, a link in its path, another volume, or under 1 GB to return; anything else in `target`; a lock file made or deleted; a path from the page beside the granted repository; a path, repository or branch name in the log; the network |
+| By itself | only in a repository where the person picked an amount of free space (`<app data>/build-output-rule.json`: its real path, the folder open then and the amount; an unreadable file allows nothing), only while it is granted and less than that is free: looked at each minute while Atlas is open; the choice and the grant are read again before each folder; its log lines say `"by":"rule"` |
 | Not covered | a `target` two worktrees share through `CARGO_TARGET_DIR` while the other runs doctests: no lock is held then, and only the time of the last compile keeps the folder |
 | Gate | `src-tauri/src/work_status/build_output/tests.rs`, `src-tauri/crates/confined-files/tests/profile_clearing.rs` |
-| Record | `031362b2`, in place of the Trash of `01b5d13d` for these folders; `ed30a160` stands |
+| Record | `031362b2`, in place of the Trash of `01b5d13d` for these folders; the rule: `7367e8e8`, in place of "never automatic" of `ed30a160` for these folders alone |
 
-Another tool's output, another folder or a clear without a press needs a record.
+Another tool's output, another folder or a clear while Atlas is closed needs a record.
 
 ## Workshop: what a started task changed
 
