@@ -1,6 +1,6 @@
 /**
  * The TypeScript side of the app watcher's `vault-changed` payload (`VaultChangeBatch` in
- * `src-tauri/src/vault/watch.rs`): the paths that changed, never trusted for a write.
+ * `src-tauri/crates/granted-vault/src/watch.rs`): the paths that changed, never trusted for a write.
  */
 
 export interface VaultPathChange {

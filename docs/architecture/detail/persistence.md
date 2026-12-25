@@ -128,7 +128,7 @@ cannot take it out, unless the person chose it in this launch and that list sure
 removal reaches the list for a granted folder too, before anything is deleted; the grant itself lasts
 until Atlas quits.
 
-**A removal takes every recorded root that grants the folder** (`vault/grants/narrowing.rs`,
+**A removal takes every recorded root that grants the folder** (`granted-vault/src/grants/narrowing.rs`,
 `TakenOff`). A person
 picks a project and Atlas lists the map inside it, so the root to take out is often above the folder.
 The page sends the folders that stay on its list; those that only a removed root granted are recorded
@@ -138,7 +138,7 @@ root grants the folder, its undo store goes and the answer is `folder-permission
 goes and the person is told.
 
 **What a removal takes is told before the press, by the code that takes it.** `vault_removals_told`
-(`vault/removal.rs`) applies the same `TakenOff` to a copy of both records and compares what the next
+(`granted-vault/src/removal.rs`) applies the same `TakenOff` to a copy of both records and compares what the next
 launch would let Atlas read, so the answer and the removal cannot differ. It names each map that stays
 and loses its code: the folders it is connected to, or, for a map connected to none, the project
 around its `atlas` or `docs/ontology`. A code folder that only removed maps read loses its recorded
@@ -179,7 +179,7 @@ again.
 
 **The vault's own files follow the same kinds.** The page writes `library-collections.json` and
 `acp-work.jsonl` whole, so the one writer of the open folder refuses, with `written-by-newer-atlas`,
-a text that would replace a newer set file or leave out a newer line (`vault/newer_sidecars.rs`). It
+a text that would replace a newer set file or leave out a newer line (`granted-vault/src/newer_sidecars.rs`). It
 refuses the same way to replace or remove a newer `map-check-result.json`, read at the rename. The
 fold of `map-analysis.jsonl` keeps every newer line, whatever its caps. The records under `analyses/`
 and `meaning-transitions/` are made once and never replaced; a newer analysis is counted apart from
@@ -240,7 +240,7 @@ is of 2026-12-21; every row but the last is met by the slice named, each with it
 | `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`harness_improve/runtime/store.rs:186-203`) | S25 |
 | `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:795-800`) | S25 |
 | `agent-undo/` records | record | a record this build cannot parse is skipped, so its copies leave the keep set and the next sweep deletes them (`agent-undo/src/undo_store.rs:979-994,1050-1058`) | S25 |
-| `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
+| `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`granted-vault/src/last_place.rs:183-206`) | S25 |
 | `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
 | the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
 | `llm-audit.jsonl` | log | its reader counts the lines of another `v` and the screen says how many (S28d); its writer only appends, and a request's end is a line that names it (S28e) | met |

@@ -1,11 +1,11 @@
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
-/** `APP_RECORDS` of `src-tauri/src/vault/save_over.rs`; `vault-writes.contract.test.ts` holds the two alike. */
+/** `APP_RECORDS` of `src-tauri/crates/granted-vault/src/save_over.rs`; `vault-writes.contract.test.ts` holds the two alike. */
 export const APP_RECORDS: readonly string[] = ['.ontology-atlas/agent-activity.json', '.ontology-atlas/map-check-result.json'];
 
 const MAP_CHECK_RESULT = '.ontology-atlas/map-check-result.json';
 
-/** As `app_record` of `src-tauri/src/vault/newer_sidecars.rs` finds it, for a file that parses. */
+/** As `app_record` of `src-tauri/crates/granted-vault/src/newer_sidecars.rs` finds it, for a file that parses. */
 function isNewer(held: { bytes: Uint8Array } | null): boolean {
   try {
     return (JSON.parse(Buffer.from(held?.bytes ?? []).toString('utf8')) as { v?: unknown }).v as number > 1;
@@ -16,7 +16,7 @@ function isNewer(held: { bytes: Uint8Array } | null): boolean {
 
 /**
  * What the app's writer answers instead of writing over, or removing, a file that is not what `over`
- * states (`src-tauri/src/vault/write.rs`), or `null`; `held` is `null` while there is no file.
+ * states (`src-tauri/crates/granted-vault/src/write.rs`), or `null`; `held` is `null` while there is no file.
  */
 export function saveConflict(path: string, over: SaveOver, held: { bytes: Uint8Array; modifiedMs: number } | null): string | null {
   if (over === undefined) throw new Error('invalid args `over`: missing required key');

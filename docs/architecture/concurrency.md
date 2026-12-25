@@ -19,7 +19,7 @@ a list of names for old code (R8). Words: [glossary.md](glossary.md). Numbers:
 **What runs today.** `actor-kit` holds the lane, the owner side of a stream, the bound on what may run at once (`Slots`) and the word for
 what is known. No actor, inbox or restart guard exists; they come with the first slice that has an inbox
 (S16). A fetch and an act run on the blocking pool through the door, and an older command through
-`blocking.rs` of the app crate.
+`blocking.rs` of `actor-kit`.
 
 ## 1. What was wrong on 2026-12-21
 

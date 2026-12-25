@@ -53,6 +53,13 @@ function usesModule(module) {
   return (source) => used.test(source);
 }
 
+/** What `lib.rs` calls a crate that was a module of the app: `use granted_vault as vault;`. */
+function nameInTheApp(root, folder) {
+  let appRoot;
+  try { appRoot = readFileSync(join(root, `${APP_SOURCE}lib.rs`), 'utf8'); } catch { return undefined; }
+  return new RegExp(`^use ${folder.replaceAll('-', '_')} as (\\w+);$`, 'm').exec(appRoot)?.[1];
+}
+
 function dependentCrates(root, folder) {
   const crates = 'src-tauri/crates';
   const packages = [];
@@ -99,6 +106,8 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
       for (const name of dependentCrates(root, folder)) if (name !== APP_PACKAGE) crates.add(name);
       const used = new RegExp(`\\b${folder.replaceAll('-', '_')}::`);
       users.push((source) => used.test(source));
+      const name = nameInTheApp(root, folder);
+      if (name) users.push(usesModule(name));
     } else if (module && !ROOT_MODULES.has(module)) {
       users.push(usesModule(module));
     }

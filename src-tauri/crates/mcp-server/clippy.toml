@@ -92,6 +92,12 @@ disallowed-methods = [
   { path = "confined_files::directory_handles::remove_folder_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
   { path = "confined_files::directory_handles::link_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
   { path = "confined_files::directory_handles::move_new_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::folder_entries::open_or_create_relative_directory", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::folder_entries::open_entry_parent", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::folder_entries::create_entry_atomically", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::folder_entries::create_first_free_entry_with", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::folder_entries::write_entry_atomically_with_guard", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::folder_entries::publish_entry_with_guard", reason = "a write handler gets its path from its Permit", allow-invalid = true },
   # A verb such as `commit` or `checkout` writes the repository; the server reads Git only through
   # `hardened_git::Repository`'s typed reads.
   { path = "hardened_git::run_git", reason = "read Git through hardened_git::Repository; a write tool would need a Permit" },

@@ -8,7 +8,7 @@ use open_folder::PathBatch;
 use super::session::HeldFolders;
 use crate::vault::VaultChangeBatch;
 
-/// The watcher's own cap (`vault/watch.rs`), kept for batches joined while a folder is read.
+/// The watcher's own cap (`granted-vault/src/watch.rs`), kept for batches joined while a folder is read.
 const BATCH_MAX_PATHS: usize = 10_000;
 
 /// Adds `next` to a batch no one has read yet, so a folder behind its watcher catches up in one

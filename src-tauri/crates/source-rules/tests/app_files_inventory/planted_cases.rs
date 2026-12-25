@@ -332,6 +332,27 @@ fn a_writer_of_another_crate_is_seen_through_the_root_that_lends_it() {
 }
 
 #[test]
+fn a_writer_is_seen_through_the_two_roots_that_lend_it() {
+    let mut modules = shipped_source::planted("shop", "use held as store;");
+    let called = "use crate::store::put; fn cut(p: &std::path::Path) { put(p); }";
+    modules.extend(shipped_source::planted("shop::places", called));
+    modules.extend(shipped_source::planted("held", "pub use doors::put;"));
+    let writer = "pub fn put(p: &std::path::Path) { let _ = std::fs::write(p, \"\"); }";
+    modules.extend(shipped_source::planted("held::doors", writer));
+    let functions = write_calls::functions(&modules);
+    let offences = Inventory {
+        functions: &functions,
+        lines: &file_list::parsed(LISTED),
+        passes_on: &["held::doors::put"],
+        no_app_file: &[],
+        named_only: &[],
+    }
+    .offences();
+    let is_seen = |said: &String| said.contains(UNLISTED) && said.contains("`shop::places::cut`");
+    assert!(offences.iter().any(is_seen), "{offences:?}");
+}
+
+#[test]
 fn a_file_name_in_a_writer_without_a_line_needs_one() {
     let code = format!(
         r#"{WRITTEN} fn put(p: &str) {{ std::fs::write(p, ""); std::fs::write("last.json", ""); }}"#

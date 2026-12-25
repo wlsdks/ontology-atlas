@@ -19,6 +19,8 @@ export const rules = [
       /^mcp\/src\/index\.js$/,
       /^src-tauri\/crates\/mcp-server\/src\/.+\.rs$/,
       appSource(areaCrates(ROOT)),
+      // What went from the app to a foundation crate: writes in an open folder, the home folder, where a command waits.
+      /^src-tauri\/crates\/(?:confined-files\/src\/folder_entries|machine-calls\/src\/home|actor-kit\/src\/blocking)\.rs$/,
       /^src-tauri\/capabilities\/.+\.json$/,
       /^src-tauri\/tauri(?:\.[a-z0-9-]+)?\.conf\.json$/,
       /^src-tauri\/Cargo\.lock$/,

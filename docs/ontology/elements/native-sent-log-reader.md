@@ -15,7 +15,7 @@ A request's end is a line of its own and is put into the request's row; lines of
 ## Includes
 
 - The parser and the fold, which open no file: `src-tauri/crates/vault-records/src/sent.rs`.
-- The operation `vault_sent_log`: `src-tauri/src/vault/operations/vault_sent_log.rs`.
+- The operation `vault_sent_log`: `src-tauri/crates/granted-vault/src/operations/vault_sent_log.rs`.
 
 ## Excludes
 

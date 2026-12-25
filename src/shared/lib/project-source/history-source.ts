@@ -7,7 +7,7 @@ import type { ChangeBriefing } from "../git/tauri-change-briefing";
  * - `bound`: the project's recorded binding, read by folder and project slug; the native side
  *   resolves the binding and its grant, and states its own cause when either fails.
  * - `enclosing`: the project records no binding and the folder lies in a Git work tree, its top
- *   included. Opening the folder granted that work tree (`src-tauri/src/vault/grants.rs`), so it is
+ *   included. Opening the folder granted that work tree (`src-tauri/crates/granted-vault/src/grants.rs`), so it is
  *   read as a chosen repository is and asks for nothing new. The native side decides it
  *   (`src-tauri/src/git/enclosing.rs`).
  * - `resolving`: the bound read found no binding and the work tree is still being asked for.

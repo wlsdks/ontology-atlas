@@ -1,6 +1,6 @@
 /**
  * The servers a person attached, as Rust tells the file (`src-tauri/crates/vault-records/src/connectors.rs`)
- * and changes it (`src-tauri/src/vault/connectors_change.rs`). The page names one change and the
+ * and changes it (`src-tauri/crates/granted-vault/src/connectors_change.rs`). The page names one change and the
  * version it saw, and never holds the file's text. A file that is not told as ready blocks every
  * change: overwriting one a newer Atlas wrote would delete someone's connectors.
  */

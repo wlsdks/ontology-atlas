@@ -49,7 +49,7 @@ enum RepoEntry {
     Unread,
 }
 
-/// One `lstat` a part, as `stamp_change` in `vault/watch.rs` looks at a changed path.
+/// One `lstat` a part, as `stamp_change` in `granted-vault/src/watch.rs` looks at a changed path.
 fn entry_at(repo_root: &Path, path: &RepoPath) -> RepoEntry {
     let mut current = repo_root.to_path_buf();
     let mut found = RepoEntry::Folder;

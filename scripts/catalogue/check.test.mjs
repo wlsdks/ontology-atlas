@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { repositoryFiles } from '../../tests/helpers/repository-files.ts';
+import { areaCrates } from '../lib/area-crates.mjs';
 import { BUILT, commands } from './check.mjs';
 import { contractFiles, domains } from './contract.mjs';
 
@@ -25,9 +27,10 @@ it('tests the crate of every generated file, and writes each by the command it n
 
 it('names tests that are there, because a filter that finds none says nothing', () => {
   assert.ok(commands(contractFiles(ROOT), false).length > 0);
-  const rust = readdirSync(path.join(ROOT, 'src-tauri/src'), { recursive: true, encoding: 'utf8' })
+  const rust = ['src-tauri/src', ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)]
+    .flatMap((folder) => repositoryFiles(folder))
     .filter((name) => name.endsWith('.rs'))
-    .map((name) => readFileSync(path.join(ROOT, 'src-tauri/src', name), 'utf8'))
+    .map((name) => readFileSync(path.join(ROOT, name), 'utf8'))
     .join('\n');
   const names = [...BUILT.matchAll(/test\((\w+)/g)].map((match) => match[1]);
   assert.ok(names.length > 1);

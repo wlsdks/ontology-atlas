@@ -19,7 +19,7 @@ recorded the folder above the listed one, found no equal entry, and answered tha
 
 The permission goes from the file first, before anything is deleted. If the file cannot be written, the
 folder stays on the list and the person is told. Where one permission covered several folders, those
-that stay get their own in the same save (`src-tauri/src/vault/grants/narrowing.rs`).
+that stay get their own in the same save (`src-tauri/crates/granted-vault/src/grants/narrowing.rs`).
 
 The copies kept to undo an agent's work go too, and the button says so before the second press. It also
 names a map that stays but would lose its code.
