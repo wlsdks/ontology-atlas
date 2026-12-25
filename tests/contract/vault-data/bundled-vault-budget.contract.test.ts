@@ -28,7 +28,7 @@ const STATICALLY_BUNDLED = [
 ] as const;
 
 // 2026-12-25, the documents of Merged since the last look: total 1,291,614 bytes. `pnpm
-// build:first-load out en/download` reads 766 KB raw, 247 KB brotli, against 765 KB, 246 KB with
+// build:first-load out en/download` reads 767 KB raw, 247 KB brotli, against 765 KB, 246 KB with
 // 12 KB less of this data: a sample's data loads only when it is shown.
 const AGGREGATE_BUDGET_BYTES = 1.24 * 1024 * 1024;
 
