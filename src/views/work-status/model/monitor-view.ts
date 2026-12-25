@@ -53,7 +53,8 @@ export interface MonitorActions {
   answers: ReadonlyMap<string, AskAnswer>;
   /** By agent key: how to end the turn of an agent that Atlas runs itself. */
   stops: ReadonlyMap<string, () => void>;
-  onAnswer(waitKey: string, choice: RunningChoice): void;
+  /** Sends the answer, and says what came of it. */
+  onAnswer(waitKey: string, choice: RunningChoice): AskAnswer;
   onOpenThere(waitKey: string): void;
   /** Whether this request may take focus: only the first time it appears, with focus on nothing. */
   claimFocus(waitKey: string): boolean;

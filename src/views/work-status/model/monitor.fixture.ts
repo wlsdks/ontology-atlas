@@ -84,7 +84,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     actions: {
       answers: new Map(),
       stops: new Map(),
-      onAnswer: () => undefined,
+      onAnswer: (_waitKey, choice) => ({ choice, response: 'sent' }),
       onOpenThere: () => undefined,
       claimFocus: () => false,
       onSeen: () => undefined,

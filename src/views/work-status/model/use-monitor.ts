@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
+import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
@@ -79,10 +80,11 @@ export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly P
   return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
 }
 
-/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. */
-export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null): Monitor['platform'] {
-  if (snapshot?.agentProcessesRead.kind === 'unknown' && snapshot.agentProcessesRead.why === 'no-source') return 'windows';
-  return snapshot?.loadRead.kind === 'unknown' ? 'linux' : 'macos';
+/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. Before the first read the computer itself tells it. */
+export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null, userAgent: string): Monitor['platform'] {
+  if (snapshot === null) return hostPlatformFrom(userAgent);
+  if (snapshot.agentProcessesRead.kind === 'unknown' && snapshot.agentProcessesRead.why === 'no-source') return 'windows';
+  return snapshot.loadRead.kind === 'unknown' ? 'linux' : 'macos';
 }
 
 const waitingSinceMs = (session: MonitorSession) => session.agent.ask?.sinceMs ?? Number.POSITIVE_INFINITY;
@@ -249,8 +251,9 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     stops,
     claimFocus,
     onAnswer: (waitKey: string, choice: RunningChoice) => {
-      const response = chatWaits.respond(waitKey, choice);
-      setAnswers(current => new Map(current).set(waitKey, { choice, response }));
+      const answer = { choice, response: chatWaits.respond(waitKey, choice) };
+      setAnswers(current => new Map(current).set(waitKey, answer));
+      return answer;
     },
     onOpenThere: (waitKey: string) => {
       const wait = chatWaits.read().get(waitKey);
@@ -262,7 +265,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
-  const platform = platformOf(snapshot);
+  const platform = platformOf(snapshot, navigator.userAgent);
   const reading = snapshot === null || (sessionList.status === 'pending' && processesUnread === null);
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
