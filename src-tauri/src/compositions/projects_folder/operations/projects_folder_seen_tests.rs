@@ -71,7 +71,7 @@ fn a_look_through_a_folder_grants_nothing_in_it() {
         panic!("two projects");
     };
     let shown = found.projects.iter().map(|project| project.path.clone());
-    for path in shown.chain([picked.folder]) {
+    for path in shown.chain([picked]) {
         assert!(GrantedVault::named(&path).is_err(), "{path}");
         assert!(GrantedSource::named(&path).is_err(), "{path}");
     }

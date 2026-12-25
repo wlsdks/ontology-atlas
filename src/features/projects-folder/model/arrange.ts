@@ -1,7 +1,8 @@
 import type { Found, Project } from '@/shared/contract/projects-folder';
 import { compareText, nameOrder } from '@/shared/lib/locale-text/text-order';
 
-const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
+const RECENT_MS = 30 * DAY_MS;
 /** A folder of this many projects, some of them worked on lately, reads as one product's: one row. */
 const FOLDER_OF = 8;
 const FOLDER_RECENT = 3;
@@ -32,8 +33,8 @@ function byWork(locale: string) {
 }
 
 /**
- * `isHeld` once the person touched the list while it was still read: a row that moved from under the
- * pointer would be another project's, so the order they saw stays.
+ * `isHeld` while the pointer is over a list that was still read, and for good once the person chose in it:
+ * a row that moved from under the pointer would be another project's, so the order they saw stays.
  */
 export function arrange(found: Found, now: number, isHeld: boolean, locale: string): Arranged {
   const isRead = found.stage.kind === 'done' && found.projects.some((project) => project.facts.kind === 'read');
@@ -41,7 +42,7 @@ export function arrange(found: Found, now: number, isHeld: boolean, locale: stri
 
   const isRecent = (project: Project) => {
     const at = workedAt(project);
-    return at !== null && now - at <= RECENT_MS && copyOf(project) === null;
+    return at !== null && now - at <= RECENT_MS;
   };
   const sorted = [...found.projects].sort(byWork(locale));
   const folders = foldersOfOneProduct(sorted, isRecent);

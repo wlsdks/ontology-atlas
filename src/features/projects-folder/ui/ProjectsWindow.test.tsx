@@ -20,21 +20,22 @@ const shop: Project = { name: 'shop', path: '/dev/shop', above: '', hasGit: true
 const found = (more: Partial<Found> = {}): Found => ({ projects: [], stage: { kind: 'done', ended: 'whole' }, looked: 3, refused: 0, slow: 0, isDeeper: false, ...more });
 
 function openWindow(look: Look, { picked = { folder: FOLDER, isOpen: false }, isOver = true, ...props }: Partial<ProjectsWindowProps> & { picked?: PickedProjects; isOver?: boolean } = {}) {
+  let number = 1;
   const fakes: OperationFakes = {
-    projects_folder_seen: ({ after }) => ({ number: 1, look: after === 0 ? look : null, isOver }),
+    projects_folder_seen: ({ after }) => ({ number, look: after < number ? look : null, isOver }),
     projects_folder_look_again: () => null,
     projects_folder_stop: () => null,
     projects_folder_as_one: () => ({ path: '/dev/one' }),
   };
   runtime.invoke.mockImplementation(invokeOf(fakes));
-  const does = { onOpenAsOne: vi.fn(), onOpenChosen: vi.fn(async () => null), onPickAnother: vi.fn(), onClose: vi.fn() };
+  const does = { onOpenAsOne: vi.fn(), onOpenChosen: vi.fn(async () => null), onPickAnother: vi.fn(async (): Promise<unknown> => undefined), onClose: vi.fn() };
   const shown = (isOpen: boolean) => (
     <IntlProvider locale="en" timeZone="UTC" messages={{ projects, failures }}>
       <ProjectsWindow picked={picked} isOpen={isOpen} endsChats={false} {...does} {...props} />
     </IntlProvider>
   );
   const { rerender } = render(shown(true));
-  return { ...does, close: () => rerender(shown(false)) };
+  return { ...does, close: () => rerender(shown(false)), tell: (next: Look, isOverNow: boolean) => void ([look, isOver, number] = [next, isOverNow, number + 1]) };
 }
 const window = () => screen.findByTestId('projects-window');
 
@@ -94,4 +95,48 @@ describe('a folder of several projects', () => {
       vi.useRealTimers();
     }
   });
+});
+
+describe('while the folder is still read', () => {
+  const unread = (name: string): Project => ({ ...shop, name, path: `/dev/${name}`, isTicked: false, facts: { kind: 'not-read' } });
+  const reading = (...of: Project[]): Look => ({ kind: 'several', found: found({ projects: of, stage: { kind: 'names' } }) });
+
+  it('counts the folders it looked at, and says so where the disk gives no answer', async () => {
+    vi.useFakeTimers();
+    try {
+      openWindow({ kind: 'nothing', found: found({ stage: { kind: 'names' }, looked: 1240 }) }, { isOver: false });
+      await act(() => vi.advanceTimersByTimeAsync(400));
+      expect(screen.getByTestId('projects-window-looking').textContent).toContain('1,240 folders looked at');
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByTestId('projects-window-looking').textContent).toContain('Waiting for the disk');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ticks nothing more once the person ticked', async () => {
+    const { tell } = openWindow(reading(unread('thesis'), unread('shop')), { isOver: false });
+    fireEvent.click((await screen.findAllByRole('checkbox'))[0]);
+    tell({ kind: 'several', found: found({ projects: [{ ...shop, name: 'thesis', path: '/dev/thesis', isTicked: false }, shop] }) }, true);
+    await screen.findByText(/Pick what to open/);
+    expect(screen.getByTestId('projects-window-open').textContent).toBe('Open 1');
+  });
+});
+
+it('says what it could not see where it found no project, and that a conversation ends', async () => {
+  openWindow({ kind: 'nothing', found: found({ refused: 1 }) }, { endsChats: true });
+  expect((await screen.findByTestId('projects-window-not-seen')).textContent).toContain('1');
+  expect(screen.getByTestId('projects-window-ends-chats')).toBeTruthy();
+});
+
+it('opens nothing by itself while another folder is being picked, and goes on where that was cancelled', async () => {
+  const panel = Promise.withResolvers<unknown>();
+  const looking: Look = { kind: 'nothing', found: found({ stage: { kind: 'names' } }) };
+  const { onOpenAsOne, tell } = openWindow(looking, { isOver: false, onPickAnother: () => panel.promise });
+  fireEvent.click(await screen.findByRole('button', { name: 'Pick another folder' }));
+  tell({ kind: 'one', path: '/dev/one' }, true);
+  await waitFor(() => expect(screen.queryByTestId('projects-window')).toBeNull());
+  expect(onOpenAsOne).not.toHaveBeenCalled();
+  await act(async () => panel.resolve(null));
+  await waitFor(() => expect(onOpenAsOne).toHaveBeenCalledExactlyOnceWith('/dev/one'));
 });

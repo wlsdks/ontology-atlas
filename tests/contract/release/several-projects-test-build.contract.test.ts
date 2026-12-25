@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
@@ -13,7 +14,8 @@ describe('the window that asks which projects to open, before tasks can be start
       'src/views/pick-projects/index.ts',
       'src/views/pick-projects/ui/PickedProjectsWindow.tsx',
     ]);
-    expect(filesNaming('import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on" ? lazy(() => import("@/views/pick-projects")', 'src')).toHaveLength(1);
+    expect(filesNaming('import("@/views/pick-projects")', 'src')).toEqual(['src/app/providers/AppShell.tsx']);
+    expect(readFileSync('src/app/providers/AppShell.tsx', 'utf8')).toMatch(/import\.meta\.env\.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"\s+\? import\("@\/views\/pick-projects"\)/u);
     expect(filesNaming('pickProjectsFolder(', 'src/entities', 'src/features', 'src/views', 'src/widgets', 'src/app')).toEqual(['src/entities/vault-session/model/local-vault/use-vault-choice.ts']);
   });
 

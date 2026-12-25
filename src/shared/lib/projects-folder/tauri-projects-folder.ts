@@ -25,7 +25,10 @@ export async function pickProjectsFolder(dialogTitle: string): Promise<PickedPro
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   try {
-    return await invoke<{ folder: string; isOpen: boolean } | null>('projects_folder_pick', { dialogTitle });
+    const folder = await invoke<string | null>('projects_folder_pick', { dialogTitle });
+    if (folder === null) return null;
+    const reply = await projectsOpened(0);
+    return { folder, isOpen: reply.kind === 'ok' && reply.value.opened?.folder === folder };
   } catch (error) {
     return { barred: vaultRootRejectionReason(error) };
   }

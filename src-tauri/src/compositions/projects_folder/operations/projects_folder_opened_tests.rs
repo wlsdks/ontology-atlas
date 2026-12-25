@@ -77,7 +77,8 @@ fn projects_folder_opened_answers_what_it_is_asked() {
         serde_json::from_value(json!({ "after": 0 })).unwrap();
     assert_eq!(asked.after, 0);
     assert_eq!(opened(picking.desk(), 0).opened, None);
-    assert!(!picking.enter(&dev).unwrap().is_open);
+    picking.enter(&dev).unwrap();
+    assert_eq!(opened(picking.desk(), 0).opened, None);
     wait_for_the_look(picking.desk());
     picking.desk().open(&[dev.join("shop")].into()).unwrap();
     let now = opened(picking.desk(), 0);
@@ -108,7 +109,8 @@ fn only_the_chosen_projects_are_granted_and_nothing_beside_or_above_them() {
 
     // The next Atlas opens the same by the same pick, and asks nothing.
     let next = picking(&records);
-    assert!(next.enter(&dev).unwrap().is_open);
+    let picked = next.enter(&dev).unwrap();
+    assert_eq!(opened(next.desk(), 0).opened.unwrap().folder, picked);
     let now = settled(next.desk());
     let names: Vec<&str> = now.projects.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(names, ["blog", "shop"]);

@@ -59,32 +59,41 @@ export function ProjectsList({ arranged, all, query, onClearQuery, presses }: {
         </Section>
       ) : null}
       {older.length > 0 ? (
-        <Section title={t('older')}>
+        <Section
+          title={t('older')}
+          count={olderShown === 0 ? t('folded', { count: older.length, ticked: tickedIn(older) }) : undefined}
+          press={olderShown === 0 ? <TextPress data-testid="show-older" aria-label={t('olderMore', { count: older.length })} onClick={() => unfold('older', older[0])}>{t('unfold')}</TextPress> : null}
+        >
           {rows(older.slice(0, olderShown))}
-          {hidden.length > 0 ? (
+          {olderShown > 0 && hidden.length > 0 ? (
             <TextPress className="my-2" data-testid="show-older" onClick={() => unfold('older', hidden[0])}>
-              {t(olderShown === 0 ? 'olderMore' : 'restMore', { count: hidden.length, ticked: tickedIn(hidden) })}
+              {t('restMore', { count: hidden.length, ticked: tickedIn(hidden) })}
             </TextPress>
           ) : null}
         </Section>
       ) : null}
       {fetched.length > 0 ? (
-        <Section title={t('fetched')}>
-          {unfolded.fetched ? rows(fetched) : (
-            <TextPress className="my-2" data-testid="show-fetched" onClick={() => unfold('fetched', fetched[0])}>
-              {t('fetchedMore', { count: fetched.length, ticked: tickedIn(fetched) })}
-            </TextPress>
-          )}
+        <Section
+          title={t('fetched')}
+          count={unfolded.fetched ? undefined : t('folded', { count: fetched.length, ticked: tickedIn(fetched) })}
+          press={unfolded.fetched ? null : <TextPress data-testid="show-fetched" aria-label={t('fetchedMore', { count: fetched.length })} onClick={() => unfold('fetched', fetched[0])}>{t('unfold')}</TextPress>}
+        >
+          {unfolded.fetched ? rows(fetched) : null}
         </Section>
       ) : null}
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A folded one is its head alone, on one line: what it is, how many, and the press that unfolds it. */
+function Section({ title, count, press = null, children }: { title: string; count?: string; press?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-4 first:mt-0">
-      <h3 className="text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">{title}</h3>
+      <div className="flex items-baseline gap-2">
+        <h3 className="text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">{title}</h3>
+        {count === undefined ? null : <span className="min-w-0 flex-1 text-label text-[color:var(--color-text-tertiary)]">{count}</span>}
+        {press}
+      </div>
       {children}
     </section>
   );

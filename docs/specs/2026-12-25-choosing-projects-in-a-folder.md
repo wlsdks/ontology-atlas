@@ -98,7 +98,7 @@ Escape or the close button leaves everything as it was: the open project, its te
 | None | says how many folders were looked at; another folder, add one by hand, or open as documents |
 | Picked too deep, inside a project | names the project it belongs to and offers that one |
 | Home, a disk, a system folder | refused with the reason, as today, and a way to pick again |
-| Same repository twice, a fork, a backup | "copy of shop-api above" with its folder and date; only the one worked on last is ticked |
+| Same repository twice, a fork, a backup | "copy of shop-api" with its folder and date, under the head its date belongs to; only the one worked on last is ticked |
 | Worktrees | inside their repository's row, wherever they stand |
 | One repository with several packages beside loose ones | one row; its packages are its map's matter |
 | Two projects with one name | the folder above stands in the line, as Monitor does |
@@ -119,7 +119,7 @@ Escape or the close button leaves everything as it was: the open project, its te
 | Recent folders | a top folder is one row there, with its count of open projects |
 | Dropping a folder on the window | stays what it is today, adding documents. **Not in this slice** |
 | Opening from a terminal | no such way exists today. **Not in this slice** |
-| Keyboard and screen reader | a dialog with its focus kept in; Space ticks, Enter opens, `/` searches, Escape leaves; rows are checkboxes, a folder can be "mixed" |
+| Keyboard and screen reader | a dialog with its focus kept in; Space ticks, Enter opens, `/` searches, Escape leaves. During a search Enter goes to the first match and opens nothing; rows are checkboxes, a folder can be "mixed" |
 | A small window | the list scrolls between a fixed head and a fixed row of buttons |
 
 ## States
@@ -129,7 +129,7 @@ Website: none
 | State | What the person sees | What they can do next |
 |---|---|---|
 | Empty | "No projects found", and how many folders were looked at | another folder, add by hand, open as documents |
-| Loading | names, with bars where details will be | tick and open already |
+| Loading | names and folders, with bars where details will be, and a count that runs | tick and open already; no row moves under the pointer, and nothing more is ticked once the person ticked |
 | Error: refused | which switch in System Settings | open it, or another folder |
 | Partial: slow disk | "5 found so far", still looking | choose now, or stop here |
 | Largest real case: 300 | 8 rows, two folded counts, search | open the ticked ones |
@@ -141,7 +141,7 @@ The Korean words stand in the design. A reader new to Atlas read them, and eight
 | Key, under `projects.choose` | Where it appears | English |
 |---|---|---|
 | `title`, `lead` | head | {count} projects in {folder} · Pick what to open. The {recent} you worked on lately are ticked. |
-| `untouched` | beside the buttons | Your files stay as they are. What you leave out is not touched, and you can add it later. |
+| `untouched` | below the list | Your files stay as they are. What you leave out is not touched, and you can add it later. |
 | `only`, `open`, `none` | row; button | Open only this · Open {count} · Pick something to open |
 
 ## Mistakes and edge cases
@@ -188,3 +188,6 @@ None. The four choices behind it are decided (*What the owner decided*, in the s
 - 2026-12-25: first draft, after the owner's words on mixed folders.
 - 2026-12-25: the owner decided that this comes first.
 - 2026-12-25: building started; the probe before it, its new measure and its figures stand in the spec above.
+- 2026-12-25: the built window was refused by a designer who had not drawn it, and changed: Enter during a search opened projects out of
+  sight; ticks and rows changed under the person while the folder was read; a still window looked stuck; "above" and "last month" were
+  not always true. A date stands in its own column, and what adds a project stands beside the buttons.

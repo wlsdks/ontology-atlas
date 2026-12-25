@@ -34,10 +34,10 @@ describe('the order of the list', () => {
     expect(names(fetched)).toEqual(['cloned']);
   });
 
-  it('keeps a copy out of the recent ones, however late it was worked on', () => {
-    const { recent, older } = sorted([project('shop', daysAgo(2)), project('backup/shop', daysAgo(1), {}, '/dev/shop')]);
-    expect(recent).toHaveLength(1);
-    expect(names(older)).toEqual(['shop']);
+  it('puts a copy where its own date says, as a head that says "older" would be false over it', () => {
+    const { recent, older } = sorted([project('shop', daysAgo(2)), project('backup/shop', daysAgo(1), {}, '/dev/shop'), project('far/shop', daysAgo(44), {}, '/dev/shop')]);
+    expect(recent).toHaveLength(2);
+    expect(older.map(({ above }) => above)).toEqual(['far']);
   });
 
   it('makes one row of eight in one folder where three were worked on lately, and not of seven or of two', () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { addProjectByHand, allowAsOne, showFolderSettings, stopLooking, type PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
@@ -27,7 +28,8 @@ export interface ProjectsWindowProps {
   onOpenAsOne: (path: string) => void;
   /** Opens these of the list; what went wrong, or `null`. */
   onOpenChosen: (paths: readonly string[]) => Promise<string | null>;
-  onPickAnother: () => void;
+  /** Settles once the system's panel is gone. */
+  onPickAnother: () => Promise<unknown>;
   onClose: () => void;
 }
 
@@ -44,7 +46,9 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
   const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
   const [failure, setFailure] = useState<string | null>(null);
   const isLeaving = useRef(false);
-  const isOpenNow = useLatestRef(isOpen);
+  /** The system's panel is up for another folder, so this one opens by itself no more. */
+  const [isPicking, setPicking] = useState(false);
+  const isOpenNow = useLatestRef(isOpen && !isPicking);
 
   useTimeout(() => setDue(true), { after: WINDOW_AFTER_MS });
 
@@ -54,18 +58,18 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
     setFailure(null);
     const reply = await allowAsOne();
     isLeaving.current = false;
-    // Closed meanwhile: nothing opens.
+    // Closed meanwhile, or another folder is being picked: nothing opens.
     if (!isOpenNow.current) return;
     if (reply.kind === 'failed') setFailure(failureSentence(reply.failure, t('openFailed')).sentence);
     else onOpenAsOne(reply.value.path);
   };
   const openAsOneRef = useLatestRef(openAsOne);
-  const needsNoQuestion = isOpen && now.kind === 'as-one';
+  const needsNoQuestion = isOpen && !isPicking && now.kind === 'as-one';
   useEffect(() => {
     if (needsNoQuestion) void openAsOneRef.current();
   }, [needsNoQuestion, openAsOneRef]);
 
-  const isRefused = now.kind === 'refused' || (now.kind === 'list' && now.found.refused > 0);
+  const isRefused = now.kind === 'refused' || ((now.kind === 'list' || now.kind === 'nothing') && now.found.refused > 0);
   const [wasSent, setSent] = useState(false);
   useEffect(() => {
     // They come back from the system's settings: what is allowed now shows without another pick.
@@ -74,16 +78,23 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
     return () => window.removeEventListener('focus', again);
   }, [isOpen, isRefused, wasSent, now.kind, again]);
 
+  /** The rows of a look that goes on, which ticks nothing more by itself once the person chose. */
+  const shown = seen.isOver ? null : now.kind === 'list' ? now.found.projects : [];
   const addByHand = async () => {
     setFailure(null);
     try {
       const path = await addProjectByHand(t('addTitle'));
       if (path === null) return;
-      setTicks((before) => new Map(before).set(path, true));
+      setTicks((before) => tick(before, [path], true, shown));
       refresh();
     } catch (error) {
       setFailure(failureSentence(error, t('addFailed')).sentence);
     }
+  };
+  const pickAnother = async () => {
+    setPicking(true);
+    await onPickAnother();
+    setPicking(false);
   };
   const close = () => {
     void stopLooking();
@@ -94,7 +105,9 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
     showFolderSettings().catch((error: unknown) => setFailure(failureSentence(error, t('settingsFailed')).sentence));
   };
 
+  const [isPinned, setPinned] = useState(false);
   const isShown = now.kind !== 'as-one' && (isDue || now.kind !== 'looking');
+  if (!isPinned && isShown && !seen.isOver && (now.kind === 'looking' || now.kind === 'list')) setPinned(true);
   const folder = 'folder' in picked ? picked.folder : '';
   const role: DialogProps['role'] = now.kind === 'list' || now.kind === 'looking' ? undefined : 'alertdialog';
   return (
@@ -106,7 +119,11 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
       testId="projects-window"
       size="md"
       initialFocus="container"
-      className="flex max-h-[calc(100dvh-var(--chrome-inset)*2)] flex-col rounded-sheet bg-[color:var(--color-elevated)] p-0"
+      className={cn(
+        'flex max-h-[calc(100dvh-var(--chrome-inset)*2)] flex-col rounded-sheet bg-[color:var(--color-elevated)] p-0',
+        // A window in the middle would push its rows up as it grows.
+        isPinned && 'mt-[12dvh] max-h-[calc(88dvh-var(--chrome-inset))] self-start',
+      )}
     >
       <CloseButton label={t('close')} onClick={close} className="absolute right-3 top-3" data-testid="projects-window-close" />
       {now.kind === 'list' ? (
@@ -115,27 +132,28 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
           found={now.found}
           isOver={seen.isOver}
           ticks={ticks}
-          onTick={(projects, isOn) => setTicks((before) => tick(before, projects, isOn))}
+          onTick={(projects, isOn) => setTicks((before) => tick(before, projects.map(({ path }) => path), isOn, shown))}
           endsChats={endsChats}
           failure={failure}
           onOpen={async (paths) => setFailure(await onOpenChosen(paths))}
           onAdd={() => void addByHand()}
           onStop={() => void stopLooking()}
           onShowSettings={showSettings}
-          onPickAnother={onPickAnother}
+          onPickAnother={() => void pickAnother()}
         />
       ) : (
         <StoppedAt
           key={now.kind}
           folder={folder}
           at={now}
+          endsChats={endsChats}
           failure={failure}
           isLooking={!seen.isOver}
           onAgain={'folder' in picked ? again : null}
           onAdd={() => void addByHand()}
           onOpenAsOne={() => void openAsOne()}
           onShowSettings={showSettings}
-          onPickAnother={onPickAnother}
+          onPickAnother={() => void pickAnother()}
         />
       )}
     </Dialog>

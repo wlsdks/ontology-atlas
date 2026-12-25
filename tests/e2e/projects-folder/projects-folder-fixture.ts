@@ -74,10 +74,11 @@ export const unread = (projects: readonly Project[]): Project[] => projects.map(
 
 export interface FakeFolder {
   /** What each pick answers, in order, the last one again: the picked folder, a refusal's reason, or a cancel. */
-  picks?: readonly ({ folder: string; isOpen?: boolean } | { barred: string } | null)[];
+  picks?: readonly ({ folder: string } | { barred: string } | null)[];
   looks: Look[];
   /** The look goes on until `stop` is pressed. */
   isEndless?: boolean;
+  /** What was chosen in the folder before; else the last choice of this page is what is open. */
   opened?: Opened | null;
   added?: string | { refused: string } | null;
   refusesChange?: 'projects-all-gone';
@@ -106,6 +107,12 @@ export async function fakeProjectsFolder(page: Page, folder: FakeFolder): Promis
   let told: Look | null = null;
   let at = 0;
   const look = () => folder.looks[Math.min(at, folder.looks.length - 1)] ?? null;
+  const lastChosen = (): Opened | null => {
+    const change = presses.changes.at(-1);
+    if (change?.kind !== 'only') return null;
+    const projects = change.paths.map((path) => ({ name: path.slice(path.lastIndexOf('/') + 1), path, above: '', isGone: false }));
+    return { folder: standing, projects, moved: [], new: [], isLooking: false, isKept: true };
+  };
   await page.exposeFunction('__projectsFolder', (command: string) => {
     if (command === 'projects_folder_show_settings') {
       presses.settings += 1;
@@ -124,7 +131,7 @@ export async function fakeProjectsFolder(page: Page, folder: FakeFolder): Promis
     told = null;
     number += 1;
     standing = picked.folder;
-    return { answer: { folder: picked.folder, isOpen: picked.isOpen ?? false } };
+    return { answer: picked.folder };
   });
   await page.addInitScript(() => {
     type Invoke = (command: string, input?: unknown, options?: unknown) => Promise<unknown>;
@@ -168,7 +175,7 @@ export async function fakeProjectsFolder(page: Page, folder: FakeFolder): Promis
       const now = look();
       return { path: now !== null && (now.kind === 'one' || now.kind === 'inside') ? now.path : standing };
     },
-    projects_folder_opened: () => ({ number: 1, opened: folder.opened ?? null }),
+    projects_folder_opened: () => ({ number: 1, opened: folder.opened ?? lastChosen() }),
     projects_folder_change: {
       offer: ({ change }) => {
         if (folder.refusesChange) return { refused: { code: folder.refusesChange, class: 'changed', retry: { kind: 'never' } } };

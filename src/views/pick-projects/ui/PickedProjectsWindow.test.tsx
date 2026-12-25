@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Opened, OpenProject, Project } from '@/shared/contract/projects-folder';
+import type { Look, Opened, OpenProject, Project } from '@/shared/contract/projects-folder';
 import type { PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { invokeOf, type ActFakes, type OperationFakes } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -21,6 +21,9 @@ const openOne = (name: string, isGone: boolean): OpenProject => ({ name, path: `
 const left = (...of: OpenProject[]): Opened => ({ folder: '/dev', projects: of, moved: [], new: [], isLooking: false, isKept: true });
 
 let opened: Opened | null = null;
+let looks: Look | null = null;
+let asOne: () => Promise<{ path: string }> = async () => ({ path: '/dev/one' });
+let whenOpened: Promise<void> | null = null;
 let change: ActFakes['projects_folder_change'];
 let pick = 0;
 
@@ -29,10 +32,15 @@ function show(picked: PickedProjects) {
   const fakes: OperationFakes = {
     projects_folder_seen: ({ after }) => ({
       number: 1,
-      look: after === 0 ? { kind: 'several', found: { projects: [planted('a'), planted('b')], stage: { kind: 'done', ended: 'whole' }, looked: 2, refused: 0, slow: 0, isDeeper: false } } : null,
+      look: after !== 0 ? null : looks ?? { kind: 'several', found: { projects: [planted('a'), planted('b')], stage: { kind: 'done', ended: 'whole' }, looked: 2, refused: 0, slow: 0, isDeeper: false } },
       isOver: true,
     }),
-    projects_folder_opened: () => ({ number: 1, opened }),
+    projects_folder_opened: async () => {
+      const told = { number: 1, opened };
+      await whenOpened;
+      return told;
+    },
+    projects_folder_as_one: () => asOne(),
     projects_folder_stop: () => null,
   };
   runtime.invoke.mockImplementation(invokeOf({ ...fakes, projects_folder_change: change }));
@@ -42,9 +50,13 @@ function show(picked: PickedProjects) {
 }
 
 beforeEach(() => {
-  opened = null;
+  opened = left(openOne('a', false), openOne('b', false));
+  looks = null;
+  asOne = async () => ({ path: '/dev/one' });
+  whenOpened = null;
   change = { offer: () => ({ shown: null }), press: () => [{ kind: 'done', did: null }] };
   for (const does of [vault.dismissPickedProjects, vault.open, vault.openAt]) does.mockReset();
+  vault.open.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -92,4 +104,48 @@ it('asks after all where none of them is there', async () => {
   show({ folder: '/dev', isOpen: true });
   expect(await screen.findByTestId('projects-window-open')).toBeTruthy();
   expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+it('opens the first of the chosen that is still there, and leaves the open folder where none is', async () => {
+  opened = left(openOne('a', true), openOne('b', false));
+  show({ folder: '/dev', isOpen: false });
+  fireEvent.click(await screen.findByTestId('projects-window-open'));
+  await waitFor(() => expect(vault.openAt).toHaveBeenCalledExactlyOnceWith('/dev/b', { isOfChoice: true }));
+  cleanup();
+  vault.openAt.mockReset();
+  opened = left(openOne('a', true), openOne('b', true));
+  show({ folder: '/dev', isOpen: false });
+  fireEvent.click(await screen.findByTestId('projects-window-open'));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/\w/);
+  expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+describe('a folder opens no more once another was picked', () => {
+  const nothing: Look = { kind: 'nothing', found: { projects: [], stage: { kind: 'done', ended: 'whole' }, looked: 2, refused: 0, slow: 0, isDeeper: false } };
+  const pickB = (again: () => void) => {
+    vault.pickedProjects = { folder: '/other', isOpen: false, pick: (pick += 1) };
+    again();
+  };
+
+  it('where the answer to its press comes late', async () => {
+    const held = Promise.withResolvers<{ path: string }>();
+    asOne = () => held.promise;
+    looks = nothing;
+    const again = show({ folder: '/dev', isOpen: false });
+    fireEvent.click(await screen.findByRole('button', { name: 'Open as documents' }));
+    pickB(again);
+    await act(async () => held.resolve({ path: '/dev' }));
+    expect(vault.openAt).not.toHaveBeenCalled();
+    expect(vault.dismissPickedProjects).not.toHaveBeenCalled();
+  });
+
+  it('where what was open in it is told late', async () => {
+    const held = Promise.withResolvers<void>();
+    whenOpened = held.promise;
+    const again = show({ folder: '/dev', isOpen: true });
+    pickB(again);
+    await act(async () => held.resolve());
+    expect(vault.openAt).not.toHaveBeenCalled();
+    expect(vault.dismissPickedProjects).not.toHaveBeenCalled();
+  });
 });

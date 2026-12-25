@@ -1,10 +1,10 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { Found, Project } from '@/shared/contract/projects-folder';
-import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
-import { shownName } from '@/shared/lib/projects-folder/shown-name';
-import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
+import { shownPath } from '@/shared/lib/projects-folder/shown-name';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { Button } from '@/shared/ui/controls/button';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
@@ -13,13 +13,15 @@ import { Input } from '@/shared/ui/fields/input';
 
 import { arrange, copyOf } from '../model/arrange';
 import { isTicked, type Ticks } from '../model/ticks';
+import { useIsStill } from '../model/use-is-still';
 import { ProjectsList } from './ProjectsList';
 import { useFocusOnMount } from './use-focus-on-mount';
+import { WhatWasNotSeen } from './WhatWasNotSeen';
 
 /** From this many rows on, a name is found faster by typing it. */
 const FIND_FROM = 12;
-/** A look that takes longer than this waits for the disk, and the head says so. */
-const LONG_MS = 1200;
+/** A look that has found nothing more for this long waits for the disk, and the head says so. */
+export const STILL_MS = 1500;
 
 export interface ChooseProjectsProps {
   folder: string;
@@ -43,15 +45,22 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
   const [now] = useState(() => new Date());
   const [query, setQuery] = useState('');
   const [isOpening, setOpening] = useState(false);
-  /** The person touched the list while it was read, so its order stays (`arrange`). */
-  const [isHeld, setHeld] = useState(false);
+  /** The person touched the list while it was read, or their pointer is over it, so its order stays (`arrange`). */
+  const [isTouched, setTouched] = useState(false);
+  const [isUnderPointer, setUnderPointer] = useState(false);
+  const touch = isOver ? undefined : () => setTouched(true);
+  /** From the start where more is still found: a field that came later would push the rows down. */
+  const [hasFind] = useState(!isOver);
   const findRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const edges = useScrollEdges(listRef);
   useFocusOnMount(rootRef);
 
   const { projects } = found;
-  const arranged = useMemo(() => arrange(found, now.getTime(), isHeld, locale), [found, now, isHeld, locale]);
-  const names = useMemo(() => new Map(projects.map((project) => [project.path, project.name])), [projects]);
+  const arranged = useMemo(() => arrange(found, now.getTime(), isTouched || isUnderPointer, locale), [found, now, isTouched, isUnderPointer, locale]);
+  const places = useMemo(() => new Map(projects.map(({ path, above, name }) => [path, above === '' ? name : `${above}/${name}`])), [projects]);
+  const isFinding = query.trim() !== '';
   const isRowTicked = (project: Project) => isTicked(ticks, project);
   const chosen = projects.filter(isRowTicked);
 
@@ -62,7 +71,7 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
     setOpening(false);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isImeComposing(event) || event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target as HTMLElement;
     const isTick = target.matches('[data-project-tick]');
     if (event.key === '/' && target !== findRef.current && findRef.current) {
@@ -70,7 +79,9 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
       findRef.current.focus();
     } else if (event.key === 'Enter' && (isTick || target === findRef.current || target === event.currentTarget)) {
       event.preventDefault();
-      void open(chosen.map(({ path }) => path));
+      // What stands ticked may be out of sight then: only the button, which counts it, opens it.
+      if (!isFinding) void open(chosen.map(({ path }) => path));
+      else if (target === findRef.current) event.currentTarget.querySelector<HTMLElement>('[data-project-tick]:enabled')?.focus();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!isTick && target !== findRef.current) return;
       const boxes = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-project-tick]:enabled')];
@@ -82,13 +93,13 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
   };
 
   return (
-    <div ref={rootRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none" onKeyDown={onKeyDown} onPointerDown={isOver ? undefined : () => setHeld(true)}>
+    <div ref={rootRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none" onKeyDown={onKeyDown}>
       <div className="px-6 pb-3 pt-5">
-        <h2 id="projects-window-title" className="break-keep pr-9 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
-          {isOver ? t('title', { count: projects.length, folder: shownName(displayFolderPath(folder)) }) : t('soFar', { count: projects.length })}
+        <h2 id="projects-window-title" title={displayFolderPath(folder)} className="break-keep pr-9 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
+          {t(isOver ? 'title' : 'soFar', { count: projects.length, folder: shownPath(displayFolderPath(folder)) })}
         </h2>
-        <Lead found={found} isOver={isOver} />
-        {projects.length >= FIND_FROM ? (
+        <Lead found={found} isOver={isOver} isTickedByLook={ticks.bySight === null} onStop={onStop} />
+        {hasFind || projects.length >= FIND_FROM ? (
           <Input
             ref={findRef}
             aria-label={t('find')}
@@ -101,7 +112,18 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
           />
         ) : null}
       </div>
-      <div className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto px-6 pb-3" data-testid="projects-window-list">
+      <div
+        ref={listRef}
+        className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+        // Taller than the space between two rows, so the last one shown is seen to go on.
+        style={scrollEdgeMask(edges, '3rem')}
+        data-testid="projects-window-list"
+        onPointerDown={touch}
+        onFocus={touch}
+        // A list that grows under a pointer at rest reports it too; only a hand that moves counts.
+        onPointerMove={isOver || isUnderPointer ? undefined : (event: PointerEvent) => setUnderPointer(event.movementX !== 0 || event.movementY !== 0)}
+        onPointerLeave={() => setUnderPointer(false)}
+      >
         <ProjectsList
           arranged={arranged}
           all={projects}
@@ -112,33 +134,27 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
           }}
           presses={{
             isTicked: isRowTicked,
-            onTick: (of, isOn) => {
-              if (!isOver) setHeld(true);
-              onTick(of, isOn);
-            },
+            onTick,
             onOnly: ({ path }) => void open([path]),
-            nameAt: (path) => names.get(path) ?? '',
+            placeAt: (path) => places.get(path) ?? '',
             isLooking: !isOver,
             now,
           }}
         />
-        <div className="mt-3 space-y-1">
-          {isOver ? <WhatWasNotSeen found={found} onShowSettings={onShowSettings} /> : null}
-          <div className="flex flex-wrap gap-x-5">
-            {isOver ? null : <TextPress lead onClick={onStop}>{t('stopHere')}</TextPress>}
-            <TextPress onClick={onAdd}>{t('add')}</TextPress>
-          </div>
-          {arranged.kind === 'sorted' ? (
-            <HowItWasSorted projects={projects} recent={arranged.recent.length} isRowTicked={isRowTicked} onTick={onTick} />
-          ) : null}
-        </div>
+        {isOver ? <WhatWasNotSeen found={found} onShowSettings={onShowSettings} /> : null}
+        {arranged.kind === 'sorted' && !isFinding ? (
+          <HowItWasSorted projects={projects} isTickedByLook={ticks.bySight === null && arranged.recent.length > 0} isRowTicked={isRowTicked} onTick={onTick} />
+        ) : null}
+        <p className="mt-3 break-keep text-label text-[color:var(--color-text-tertiary)]">{t('untouched')}</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[color:var(--color-divider)] px-6 py-4">
-        <div className="min-w-0 flex-[1_1_14rem] break-keep text-label">
-          {failure !== null ? <p role="alert" className="text-body text-[color:var(--color-danger-text)]">{failure}</p> : null}
-          {endsChats ? <p data-testid="projects-window-ends-chats" className="text-[color:var(--color-text-secondary)]">{t('endsChats')}</p> : null}
-          <p className="text-[color:var(--color-text-tertiary)]">{t('untouched')}</p>
-        </div>
+        {failure !== null || endsChats ? (
+          <div className="flex-[1_0_100%] break-keep text-body">
+            {failure !== null ? <p role="alert" className="text-[color:var(--color-danger-text)]">{failure}</p> : null}
+            {endsChats ? <p data-testid="projects-window-ends-chats" className="text-[color:var(--color-text-secondary)]">{t('endsChats')}</p> : null}
+          </div>
+        ) : null}
+        <TextPress onClick={onAdd}>{t('addByHand')}</TextPress>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onPickAnother} disabled={isOpening}>{t('another')}</Button>
           <Button size="sm" data-testid="projects-window-open" disabled={chosen.length === 0} busy={isOpening} busyLabel={t('opening')} onClick={() => void open(chosen.map(({ path }) => path))}>
@@ -150,43 +166,29 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
   );
 }
 
-/** One line under the head: what stands ticked, or that more is still read. */
-function Lead({ found, isOver }: { found: Found; isOver: boolean }) {
+/** One line under the head: what stands ticked, or how far the look has come and a press that ends it. */
+function Lead({ found, isOver, isTickedByLook, onStop }: { found: Found; isOver: boolean; isTickedByLook: boolean; onStop: () => void }) {
   const t = useTranslations('projects.choose');
-  const [isLong, setLong] = useState(false);
-  useTimeout(() => setLong(true), { after: LONG_MS });
-  const ticked = found.projects.filter((project) => project.isTicked && project.isHere).length;
-  const line = isOver ? (ticked > 0 ? t('lead', { recent: ticked }) : t('leadNone')) : isLong ? t('leadSlow') : t('leadNames');
-  return <p role="status" className="mt-1 break-keep text-body text-[color:var(--color-text-secondary)]">{line}</p>;
-}
-
-function WhatWasNotSeen({ found, onShowSettings }: { found: Found; onShowSettings: () => void }) {
-  const t = useTranslations('projects.choose');
-  const isMac = hostPlatformFrom(navigator.userAgent) === 'macos';
-  const ended = found.stage.kind === 'done' ? found.stage.ended : 'whole';
-  const lines: ReactNode[] = [
-    ended === 'stopped' ? t('partStopped') : null,
-    ended === 'too-many' ? t('partMany', { count: found.looked }) : null,
-    ended === 'too-slow' ? t('partTooSlow') : null,
-    ended !== 'too-slow' && found.slow > 0 ? t('partSlow', { count: found.slow }) : null,
-    found.isDeeper ? t('partDeeper') : null,
-  ].filter((line) => line !== null);
+  const isStill = useIsStill(found, STILL_MS);
+  const ticked = isTickedByLook ? found.projects.filter((project) => project.isTicked && project.isHere).length : 0;
+  const read = found.projects.filter((project) => project.facts.kind === 'read').length;
+  const isCounting = !isOver && !isStill;
+  const line = isOver ? (ticked > 0 ? t('lead', { recent: ticked }) : t('leadNone'))
+    : isStill ? t('leadSlow')
+    : found.stage.kind === 'names' ? t('leadNames', { count: found.looked })
+    : t('leadFacts', { count: found.projects.length, read });
   return (
-    <div className="text-body text-[color:var(--color-text-tertiary)]" data-testid="projects-window-not-seen">
-      {found.refused > 0 ? (
-        <p>
-          {t(isMac ? 'partRefused' : 'partRefusedOther', { count: found.refused })}
-          {isMac ? <> <TextPress lead onClick={onShowSettings}>{t('allow')}</TextPress></> : null}
-        </p>
-      ) : null}
-      {lines.map((line, at) => <p key={at}>{line}</p>)}
+    <div className="mt-1 flex items-baseline justify-between gap-x-4 text-body text-[color:var(--color-text-secondary)]">
+      {/* A count that runs is not read out. */}
+      <p role={isCounting ? undefined : 'status'} className="min-w-0 break-keep tabular-nums">{line}</p>
+      {isOver ? null : <TextPress lead onClick={onStop}>{t('stopHere')}</TextPress>}
     </div>
   );
 }
 
-function HowItWasSorted({ projects, recent, isRowTicked, onTick }: {
+function HowItWasSorted({ projects, isTickedByLook, isRowTicked, onTick }: {
   projects: readonly Project[];
-  recent: number;
+  isTickedByLook: boolean;
   isRowTicked: (project: Project) => boolean;
   onTick: (projects: readonly Project[], isOn: boolean) => void;
 }) {
@@ -198,7 +200,7 @@ function HowItWasSorted({ projects, recent, isRowTicked, onTick }: {
   const copies = projects.filter((project) => copyOf(project) !== null).length;
   const fetched = projects.filter((project) => project.facts.kind === 'read' && project.facts.worked.kind === 'only-fetched').length;
   const did = [
-    ...(recent > 0 && ticked > 0 ? [t('didTick', { count: ticked })] : []),
+    ...(isTickedByLook && ticked > 0 ? [t('didTick', { count: ticked })] : []),
     ...(worktrees > 0 ? [t('didWorktrees', { count: worktrees })] : []),
     ...(copies > 0 ? [t('didCopies', { count: copies })] : []),
     ...(fetched > 0 ? [t('didFetched', { count: fetched })] : []),
@@ -207,7 +209,7 @@ function HowItWasSorted({ projects, recent, isRowTicked, onTick }: {
   const here = projects.filter((project) => project.isHere);
   const areAll = here.every(isRowTicked);
   return (
-    <div>
+    <div className="mt-3">
       <TextPress aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!isOpen)}>{t('sorted', { count: did.length })}</TextPress>
       <RowDisclosure open={isOpen} id={id}>
         <ul className="list-disc space-y-1 py-1 pl-5 text-body text-[color:var(--color-text-secondary)]">

@@ -48,11 +48,11 @@ test.describe('a folder of several projects', () => {
     await expect(page.getByRole('dialog', { name: '13 projects in ~/dev' })).toBeVisible();
     await expect(openButton(page)).toHaveText('Open 4');
     await expect(rowOf(page, 'shop-api')).toContainText('Java');
-    await expect(rowOf(page, 'old-laptop/shop-api')).toContainText('copy of shop-api above');
+    await expect(rowOf(page, 'old-laptop/shop-api')).toContainText('copy of shop-api');
     await expect(rowOf(page, 'old-bot')).toContainText('no Git');
     await expect(rowOf(page, 'thesis').getByRole('checkbox')).not.toBeChecked();
 
-    await rowOf(page, 'shop-web').getByText('shop-web').click();
+    await rowOf(page, 'shop-web').getByTestId('project-name').click();
     await rowOf(page, 'blog').getByRole('checkbox').press('Space');
     await openButton(page).click();
     await opens(page, 'shop-api');
@@ -76,10 +76,12 @@ test.describe('a folder of several projects', () => {
     await expect(find).toBeFocused();
     await page.keyboard.type('clients go');
     await expect(rows(page)).toHaveCount(1);
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
     await expect(rowOf(page, 'clients/acme-api').getByRole('checkbox')).toBeFocused();
     await page.keyboard.press('Space');
     await expect(openButton(page)).toHaveText('Open 5');
+    await page.keyboard.press('Enter');
+    expect(presses.changes, 'nothing opens by a key while ticked rows are out of sight').toEqual([]);
     await page.keyboard.press('ArrowUp');
     await expect(find).toBeFocused();
     await find.fill('');
@@ -98,6 +100,8 @@ test.describe('a folder of several projects', () => {
     await pick(page, { looks: [several(MIXED)] });
     await page.getByRole('searchbox').fill('invoice');
     await expect(windowOf(page)).toContainText('No project here matches');
+    await page.keyboard.press('Enter');
+    await expect(windowOf(page).getByRole('button', { name: /How this list was sorted/ }), 'nor can rows out of sight be ticked').toHaveCount(0);
     await press(page, 'Clear the search');
     await expect(page.getByRole('searchbox')).toBeFocused();
     await expect(rows(page).first()).toBeVisible();
@@ -107,7 +111,7 @@ test.describe('a folder of several projects', () => {
     const many = Array.from({ length: 300 }, (_, at) => project(`p-${at}`, at < 7 ? { daysAgo: at } : at < 190 ? { daysAgo: 40 + at } : { worked: { kind: 'only-fetched' } }));
     await pick(page, { looks: [several(many)] });
     await expect(rows(page)).toHaveCount(7);
-    await expect(page.getByTestId('show-fetched')).toContainText('110');
+    await expect(page.getByRole('region', { name: 'Only downloaded' })).toContainText('110');
     await page.getByTestId('show-older').press('Enter');
     await expect(rowOf(page, 'p-7').getByRole('checkbox')).toBeFocused();
     await expect(rows(page)).toHaveCount(190);
@@ -163,11 +167,11 @@ test.describe('a folder of several projects', () => {
 
   test('adds a project by hand, ticked, and says so where it cannot', async ({ page }) => {
     const { folder } = await pick(page, { looks: [several(MIXED.slice(0, 3))], added: { refused: 'projects-not-inside' } });
-    await press(page, 'Add one by hand if it is missing');
+    await press(page, 'Add one by hand');
     await expect(windowOf(page).getByRole('alert')).toBeVisible();
     folder.added = `${DEV}/deep/down/invoice`;
     folder.looks = [several([...MIXED.slice(0, 3), project('deep/down/invoice')])];
-    await press(page, 'Add one by hand if it is missing');
+    await press(page, 'Add one by hand');
     await expect(rowOf(page, 'deep/down/invoice').getByRole('checkbox')).toBeChecked();
     await expect(windowOf(page).getByRole('alert')).toHaveCount(0);
   });
@@ -191,14 +195,14 @@ test.describe('a folder of several projects', () => {
     resolve();
     await isAsBefore(page);
     await pickOther(page);
-    await expect(openButton(page), 'the window comes back for another pick').toHaveText('Open 4');
+    await opens(page, 'shop-api');
   });
 });
 
 test.describe('a slow disk', () => {
   test('lets what was found be ticked while it is read, keeps the order the person saw, and stops on a press', async ({ page }) => {
     const { presses, folder } = await pick(page, { looks: [several(unread(MIXED.slice(3, 8)), { stage: { kind: 'names' } })], isEndless: true });
-    await expect(page.getByRole('heading', { name: '5 projects found so far' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '5 projects in ~/dev so far' })).toBeVisible();
     await expect(page.getByTestId('project-line-waits')).toHaveCount(5);
     await expect(openButton(page)).toBeDisabled();
     await expect(windowOf(page)).toContainText('The disk is slow', { timeout: 5_000 });
@@ -211,7 +215,26 @@ test.describe('a slow disk', () => {
     await expect(rowOf(page, 'thesis')).toContainText('Python');
     expect(await rows(page).evaluateAll((all) => all.map((row) => row.getAttribute('data-path')))).toEqual(before);
     expect((await rows(page).first().boundingBox())!.height, 'no row moves as its line comes').toBe(height);
-    await expect(openButton(page)).toHaveText('Open 2');
+    await expect(openButton(page), 'only what the person ticked').toHaveText('Open 1');
+  });
+
+  test('keeps every row under the pointer where it is while more are found and read', async ({ page }) => {
+    const names = (count: number) => several(unread(MIXED.slice(0, count)), { stage: { kind: 'names' }, looked: count * 9 });
+    const { folder } = await pick(page, { looks: [names(3)], isEndless: true });
+    await rowOf(page, 'budget-app').hover();
+    const topOf = async (place: string) => (await rowOf(page, place).boundingBox())!.y;
+    const at = await topOf('budget-app');
+    folder.looks = [names(13)];
+    await expect(rows(page)).toHaveCount(13);
+    await expect(windowOf(page)).toContainText('117 folders looked at');
+    expect(await topOf('budget-app')).toBe(at);
+    folder.isEndless = false;
+    folder.looks = [several([...MIXED].reverse())];
+    await expect(openButton(page)).toHaveText('Open 4');
+    const older = page.getByRole('region', { name: 'Older' });
+    await expect(older).toHaveCount(0);
+    await page.mouse.move(2, 2);
+    await expect(older, 'it is put in order once the pointer is elsewhere').toBeVisible();
   });
 
   test('says that it looks before a first name comes, with a way out', async ({ page }) => {
@@ -325,14 +348,14 @@ test.describe('a folder chosen before', () => {
   };
 
   test('opens as it was left, without asking', async ({ page }) => {
-    const { presses } = await pick(page, { looks: [several(MIXED)], picks: [{ folder: DEV, isOpen: true }], opened });
+    const { presses } = await pick(page, { looks: [several(MIXED)], picks: [{ folder: DEV }], opened });
     await opens(page, 'blog');
     await expect(windowOf(page)).toHaveCount(0);
     expect(presses).toMatchObject({ changes: [], asOne: 0 });
   });
 
   test('asks after all where none of its projects is there', async ({ page }) => {
-    await pick(page, { looks: [several(MIXED)], picks: [{ folder: DEV, isOpen: true }], opened: null });
+    await pick(page, { looks: [several(MIXED)], picks: [{ folder: DEV }], opened: { ...opened, projects: opened.projects.map((one) => ({ ...one, isGone: true })) } });
     await expect(openButton(page)).toHaveText('Open 4');
   });
 });

@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use atlas_contract::FailureCode;
 use folder_projects::{Desk, NotOpened};
-use serde::Serialize;
 use tauri::State;
 
 /// The real place of a picked folder, or why it may not be looked through.
@@ -14,14 +13,6 @@ type Judge = fn(&Path) -> Result<PathBuf, String>;
 pub(crate) struct ProjectsFolder {
     desk: Desk,
     judge: Judge,
-}
-
-#[derive(Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Picked {
-    pub(crate) folder: String,
-    /// Chosen from before, so its projects are open again and no question is due.
-    pub(crate) is_open: bool,
 }
 
 impl ProjectsFolder {
@@ -33,17 +24,13 @@ impl ProjectsFolder {
         &self.desk
     }
 
-    /// Opens what was chosen in the folder before, or begins the look through it.
-    pub(crate) fn enter(&self, picked: &Path) -> Result<Picked, String> {
+    /// Opens what was chosen in the folder before, or begins the look through it. Its real place.
+    pub(crate) fn enter(&self, picked: &Path) -> Result<String, String> {
         let folder = self.place_of(picked)?;
-        let is_open = self.desk.reopen(&folder).is_ok();
-        if !is_open {
+        if self.desk.reopen(&folder).is_err() {
             self.desk.begin(&folder);
         }
-        Ok(Picked {
-            folder: folder.to_string_lossy().into_owned(),
-            is_open,
-        })
+        Ok(folder.to_string_lossy().into_owned())
     }
 
     /// Spelled as the projects found in it are.
@@ -68,13 +55,13 @@ fn said(why: NotOpened) -> String {
 }
 
 /// Has the person pick a folder: one whose projects they chose before opens as it was left, and any
-/// other is looked through, which grants nothing. `None` when they chose nothing, and
+/// other is looked through, which grants nothing. `projects_folder_opened` tells which it was. `None` when they chose nothing, and
 /// `vault-root-rejected:<reason>` for a disk, their own folder or one of the system's.
 #[tauri::command(async)]
 pub(crate) fn projects_folder_pick(
     folder: State<'_, ProjectsFolder>,
     dialog_title: String,
-) -> Result<Option<Picked>, String> {
+) -> Result<Option<String>, String> {
     crate::blocking::in_place(|| {
         picked(&dialog_title)
             .map(|picked| folder.enter(&picked))

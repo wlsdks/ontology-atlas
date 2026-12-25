@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVault } from '@/entities/vault-session';
@@ -20,12 +20,15 @@ export function PickedProjectsWindow() {
   /** The pick whose projects of before are all gone, so there is something to ask after all. */
   const [askedAnyway, setAskedAnyway] = useState<number | null>(null);
 
-  const openOne = useCallback((path: string, isOfChoice: boolean) => {
+  const standing = useLatestRef(pickedProjects?.pick ?? null);
+  /** Opens nothing once the pick it was asked for was closed, or another folder was picked: the open one stays. */
+  const openOne = (pick: number, path: string, isOfChoice: boolean) => {
+    if (standing.current !== pick) return;
     dismissPickedProjects();
     void openAt(path, { isOfChoice });
-  }, [dismissPickedProjects, openAt]);
+  };
+  const openOneRef = useLatestRef(openOne);
 
-  const standing = useLatestRef(pickedProjects?.pick ?? null);
   const reopening = useRef<number | null>(null);
   useEffect(() => {
     if (pickedProjects === null || !('folder' in pickedProjects) || !pickedProjects.isOpen) return;
@@ -33,12 +36,11 @@ export function PickedProjectsWindow() {
     if (reopening.current === pick) return;
     reopening.current = pick;
     void projectsOpened(0).then((reply) => {
-      if (reopening.current !== pick) return;
       const first = reply.kind === 'ok' ? reply.value.opened?.projects.find((project) => !project.isGone) : undefined;
       if (first === undefined) setAskedAnyway(pick);
-      else openOne(first.path, true);
+      else openOneRef.current(pick, first.path, true);
     });
-  }, [pickedProjects, openOne]);
+  }, [pickedProjects, openOneRef]);
 
   if (last === null) return null;
   const isQuestion = 'barred' in last || !last.isOpen || askedAnyway === last.pick;
@@ -49,19 +51,22 @@ export function PickedProjectsWindow() {
       picked={last}
       isOpen={pickedProjects !== null}
       endsChats={chats > 0}
-      onOpenAsOne={(path) => openOne(path, false)}
+      onOpenAsOne={(path) => openOne(last.pick, path, false)}
       onOpenChosen={async (paths) => {
         const pressed = await changeProjects({ kind: 'only', paths: [...paths] });
         if (pressed.kind === 'failed') return failureSentence(pressed.failure, t('openFailed')).sentence;
         const became = pressed.kind === 'ok' ? pressed.value[0] : undefined;
         if (became?.kind !== 'done') return became?.kind === 'not-done' ? failureSentence(became.failure, t('openFailed')).sentence : t('openFailed');
-        // Closed meanwhile, or another folder was picked: the open one stays.
-        if (standing.current !== last.pick) return null;
+        // One of them may have gone since it was listed; an open folder is not left for a place that is empty.
+        const reply = await projectsOpened(0);
+        const there = new Set(reply.kind === 'ok' ? reply.value.opened?.projects.flatMap((project) => (project.isGone ? [] : [project.path])) : []);
+        const first = paths.find((path) => there.has(path));
+        if (first === undefined) return t('openFailed');
         // Text nothing else keeps is asked about there, once nothing here can fail any more.
-        openOne(paths[0], true);
+        openOne(last.pick, first, true);
         return null;
       }}
-      onPickAnother={() => void open()}
+      onPickAnother={() => open()}
       onClose={dismissPickedProjects}
     />
   );
