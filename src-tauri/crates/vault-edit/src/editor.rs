@@ -41,7 +41,7 @@ use crate::key_patch::patch_frontmatter;
 use crate::new_node::{NewNode, new_node_fields};
 use crate::node_fields::NodeFields;
 use crate::node_fields::stored_setting;
-use crate::relative_links::{relative_link, resolved_link};
+use crate::relative_links::{keep_links_of_moved_note, relative_link, resolved_link};
 use crate::setting::Setting;
 use crate::source_document::SourceDocument;
 use crate::text_shape::in_shape_of;
@@ -283,7 +283,7 @@ pub fn editor_kind_change(raw: &str, changes: &[KeyChange]) -> Option<String> {
 
 /// The renamed note at its new address: `slug:` follows when it held the old address, as an
 /// agent's rename leaves it; any other value is an alias and stays. `changes` apply in the same
-/// text.
+/// text, and the links it writes from its folder lead where they led.
 pub fn editor_moved_self(
     raw: &str,
     old_slug: &str,
@@ -298,10 +298,11 @@ pub fn editor_moved_self(
     if declared.as_deref() == Some(old_slug) {
         all.push(KeyChange::set("slug", Setting::text(new_slug)));
     }
+    let relinked = keep_links_of_moved_note(raw, old_slug, new_slug);
     if all.is_empty() {
-        return raw.to_string();
+        return relinked;
     }
-    editor_edit_frontmatter(raw, &all)
+    editor_edit_frontmatter(&relinked, &all)
 }
 
 static WIKI_LINK: LazyLock<Regex> = LazyLock::new(|| {

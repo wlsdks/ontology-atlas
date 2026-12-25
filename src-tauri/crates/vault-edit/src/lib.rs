@@ -85,6 +85,7 @@ pub use relation_keys::{
     NameResolver, RelationEdit, WRITE_RELATION_TYPES, edit_relation, exists, notes_about,
     relation_key, typed_containment,
 };
+pub use relative_links::keep_links_of_moved_note;
 pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;
 pub use setting::Setting;

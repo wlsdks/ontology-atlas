@@ -6,7 +6,7 @@ use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
     CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
-    edit_text, plan_redirect, replace_body,
+    edit_text, keep_links_of_moved_note, plan_redirect, replace_body,
 };
 
 use super::answer_fields::{Fields, output};
@@ -283,7 +283,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             record: WriteRecord::Nothing,
         });
     }
-    let mut next_text = source.raw.clone();
+    let mut next_text = keep_links_of_moved_note(&source.raw, &disk_old, &new_slug);
     if source
         .document
         .frontmatter()

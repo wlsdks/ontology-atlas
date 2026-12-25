@@ -222,7 +222,7 @@ fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder
         format!("---\nkind: {kind}\nslug: {slug}\ntitle: {slug}\n---\n\n{body}\n")
     };
     for (kind, slug, body) in [
-        ("capability", "capabilities/cart", "What a shopper picked."),
+        ("capability", "capabilities/cart", "Then [Pay](pay.md)."),
         ("element", "elements/cart", "The stored rows."),
         (
             "domain",
@@ -242,6 +242,8 @@ fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder
         r#"{"oldSlug":"capabilities/cart","newSlug":"elements/basket","confirm":true}"#,
     );
     assert_eq!(answer["ok"], true, "{answer}");
+    let basket = vault.file("elements/basket.md").expect("the moved note");
+    assert!(basket.contains("[Pay](../capabilities/pay.md)"), "{basket}");
     let shop = vault.file("domains/shop.md").expect("the domain");
     assert!(
         shop.contains("[Cart](../elements/basket.md#pay) [rows](../elements/cart.md)"),
