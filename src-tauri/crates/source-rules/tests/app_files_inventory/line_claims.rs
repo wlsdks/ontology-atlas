@@ -9,11 +9,12 @@ use crate::shown;
 
 /// The files that hold what the person allowed, all in the app data folder itself: anywhere else a
 /// sync, a cache sweep or an agent could widen or drop it.
-const CONSENT: [&str; 4] = [
+const CONSENT: [&str; 5] = [
     "build-output-rule.json",
     "granted-source-roots.json",
     "granted-vault-roots.json",
     "harness-improve/settings.json",
+    "session-list.json",
 ];
 
 /// The programs `format_of` may name. A line that names one needs no newer case, so a format of

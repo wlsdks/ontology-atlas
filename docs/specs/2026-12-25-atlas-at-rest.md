@@ -119,3 +119,4 @@ None open. The owner set the aim on 2026-12-25; the figures come back to the own
 - 2026-12-26: `pnpm perf:app-open -- --rest` reads the first row. The release check waits for the pull request that ships staying, since no person can bring Atlas into this state yet. Two things a planted page showed: an app
   started from a terminal hides its WebKit processes from the count, so the command opens it as Finder does; and Atlas without a page never reads the session list, because only the page keeps the person's choice and tells it.
   Rust has to keep that choice before the window may close without ending Atlas.
+- 2026-12-26: Rust keeps the choice to have the session list read, as the page last said it, and has it at the next start before any page.
