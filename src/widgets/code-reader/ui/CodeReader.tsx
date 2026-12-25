@@ -6,8 +6,8 @@ import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle
 import { CODE_FILE_MAX_BYTES, CODE_WINDOW_MAX_BYTES } from "@/shared/lib/project-source/tauri-code-reader";
 import type { CodeEntry, CodeRange } from "@/shared/lib/open-vault/validation-protocol";
 import { Button, Chip, Surface, controlClass } from "@/shared/ui";
+import { CodeLineText } from "@/shared/ui/authored-text/code-line-text";
 
-import { codeLinePieces } from "../lib/code-line-pieces";
 import { glideScroll } from "../lib/glide-scroll";
 import { type CiteTrust, type CodeReaderRefusalState, citeTrust, WINDOW_STEP_LINES } from "../model/code-reader-model";
 import type { CodeReader as CodeReaderModel } from "../model/use-code-reader";
@@ -359,23 +359,6 @@ function CodeLines({ reader, activeRange }: { reader: CodeReaderModel; activeRan
         ) : null}
       </div>
     </div>
-  );
-}
-
-/** A line's text with each bidi control drawn as its code point, so the order shown is the order stored. */
-function CodeLineText({ line }: { line: string }) {
-  return codeLinePieces(line).map((piece, index) =>
-    piece.kind === "text" ? (
-      piece.text
-    ) : (
-      <span
-        key={index}
-        data-testid="code-reader-bidi-control"
-        className="mx-px rounded-chip border border-[color:var(--color-status-warning)] px-0.5 text-label text-[color:var(--color-status-warning)]"
-      >
-        {piece.codePoint}
-      </span>
-    ),
   );
 }
 

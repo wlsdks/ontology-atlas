@@ -415,6 +415,11 @@ impl Facts<'_> {
     }
 }
 
+/// Whether the name is that of a picture.
+pub(crate) fn is_picture(path: &str) -> bool {
+    binary_kind(path) == Kind::Image
+}
+
 /// A picture among the binary files, which the page may show by its size.
 pub(in crate::git) fn binary_kind(path: &str) -> Kind {
     let end = path

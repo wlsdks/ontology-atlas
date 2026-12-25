@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use crate::HardeningError;
 use crate::argv::{BASE_HARDENING, subcommand_at};
 use crate::environment::git_env;
+use crate::last_moment::at_most;
 use crate::program::git_program;
 use crate::runner::{Ending, hide_console};
 
@@ -154,18 +155,26 @@ where
     T: Send + 'static,
     C: FnOnce(std::process::ChildStdout) -> (T, bool) + Send + 'static,
 {
+    let longest = at_most(READ_TIMEOUT);
+    if longest.is_zero() {
+        return Err(HardeningError::ConfigReadUnfinished);
+    }
     // Run on a thread of its own, since a start the system holds passes any deadline. One left
     // behind only reads, and ends at the deadline it then has.
     let (answer, answered) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = answer.send(read_to_end(command, collect));
+        let _ = answer.send(read_to_end(command, longest, collect));
     });
     answered
-        .recv_timeout(READ_TIMEOUT + ENDING)
+        .recv_timeout(longest + ENDING)
         .unwrap_or(Err(HardeningError::ConfigReadUnfinished))
 }
 
-fn read_to_end<T, C>(mut command: Command, collect: C) -> Result<Option<PreRead<T>>, HardeningError>
+fn read_to_end<T, C>(
+    mut command: Command,
+    longest: Duration,
+    collect: C,
+) -> Result<Option<PreRead<T>>, HardeningError>
 where
     T: Send + 'static,
     C: FnOnce(std::process::ChildStdout) -> (T, bool) + Send + 'static,
@@ -184,12 +193,12 @@ where
     std::thread::spawn(move || {
         let _ = collected.send(collect(stdout));
     });
-    let deadline = Instant::now() + READ_TIMEOUT;
+    let deadline = Instant::now() + longest;
     let mut ending = Ending::new();
     // The output closes as `git` ends, so waiting for that loses no time to a clock. Past the bound
     // nothing more is waited for: what was not read cannot be guarded, and the exit status of a
     // command stopped by a closed pipe says nothing about that.
-    let output = match answer.recv_timeout(READ_TIMEOUT) {
+    let output = match answer.recv_timeout(longest) {
         Ok((output, false)) => Some(output),
         _ => None,
     };

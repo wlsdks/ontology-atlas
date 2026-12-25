@@ -129,6 +129,13 @@ pub(crate) use turn::fetch_prune_origin;
 /// The code of a refusal to commit without a name and an email, and the question before it.
 pub(crate) use own_commit::{NO_IDENTITY, has_identity};
 
+// May a person see this text?
+
+/// What a file's name says of its text, and whether a started task's file holds a secret one's.
+pub(crate) use document::withheld::{PrivateName, TextOfTask};
+/// Whether a file's name is that of a picture, which has no lines to show.
+pub(crate) use repository_changes::is_picture;
+
 // Do the repository's own settings stop a run?
 
 /// The code of a refusal over settings that hold only under a condition.

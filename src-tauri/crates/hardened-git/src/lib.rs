@@ -21,6 +21,7 @@ mod git_folder;
 mod history_state;
 mod index_copy;
 mod kept_index;
+mod last_moment;
 mod late_config;
 mod named_programs;
 mod nested_repositories;
@@ -52,6 +53,7 @@ pub use config_overrides::{own_commit_goes_unsigned, repository_network_program}
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use kept_index::KeptIndexes;
+pub use last_moment::{ending_by, last_moment};
 pub use named_programs::only_answers_yes;
 pub use persons_worktree::{PersonsWorktree, add_persons_worktree};
 pub use purpose::{MayChange, Permit, Purpose};

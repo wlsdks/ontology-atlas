@@ -3,7 +3,8 @@
 //!
 //! Committed, staged, unstaged and new files are one comparison, so each line counts once. Git
 //! compares the tracked files and names the new ones, whose lines are counted here. No text of a file
-//! is in any type of this crate, none is logged, and no file is reached through a link.
+//! is in any type of this crate, none is logged, and no file is reached through a link. The text of one
+//! file is `changed-file`'s, which reads it by this list and with the same runs of Git.
 //!
 //! No program a setting names is started: `hardened-git` keeps out hooks, the pager, `textconv` and
 //! `diff.external`, and this crate takes back every filter, the person's own as well (`filters.rs`).
@@ -30,6 +31,7 @@ pub use answer::{
     ChangedFile, Extent, How, Kind, Lines, NotCounted, NotRead, Place, PlaceOf, SharedWith, Shares,
     TaskChanges, TaskId, TaskRead, Total,
 };
-pub use git::Limits;
+pub use filters::Filters;
+pub use git::{Git, Limits, NoAnswer};
 pub use overlap::{FILES_TOLD, told};
 pub use read::{Asked, Changes, FileChange, Kept, Outcome, Request, Worktree, read};

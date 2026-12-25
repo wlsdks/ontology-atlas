@@ -10,6 +10,7 @@ export const TYPE_RAMP_STEPS = [
   'caption',
   'label',
   'code',
+  'terminal',
   'body',
   'body-lg',
   'title',

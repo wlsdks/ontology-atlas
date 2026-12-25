@@ -12,12 +12,12 @@ use std::path::Path;
 use crate::git::{Git, NoAnswer, fields};
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Filters(BTreeSet<String>);
+pub struct Filters(BTreeSet<String>);
 
 impl Filters {
     /// Every filter that a config of the person or of the worktree in `folder` names. Refused where
     /// `-c` cannot spell one.
-    pub(crate) fn named_in(git: &Git, folder: &Path) -> Result<Self, NoAnswer> {
+    pub fn named_in(git: &Git, folder: &Path) -> Result<Self, NoAnswer> {
         const NONE_IS_NAMED: Option<i32> = Some(1);
         let asked = [
             "config",
@@ -41,19 +41,24 @@ impl Filters {
         Ok(Self(fields(&named).filter_map(name).collect()))
     }
 
-    pub(crate) fn holds(&self, name: &str) -> bool {
+    pub fn holds(&self, name: &str) -> bool {
         self.0.contains(name)
     }
 
-    /// `args` as a run that starts none of them.
-    pub(crate) fn kept_off(&self, args: &[&str]) -> Vec<String> {
+    /// What stands before the verb of a run that starts none of them.
+    pub fn off(&self) -> Vec<String> {
         let settings = self.0.iter().flat_map(|name| {
             ["clean=", "smudge=", "process=", "required=false"]
                 .map(|setting| format!("filter.{name}.{setting}"))
         });
-        let settings = settings.flat_map(|setting| ["-c".to_string(), setting]);
         settings
-            .chain(args.iter().map(ToString::to_string))
+            .flat_map(|setting| ["-c".to_string(), setting])
             .collect()
+    }
+
+    /// `args` as a run that starts none of them.
+    pub fn kept_off(&self, args: &[&str]) -> Vec<String> {
+        let args = args.iter().map(ToString::to_string);
+        self.off().into_iter().chain(args).collect()
     }
 }

@@ -28,6 +28,17 @@ export type TerminalStatus = {
   readonly problem: unknown;
 };
 
+/** Where the rows stand in the place the terminal fills. */
+export interface TerminalGrid {
+  readonly rowHeight: number;
+  readonly rows: number;
+  /** The row the program's cursor is on, from the top of the screen. */
+  readonly cursorRow: number;
+}
+
+/** What goes to the program for Enter alone: with Shift or Option other letters go, and a paste is wrapped. */
+const isEnter = (typed: string) => typed.endsWith('\r') && !typed.startsWith('\x1b');
+
 export type TerminalPlaceHandlers = { find: () => void; leave: () => void };
 
 /** One program's screen. It lives apart from the page: a pane shows it for a while and gives it back whole. */
@@ -38,6 +49,12 @@ export interface OpenTerminal {
   show(host: HTMLElement, handlers: TerminalPlaceHandlers): () => void;
   /** Takes the typing focus, now or as soon as the terminal is drawn. */
   focus(): void;
+  /** `null` until the terminal is drawn. */
+  grid(): TerminalGrid | null;
+  /** Hears of each new size of the rows or their number; the answer stops it. */
+  onGrid(listener: () => void): () => void;
+  /** Hears of each Enter in the same event that sends it to the program; the answer stops it. */
+  onEnter(listener: () => void): () => void;
   /** Types `text` as a paste, after what is still being written. */
   type(text: string): void;
   /** Changes how it looks, live: the program, the screen, the scroll place and a half-typed syllable stay. */
@@ -101,8 +118,12 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   let typedText: TypedTextRule | null = null;
 
   const send = typedInOrder(link.write, (problem) => setStatus({ problem }));
+  const gridListeners = new Set<() => void>();
+  const enterListeners = new Set<() => void>();
   const typed = terminal.onData((text) => {
-    if (!status.hasEnded) send(text);
+    if (status.hasEnded) return;
+    if (isEnter(text)) for (const listener of enterListeners) listener();
+    send(text);
   });
   const resized = terminal.onResize(({ cols, rows }) => link.resize(cols, rows));
   const stopListening = link.listen(
@@ -172,6 +193,13 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     );
   }
 
+  const screenOf = () => terminal.element?.querySelector<HTMLElement>('.xterm-screen') ?? null;
+
+  function grid(): TerminalGrid | null {
+    const height = screenOf()?.clientHeight ?? 0;
+    return height > 0 ? { rowHeight: height / terminal.rows, rows: terminal.rows, cursorRow: terminal.buffer.active.cursorY } : null;
+  }
+
   function draw(): () => void {
     const isFirstTime = !terminal.element;
     if (isFirstTime) openInPage();
@@ -184,11 +212,15 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     if (isFirstTime && sizeBefore === `${terminal.cols}x${terminal.rows}`) link.resize(terminal.cols, terminal.rows);
     const observer = new ResizeObserver(fit);
     observer.observe(holder);
+    // The rows change with the place and with the letters, and the library's screen is as high as they are.
+    const rowsObserver = new ResizeObserver(() => gridListeners.forEach((listener) => listener()));
+    rowsObserver.observe(screenOf()!);
     const stopWatchingDensity = watchPixelDensity(applyLook);
     if (wantsFocus) terminal.focus();
     wantsFocus = false;
     return () => {
       observer.disconnect();
+      rowsObserver.disconnect();
       stopWatchingDensity();
       card.dispose();
     };
@@ -231,6 +263,15 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       if (terminal.element?.isConnected) terminal.focus();
       else wantsFocus = true;
     },
+    grid,
+    onGrid(listener) {
+      gridListeners.add(listener);
+      return () => void gridListeners.delete(listener);
+    },
+    onEnter(listener) {
+      enterListeners.add(listener);
+      return () => void enterListeners.delete(listener);
+    },
     type(text) {
       typedText?.finish();
       terminal.paste(text);
@@ -256,6 +297,8 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       takeOut?.();
       for (const part of [typed, resized, shiftEnter, ...rules]) part.dispose();
       statusListeners.clear();
+      gridListeners.clear();
+      enterListeners.clear();
       terminal.dispose();
     },
   };
