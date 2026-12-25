@@ -80,7 +80,7 @@ function LinkOffer({ link, onPick, isFirst }: { link: ConceptCodeLink; onPick: (
   const t = useTranslations("codeReader");
   const canPick = link.folder === "ready" || link.folder === "uncompared";
   const says = canPick
-    ? isFirst && link.folder === "ready" ? t("link.why") : null
+    ? isFirst ? t(link.folder === "ready" ? "link.why" : "link.whyUncompared") : null
     : t(link.folder === "unread" ? "link.unread" : "link.unconnected");
   const press = canPick ? onPick : link.onConnect;
   const words = canPick

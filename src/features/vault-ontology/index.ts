@@ -21,6 +21,7 @@ export {
   type StaleEvidencePath,
 } from './model/use-map-evidence-states';
 export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
+export { codeFolderOf, hasUnreadCodeFolder, useCodeFolders } from './model/use-code-folders';
 export { useGitAnswer, useOpenFolderRoot, type GitQuestion } from './model/git-answers';
 export { useFileConcepts } from './model/use-file-concepts';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';

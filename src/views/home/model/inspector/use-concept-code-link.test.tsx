@@ -15,7 +15,10 @@ const { pick, connecting, folder } = vi.hoisted(() => ({
 vi.mock("@/shared/lib/project-source/tauri-concept-code-file", () => ({ pickConceptCodeFile: pick }));
 vi.mock("@/entities/vault-session", () => ({ useOpenFolderManifest: () => null, heldFolderOf: () => ({ identity: { openId: 1, revision: 1 } }) }));
 vi.mock("@/features/project-source-binding", () => ({ projectSlugsOfDocs: () => ["shop"], useConnectFolder: () => connecting }));
-vi.mock("@/features/vault-ontology", () => ({ useGitAnswer: () => folder }));
+vi.mock("@/features/vault-ontology", () => ({
+  useCodeFolders: () => folder.value,
+  codeFolderOf: (folders: { usual: unknown; apart: { folder: unknown; slugs: string[] }[] }, slug: string) => folders.apart.find(({ slugs }) => slugs.includes(slug))?.folder ?? folders.usual,
+}));
 
 const READY: ConceptCodeFolder = { state: "ready", root: "/code/shop", isCompared: true };
 const savePath = vi.fn(async () => undefined);

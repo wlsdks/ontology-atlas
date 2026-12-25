@@ -33,6 +33,7 @@ it("offers a file for a concept without one and says what for", () => {
 
 it("promises no Review where no Git compares the file", () => {
   draw({ folder: "uncompared" });
+  expect(screen.getByText(words.link.whyUncompared)).toBeVisible();
   expect(screen.queryByText(words.link.why)).toBeNull();
   expect(screen.getByRole("button", { name: words.link.pick })).toBeVisible();
 });

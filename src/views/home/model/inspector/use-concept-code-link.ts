@@ -5,10 +5,9 @@ import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { heldFolderOf, useOpenFolderManifest } from "@/entities/vault-session";
 import { projectSlugsOfDocs, useConnectFolder } from "@/features/project-source-binding";
-import { useGitAnswer, type GitQuestion } from "@/features/vault-ontology";
+import { codeFolderOf, useCodeFolders } from "@/features/vault-ontology";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
 import type { ConceptCodeFolder } from "@/shared/lib/open-vault/evidence-protocol";
-import { codeFoldersOfOpenVault, type CodeFoldersReply } from "@/shared/lib/open-vault/tauri-open-vault-evidence";
 import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import { pickConceptCodeFile } from "@/shared/lib/project-source/tauri-concept-code-file";
 import { folderName } from "@/shared/lib/work-status/work-tracks";
@@ -30,16 +29,6 @@ interface Options {
 /** The kinds whose document may carry `path:` (`docs/ONTOLOGY-ATLAS-SPEC.md` §2). */
 const KINDS_WITH_A_FILE: ReadonlySet<string> = new Set(["capability", "element"]);
 
-/** Asked once for the whole map, so a card draws its button at once and moves nothing under it. */
-const CODE_FOLDERS: GitQuestion<CodeFoldersReply> = {
-  key: "code folders",
-  ask: async (at, look) => ({ value: await codeFoldersOfOpenVault(at, look) }),
-  isSame: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-};
-
-const folderOf = (folders: CodeFoldersReply, slug: string): ConceptCodeFolder =>
-  folders.apart.find(({ slugs }) => slugs.includes(slug))?.folder ?? folders.usual;
-
 function stateOf(folder: ConceptCodeFolder | null): ConceptCodeLink["folder"] {
   if (folder === null) return "reading";
   if (folder.state !== "ready") return folder.state;
@@ -56,8 +45,8 @@ export function useConceptCodeLink({ node, target, vaultHandle, docs, nodes, gon
   const own = typeof written === "string" && written.trim() !== "" ? written : null;
   const isWanted = own === null ? !Array.isArray(written) || written.length === 0 : own === gonePath;
 
-  const folders = useGitAnswer(vaultHandle ? CODE_FOLDERS : null).value;
-  const folder = useMemo(() => (folders && slug !== null ? folderOf(folders, slug) : null), [folders, slug]);
+  const folders = useCodeFolders(vaultHandle !== null);
+  const folder = useMemo(() => (folders && slug !== null ? codeFolderOf(folders, slug) : null), [folders, slug]);
 
   const [refused, setRefused] = useState<{ slug: string; says: string } | null>(null);
   const [isPicking, setPicking] = useState(false);
