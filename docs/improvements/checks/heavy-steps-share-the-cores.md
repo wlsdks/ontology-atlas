@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-19
-result: "two heavy steps at once, each with half the cores, in place of up to 11 at full size"
+result: "one heavy step at a time with a third of the cores, in place of up to 11 at full size"
 ---
 
 # Heavy checks take turns and share the processor
@@ -24,6 +24,10 @@ system when its program ends or dies. Each step gets half the cores and a lower 
 person's own programs. A test run started by hand takes the same share. `pnpm heavy:who` lists the
 holders.
 
+Since 2026-12-26 one step runs at a time, with the same share. Two gave more work a minute, but their fans were
+heard three times that day, and a setting for one step gave that step twice the share. The build of `site-data`,
+which a landing makes in a folder of its own, had run beside them without a turn; it now takes one.
+
 ## What it saved
 
 Two contract runs at once did 8 to 14 % more work a minute than one after another; three or four did
@@ -33,7 +37,8 @@ stays usable.
 
 ## What we compared it with
 
-One step at a time, refused because of the 8 to 14 %. A lock that only the MCP build took, which was
+One step at a time, refused at first because of the 8 to 14 %, and chosen since 2026-12-26. The system's background
+priority for each step: one build of the app's library waited 11.4 s and not 4 s, so it is no default. A lock that only the MCP build took, which was
 the state before.
 
 ## What it can miss, and when to go back

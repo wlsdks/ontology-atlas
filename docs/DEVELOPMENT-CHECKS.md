@@ -111,18 +111,19 @@ assigned ahead. When every slot is taken the step waits, and its output says
 for whom, then how many seconds it waited. A step inside a slot runs with
 `ATLAS_HEAVY_LOCK_HELD=1`, so a heavy job it starts runs at once instead of
 waiting for its own parent; under `CI`, or without `lockf`, nothing waits.
-`pnpm heavy:who` lists the holders. The count is one slot per eight logical
-cores (`ATLAS_HEAVY_SLOTS` overrides it; `ATLAS_HEAVY_WAIT_SECONDS`, default
+`pnpm heavy:who` lists the holders. There is one slot (`ATLAS_HEAVY_SLOTS`
+overrides it; `ATLAS_HEAVY_WAIT_SECONDS`, default
 7200, bounds a wait, after which the step runs anyway). Measured 2026-12-12
 on an 18-core Mac shared with other sessions (load 13-60): the contract suite
 run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
 14.7/25.8/38.1/56.3 s for k = 1/2/3/4. Two at once did 8-14% more work per
 minute than one after another; three and four did no more, and every run took
-2-4 times as long. So 18 cores get two slots.
+2-4 times as long. Two were the default until 2026-12-26, when the person at
+the computer kept hearing its fans; set 2 where nobody sits at it.
 
-A step also gets a share of the cores, so that all slots together fill two
-thirds of the computer instead of each starting a process per core: two thirds
-of the cores divided by slots (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
+A step also gets a share of the cores, so that it leaves the
+rest to the person instead of starting a process per core: a third of the cores,
+and less beside more than one other slot (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
 `RUST_TEST_THREADS` and `VITEST_MAX_WORKERS`, and twice that as `NEXTEST_TEST_THREADS`,
 whose tests mostly wait for a process they started; Vitest
 reads it everywhere, and the pre-push lanes get it too. The cap lowers the peak, not the work: Vitest at 6 workers
