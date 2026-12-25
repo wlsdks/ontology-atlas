@@ -100,8 +100,11 @@ such a pass costs a local surprise; when one happens, correct the key.
 
 **Heavy slots.** A real `--run` puts each slow step (Playwright, cargo, the
 builds, `desktop:check`) in one of this computer's heavy
-slots, and the MCP program build after a pull or before a push takes one too
-(`scripts/lib/heavy-slots.mjs`). A slot is a lock file in
+slots, and so do `pnpm rust:test` by itself and the MCP program build after a
+pull or before a push (`scripts/lib/heavy-slots.mjs`). Give any other heavy
+command its turn with `node scripts/lib/heavy-slots.mjs run -- '<command>'`: a
+bare `cargo test` or `cargo clippy` is counted by nobody, and three sessions
+that type it start three builds with a process per core each. A slot is a lock file in
 `/tmp/atlas-heavy-slots/` taken through `lockf` when the step starts; the
 operating system gives it back when the step ends or dies, so no slot is
 assigned ahead. When every slot is taken the step waits, and its output says

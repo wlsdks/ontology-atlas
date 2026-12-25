@@ -102,7 +102,7 @@ const SLOW = [
  */
 const OFTEN_RED = /^(?:pnpm test:contracts|cargo clippy)\b/;
 /** Minutes each, though the command names no cargo. A slice keeps them, so they are not in `SLOW`. */
-const RUST_TESTS = /^pnpm (?:rust:test|catalogue:check)\b/;
+const RUST_TESTS = /^(?:pnpm (?:rust:test|catalogue:check)|node scripts\/ci\/rust-test\.mjs)\b/;
 
 /** -1: generators, 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
 export function stepTier(command, { recentFailures = new Set() } = {}) {
@@ -112,6 +112,9 @@ export function stepTier(command, { recentFailures = new Set() } = {}) {
   if (SLOW.some((pattern) => pattern.test(command))) return 3;
   return 2;
 }
+
+/** Whether a step waits for one of the computer's heavy slots, outside the watch that ends a silent step. */
+export const takesHeavySlot = (command) => stepTier(command) === 3 || RUST_TESTS.test(command);
 
 /** Clippy and the tests of the crates a change touches: slow, yet the proof its author needs first. */
 const CRATE_PROOF = /\bcargo (?:clippy|test)\b|\bpnpm rust:test\b/;

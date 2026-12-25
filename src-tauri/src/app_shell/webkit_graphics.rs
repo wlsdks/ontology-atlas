@@ -30,7 +30,7 @@ const REMOVE_VIEW_TRANSITIONS: &str = "delete Document.prototype.startViewTransi
 pub(crate) fn avoid_a_blank_window_on_nvidia() {
     let current = std::env::var_os(WEBKIT_DMABUF_ENV);
     if dmabuf_renderer_needs_disabling(Path::new(NVIDIA_DRIVER_PROBE), current.as_deref()) {
-        system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
+        crate::system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
 }
 

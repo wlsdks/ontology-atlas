@@ -69,6 +69,12 @@ impl Watch {
     pub fn unwatched(&self) -> &[PathBuf] {
         &self.unwatched
     }
+
+    /// Whether one of those has its `sessions` folder now, so that a new `Watch` may be told of it.
+    pub fn could_watch_more(&self) -> bool {
+        let mut unwatched = self.unwatched.iter();
+        unwatched.any(|settings| canonicalize(settings.join("sessions")).is_ok())
+    }
 }
 
 fn signals_of(places: &Places, event: &notify::Result<Event>) -> Vec<Signal> {
