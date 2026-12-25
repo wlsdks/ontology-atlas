@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ChevronDown, ChevronRight, FileText, Folder } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -302,14 +302,36 @@ function TreeNode({
   );
 }
 
-/** Scrolls the list alone, to the open document's row in the middle, and only when none of that row is in sight. */
+/**
+ * Scrolls the list alone, to the open document's row: to the middle when none of it is in sight, and
+ * only as far as it is cut when part of it is.
+ */
 function bringIntoView(list: HTMLElement | null): void {
-  const row = list?.querySelector<HTMLElement>('[aria-current="page"]');
+  const row = list?.querySelector<HTMLElement>('[aria-current]');
   if (!list || !row) return;
   const seen = list.getBoundingClientRect();
   const at = row.getBoundingClientRect();
-  if (at.bottom > seen.top && at.top < seen.bottom) return;
-  list.scrollTop += (at.top + at.bottom - seen.top - seen.bottom) / 2;
+  const isOutside = at.bottom <= seen.top || at.top >= seen.bottom;
+  if (isOutside) list.scrollTop += (at.top + at.bottom - seen.top - seen.bottom) / 2;
+  else if (at.bottom > seen.bottom) list.scrollTop += at.bottom - seen.bottom;
+  else if (at.top < seen.top) list.scrollTop -= seen.top - at.top;
+}
+
+/** Another list opening under this one takes room from it; the open row, in sight before, stays in sight. */
+function useOpenRowKeptInSight(list: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const element = list.current;
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    let before = element.getBoundingClientRect();
+    const observer = new ResizeObserver(() => {
+      const now = element.getBoundingClientRect();
+      const row = element.querySelector<HTMLElement>('[aria-current]')?.getBoundingClientRect();
+      if (row && now.height < before.height && row.top - now.top < before.height && row.bottom > now.top) bringIntoView(element);
+      before = now;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [list]);
 }
 
 export function DocsVaultTree({
@@ -339,6 +361,7 @@ export function DocsVaultTree({
   useLayoutEffect(() => {
     if (isListed && selectedSlug) bringIntoView(list.current);
   }, [isListed, selectedSlug, sort, group]);
+  useOpenRowKeptInSight(list);
   return (
     <nav
       ref={list}

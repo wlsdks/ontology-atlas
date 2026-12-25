@@ -182,6 +182,7 @@ export function DocsVaultDocumentPane({
           titleAnchor={titleAnchor}
           projects={projects}
           place={place}
+          onOpenHolder={handleSelect}
           propertyCount={propertyCountOf(selectedDoc)}
           wayBackIsMap={wayBackIsMap}
           onOpenProperties={() => setProperties({ slug: selectedDoc.slug, choosesKind: false })}

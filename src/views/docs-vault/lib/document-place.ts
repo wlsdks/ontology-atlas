@@ -19,7 +19,7 @@ export function documentPlace(doc: VaultDoc, folder: Folder): DocumentPlace {
   if (kind !== 'capability' && kind !== 'element') return { kind, holder: null };
   const domain = typeof doc.frontmatter?.domain === 'string' ? doc.frontmatter.domain.trim() : '';
   const note = domain ? folder.docsBySlug.get(folder.refSlugResolver.get(domain) ?? domain) : undefined;
-  return { kind, holder: named('domain', note, folder.locale) ?? (domain ? { kind: 'domain', name: domain } : null) };
+  return { kind, holder: named('domain', note, folder.locale) ?? (domain ? { kind: 'domain', name: domain, slug: null } : null) };
 }
 
 /** The kind a document is drawn as on the map, or null for one that is not there. */
@@ -40,5 +40,5 @@ function projectNoteOf(domain: VaultDoc, { projects, docsBySlug, refSlugResolver
 }
 
 function named(kind: 'project' | 'domain', note: VaultDoc | undefined, locale: string): DocumentPlace['holder'] {
-  return note ? { kind, name: resolveLocaleDisplayName(note.frontmatter, locale, note.title) } : null;
+  return note ? { kind, name: resolveLocaleDisplayName(note.frontmatter, locale, note.title), slug: note.slug } : null;
 }

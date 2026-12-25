@@ -9,7 +9,7 @@ export interface DocumentPlace {
   /** Null for a document that is not on the map. */
   kind: OntologyMapRenderableKind | null;
   /** The domain of a capability or an element, the project of a domain. */
-  holder: { kind: OntologyMapRenderableKind; name: string } | null;
+  holder: { kind: OntologyMapRenderableKind; name: string; /** Null for a name no document of the folder has. */ slug: string | null } | null;
 }
 
 const HOLDER_SIZE = 16;

@@ -7,7 +7,10 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 /** What the band stands for: something only a person can settle, a text that moved on, a fault. */
 export type DocumentBandMark = 'question' | 'changed' | 'fault';
 
-/** One line about a document, over its text and wider than it, so its words keep the text's left edge. */
+/**
+ * One line about a document, over its text and wider than it, so its words keep the text's left edge.
+ * On a page narrower than the column it stands 8px inside, or it would cover the edge a list row joins.
+ */
 export function DocumentBand({ mark, dense = false, className, children, ...rest }: {
   /** Absent where the band lists several things, each with its own press. */
   mark?: DocumentBandMark;
@@ -22,13 +25,13 @@ export function DocumentBand({ mark, dense = false, className, children, ...rest
       {...rest}
       data-mark={mark}
       className={cn(
-        'relative rounded-card bg-[color:var(--color-overlay-2)] px-10',
+        'relative rounded-card bg-[color:var(--color-overlay-2)] px-10 @max-[37rem]:mx-2 @max-[37rem]:px-8',
         dense ? 'py-3 text-body leading-body text-[color:var(--color-text-secondary)]' : 'pt-4 pb-4.5',
         className,
       )}
     >
       {mark ? (
-        <span aria-hidden className={cn('absolute left-3 flex w-3.5 items-center justify-center', dense ? 'top-3 h-5' : 'top-4 h-6')}>
+        <span aria-hidden className={cn('absolute left-3 @max-[37rem]:left-1 flex w-3.5 items-center justify-center', dense ? 'top-3 h-5' : 'top-4 h-6')}>
           <BandMark mark={mark} />
         </span>
       ) : null}
@@ -47,7 +50,7 @@ export function DocumentBandFold({ exiting, children }: { exiting: boolean; chil
         exiting ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
       )}
     >
-      <div className="min-h-0 overflow-hidden">{children}</div>
+      <div className="@container min-h-0 overflow-hidden">{children}</div>
     </div>
   );
 }

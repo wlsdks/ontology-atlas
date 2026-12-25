@@ -16,6 +16,8 @@ interface Props {
   unsaved?: string;
   /** ...or, for a document of the map, what it belongs to; its file then stands with the facts. */
   place?: DocumentPlace;
+  /** The name of what holds it, as the reader may press it. */
+  holder?: ReactNode;
   title: string;
   /** The id of the text's own first heading, which `title` stands for. */
   titleAnchor?: string;
@@ -32,7 +34,7 @@ interface Props {
 }
 
 /** A document's file, its name, and its facts: the head of every document read in the app. */
-export function DocumentHead({ path = null, unsaved, place, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
+export function DocumentHead({ path = null, unsaved, place, holder, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
   return (
     <header data-testid={testIds.head} className={cn(DOCUMENT_COLUMN, 'pt-7', className)}>
       <div className="relative">
@@ -41,7 +43,7 @@ export function DocumentHead({ path = null, unsaved, place, title, titleAnchor, 
           {before}
           <div className="min-w-0 flex-1 text-body leading-body text-[color:var(--color-text-tertiary)]">
             {place ? (
-              place.holder ? <p data-testid="doc-holder" title={place.holder.name} className="truncate">{place.holder.name}</p> : null
+              holder
             ) : path !== null ? (
               <DocumentPath path={path} testId={testIds.path ?? 'document-path'} />
             ) : (

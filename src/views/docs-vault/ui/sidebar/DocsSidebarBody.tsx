@@ -45,6 +45,7 @@ import { DOCS_TREE_GROUPS, DOCS_TREE_SORTS } from "@/shared/lib/navigation/scree
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { cn } from "@/shared/lib/cn";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
+import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { pageRowClass } from "@/shared/ui/page-ground";
 import { fieldClass } from '@/shared/ui/control-class';
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
@@ -575,7 +576,7 @@ export function DocsSidebarBody({
                             onClick={() => onSelect(doc.slug)}
                             className={cn("group relative", pageRowClass(active, "pr-5"), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                           >
-                            <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
+                            <DocumentMark doc={doc} />
                             <span className="min-w-0 flex-1 truncate">
                               {resolveLocaleDisplayName(doc.frontmatter, locale, doc.title)}
                             </span>
@@ -730,11 +731,7 @@ export function DocsSidebarBody({
                       onClick={() => onSelect(slug)}
                       className={cn("group relative", pageRowClass(false), "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                     >
-                      <FileText
-                        size={ICON_SIZE.sm}
-                        className="flex-none opacity-60"
-                        aria-hidden
-                      />
+                      <DocumentMark doc={d} />
                       <span className="truncate">
                         {resolveLocaleDisplayName(d.frontmatter, locale, d.title)}
                       </span>
@@ -791,4 +788,10 @@ export function DocsSidebarBody({
       ) : null}
     </div>
   );
+}
+
+/** The kind of a row in a list that mixes kinds; the page mark for one the map never draws. */
+function DocumentMark({ doc }: { doc: VaultDoc }) {
+  const kind = doc.frontmatter?.kind;
+  return <OntologyMapKindGlyph kind={typeof kind === "string" ? kind.trim() : ""} size={ICON_SIZE.sm} className="flex-none" />;
 }

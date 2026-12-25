@@ -75,6 +75,7 @@ For a screen where a person picks one thing from a list and reads or works on it
 | Joined row | What is open, in the list and in the tab row, takes the page's ground and touches the page: no box, underline or line between them. Every other row ends 10px before the page. A closed folder that holds the open document joins in its place. |
 | On the page | A question or a notice is `--color-overlay-2`. A field to write in is cut back down to `--color-canvas` with a `--color-border-soft` edge. |
 | Ink | Quaternary ink only directly on the page (4.6:1); on a piece of the page use tertiary, and `--color-danger-text-strong` for red. `PAGE_GROUND` gives the kind marks their brightest ink. |
+| Pointed at | A row or a tab that is not open answers with `--color-overlay-1` and secondary ink at most: a stronger ground is one step from the page's and reads as a second open one. |
 | No motion on the joined row | It neither lifts nor shrinks, or it would tear off its page. |
 
 ### Place marks

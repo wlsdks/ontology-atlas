@@ -118,7 +118,7 @@ export function DocsVaultTabStrip({
               ? "left"
               : undefined
       }
-      className="docs-vault-tab-strip flex h-full min-w-0 flex-1 items-stretch overflow-x-auto pl-3"
+      className="docs-vault-tab-strip flex h-full min-w-0 flex-1 items-stretch overflow-x-auto pl-3 [--map-node-hole-fill:var(--map-node-stroke-element)]"
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
     >
       {tabs.map((tab) => {
@@ -132,7 +132,7 @@ export function DocsVaultTabStrip({
               "group relative mt-1.5 flex flex-none items-stretch rounded-t-card transition-colors",
               active
                 ? PAGE_GROUND
-                : "hover:bg-[color:var(--color-overlay-2)]",
+                : "hover:bg-[color:var(--color-overlay-1)]",
             )}
             style={{
               minWidth: "var(--docs-tab-min)",
@@ -155,9 +155,9 @@ export function DocsVaultTabStrip({
                 shape: "row",
                 stacked: true,
                 size: "sm",
-                tone: active ? "default" : "muted",
+                tone: active ? "strong" : "muted",
                 className: cn(
-                  "min-w-0 flex-1 gap-1.5 pl-3 pr-1",
+                  "min-w-0 flex-1 gap-1.5 rounded-tl-card pl-3 pr-1",
                   !active && "group-hover:text-[color:var(--color-text-secondary)]",
                 ),
               })}

@@ -19,11 +19,11 @@ const folder = (projects: string[], ...docs: VaultDoc[]) => ({
 });
 
 it('puts a capability under its domain by the name the reader sees', () => {
-  expect(documentPlace(refund, folder([], payment))).toEqual({ kind: 'capability', holder: { kind: 'domain', name: '결제' } });
+  expect(documentPlace(refund, folder([], payment))).toEqual({ kind: 'capability', holder: { kind: 'domain', name: '결제', slug: 'domains/payment' } });
 });
 
 it('keeps the written name of a domain that has no document, and holds nothing without one', () => {
-  expect(documentPlace(refund, folder([]))).toEqual({ kind: 'capability', holder: { kind: 'domain', name: 'payment' } });
+  expect(documentPlace(refund, folder([]))).toEqual({ kind: 'capability', holder: { kind: 'domain', name: 'payment', slug: null } });
   expect(documentPlace(doc('elements/card', { kind: 'element' }), folder([]))).toEqual({ kind: 'element', holder: null });
 });
 

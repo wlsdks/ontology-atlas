@@ -29,6 +29,8 @@ interface Props {
   titleAnchor?: string;
   projects: readonly FolderProject[];
   place: DocumentPlace;
+  /** Opens the document this one belongs to. */
+  onOpenHolder: (slug: string) => void;
   propertyCount: number;
   /** What the person may do with the file, at the right end of its line. */
   actions?: ReactNode;
@@ -40,7 +42,7 @@ interface Props {
 }
 
 /** Where a document stands on the map, its name, its file, and the few facts a reader weighs it by. */
-export function DocumentTop({ doc, title, titleAnchor, projects, place, propertyCount, actions, onOpenProperties, onChooseKind, wayBackIsMap }: Props) {
+export function DocumentTop({ doc, title, titleAnchor, projects, place, onOpenHolder, propertyCount, actions, onOpenProperties, onChooseKind, wayBackIsMap }: Props) {
   const t = useTranslations('docsVault.documentHead');
   const kindLabel = useOntologyKindLabel();
   const formatDay = useDayFormat();
@@ -53,6 +55,7 @@ export function DocumentTop({ doc, title, titleAnchor, projects, place, property
   return (
     <DocumentHead
       place={place}
+      holder={<HolderName holder={place.holder} onOpen={onOpenHolder} />}
       title={title}
       titleAnchor={titleAnchor}
       actions={actions}
@@ -91,5 +94,20 @@ export function DocumentTop({ doc, title, titleAnchor, projects, place, property
         </Link>
       ) : null}
     </DocumentHead>
+  );
+}
+
+/** What the document belongs to, by name; a press opens it when the folder has a document for it. */
+function HolderName({ holder, onOpen }: { holder: DocumentPlace['holder']; onOpen: (slug: string) => void }) {
+  const t = useTranslations('docsVault.documentHead');
+  const kindLabel = useOntologyKindLabel();
+  if (!holder) return null;
+  const { slug, name } = holder;
+  const says = t('holder', { kind: kindLabel(holder.kind), name });
+  if (slug === null) return <p data-testid="doc-holder" title={says} className="truncate">{name}</p>;
+  return (
+    <button type="button" data-testid="doc-holder" title={says} aria-label={says} onClick={() => onOpen(slug)} className={cn(CONNECT_STAGE_LINK_CLASS, 'max-w-full')}>
+      <span className="truncate">{name}</span>
+    </button>
   );
 }
