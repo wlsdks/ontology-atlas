@@ -123,8 +123,7 @@
     "notifyGroupMap": "地图上",
     "notifyGroupInbox": "地图上的收件箱（铃铛图标）",
     "runtimes": {
-      "diskNote": "开始对话时，Atlas 会在应用内为该智能体建立自己的设置文件夹，不会动你自己的设置。Claude 会在那里与终端分开登录一次，并由 Claude 自己保存该登录。Codex 使用终端的登录：登录文件只会链接，不会复制。",
-      "hintLabel": "开始对话时会创建什么"
+      "diskNote": "开始对话时，Atlas 会在应用内为该智能体建立自己的设置文件夹，不会动你自己的设置。Claude 会在那里与终端分开登录一次，并由 Claude 自己保存该登录。Codex 使用终端的登录：登录文件只会链接，不会复制。"
     },
     "scope": {
       "computer": "这台电脑",
