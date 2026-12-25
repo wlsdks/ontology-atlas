@@ -215,16 +215,13 @@ fn number(digits: &[u8]) -> Option<u16> {
 }
 
 /// `output` without the questions in it that a terminal answers as if they were typed: drawn a
-/// second time, each would type its answer into whatever runs by then.
+/// second time, each would type its answer into whatever runs by then. A sequence that a question broke
+/// off draws nothing and goes with it: left there, it could make a new question of what follows.
 pub(crate) fn without_questions(output: impl Iterator<Item = u8>) -> Vec<u8> {
     let mut kept = Vec::with_capacity(output.size_hint().0);
     let mut tokens = Tokens::default();
     let mut token_start = 0;
     for byte in output {
-        // A sequence broken off by the next escape is no token of its own.
-        if byte == ESCAPE && tokens.place != Place::Text {
-            token_start = kept.len();
-        }
         kept.push(byte);
         match tokens.read(byte) {
             Read::Inside => continue,
@@ -261,6 +258,8 @@ fn is_question(sequence: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     fn kept(output: &str) -> String {
@@ -372,7 +371,73 @@ mod tests {
         }
         let drawn = "\x1b[1;31m한글\x1b[0m\x1b]0;what?\x07\x1b]8;;http://x/?q=1\x1b\\link\x1b]8;;\x1b\\\x1b[8;24;80t\x1b[>4;1m\x1b[>4n\x1b[?25h\x1b[2 q\r\n";
         assert_eq!(kept(drawn), drawn);
-        assert_eq!(kept("\x1b[1\x1b[6n."), "\x1b[1.");
+        assert_eq!(kept("한\x1b[6\x1b[6nn"), "한n");
         assert_eq!(kept("cut in \x1b[6"), "cut in \x1b[6");
+    }
+
+    /// Parts of sequences, whole ones and text, so that what is broken off and what follows meet.
+    fn output() -> impl Strategy<Value = String> {
+        const PIECES: [&str; 40] = [
+            "\x1b",
+            "\x1b[",
+            "\x1b]",
+            "\x1bP",
+            "\x1b\\",
+            "\x07",
+            "\x18",
+            "\x05",
+            "[",
+            "]",
+            "?",
+            ">",
+            "<",
+            "=",
+            ";",
+            "$",
+            "+",
+            "0",
+            "6",
+            "14",
+            "1049",
+            "2004",
+            "11",
+            "52;c",
+            "n",
+            "c",
+            "h",
+            "l",
+            "u",
+            "m",
+            "t",
+            "x",
+            "p",
+            "q",
+            "Z",
+            "한",
+            "\x1b[6n",
+            "\x1b[?1049h",
+            "\x1b[>1u",
+            "\x1b[<u",
+        ];
+        proptest::collection::vec(proptest::sample::select(&PIECES[..]), 0..14)
+            .prop_map(|pieces| pieces.concat())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 4000, failure_persistence: None, ..ProptestConfig::default() })]
+
+        #[test]
+        fn an_output_without_its_questions_holds_none(output in output()) {
+            let once = kept(&output);
+            prop_assert_eq!(kept(&once), once, "of {:?}", output);
+        }
+
+        #[test]
+        fn a_terminal_told_the_settings_has_them(output in output()) {
+            let told = String::from_utf8(after(&output).settings()).unwrap();
+            let again = after(&told);
+            prop_assert!(again.is_between_tokens(), "{told:?}");
+            prop_assert_eq!(String::from_utf8(again.settings()).unwrap(), told, "of {:?}", output);
+        }
     }
 }
