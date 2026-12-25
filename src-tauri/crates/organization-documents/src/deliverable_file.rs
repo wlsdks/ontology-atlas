@@ -7,9 +7,7 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use vault_document::Document;
 
-use crate::organization_document::{
-    OrganizationDocument, Unreadable, lines_with_headings, text_to_the_end_under,
-};
+use crate::organization_document::{OrganizationDocument, Unreadable, lines_with_headings};
 use crate::shape::is_date;
 use crate::source_text::squash;
 
@@ -105,11 +103,6 @@ pub fn is_deliverable_path(path: &str) -> bool {
         .is_some_and(|name| {
             !name.is_empty() && !name.contains(['/', '\\']) && !name.starts_with(['_', '.'])
         })
-}
-
-/// The text under `## Mine` of any file, to its end: what an agent's write must leave as it was.
-pub fn mine_of(text: &str) -> String {
-    text_to_the_end_under(text, MINE)
 }
 
 /// Why a file is not read as a deliverable.
@@ -584,7 +577,10 @@ mod tests {
         let found = read(&with_mine);
         assert_eq!(found.mine, Some(true));
         assert_eq!(found.sections.map(|sections| sections.len()), Ok(5));
-        assert_eq!(mine_of(&with_mine), "My own note.\n\n## Later\nMore.");
+        assert_eq!(
+            crate::organization_document::text_to_the_end_under(&with_mine, MINE),
+            "My own note.\n\n## Later\nMore."
+        );
         let mine_too_early = WEEKLY.replace("## Five\n", "## Mine\n");
         assert_eq!(
             problem(&mine_too_early).map(|found| found.0),

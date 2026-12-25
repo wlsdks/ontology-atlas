@@ -82,7 +82,7 @@ fn unsupported_platform_refuses_every_archive_entrypoint_without_creating_files(
 /// A save cut short at quit leaves this file; the next vault open must remove it.
 #[test]
 fn a_leftover_transition_temporary_is_removed_by_the_vault_open_sweep() {
-    let name = confined_files::next_create_temporary_name();
+    let name = confined_files::create_temporary_name(41, 0x18f, 0);
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join(format!(
         "atlas-transition-leftover-{}-{name}",

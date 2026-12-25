@@ -369,11 +369,6 @@ fn scalar_text(scalar: &Scalar<'_>) -> FieldValue {
     }
 }
 
-/// The text under `## My reading` of any file, read or not as a document.
-pub fn my_reading_of(text: &str) -> String {
-    text_to_the_end_under(text, MY_READING)
-}
-
 /// Whether an agent's write leaves a person's own section as it is on disk. The section is compared
 /// below its heading and below the first line that spells it, in code or not: a fence that
 /// was never closed makes code of all below it, and what a person wrote there is still theirs.
@@ -566,7 +561,10 @@ mod tests {
             ["Summary", "Open questions", "My reading"]
         );
         assert_eq!(document.my_reading, "Mine.\n\n## Later\nAfter the meeting.");
-        assert_eq!(my_reading_of(&text), document.my_reading);
+        assert_eq!(
+            text_to_the_end_under(&text, MY_READING),
+            document.my_reading
+        );
         let open = DOCUMENT.replace(
             "- Is there a form?\n",
             "- Is there a form?\n## Aside\n- Who keeps the form?\n",

@@ -216,11 +216,11 @@ mod tests {
         let root = root_temp.path().join(format!(
             "atlas-analysis-leftover-{}-{}",
             std::process::id(),
-            confined_files::next_create_temporary_name()
+            confined_files::create_temporary_name(41, 0x18f, 0)
         ));
         let leftover = root
             .join(ARCHIVE_DIRECTORY)
-            .join(confined_files::next_create_temporary_name());
+            .join(confined_files::create_temporary_name(41, 0x18f, 0));
         fs::create_dir_all(leftover.parent().unwrap()).unwrap();
         fs::write(&leftover, "partial").unwrap();
         let root = confined_files::verbatim::canonicalize(root).unwrap();

@@ -42,7 +42,6 @@ pub use answer_certainty::{
 pub use cases::{CASES_MAX, JobCase, PastedCases, read_cases};
 pub use deliverable_file::{
     DELIVERABLES_DIR, DeliverableFile, DeliverableKind, DeliverableProblem, is_deliverable_path,
-    mine_of,
 };
 pub use deliverables::{
     Cite, CitedAnswer, Deliverable, DeliverableLine, DeliverableSection, Deliverables,
@@ -83,7 +82,6 @@ pub use meeting_brief::{
 pub use organization_chart::{OrganizationChart, organization_chart};
 pub use organization_document::{
     ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim, Unreadable,
-    my_reading_of,
 };
 pub use organization_graph::{
     HOME_RELATIONS, OrganizationGraph, OrganizationLink, OrganizationNode, organization_graph,

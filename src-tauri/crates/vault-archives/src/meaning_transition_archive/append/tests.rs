@@ -122,7 +122,7 @@ fn a_temporary_left_beside_a_member_leaves_the_bundle_published_and_retryable() 
     assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
     fs::hard_link(
         folder.join(&first.artifacts[0].file_name),
-        folder.join(confined_files::next_create_temporary_name()),
+        folder.join(confined_files::create_temporary_name(41, 0x18f, 0)),
     )
     .unwrap();
 
