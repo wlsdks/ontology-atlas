@@ -163,6 +163,8 @@ Website: none
 
 If 1 or 3 fails, it is not built. If fewer than 14 tasks of line 6 reach their end, nor is it: a hand that stops at every menu is what the owner calls "can it not even do this". If only web content fails, apps drawn by a web page go to the browser's view and native apps go on. If only the borrowed hand fails, the probe is grown into Atlas's own.
 
+**Measured the same evening:** lines 1, 2, 3 and 5 passed. Line 6 was missed by the borrowed hand; line 4 held for updates only; line 7 and the other agents of line 6 were not judged.
+
 ## Acceptance criteria
 
 1. **The right copy.** Given an installed app and a new copy of the same name, when the agent presses, then only the new copy changes. *Built app, new.*
@@ -183,7 +185,10 @@ If 1 or 3 fails, it is not built. If fewer than 14 tasks of line 6 reach their e
 
 ## Owner question
 
-None open. Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
+**One open since slice 0:** the hand. The borrowed one reached the end of 5 of 20 tasks with the app behind, where 14 were needed; our own small probe reached 16 ([figures](../research/2026-12-25-a-hand-for-desktop-apps.md#tried-on-a-mac)).
+By the rule above only the borrowed hand failed, so the probe would be grown into Atlas's own. That overturns point 2 below. Until the owner answers, nothing of this plan is built.
+
+Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
 
 1. **Reach:** at first only apps the project builds.
 2. **Hand:** the open-source agent-desktop, behind Atlas's own door.
@@ -193,3 +198,4 @@ None open. Decided by the owner on 2026-12-25 (record `c0c52617`), each as recom
 
 - 2026-12-25: first draft, then a review that took it to be wrong. It removed pressing again by itself, added recognition by path and by the project's own identifier, found that a window behind cannot do pop-up menus, dialogs and Save-like commands (step 8 and line 6), and added the comparison with Claude Code's function.
 - 2026-12-25: the owner decided the three questions; how slice 0 is done moved into a page of its own.
+- 2026-12-25: slice 0 measured. The hand is an open question again; pop-up menus and dialogs did open with the app behind, against step 8 of the flow, in SwiftUI and Tauri but not in Electron.
