@@ -404,8 +404,8 @@ fn a_command_named_past_a_front_door_is_refused() {
         "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
     ] {
         only(
-            &of("src/project_source/screen_tests.rs", text),
-            "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does",
+            &of("src/source_text.rs", text),
+            "[T24] `src/source_text.rs` names `git::commands`: only `lib.rs` does",
         );
     }
     only(
@@ -496,6 +496,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "src/git/recheck.rs",
             "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
             "connected_code",
+        ),
+        (
+            "src/acp.rs",
+            "use source_library::library::file_hashing;",
+            "source_library",
         ),
     ] {
         only(

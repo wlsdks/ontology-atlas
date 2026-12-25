@@ -544,7 +544,7 @@ describe('focused check suggestions', () => {
   });
 
   it('runs the native bridge tests for code split out of the crate root', () => {
-    for (const path of ['src-tauri/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs']) {
+    for (const path of ['src-tauri/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs', 'src-tauri/crates/source-library/src/project_source/screen.rs']) {
       assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:desktop:bridge'), path);
     }
   });

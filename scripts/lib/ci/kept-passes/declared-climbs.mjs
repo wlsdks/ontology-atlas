@@ -165,7 +165,7 @@ export const DECLARED_CLIMBS = {
     reads: ['docs/experiments', 'tests/fixtures/experiment-records'],
     notRead: ['README.md', 'docs', 'samples'],
   },
-  'src-tauri/src/library/note_vault/tests.rs': {
+  'src-tauri/crates/source-library/src/library/note_vault/tests.rs': {
     why: 'walks a temporary vault, looks above it for a Git folder, and lists the records set aside there',
     climbs: [
       'if !temp.ancestors().any(|folder| folder.join(".git").exists())',

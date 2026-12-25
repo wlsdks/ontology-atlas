@@ -80,7 +80,7 @@ transport calls the dispatcher and checks nothing itself".
 | **keeper socket** | vc-3 per frame | the keeper's framed wire | none: it carries bytes the engine has already checked, and the keeper reads none of them |
 | a deep link | 4,096 bytes of payload (today, `deep_link.rs:23`) | one scheme, one destination, one key | becomes one act through the dispatcher; today it is logged and dropped on any refusal, which stays |
 | a second launch | arguments are ignored (today, `lib.rs:205-207`) | none | none; stays |
-| dropped files | 20,000 files, depth 8 (today, `library/dropped.rs:22-24`) | paths come from the OS, never from the page | become one fetch's input; the caps become limits |
+| dropped files | 20,000 files, depth 8 (today, `source-library/src/library/dropped.rs:24-28`) | paths come from the OS, never from the page | become one fetch's input; the caps become limits |
 
 A line from an agent program is not an input in this sense: it is read by the adapter under its
 own ceiling (16 MiB a line today, `acp/session/agent_process.rs:56`) and judged by the turn

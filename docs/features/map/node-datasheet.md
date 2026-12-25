@@ -22,7 +22,7 @@ routes: [/topology]
   binding and receipt.
 - **The recorded code folder is gone, or cannot be read here** → Rust answers which, once for
   every screen (`src-tauri/crates/project-source/src/screen_source.rs`,
-  `src-tauri/src/project_source/screen.rs`). A folder that is not on the disk (the project was
+  `src-tauri/crates/source-library/src/project_source/screen.rs`). A folder that is not on the disk (the project was
   moved or renamed, or its drive is not attached) counts as not connected on the map, Harness,
   Review and Running: each names the old path in one sentence and offers the repository around the
   open folder first, with another folder beside it. A folder that is there and that this app may

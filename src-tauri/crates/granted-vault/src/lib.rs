@@ -88,6 +88,11 @@ pub use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.
 pub use scope::vault_root_rejection;
 
+// Shown to a person.
+
+/// Shows what a caller's own check passed, selected in the folder that holds it.
+pub use file_browser::select as select_in_file_manager;
+
 // Which path does this name in a vault?
 
 /// The parts below the vault, or a refusal of a path that climbs out.

@@ -39,16 +39,16 @@ import {
  *
  * The gate compares the **rules**, not the walks. Both walks run one table,
  * `tests/fixtures/source-discovery-cases.json`, through `source-discovery-cases.contract.test.ts`
- * (TypeScript) and the `tests.rs` files under `src-tauri/src/library/` (Rust), planting each row as
+ * (TypeScript) and the `tests.rs` files under `src-tauri/crates/source-library/src/library/` (Rust), planting each row as
  * a file.
  */
 const repoRoot = resolve(__dirname, '../../..');
 const rustSource = readFileSync(
-  resolve(repoRoot, 'src-tauri/src/library/discovery_rules.rs'),
+  resolve(repoRoot, 'src-tauri/crates/source-library/src/library/discovery_rules.rs'),
   'utf8',
 );
 const walkSource = readFileSync(
-  resolve(repoRoot, 'src-tauri/src/library/source_discovery.rs'),
+  resolve(repoRoot, 'src-tauri/crates/source-library/src/library/source_discovery.rs'),
   'utf8',
 );
 

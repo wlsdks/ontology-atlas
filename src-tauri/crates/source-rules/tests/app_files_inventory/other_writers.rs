@@ -228,15 +228,15 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "the index of the agent's memory folder, on Keep",
     ),
     (
-        "ontology_atlas::library::source_copy::copy_source_into",
+        "source_library::library::source_copy::copy_source_into",
         "a source the person adds to the vault",
     ),
     (
-        "ontology_atlas::library::source_copy::create_copy",
+        "source_library::library::source_copy::create_copy",
         "a source the person adds to the vault",
     ),
     (
-        "ontology_atlas::library::source_copy::place_source_at",
+        "source_library::library::source_copy::place_source_at",
         "a source the person adds to the vault",
     ),
     (

@@ -4415,6 +4415,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "source-library",
  "source-scan",
  "started-work",
  "task-changes",
@@ -5976,6 +5977,38 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 7.0.8",
+]
+
+[[package]]
+name = "source-library"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "open-folder",
+ "project-source",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-git-settings",
+ "ts-rs",
+ "vault-document",
+ "vault-index",
+ "wiki-pages",
 ]
 
 [[package]]

@@ -538,7 +538,7 @@ newer_case = "a_newer_project_sources_file_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "note-vault-copies.json"
-owner = "ontology_atlas::library::note_vault::copies_record"
+owner = "source_library::library::note_vault::copies_record"
 written_by = ["record_folder"]
 kind = "record"
 format = 1

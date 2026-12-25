@@ -167,8 +167,9 @@ export const rules = [
     reason: 'native macOS vault bridge changed',
     matches: [
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-[a-z-]+(?:\.test)?\.ts$/,
-      /^src-tauri\/src\/(?:lib\.rs|acp\/(?:runtime|session)\.rs|(?:app_shell|project_source|webview_verify)\/[^/]+\.rs|open_vault\/(?:document_answers|edit|for_you|history_stamp|map_analysis_record|recorded_unknowns)\.rs)$/,
+      /^src-tauri\/src\/(?:lib\.rs|acp\/(?:runtime|session)\.rs|(?:app_shell|webview_verify)\/[^/]+\.rs|open_vault\/(?:document_answers|edit|for_you|history_stamp|map_analysis_record|recorded_unknowns)\.rs)$/,
       /^src-tauri\/crates\/granted-vault\/src\/(?:[^/]+|index\/rows|temporary_files\/[^/]+)\.rs$/,
+      /^src-tauri\/crates\/source-library\/src\/project_source(?:\/[^/]+)?\.rs$/,
       /^src-tauri\/Cargo\.(?:toml|lock)$/,
     ],
   },

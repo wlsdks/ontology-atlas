@@ -80,6 +80,7 @@ members = [
   "crates/granted-vault",
   "crates/connected-code",
   "crates/git-calls",
+  "crates/source-library",
   "crates/changed-file",
 ]
 
@@ -311,6 +312,8 @@ granted-vault = { path = "crates/granted-vault" }
 connected-code = { path = "crates/connected-code" }
 # Every run of Git, which repository a folder is in and whose turn it is; `src/git.rs` lends it.
 git-calls = { path = "crates/git-calls" }
+# The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
+source-library = { path = "crates/source-library" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.

@@ -25,6 +25,7 @@ use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
 use model_calls::llm_audit;
+use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
 
@@ -55,7 +56,6 @@ mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
 mod jev;
-mod library;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -65,7 +65,6 @@ mod area_crates;
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;
-mod project_source;
 mod rfc3339;
 mod secrets;
 mod source_search;
@@ -1389,5 +1388,36 @@ mod startup_tests {
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
+    }
+
+    #[test]
+    fn inspect_project_source_is_registered_with_the_tauri_invoke_handler() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+
+        assert!(handler.contains("project_source::inspect_project_source,"));
+    }
+
+    /// The plugin's reveal is called as a plain function, so this shows the Windows shell call
+    /// itself succeeds, by the file manager the root names. It opens a real Explorer window, so it runs
+    /// only on CI runners.
+    #[cfg(windows)]
+    #[test]
+    fn reveal_selects_a_real_vault_file_through_the_windows_shell_on_ci() {
+        if std::env::var_os("CI").is_none() {
+            return;
+        }
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-reveal-real");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("docs\\note.md"), "note").unwrap();
+        let vault = root.to_string_lossy().to_string();
+        crate::vault::launch::initialize(None, crate::FILE_BROWSER, |_| None);
+        let shown = crate::library::reveal::reveal_vault_file(vault, "docs\\note.md".into());
+        tauri::async_runtime::block_on(shown).unwrap();
     }
 }

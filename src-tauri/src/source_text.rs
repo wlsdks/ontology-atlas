@@ -267,6 +267,50 @@ mod tests {
         assert_eq!(passage["unitCount"], 3);
     }
 
+    /// A page names a file composed; the disk may hold the name decomposed, or the other way round.
+    #[test]
+    fn a_file_is_read_by_either_form_of_its_name() {
+        let vault = Vault::new();
+        let forms = [
+            "sources/\u{d68c}\u{c758}.md",
+            "sources/\u{1112}\u{116c}\u{110b}\u{1174}.md",
+        ];
+        for on_disk in forms {
+            let file = vault.folder.join("vault").join(on_disk);
+            std::fs::write(&file, b"minutes").unwrap();
+            for asked in forms {
+                let source = SourceFolder::open(&vault.root()).unwrap();
+                assert_eq!(source.snapshot(asked).unwrap().bytes, b"minutes");
+            }
+            std::fs::remove_file(file).unwrap();
+        }
+    }
+
+    /// macOS and Linux allow a backslash in a name, and a badly made archive brings such files.
+    #[cfg(unix)]
+    #[test]
+    fn a_backslash_in_a_name_asked_for_is_a_letter_and_never_a_folder() {
+        let vault = Vault::new();
+        let sources = vault.folder.join("vault/sources");
+        std::fs::create_dir(sources.join("x")).unwrap();
+        let asked = ["x\\a.txt", "x\\\u{d68c}.txt"];
+        for name in asked {
+            std::fs::write(sources.join(name), b"the one asked for").unwrap();
+        }
+        // First alone, then beside the file a replaced backslash would lead to.
+        for beside in [false, true] {
+            if beside {
+                std::fs::write(sources.join("x/a.txt"), b"another").unwrap();
+                std::fs::write(sources.join("x/\u{d68c}.txt"), b"another").unwrap();
+            }
+            for name in asked {
+                let source = SourceFolder::open(&vault.root()).unwrap();
+                let read = source.snapshot(&format!("sources/{name}")).unwrap();
+                assert_eq!(read.bytes, b"the one asked for", "{name}");
+            }
+        }
+    }
+
     #[test]
     fn source_text_outside_the_granted_vault_is_refused() {
         let vault = Vault::new();
