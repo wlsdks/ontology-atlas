@@ -1,7 +1,7 @@
 //! When to ask Claude Code for its session list, so that nobody has to ask it every few seconds.
 //!
 //! Claude Code keeps a small file for each session that runs, `sessions/<pid>.json` in its settings
-//! folder, and was seen to write it when the session's state changes and not while it works on
+//! folder, and writes it as the session's state changes
 //! (`docs/research/2026-12-25-what-an-app-costs-while-nobody-looks.md`). `Watch` tells of such a
 //! write and `Turns` says when it is worth a list, which starts a program.
 //!

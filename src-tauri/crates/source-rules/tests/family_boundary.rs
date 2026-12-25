@@ -537,7 +537,7 @@ const FAMILY: [(&str, &[&str]); 54] = [
     ),
     ("control-tower", &["atlas-contract"]),
     // It is told of changed names by the system and opens no file.
-    ("session-signals", &["notify"]),
+    ("session-signals", &["confined-files", "notify"]),
     // It starts no program, not even Git: nobody chose the folders it looks at.
     (
         "folder-projects",

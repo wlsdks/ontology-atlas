@@ -15,6 +15,8 @@ domain = "hosted-sessions"
 doctest = false
 
 [dependencies]
+# Where a folder behind a link really lies: two settings folders can share one.
+confined-files = { path = "../confined-files" }
 # What tells of a change without asking for one; the copy the app's own watchers link.
 notify = "9"
 

@@ -1,53 +1,63 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
+use confined_files::verbatim::canonicalize;
+use notify::event::ModifyKind;
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
 /// What the system told, on a thread of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Signal {
-    /// A session of this settings folder began, ended or changed its state.
-    Changed(PathBuf),
+    /// The session of this process began, ended or changed its state.
+    Changed { settings: PathBuf, process: u32 },
+    /// The `sessions` folder itself came, went or was put in another's place, and nothing was told
+    /// of the files in it. It is watched again only by a new `Watch`.
+    FolderReplaced { settings: PathBuf },
     /// Notices may have been lost, of any folder.
     SomeMissed,
 }
 
 /// Tells of the sessions of some settings folders until it is dropped.
+///
+/// Dropping it may wait for `tell` to return, so it is dropped neither in `tell` nor while a lock is
+/// held that `tell` takes. A signal may still arrive after the drop.
 #[derive(Debug)]
 pub struct Watch {
     _watcher: Option<RecommendedWatcher>,
     unwatched: Vec<PathBuf>,
 }
 
+/// The settings folders by where their `sessions` really lies, which two of them can share.
+type Places = BTreeMap<PathBuf, Vec<PathBuf>>;
+
 impl Watch {
-    /// Watches the `sessions` folder of each of `settings`.
+    /// Watches the `sessions` folder of each of `settings`. A link is followed now, and not again when
+    /// it is pointed elsewhere.
     pub fn on(settings: &[PathBuf], tell: impl Fn(Signal) + Send + 'static) -> Self {
-        let places: Vec<(PathBuf, PathBuf)> = settings
-            .iter()
-            .map(|folder| (folder.join("sessions"), folder.clone()))
-            .collect();
-        let wanted = places.clone();
-        let pass_on = move |event: notify::Result<Event>| match event {
-            Ok(event) if !event.need_rescan() => {
-                for (sessions, folder) in &places {
-                    if event.paths.iter().any(|path| is_session_in(sessions, path)) {
-                        tell(Signal::Changed(folder.clone()));
-                    }
-                }
+        let mut places = Places::new();
+        let mut unwatched = Vec::new();
+        for folder in settings {
+            match canonicalize(folder.join("sessions")) {
+                Ok(sessions) => places.entry(sessions).or_default().push(folder.clone()),
+                Err(_) => unwatched.push(folder.clone()),
             }
-            _ => tell(Signal::SomeMissed),
-        };
-        let mut watcher = notify::recommended_watcher(pass_on).ok();
-        let mut is_told_of = |sessions: &Path| {
-            watcher.as_mut().is_some_and(|system| {
-                let begun = system.watch(sessions, RecursiveMode::NonRecursive);
+        }
+        let wanted = places.clone();
+        let mut watcher = notify::recommended_watcher(move |event| {
+            for signal in signals_of(&places, &event) {
+                tell(signal);
+            }
+        })
+        .ok();
+        for (sessions, sharing) in wanted {
+            let is_told_of = watcher.as_mut().is_some_and(|system| {
+                let begun = system.watch(&sessions, RecursiveMode::NonRecursive);
                 begun.is_ok()
-            })
-        };
-        let unwatched = wanted
-            .into_iter()
-            .filter(|(sessions, _)| !is_told_of(sessions))
-            .map(|(_, folder)| folder)
-            .collect();
+            });
+            if !is_told_of {
+                unwatched.extend(sharing);
+            }
+        }
         Self {
             _watcher: watcher,
             unwatched,
@@ -55,16 +65,128 @@ impl Watch {
     }
 
     /// The settings folders of which nothing will be told: most often one in which no session ever
-    /// ran, so that it has no `sessions` folder yet.
+    /// ran, so that it has no `sessions` folder yet. Nothing tells when it gets one.
     pub fn unwatched(&self) -> &[PathBuf] {
         &self.unwatched
     }
 }
 
-/// Whether `path` is a session's own file in `sessions`: a process number and `.json`.
-fn is_session_in(sessions: &Path, path: &Path) -> bool {
-    let pid = path.file_name().and_then(|name| name.to_str());
-    let pid = pid.and_then(|name| name.strip_suffix(".json"));
-    path.parent() == Some(sessions)
-        && pid.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|byte| byte.is_ascii_digit()))
+fn signals_of(places: &Places, event: &notify::Result<Event>) -> Vec<Signal> {
+    let Ok(event) = event else {
+        return vec![Signal::SomeMissed];
+    };
+    if event.need_rescan() {
+        return vec![Signal::SomeMissed];
+    }
+    // Linux tells of a file that was only opened, which the list itself may do.
+    if matches!(event.kind, EventKind::Access(_)) {
+        return vec![];
+    }
+    let is_of_a_name = matches!(
+        event.kind,
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+    );
+    let mut signals = Vec::new();
+    for path in &event.paths {
+        let as_place = places.get(path).filter(|_| is_of_a_name);
+        for settings in as_place.into_iter().flatten().cloned() {
+            signals.push(Signal::FolderReplaced { settings });
+        }
+        let sharing = path.parent().and_then(|sessions| places.get(sessions));
+        if let (Some(sharing), Some(process)) = (sharing, process_of(path)) {
+            for settings in sharing.iter().cloned() {
+                signals.push(Signal::Changed { settings, process });
+            }
+        }
+    }
+    signals
+}
+
+/// The process whose session's own file this is, `<pid>.json`. A key beside it is no such file.
+fn process_of(path: &Path) -> Option<u32> {
+    let pid = path.file_name()?.to_str()?.strip_suffix(".json")?;
+    let is_a_number = pid.bytes().all(|byte| byte.is_ascii_digit());
+    pid.parse().ok().filter(|_| is_a_number)
+}
+
+#[cfg(test)]
+mod tests {
+    use notify::event::{AccessKind, CreateKind, DataChange, Flag, RemoveKind};
+
+    use super::*;
+
+    fn told(kind: EventKind, paths: &[&str]) -> Vec<Signal> {
+        let places = Places::from([
+            ("/real".into(), vec!["/own".into(), "/work".into()]),
+            ("/other/sessions".into(), vec!["/other".into()]),
+        ]);
+        let paths = paths.iter().map(PathBuf::from).collect();
+        let event = Event {
+            paths,
+            ..Event::new(kind)
+        };
+        signals_of(&places, &Ok(event))
+    }
+
+    fn changed(settings: &str, process: u32) -> Signal {
+        let settings = settings.into();
+        Signal::Changed { settings, process }
+    }
+
+    const WRITTEN: EventKind = EventKind::Modify(ModifyKind::Data(DataChange::Content));
+
+    #[test]
+    fn a_write_is_told_for_every_settings_folder_that_shares_the_place() {
+        let paths = ["/real/7.json", "/other/sessions/8.json"];
+        let expected = [
+            changed("/own", 7),
+            changed("/work", 7),
+            changed("/other", 8),
+        ];
+        assert_eq!(told(WRITTEN, &paths), expected);
+    }
+
+    #[test]
+    fn only_a_sessions_own_file_counts() {
+        for path in [
+            "/real/7.key",
+            "/real/7.abc.key",
+            "/real/.json",
+            "/real/+7.json",
+            "/real/notes.json",
+            "/real/7.json/8.json",
+            "/elsewhere/7.json",
+            "/real",
+        ] {
+            assert_eq!(told(WRITTEN, &[path]), [], "{path}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_was_only_opened_is_no_change() {
+        assert_eq!(
+            told(EventKind::Access(AccessKind::Any), &["/real/7.json"]),
+            []
+        );
+    }
+
+    #[test]
+    fn a_folder_that_comes_or_goes_is_told_as_replaced() {
+        for kind in [
+            EventKind::Create(CreateKind::Folder),
+            EventKind::Remove(RemoveKind::Folder),
+        ] {
+            let settings = "/other".into();
+            let replaced = Signal::FolderReplaced { settings };
+            assert_eq!(told(kind, &["/other/sessions"]), [replaced]);
+        }
+    }
+
+    #[test]
+    fn a_lost_notice_and_an_error_are_told_as_missed() {
+        let lost = Event::new(EventKind::Other).set_flag(Flag::Rescan);
+        for event in [Ok(lost), Err(notify::Error::generic("broken"))] {
+            assert_eq!(signals_of(&Places::new(), &event), [Signal::SomeMissed]);
+        }
+    }
 }

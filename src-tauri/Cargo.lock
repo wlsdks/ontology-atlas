@@ -5729,6 +5729,7 @@ dependencies = [
 name = "session-signals"
 version = "0.1.0"
 dependencies = [
+ "confined-files",
  "notify",
  "tempfile",
 ]

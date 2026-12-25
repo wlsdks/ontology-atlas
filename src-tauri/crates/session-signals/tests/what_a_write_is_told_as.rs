@@ -33,10 +33,20 @@ fn write(folder: &Path, name: &str) {
     fs::write(folder.join("sessions").join(name), "{}").expect("a file of a session");
 }
 
-/// Passes over what is told of others until `folder` is.
-fn wait_for(told: &Receiver<Signal>, folder: &Path) {
-    let changed = Signal::Changed(folder.to_path_buf());
-    while told.recv_timeout(PATIENCE).expect("a signal in time") != changed {}
+fn is_of(signal: &Signal, folder: &Path) -> bool {
+    matches!(signal, Signal::Changed { settings, .. } if settings == folder)
+}
+
+/// What is told up to the first change in `folder`, that one left out.
+fn told_before(told: &Receiver<Signal>, folder: &Path) -> Vec<Signal> {
+    let mut before = Vec::new();
+    loop {
+        let signal = told.recv_timeout(PATIENCE).expect("a signal in time");
+        if is_of(&signal, folder) {
+            return before;
+        }
+        before.push(signal);
+    }
 }
 
 #[test]
@@ -49,34 +59,28 @@ fn a_session_that_begins_changes_or_ends_is_told_with_its_settings_folder() {
     let (watch, told) = watch(&[&own, &work]);
     assert_eq!(watch.unwatched(), [] as [PathBuf; 0]);
     write(&own, "42.json");
-    wait_for(&told, &own);
+    told_before(&told, &own);
     // What the first write was told as is over once a later one of another folder is told.
     write(&work, "41.json");
-    wait_for(&told, &work);
+    told_before(&told, &work);
     fs::remove_file(own.join("sessions/42.json")).expect("the session's file");
-    wait_for(&told, &own);
+    told_before(&told, &own);
 }
 
 #[test]
-fn a_key_and_any_other_file_beside_a_session_are_passed_over() {
+fn a_key_beside_a_session_is_passed_over() {
     let root = tempdir().expect("a folder");
     let (own, work) = (
         settings_folder(&root, "own"),
         settings_folder(&root, "work"),
     );
     let (_watch, told) = watch(&[&own, &work]);
-    fs::create_dir(own.join("sessions/43.json.d")).expect("a folder");
-    for name in [
-        "41.abc.key",
-        "41.key",
-        ".json",
-        "notes.json",
-        "43.json.d/41.json",
-    ] {
+    for name in ["41.abc.key", "41.key", "notes.json"] {
         write(&own, name);
     }
     write(&work, "41.json");
-    assert_eq!(told.recv_timeout(PATIENCE), Ok(Signal::Changed(work)));
+    let before = told_before(&told, &work);
+    assert!(!before.iter().any(|signal| is_of(signal, &own)));
 }
 
 #[test]
@@ -87,17 +91,32 @@ fn a_settings_folder_in_which_no_session_ever_ran_is_named_and_the_others_are_wa
     let (watch, told) = watch(&[&never, &own]);
     assert_eq!(watch.unwatched(), [never]);
     write(&own, "41.json");
-    assert_eq!(told.recv_timeout(PATIENCE), Ok(Signal::Changed(own)));
+    told_before(&told, &own);
+}
+
+#[test]
+fn a_sessions_folder_that_is_taken_away_is_told_as_replaced() {
+    let root = tempdir().expect("a folder");
+    let own = settings_folder(&root, "own");
+    write(&own, "41.json");
+    let (_watch, told) = watch(&[&own]);
+    fs::remove_dir_all(own.join("sessions")).expect("the folder of the sessions");
+    let replaced = Signal::FolderReplaced { settings: own };
+    while told.recv_timeout(PATIENCE).expect("a signal in time") != replaced {}
 }
 
 #[cfg(unix)]
 #[test]
-fn a_settings_folder_behind_a_link_is_named_as_it_was_given() {
+fn two_settings_folders_that_share_one_sessions_folder_are_both_told() {
     let root = tempdir().expect("a folder");
-    let real = settings_folder(&root, "real");
-    let link = root.path().join("link");
-    std::os::unix::fs::symlink(&real, &link).expect("a link");
-    let (_watch, told) = watch(&[&link]);
-    write(&real, "41.json");
-    assert_eq!(told.recv_timeout(PATIENCE), Ok(Signal::Changed(link)));
+    let own = settings_folder(&root, "own");
+    let other = root.path().join("other");
+    fs::create_dir(&other).expect("a settings folder");
+    std::os::unix::fs::symlink(own.join("sessions"), other.join("sessions")).expect("a link");
+    for shared in [[&own, &other], [&other, &own]] {
+        let (_watch, told) = watch(&shared.map(PathBuf::as_path));
+        write(&own, "41.json");
+        told_before(&told, shared[0]);
+        told_before(&told, shared[1]);
+    }
 }
