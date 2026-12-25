@@ -7,9 +7,8 @@ import { useVaultDocDates } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
 import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/organization-template';
 import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
-import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import { Link } from '@/shared/ui/routing/link';
-import { DocumentHead } from '@/widgets/docs-vault';
+import { DocumentHead, DocumentPath, type DocumentPlace } from '@/widgets/docs-vault';
 import { topologyAddressForDoc } from '../../lib/doc-addresses/topology-address-for-doc';
 import { useDayFormat } from '@/shared/lib/locale-text/use-day-format';
 
@@ -29,7 +28,9 @@ interface Props {
   /** The id of the text's own first heading, which `title` stands for. */
   titleAnchor?: string;
   projects: readonly FolderProject[];
-  domainName: string | null;
+  place: DocumentPlace;
+  /** Opens the document this one belongs to. */
+  onOpenHolder: (slug: string) => void;
   propertyCount: number;
   /** What the person may do with the file, at the right end of its line. */
   actions?: ReactNode;
@@ -40,8 +41,8 @@ interface Props {
   wayBackIsMap: boolean;
 }
 
-/** A document's file, its name, and the few facts a reader weighs it by. */
-export function DocumentTop({ doc, title, titleAnchor, projects, domainName, propertyCount, actions, onOpenProperties, onChooseKind, wayBackIsMap }: Props) {
+/** Where a document stands on the map, its name, its file, and the few facts a reader weighs it by. */
+export function DocumentTop({ doc, title, titleAnchor, projects, place, onOpenHolder, propertyCount, actions, onOpenProperties, onChooseKind, wayBackIsMap }: Props) {
   const t = useTranslations('docsVault.documentHead');
   const kindLabel = useOntologyKindLabel();
   const formatDay = useDayFormat();
@@ -53,15 +54,15 @@ export function DocumentTop({ doc, title, titleAnchor, projects, domainName, pro
   const offMap = offMapReason(doc, projects);
   return (
     <DocumentHead
-      path={`${doc.slug}.md`}
+      place={place}
+      holder={<HolderName holder={place.holder} onOpen={onOpenHolder} />}
       title={title}
       titleAnchor={titleAnchor}
       actions={actions}
-      testIds={{ head: 'docs-reading-head', path: 'docs-editor-path', title: 'docs-reading-title' }}
+      testIds={{ head: 'docs-reading-head', title: 'docs-reading-title' }}
     >
       {kind && offMap === null ? (
-        <span data-testid="doc-map-evidence" data-in-graph="true" data-kind={kind} className="flex flex-none items-center gap-1.5">
-          <OntologyMapKindGlyph kind={kind} size={12} className="flex-none" />
+        <span data-testid="doc-map-evidence" data-in-graph="true" data-kind={kind} className="flex-none">
           {kindLabel(kind)}
         </span>
       ) : offMap !== null ? (
@@ -72,7 +73,7 @@ export function DocumentTop({ doc, title, titleAnchor, projects, domainName, pro
           {t('chooseKind')}
         </button>
       ) : null}
-      {domainName ? <span data-testid="doc-domain" title={domainName} className="min-w-0 truncate">{domainName}</span> : null}
+      <DocumentPath path={`${doc.slug}.md`} testId="docs-editor-path" />
       {changedAt !== null ? (
         <span data-testid="doc-record-time" title={t('changedTitle', { day: formatDay(new Date(changedAt)) })} className="flex-none tabular-nums">
           {formatDay(new Date(changedAt))}
@@ -93,5 +94,20 @@ export function DocumentTop({ doc, title, titleAnchor, projects, domainName, pro
         </Link>
       ) : null}
     </DocumentHead>
+  );
+}
+
+/** What the document belongs to, by name; a press opens it when the folder has a document for it. */
+function HolderName({ holder, onOpen }: { holder: DocumentPlace['holder']; onOpen: (slug: string) => void }) {
+  const t = useTranslations('docsVault.documentHead');
+  const kindLabel = useOntologyKindLabel();
+  if (!holder) return null;
+  const { slug, name } = holder;
+  const says = t('holder', { kind: kindLabel(holder.kind), name });
+  if (slug === null) return <p data-testid="doc-holder" title={says} className="truncate">{name}</p>;
+  return (
+    <button type="button" data-testid="doc-holder" title={says} aria-label={says} onClick={() => onOpen(slug)} className={cn(CONNECT_STAGE_LINK_CLASS, 'max-w-full')}>
+      <span className="truncate">{name}</span>
+    </button>
   );
 }

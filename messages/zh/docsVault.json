@@ -397,6 +397,7 @@
   },
   "documentHead": {
     "offMap": "不在地图上",
+    "holder": "{kind}：{name}",
     "chooseKind": "选择类型",
     "properties": "{count} 个属性",
     "showOnMap": "在地图上查看",
