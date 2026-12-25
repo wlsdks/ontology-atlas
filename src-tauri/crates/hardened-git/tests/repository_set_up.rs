@@ -173,7 +173,11 @@ fn a_hook_that_fails_floods_or_never_ends_leaves_a_worktree_and_is_ended() {
     assert_eq!(heard.len(), 20_000_000);
 
     let pid = planted.base.join("PID");
-    planted.hook(&format!("echo $$ > {}; exec sleep 600", pid.display()));
+    planted.hook(&format!(
+        "echo $$ > {}; while kill -0 {}; do sleep 0.2; done",
+        pid.display(),
+        std::process::id()
+    ));
     let (answer, _) = planted.add("hangs", &|| {
         std::fs::read_to_string(&pid).is_ok_and(|text| text.ends_with('\n'))
     });

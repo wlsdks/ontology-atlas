@@ -347,7 +347,7 @@
         "hint": "{pages} read only the first part of this file, so the rest is not in a wiki page yet."
       },
       "stale": {
-        "label": "changed after its wiki page",
+        "label": "to check",
         "hint": "{pages} was written from a different version of this file, or recorded no hash for it."
       },
       "checking": {
@@ -731,7 +731,7 @@
       "coveredLine": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a wiki page",
       "coveredChecking": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {checking, number} still being checked",
       "coveredPartial": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {partial, number} read in part",
-      "coveredStale": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {stale, number} changed since",
+      "coveredStale": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {stale, plural, one {# needs its page checked} other {# need their pages checked}}",
       "coveredUnreadable": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {unreadable, number} can't be read"
     },
     "brainAgent": "{name}",
@@ -1118,7 +1118,7 @@
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
     "allDone": "No wiki page left to write",
-    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written"
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, plural, one {# needs its page checked} other {# need their pages checked}}"
   },
   "writing": {
     "aria": "Writing wiki pages",

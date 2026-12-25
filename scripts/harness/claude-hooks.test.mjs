@@ -339,9 +339,9 @@ describe('guards that cannot run', () => {
   it('refuse a call when no answer comes in five seconds, and do not wait for a pipe', async () => {
     const bin = await mkdtemp(join(tmpdir(), 'atlas-late-guard-'));
     try {
-      await writeFile(join(bin, 'node'), '#!/bin/sh\nsleep 30\n', { mode: 0o755 });
+      // Gives no answer until the test takes the folder away, or is gone itself.
+      await writeFile(join(bin, 'node'), `#!/bin/sh\nwhile [ -d '${bin}' ] && kill -0 ${process.pid}; do sleep 0.1; done\n`, { mode: 0o755 });
       await eachOf(['block-npm-publish', 'block-unsafe-git', 'block-manual-landing'], async (name) => {
-        // The stand-in would end by itself after 30 seconds, and its call would then pass.
         const reason = await refusalOf(`.claude/hooks/${name}.sh`, 'ls', { env: { PATH: `${bin}:${process.env.PATH}` } });
         assert.match(reason ?? 'ran', /longer than 5 seconds/, name);
       });

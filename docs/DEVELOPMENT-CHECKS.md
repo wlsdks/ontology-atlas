@@ -140,6 +140,12 @@ its silence (`scripts/lib/ci/watched-step.mjs`). A shipped-profile release
 build may be silent for fifteen. Waiting for a heavy slot is not silence, and
 neither is the time a Mac sleeps. Steps are not watched on Windows.
 
+**Programs left behind.** A step that passed fails when a program of its process
+group still runs five seconds later, and so does `pnpm rust:test` for a program
+that lives in the temporary folder the run gives its tests. The program is
+named and ended (`scripts/lib/ci/left-programs.mjs`). One that left both the
+group and the folder is not seen, and no program of another run is looked at.
+
 A script or test that gives a blocking child process its input does so through
 `spawnWithInput` (`scripts/lib/spawn-with-input.mjs`), which has a time limit:
 `spawnSync`'s own `input` can leave both sides waiting forever on macOS
