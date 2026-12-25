@@ -110,6 +110,7 @@ export const VOCABULARY = {
         'agents.models.runnerLmStudio': "a product name",
         'agents.models.runnerLlamaCpp': "a product name",
         'library.rounds.sheet.wherePlaceholder': "example locations, spelled the way each service spells them",
+        'agents.accounts.key': "stands in the address's place where a key signs in; one word per thing with the Models tab",
         'agents.models.keysTitle': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'agents.models.keyLabel': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'agents.models.jev.keyLabel': "a term kept as developers say it; the TermHint beside it carries the explanation",

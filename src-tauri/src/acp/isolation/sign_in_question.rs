@@ -8,6 +8,7 @@
 //! never logged or stored, and nothing else is kept.
 
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -159,13 +160,20 @@ fn run_to_its_end(mut command: Command, reads: bool) -> Option<Said> {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    let ended = command
-        .spawn()
-        .and_then(std::process::Child::wait_with_output);
+    let ended = command.spawn().and_then(|mut child| {
+        let mut told = Vec::new();
+        // It closes what it writes to as it ends, so this waits no longer than `wait`.
+        if let Some(mut stdout) = child.stdout.take()
+            && stdout.read_to_end(&mut told).is_err()
+        {
+            told.clear();
+        }
+        child.wait().map(|status| (status, told))
+    });
     let answer = ended
         .as_ref()
         .ok()
-        .and_then(|output| answer_in(output.status.code()));
+        .and_then(|(status, _)| answer_in(status.code()));
     log::info!(
         "sign-in question: {} after {} ms ({})",
         match answer {
@@ -176,8 +184,7 @@ fn run_to_its_end(mut command: Command, reads: bool) -> Option<Said> {
         started.elapsed().as_millis(),
         ended
             .as_ref()
-            .map_or_else(std::string::ToString::to_string, |output| output
-                .status
+            .map_or_else(std::string::ToString::to_string, |(status, _)| status
                 .to_string())
     );
     let signed_in = answer?;
@@ -186,7 +193,7 @@ fn run_to_its_end(mut command: Command, reads: bool) -> Option<Said> {
         address: ended
             .ok()
             .filter(|_| signed_in)
-            .and_then(|output| terminal_host::address_in(&String::from_utf8_lossy(&output.stdout))),
+            .and_then(|(_, told)| terminal_host::address_in(&String::from_utf8_lossy(&told))),
     })
 }
 

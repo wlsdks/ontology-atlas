@@ -181,6 +181,9 @@ impl Plan {
     }
 }
 
+/// Who is signed in, and the address where the program names one.
+type AskSignIn<'a> = dyn Fn(&Path, &str) -> (CurrentLogin, Option<String>) + 'a;
+
 /// What the plan reads from this computer. Tests swap every part.
 pub(crate) struct Inputs<'a> {
     pub runtime_id: &'a str,
@@ -189,7 +192,7 @@ pub(crate) struct Inputs<'a> {
     pub app_data: &'a Path,
     pub probe: &'a FsProbe<'a>,
     /// Asked only when the program is already here: the sign-in a conversation started now would use.
-    pub sign_in: &'a dyn Fn(&Path, &str) -> (CurrentLogin, Option<String>),
+    pub sign_in: &'a AskSignIn<'a>,
     /// `node::MANAGED_NODE` in the app.
     pub node_artifact: Option<node::ManagedNodeArtifact>,
 }

@@ -330,7 +330,7 @@
     "updateToSee": "Claude Code를 업데이트하면 계정이 보여요",
     "notRead": "계정을 확인하지 못했어요",
     "shellDecides": "셸 설정이 계정을 정해요",
-    "key": "API 키",
+    "key": "API key",
     "endsSoon": "로그인이 {date}에 끝나요",
     "keyUsed": "이 키가 {whose, select, all {모든 계정} computer {터미널 계정} other {{name} 계정}}보다 먼저 쓰여요",
     "before": "전에는 {before}",

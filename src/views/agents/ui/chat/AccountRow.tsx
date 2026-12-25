@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { LIMIT_WINDOWS, type LimitLevel } from '@/entities/agent-usage';
 import type { LimitWords, ShownUsage, SignInWords, UsageWords, UsedLimit } from '@/features/agent-accounts';
 import { cn } from '@/shared/lib/cn';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Input } from '@/shared/ui/fields/input';
 import { RadioDot } from '@/shared/ui/fields/radio-row';
 
@@ -24,7 +25,7 @@ function Gauge({ limit, words, asOf }: { limit: UsedLimit; words: LimitWords; as
   return (
     <div data-testid="agents-account-limit" data-limit-window={limit.window} data-level={limit.level} className="grid min-w-0 gap-2">
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className={cn('text-hero leading-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-hero)]', asOf ? 'text-[color:var(--color-text-tertiary)]' : FIGURE_INK[limit.level])}>
+        <span className={cn('text-hero leading-hero font-[var(--font-weight-signature)]', asOf ? 'text-[color:var(--color-text-tertiary)]' : FIGURE_INK[limit.level])}>
           <span className="sr-only">{words.name} </span>
           {limit.percent}
           <span className="ml-px text-body-lg leading-body-lg">%</span>
@@ -158,7 +159,7 @@ export function RenameField({ label, name, onDone }: { label: string; name: stri
       onChange={(event) => setText(event.target.value)}
       onBlur={() => done(text)}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
+        if (isImeComposing(event)) return;
         if (event.key === 'Enter') done(text);
         else if (event.key === 'Escape') done(null);
         else return;
