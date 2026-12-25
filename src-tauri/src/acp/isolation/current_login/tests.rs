@@ -58,6 +58,25 @@ fn a_folder_with_no_sign_in_is_signed_out_and_stays_untouched() {
     assert_eq!(computer.login(), Some(CurrentLogin::App));
 }
 
+/// The page names whom the chats are signed in as. What `claude` prints is read through a shell, its
+/// exit code still tells whether someone is, and the computer's own sign-in is named nowhere.
+#[test]
+fn the_address_is_the_one_of_atlass_own_folder() {
+    let computer = Computer::new();
+    let as_sam = r#"echo '{"loggedIn": true, "email": "sam@work.example"}'"#;
+    write_stand_in(&computer.cli, as_sam);
+    let computers = Some((CurrentLogin::Computer, None));
+    assert_eq!(computer.folder().current_login_and_address(), computers);
+    computer.sign_in_here();
+    let sams = Some((CurrentLogin::Computer, Some("sam@work.example".to_owned())));
+    assert_eq!(computer.folder().current_login_and_address(), sams);
+    write_stand_in(&computer.cli, &format!("{as_sam}; exit 1"));
+    let nobody = Some((CurrentLogin::SignedOut, None));
+    assert_eq!(computer.folder().current_login_and_address(), nobody);
+    write_stand_in(&computer.cli, &format!("{as_sam}; exit 7"));
+    assert_eq!(computer.folder().current_login_and_address(), None);
+}
+
 /// A conversation starts on a sign-in of the folder or of the whole computer. With neither it does
 /// not, a planned run's first one included, and it starts once the person signed in. A `claude` that
 /// says nothing holds no one back.

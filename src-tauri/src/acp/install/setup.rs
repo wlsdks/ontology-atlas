@@ -136,6 +136,8 @@ pub(crate) struct Removes {
 pub(crate) struct Plan {
     pub runtime_id: String,
     pub facts: Facts,
+    /// Whose the chats are, for the page alone: never logged or stored.
+    pub chat_address: Option<String>,
     pub steps: Vec<Step>,
     pub home: Option<PathBuf>,
     pub app_data: PathBuf,
@@ -187,7 +189,7 @@ pub(crate) struct Inputs<'a> {
     pub app_data: &'a Path,
     pub probe: &'a FsProbe<'a>,
     /// Asked only when the program is already here: the sign-in a conversation started now would use.
-    pub sign_in: &'a dyn Fn(&Path, &str) -> CurrentLogin,
+    pub sign_in: &'a dyn Fn(&Path, &str) -> (CurrentLogin, Option<String>),
     /// `node::MANAGED_NODE` in the app.
     pub node_artifact: Option<node::ManagedNodeArtifact>,
 }
@@ -425,9 +427,11 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
     }
 
     let config_dir = app_data.join("agent-config").join(runtime_id);
-    let sign_in = cli_now.as_deref().map_or(CurrentLogin::SignedOut, |cli| {
-        (inputs.sign_in)(cli, &path_env)
-    });
+    let (sign_in, chat_address) = cli_now
+        .as_deref()
+        .map_or((CurrentLogin::SignedOut, None), |cli| {
+            (inputs.sign_in)(cli, &path_env)
+        });
     if sign_in == CurrentLogin::SignedOut {
         let cli = cli_now
             .clone()
@@ -487,6 +491,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
             removes,
             past_chats: kept.past_chats,
         },
+        chat_address,
         steps,
         home: inputs.home.map(Path::to_path_buf),
         app_data: app_data.to_path_buf(),

@@ -104,7 +104,7 @@ fn a_failed_install_says_the_same_as_the_disk_each_time_the_person_comes_back() 
                 read_text: &read_text,
                 login_ok: &|_, _, _, _| None,
             },
-            sign_in: &|_, _| CurrentLogin::App,
+            sign_in: &|_, _| (CurrentLogin::App, None),
             node_artifact: node::MANAGED_NODE,
         })
         .unwrap()
