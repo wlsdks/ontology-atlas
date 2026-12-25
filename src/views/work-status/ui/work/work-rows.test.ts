@@ -91,9 +91,10 @@ describe('agentDoingOf', () => {
     expect(agentDoingOf(row({ isListed: true, state: 'finished' }), nothing, 'read')).toBe('rests');
   });
 
-  it('claims no start where the list is off or named the session before', () => {
+  it('claims no start where the list is off, is never read or named the session before', () => {
     const unlisted = row({ isListed: false, state: 'working' });
     expect(agentDoingOf(unlisted, nothing, 'off')).toBe('runs');
+    expect(agentDoingOf(unlisted, nothing, 'unsupported')).toBe('runs');
     expect(agentDoingOf(unlisted, new Set(['t1']), 'read')).toBe('runs');
   });
 

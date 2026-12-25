@@ -195,7 +195,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
 }
 
-/** One repository: Work on a Mac, and the tabs under one toolbar. */
+/** One repository: Work where Atlas runs terminals, and the tabs under one toolbar. */
 function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { comparedRoot: string | null; readAtMs: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
@@ -209,8 +209,8 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, choose
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  const isOnMac = monitor.platform === 'macos';
-  const isWork = tab === 'sessions' && isOnMac;
+  const startsWork = monitor.platform !== 'windows';
+  const isWork = tab === 'sessions' && startsWork;
   // Only the repository Harness reads has a Conflicts tab to open, and only the tabs say what collides: Work
   // shows none of it, and comparing runs Git in every changed worktree. This screen's own watch says when again.
   const conflicts = useHarnessConflicts(isWork ? null : comparedRoot, readAtMs).count ?? 0;
@@ -233,8 +233,8 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, choose
     >
       <PageHeaderBar
         frame="panes"
-        title={isOnMac ? t('startWork.computer') : t('title')}
-        parent={isOnMac ? { label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') } : undefined}
+        title={startsWork ? t('startWork.computer') : t('title')}
+        parent={startsWork ? { label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') } : undefined}
         meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
@@ -248,7 +248,7 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, choose
                 const next = TABS.find(candidate => candidate === key);
                 if (next) monitor.go.openTab(next);
               }}
-              items={(isOnMac ? COMPUTER_TABS : TABS).map(key => ({
+              items={(startsWork ? COMPUTER_TABS : TABS).map(key => ({
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
@@ -279,7 +279,6 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, choose
           <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
         ) : (
           <>
-            {tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
             {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
             {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
             {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}

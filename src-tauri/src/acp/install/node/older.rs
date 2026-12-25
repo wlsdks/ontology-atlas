@@ -167,7 +167,7 @@ mod tests {
         crate::test_program::place_program(&program);
         let mut command = std::process::Command::new(&program);
         crate::child_process::no_console::hide_console(&mut command);
-        command.args(["-c", "read -r _"]);
+        command.stdout(std::process::Stdio::null());
         let mut running = command.stdin(std::process::Stdio::piped()).spawn().unwrap();
         let stays = delete_unused(&app);
         running.kill().unwrap();

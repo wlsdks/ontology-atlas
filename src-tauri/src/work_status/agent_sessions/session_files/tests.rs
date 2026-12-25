@@ -5,11 +5,11 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
+use super::super::homes::folder_name;
 use super::super::parse::{ListedSession, parse_sessions};
 use super::super::plain_text::{MODEL_MAX_CHARS, PlainText};
 use super::super::{SessionRow, joined, rows, targets};
 use super::Follower;
-use super::homes::folder_name;
 use super::records::read_record;
 use super::steps::{STEP_COUNT_CAP, STEP_MS, ToolUseSteps};
 use super::tail::{Cursor, READ_CAP_BYTES, opened, read_appended, read_back, read_within};

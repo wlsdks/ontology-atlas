@@ -42,9 +42,11 @@ once. After the Mac was started again, the service crashed five times in an hour
 such a copy was killed, by the crash reports of both. While the repaired tests ran it did not crash. **That is
 strong evidence, not a proof:** causing it on purpose could freeze the Mac again.
 
-`place_program` now places a copy of `bash` (2 MB) and runs it once to its end before the test has it. The copy
-is signed anew: macOS kills a copy of its own programs that still has Apple's signature, so three of the tests
-had watched a program that was already dead.
+`place_program` now places a small program of our own, compiled once from a few lines of C, and runs it once to
+its end before the test has it. The old copies kept Apple's signature, for which macOS kills them, so three of the
+tests had watched a program that was already dead. Our first repair signed a copy of `bash` anew. That ran on
+macOS 27 and ended with SIGILL on the macOS 15 of our CI, where it failed eight tests on `main`: a pull request
+starts no macOS job, and we had not started one by hand.
 The one test that needs a listening server under the name `node` runs a hard link of itself.
 
 ## What it saved
@@ -69,4 +71,5 @@ Our own measurement.
 ## Commits or pull requests
 
 The commits "fix(tests): make each stand-in program a link to one checked file" and "fix(tests): let macOS finish
-its check of a program before a test ends it".
+its check of a program before a test ends it", and "fix(tests): compile the small test program instead of copying
+bash".

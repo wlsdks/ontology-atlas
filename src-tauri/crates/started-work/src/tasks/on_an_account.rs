@@ -73,12 +73,13 @@ impl StartedWork {
                 .map(|(task, opened_at)| {
                     let account = task.account.as_ref().map(|account| account.id);
                     let conversations = task.conversations().collect::<Vec<_>>();
-                    (account_id(account), opened_at, conversations)
+                    let folder = task.folder.clone();
+                    (account_id(account), opened_at, folder, conversations)
                 })
                 .collect()
         };
-        for (account, opened_at, conversations) in of_the_silent {
-            if !(self.settings.have_begun)(&conversations).is_empty() {
+        for (account, opened_at, folder, conversations) in of_the_silent {
+            if !(self.settings.have_begun)(&folder, &conversations).is_empty() {
                 self.accounts.told_usage(account, opened_at, None);
             }
         }

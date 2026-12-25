@@ -42,6 +42,8 @@ export const NOTHING_TYPED: TypedTextState = { held: '', composing: false, endin
 
 /** The key code WebKit gives a key-down that the input method has used. */
 export const INPUT_METHOD_KEY_CODE = 229;
+/** What WebKitGTK calls every key the input method has used, before it says what the key wrote. */
+const UNNAMED_KEY = 'Unidentified';
 const BACKSPACE_KEY_CODE = 8;
 /** Shift, Control, Alt, Caps Lock and the two Meta keys: pressing one alone finishes nothing. */
 const MODIFIER_KEY_CODES = new Set([16, 17, 18, 20, 91, 93]);
@@ -101,7 +103,7 @@ function keyStep(state: TypedTextState, { keyCode, key, modified }: Extract<Type
   const settled = { ...state, endingKeyDue: false };
   // The letter arrives as text, before or after its key; the library must not send it for the key as well.
   if (!modified && isHangulCharacter(key)) return { state: settled, send: '', swallow: true };
-  if (byInputMethod) return { state: settled, send: '', swallow: state.held !== '' || (!modified && Array.from(key).length === 1) };
+  if (byInputMethod) return { state: settled, send: '', swallow: state.held !== '' || key === UNNAMED_KEY || (!modified && Array.from(key).length === 1) };
   if (MODIFIER_KEY_CODES.has(keyCode)) return pass(state);
   // Backspace on a lone letter reaches the page as a plain key; the program never had that letter.
   if (keyCode === BACKSPACE_KEY_CODE && !modified && state.held) return { state: NOTHING_TYPED, send: '', swallow: true };

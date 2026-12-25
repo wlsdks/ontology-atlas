@@ -19,19 +19,16 @@ use tauri::plugin::{Builder, TauriPlugin};
 const NVIDIA_DRIVER_PROBE: &str = "/proc/driver/nvidia/version";
 /// WebKitGTK's DMABUF renderer paints a blank window on that driver; the fallback path loses some
 /// CSS effects, which the map's canvas fallbacks already cover.
-const WEBKIT_DMABUF_ENV: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+pub(crate) const WEBKIT_DMABUF_ENV: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
 
 /// `runMorph` (`src/shared/motion/shared-element.ts`) changes the screen at once where the page has
 /// no such call.
 const REMOVE_VIEW_TRANSITIONS: &str = "delete Document.prototype.startViewTransition;";
 
-/// Only before any thread starts, as it sets a variable.
 #[cfg(target_os = "linux")]
-pub(crate) fn avoid_a_blank_window_on_nvidia() {
+pub(crate) fn would_paint_a_blank_window() -> bool {
     let current = std::env::var_os(WEBKIT_DMABUF_ENV);
-    if dmabuf_renderer_needs_disabling(Path::new(NVIDIA_DRIVER_PROBE), current.as_deref()) {
-        crate::system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
-    }
+    dmabuf_renderer_needs_disabling(Path::new(NVIDIA_DRIVER_PROBE), current.as_deref())
 }
 
 /// A value the person set, even `0`, always wins over the guard.
