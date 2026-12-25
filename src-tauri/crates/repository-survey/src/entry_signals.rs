@@ -19,9 +19,12 @@ pub struct EntrySignals {
     pub routes: Vec<String>,
 }
 
+/// The line a Rust program starts at, an asynchronous one included.
+pub const RUST_MAIN_LINE: &str = r"^(?:pub\s+)?(?:async\s+)?fn main\(\)";
+
 static GO_PACKAGE_MAIN: LazyLock<Regex> = LazyLock::new(|| js_regex(r"(?m)^package main\b"));
 static GO_FUNC_MAIN: LazyLock<Regex> = LazyLock::new(|| js_regex(r"(?m)^func main\(\)"));
-static RUST_FN_MAIN: LazyLock<Regex> = LazyLock::new(|| js_regex(r"(?m)^fn main\(\)"));
+static RUST_FN_MAIN: LazyLock<Regex> = LazyLock::new(|| js_regex(&format!("(?m){RUST_MAIN_LINE}")));
 static PYTHON_MAIN: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r#"(?m)^if __name__ == ["']__main__["']"#));
 static NODE_SHEBANG: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^#!.*\bnode\b"));
@@ -31,11 +34,15 @@ static PLUGIN_CLASS: LazyLock<Regex> = LazyLock::new(|| {
     )
 });
 static ROUTE_GO: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r#"\b(?:HandleFunc|Handle)\(\s*"(/[^"]*)""#));
+    LazyLock::new(|| js_regex(r#"\b(?:HandleFunc|Handle)\(\s*"((?:[A-Z]+ )?/[^"]*)""#));
 static ROUTE_METHOD_CALL: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
-        r#"\b(?:app|router|server|api|r|e|g)\.(get|post|put|patch|delete|GET|POST|PUT|PATCH|DELETE)\(\s*["'`](/[^"'`]*)["'`]"#,
+        r#"\b(?:app|router|server|api|r|e|g)\.(get|post|put|patch|delete|GET|POST|PUT|PATCH|DELETE|Get|Post|Put|Patch|Delete)\(\s*["'`](/[^"'`]*)["'`]"#,
     )
+});
+/// `.route("/x", get(show))`, as axum writes it: the path, then the method.
+static ROUTE_WITH_METHOD: LazyLock<Regex> = LazyLock::new(|| {
+    js_regex(r#"\.route\(\s*"(/[^"]*)"\s*,\s*(?:\w+::)*(get|post|put|patch|delete)\("#)
 });
 static ROUTE_DECORATOR: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
@@ -119,6 +126,17 @@ pub fn read_entry_signals(path: &str, text: &str) -> EntrySignals {
     for found in ROUTE_METHOD_CALL.captures_iter(text) {
         if let (Some(method), Some(route)) = (found.get(1), found.get(2))
             && !is_in_comment_line(text, method.start())
+        {
+            keep(format!(
+                "{} {}",
+                method.as_str().to_uppercase(),
+                route.as_str()
+            ));
+        }
+    }
+    for found in ROUTE_WITH_METHOD.captures_iter(text) {
+        if let (Some(route), Some(method)) = (found.get(1), found.get(2))
+            && !is_in_comment_line(text, route.start())
         {
             keep(format!(
                 "{} {}",
@@ -224,5 +242,32 @@ mod tests {
         let text = "export default class Billing implements IPlugin {\n}\n";
         assert_eq!(read_entry_signals("a.ts", text).plugins, ["Billing"]);
         assert!(read_entry_signals("a.py", text).plugins.is_empty());
+    }
+
+    #[test]
+    fn a_route_is_read_as_each_framework_registers_it() {
+        for (path, text, route) in [
+            (
+                "a.go",
+                "mux.HandleFunc(\"GET /orders\", list)\n",
+                "GET /orders",
+            ),
+            ("a.go", "r.Get(\"/orders\", list)\n", "GET /orders"),
+            (
+                "a.rs",
+                "Router::new().route(\n    \"/orders\",\n    routing::post(add))\n",
+                "POST /orders",
+            ),
+        ] {
+            assert_eq!(read_entry_signals(path, text).routes, [route], "{text}");
+        }
+    }
+
+    #[test]
+    fn an_asynchronous_main_makes_an_executable() {
+        for text in ["#[tokio::main]\nasync fn main() {}\n", "pub fn main() {}\n"] {
+            let signals = read_entry_signals("src/main.rs", text);
+            assert_eq!(signals.executable.as_deref(), Some("main"), "{text}");
+        }
     }
 }

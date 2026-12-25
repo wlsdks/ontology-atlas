@@ -50,6 +50,37 @@ struct Manifest {
     bin: Option<BinField>,
     main: Option<Value>,
     source: Option<Value>,
+    module: Option<Value>,
+    exports: Option<Value>,
+}
+
+impl Manifest {
+    /// The files it may give a caller that imports the package, the one closest to its source first.
+    fn library_files(&self) -> Vec<&str> {
+        let fields = [&self.source, &self.main, &self.module];
+        let mut files: Vec<&str> = fields
+            .into_iter()
+            .filter_map(|field| field.as_ref()?.as_str())
+            .collect();
+        if let Some(exports) = &self.exports {
+            exported_files(exports.get(".").unwrap_or(exports), &mut files);
+        }
+        files
+    }
+}
+
+/// The files the conditions of one `exports` entry lead to. A key that starts with a dot is another
+/// entry, and a declaration file holds no code.
+fn exported_files<'a>(entry: &'a Value, files: &mut Vec<&'a str>) {
+    match entry {
+        Value::String(file) if !file.contains(".d.") => files.push(file),
+        Value::Object(conditions) => {
+            for (_, target) in conditions.iter().filter(|(name, _)| !name.starts_with('.')) {
+                exported_files(target, files);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// `String(value ?? '')` as JavaScript writes it, for the values a manifest may hold.
@@ -84,8 +115,11 @@ fn resolve_script_path(files: &SurveyFiles<'_>, folder: &str, raw: &str) -> Opti
         }
     };
     let moved = BUILT_FOLDER.replace(&path, "src/");
-    let source = BUILT_FILE.replace(&moved, ".ts");
-    files.file(&at(&path)).or_else(|| files.file(&at(&source)))
+    files.file(&at(&path)).or_else(|| {
+        [".ts", ".tsx", ".mts"]
+            .iter()
+            .find_map(|extension| files.file(&at(&BUILT_FILE.replace(&moved, *extension))))
+    })
 }
 
 fn package_entry_points(files: &SurveyFiles<'_>, collection: &Collection) -> Vec<EntryPoint> {
@@ -126,15 +160,12 @@ fn package_entry_points(files: &SurveyFiles<'_>, collection: &Collection) -> Vec
             Some(BinField::Other(_)) | None => {}
         }
         let is_plugin = folder.split('/').next() == Some("plugins");
-        let main = match &manifest.source {
-            Some(Value::String(source)) => Some(source.clone()),
-            _ => match &manifest.main {
-                Some(Value::String(main)) => Some(main.clone()),
-                _ => None,
-            },
-        };
-        if let (Some(main), false) = (main, is_plugin) {
-            push(&main, symbol, AbilityKind::Library);
+        let library = manifest
+            .library_files()
+            .into_iter()
+            .find(|file| resolve_script_path(files, &folder, file).is_some());
+        if let (Some(library), false) = (library, is_plugin) {
+            push(library, symbol, AbilityKind::Library);
         }
     }
     rows
@@ -334,5 +365,24 @@ mod tests {
             ["atlas = \"pkg.cli:main\"", ""]
         );
         assert!(toml_section(text, "[missing]").is_empty());
+    }
+
+    #[test]
+    fn a_package_that_only_exports_still_has_a_library_file() {
+        for (manifest, expected) in [
+            (r#"{"exports":"./dist/a.js"}"#, vec!["./dist/a.js"]),
+            (
+                r#"{"exports":{".":{"types":"./a.d.ts","import":{"default":"./a.mjs"}},"./b":"./b.js"}}"#,
+                vec!["./a.mjs"],
+            ),
+            (r#"{"exports":{"import":"./a.mjs"}}"#, vec!["./a.mjs"]),
+            (
+                r#"{"module":"./m.js","main":"./a.cjs","source":"src/a.ts"}"#,
+                vec!["src/a.ts", "./a.cjs", "./m.js"],
+            ),
+        ] {
+            let manifest: Manifest = serde_json::from_str(manifest).expect("a manifest");
+            assert_eq!(manifest.library_files(), expected);
+        }
     }
 }
