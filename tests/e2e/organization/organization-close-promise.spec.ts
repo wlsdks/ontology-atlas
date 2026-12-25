@@ -41,3 +41,26 @@ test("a promise recorded as done leaves Today for the next risk, and Undo brings
   await expect(page.getByTestId("today-risk-detail")).toHaveCount(0);
   await expect(lead.getByRole("heading")).toHaveText(NEXT);
 });
+
+test("Open in Organization lands on what the risk rests on, and the promise's document records the outcome too", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await openToday(page, FIXTURE_OVERVIEW);
+  await page.getByTestId("today-risk-lead").getByTestId("today-risk-row").click();
+  await page.getByTestId("today-risk-open-organization").click();
+  const detail = page.getByTestId("organization-detail");
+  const state = detail.locator('[data-relation="state"]');
+  await expect(detail.getByTestId("organization-detail-title")).toHaveText(LATE);
+  await expect(detail.locator("[data-marked]")).toHaveAttribute("data-relation", "due");
+  await expect(detail.locator("[data-marked]")).toBeInViewport({ ratio: 1 });
+
+  await page.getByTestId("organization-record-outcome").click();
+  await page.getByTestId("close-promise-done").click();
+  await page.getByTestId("close-promise-basis-seen").click();
+  await page.getByTestId("close-promise-sentence").fill("The ledger opened for me this morning.");
+  await page.getByTestId("close-promise-save").click();
+  await expect(page.getByTestId("organization-record-outcome")).toHaveCount(0);
+  await expect(state).toContainText("Done");
+  await expect(state).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByTestId("organization-record-outcome")).toBeVisible();
+});

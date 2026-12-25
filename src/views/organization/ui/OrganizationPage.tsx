@@ -23,7 +23,7 @@ import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
-import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
+import { hasKeptScroll, useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
   nativeOrganizationLogRead,
@@ -330,7 +330,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // An address that names a document lands on it, not where the page was left.
   const [namedOnArrival] = useState(search.document !== undefined);
   const pageScroll = useKeptScroll(rootPath && `${rootPath}:organization:${view}`, undefined, useCallback(() => namedOnArrival, [namedOnArrival]));
-  const detailScroll = useKeptScroll(rootPath && selectedDocument && `${rootPath}:organization:detail:${selectedDocument.slug}`);
+  // The detail scrolls itself to its marked relation: only a place the person left there comes before that.
+  const [arrivedAt] = useState(search.document);
+  const detailSlug = selectedDocument?.slug;
+  const detailPlace = rootPath && detailSlug ? `${rootPath}:organization:detail:${detailSlug}` : null;
+  const detailScroll = useKeptScroll(detailPlace, undefined, useCallback(() => detailPlace !== null && (detailSlug === arrivedAt || !hasKeptScroll(detailPlace)), [arrivedAt, detailPlace, detailSlug]));
 
   const agent = useOrganizationAgent(rootPath);
   useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true), agent.open);
