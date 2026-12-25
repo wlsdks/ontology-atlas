@@ -37,6 +37,20 @@ test('a crate is portable only while no file branches on the OS and its sources 
   }
 });
 
+test('a crate that builds Tauri, itself or through a crate beside it, is not portable', (t) => {
+  const workspace = crate({
+    'pool/Cargo.toml': '[dependencies]\ntauri = { version = "2", default-features = false }',
+    'pool/src/lib.rs': 'pub fn f() {}',
+    'above/Cargo.toml': '[dependencies]\npool = { path = "../pool" }',
+    'above/src/lib.rs': 'pub fn f() {}',
+    'plain/Cargo.toml': '[dependencies]\nserde = "1"',
+    'plain/src/lib.rs': 'pub fn f() {}',
+  });
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const portable = (name) => isPortableCrate(path.join(workspace, name));
+  assert.deepEqual([portable('pool'), portable('above'), portable('plain')], [false, false, true]);
+});
+
 test('a crate needs the installed dependencies only when it reads the checkout node_modules', (t) => {
   const cases = [
     [{ 'src/lib.rs': 'pub fn f() {}' }, false],
