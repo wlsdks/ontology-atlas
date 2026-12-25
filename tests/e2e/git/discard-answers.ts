@@ -86,7 +86,7 @@ export async function answerDiscards(page: Page, answers: DiscardAnswers): Promi
           held = held
             .map((act) => ({ ...act, files: act.files.filter((file) => file.putBack !== number && act.putBack !== number) }))
             .filter((act) => act.files.length > 0);
-          return { state: "back" };
+          return { state: "back", unstaged: false };
         }
         case "git_held_texts":
           return structuredClone(held);

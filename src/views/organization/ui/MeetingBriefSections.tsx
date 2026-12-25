@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -118,9 +118,13 @@ function PromiseLine({ promise, says, context }: { promise: MeetingPromise; says
   );
 }
 
+/** How many of a seat's last words show before the person asks for the rest. */
+const LAST_WORDS_SHOWN = 5;
+
 function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPerson; seat: MeetingSeat | undefined; seatHeading: boolean; context: BriefContext }) {
   const t = useTranslations('organization');
   const nothing = hasNothingOnFile(person);
+  const [everyWord, setEveryWord] = useState(false);
   return (
     <section data-testid="organization-brief-person" data-slug={person.seat.slug} className="flex min-w-0 flex-col gap-7">
       {seatHeading ? <header className="flex min-w-0 flex-col gap-0.5 border-b border-[color:var(--color-border-soft)] px-2 pb-2">
@@ -191,8 +195,8 @@ function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPe
         </Section>
       ) : null}
       {person.lastWord.length > 0 ? (
-        <Section heading={t('meeting.lastWord')} count={person.lastWord.length + person.lastWordMore} testId="organization-brief-last-word">
-          {person.lastWord.map((word, index) => (
+        <Section heading={t('meeting.lastWord')} count={person.lastWord.length} testId="organization-brief-last-word">
+          {(everyWord ? person.lastWord : person.lastWord.slice(0, LAST_WORDS_SHOWN)).map((word, index) => (
             <LineButton key={`${word.slug}\u0000${word.says}\u0000${index}`} target={{ slug: word.slug, relation: word.says, questions: false }} context={context}>
               <DocumentName
                 slug={word.slug}
@@ -219,8 +223,10 @@ function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPe
               </span>
             </LineButton>
           ))}
-          {person.lastWordMore > 0 ? (
-            <p data-testid="organization-brief-more" className={cn('px-2', DIM)}>{t('meeting.more', { count: person.lastWordMore })}</p>
+          {!everyWord && person.lastWord.length > LAST_WORDS_SHOWN ? (
+            <button type="button" data-testid="organization-brief-more" onClick={() => setEveryWord(true)} className={cn(controlClass({ shape: 'link', size: 'md', tone: 'secondary' }), 'self-start px-2')}>
+              {t('meeting.more', { count: person.lastWord.length - LAST_WORDS_SHOWN })}
+            </button>
           ) : null}
         </Section>
       ) : null}

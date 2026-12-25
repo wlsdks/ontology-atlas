@@ -2,20 +2,13 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { listen } from '@tauri-apps/api/event';
 import type { RemovalsTold } from '@/shared/contract/vault';
 import { call } from '@/shared/lib/atlas-client/call';
-import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 
 /**
  * The installed app's search index of every Markdown file (`src-tauri/crates/vault-index`). It
  * lives in the OS cache folder, holds only what can be rebuilt from the files, and never leaves
  * the computer. The web has none and every call here answers `null`, so search covers titles.
  */
-
-/** Held in localStorage and sent with every command; off means no index files exist. */
-export const vaultIndexPreference = definePreference({
-  key: 'ontology-atlas:vault-index:v1',
-  values: ['on', 'off'] as const,
-  fallback: 'on',
-});
 
 /**
  * `partial`: ready over the part of the folder the walk reached before its limit. `unavailable`: the
@@ -82,8 +75,17 @@ export async function clearVaultIndex(rootPath: string | null): Promise<VaultInd
   return invoke('vault_index_clear', { rootPath, enabled: enabled() });
 }
 
+const forgettingListeners = new Set<(rootPath: string | null) => void>();
+
+/** Called as a folder is taken off the list, or with `null` as every permission is, before anything of it is deleted. */
+export function onFolderForgetting(listener: (rootPath: string | null) => void): () => void {
+  forgettingListeners.add(listener);
+  return () => { forgettingListeners.delete(listener); };
+}
+
 /** Deletes what Atlas keeps of a folder taken off the folder list, and its permission but for the folders staying on it; the folder itself is never touched. */
 export async function forgetVaultIndex(rootPath: string, stayingRootPaths: readonly string[]): Promise<void> {
+  for (const listener of forgettingListeners) listener(rootPath);
   const invoke = nativeInvoke();
   if (!invoke) return;
   await invoke('vault_index_forget', { rootPath, stayingRootPaths });
@@ -91,6 +93,7 @@ export async function forgetVaultIndex(rootPath: string, stayingRootPaths: reado
 
 /** Takes back every permission Atlas saved, also one that no folder of the list shows, and deletes every undo history. */
 export async function forgetEveryGrant(): Promise<void> {
+  for (const listener of forgettingListeners) listener(null);
   await nativeInvoke()?.('vault_index_forget', { rootPath: null, stayingRootPaths: [] });
 }
 

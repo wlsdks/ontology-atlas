@@ -8,7 +8,10 @@ use serde::Deserialize;
 use super::granted::GrantedVault;
 use super::scope::FolderRefused;
 
+mod files;
 pub(crate) mod folders;
+
+pub(crate) use files::VaultFiles;
 
 /// The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
 /// never while the input decodes: decoding runs on the main thread, where a folder on a drive that
@@ -24,6 +27,11 @@ impl AskedVault {
     /// Tells one ask from another before its grant is asked; it opens nothing.
     pub(crate) fn subject(&self) -> Subject {
         Subject::of(&self.0)
+    }
+
+    /// The folder as the page spells it, which is how an agent's paths name it. It grants nothing.
+    pub(crate) fn as_named(&self) -> &str {
+        &self.0
     }
 
     pub(crate) fn granted(&self) -> Result<GrantedVault, VaultRefused> {

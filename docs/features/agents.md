@@ -371,23 +371,61 @@ vault server.
   and after five seconds says that it has not answered, since it may be asking for access; a
   later answer still counts. A server that is on can always be switched off.
 - **The list lives in the folder**, at `.ontology-atlas/connectors.json`, which carries
-  its own ignore rule. **No token is ever written there**: a credential-shaped variable
-  holds a keychain reference, and the writer refuses a literal.
+  its own ignore rule. **Atlas writes no token there**: a credential's variable holds a
+  keychain reference, and the writer refuses a new literal, by its name or by its shape.
+- **A secret somebody typed into the file is said, and shown only when asked** (2026-12-24). Under a name
+  such as `NOTION_TOKEN` its server stays off until the token is in the keychain. Under one
+  Atlas did not take for a secret before (`GH_PAT`, `DB_PASS`, a password in an address), the
+  server goes on working, the row warns, and the tick in its settings moves the value into the
+  keychain. A secret in the arguments or the address is only warned of. A name is judged by its
+  words, and a plain word or a count is no secret: `TOKEN_FILE`, `MAX_TOKENS=4096` and
+  `AUTH=none` are ordinary values.
+- **Nothing that is hidden can be allowed.** The card shows command, arguments, address and
+  every value whole; a value that looks like a secret is hidden whole behind "Show", and
+  until it is shown neither Allow nor the switch can be pressed. One press shows all of the
+  server's, until its row changes. A character that does not show on screen, and every space
+  but the space bar's own, has a mark, and a long value a box that scrolls and its length.
+  What runs has its own line under the name, so no name can push it out of the row. The same holds before a value moves into the
+  keychain, where nobody can read it any more.
+- **A change is made on what the screen showed.** Saving or removing a server that somebody
+  changed since is refused, the row then shows what it is now, and the keychain is left as it
+  was. Each field is saved by a press, a value in the file too, and is written into the row as
+  it stands in its turn, so two saves from one drawing never undo each other; in a server's
+  settings the other saves wait while one runs. A value never moves over one the keychain already holds, and a token is deleted only
+  once no row of the file names it and no other folder on this Mac was allowed to use a
+  server of the same id, as a copy of the folder is; the question before a removal says
+  which of the two will happen. A server with one name twice in a list is not edited here.
+  Two rows with one id are both kept off, since neither the keychain nor this Mac's consent
+  can tell them apart; one of them can be removed. Rows this Atlas cannot read, such as one
+  whose `env` is an object, are counted, not passed over.
 - **The folder's switch is not this Mac's consent.** A folder can arrive switched on (a
   clone, a synced drive, a pull), so in the app a connector attaches only when the folder
   has it on **and** this Mac allowed it exactly as it now reads: its name, command and
   arguments or address, and every variable and header with its value or keychain
   reference. Switching it on here allows it; anything else the folder switched on is
   listed as on in this folder, not on this Mac, with what it would pass and one press to
-  allow it, and it asks again whenever the folder changes it. The allowances live in this
-  app's own storage, keyed by the folder's path, never in the folder.
+  allow it, and it asks again whenever what runs changes, by the folder or by a save here:
+  only another name keeps the consent. A line that was changed or removed here is asked for
+  again as well when a pull puts it back. That is decided as the row is written, from the row
+  that is replaced (`src/shared/lib/connectors/connector-consent.ts`). The allowances live in this
+  app's own storage, keyed by the folder's path, never in the folder, and hold a digest of the
+  line rather than its text. A scheduled run reads the list and the consent when it begins.
 - **A reference is the connector's own.** A variable pointing at another connector's
   keychain entry keeps the connector off and says why, and removing it never deletes the
   other connector's token.
 - **The token stays out of the WebView too.** The reference becomes a value in
   Rust, one line before it leaves for the agent.
-- **Name collisions are called out first.** Codex silently drops an ACP-supplied server
-  whose name a config layer already holds.
+- **A row that asks for another command or address opens the field that takes it.** A server's
+  settings change its command or its address as they change its name, by a press, and refuse one
+  that could not run. Before the save the field names the saved values that go to the new
+  one. This Mac's consent was for the old one, so the field also says that the server waits to
+  be allowed again, and no session gets it until then. While the row
+  holds a token in plain text the field waits too: a save would drop it.
+- **A name another agent's settings also hold is said, with the rename beside it.** The two servers
+  are set up apart, so a change of one does not reach the other. A name can be changed in the
+  server's settings here: its tokens and this Mac's consent stay with it, and nothing else in
+  its row changes. No Codex session carries an added server, because Atlas has not confirmed
+  that Codex asks before it uses another server's tool, and the panel gives that reason.
 
 **One list under one search.** The add dialog is one scroll: *Already on this
 computer* (this machine's own config files), *Ready to attach* (the catalogue, its capture
@@ -462,4 +500,4 @@ and Escape. The record is in `docs/DECISIONS.md` (one list).
 
 **What is native**: finding what is already registered, resolving a runtime path, and keeping
 a token are the app's own (Rust). Adding, editing and removing connectors only change the
-list in the folder, and the catalogue and the by-hand form work from it.
+list in the folder, which Rust reads and writes, and the catalogue and the by-hand form work from it.

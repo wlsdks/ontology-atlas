@@ -12,12 +12,14 @@ date: 2026-12-21
 **foundation touches** the outside and holds the shared words, **rule decides** with pure functions,
 **service keeps** a part of the present while the app runs, and **program wires** the others into a
 binary. A crate depends only on its own kind or an earlier one, and two service crates never depend
-on each other. That rule exists today and a test holds it; what is missing is the service kind
-itself, which has no crate yet (N2), and any rule at all inside the app crate, where 51 modules
-reach each other over 223 edges with 11 mutual pairs (N18).
+on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
+existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
+Now `machine-facts` and `turn-engine` are service crates, and the app crate's modules stand in no cycle
+(T23), along edges that are listed by name (R11). The crates that exist are the register in
+[ARCHITECTURE.md](../ARCHITECTURE.md); this file also names crates that do not, and says so.
 
-This file names the new crates, gives every domain crate one folder shape, and gives the app crate
-five named places and a count that only falls. With it, the question "where does this go?" has one
+This file gives every domain crate one folder shape, and gives the app crate
+five named places and a list that takes no new line. With it, the question "where does this go?" has one
 answer that a test can check, which is what lets an agent add code without knowing the rest.
 
 It does not decide what the crates do: [facts.md](facts.md), [acts.md](acts.md),
@@ -32,11 +34,11 @@ Record `4ad7e639` and its test stay as they are.
 
 - Every workspace crate states a kind and a domain in its manifest, and the register in
   `docs/ARCHITECTURE.md` is generated from them (VERIFIED
-  `src-tauri/crates/confined-files/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
+  `src-tauri/crates/source-rules/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
 - The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
   program; a service crate never depends on a service crate; a rule crate depends on a rule crate
-  only along a listed edge, and the list only shrinks (26 today); a program never depends on a program.
+  only along an edge that `RULE_EDGES` lists, where a new one is a line with its reason in the pull request; a program never depends on a program.
 - Rule and service crates carry one lint file that forbids naming a file or a process entry point,
   and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-731`).
 - The fifteen domains stay (VERIFIED `family_boundary.rs:920-936`).
@@ -44,12 +46,11 @@ Record `4ad7e639` and its test stay as they are.
 **Why this outer shape.** One program split into parts with enforced boundaries, each owning its
 data, is the shape that can be split further later, where systems that start distributed often go
 wrong (SOURCE styles S11, S23). Atlas is one app on one computer: separate services would add wires
-between parts that have no second machine to run on, while its real fault is the tangle inside one
+between parts that have no second machine to run on, while its real fault was the tangle inside one
 crate (N18). The same team's later account of its boundary checker is the
 warning this file is built on: violations were reported faster than they were fixed, grouping by
 name instead of by real dependency failed, and what held was a base with no dependencies, kept by CI
-(SOURCE styles S24). So every rule here is a test that fails, never a report, and every list only
-shrinks. An editor's maintainers report the same drift without a guard: a layer meant to be neutral
+(SOURCE styles S24). So every rule here is a test that fails, never a report. An editor's maintainers report the same drift without a guard: a layer meant to be neutral
 became bound to its front end (SOURCE systems S20).
 
 ## 2. The four kinds, in one picture
@@ -67,7 +68,7 @@ became bound to its front end (SOURCE systems S20).
                    │
                    ▼
    rule         agent-status   turn-judge   run-plan   agent-programs   model-providers
-   (decides)    and the 28 rule crates of today
+   (decides)    and the rule crates of the register
                    │
                    ▼
    foundation   atlas-contract   act-door         actor-kit          machine-calls
@@ -75,6 +76,11 @@ became bound to its front end (SOURCE systems S20).
    and the                       door, act log)   lanes, hub)        processes)
    words)       confined-files   hardened-git   vault-index   agent-undo   vault-document   answer-format
 ```
+
+The picture is the target. Not built, with the slice that brings each: `turn-judge` (S16), `agent-programs`
+(S17), `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
+`repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
+S09. `turn-engine` holds the wire types of the agent protocol and its reader so far, and no conversation.
 
 One request, top to bottom:
 
@@ -93,11 +99,12 @@ One request, top to bottom:
 | Crate | Kind | Domain | Holds | Never holds |
 |---|---|---|---|---|
 | `atlas-contract` | foundation | shared | the words every crate shares: `Operation`, `Query`, `Fetch`, `Act`, `Stream`; `Answers`, `Fetches`; `Caller`'s kinds; the authority classes; ids and `ProcessKey`; the `topics!` list; `FailureCode` | a file, a thread, a store, `tauri`, an async runtime |
-| `act-door` | foundation | shared | the catalogue builder and `dispatch`; the door's steps; the proof `Cleared` and the only code that makes it; `Performs`; the act log's writer; the answers kept for a second press; planned: the effect ports' traits and the authority table | any knowledge of a domain: no process rule, no Git rule |
-| `actor-kit` | foundation | shared | what every long-lived part is built from: the one function that starts an actor and the restart guard; the inbox constructor with its overflow rule; the clock port; `run_blocking` with its classes; the lease table and the lane; the signal hub ([concurrency.md](concurrency.md), [events.md](events.md)) | any knowledge of a domain or a source |
+| `act-door` | foundation | shared | the catalogue builder and `dispatch`; the door's steps; the proof `Cleared` and the only code that makes it; `Performs`; the act log's writer; the answers kept for a second press; planned, S17: the effect ports' traits and the authority table | any knowledge of a domain: no process rule, no Git rule |
+| `actor-kit` | foundation | shared | what every long-lived part is built from. Today: the lane, the word for what is known (`known`) and the bound on what may run at once (`slots`). Planned: the one function that starts an actor, the restart guard and the inbox constructor with its overflow rule (S16); the lease table and the signal hub (with S08, refused) ([concurrency.md](concurrency.md), [events.md](events.md)) | any knowledge of a domain or a source |
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
 | `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
+| `agent-writes` | rule | conversations | whether an agent's read or write goes without a card, one line for each tool; the budget of removals; built | a file, the setting Ask before every write, the state of a turn's undo; the three requests of a hosted agent the page still answers: a read in the vault, a lookup in the code folder, an edit in a fix's own worktree |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
 | `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
@@ -142,7 +149,7 @@ that makes them, and in Rust that boundary is the crate.
   which the edge rule refuses in words that already exist: "services meet through a fact, a
   composition or a port, never a dependency" (VERIFIED `family_boundary.rs:1045-1047`).
 - Against C. Inside one crate every module can reach a `pub(crate)` constructor. With 51 modules and
-  3.5 MB in that crate (N18, N22), "only the door makes a proof" would be a convention there,
+  3.5 MB in that crate then (N18, N22), "only the door makes a proof" would be a convention there,
   not a fact. In its own crate the constructor is private and the compiler holds it.
 - Against D. The words are needed by every rule crate, which must stay pure. The door owns a file and
   a writer. One crate for both gives every rule crate a file-owning dependency and rebuilds
@@ -176,12 +183,11 @@ a dependency that turns two domains into one.
 
 **Evidence.**
 
-- Against A. Eleven pairs of modules already depend on each other in both directions, `git`↔`vault`
-  and `git`↔`llm` among them (N18). Nothing reports a twelfth.
+- Against A. Eleven pairs of modules depended on each other in both directions, `git`↔`vault`
+  and `git`↔`llm` among them, and nothing reported a twelfth (N18; untied by S31).
 - Against B. An order between domains is a judgment that changes, and each listed edge lets a test of
-  one domain need the other's world. The rule crates have such a list, and the record's own rule for
-  it is that it only shrinks (VERIFIED `family_boundary.rs:938-940`). Service crates start at zero
-  edges (N2); the cheapest moment to keep zero is before the first one.
+  one domain need the other's world. The rule crates have such a list, and it
+  has grown (`RULE_EDGES`). Service crates have no edge between them, and the test allows none.
 - Against C. A crate that depends on every domain is rebuilt by every change and is edited by every
   act's author: it is the 293-name handler list again (N1), with 198 changes in 30 days to one file.
 - For D. The core spec decided the three ways domains meet (fact, composition, port; core spec 3.4),
@@ -250,9 +256,9 @@ reason".
 **Would make us switch.** A domain whose owner cannot be one actor. Then `owner.rs` becomes a folder;
 the rest stays.
 
-### 4.4 The app crate has five named places, and everything else is on a list that only shrinks
+### 4.4 The app crate has five named places, and everything else is on a list that takes no new line
 
-**Problem.** The app crate is where rules stop today: any of its 51 modules may use any other.
+**Problem.** The app crate was where rules stopped: any of its 51 modules could use any other.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
@@ -263,24 +269,24 @@ the rest stays.
 ```
 src-tauri/src/
   lib.rs            the root: builds the owners, calls each `register`, fills the ports, installs the transports
-  shell/            the window, the tray, menus, the updater, and every shell command
+  app_shell/        the window, the tray, menus, the updater, and every shell command
   transports/       one file per transport: page (the invoke handler), turn socket, notice socket, deep link …
   compositions/     modules that join two domains; they do not name `tauri`
   features/         the Rust side of each small feature, one folder and one line of `features.rs`
   <legacy>/         today's modules, each on the legacy list until its family moves to a crate
 ```
 
-| From ↓ may use → | shell | transports | compositions | domain crates | `act-door` | legacy |
+| From ↓ may use → | `app_shell` | transports | compositions | domain crates | `act-door` | legacy |
 |---|---|---|---|---|---|---|
 | **root** (`lib.rs`) | yes | yes | yes | yes | yes | yes |
-| **shell** | — | no | no | no | no | only its own shell commands' helpers |
+| **`app_shell`** | — | no | no | no | no | only its own shell commands' helpers |
 | **transports** | no | — | no | no | yes: they call `dispatch` and nothing else | no |
 | **compositions** | no | no | — | yes | yes | no |
-| **features** | the window's name | no | no | `atlas-contract` | yes: queries, fetches and cues | no: what only reads joins the short list `MAY_USE` with what it is for (T18) |
+| **features** | the window's name | no | no | `atlas-contract` | yes: operations of every kind | no: what only reads joins the short list `MAY_USE` with what it is for (T18) |
 | **legacy** | no | no | no | yes | yes | along today's edges only (R11) |
 
 Nothing but the root names a feature, and it does so by the list alone. No feature names another. Its whole
-folder is read: only a fetch may wait on a disk or a program, and nothing in it changes a file (T8). *Why a
+folder is read: only a fetch or an act may wait on a disk or a program, and only an act changes a file, in its `perform` (T8). *Why a
 place and not a crate for each:* a small feature is mostly glue to the window, so a crate would need a port
 for it, and its manifest, its member line and its dependency line are three more places to edit and to undo.
 
@@ -291,13 +297,13 @@ for it, and its manifest, its member line and its dependency line are three more
   move itself is what would collide with 2,276 merges a month (M12).
 - For C. The same shape already works one level up: the page's layers are held by
   `layer-import-directions` and a same-layer ratchet (`tests/contract/architecture/`), and the
-  crates by `family_boundary.rs`. The app crate is the one level with no such test.
-- A transport that may call only `dispatch` is what makes invariant I2 checkable inside the app crate: no
+  crates by `family_boundary.rs`. The app crate was the one level with no such test; T17, T18, T20, T23, T24 and R11 are it now.
+- A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
-**The legacy list.** One committed file lists today's 44 modules and their 191 edges. The test fails
-on a new edge, and on a listed edge that no longer exists until its line is
-removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
+**The legacy list.** `modules` and `edges` of `src-tauri/shrinking-lists.toml` name today's modules and
+their edges. The test fails on a new edge, and on a listed edge that no longer exists until its line is
+removed; `pnpm architecture:check` refuses a line typed there by hand. A new top-level
 module that is none of the named places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
 
@@ -337,16 +343,15 @@ One table for a person or an agent, with the test that says so if it is put else
 | a new way to touch the outside | a foundation crate, with its written exception | the lint file, and the exception tests |
 | an agent program, a model provider | its file in `agent-programs`, its row in `model-providers` | T11 to T13 |
 | a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
-| something of the app itself that needs the window or the tray | `shell/` | R1: the fall-through list names it |
+| something of the app itself that needs the window or the tray | `app_shell/` | T16: `shell_commands` of `shrinking-lists.toml` names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
 | a new domain | a new service crate from the scaffold | the legacy list refuses a new module |
 
 ## 6. Size and shape rules
 
 - **One operation, one file.** A file under `operations/` holds one (T3).
-- **Files over 800 lines** are ratchet R9 (N13). `architecture.md` forbids splitting a file for its length
-  alone, so the ratchet is a count with named exceptions, each with its reason; it falls when a
-  family moves, and a new file over the line must be added to the list by name.
+- **Files over 800 lines** are a reviewer's question, not a gate (R-SIZE-1): `architecture.md` forbids
+  splitting a file for its length alone, and `pnpm review:facts` says which files crossed the line.
 - **A generated file is per domain**, never one for the app ([ai-extension.md](ai-extension.md),
   section 3).
 - **A crate is added by its first user.** No crate in section 3 is created empty.

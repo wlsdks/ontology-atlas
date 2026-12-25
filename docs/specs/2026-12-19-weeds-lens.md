@@ -127,9 +127,12 @@ named constant and the bodies of the shared timing helpers (`src/shared/lib/sche
 is classified by its callback like a raw call, and a helper outside them counts at each caller.
 Test files (a file name with a `test` or `spec` part, or a file under `tests/` or `__tests__/`) are
 not counted; the same rule names a fix's added checks.
-A file belongs to the capability whose `path`, or a contained element's `path`, shares its
-slice folder (`src/<layer>/<name>/`, `src/shared/<segment>/<name>/`, `src-tauri/crates/<name>/`,
-else the path's folder); deepest match, then name order; none means off the map. A workaround
+A file a program generated (by its name or banner) is not counted either.
+A file belongs to the capability whose `path`, or the `path` of an element it alone contains, shares
+its slice folder (`src/<layer>/<name>/`, `src/shared/<segment>/<name>/`, also inside a monorepo's
+package, `src-tauri/crates/<name>/`, else the path's folder). A `path` straight in `src/`, a layer
+or a shared segment speaks for that file alone. The file's own name wins, then the closest folder,
+then name order; none means off the map. A shared element counts for itself. A workaround
 is *fixed* when it is gone, the change adds no workaround, and a check the change adds (a test
 file, or a lint rule with its config) fails on the old commit and passes on the new, run by a
 fresh conversation Atlas briefs, never the one that made the fix.
@@ -221,6 +224,7 @@ the code that uses it).
 | `title`, `oneLine`, `back`, `offMapShare` | lens header | "Workarounds"; "Code that puts a problem off instead of fixing its cause, placed on the concepts that own it."; "Back to the map"; "{offMap} of {total} are in folders no concept covers." |
 | `howTitle`, `howBody` | header fold | "How workarounds are counted"; "Counted: focus or state set a frame or a tick later, a wait for layout, a wait for another store, a retry over frames, an error swallowed into null or an empty value, an empty catch with no comment, and a lint rule turned off. A line counts once, even when a lint rule is turned off for it. Not counted: animation loops, delays with a name, and the inside of the shared timing helpers; a call to one counts by what it does later. A file belongs to the concept whose code sits in the same folder. Atlas reads the files and Git history on this computer and sends nothing." |
 | `listTitle`, `rowGrowth`, `offMapRow`, `offMapHint` | list, inspector | "Most workarounds"; "+{count} in 8 weeks"; "Not on the map: {folder}"; "No concept covers this folder, so nothing says what its code should not do." |
+| `rowFix.*`, `morePlaces` | list | "Being fixed", "Checking the fix", "Fixed, not merged yet", "Fix merged", "Fix not counted" and the like under a place's name; "{count} more places" |
 | `putOnMap`, `putOnMapScope` | off-map inspector | "Put this folder on the map"; "Asks {agent} to write concepts for {folder}. They appear on the map as they are written, and you can undo them." |
 | `mostCopied`, `shapeCount`, `files` | inspector | "Most copied"; "{count} places"; "Files" |
 | `shape.*` | inspector rows | "Focus moved a frame later", "State set a tick later", "Waits for layout", "Waits for another store", "Retries over frames", "Error swallowed", "Empty catch", "Lint rule turned off: {rule}" |
@@ -370,3 +374,12 @@ slice adds with a decision record.
 - 2026-12-20: criterion 4 runs on a repository the test makes, with its own pinned commit, instead
   of this one's: a depth-1 CI clone lacked the audit's commit. The audit's 37 stay pinned by the
   classifier's fixture.
+- 2026-12-25: on a repository that is not this one (usememos/memos, 41 counted) 36 lines stood on a
+  concept they had nothing to do with, 28 of them on one: a client file at the source root,
+  contained by many concepts, claimed all of `web/src`, and the first name took it. Eighteen of the
+  41 were generated files. Who owns a file and what is counted changed as Definitions says; on this
+  repository no place changed. A shape names a lint rule only when all its lines turn that one off.
+- 2026-12-25: a walk of the built app found the list silent on two things it knew: which places had a
+  fix, and that five of ten places were shown. Each row now says its fix in the inspector's words,
+  shortened, and a press under the five names and lists the rest. The chosen place moved to the
+  address (`docs/specs/2026-12-21-reopen-where-you-left.md`).

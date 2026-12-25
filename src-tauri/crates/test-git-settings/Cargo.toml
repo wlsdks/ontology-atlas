@@ -18,9 +18,12 @@ doctest = false
 # Runs a function before `main`, which no part of `std` can. Apache-2.0 OR MIT; Tauri already uses
 # this version, so no new crate.
 ctor = { version = "1.0.15", default-features = false }
-
-[dev-dependencies]
+# A place to build a folder in that is removed also when the test panics.
 tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Clones a whole folder in one call of the system, as a safe function. Already linked by the app.
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 [lints]
 workspace = true

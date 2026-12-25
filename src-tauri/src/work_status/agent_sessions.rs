@@ -15,9 +15,11 @@
     )
 )]
 
+mod begun;
 #[cfg(target_os = "macos")]
 mod call;
 mod for_git;
+mod held_list;
 mod pace;
 pub(super) mod parse;
 pub(crate) mod plain_text;
@@ -45,7 +47,11 @@ use super::lease::Lease;
 use super::step_trail;
 use super::switch::Switch;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
+pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
+#[cfg(target_os = "macos")]
+use held_list::HomeRead;
+use held_list::{HeldList, ListRead};
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
@@ -65,7 +71,8 @@ pub(crate) struct SessionRow {
     /// The worktree the session's own folder lies in.
     worktree_id: String,
     pid: u32,
-    state: SessionState,
+    /// None: the list was not read lately, and what it last said of the session no longer stands.
+    state: Option<SessionState>,
     /// One line of at most 60 characters; never written, logged or sent anywhere but the page.
     /// Absent while names are switched off, or when the list gives none.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -131,6 +138,14 @@ enum StepsRead {
     Asked,
 }
 
+/// What of a row last answered changes though no read brought a new list.
+#[derive(Debug, PartialEq, Eq)]
+struct AnsweredRow {
+    pid: u32,
+    worktree_id: String,
+    has_word: bool,
+}
+
 #[derive(Default)]
 struct Reader {
     /// Only while this is on does an ask start the program, whoever sends it.
@@ -150,12 +165,11 @@ struct Reader {
     /// The files were forgotten since the last ask, so the next one reads them again at once.
     files_forgotten: bool,
     status: ReadStatus,
-    listed: Vec<ListedSession>,
+    held: HeldList,
     #[cfg(target_os = "macos")]
     follower: Follower,
     serial: u64,
-    /// The pid and worktree of each row last answered.
-    answered: Vec<(u32, String)>,
+    answered: Vec<AnsweredRow>,
 }
 
 /// Held through one read: one list call per config home, one after another (each killed after
@@ -170,9 +184,9 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Each Claude Code session standing in one of the repository's worktrees, with what it says of
 /// itself, and how the last read went. Reads the list when `Pace` allows, else answers from the
-/// last one; `None` while another read runs or the read is not switched on. A list that cannot be
-/// read leaves no rows, so rooms keep the words they had. An ask holding the current serial gets
-/// no rows.
+/// last one; `None` while another read runs or the read is not switched on. A config home that
+/// cannot be read keeps its sessions, and each its word while that stands (`HeldList`). An ask
+/// holding the current serial gets no rows.
 /// Steps are read while an ask that says `steps` (Running's) came within `STEPS_LEASE` and the
 /// person leaves the steps read on; only such an ask gets them, and the step trail answers from
 /// what it read. Another ask in that time gets rows without steps and leaves what is held; once the
@@ -256,10 +270,10 @@ fn read_held(
             with_steps,
             reader.records_pace.due(Instant::now()),
         )
-        && (reader.status == ReadStatus::Read || !reader.listed.is_empty())
+        && (reader.status == ReadStatus::Read || !reader.held.sessions().is_empty())
     {
         reader.records_pace.read_at(Instant::now());
-        let joined = joined(&reader.listed, &sessions, &worktrees);
+        let joined = joined(reader.held.sessions(), &sessions, &worktrees);
         let homes = config_homes();
         if reader
             .follower
@@ -269,7 +283,7 @@ fn read_held(
         }
     }
     if sessions.is_empty() {
-        reader.take(status_with_no_session(), vec![]);
+        reader.take(ListRead::of_nobody(status_with_no_session()));
         // No session is a target, so what the follower holds ages out.
         #[cfg(target_os = "macos")]
         reader.follower.read(&[], &[], &worktrees, now_ms());
@@ -277,7 +291,7 @@ fn read_held(
     // Whichever ask read the files: another page's stepless one may take every turn of their pace.
     #[cfg(target_os = "macos")]
     if with_steps && steps_ask {
-        let joined = joined(&reader.listed, &sessions, &worktrees);
+        let joined = joined(reader.held.sessions(), &sessions, &worktrees);
         step_trail::publish(root, known_hands(&joined, &reader.follower), now_ms());
     }
     Some(reader.answer(&sessions, &worktrees, held_serial, steps_ask))
@@ -326,7 +340,7 @@ impl Reader {
         now: Instant,
         sessions: &[SeenSession],
         shows_names: bool,
-        read: impl FnOnce(bool) -> (ReadStatus, Vec<ListedSession>),
+        read: impl FnOnce(bool) -> ListRead,
     ) -> Option<bool> {
         if !self.list_switch.is_on() {
             return None;
@@ -339,10 +353,10 @@ impl Reader {
             let names_wanted = self
                 .names_asked
                 .is_some_and(|asked| now.saturating_duration_since(asked) < STEADY_GAP);
-            let (status, listed) = read(names_wanted && self.names_switch.is_on());
+            let list = read(names_wanted && self.names_switch.is_on());
             // A long read counts from its end, so the next one never follows it at once.
             self.pace.read_ended(Instant::now());
-            self.take(status, listed);
+            self.take(list);
         }
         Some(is_due)
     }
@@ -410,16 +424,18 @@ impl Reader {
         }
     }
 
-    /// Holds a read's status and list, raising the serial when either changed.
-    fn take(&mut self, status: ReadStatus, listed: Vec<ListedSession>) {
-        if status != self.status || listed != self.listed {
-            (self.status, self.listed) = (status, listed);
+    /// Holds a read's status and lists, raising the serial when either changed.
+    fn take(&mut self, ListRead { status, homes }: ListRead) {
+        let has_changed = self.held.take(homes, now_ms());
+        if has_changed || status != self.status {
+            self.status = status;
             self.serial += 1;
         }
     }
 
     /// The answer to an ask holding `held_serial`, with rows only when they changed since; a
-    /// session that joins or leaves raises the serial. O(listed × (sessions + worktrees)).
+    /// session that joins, leaves or whose word no longer stands raises the serial.
+    /// O(listed × (sessions + worktrees + listed)).
     fn answer(
         &mut self,
         sessions: &[SeenSession],
@@ -427,24 +443,25 @@ impl Reader {
         held_serial: Option<u64>,
         steps_ask: bool,
     ) -> SessionsRead {
-        let joined = joined(&self.listed, sessions, worktrees);
-        let same_join = joined.len() == self.answered.len()
-            && joined
-                .iter()
-                .zip(&self.answered)
-                .all(|((entry, id), (pid, answered))| entry.pid == *pid && id == answered);
-        if !same_join {
-            self.answered = joined
-                .iter()
-                .map(|(entry, id)| (entry.pid, id.clone()))
-                .collect();
+        let now_ms = now_ms();
+        let joined = joined(self.held.sessions(), sessions, worktrees);
+        let answered: Vec<AnsweredRow> = joined
+            .iter()
+            .map(|(entry, worktree_id)| AnsweredRow {
+                pid: entry.pid,
+                worktree_id: worktree_id.clone(),
+                has_word: self.word_of(entry, now_ms).is_some(),
+            })
+            .collect();
+        if answered != self.answered {
+            self.answered = answered;
             self.serial += 1;
         }
         SessionsRead {
             status: self.status,
             read_serial: self.serial,
             rows: (held_serial != Some(self.serial)).then(|| {
-                let rows = self.rows(&joined);
+                let rows = self.rows(&joined, now_ms);
                 if steps_ask && self.steps_switch.is_on() {
                     rows
                 } else {
@@ -455,8 +472,21 @@ impl Reader {
     }
 
     #[cfg(target_os = "macos")]
-    fn rows(&self, joined: &[(&ListedSession, String)]) -> Vec<SessionRow> {
-        rows(joined, &self.follower)
+    fn rows(&self, joined: &[(&ListedSession, String)], now_ms: i64) -> Vec<SessionRow> {
+        rows(joined, &self.follower, |entry| self.word_of(entry, now_ms))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn word_of(&self, entry: &ListedSession, now_ms: i64) -> Option<SessionState> {
+        let facts = entry.key.as_ref().and_then(|key| self.follower.facts(key));
+        let last_tool_use = facts.and_then(|facts| facts.tool_uses.last());
+        self.held
+            .word_of(entry, last_tool_use.map(|step| step.at_ms), now_ms)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn word_of(&self, entry: &ListedSession, now_ms: i64) -> Option<SessionState> {
+        self.held.word_of(entry, None, now_ms)
     }
 
     /// Elsewhere the list is never read, so no session joins.
@@ -465,7 +495,7 @@ impl Reader {
         clippy::unused_self,
         reason = "the macOS twin reads its follower; callers hold one signature"
     )]
-    fn rows(&self, _: &[(&ListedSession, String)]) -> Vec<SessionRow> {
+    fn rows(&self, _: &[(&ListedSession, String)], _: i64) -> Vec<SessionRow> {
         Vec::new()
     }
 }
@@ -493,7 +523,7 @@ pub(super) fn set_reading(on: bool) {
         return;
     }
     reader.list_switch = choice;
-    reader.listed.clear();
+    reader.held = HeldList::default();
     #[cfg(target_os = "macos")]
     {
         reader.follower.clear();
@@ -527,14 +557,8 @@ pub(super) fn set_names(on: bool) {
         reader.names_asked = Some(Instant::now());
         reader.pace.expect_change();
     } else {
-        forget_names(&mut reader.listed);
+        reader.held.forget_names();
         reader.serial += 1;
-    }
-}
-
-pub(crate) fn forget_names(listed: &mut [ListedSession]) {
-    for session in listed {
-        session.name = None;
     }
 }
 
@@ -591,16 +615,20 @@ const SESSIONS_LISTING_CAP: usize = 4096;
 /// The sessions of every config home: `~/.claude` asked as before, each other home named to the
 /// program by `CLAUDE_CONFIG_DIR`; with them the read's status, as `listed_across` tells it.
 #[cfg(target_os = "macos")]
-fn read_list(working_folder: &Path, keep_names: bool) -> (ReadStatus, Vec<ListedSession>) {
+fn read_list(working_folder: &Path, keep_names: bool) -> ListRead {
     let Some(home) = crate::home::home_folder() else {
-        return (ReadStatus::NotFound, vec![]);
+        return ListRead::of_nobody(ReadStatus::NotFound);
     };
+    let homes = config_homes();
     let Some(program) = call::installed_program(&home) else {
-        return (ReadStatus::NotFound, vec![]);
+        let unread = |home| HomeRead {
+            home,
+            sessions: Err(ReadStatus::NotFound),
+        };
+        return ListRead::across(homes.into_iter().map(unread).collect());
     };
     let deadline = Instant::now() + READ_DEADLINE;
     let switched_off = || !list_is_on();
-    let homes = config_homes();
     read_homes(
         &program,
         &home,
@@ -622,7 +650,7 @@ pub(crate) fn read_homes(
     keep_names: bool,
     deadline: Instant,
     switched_off: &dyn Fn() -> bool,
-) -> (ReadStatus, Vec<ListedSession>) {
+) -> ListRead {
     let default_home = home.join(".claude");
     let bounds = ReadBounds {
         deadline,
@@ -643,71 +671,50 @@ pub(crate) struct ReadBounds<'a> {
 }
 
 /// Each config home's list, asked one home after another through `call` with the time it may
-/// take, merged with one row per session. A home whose `sessions/` folder holds no session file
-/// runs nothing and does not count toward `HOMES_CAP`, so a call that went well is a home that
-/// holds sessions. One such call makes the read `Read` with the merged rows, though another home
-/// failed; only when every home asked failed is the read the first failure. A deadline reached
-/// before a home is asked counts as that home timing out. A read switched off asks no further
-/// home. O(homes × listing cap + listed²).
+/// take. A home whose `sessions/` folder holds no session file runs nothing: it is no part of the
+/// read and does not count toward `HOMES_CAP`. A home the deadline came before timed out. A read
+/// switched off asks no further home. O(homes × listing cap).
 #[cfg(target_os = "macos")]
 pub(crate) fn listed_across(
     homes: &[PathBuf],
     keep_names: bool,
     bounds: &ReadBounds<'_>,
     mut call: impl FnMut(&Path, Duration) -> Result<Vec<u8>, call::CallFailure>,
-) -> (ReadStatus, Vec<ListedSession>) {
-    let mut merged: Vec<ListedSession> = vec![];
-    let mut read_any = false;
-    let mut failure = None;
+) -> ListRead {
     let asked = homes
         .iter()
-        .filter(|config_home| holds_session_files(config_home))
-        .take(HOMES_CAP);
-    for config_home in asked {
-        if (bounds.switched_off)() {
-            break;
-        }
-        let left = bounds.deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            failure.get_or_insert(ReadStatus::TimedOut);
-            break;
-        }
-        match listed_from(call(config_home, left.min(call::TIME_LIMIT)), keep_names) {
-            Ok(listed) => {
-                read_any = true;
-                for session in listed {
-                    if !merged.iter().any(|kept| same_session(kept, &session)) {
-                        merged.push(session);
-                    }
+        .map(|config_home| (config_home, holds_session_files(config_home)))
+        .filter(|(_, holds)| *holds != Ok(false))
+        .take(HOMES_CAP)
+        .take_while(|_| !(bounds.switched_off)())
+        .map(|(config_home, holds)| {
+            let sessions = holds.and_then(|_| {
+                let left = bounds.deadline.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return Err(ReadStatus::TimedOut);
                 }
+                listed_from(call(config_home, left.min(call::TIME_LIMIT)), keep_names)
+            });
+            HomeRead {
+                home: config_home.clone(),
+                sessions,
             }
-            Err(status) => {
-                failure.get_or_insert(status);
-            }
-        }
-    }
-    match failure {
-        Some(status) if !read_any => (status, merged),
-        _ => (ReadStatus::Read, merged),
-    }
+        });
+    ListRead::across(asked.collect())
 }
 
-/// Whether the home's `sessions/` folder holds a session file (`<pid>.json`).
+/// Whether the home's `sessions/` folder holds a session file (`<pid>.json`). A folder that is
+/// there and cannot be opened is a failure, never an empty one.
 #[cfg(target_os = "macos")]
-fn holds_session_files(config_home: &Path) -> bool {
-    std::fs::read_dir(config_home.join("sessions")).is_ok_and(|entries| {
-        entries
+fn holds_session_files(config_home: &Path) -> Result<bool, ReadStatus> {
+    match std::fs::read_dir(config_home.join("sessions")) {
+        Ok(entries) => Ok(entries
             .take(SESSIONS_LISTING_CAP)
             .filter_map(Result::ok)
-            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
-    })
-}
-
-/// Two homes list one session when they give the same process start: its pid and when it began.
-/// A session id alone is no key, since two `claude -c` runs share one.
-#[cfg(target_os = "macos")]
-fn same_session(kept: &ListedSession, other: &ListedSession) -> bool {
-    kept.pid == other.pid && kept.started_at_ms == other.started_at_ms
+            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(_) => Err(ReadStatus::Failed),
+    }
 }
 
 /// The list in what a call printed, or the reason there is none.
@@ -728,8 +735,8 @@ pub(crate) fn listed_from(
 
 /// Only macOS can run the program with no network, so only macOS runs it.
 #[cfg(not(target_os = "macos"))]
-fn read_list(_working_folder: &Path, _keep_names: bool) -> (ReadStatus, Vec<ListedSession>) {
-    (ReadStatus::Unsupported, vec![])
+fn read_list(_working_folder: &Path, _keep_names: bool) -> ListRead {
+    ListRead::of_nobody(ReadStatus::Unsupported)
 }
 
 /// The main checkout and each linked worktree Git records that lies under it or names this
@@ -760,12 +767,12 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
 /// folder lies in a worktree: the deepest one. A session under Atlas's own agent is never in
 /// `sessions`, so it never counts. O(listed × (sessions + worktrees)).
 pub(crate) fn joined<'a>(
-    listed: &'a [ListedSession],
+    listed: impl IntoIterator<Item = &'a ListedSession>,
     sessions: &[SeenSession],
     worktrees: &[(PathBuf, String)],
 ) -> Vec<(&'a ListedSession, String)> {
     listed
-        .iter()
+        .into_iter()
         .filter_map(|entry| {
             let (_, process_start) = sessions.iter().find(|(pid, _)| *pid == entry.pid)?;
             if (*process_start)? > entry.started_at_ms / 1000 + START_SLACK_SECONDS {
@@ -814,15 +821,19 @@ fn known_hands(
         .collect()
 }
 
-/// The rows of the joined sessions, each with what its files said at the last read.
+/// The rows of the joined sessions, each with its word now and what its files said at the last read.
 #[cfg(target_os = "macos")]
-pub(crate) fn rows(joined: &[(&ListedSession, String)], follower: &Follower) -> Vec<SessionRow> {
+pub(crate) fn rows(
+    joined: &[(&ListedSession, String)],
+    follower: &Follower,
+    word_of: impl Fn(&ListedSession) -> Option<SessionState>,
+) -> Vec<SessionRow> {
     joined
         .iter()
         .map(|(entry, worktree_id)| SessionRow {
             worktree_id: worktree_id.clone(),
             pid: entry.pid,
-            state: entry.state,
+            state: word_of(entry),
             name: entry.name.clone(),
             files: entry
                 .key

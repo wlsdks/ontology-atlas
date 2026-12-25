@@ -53,4 +53,10 @@ describe('troubleHintKeysOf', () => {
       expect(acpChat.trouble.exited.hint).toContain(retry);
     }
   });
+
+  it('lets a mode trouble name its own way out, however often it came back', () => {
+    for (const kind of ['mode', 'modeInNewChat']) {
+      expect(troubleHintKeysOf({ ...card, trouble: { kind }, failedAgain: true })).toEqual([`trouble.${kind}.hint`]);
+    }
+  });
 });

@@ -4,8 +4,10 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
+
 use super::super::repo::read_plain_file;
-use super::super::runner::run_git;
+use super::super::runner::{LocalRun, run_git};
 use super::settings::{Entry, Field, Settings, Source, Surroundings};
 use super::{SettingsElsewhere, Why};
 use crate::coded_error::coded;
@@ -84,6 +86,7 @@ fn names_back(git_dir: &Path, link: &Path) -> bool {
 /// `config.lock`, which keeps every other Git from changing the file, and then takes its place.
 /// Dropped before that, the file is as it was.
 pub(super) struct LockedConfig<'a> {
+    turn: &'a Turn,
     repo_root: &'a Path,
     surroundings: &'a Surroundings,
     pub(super) config: PathBuf,
@@ -95,6 +98,7 @@ pub(super) struct LockedConfig<'a> {
 
 impl<'a> LockedConfig<'a> {
     pub(super) fn of(
+        turn: &'a Turn,
         repo_root: &'a Path,
         surroundings: &'a Surroundings,
         config: PathBuf,
@@ -110,6 +114,7 @@ impl<'a> LockedConfig<'a> {
         })?;
         // From here the lock is this value's to take away.
         let mut locked = Self {
+            turn,
             repo_root,
             surroundings,
             config,
@@ -127,7 +132,9 @@ impl<'a> LockedConfig<'a> {
     fn git_config(&self, args: &[&str]) -> Result<(), String> {
         let file = self.lock_for_git()?;
         let run = [&["config", "--file", file], args].concat();
-        let output = self.surroundings.git(self.repo_root, &run)?;
+        let output = self
+            .surroundings
+            .git(self.repo_root, LocalRun::Write(self.turn), &run)?;
         if output.success() {
             Ok(())
         } else {

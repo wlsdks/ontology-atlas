@@ -1,4 +1,5 @@
 export { AtlasGitPanel } from "./ui/AtlasGitPanel";
+export { LastFetch } from "./ui/LastFetch";
 export { describeRemoteState, type GitRemoteState, type RemoteAction } from "./lib/remote-state";
 export { useFollowVaultChanges } from "./model/use-follow-vault-changes";
-export { useStaleConcepts } from "./model/use-stale-concepts";
+export { useConceptCodeStates } from "./model/use-concept-code-states";

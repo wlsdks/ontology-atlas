@@ -81,6 +81,8 @@ file is written, and it moves back if the save fails. A pass checks the allowanc
 before its agent turn, and does not start the turn for a version this Mac no longer allows.
 
 A missing schedule file is a valid empty collection and offers the rows of an empty lane.
+A schedule in `rounds.json` of a kind only a newer Atlas knows is neither shown nor run: the others run,
+every save keeps its record as it was, and both tabs say how many such schedules the folder holds.
 Unreadable or malformed files remain protected from overwrite; when Atlas cannot read
 `.ontology-atlas/rounds.json`, as after the folder moved, the screen names that file and asks
 to check the folder is where Atlas opened it, instead of asking for the file to be fixed.
@@ -132,7 +134,10 @@ cadence's grid, and a next run computed in another time zone moves to this one's
 saved there. When the clocks go forward, a time the clock skips runs at the first minute after
 the jump, so a 24-hour schedule still runs on the day whose midnight does not exist. When they
 go back, a time the clock shows twice runs both times, so an hourly schedule runs at both
-01:00s. A missed run catches up once, never before the folder has been read. Resuming a
+01:00s. A missed run catches up once, never before the folder has been read, and one that may ask an
+agent never before Atlas has checked which agents are signed in. On macOS the clock
+keeps running while the window is hidden or minimized (`backgroundThrottling` in
+`src-tauri/tauri.conf.json`), so a round due then runs then. Resuming a
 schedule whose time passed while it was paused runs it at the next boundary, not as a
 catch-up. A round paused or removed while it waited behind another pass does not run.
 While an answer is on its way into one of the folder's documents, the clock starts no
@@ -141,8 +146,16 @@ starts as the answer ends and is not named a missed run; Run now does not wait.
 
 Every running schedule, the map check included, stops when it is paused or removed, when its
 permission on this Mac is taken back, and when its folder is left. Its history line says stopped, in
-its own folder; a run stopped by leaving the folder stays due there and runs when the folder is next
-open, and the next folder's schedules start as soon as the turn is free. `rounds.json`, the map
+its own folder; a run stopped by leaving the folder before its agent was asked stays due there and
+runs when the folder is next open, and the next folder's schedules start as soon as the turn is free.
+
+A run is paid for once. Right before its agent is asked, the run's id and the schedule's next due time
+go to `rounds.json` in one write, and no agent is asked when that write is refused or another copy of
+Atlas made it first. From then on the run is spent: closing Atlas, reloading it or leaving the folder
+does not run it again by itself. A run that Atlas closed in the middle of gets one line when the
+folder next opens, at the time it started: Atlas closed before it finished, the pages it may already
+have changed stand as they are, and Run now runs it again. A run that asks no agent takes no mark, so
+it stays due (`src/views/library/lib/rounds/run-claim.ts`). `rounds.json`, the map
 check's schedule and the run history are each written over the version they were read from, so two
 copies of the app on one folder keep each other's changes.
 
@@ -170,7 +183,8 @@ turn reads each document with the diff of its moved files from the document's co
 Atlas, never the agent, writes `evidence_checked: <HEAD at the start>` into each document the
 agent calls still accurate, only when the result differs from the document by that one
 line, and commits exactly those documents (`docs: recheck N concepts against the code`,
-slugs by outcome in the body) while `HEAD` is still the start commit. Atlas never pushes. A
+slugs by outcome in the body) while `HEAD` is still the start commit. While another change of
+Atlas in the repository goes first, the run asks for its commit again. Atlas never pushes. A
 document is dated by the first commit at which it held its present bytes, so the mark's
 commit makes the concept current and a revert or restore makes it stale again. "Out of date"
 and "cannot tell" change nothing and keep the concept stale. A reply Atlas cannot read, a
@@ -178,7 +192,8 @@ moved `HEAD`, Stop, or no ready agent changes no document. The commit and its un
 own, so neither starts a Git hook, the person's or the repository's, nor a signing program only
 the repository names. Where Git has no name or email for the commit, or commits are signed and
 the repository names the program, the run is held before any agent turn and the page says what
-is missing. When Git refuses the commit (the person's signing program, for example), Atlas puts
+is missing; a missing name and email are asked for under the newest run they held, and under an
+undo they held, which then goes on. When Git refuses the commit (the person's signing program, for example), Atlas puts
 back each document that still holds what it wrote, names one a person changed since, keeps the
 new text under `.ontology-atlas/undone/<run>/`, and holds the schedule's clock runs until a
 **Run now** commits. A run interrupted between writing and
@@ -238,7 +253,7 @@ check found in all, how many of those Review's count leaves out because their co
 folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
 run that was stopped, ran over five minutes, could compare no concept (with the next step under it: Link a code file, a draft in the map's
 conversation, when no concept names one, else Open Git, since only committed documents and code are
-compared), had no Git, or could not read
+compared; in a clone that holds only part of the history, that this is why, and the command that brings the rest), had no Git, or could not read
 the folder, ask Git or save its result says which, and never that nothing is due; none of these
 replaces the last finished check. A finding is new when the last finished check did not list it and
 either compared its concept or ended before its change. One in a concept that check left out, with no

@@ -87,7 +87,7 @@ Four causes:
 
 ## Why these techniques
 
-[`docs/improvements/checks/`](../improvements/INDEX.md) keeps, for each one in use, what it was
+[`docs/improvements/checks/`](../improvements/README.md) keeps, for each one in use, what it was
 compared with, what was measured, what it can miss and its source.
 [`verification-techniques.md`](../engineering/verification-techniques.md) keeps the rules for adding
 one, what waits, what was refused and the licences.

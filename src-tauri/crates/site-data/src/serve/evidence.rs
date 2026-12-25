@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use folder_answers::evidence::{
     self, AROUND, CitingNotes, CodeFacts, CodeFolders, CodeSource, DocDatesQuestion, DocDatesReply,
-    EvidenceQuestion, EvidenceReply, EvidenceRows, FileConcepts, GitFacts, SourceChoice, cited_by,
+    EvidenceQuestion, EvidenceReply, EvidenceRows, FileConcepts, GitFacts, SourceChoice,
 };
 use serde::Deserialize;
 use vault_validation::{PathChange, is_same_code};
@@ -110,6 +110,7 @@ impl GitNow {
                     })
                     .collect(),
                 baselines: None,
+                is_cut_short: false,
             }],
             uncommitted: Some(
                 self.uncommitted
@@ -140,22 +141,22 @@ pub(super) fn evidence_states(
     question: &EvidenceQuestion,
 ) -> EvidenceReply {
     let citing = match question {
-        EvidenceQuestion::CitedBy { paths, project } => {
-            return cited_by(rows, &[], paths, project.as_deref());
-        }
-        EvidenceQuestion::ConceptsCiting { paths } => {
-            let concepts = FileConcepts::of(rows, &SourceChoice::default());
-            return concepts.citing(&code_folders(), &[], paths);
-        }
-        EvidenceQuestion::ConceptsOf { paths, from } => {
-            let folders = code_folders();
+        EvidenceQuestion::ConceptsOf {
+            paths,
+            from,
+            project,
+        } => {
             return FileConcepts::of(rows, &SourceChoice::default()).answer(
-                &folders,
+                &code_folders(),
+                &[],
                 paths,
                 from.as_deref(),
+                project.as_deref(),
             );
         }
-        EvidenceQuestion::States => CitingNotes::of_concepts(rows, &SourceChoice::default()),
+        EvidenceQuestion::States | EvidenceQuestion::MovedCode => {
+            CitingNotes::of_concepts(rows, &SourceChoice::default())
+        }
         EvidenceQuestion::StaleNotes => CitingNotes::of_rechecked(rows, &SourceChoice::default()),
     };
     let cited = citing.cited_paths(AROUND);
@@ -166,10 +167,10 @@ pub(super) fn evidence_states(
         return EvidenceReply::Unreadable;
     };
     let (facts, unchanged) = (git.facts(rows, cited), [git.unchanged()]);
-    if *question == EvidenceQuestion::StaleNotes {
-        citing.stale_notes(&facts, &unchanged)
-    } else {
+    if *question == EvidenceQuestion::States {
         citing.states(&facts, &unchanged)
+    } else {
+        citing.stale_notes(&facts, &unchanged)
     }
 }
 

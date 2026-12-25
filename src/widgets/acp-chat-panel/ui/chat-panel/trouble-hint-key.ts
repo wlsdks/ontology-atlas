@@ -25,7 +25,10 @@ export function troubleTitleKeyOf({ trouble, authTool }: Pick<TroubleOnCard, 'tr
   return `trouble.${trouble?.kind ?? 'unknown'}.title`;
 }
 
-/** The hint's sentences in order. A usage limit never names New chat: another conversation meets the same limit. */
+/**
+ * The hint's sentences in order. A usage limit never names New chat: another conversation meets the same
+ * limit. A mode trouble says itself whether New chat is the way.
+ */
 export function troubleHintKeysOf({
   trouble, canChooseAnotherTool, authTool, signInHolder, signingIn, failedAgain, begun,
 }: TroubleOnCard): string[] {
@@ -40,6 +43,6 @@ export function troubleHintKeysOf({
   return [
     own,
     ...(kind === 'exited' && begun ? ['trouble.exited.kept'] : []),
-    ...(failedAgain ? ['trouble.again'] : []),
+    ...(failedAgain && kind !== 'mode' && kind !== 'modeInNewChat' ? ['trouble.again'] : []),
   ];
 }

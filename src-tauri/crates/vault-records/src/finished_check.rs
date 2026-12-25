@@ -1,5 +1,5 @@
 //! `map-check-result.json`: the last finished map check, the one the next check's "new" is measured
-//! from. Until S19 of `docs/architecture/migration.md` the page writes it
+//! from. Until S16 of `docs/architecture/migration.md` the page writes it
 //! (`src/entities/library-round/model/map-check-result.ts`). It arrives with a folder as any other
 //! file does, so anything unexpected in it makes the whole file damaged.
 
@@ -112,9 +112,15 @@ impl VaultRecord for FinishedCheckRead {
     const ABSENT: Self = Self::Absent;
 
     fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
-        let read = OneObject::read(from, FILE_MAX_BYTES, OwnFormat::Number(FORMAT), |text| {
-            Fields::read(text).and_then(parse)
-        })?;
+        let read = OneObject::read(
+            from,
+            FILE_MAX_BYTES,
+            OwnFormat::Number {
+                field: "v",
+                own: FORMAT,
+            },
+            |text| Fields::read(text).and_then(parse),
+        )?;
         Ok(Pass::ToTheEnd(match read {
             OneObject::Blank(_) => Self::Absent,
             OneObject::Read(check) => Self::Finished { check },

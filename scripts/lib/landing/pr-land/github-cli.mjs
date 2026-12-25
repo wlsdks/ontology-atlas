@@ -5,6 +5,7 @@
 
 import { execFileSync } from 'node:child_process';
 
+import { MAIN_EVENT } from '../../../ci/plan-base.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
 import { WHOLE_RUN_EVENTS, countsAsWhole } from '../../../desktop/whole-rust-run.mjs';
 import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, holdingRun, unrunJobs } from './main-health.mjs';
@@ -77,6 +78,26 @@ export function ghRun(args, { allowFailure = false } = {}) {
   }
 }
 
+const DROPPED = /dial tcp|timed? ?out|connection re(?:set|fused)|no such host|unexpected EOF|TLS handshake|HTTP 50[234]/i;
+const SECONDS_BEFORE_ASKING_AGAIN = [5, 15, 30, 60];
+
+export function sleepBlocking(seconds) {
+  // A landing does one thing after another, so its waits block; a signal still ends the process.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.round(seconds * 1000));
+}
+
+function throughDrops(ask, sleep) {
+  for (const seconds of SECONDS_BEFORE_ASKING_AGAIN) {
+    try {
+      return ask();
+    } catch (error) {
+      if (!DROPPED.test(error.message)) throw error;
+      sleep(seconds);
+    }
+  }
+  return ask();
+}
+
 const PR_FIELDS = [
   'number',
   'state',
@@ -104,10 +125,11 @@ function untilGreen(rows) {
 }
 
 /** The GitHub side of `deps`, over the `gh` CLI. */
-export function createGithub(slug, run = ghRun) {
+export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
   const read = (args) => readOutcome(run(args, { allowFailure: true }));
+  /** For a request that only reads: a wait of half an hour outlives a connection that drops for a minute. */
   const json = (args) => {
-    const out = run(args);
+    const out = throughDrops(() => run(args), sleep);
     try {
       return JSON.parse(out);
     } catch {
@@ -168,6 +190,10 @@ export function createGithub(slug, run = ghRun) {
     }
   }
 
+  /** Whether main's commit `newer` is `older` or a later one; false when GitHub cannot tell. */
+  const contains = (older, newer) => Boolean(older) && (older === newer
+    || read(['api', `repos/${slug}/compare/${older}...${newer}?per_page=1`, '--jq', '{status}']).value?.status === 'ahead');
+
   /** The titles of the pull requests merged after `from` up to `to`, oldest first; `null` when unreadable. */
   const mergedBetween = (from, to) => {
     const titles = run(['api', '--paginate', `repos/${slug}/compare/${from}...${to}?per_page=100`,
@@ -190,7 +216,7 @@ export function createGithub(slug, run = ghRun) {
      * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`), and
      * with `wholeRustRun` also what merged since the last green one. With `holdsMerges`, the run that says whether main holds merges (`holdingRun`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false, planJob = null } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -198,10 +224,9 @@ export function createGithub(slug, run = ghRun) {
       const branchFilter = fullBrowser ? [] : ['--branch', 'main'];
       const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, ...branchFilter,
         // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
-        // Several events are filtered here too, and pushes crowd a short page. Merges come minutes
-        // apart, so the newest finished push can stand behind many unfinished ones.
+        // Several events are filtered here too, and the runs of pull requests crowd a short page.
         '--limit', fullBrowser || events.length > 1 ? '100' : '30',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,headSha'], { allowFailure: true });
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,displayTitle,headSha'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
@@ -211,7 +236,7 @@ export function createGithub(slug, run = ghRun) {
         return null;
       }
       if (holdsMerges) {
-        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson, planJob });
+        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson, contains });
         return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' });
       }
       if (!fullBrowser) {
@@ -223,7 +248,7 @@ export function createGithub(slug, run = ghRun) {
           }
         }
         const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (wholeRustRun && wasCutOff(row)))) ?? null;
-        if (wholeRustRun && !newest) return { conclusion: NO_RUN };
+        if (!newest) return { conclusion: NO_RUN };
         if (!['failure', 'timed_out', 'startup_failure', 'cancelled'].includes(newest?.conclusion)) return newest;
         const red = withUnrunJobs({ ...newest, conclusion: 'failure' });
         if (!wholeRustRun || red.unrunJobs) return red;
@@ -288,7 +313,7 @@ export function createGithub(slug, run = ghRun) {
     /** When main's newest whole Rust run started, in ms; 0 when none is listed, `null` when unreadable. */
     newestWholeRustRunStart: () => {
       const starts = WHOLE_RUN_EVENTS.map((event) => {
-        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '10', '--json', 'databaseId,event,conclusion,createdAt'], { allowFailure: true });
+        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '10', '--json', 'databaseId,event,displayTitle,conclusion,createdAt'], { allowFailure: true });
         if (typeof out !== 'string') return null;
         try {
           const { value } = wholeRustRuns(JSON.parse(out)).next();
@@ -299,8 +324,24 @@ export function createGithub(slug, run = ghRun) {
       });
       return starts.includes(null) ? null : Math.max(...starts);
     },
-    /** Dispatches a whole Rust run on main; false when GitHub refused it. */
-    startWholeRustRun: () => typeof run(['workflow', 'run', 'windows-beta-check.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
+    /** Main's newest own run of `workflow`, a check that holds merges, that was not cancelled: when it started, in ms, and its commit; `startedAt` 0 when none is listed, `null` when unreadable. */
+    newestMainChecks: (workflow = 'checks.yml') => {
+      const out = run(['run', 'list', '--workflow', workflow, '--branch', 'main', '--event', MAIN_EVENT, '--limit', '20', '--json', 'conclusion,createdAt,headSha'], { allowFailure: true });
+      if (typeof out !== 'string') return null;
+      try {
+        const newest = JSON.parse(out).find((row) => row.conclusion !== 'cancelled');
+        return newest ? { startedAt: Date.parse(newest.createdAt), headSha: newest.headSha } : { startedAt: 0, headSha: null };
+      } catch {
+        return null;
+      }
+    },
+    /** Main's head on GitHub and when it was merged, in ms; `null` when unreadable. */
+    readMainHead: () => {
+      const head = read(['api', `repos/${slug}/commits/main`, '--jq', '{sha, at: .commit.committer.date}']).value;
+      return head?.sha ? { sha: head.sha, at: Date.parse(head.at) } : null;
+    },
+    /** Dispatches `workflow` on main with these `name=value` inputs; false when GitHub refused it. */
+    startOnMain: (workflow, inputs = []) => ok(['workflow', 'run', workflow, '--ref', 'main', ...inputs.flatMap((input) => ['-f', input])]),
     /** Every workflow run for one head sha, or `null` when unreadable. */
     listWorkflowRuns: (sha) => {
       const runs = read(['api', `repos/${slug}/actions/runs?head_sha=${sha}&per_page=100`,

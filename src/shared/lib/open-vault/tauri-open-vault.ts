@@ -1,7 +1,7 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
-import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 
 import {
   type DeskProgress,

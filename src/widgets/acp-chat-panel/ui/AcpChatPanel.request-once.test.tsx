@@ -13,6 +13,12 @@ import { AcpChatPanel } from './AcpChatPanel';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 import type { OpeningRequest } from './chat-panel/chat-panel-props';
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
+
+
 const sentOf = (method: string) => bridge.sent.filter((message) => message.method === method);
 
 async function connect(times: number) {
@@ -22,8 +28,8 @@ async function connect(times: number) {
   replyTo('session/new', { sessionId: `s-${times}` });
 }
 
-afterEach(() => {
-  resetPanelHarness();
+afterEach(async () => {
+  await resetPanelHarness();
   keptPanels.reset();
 });
 
@@ -113,5 +119,20 @@ it('does not send a request again that the person stopped, though its agent has 
   view.rerender(app('codex-acp', pressed));
   await connectCodex();
   await status('ready');
+  expect(sentOf('session/prompt')).toHaveLength(1);
+});
+
+it('says why Enter sends nothing while the agent answers, and keeps the words', async () => {
+  render(app('claude-acp', request()));
+  await connect(1);
+  await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
+  await status('thinking');
+  const field = screen.getByRole('textbox');
+  act(() => field.focus());
+  expect(screen.getByTestId('acp-chat-hint')).toHaveTextContent('composerWaits');
+  fireEvent.change(field, { target: { value: 'And then?' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(screen.getByTestId('acp-chat-send-waits')).toHaveTextContent('composerWaits');
+  expect(field).toHaveValue('And then?');
   expect(sentOf('session/prompt')).toHaveLength(1);
 });

@@ -110,7 +110,7 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
       if (answer.state !== "back") return { said: { ...place, kind: "notPutBack", putBack: number, why: answer } };
       isBack = true;
       // Said where the file stands again, wherever the press was.
-      return { said: isQuiet ? null : { ...place, from: null, kind: "putBack" } };
+      return { said: isQuiet ? null : { ...place, from: null, kind: "putBack", unstaged: answer.unstaged } };
     });
     return isBack ? { chosen: fileActs.of(vaultPath).chosen.get(act) ?? null } : null;
   };

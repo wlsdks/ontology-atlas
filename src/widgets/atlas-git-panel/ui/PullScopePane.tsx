@@ -4,6 +4,7 @@ import { StateMark } from "@/shared/ui/marks/state-mark";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { CopyTranslate } from "../lib/translator";
 import { ConceptGlyph } from "./ConceptGlyph";
+import { LastFetch } from "./LastFetch";
 
 const TAG =
   "inline-flex h-6 items-center gap-1.5 whitespace-nowrap text-label leading-label text-[color:var(--color-text-secondary)]";
@@ -20,7 +21,7 @@ export function PullScopePane({
   upstream,
   behind,
   pulling,
-  lastFetch,
+  lastFetchMs,
   folderLabel,
   outsideFolder,
   documents,
@@ -31,8 +32,8 @@ export function PullScopePane({
   upstream: string;
   behind: number;
   pulling: boolean;
-  /** When the counts were read from the remote, in words; `null` when that is not known. */
-  lastFetch: string | null;
+  /** When the counts were read from the remote; `null` when that is not known. */
+  lastFetchMs: number | null;
   /** The folder as the repository names it (`atlas-vault/`). */
   folderLabel: string;
   /** The folder is a part of its repository, so Pull can change files beside it. */
@@ -52,7 +53,7 @@ export function PullScopePane({
             {pulling ? t("track.pull.pullingFrom", { upstream }) : t("track.pull.title", { count: behind })}
           </span>
         </h2>
-        {lastFetch ? <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{lastFetch}</span> : null}
+        {lastFetchMs !== null ? <span className="text-label leading-label text-[color:var(--color-text-tertiary)]"><LastFetch atMs={lastFetchMs} /></span> : null}
         <p className="col-start-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
           {t("track.pull.body", { upstream })}
         </p>

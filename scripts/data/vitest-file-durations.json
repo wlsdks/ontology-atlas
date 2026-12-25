@@ -204,7 +204,6 @@
     "contract-node:tests/contract/security/acp-gate-safe-modes.contract.test.ts": 0.02,
     "contract-node:tests/contract/security/acp-permission-option-choice.contract.test.ts": 0.756,
     "contract-node:tests/contract/security/acp-runtime-gate.contract.test.ts": 0.018,
-    "contract-node:tests/contract/security/acp-standing-approval.contract.test.ts": 0.016,
     "contract-node:tests/contract/security/agent-instruction-files.contract.test.ts": 0.412,
     "contract-node:tests/contract/security/connector-runtime-narrowing.contract.test.ts": 0.042,
     "contract-node:tests/contract/security/connector-secret-ref-parity.contract.test.ts": 0.131,
@@ -224,7 +223,6 @@
     "contract-node:tests/contract/security/untrusted-text-notice.contract.test.ts": 1.265,
     "contract-node:tests/contract/security/updater-feed.contract.test.ts": 0.04,
     "contract-node:tests/contract/security/url-scheme-one-door.contract.test.ts": 0.092,
-    "contract-node:tests/contract/security/vault-freshness-workflow-security.contract.test.ts": 0.008,
     "contract-node:tests/contract/security/web-csp-parity.contract.test.ts": 0.013,
     "contract-node:tests/contract/security/wikilink-url-scheme.contract.test.ts": 0.134,
     "contract-node:tests/contract/security/workflow-security.contract.test.ts": 0.518,
@@ -1091,7 +1089,6 @@
     "unit-node-isolated:src/widgets/ontology-map/ui/world/topology-world.test.ts": 0.842,
     "unit-node-isolated:src/widgets/organization-map/ui/paint-organization-map.test.ts": 0.287,
     "unit-node-isolated:src/widgets/shortcut-sheet/lib/shortcut-scope.test.ts": 0.043,
-    "unit-node-isolated:src/widgets/vault-agent-panel/model/write-gate.test.ts": 0.211,
     "unit-node:src/app/fonts.test.ts": 0.023,
     "unit-node:src/app/map-documents-workspace/document-return.test.ts": 0.024,
     "unit-node:src/app/providers/cold-start-cover.test.ts": 0.048,
@@ -1187,7 +1184,6 @@
     "unit-node:src/features/acp-session/model/permissions/permission-scope.test.ts": 0.009,
     "unit-node:src/features/acp-session/model/permissions/running-answer.test.ts": 0.037,
     "unit-node:src/features/acp-session/model/permissions/shell-command.test.ts": 0.008,
-    "unit-node:src/features/acp-session/model/permissions/standing-approval.test.ts": 0.166,
     "unit-node:src/features/acp-session/model/runtime-wiring/connector-servers.test.ts": 0.019,
     "unit-node:src/features/acp-session/model/runtime-wiring/runtime-gate.test.ts": 0.031,
     "unit-node:src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.test.ts": 0.035,
@@ -1320,7 +1316,6 @@
     "unit-node:src/shared/lib/agent-chat/working-ink.test.ts": 0.008,
     "unit-node:src/shared/lib/agent-request/data-block.test.ts": 0.026,
     "unit-node:src/shared/lib/agent-request/organization-request.test.ts": 0.031,
-    "unit-node:src/shared/lib/agent-writes/plain-vault-markdown.test.ts": 0.022,
     "unit-node:src/shared/lib/atlas-client/fake-operations.test.ts": 0.014,
     "unit-node:src/shared/lib/cn.test.ts": 0.027,
     "unit-node:src/shared/lib/concept-display/authored-text.test.ts": 0.016,
@@ -2036,7 +2031,6 @@
     "unit-node:src/widgets/vault-agent-panel/model/panel-stage.test.ts": 0.041,
     "unit-node:src/widgets/vault-agent-panel/model/transcript-view.test.ts": 0.077,
     "unit-node:src/widgets/vault-agent-panel/model/turn-error.test.ts": 0.115,
-    "unit-node:src/widgets/vault-agent-panel/model/turn-events.test.ts": 0.046,
-    "unit-node:src/widgets/vault-agent-panel/model/write-touched-paths.test.ts": 0.009
+    "unit-node:src/widgets/vault-agent-panel/model/turn-events.test.ts": 0.046
   }
 }

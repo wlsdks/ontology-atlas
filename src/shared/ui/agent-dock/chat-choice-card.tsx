@@ -1,12 +1,13 @@
-import type { PointerEvent, ReactNode } from 'react';
+import type { ComponentProps, PointerEvent, ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 
 import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL } from '../control-class';
 
 /** The hit box: it never moves on hover, and travels one pixel while pressed, like `Button`. */
 // Tailwind reads these class names from the source text, so each variant is written out in full.
-export const CHAT_CHOICE_CLASS = cn(
+const CHAT_CHOICE_CLASS = cn(
   CONTROL_DISABLED_CLASS,
   CONTROL_PRESS_TRAVEL,
   'group/choice relative block w-full rounded-card text-left transition-[translate] focus-visible:outline-hidden',
@@ -38,25 +39,28 @@ const GLYPH_CLASS = {
     'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-secondary)]',
 } as const;
 
-/** Moves the hover light to the pointer; set on the button as `onPointerMove`. */
-export function followChoicePointer(event: PointerEvent<HTMLButtonElement>) {
+/** Moves the hover light to the pointer. */
+function followChoicePointer(event: PointerEvent<HTMLButtonElement>) {
   const box = event.currentTarget.getBoundingClientRect();
   event.currentTarget.style.setProperty('--spot-x', `${event.clientX - box.left}px`);
   event.currentTarget.style.setProperty('--spot-y', `${event.clientY - box.top}px`);
 }
 
 /**
- * The inside of a choice card: an optional glyph tile, the choice in words, and one line on why or what it
- * does. Placed inside a button with `CHAT_CHOICE_CLASS`.
+ * A choice in a chat: an optional glyph tile, the choice in words, and one line on why or what it does. Many send
+ * at once, so no choice answers the second press of a double click on what stood there before.
  */
-export function ChatChoiceFace({
-  glyph = null,
-  label,
-  detail = null,
-  badge = null,
-  tone = 'accent',
-  wraps = false,
-}: {
+export function ChatChoice({ glyph, label, detail, badge, tone, wraps, onChoose, className, ...button }: ChoiceFace & {
+  onChoose: () => void;
+} & Omit<ComponentProps<'button'>, keyof ChoiceFace | 'type' | 'children' | 'onClick' | 'onPointerMove'>) {
+  return (
+    <button type="button" {...button} className={cn(CHAT_CHOICE_CLASS, className)} onPointerMove={followChoicePointer} onClick={firstPress(onChoose)}>
+      <ChatChoiceFace glyph={glyph} label={label} detail={detail} badge={badge} tone={tone} wraps={wraps} />
+    </button>
+  );
+}
+
+interface ChoiceFace {
   glyph?: ReactNode;
   label: ReactNode;
   detail?: ReactNode;
@@ -64,7 +68,16 @@ export function ChatChoiceFace({
   tone?: keyof typeof GLYPH_CLASS;
   /** Whole sentences wrap: the label to two lines, the detail in full; short labels truncate. */
   wraps?: boolean;
-}) {
+}
+
+function ChatChoiceFace({
+  glyph = null,
+  label,
+  detail = null,
+  badge = null,
+  tone = 'accent',
+  wraps = false,
+}: ChoiceFace) {
   return (
     <span className={CARD_CLASS}>
       <span aria-hidden className={LIFT_LAYER_CLASS} />

@@ -24,6 +24,7 @@ function input(overrides: Partial<ProjectToCheckInput>): ProjectToCheckInput {
     projectSlug: SLUG,
     reviewRows: [],
     stalePaths: new Map(),
+    untold: new Map(),
     undefinedSlugs: new Set(),
     domainNameById: new Map(),
     locale: "en",

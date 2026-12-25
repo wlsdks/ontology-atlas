@@ -65,6 +65,7 @@
   "resume": "다시 시작",
   "historyTitle": "실행 기록",
   "noRuns": "아직 실행한 적이 없어요.",
+  "schedulesNewer": "이 폴더의 예약 {count}개는 더 새 버전의 Atlas가 만들어서 이 Atlas에서 보여 주거나 실행할 수 없어요. 다른 예약에는 영향이 없어요.",
   "historyNewer": "이 폴더의 실행 기록 중 {count}줄은 더 새 버전의 Atlas가 써서 이 Atlas에서 보여 줄 수 없어요.",
   "historyDamaged": "이 폴더의 실행 기록 중 {count}줄이 손상되었거나 중간에 끊겨서, 여기에 빠진 실행이 있을 수 있어요. .ontology-atlas/rounds-ledger.jsonl 파일을 열면 남은 내용을 볼 수 있어요.",
   "runsUnread": "실행 기록을 읽지 못했어요. 파일이 너무 크거나, 이 폴더를 읽을 권한이 없을 수 있어요.",
@@ -164,6 +165,7 @@
     }
   },
   "runStopped": "이 실행은 끝나기 전에 멈췄어요.",
+  "runCutShort": "이 실행이 끝나기 전에 Atlas가 닫혔어요. 그사이 바뀐 페이지가 있다면 바뀐 그대로 남아 있어요. 다시 실행하려면 지금 실행을 누르세요.",
   "stage": {
     "note": "앱의 다른 화면으로 가도 계속 실행돼요. 중지는 이번 실행만 끝내고 예약은 그대로 둬요.",
     "label": "진행 중인 실행"

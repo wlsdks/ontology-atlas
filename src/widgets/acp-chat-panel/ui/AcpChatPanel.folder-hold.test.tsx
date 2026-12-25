@@ -24,6 +24,12 @@ import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
+
+
 const ASKED = 'project:/vault:claude-acp';
 const NEXT = 'unknowns:/vault:claude-acp';
 
@@ -68,9 +74,9 @@ async function leaveOnItsCard(request: Record<string, unknown>, { inTurn = true 
   return view;
 }
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
-  resetPanelHarness();
+  await resetPanelHarness();
   keptPanels.reset();
 });
 

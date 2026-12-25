@@ -8,10 +8,14 @@ export interface VaultOperations {
   vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The writes agents in the app asked for in a vault. */
   vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** Whether one read or write an agent asks for in a vault goes without a card. */
+  vault_agent_write: { kind: 'fetch'; input: VaultAgentWriteInput; output: HostedVerdict; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The newest answers agents gave from the map of a vault. */
   vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The concept sets and Library folders a person saved in a vault. */
   vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The MCP servers a person attached to the agents of a vault. */
+  vault_connectors: { kind: 'fetch'; input: VaultRecordAsked; output: ConnectorsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
   vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What taking folders off the folder list takes with it: which maps lose their code. */
@@ -158,6 +162,122 @@ text: string, folders: Array<CollectionFolder>, items: Array<CollectionItem>, ot
 
 export type ConceptId = string;
 
+export type Connector = { id: ConnectorId,
+/**
+ * What the agent calls it.
+ */
+name: string, transport: ConnectorTransport,
+/**
+ * Of a program.
+ */
+command: string | null, args: Array<string>,
+/**
+ * Of a web server.
+ */
+url: string | null, env: Array<ConnectorVariable>, headers: Array<ConnectorVariable>,
+/**
+ * Off unless the file says it is on.
+ */
+enabled: boolean,
+/**
+ * Where it came from. It decides nothing.
+ */
+origin: string | null, };
+
+/**
+ * A server as the page sends it.
+ */
+export type ConnectorAsked = { id: ConnectorId, name: string, transport: ConnectorTransport, command?: string | null, args: Array<string>, url?: string | null, env: Array<VariableAsked>, headers: Array<VariableAsked>, enabled: boolean, origin?: string | null, };
+
+/**
+ * What a person did to one server.
+ */
+export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "rename", id: ConnectorId, name: string, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
+
+/**
+ * Stays when the server is renamed, so its keychain places do.
+ */
+export type ConnectorId = string;
+
+/**
+ * A server and what its row in the file is.
+ */
+export type ConnectorRow = { server: Connector,
+/**
+ * Which bytes the row was, for a change made on what the screen showed of it.
+ */
+version: string,
+/**
+ * Which line runs, for this computer's approval of it: all that decides what starts and what it is
+ * given. It covers a value the page is not told no more than the mark in its place does.
+ */
+line: string,
+/**
+ * Its arguments or its address show a secret.
+ */
+isLineSecret: boolean, };
+
+/**
+ * The transports an agent session carries.
+ */
+export type ConnectorTransport = "stdio" | "http";
+
+/**
+ * An environment variable or a header.
+ */
+export type ConnectorVariable = { name: string,
+/**
+ * The keychain place that holds its value.
+ */
+secretRef: string | null,
+/**
+ * As the file holds it. None beside a keychain place, which wins over it, and none under a
+ * credential's name.
+ */
+value: string | null,
+/**
+ * The file holds a value in plain text under a credential's name, so its server is not started.
+ */
+hasPlainSecret: boolean,
+/**
+ * The file holds a secret in plain text and its server still starts: the page may hand `value` on,
+ * and neither shows nor keeps it.
+ */
+isExposed: boolean,
+/**
+ * No new value may be written in plain text under this name.
+ */
+isSecretName: boolean, };
+
+export type ConnectorsChangeAsked = { change: ConnectorChange,
+/**
+ * The version of the file it was made on; none where there was no file.
+ */
+seen?: string | null,
+/**
+ * The version of the row a save, a rename or a removal is about, as the screen showed it; none for a server
+ * the screen did not have.
+ */
+shown?: string | null,
+/**
+ * Asked by a guided setup, which changes only the server it set up itself.
+ */
+expected?: ExpectedRow | null, };
+
+export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready",
+/**
+ * The rows that read, in their order.
+ */
+rows: Array<ConnectorRow>, unread: UnreadRows,
+/**
+ * Every keychain place a row names, one that does not read too: none of them may be emptied.
+ */
+places: Array<string>,
+/**
+ * Which bytes these were, for a change made on them. It says nothing else of them.
+ */
+version: string, } | { "kind": "newer" } | { "kind": "damaged" };
+
 export type ConstellationFacts = {
 /**
  * Why the person collected it.
@@ -168,6 +288,15 @@ purpose: string | null, createdAt: Moment, updatedAt: Moment, };
  * How many.
  */
 export type Count = number;
+
+/**
+ * What a setup last saw of its server.
+ */
+export type ExpectedRow = {
+/**
+ * None when the file did not have it yet.
+ */
+server?: ConnectorAsked | null, };
 
 export type FindingRule = "code-changed" | "cited-file-gone" | "names-gone-file" | "description-behind";
 
@@ -227,7 +356,11 @@ nextStep: string | null,
 /**
  * The last of the map's tools it called.
  */
-lastTool: string | null, updatedAt: Moment,
+lastTool: string | null,
+/**
+ * Atlas wrote it for a turn of its own, which ends with the app.
+ */
+byAtlas: boolean, updatedAt: Moment,
 /**
  * From then on it says nothing of now.
  */
@@ -237,6 +370,16 @@ staleAt: Moment, };
  * What the vault says of an agent at work in it.
  */
 export type HeartbeatRead = { "kind": "absent" } | { "kind": "written", heartbeat: Heartbeat, } | { "kind": "newer" } | { "kind": "damaged" };
+
+export type HostedVerdict = { "kind": "asks" } | { "kind": "asks-over-budget", target: string, removes: string, } | { "kind": "applies",
+/**
+ * What the conversation says was applied.
+ */
+target: string,
+/**
+ * The concept a confirmed removal deletes, which counts against the turn.
+ */
+removes: string | null, };
 
 export type KeptFinding = {
 /**
@@ -324,7 +467,7 @@ copy: string | null, };
 
 export type PassKind = "consistency" | "service" | "ontology" | "recheck";
 
-export type PassNote = "no-agent" | "stopped";
+export type PassNote = "no-agent" | "stopped" | "cut-short";
 
 export type PassOutcome = "rechecked" | "held" | "reviewed" | "stale" | "redrafted" | "refused" | "failed" | "asleep";
 
@@ -332,6 +475,11 @@ export type PassOutcome = "rechecked" | "held" | "reviewed" | "stale" | "redraft
  * What started a run; one this build does not know is the clock's.
  */
 export type PassTrigger = "clock" | "manual" | "catch-up" | "saved";
+
+/**
+ * Where the session's own check places the path of the request once links resolve.
+ */
+export type Placed = "in-vault" | "elsewhere";
 
 export type RecheckConcept = { slug: string,
 /**
@@ -451,6 +599,8 @@ unlisted: Count | null,
  * Whether undo history that clearing everything was to delete is still there.
  */
 undoLeft: boolean, };
+
+export type Review = "permission" | "ontology-write";
 
 /**
  * One pass of a schedule, or a gap.
@@ -583,15 +733,58 @@ codeFolders: Array<string>,
 unchecked: boolean, };
 
 /**
+ * Whether the tool's name is the call's own, or may be the words of a shell command.
+ */
+export type ToolName = "verified" | "stated";
+
+/**
  * A message of the conversation the answer came from.
  */
 export type TurnEventId = string;
 
 export type TurnOutcome = "completed" | "cancelled" | "failed";
 
+/**
+ * The concept files the turn has removed without a card.
+ */
+export type TurnRemovals = { "kind": "counted", soFar: number, } | { "kind": "rest-allowed", };
+
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
+
+/**
+ * The rows without an id, a name or a transport an agent session carries. They stay in the file.
+ */
+export type UnreadRows = { count: number,
+/**
+ * One of them holds a secret in plain text.
+ */
+hasSecret: boolean, };
+
+/**
+ * An environment variable or a header as the page sends it. It never holds the plain text the file
+ * has under a credential's name, since the page is not told it.
+ */
+export type VariableAsked = { name: string, secretRef?: string | null, value?: string | null, };
+
+/**
+ * What a hosted agent asked, as the session read it. The caller applies nothing on this answer alone:
+ * it reads the setting and the undo of its turn once it has it.
+ */
+export type VaultAgentWriteInput = { vaultPath: AskedVault, tool?: string | null, nameIs: ToolName, toolKind?: string | null, review: Review, path?: string | null, placed: Placed,
+/**
+ * The tool's arguments, a JSON object as text.
+ */
+arguments: string,
+/**
+ * The name the session gave the Atlas server; null when it has none.
+ */
+atlasServer?: string | null,
+/**
+ * The organization document Atlas's judge found fitting, below the vault.
+ */
+organizationFits?: string | null, removals: TurnRemovals, };
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 

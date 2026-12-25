@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { Button, IconButton } from '@/shared/ui';
+import { CopyWords } from '@/shared/ui/fields/gone-file';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { SaveState } from '../../lib/editor/save-status';
 import { FormatButtons, type FormatButtonsProps } from './FormatButtons';
@@ -11,6 +12,8 @@ interface Props extends FormatButtonsProps {
   state: SaveState;
   preview: boolean;
   onTogglePreview: () => void;
+  /** The text on screen once its file is gone: it can be copied, and `onSave` makes a new document of it. */
+  goneText: string | null;
   onSave: () => void;
   onClose: () => void;
 }
@@ -23,7 +26,7 @@ const STATE_INK: Record<SaveState, string> = {
 };
 
 /** The editor's one bar: the marks to write with, and the one place that says how the text stands. */
-export function EditorBar({ state, preview, onTogglePreview, onSave, onClose, ...format }: Props) {
+export function EditorBar({ state, preview, onTogglePreview, goneText, onSave, onClose, ...format }: Props) {
   const t = useTranslations('vaultWidgets.editor');
   const saving = state === 'saving';
   return (
@@ -47,8 +50,9 @@ export function EditorBar({ state, preview, onTogglePreview, onSave, onClose, ..
         <Button size="sm" variant="ghost" onClick={onClose} disabled={saving} title={t('closeTooltip')} className="px-2.5">
           {t('close')}
         </Button>
+        {goneText === null ? null : <CopyWords text={goneText} variant="outline" />}
         <Button size="sm" onClick={onSave} busy={saving} disabled={state === 'saved'} className="gap-2.5 pr-2.5">
-          {t('save')}
+          {t(goneText === null ? 'save' : 'gone.saveAsNew')}
           <kbd aria-hidden className="rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset">⌘S</kbd>
         </Button>
       </div>

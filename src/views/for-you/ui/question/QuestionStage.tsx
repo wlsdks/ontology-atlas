@@ -4,8 +4,9 @@ import { useTranslations } from 'use-intl';
 import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Button } from '@/shared/ui';
-import type { AnswerSendResult, AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
+import { LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
@@ -27,6 +28,8 @@ export interface ForYouAnswers {
   checking?: boolean;
   /** What Atlas's agents do in this folder: an answer goes only while they are `free`. */
   folder: FolderAgents;
+  /** A command another conversation left running, which an answer sent now would end; an undo does not. */
+  leftCommand?: LeftCommand | null;
   turnOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => AnswerTurn | null;
   draftOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => string;
   /** Why the last press sent nothing; `null` when it went, or nothing was pressed since. */
@@ -97,7 +100,8 @@ const sameRows = (a: readonly ForYouQuestionRow[], b: readonly ForYouQuestionRow
 const ACTS = 'flex min-h-8 flex-wrap items-center self-start gap-x-4 gap-y-2 text-body leading-body';
 const RULE = 'border-t border-[color:var(--color-border-strong)] pt-2';
 /** Halves share three rows: captions, bodies, actions, each level with the other's. */
-const HALF = 'row-span-3 grid min-w-0 grid-rows-subgrid';
+/** One column that keeps to its half: without `grid-cols-1` a line that cannot wrap, such as a command, widens it over the other. */
+const HALF = 'row-span-3 grid min-w-0 grid-cols-1 grid-rows-subgrid';
 /**
  * The bodies' row keeps one height and the actions' row holds its longest sentence, whatever is typed and through
  * every stage: a planned line that wraps, or a turn that starts, must not move the document under the
@@ -115,6 +119,7 @@ const OVER_FLOOR = 'min-h-43';
 export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext, onDone, onDiscard, movesOf, onMove, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
+  const tCard = useTranslations('workCard');
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -131,6 +136,8 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   // With no turn of its own it still takes words: a sentence under way is finished here and moved, not cut off.
   const takesWords = holdsWords || (gone && turn === null);
   const moves = useAsItStood(leaving, takesWords ? movesOf(row) : NO_ROWS, sameRows);
+  const leftCommand = answers.folder === 'free' ? answers.leftCommand ?? null : null;
+  const where = useScreenWords(leftCommand?.screen ?? null);
 
   // A sent answer leaves the field to the turn: the keys go back to the queue, and the steps come into view.
   useEffect(() => {
@@ -162,7 +169,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
     );
   }
 
-  const canSend = !gone && !underWay && answers.agent !== null && answers.folder === 'free' && draft.trim() !== '';
+  const canSend = !gone && !underWay && answers.agent !== null && answers.folder === 'free' && !answers.leftCommand && draft.trim() !== '';
   const field = (
     <AnswerField
       ref={fieldRef}
@@ -182,7 +189,8 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   const refused = answers.refusedOf?.(row) ?? null;
   let sendSays: string | null = null;
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
-  else if (refused) sendSays = t(`blocked.${refused}`);
+  else if (leftCommand) sendSays = t(`blocked.${leftCommand.work}`, where);
+  else if (refused) sendSays = t(`blocked.${refused}`, where);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
   const goOn = (does: 'next' | 'done', press: (() => void) | null, disabled = false) => (
     <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid={`for-you-${does}`} disabled={disabled} onClick={press ?? undefined}>
@@ -205,7 +213,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
         {holdsWords ? (
           // Keyed apart from Record, so a focused Record never turns into Discard under the next Enter; a double
           // click's second press must not reach the words of the item that takes this one's place.
-          <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) onDiscard(); }}>
+          <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={firstPress(onDiscard)}>
             {t('answer.discard')}
           </Button>
         ) : done}
@@ -235,7 +243,13 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
           <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
         </Button>
         {done}
-        <Says id={`${id}-send`} live>{sendSays}</Says>
+        {leftCommand ? (
+          <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-stop-command" onClick={leftCommand.stop}>{tCard('stop')}</Button>
+        ) : null}
+        <Says id={`${id}-send`} live>
+          {sendSays}
+          {leftCommand ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
+        </Says>
       </>
     );
   }

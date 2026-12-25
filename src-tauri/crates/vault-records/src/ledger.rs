@@ -1,5 +1,5 @@
 //! `rounds-ledger.jsonl`: one line for each run of a schedule and each gap the clock slept through.
-//! Until S19 of `docs/architecture/migration.md` the page writes it
+//! Until S16 of `docs/architecture/migration.md` the page writes it
 //! (`src/entities/library-round/model/round-ledger.ts`), a map check's line in
 //! `map-check-run.ts` beside it.
 
@@ -163,11 +163,16 @@ pub enum PassNote {
     NoAgent,
     /// The schedule was removed or paused during the pass.
     Stopped,
+    /// Atlas closed before the run ended, so what its agent did is not known.
+    CutShort,
 }
 
 impl Word for PassNote {
-    const WORDS: &'static [(&'static str, Self)] =
-        &[("no-agent", Self::NoAgent), ("stopped", Self::Stopped)];
+    const WORDS: &'static [(&'static str, Self)] = &[
+        ("no-agent", Self::NoAgent),
+        ("stopped", Self::Stopped),
+        ("cut-short", Self::CutShort),
+    ];
 }
 
 #[wire(output)]

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { mapCensusOf } from '../lib/map-census';
 import { ontologyOfManifest, useDocumentDraftScope, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
@@ -31,12 +31,17 @@ export function useVaultManifest({
     [manifest.docs],
   );
   const { status } = useLocalVaultState('status');
+  /** What the person is doing here to the file of the document this address names. */
+  const [taking, setTaking] = useState<{ address: string | null; by: 'move' | 'delete' } | null>(null);
+  if (taking && taking.address !== querySlug) setTaking(null);
+  const takeSelected = useCallback((by: 'move' | 'delete' | null) => setTaking(by && { address: querySlug, by }), [querySlug]);
   const { doc: selectedDoc, isGone: selectedIsGone, movedTo: selectedMovedTo, stayBehind } = useHeldDocument({
     vaultScope: useDocumentDraftScope(),
     address: querySlug,
     found: normalizedQuerySlug ? (docsBySlug.get(normalizedQuerySlug) ?? null) : null,
     documents: manifest.docs,
     isRead: status === 'loaded',
+    takenBy: taking?.by ?? null,
   });
   const selectedSlug = (selectedIsGone || selectedMovedTo !== null) && selectedDoc ? selectedDoc.slug : normalizedQuerySlug;
   // A folder of plain notes, or of an organization, has no concept document to list, so it lists every one it has.
@@ -97,11 +102,13 @@ export function useVaultManifest({
     scopedDocs,
     scopedDocSlugs,
     selectedDoc,
-    /** The document's file left the folder, and it is shown only for the words its editor holds. */
+    /** The document's file left the folder, and it is shown only for the words it never saved. */
     selectedIsGone,
     /** Where the document's file stands now, once another program renamed it. */
     selectedMovedTo,
     stayBehind,
+    /** Says what is about to happen to the shown document's file, or with null that it did not. */
+    takeSelected,
     ontologyDerivation,
     mapCensus,
     docsBySlug,

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
+import { useUntoldPhrase, type ToReviewCounts } from '@/features/vault-ontology';
 import type { HarnessImproveKind, HarnessImproveVerdict } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -29,8 +30,8 @@ export interface CalmProps {
   /** The folder's concept count when the documents were read; `null` otherwise. */
   documents: number | null;
   ledger: ForYouLedger | null;
-  /** What Review lists; with any, the page points there instead of saying nothing is left. */
-  toReview: number;
+  /** What Review lists or could not tell; with any, the page points there instead of saying nothing is left. */
+  toReview: ToReviewCounts | null;
   /** The lines naming sources that could not be read, drawn instead of the calm sentence. */
   notRead: ReactNode;
 }
@@ -43,6 +44,8 @@ type LedgerEntry =
 /** Nothing waits: what is still running, what was read, and what was decided before, each in a sentence. */
 export function ForYouCalm({ nowMs, working, documents, ledger, toReview, notRead }: CalmProps) {
   const t = useTranslations('forYou');
+  const untoldPhrase = useUntoldPhrase();
+  const left = toReview === null || toReview.kind === 'none' ? null : toReview;
   const format = useFormatter();
   const checked = ledger?.checkedAtMs ?? null;
   const facts = [
@@ -79,10 +82,11 @@ export function ForYouCalm({ nowMs, working, documents, ledger, toReview, notRea
             {notRead ?? (
               <>
                 <h2 data-testid="for-you-calm" className={cn('break-keep text-hero leading-hero-lg font-[var(--font-weight-signature)]', PRIMARY)}>
-                  {toReview > 0 ? t('toReview.title', { count: toReview }) : t('calm')}
+                  {left === null ? t('calm') : left.kind === 'due' ? t('toReview.title', { count: left.total }) : t('toReview.untold', { count: left.untold })}
                 </h2>
-                <p className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', TERTIARY)}>{t(toReview > 0 ? 'toReview.body' : 'calmBody')}</p>
-                {toReview > 0 ? (
+                <p className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', TERTIARY)}>{t(left ? 'toReview.body' : 'calmBody')}</p>
+                {left?.kind === 'due' && left.untold > 0 ? <p data-testid="for-you-untold" className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', TERTIARY)}>{untoldPhrase(left.untold)}</p> : null}
+                {left ? (
                   <Link {...DESTINATION_ADDRESS.changes} data-testid="for-you-to-review" className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'mt-5')}>
                     {t('toReview.open')}
                   </Link>

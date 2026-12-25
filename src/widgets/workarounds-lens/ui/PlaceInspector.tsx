@@ -60,9 +60,10 @@ export function PlaceInspector({
       aria-label={offMap ? t('offMapRow', { folder: place.folder }) : title}
       data-testid="workarounds-inspector"
       data-place={place.id}
-      className={`${LENS_PANEL_FRAME} pointer-events-auto flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
+      className={`${LENS_PANEL_FRAME} pointer-events-auto flex min-h-0 max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
     >
-      <div className="min-h-0 overflow-y-auto">
+      {/* Branch, folder and file names have no spaces: every line here may break inside a word that is wider than it. */}
+      <div className="min-h-0 overflow-y-auto [overflow-wrap:anywhere]">
         <header className="flex items-start gap-2 px-[var(--map-panel-pad)] py-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="truncate text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]" title={offMap ? place.folder : title}>
@@ -104,7 +105,7 @@ export function PlaceInspector({
               return (
                 <li key={entry.shape} data-testid="workarounds-shape" data-shape={entry.shape} className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-baseline justify-end gap-x-2">
-                    <span className="min-w-0 flex-1 basis-40 truncate text-body text-[color:var(--map-panel-text-primary)]">{shapeLabel(entry.shape, entry.example.rule)}</span>
+                    <span className="min-w-0 flex-1 basis-40 truncate text-body text-[color:var(--map-panel-text-primary)]">{shapeLabel(entry.shape, entry.rule)}</span>
                     <span className="shrink-0 font-mono text-label tabular-nums text-[color:var(--map-panel-text-tertiary)]">
                       {t('shapeCount', { count: entry.count })}
                       {removed.length > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]"> · {t('shapeGone', { count: removed.length })}</span> : null}

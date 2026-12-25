@@ -6,18 +6,21 @@
 //! commit or another branch, and two folders with the same file share its reading. A file whose
 //! stamp is the one its text was read under is not even opened.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use confined_files::{FileStamp, sha256_digest};
 
 use crate::file_reading::FileReading;
+use crate::import_scan::DEFAULT_MAX_FILES;
 use crate::source_language::SourceLanguage;
 
-/// Past this many readings, those the scan that just ended did not use are dropped: four scans of
-/// the most files one reads ([`crate::import_scan::DEFAULT_MAX_FILES`]).
-const MOST_READINGS: usize = 20_000;
+/// Past this many readings, those used longest ago are dropped until as many are left; what the
+/// scan that just ended used always stays. One scan at its most, so a smaller one after it leaves
+/// it nearly whole. A reading of nine imports holds 0.8 KiB with its key, so this many hold 41 MiB.
+const MOST_READINGS: usize = DEFAULT_MAX_FILES;
 
 /// One text in one language, under one file name.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -39,16 +42,40 @@ impl TextKey {
     }
 }
 
-struct Kept {
-    reading: FileReading,
+/// Something kept, and the last scan that used it.
+struct Kept<T> {
+    what: T,
     used_in: u64,
+}
+
+/// Drops what was used longest ago until `most` are left, and nothing `ended` used. O(kept).
+fn drop_the_oldest<K: Eq + Hash, T>(held: &mut HashMap<K, Kept<T>>, most: usize, ended: u64) {
+    let mut left = most;
+    let mut by_scan: BTreeMap<u64, usize> = BTreeMap::new();
+    for kept in held.values() {
+        *by_scan.entry(kept.used_in).or_default() += 1;
+    }
+    // How many of each scan's stay, the newest scan first.
+    for (scan, count) in by_scan.iter_mut().rev() {
+        if *scan != ended {
+            *count = (*count).min(left);
+        }
+        left = left.saturating_sub(*count);
+    }
+    held.retain(|_, kept| match by_scan.get_mut(&kept.used_in) {
+        Some(stays) if *stays > 0 => {
+            *stays -= 1;
+            true
+        }
+        _ => false,
+    });
 }
 
 #[derive(Default)]
 struct Readings {
-    kept: HashMap<TextKey, Kept>,
+    kept: HashMap<TextKey, Kept<FileReading>>,
     /// The text each file held under the stamp it had.
-    files: HashMap<PathBuf, (FileStamp, TextKey)>,
+    files: HashMap<PathBuf, Kept<(FileStamp, TextKey)>>,
     scan: u64,
 }
 
@@ -56,15 +83,26 @@ impl Readings {
     fn get(&mut self, key: &TextKey) -> Option<FileReading> {
         let kept = self.kept.get_mut(key)?;
         kept.used_in = self.scan;
-        Some(kept.reading.clone())
+        Some(kept.what.clone())
     }
 
     fn of_file(&mut self, path: &Path, stamp: FileStamp) -> Option<FileReading> {
-        let key = match self.files.get(path) {
-            Some((kept, key)) if *kept == stamp => key.clone(),
-            _ => return None,
-        };
+        let file = self.files.get_mut(path)?;
+        let (kept, key) = &file.what;
+        if *kept != stamp {
+            return None;
+        }
+        let key = key.clone();
+        file.used_in = self.scan;
         self.get(&key)
+    }
+
+    fn keep_file(&mut self, path: &Path, stamp: FileStamp, key: TextKey) {
+        let kept = Kept {
+            what: (stamp, key),
+            used_in: self.scan,
+        };
+        self.files.insert(path.to_path_buf(), kept);
     }
 
     /// A text that gave nothing may have run out of time on a busy computer, so it is read again.
@@ -73,18 +111,18 @@ impl Readings {
             return;
         }
         let kept = Kept {
-            reading: reading.clone(),
+            what: reading.clone(),
             used_in: self.scan,
         };
         self.kept.insert(key, kept);
     }
 
     fn end_scan(&mut self, most: usize) {
-        if self.kept.len() > most || self.files.len() > most {
-            let ended = self.scan;
-            self.kept.retain(|_, kept| kept.used_in == ended);
-            let kept = &self.kept;
-            self.files.retain(|_, (_, key)| kept.contains_key(key));
+        if self.kept.len() > most {
+            drop_the_oldest(&mut self.kept, most, self.scan);
+        }
+        if self.files.len() > most {
+            drop_the_oldest(&mut self.files, most, self.scan);
         }
         self.scan += 1;
     }
@@ -113,9 +151,7 @@ pub fn of_file(path: &Path, stamp: FileStamp) -> Option<FileReading> {
 
 /// Remembers that the file at `path` held the text of `key` under `stamp`, a settled one.
 pub fn keep_file(path: &Path, stamp: FileStamp, key: TextKey) {
-    let mut readings = locked();
-    let files = &mut readings.get_or_insert_default().files;
-    files.insert(path.to_path_buf(), (stamp, key));
+    locked().get_or_insert_default().keep_file(path, stamp, key);
 }
 
 /// Says that a scan has read its files.
@@ -163,6 +199,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        windows,
+        ignore = "no stamp proves the bytes there, so each file is read"
+    )]
     fn a_file_is_known_by_its_stamp_until_it_is_written_again() {
         let text = "import b.C; class A {}";
         let tree = PlantedTree::new(&[("A.java", text), ("B.java", "class B {}")]);
@@ -172,7 +212,7 @@ mod tests {
         let mut readings = Readings::default();
         let key = TextKey::of(SourceLanguage::Java, "A.java", text);
         readings.keep(key.clone(), &read("A.java", text));
-        readings.files.insert(file.clone(), (first, key));
+        readings.keep_file(&file, first, key);
         assert_eq!(readings.of_file(&file, first), Some(read("A.java", text)));
         assert_eq!(readings.of_file(&file, stamp("B.java")), None);
     }
@@ -187,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn past_the_limit_only_what_the_last_scan_used_stays() {
+    fn past_the_limit_what_was_used_longest_ago_goes_and_what_the_last_scan_used_stays() {
         let mut readings = Readings::default();
         let texts = ["class A {}", "class B {}", "class C {}"];
         let key = |text| TextKey::of(SourceLanguage::Java, "A.java", text);
@@ -198,7 +238,35 @@ mod tests {
         assert_eq!(readings.kept.len(), 3, "at the limit all stay");
         readings.get(&key(texts[0]));
         readings.end_scan(2);
-        assert_eq!(readings.kept.len(), 1);
+        assert_eq!(readings.kept.len(), 2);
         assert!(readings.get(&key(texts[0])).is_some());
+        readings.end_scan(0);
+        assert_eq!(readings.kept.len(), 1, "what the ended scan used stays");
+    }
+
+    #[test]
+    fn a_small_scan_leaves_the_readings_of_the_largest_one_before_it() {
+        let mut readings = Readings::default();
+        let scan = |readings: &mut Readings, texts: std::ops::Range<usize>| {
+            for text in texts {
+                let text = format!("class A{text} {{}}");
+                let key = TextKey::of(SourceLanguage::Java, "A.java", &text);
+                if readings.get(&key).is_none() {
+                    readings.keep(key, &FileReading::Script(Vec::new()));
+                }
+            }
+            readings.end_scan(MOST_READINGS);
+        };
+        let largest = DEFAULT_MAX_FILES;
+        scan(&mut readings, 0..largest);
+        scan(&mut readings, largest..largest + 100);
+        let stays = (0..largest)
+            .filter(|text| {
+                let text = format!("class A{text} {{}}");
+                let key = TextKey::of(SourceLanguage::Java, "A.java", &text);
+                readings.kept.contains_key(&key)
+            })
+            .count();
+        assert_eq!(stays, largest - 100);
     }
 }

@@ -5,19 +5,16 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 export type OpeningTab = 'recheck' | 'merged';
 
 export interface OpeningFacts {
-  /** The list holds a row, or one was settled here. */
-  hasRows: boolean;
+  /** The list holds a row, one was settled here, or a cut history leaves unknown whether there is one. */
+  asksSomething: boolean;
   /** No row is on its way, and none listed is one a mark already settled. */
   isListRead: boolean;
-  lastWork: 'found' | 'none' | 'reading';
 }
 
-/** The tab Review opens on where no one chose: Merged only once it is known that To review has nothing to show; `null` until then. */
-export function openingTab({ hasRows, isListRead, lastWork }: OpeningFacts): OpeningTab | null {
-  if (lastWork === 'found') return 'recheck';
+/** The tab Review opens on where no one chose: Merged only once it is known that To review asks nothing; `null` until then. */
+export function openingTab({ asksSomething, isListRead }: OpeningFacts): OpeningTab | null {
   if (!isListRead) return null;
-  if (hasRows) return 'recheck';
-  return lastWork === 'none' ? 'merged' : null;
+  return asksSomething ? 'recheck' : 'merged';
 }
 
 /**

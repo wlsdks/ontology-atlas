@@ -12,12 +12,16 @@ import { expect, vi } from 'vitest';
 
 import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
 
+import { agentsEnded } from './agents-ended';
+
 const bridge = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   listener: null as ((line: string) => void) | null,
   verdict: 'ask' as 'ask' | 'allow-inside-vault',
   verdictCalls: [] as Array<{ sessionId: string; filePath: string | null }>,
   stopped: [] as string[],
+  /** Whether a command the agent started still runs; null where the app cannot tell. */
+  leftRunning: false as boolean | null,
   /** Holds the end of an agent process; null ends it at once. */
   stopping: null as Promise<void> | null,
   /** So a test can make the adapter process die. */
@@ -57,6 +61,8 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.stopped.push(id);
     await bridge.stopping;
   },
+  /** A fix's agent starts in a mode of its own; none here. */
+  acpFixAgentStart: async () => null,
   acpPermissionVerdict: async (sessionId: string, filePath: string | null) => {
     bridge.verdictCalls.push({ sessionId, filePath });
     return bridge.verdict;
@@ -75,6 +81,8 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.notice = handlers.onNotice ?? null;
     bridge.stderr = handlers.onStderr ?? null;
     return () => {
+      // The next panel may listen already.
+      if (bridge.listener !== (handlers.onMessage ?? null)) return;
       bridge.listener = null;
       bridge.exit = null;
       bridge.notice = null;
@@ -83,15 +91,22 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+vi.mock('@/shared/lib/work-status/agent-left-running', () => ({
+  agentLeftRunning: async () => bridge.leftRunning,
+}));
+
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key}:${JSON.stringify(values)}` : key,
+  useTranslations: () => Object.assign(
+    (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
+    { has: () => false },
+  ),
   // The permission card reads a write guard's epoch through the locale's own date format. A mock
   // missing this throws inside the card, so every case that renders one fails on a blank body
   // rather than on what it was asserting.
   useFormatter: () => ({
     dateTime: (value: Date) => value.toISOString(),
+    number: (value: number) => String(value),
   }),
 }));
 
@@ -239,8 +254,9 @@ export async function startUserTurn(text: string) {
 }
 
 /** Each file's `afterEach`: unmount, forget stored preferences and reset the fake agent. */
-export function resetPanelHarness() {
+export async function resetPanelHarness() {
   cleanup();
+  await agentsEnded();
   window.localStorage.clear();
   bridge.sent = [];
   bridge.listener = null;
@@ -251,6 +267,7 @@ export function resetPanelHarness() {
   bridge.verdict = 'ask';
   bridge.stopped = [];
   bridge.stopping = null;
+  bridge.leftRunning = false;
   bridge.activeSessionId = null;
   bridge.starts = 0;
   bridge.hangStart = false;

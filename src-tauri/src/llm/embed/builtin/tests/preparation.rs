@@ -704,7 +704,8 @@ fn another_formats_model_goes_once_no_build_loaded_it_for_thirty_days() {
 
 #[test]
 fn a_model_in_use_is_dated_by_each_load() {
-    let store = ModelStore::in_app_data(&temp_dir("model-loaded"));
+    let app_data = temp_dir("model-loaded");
+    let store = ModelStore::in_app_data(&app_data);
     fs::create_dir_all(store.dir()).unwrap();
     fs::write(store.weights(), "no weights").unwrap();
     let tokenizer = fs::File::create(store.tokenizer()).unwrap();

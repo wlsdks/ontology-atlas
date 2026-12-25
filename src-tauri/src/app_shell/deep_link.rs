@@ -16,7 +16,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 
 use crate::MAIN_WINDOW_LABEL;
 
-/// Tells the page an address is waiting; `src/shared/lib/desktop-shell/tauri-install-link.ts` listens.
+/// Tells the page an address is waiting; `src/shared/lib/navigation/tauri-install-link.ts` listens.
 pub(crate) const INSTALL_LINK_EVENT: &str = "install-link-waiting";
 
 /// A real base64 config is a few hundred bytes; nothing interesting fits beside it.

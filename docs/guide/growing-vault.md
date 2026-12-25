@@ -72,15 +72,6 @@ exports still recognize it. `rename_concept`, `merge_concepts` and
 `delete_concept` refuses while other concepts still point at the concept you
 want to delete.
 
-## Review findings on the map
-
-In the app, select a concept and open **Ontology review** (under **More
-actions**). **Ask AI to review** asks the agent to check the map, and the
-answers appear under **Review results**, one row per finding. The map marks the
-concepts the findings point at. For each finding, choose **Have it fixed**,
-**Keep for later** or **Dismiss**. Findings are the agent's guesses. A review
-never edits the map on its own.
-
 ## Edits at the same time
 
 You, a teammate and an agent may all edit the same file. Atlas never

@@ -4,8 +4,8 @@ import { defineConfig, mergeConfig } from 'vitest/config';
 import { parseCLI } from 'vitest/node';
 
 import { shareOfMachine } from './scripts/lib/heavy-slots.mjs';
-import { SHARED_CONTEXT_RISKS, THREAD_RISKS, filesWith } from './scripts/ci/vitest-isolation.mjs';
-import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
+import { PAGE_RISKS, SHARED_CONTEXT_RISKS, filesWith } from './scripts/ci/vitest-isolation.mjs';
+import { DurationShardSequencer, VitestFailedFilesReporter, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
@@ -33,7 +33,7 @@ const isPlain = (file: string) => !file.includes('.perf.');
 const isolatedUnitFiles = isolated('src/**/*.test.ts').filter((file) => isPlain(file) && !domUnitFiles.includes(file));
 const isolatedContractFiles = isolated('tests/contract/**/*.test.ts').filter((file) => !domContracts.includes(file));
 const domFiles = ['src/**/*.test.tsx', 'src/**/*.spec.{ts,tsx}', ...domUnitFiles, ...domContracts];
-const forkedDomFiles = filesWith(import.meta.dirname, THREAD_RISKS, domFiles).filter(isPlain);
+const forkedDomFiles = filesWith(import.meta.dirname, PAGE_RISKS, domFiles).filter(isPlain);
 
 /**
  * A ratio of times means nothing beside a folder of other tests on a busy computer, so a run started
@@ -48,25 +48,34 @@ const measures = Boolean(process.env.CI) || cli.filter.some((name) => name.inclu
  */
 process.env.TZ = 'UTC';
 
+/*
+ * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
+ * for every invocation including CI; no test narrows it, and product timing claims belong in a
+ * measured budget (`.claude/rules/testing.md`). What runs at once shares the cores, so a CI machine
+ * with several lanes and `pnpm tests:repeat-changed` stretch it by their number. A hook that prepares
+ * a file's tests may take as long as one of them.
+ */
+const HANG_LIMIT = 30_000 * (Number(process.env.ATLAS_RUNS_AT_ONCE) || 1);
+
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
   test: {
     // A run started by hand takes the share a heavy step gets, not every core; CI takes them all.
     maxWorkers: Number(shareOfMachine().VITEST_MAX_WORKERS) || undefined,
     globals: true,
-    /*
-     * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
-     * for every invocation including CI; no test narrows it, and product timing claims belong in a
-     * measured budget (`.claude/rules/testing.md`). What runs at once shares the cores, so a CI machine
-     * with several lanes and `pnpm tests:repeat-changed` stretch it by their number.
-     */
-    testTimeout: 30_000 * (Number(process.env.ATLAS_RUNS_AT_ONCE) || 1),
+    // Vitest reads this from the root alone: a `jsdom` worker whose heap passes it makes way for a new one.
+    vmMemoryLimit: '1GB',
+    testTimeout: HANG_LIMIT,
+    hookTimeout: HANG_LIMIT,
     // `--shard` splits by measured seconds (`scripts/data/vitest-file-durations.json`), not count.
     sequence: { sequencer: DurationShardSequencer },
-    // CI sets the file to collect per-file costs for the next rebalance (`pnpm unit:durations`).
-    ...(process.env.VITEST_TIMINGS_FILE
-      ? { reporters: ['default', new VitestTimingsReporter()] }
-      : {}),
+    // CI sets the first to collect per-file costs for the next rebalance (`pnpm unit:durations`), and
+    // `scripts/ci/failed-once.mjs` the second to learn which files failed.
+    reporters: [
+      'default',
+      ...(process.env.VITEST_TIMINGS_FILE ? [new VitestTimingsReporter()] : []),
+      ...(process.env.VITEST_FAILED_FILE ? [new VitestFailedFilesReporter()] : []),
+    ],
     // Composes messages/<locale>.json from its parts before any test imports it.
     globalSetup: ['./scripts/i18n/build-messages.mjs', './scripts/packaging/site-data.global-setup.mjs'],
     projects: [
@@ -133,10 +142,16 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
         extends: true,
         test: {
           name: 'jsdom',
-          environment: 'jsdom',
+          /*
+           * A worker keeps the jsdom library and the compiled code from file to file, and each file
+           * still gets a page, built-ins and modules of its own, so nothing is shared to leak and no
+           * file has to run alone for it. 158 files: 1,650 thousand million instructions in threads,
+           * 825 here (2026-12-25). `scripts/ci/vitest-page-environment.mjs` fills the page as
+           * Node's globals did.
+           */
+          pool: 'vmThreads',
+          environment: './scripts/ci/vitest-page-environment.mjs',
           setupFiles: ['./vitest.setup.ts'],
-          // Each file still gets a fresh module graph; a thread starts cheaper than a child process.
-          pool: 'threads',
           include: domFiles,
           exclude: ['tests/e2e/**', ...PERF_FILES, ...forkedDomFiles, ...cliExcludes],
         },

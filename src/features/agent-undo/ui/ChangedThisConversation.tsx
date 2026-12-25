@@ -31,8 +31,8 @@ const FILES_LISTED = 3;
 /**
  * The files the conversation's latest request changed, with one Undo for the request, and the
  * earlier requests' files behind a row of their own. A request goes back write by write, the newest
- * first, and stops at a write whose file was changed since. The files are already saved: closing the
- * box confirms nothing, and the line it leaves opens it again.
+ * first, past a write whose file was changed since, which it names. The files are already saved:
+ * closing the box confirms nothing, and the line it leaves opens it again.
  */
 export function ChangedThisConversation({
   rootPath,
@@ -63,7 +63,7 @@ export function ChangedThisConversation({
   const needsWords = unrecorded || unfinished || refused.length > 0 || failure !== null;
   // A new write, or the end of a turn, makes it another list: what the person chose was for the one they saw.
   const list = `${turnRunning ? 'running' : 'idle'}:${groups.map((group) => group.id).join(',')}`;
-  const isOpen = needsWords || (chosen?.list === list ? chosen.open : cutShort !== null || (!turnRunning && latest.length > 0));
+  const isOpen = needsWords || (chosen?.list === list ? chosen.open : !turnRunning && (cutShort !== null || latest.length > 0));
 
   if (!isOpen) {
     const isAllUndone = groups.length > 0 && standing.length === 0;
@@ -83,19 +83,19 @@ export function ChangedThisConversation({
           onClick={() => choose(list, true)}
           className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'shrink-0 tracking-label' })}
         >
-          {t('reopen')}
+          {t(isAllUndone ? 'showFiles' : 'reopen')}
         </button>
       </section>
     );
   }
 
   const refusedFiles = refused.flatMap((group) => group.files);
-  const undoAll = (
+  const undoAll = standing.length === 0 && !unrecorded ? null : (
     <div className="flex justify-end">
       <button
         type="button"
         data-testid="agent-undo-all"
-        disabled={blocked || (standing.length === 0 && !unrecorded)}
+        disabled={blocked}
         onClick={() => void undo(null)}
         className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
       >
@@ -137,7 +137,7 @@ export function ChangedThisConversation({
             ) : null}
             {unrecorded ? <Notice testId="agent-undo-unrecorded">{t('unrecorded')}</Notice> : null}
             {REASONS.map((reason) => {
-              const paths = refusedFiles.filter((file) => file.reason === reason).map((file) => file.path);
+              const paths = [...new Set(refusedFiles.filter((file) => file.reason === reason).map((file) => file.path))];
               if (paths.length === 0) return null;
               return <Notice key={reason} testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
             })}

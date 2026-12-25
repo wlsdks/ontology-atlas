@@ -86,9 +86,9 @@ describe('permission card: says what is about to happen, not only where', () => 
     expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('unknown');
   });
 
-  it('focus lands on reject when it opens, so no stray key press reaches allow', () => {
+  it('focus lands on the question when it opens, so no stray key press answers', () => {
     render(card('edit'));
-    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
     // The dialog role also promises a body that reads out what is being asked.
     const body = document.getElementById(screen.getByRole('alertdialog').getAttribute('aria-describedby') ?? '');
     expect(body?.textContent).toBeTruthy();
@@ -246,6 +246,15 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent('생략 1개');
     expect(screen.queryByTestId('acp-ontology-change-review')).not.toBeInTheDocument();
     expect(screen.getByTestId('acp-permission-allow').className).not.toContain('bg-[color:var(--color-indigo-accent)]');
+  });
+
+  it('does not answer with the second press of the double click that answered the card before it', () => {
+    const { resolve, view } = taskCard();
+    render(view);
+    fireEvent.click(screen.getByTestId('acp-permission-allow'), { detail: 2 });
+    expect(resolve).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('acp-permission-allow'), { detail: 1 });
+    expect(resolve).toHaveBeenCalledOnce();
   });
 
   it('opens the task review on its title, never on an answer', () => {
@@ -740,6 +749,26 @@ describe('ontology write: a card a person reads in eight sentences', () => {
   });
 });
 
+describe('where the focus is when a card comes', () => {
+  const beside = (asks: boolean, written = '쓰던 문장') => <><textarea aria-label="메시지" defaultValue={written} />{asks ? card('edit') : null}</>;
+
+  it('stays in the field the person types in, so no key of a sentence answers, and the card is announced', () => {
+    const { rerender } = render(beside(false));
+    screen.getByLabelText('메시지').focus();
+    rerender(beside(true));
+    expect(screen.getByLabelText('메시지')).toHaveFocus();
+    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+  });
+
+  it('goes to the question, never to an answer, when nothing is being written', () => {
+    const { rerender } = render(beside(false, ''));
+    screen.getByLabelText('메시지').focus();
+    rerender(beside(true, ''));
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('permission card: shows the document verdict before writing', () => {
   function cardWithCheck(check: WriteCheck | null, resolve: (optionId: string | null) => void = vi.fn()) {
     return (
@@ -792,12 +821,12 @@ describe('permission card: shows the document verdict before writing', () => {
     }
     expect(resolve).not.toHaveBeenCalled();
     expect(screen.getByTestId('acp-permission-reject')).toBeEnabled();
-    expect(screen.getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
 
     rerender(cardWithCheck(check, resolve));
     expect(line).toBeInTheDocument();
     expect(line).toHaveTextContent(says);
-    expect(screen.getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
     expect(screen.getByTestId('acp-permission-allow-always')).toBeEnabled();
     fireEvent.click(screen.getByTestId('acp-permission-allow'));
     expect(resolve).toHaveBeenCalledExactlyOnceWith('allow');
@@ -1158,5 +1187,49 @@ describe('permission card: the removal that passes the turn budget', () => {
     render(card('edit', '/vault/notes/a.md', [], '/vault'));
     expect(screen.queryByTestId('acp-permission-allow-rest')).toBeNull();
     expect(screen.queryByTestId('acp-permission-removals')).toBeNull();
+  });
+});
+
+describe('what an edit would change', () => {
+  const edit = (toolCall: Record<string, unknown>) => {
+    const params = { toolCall: { kind: 'edit', title: 'Edit', ...toolCall }, options: [{ optionId: 'a', kind: 'allow_once', name: 'Allow' }] };
+    render(
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
+        <AcpPermissionCard pending={{ request: toPermissionRequest(params), resolve: vi.fn() }} vaultPath="/Users/dana/my-product/atlas" />
+      </IntlProvider>,
+    );
+  };
+  const file_path = '/Users/dana/my-product/src/pay.ts';
+
+  it('shows the lines it replaces and the lines it puts there, under a title that says it changes code', () => {
+    edit({ rawInput: { file_path, old_string: 'const fee = 1;', new_string: 'const fee = 2;' } });
+    expect(screen.getByText(KO.changeInsideProjectTitle)).toBeInTheDocument();
+    expect([...screen.getByTestId('acp-permission-change').querySelectorAll('[data-line]')].map((row) => row.getAttribute('data-line')))
+      .toEqual(['removed', 'added']);
+    expect(screen.getByTestId('acp-permission-change')).toHaveTextContent('const fee = 2;');
+  });
+
+  it('says a write replaces the whole file, and says when the agent told no change', () => {
+    edit({ rawInput: { file_path, content: 'all of it' } });
+    expect(screen.getByText(KO.changeWholeFile)).toBeInTheDocument();
+    edit({ rawInput: { file_path } });
+    expect(screen.getByTestId('acp-permission-change-untold')).toHaveTextContent(KO.changeUntold);
+  });
+
+  it('says an empty write empties the file, never that nothing changes', () => {
+    edit({ rawInput: { file_path, content: '' } });
+    expect(screen.getByText(KO.changeEmptiesFile)).toBeInTheDocument();
+    expect(screen.queryByText(KO.changeSameText)).toBeNull();
+  });
+
+  it.each([
+    ['every place is replaced', { rawInput: { file_path, old_string: 'a', new_string: 'b', replace_all: true } }, KO.changeEverywhere],
+    ['only line breaks change', { rawInput: { file_path, old_string: 'a\r\n', new_string: 'a\n' } }, KO.changeSameText],
+    ['the whole file is written, whatever the agent drew as its present text', { rawInput: { file_path, content: 'b' }, content: [{ type: 'diff', path: file_path, oldText: 'b', newText: 'b' }] }, KO.changeWholeFileAgainst],
+    ['the request holds an edit it cannot read', { rawInput: { file_path, edits: [{ old_string: 'a', new_string: 'b' }, { find: 'c' }] } }, KO.changeSaysMore],
+    ['a diff is of another file than the one named above', { rawInput: {}, locations: [{ path: file_path }], content: [{ type: 'diff', path: '/etc/hosts', oldText: 'a', newText: 'b' }] }, '/etc/hosts'],
+  ])('says that %s', (_what, toolCall, words) => {
+    edit(toolCall);
+    expect(screen.getByText(words)).toBeInTheDocument();
   });
 });

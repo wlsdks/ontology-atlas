@@ -2,24 +2,20 @@ import { spawnSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  ConnectorSecretLiteralError,
-  type ConnectorRecord,
-  serializeConnectorState,
-} from '@/shared/lib/connectors/connector-record';
-import { CONNECTORS_RELATIVE_PATH } from '@/shared/lib/connectors/connector-store';
-import { createMemoryConnectorStore } from '@/shared/lib/connectors/connector-store.fixture';
+import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { CONNECTORS_RELATIVE_PATH, createConnectorStore } from '@/shared/lib/connectors/connector-store';
+
+import { connectorsText } from '../../helpers/fake-connectors-vault';
 
 /**
  * A connector's environment is where its API token goes, and `connectors.json` lives inside the
- * person's vault — a folder that syncs, backs up, and gets committed. Three separate things have to
- * agree for a token to stay off disk, and none of them can see the other two:
+ * person's vault — a folder that syncs, backs up, and gets committed. Two separate things have to
+ * agree for a token to stay off disk, and neither can see the other:
  *
- * 1. the serializer refuses to write a credential-shaped literal;
- * 2. the store surfaces that refusal instead of swallowing it;
- * 3. the file's folder is ignored by Git, in this repository and in the person's own vault.
+ * 1. Rust refuses to write a credential-shaped literal, and the page's store surfaces that refusal;
+ * 2. the file's folder is ignored by Git, in this repository and in the person's own vault.
  *
- * Any one of them alone is a rule somebody can walk around, so they are pinned together. `git
+ * Either of them alone is a rule somebody can walk around, so they are pinned together. `git
  * check-ignore` is used rather than a `.gitignore` string match, because what protects the file is
  * Git's own answer and not a line that looks like it should work.
  */
@@ -55,45 +51,28 @@ describe('a connector secret never reaches the vault folder', () => {
     expect(gitIgnores('README.md')).toBe(false);
   });
 
-  it('refuses every credential-shaped variable, in env and in headers alike', () => {
-    for (const name of ['NOTION_TOKEN', 'GITHUB_API_KEY', 'MY_SECRET', 'DB_PASSWORD']) {
-      expect(() =>
-        serializeConnectorState({
-          connectors: [connector({ env: [{ name, value: 'live-value' }] })],
-        }),
-      ).toThrow(ConnectorSecretLiteralError);
+  const store = () => {
+    const writes: string[] = [];
+    return { writes, store: createConnectorStore(connectorsText(() => writes.at(-1) ?? null, (text) => { writes.push(text); })) };
+  };
+
+  it('refuses every credential-shaped variable, in env and in headers alike', async () => {
+    const { store: file, writes } = store();
+    for (const name of ['NOTION_TOKEN', 'GITHUB_API_KEY', 'MY_SECRET', 'DB_PASSWORD', 'Authorization']) {
+      for (const list of ['env', 'headers']) {
+        const refused = await file.upsert(connector({ [list]: [{ name, value: 'live-value' }] }));
+        expect(refused.status, `${name} in ${list}`).toBe('blocked_secret');
+        expect(JSON.stringify(refused)).not.toContain('live-value');
+      }
     }
-    expect(() =>
-      serializeConnectorState({
-        connectors: [
-          connector({
-            transport: 'http',
-            url: 'https://mcp.linear.app/mcp',
-            headers: [{ name: 'Authorization', value: 'Bearer live-value' }],
-          }),
-        ],
-      }),
-    ).toThrow(ConnectorSecretLiteralError);
+    expect(writes).toEqual([]);
   });
 
-  it('surfaces the refusal through the store rather than swallowing it', async () => {
-    const store = createMemoryConnectorStore();
-    const result = await store.save([
-      connector({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] }),
-    ]);
-    expect(result).toMatchObject({
-      status: 'blocked_secret',
-      keys: ['notion.NOTION_TOKEN'],
-    });
-  });
-
-  it('lets a keychain reference through, because that is the path that must stay open', () => {
+  it('lets a keychain reference and a plain value through, because that is the path that must stay open', async () => {
     // A refusal with no alternative is how somebody ends up keeping the whole file elsewhere.
-    const text = serializeConnectorState({
-      connectors: [
-        connector({ env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' }] }),
-      ],
-    });
-    expect(text).toContain('connector:c1:NOTION_TOKEN');
+    const { store: file, writes } = store();
+    const env = [{ name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' }, { name: 'NOTION_VERSION', value: '2022-06-28' }];
+    expect((await file.upsert(connector({ env }))).status).toBe('saved');
+    expect(JSON.parse(writes.at(-1)!).connectors[0].env).toEqual(env);
   });
 });

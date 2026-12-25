@@ -28,7 +28,7 @@ approval, undo and write review, a permission or security boundary, what
 leaves the computer, a keyboard, focus or accessibility contract, a named
 regression. Never write one for wiring, copy, class names, markup or a prop
 passed through; move logic out of the component and test it in node. A jsdom
-file costs its environment before its first test.
+file costs its page and its imports before its first test.
 
 ## Commands
 

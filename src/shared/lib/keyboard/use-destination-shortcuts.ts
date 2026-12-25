@@ -4,6 +4,7 @@ import {
   DESTINATION_BY_KEY,
   NAV_LEADER_KEY,
   NAV_LEADER_WINDOW_MS,
+  destinationOfDoor,
   type DestinationId,
 } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -50,9 +51,6 @@ function matchesLetter(event: Pick<KeyboardEvent, 'key' | 'code'>, letter: strin
   if (event.key.toLowerCase() === letter) return true;
   return event.code === `Key${letter.toUpperCase()}`;
 }
-
-/** The rail tile an alias destination is reached through; a destination with its own tile is absent. */
-const HOST_TILE: Partial<Record<DestinationId, DestinationId>> = { docs: 'library', mcp: 'agents', unverified: 'changes' };
 
 function destinationForEvent(
   event: Pick<KeyboardEvent, 'key' | 'code'>,
@@ -115,8 +113,8 @@ export function useDestinationShortcuts({
         leaderAt.current = null;
         if (!id) return;
         // A hidden destination has no tile, so its key is not a door either. Docs and MCP live on other
-        // tiles (`HOST_TILE`), so each is a door while its host is.
-        if (visible && !visible.has(HOST_TILE[id] ?? id)) return;
+        // tiles, so each is a door while its host is.
+        if (visible && !visible.has(destinationOfDoor(id))) return;
         event.preventDefault();
         /*
          * Checked only once a destination is named: checking every key would pour guidance out

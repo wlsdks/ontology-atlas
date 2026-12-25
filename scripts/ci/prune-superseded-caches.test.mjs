@@ -80,6 +80,17 @@ test("never deletes a key of another shape", () => {
   assert.deepEqual(ids(supersededCaches([...rows, ...today.filter((cache) => cache.id >= 300)])), []);
 });
 
+test("deletes our compiled crates that a newer commit replaced on main, for the same system alone", () => {
+  const [older, newer] = ["1".repeat(40), "2".repeat(40)];
+  const rows = [
+    row(1, `compiled-crates-Linux-X64-${older}`, "2026-12-24T00:00:00Z"),
+    row(2, `compiled-crates-Linux-X64-${newer}`, "2026-12-25T00:00:00Z"),
+    row(3, `compiled-crates-macOS-ARM64-${older}`, "2026-12-24T00:00:00Z"),
+    row(4, `compiled-crates-Linux-X64-${older}`, "2026-12-24T00:00:00Z", { ref: "refs/pull/999/merge" }),
+  ];
+  assert.deepEqual(ids(supersededCaches(rows)), [1]);
+});
+
 test("deletes the two older rows of a family with three generations", () => {
   const family = "v0-rust-lint-rust-macos-Darwin-arm64-6d25d486";
   const rows = [

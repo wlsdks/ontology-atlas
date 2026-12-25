@@ -1,29 +1,38 @@
 import type { ChangedCode, FinishedWork, LastWorkRead } from '@/shared/contract/git';
+import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
+import { citedBy, hintOf, type Hint } from './cited-concepts';
 
-/** A changed file, with the ids of every concept that cites it. */
+/** A changed file, with every concept that cites it by its id in the graph. */
 export interface WorkFile extends ChangedCode {
   concepts: readonly string[];
+  hint: Hint | null;
 }
 
 export interface WorkFiles {
   cited: readonly WorkFile[];
   uncited: readonly WorkFile[];
+  /** It could not be looked for, so nothing says whether a concept cites it. */
+  notLookedAt: readonly WorkFile[];
 }
 
 export type LastWork =
   | { kind: 'found'; work: FinishedWork; files: WorkFiles }
   | Exclude<LastWorkRead, { kind: 'found' }>;
 
-/** `citing` holds the concepts of each file of `files`, at the same place. */
-export function filesByCitation(files: readonly ChangedCode[], citing: readonly (readonly string[])[]): WorkFiles {
-  const cited: WorkFile[] = [];
-  const uncited: WorkFile[] = [];
+/** `answers` holds what the map says of each file of `files`, at the same place. */
+export function filesByCitation(files: readonly ChangedCode[], answers: readonly FileAnswer[]): WorkFiles {
+  const found = { cited: [] as WorkFile[], uncited: [] as WorkFile[], notLookedAt: [] as WorkFile[] };
   files.forEach((file, at) => {
-    const concepts = citing[at] ?? [];
-    (concepts.length > 0 ? cited : uncited).push({ ...file, concepts });
+    const answer = answers[at];
+    const concepts = citedBy(answer, 'concept');
+    const place = concepts.length > 0 ? 'cited' : answer?.kind === 'not-looked-at' ? 'notLookedAt' : 'uncited';
+    found[place].push({ ...file, concepts, hint: hintOf(answer) });
   });
-  return { cited, uncited };
+  return found;
 }
+
+/** Every file, as the screen lists them. */
+export const listedFiles = ({ cited, uncited, notLookedAt }: WorkFiles): readonly WorkFile[] => [...cited, ...uncited, ...notLookedAt];
 
 /** What a person had open of one work; a newer work starts as nothing was pressed. */
 export interface WorkReading {
@@ -35,9 +44,9 @@ export interface WorkReading {
 }
 
 /** `kept` for the work it was made on, else the first file open: one a concept cites when there is one. */
-export function readingOf(kept: WorkReading | null, tip: string, { cited, uncited }: WorkFiles): WorkReading {
+export function readingOf(kept: WorkReading | null, tip: string, files: WorkFiles): WorkReading {
   if (kept?.tip === tip) return kept;
-  const first = (cited[0] ?? uncited[0])?.path ?? null;
+  const first = listedFiles(files)[0]?.path ?? null;
   return { tip, chosen: first, open: first === null ? [] : [first], showsAllUncited: false };
 }
 

@@ -77,6 +77,7 @@ export const rules = [
     reason: 'the Rust MCP program, the differential harness, its corpus, its vaults, or its goldens changed',
     matches: [
       /^scripts\/mcp\/differential\//,
+      /^scripts\/ci\/build-helper-programs\.mjs$/,
       /^tests\/differential\//,
       /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|build\.rs|src\/|surface\/)/,
       /^src-tauri\/Cargo\.(?:toml|lock)$/,

@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { HardDrive, Plug } from 'lucide-react';
-import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -197,7 +197,7 @@ export function WorkspacePane({
             total: connectors.connectors.length,
             count: connectors.connectors.filter(connectors.allowedHere).length,
           })
-        : t('kept.connectorsCount', { count: connectors.connectors.length });
+        : t('kept.connectorsCount', { count: connectors.unread.count });
   const schedulesCaption = !loadedHandle
     ? t('kept.noFolder')
     : kept.rounds === 'failed'

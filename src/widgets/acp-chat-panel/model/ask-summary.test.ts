@@ -53,6 +53,12 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'read', filePath: '/etc/hosts' }), ROOT)).toMatchObject({ action: 'read', target: '/etc/hosts' });
   });
 
+  it('names the one file a drawn diff changes when the agent names none', () => {
+    const drawn = (...paths: string[]) => card({ toolKind: 'edit', title: 'Edit files', statedChanges: paths.map((path) => ({ path, before: 'a', after: 'b' })) });
+    expect(askSummaryOf(drawn(`${ROOT}/notes/a.md`), ROOT).target).toBe('notes/a.md');
+    expect(askSummaryOf(drawn('/repo/a.ts', '/repo/b.ts'), ROOT).target).toBe('Edit files');
+  });
+
   it("names the concept an Atlas tool's write changes rather than the tool", () => {
     const write = card({ reviewKind: 'ontology-write', title: 'update_concept', toolName: 'mcp__atlas-vault__update_concept', rawInput: { slug: 'launch-plan' } });
 

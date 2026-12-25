@@ -47,7 +47,10 @@ fn is_claude_code_version(name: &str) -> bool {
 
 /// The name is checked first, so only an agent-looking process pays for its path read.
 #[cfg(not(target_os = "linux"))]
-pub(crate) fn agent_of(record: &ProcessRecord, source: &impl Processes) -> Option<AgentTool> {
+pub(crate) fn agent_of(
+    record: &ProcessRecord,
+    source: &(impl Processes + ?Sized),
+) -> Option<AgentTool> {
     let name = record.name.as_str();
     let looks_like_agent = name == "claude"
         || name == "codex"
@@ -59,7 +62,10 @@ pub(crate) fn agent_of(record: &ProcessRecord, source: &impl Processes) -> Optio
 
 /// The program file alone decides.
 #[cfg(target_os = "linux")]
-pub(crate) fn agent_of(record: &ProcessRecord, source: &impl Processes) -> Option<AgentTool> {
+pub(crate) fn agent_of(
+    record: &ProcessRecord,
+    source: &(impl Processes + ?Sized),
+) -> Option<AgentTool> {
     tool_for_executable(&source.executable(record.key.pid())?)
 }
 

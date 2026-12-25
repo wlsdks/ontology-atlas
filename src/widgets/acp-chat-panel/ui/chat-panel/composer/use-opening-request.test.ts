@@ -25,6 +25,7 @@ function mountReadySession(sent: boolean) {
     markConnectStopped: vi.fn(),
     setHistoryOpen: vi.fn(),
     onOpeningRequestUnsent,
+    folderHeld: false,
     heldRequest: null,
     sendHeldRequest: vi.fn(),
     onOpeningTakesTurn: vi.fn(),

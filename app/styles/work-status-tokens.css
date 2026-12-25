@@ -36,4 +36,9 @@
     --workshop-act: var(--color-status-danger);
     --workshop-act-text: #f09090;
   }
+
+  /* Work draws concepts in teal, so a task is never that colour there. */
+  [data-work-screen] {
+    --work-session-2: #c83ab5;
+  }
 }

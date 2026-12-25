@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { HeldRequest, SeatedDetail } from '../chat-panel-props';
+import { splitAppRequest } from '../../request-parts';
+import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
+import type { HeldRequest } from '../chat-panel-props';
 import { heldRequestStillMeant, planSubmit, seatedRequestText } from './outgoing-request';
 
-const seated: SeatedDetail = { lead: 'Check refunds', detail: 'Look at the billing module.', full: 'Check refunds\n\nLook at the billing module.' };
+const seated: SeatedRequest = { lead: 'Check refunds', detail: 'Look at the billing module.', full: 'Check refunds\n\nLook at the billing module.' };
 
 describe('seatedRequestText', () => {
   it('sends the lead alone when nothing is seated', () => {
@@ -20,7 +22,7 @@ describe('seatedRequestText', () => {
 });
 
 describe('planSubmit', () => {
-  const ready = { draft: '  hello  ', status: 'ready' as const, connecting: false, seatedDetail: null };
+  const ready = { draft: '  hello  ', status: 'ready' as const, connecting: false, request: null };
 
   it('sends a trimmed draft to a ready agent', () => {
     expect(planSubmit(ready)).toEqual({ lead: 'hello', text: 'hello', hold: false });
@@ -28,6 +30,7 @@ describe('planSubmit', () => {
 
   it('holds the request while the agent is starting', () => {
     expect(planSubmit({ ...ready, status: 'starting', connecting: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
+    expect(planSubmit({ ...ready, mustWait: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
   });
 
   it('does nothing for a blank draft or an agent that cannot take it', () => {
@@ -36,13 +39,32 @@ describe('planSubmit', () => {
     expect(planSubmit({ ...ready, status: 'starting', connecting: false })).toBeNull();
   });
 
+  it('tells the agent the concept the box names, in a part the bubble folds, and keeps the lead as typed', () => {
+    const selected = { slug: 'capabilities/refund', label: 'Refund a payment' };
+    const plan = planSubmit({ ...ready, selected })!;
+    expect(plan.lead).toBe('hello');
+    expect(splitAppRequest(plan.text)).toEqual({ lead: 'hello', detail: 'Selected on the map: `Refund a payment` (`capabilities/refund`)' });
+  });
+
+  it('keeps the selected concept with words that wait for the folder', () => {
+    const plan = planSubmit({ ...ready, mustWait: true, selected: { slug: 'capabilities/refund', label: 'Refund a payment' } });
+    expect(plan).toMatchObject({ lead: 'hello', hold: true });
+    expect(plan?.text).toContain('capabilities/refund');
+  });
+
+  it('adds no selected concept to a request the app wrote or to an agent command', () => {
+    const selected = { slug: 'a', label: 'A' };
+    expect(planSubmit({ ...ready, draft: 'Check refunds', request: seated, selected })?.text).toBe(seated.full);
+    expect(planSubmit({ ...ready, draft: '/compact', selected })?.text).toBe('/compact');
+  });
+
   it('sends the seated request as a whole', () => {
-    expect(planSubmit({ ...ready, draft: 'Check refunds', seatedDetail: seated })?.text).toBe(seated.full);
+    expect(planSubmit({ ...ready, draft: 'Check refunds', request: seated })?.text).toBe(seated.full);
   });
 });
 
 describe('heldRequestStillMeant', () => {
-  const held: HeldRequest = { text: 't', lead: 'l', seatedDetail: null, runtimeId: 'claude', vaultRoot: '/vault' };
+  const held: HeldRequest = { text: 't', lead: 'l', request: null, runtimeId: 'claude', vaultRoot: '/vault' };
   const now = { runtimeId: 'claude', vaultRoot: '/vault', connectStopped: false, status: 'starting' as const };
 
   it('stays meant for the same agent and folder while it is on its way', () => {

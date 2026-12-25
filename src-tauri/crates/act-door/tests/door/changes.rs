@@ -2,7 +2,9 @@
 
 use std::fs;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use act_door::{Claim, Turns};
 use serde_json::{Value, json};
 
 use crate::{Atlas, RUNTIME, endings, not_done};
@@ -155,7 +157,11 @@ fn a_target_nobody_can_tell_of_stops_no_other() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer(2, "cannot-tell");
-    assert_eq!(endings(atlas.pressed(&offer)), ["unknown", "unknown"]);
+    assert_eq!(
+        endings(atlas.pressed(&offer)),
+        ["unknown", "unknown"],
+        "[R-ERR-1] a change that may have happened was told as a failure"
+    );
     assert_eq!(atlas.log(), ["will", "unknown", "will", "unknown"]);
 }
 
@@ -207,4 +213,31 @@ fn a_panic_as_the_door_forgets_the_targets_costs_no_change_its_answer() {
         "[R-ERR-8] a panic in one change took the answer of another"
     );
     assert_eq!((atlas.effects(), atlas.pressed(&offer)), (3, told));
+}
+
+#[test]
+fn a_change_that_lets_others_have_their_turn_makes_the_rest_only_once_it_has_it_again() {
+    for (gives_it_back, ends, effects) in [
+        (true, ["done", "done"], 2),
+        (false, ["unknown", "act-busy"], 0),
+    ] {
+        let data = tempfile::tempdir().unwrap();
+        let turns = Turns::waiting_at_most(Duration::from_millis(20));
+        let atlas = Atlas::with_turns(data.path(), turns.clone());
+        let offer = atlas.offer_holding(2, "add-once-it-has-its-turn-again", "shop");
+        let press = atlas.press(&offer);
+        atlas.world.until_arrived(1);
+        let shop = Claim::repository(&atlas.world.place("shop"));
+        let others = turns.now([shop]).expect("the change let its turn go");
+        if gives_it_back {
+            drop(others);
+            atlas.world.let_through(2);
+            assert_eq!(endings(RUNTIME.block_on(press).unwrap()), ends);
+        } else {
+            atlas.world.let_through(2);
+            assert_eq!(endings(RUNTIME.block_on(press).unwrap()), ends);
+            drop(others);
+        }
+        assert_eq!(atlas.effects(), effects);
+    }
 }

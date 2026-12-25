@@ -20,10 +20,10 @@ const POINTER_LIMIT: u64 = 64 * 1024;
 ///
 /// It may take two places for one, never one for two: names that differ in case alone are one name,
 /// and a place none of whose folders can be asked for is every place. A link to nothing is a name.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Place(Vec<Reached>);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Reached {
     from: Identity,
     /// Folded, from there to the place.
@@ -49,15 +49,21 @@ impl Place {
 
     /// Of what every worktree of a repository shares, by any folder in one of them.
     pub fn of_repository(folder: &Path) -> Self {
-        let real = with_its_folders_resolved(folder);
-        let shared = real.ancestors().find_map(shared_git_folder);
-        Self::of(&shared.unwrap_or(real))
+        Self::of(&repository_folder(folder))
     }
 
     pub fn is_same(&self, other: &Self) -> bool {
         let is_unknown = self.0.is_empty() || other.0.is_empty();
         is_unknown || self.0.iter().any(|reached| other.0.contains(reached))
     }
+}
+
+/// The real path of what every worktree of a repository shares, by any folder in one of them; of
+/// `folder` itself where no repository holds it.
+pub fn repository_folder(folder: &Path) -> PathBuf {
+    let real = with_its_folders_resolved(folder);
+    let shared = real.ancestors().find_map(shared_git_folder);
+    shared.map_or(real, |shared| with_its_folders_resolved(&shared))
 }
 
 #[cfg(unix)]
@@ -118,11 +124,20 @@ fn shared_git_folder(folder: &Path) -> Option<PathBuf> {
     let entry = folder.join(".git");
     let kind = std::fs::metadata(literal_path(&entry)).ok()?;
     if kind.is_dir() {
-        return Some(entry);
+        return is_git_folder(&entry).then_some(entry);
     }
     let own = folder.join(pointed_path(&entry, "gitdir:")?);
     let shared = pointed_path(&own.join("commondir"), "").map(|shared| own.join(shared));
     Some(shared.unwrap_or(own))
+}
+
+/// As Git tells one: it walks past a folder of that name that is none.
+fn is_git_folder(folder: &Path) -> bool {
+    let is_there = |name: &str| std::fs::symlink_metadata(literal_path(&folder.join(name)));
+    is_there("HEAD").is_ok()
+        && ["objects", "refs"].iter().all(|name| {
+            std::fs::metadata(literal_path(&folder.join(name))).is_ok_and(|it| it.is_dir())
+        })
 }
 
 /// The path a one-line file holds after `prefix`.

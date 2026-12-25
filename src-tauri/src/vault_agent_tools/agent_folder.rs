@@ -3,12 +3,15 @@
 
 use std::path::{Path, PathBuf};
 
+use agent_writes::{Copies, OpenedFolders};
+
+use super::turn_undo::StoredTurn;
 use super::{
     Program, VaultAgentTool, allowed_tools, bundled_program, conversations, folder_to_connect,
     replies_sent_in,
 };
 use crate::llm::{
-    AgentTool, Conversation, FolderSide, ServerReply, ToolCall, WriteToHold, tool_schema,
+    AgentTool, Conversation, FolderSide, ServerReply, ToolCall, TurnUndo, WriteToHold, tool_schema,
 };
 use crate::llm_audit::AuditToolReply;
 
@@ -65,6 +68,25 @@ impl FolderSide for AgentFolder {
 
     fn folder_to_connect(&self, vault_path: &str, project: Option<&str>) -> Option<String> {
         folder_to_connect(vault_path, project)
+    }
+
+    fn opened_folders(&self, vault_path: &str) -> OpenedFolders {
+        OpenedFolders::new(
+            vault_path,
+            crate::vault::opened_project(vault_path).as_deref(),
+        )
+    }
+
+    fn copies_of(&self, vault_path: &str, files: &[String]) -> Copies {
+        crate::vault::copies_of(vault_path, files)
+    }
+
+    fn begin_undo(
+        &self,
+        vault_path: &str,
+        conversation: &str,
+    ) -> Result<Box<dyn TurnUndo>, String> {
+        Ok(Box::new(StoredTurn::begin(vault_path, conversation)?))
     }
 
     fn hold(&self, write: WriteToHold<'_>) {

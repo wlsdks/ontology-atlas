@@ -35,7 +35,8 @@ describe('unread fixtures', () => {
   const fixtureSources = entries.filter((entry) => SOURCE.test(entry)).map((entry) => ({ entry, text: readFileSync(path.join(FIXTURES, entry), 'utf8') }));
 
   it('every entry of tests/fixtures is named by a test or a script', () => {
-    const texts = ['src', 'src-tauri', 'tests', 'scripts', 'mcp'].flatMap(sources);
+    // The tests first: they name nearly every fixture, and the search of a name ends at the first text that holds it.
+    const texts = ['tests', 'scripts', 'mcp', 'src', 'src-tauri'].flatMap(sources);
     expect(entries.length, 'no fixture found').toBeGreaterThan(40);
     expect(texts.length, 'no source read').toBeGreaterThan(3000);
     const alone = unread(entries, texts).filter((entry) => !fixtureSources.some((other) => other.entry !== entry && other.text.includes(entry)));

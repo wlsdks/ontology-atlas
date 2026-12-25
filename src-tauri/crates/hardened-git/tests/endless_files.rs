@@ -22,6 +22,7 @@ const TOO_LARGE: u64 = 17 * 1024 * 1024;
 fn hardened(cwd: &Path, args: &[&str]) -> Result<GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     invocation.timeout = Duration::from_secs(20);
     run_git(invocation)
@@ -147,7 +148,8 @@ mod pipes {
 
     #[test]
     fn a_pipe_named_for_an_order_or_for_names_is_never_opened() {
-        let cases: [(&str, &[&[&str]]); 2] = [
+        let blame: &[&str] = &["blame", "--porcelain", "HEAD", "--", "note.md"];
+        let cases: [(&str, &[&[&str]]); 3] = [
             (
                 "diff.orderFile",
                 &[
@@ -159,8 +161,9 @@ mod pipes {
             ),
             (
                 "mailmap.file",
-                &[&["log", "--format=%H"], &["show", "HEAD:note.md"]],
+                &[&["log", "--format=%H"], &["show", "HEAD:note.md"], blame],
             ),
+            ("blame.ignoreRevsFile", &[blame]),
         ];
         for (setting, runs) in cases {
             for args in runs {

@@ -13,6 +13,7 @@ const said = vi.hoisted(() => ({ pathname: '', reason: null as string | null }))
 
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original<object>()),
+  Navigate: () => null,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) => select({ location: { pathname: said.pathname } }),
 }));
 vi.mock('@/entities/vault-session', () => ({
@@ -21,11 +22,9 @@ vi.mock('@/entities/vault-session', () => ({
 }));
 vi.mock('@/views/organization', () => ({ useOrganizationFolderOpen: () => 'codebase' }));
 vi.mock('@/views/terminal-state', () => ({ NotFoundScreen: () => null }));
-vi.mock('./MenuScreen', () => ({
-  MapWithReason: ({ reason }: { reason: string | null }) => {
-    said.reason = reason;
-    return null;
-  },
+vi.mock('@/shared/ui', async (original) => ({
+  ...(await original<object>()),
+  useToast: () => ({ show: (reason: string) => { said.reason = reason; } }),
 }));
 
 afterEach(() => {
@@ -38,6 +37,7 @@ describe('organizationScreenAt', () => {
     expect(organizationScreenAt('/en/organization-map/')).toBe('organizationMap');
     expect(organizationScreenAt('/en/organization')).toBe('organization');
     expect(organizationScreenAt('/ja/today/')).toBe('today');
+    expect(organizationScreenAt('/zh/teach/')).toBe('teach');
   });
 
   it('names nothing for a screen every folder has', () => {

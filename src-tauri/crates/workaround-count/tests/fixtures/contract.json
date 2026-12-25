@@ -28,6 +28,7 @@
           {
             "shape": "lintOff",
             "count": 1,
+            "rule": "react-hooks/exhaustive-deps",
             "example": {
               "shape": "lintOff",
               "file": "src/widgets/ontology-map/ui/Canvas.tsx",

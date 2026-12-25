@@ -4,7 +4,9 @@ import { cn } from "@/shared/lib/cn";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { StateMark } from "@/shared/ui/marks/state-mark";
+import { Link } from "@/shared/ui/routing/link";
 import { Disclosure } from "@/shared/ui";
+import type { ConceptCodeState } from "../model/use-concept-code-states";
 import { ConceptGlyph } from "./ConceptGlyph";
 import { LineDelta } from "./LineDelta";
 import { gitDocumentDiff, type GitChangeEntry, type GitDocumentDiffResult } from "@/shared/lib/git/tauri-git";
@@ -31,7 +33,7 @@ export function PendingDocumentPane({
   vaultPath,
   document,
   kindLabel,
-  stale,
+  codeState,
   hunks,
   hunksTooLarge,
   stagedOutsideCount,
@@ -42,7 +44,7 @@ export function PendingDocumentPane({
   vaultPath: string | null;
   document: ChangedDocument | null;
   kindLabel: (kind: string) => string;
-  stale: boolean;
+  codeState: ConceptCodeState | null;
   hunks: readonly AtlasGitDiffFile[];
   hunksTooLarge: boolean;
   stagedOutsideCount: number;
@@ -50,8 +52,10 @@ export function PendingDocumentPane({
   /** The document's own history, under the reader. */
   below?: React.ReactNode;
 }) {
+  const tBoard = useTranslations("topology.hexBoard");
   if (!document) return null;
   const { entry, label, kind } = document;
+  const stale = codeState === "stale";
   const hunk = hunks.find((h) => h.path === entry.path) ?? null;
   const isDocument = Boolean(kind);
   const door = discard(document);
@@ -88,6 +92,14 @@ export function PendingDocumentPane({
             >
               {t("track.reader.stale")}
             </span>
+          ) : codeState === "untold" ? (
+            <Link
+              to="/$locale/changes/"
+              data-testid="atlas-git-untold-tag"
+              className={cn(TAG, "transition-colors hover:bg-[color:var(--color-overlay-2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]")}
+            >
+              {tBoard("trustUnchecked")}
+            </Link>
           ) : null}
           {stagedOutsideCount > 0 ? (
             <span>
@@ -144,6 +156,12 @@ export function DocumentChangeReader({
   const [whole, setWhole] = useState<AtlasGitDiffFile | null | undefined>(undefined);
   const [tooLarge, setTooLarge] = useState(false);
   const [withheld, setWithheld] = useState<GitDocumentDiffResult["withheld"]>(null);
+  // A commit's text never changes. The folder's does: the list tells by its own lines, or by the
+  // file's time where those are too long to send.
+  const textStamp = useMemo(
+    () => (source ? null : JSON.stringify([entry.status, entry.readAt, fallback?.lines])),
+    [source, entry.status, entry.readAt, fallback],
+  );
   useEffect(() => {
     if (!vaultPath) return;
     let cancelled = false;
@@ -165,7 +183,7 @@ export function DocumentChangeReader({
     return () => {
       cancelled = true;
     };
-  }, [vaultPath, entry.path, entry.renamedFrom, source]);
+  }, [vaultPath, entry.path, entry.renamedFrom, source, textStamp]);
 
   const scroll = useKeptScroll<HTMLElement>(vaultPath && `${vaultPath}:git:${source ?? "pending"}:${entry.path}`);
 

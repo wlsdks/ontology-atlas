@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { invokeOf, type ActFake } from '@/tests/helpers/fake-operations';
 import {
   pauseFilePulse,
   readAgentSessions,
@@ -14,7 +15,7 @@ import {
 } from './tauri-work-status';
 import { readField, readFieldLights, readFieldNames } from './tauri-work-status-field';
 
-const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
+const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(), Channel: class { onmessage: unknown = null; } }));
 vi.mock('@tauri-apps/api/core', () => tauri);
 
 describe('Work status bridge', () => {
@@ -39,7 +40,6 @@ describe('Work status bridge', () => {
     expect(await readField('/repo', [], 100, 100)).toEqual(nothing);
     expect(await readFieldNames('/repo', 1, 0)).toEqual(nothing);
     expect(await readFieldLights('/repo', 1, null)).toEqual(nothing);
-    expect(await stopServer('/repo', { id: 1 })).toBeNull();
     expect(tauri.invoke).not.toHaveBeenCalled();
   });
 
@@ -63,21 +63,36 @@ describe('Work status bridge', () => {
     ]);
   });
 
-  it('sends each Monitor read the arguments Rust names, whole px, and a stop its offer alone', async () => {
+  it('sends each Monitor read the arguments Rust names, whole px', async () => {
     tauri.isTauri.mockReturnValue(true);
     tauri.invoke.mockResolvedValue(null);
     await readStepTrail('/repo', null);
     await readField('/repo', ['main'], 587.6, 574.2);
     await readFieldNames('/repo', 3, 4);
     await readFieldLights('/repo', 3, 7);
-    await stopServer('/repo', { id: 4 });
     expect(tauri.invoke.mock.calls).toEqual([
       ['work_status_step_trail', { repositoryPath: '/repo', since: null }],
       ['work_status_field', { repositoryPath: '/repo', worktreeIds: ['main'], width: 588, height: 574 }],
       ['work_status_field_names', { repositoryPath: '/repo', generation: 3, dot: 4 }],
       ['work_status_field_lights', { repositoryPath: '/repo', generation: 3, since: 7 }],
-      ['work_status_stop_server', { repositoryPath: '/repo', offerId: 4 }],
     ]);
+  });
+
+  it('offers the server its row showed, presses once, and tells what was not sent from what nobody knows', async () => {
+    const shown = { pid: 22, startSecond: 41, ports: [5173], sessionPid: 20 };
+    const refusal = { code: 'server-changed', class: 'changed', retry: { kind: 'never' } } as const;
+    const asked = vi.fn();
+    const stops = async (fake: Partial<ActFake<'server_stop'>>) => {
+      const act: ActFake<'server_stop'> = { offer: input => (asked(input), { shown: null }), press: () => [], ...fake };
+      tauri.invoke.mockImplementation(invokeOf({ server_stop: act }));
+      return stopServer('/repo', shown);
+    };
+    expect(await stops({ press: () => [{ kind: 'done', did: { kind: 'still-running', ports: [5173] } }] })).toEqual({ kind: 'still-running', ports: [5173] });
+    expect(asked.mock.calls).toEqual([[{ repositoryPath: '/repo', ...shown }]]);
+    expect(await stops({ offer: () => ({ refused: refusal }) })).toEqual({ kind: 'not-stopped', code: 'server-changed' });
+    expect(await stops({ press: () => [{ kind: 'not-done', failure: refusal }] })).toEqual({ kind: 'not-stopped', code: 'server-changed' });
+    expect(await stops({ press: () => [{ kind: 'unknown' }] })).toEqual({ kind: 'unknown' });
+    expect(await stops({ press: () => Promise.reject(new Error('lost')) })).toEqual({ kind: 'unknown' });
   });
 
   it('sends the steps switch, a command to reduce, and step starts only for the session pids sent', async () => {

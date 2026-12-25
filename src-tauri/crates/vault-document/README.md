@@ -18,6 +18,7 @@ Every module of `src/` is named here once.
 | Which nodes does one node point at? | `relations.rs` |
 | What did one file come to? | `loaded_document.rs` (frontmatter, faults, link targets, a digest; the text is not kept) |
 | Which link targets does a body hold? | `body_links.rs` (listed once per file; a name it cannot answer from the list reads the body) |
+| Which files does a text name? | `named_files.rs` (the one reader of a path out of prose; `build-depth` keeps its own for a cite with its lines) |
 | What is kept between calls? | `document_cache.rs` |
 | Every file read for one call | `loaded_vault.rs` |
 | How are many files read? | `reader_threads.rs` (`read_on_reader_threads`: three threads read, `READER_THREADS` says why three, and the pool parses what was read) |

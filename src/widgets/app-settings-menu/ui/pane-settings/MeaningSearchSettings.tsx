@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { MeaningSetupPress, resume, sourceModelName, stop } from '@/features/vault-vectors';
-import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 
 import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';

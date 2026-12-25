@@ -1,15 +1,18 @@
 import type { Page } from "@playwright/test";
 
-import { invokeOf, type OperationFakes } from "../helpers/fake-operations";
+import { invokeOf, type ActFakes, type OperationFakes } from "../helpers/fake-operations";
 
-const fakedOn = new WeakMap<Page, OperationFakes>();
+/** Of an act, the steps of a press do not cross to the page: only its offer and its last answer do. */
+export type PageFakes = OperationFakes & ActFakes;
+
+const fakedOn = new WeakMap<Page, PageFakes>();
 
 /**
  * Answers operations on `page` in place of Rust, from the test's own functions, over the stand-in
  * for the app installed before this: a page test of a new operation touches only its own file. A
  * later call adds to the fakes, or replaces one, from the next page the test opens.
  */
-export async function fakeOperations(page: Page, fakes: OperationFakes): Promise<void> {
+export async function fakeOperations(page: Page, fakes: PageFakes): Promise<void> {
   const standing = fakedOn.get(page);
   const all = Object.assign(standing ?? {}, fakes);
   if (!standing) {

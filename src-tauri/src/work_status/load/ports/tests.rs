@@ -5,7 +5,6 @@ use super::{PortHolder, PortRow};
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::load::attribute::ToolGroup;
 use crate::work_status::load::fake_mac::{ATLAS_PID, EPOCH_SECONDS, FakeMac, HOME, MIB, sample};
-use crate::work_status::load::offers::Offers;
 use crate::work_status::load::{Asked, LoadRead};
 use machine_facts::AgentTool;
 
@@ -20,7 +19,6 @@ fn read(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead {
         mac,
         Asked::new(&worktrees, acp_pids, sent),
         None,
-        &mut Offers::default(),
         Instant::now(),
     )
     .expect("a sample")
@@ -53,7 +51,11 @@ fn told(rows: &[PortRow]) -> Vec<String> {
                 PortHolder::Macos => "macOS".to_string(),
                 PortHolder::Outside => "outside".to_string(),
             };
-            let stop = if row.stop.is_some() { " | stop" } else { "" };
+            let stop = if row.stop_pid.is_some() {
+                " | stop"
+            } else {
+                ""
+            };
             format!(
                 "{} | {what}{count} | {} | {whose}{stop}",
                 ports.join(" "),
@@ -199,13 +201,7 @@ fn an_agent_is_said_to_be_outside_only_when_its_folder_says_so() {
     );
 
     mac.folders.insert(30, "/Users/me/shop".into());
-    let no_worktrees = sample(
-        &mut mac,
-        Asked::new(&[], &[], &[]),
-        None,
-        &mut Offers::default(),
-        Instant::now(),
-    );
+    let no_worktrees = sample(&mut mac, Asked::new(&[], &[], &[]), None, Instant::now());
     let ports = no_worktrees.expect("a sample").0.ports.expect("the ports");
     assert_eq!(told(&ports), ["8080 | Node | shop | an agent"]);
 }

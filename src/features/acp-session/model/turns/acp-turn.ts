@@ -1,4 +1,4 @@
-import type { AcpEvent } from '../conversation/acp-events';
+import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
 import type { TaskBaselineCaptureResult } from '../tauri-task-baseline';
 
 export interface AcpTurnStart {
@@ -19,6 +19,11 @@ export interface AcpTurnCompletion extends AcpTurnStart {
 
 export interface ActiveTurn {
   start: AcpTurnStart;
+  /**
+   * Set where the agent began the turn by itself, with no prompt, as when a command it had left in
+   * the background ended: the status the conversation returns to. Its `start` names the request it goes on with.
+   */
+  own: AcpSessionStatus | null;
   observer: ((turn: AcpTurnCompletion) => void | Promise<void>) | null;
   cancelRequested: boolean;
   taskBaseline: TaskBaselineCaptureResult | null;
@@ -26,6 +31,8 @@ export interface ActiveTurn {
   investigation: boolean;
   readOnly: boolean;
   outlivesScreen: boolean;
+  /** The request went to the agent. */
+  isPrompted: boolean;
   /** Stop was pressed: every later request of the turn is refused and nothing answers for it. */
   stopping: boolean;
   /** Concept files this turn removed, counted against the budget a turn spends without a card. */
@@ -37,6 +44,9 @@ export interface ActiveTurn {
   /** The snapshot this turn took, which its end closes; null without one. */
   undoTurnId: string | null;
 }
+
+/** What a turn the agent begins by itself takes over from the one before. */
+export type PastTurn = Pick<ActiveTurn, 'start' | 'investigation' | 'readOnly'>;
 
 /**
  * Copies of the events from the turn's own user row to the end; none once that row is gone.

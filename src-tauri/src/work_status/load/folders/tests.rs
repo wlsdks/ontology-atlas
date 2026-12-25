@@ -121,3 +121,21 @@ fn folders_of_one_name_are_told_by_the_nearest_folder_above_that_differs() {
         assert_eq!(apart(folder, &others).as_deref(), name, "{folder}");
     }
 }
+
+#[test]
+fn a_path_or_an_account_written_as_a_name_is_not_shown() {
+    for folder in [
+        "/work/projects/-Volumes-Work-shop",
+        "/work/CloudStorage/Drive-me@example.com",
+    ] {
+        assert_eq!(named(folder), "", "{folder}");
+    }
+    for (folder, name) in [("/work/@shop", "@shop"), ("/work/shop-web", "shop-web")] {
+        assert_eq!(named(folder), name, "{folder}");
+    }
+    let (mine, others) = (
+        "/work/Drive-me@example.com/My Drive/notes",
+        "/work/Drive-work@example.com/My Drive/notes",
+    );
+    assert_eq!(apart(mine, &[others]), None);
+}

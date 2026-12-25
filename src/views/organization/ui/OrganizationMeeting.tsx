@@ -82,7 +82,6 @@ export function OrganizationMeeting({
       why: (why) => t(`meeting.why.${why}`),
       throughUnit: (unit) => t('meeting.throughUnit', { unit }),
       stance: (says, subject, speaker) => t('stance', { says, subject, speaker }),
-      more: (count) => t('meeting.more', { count }),
       alsoBacks: (count) => t('meeting.alsoBacks', { count }),
       nothing: t('meeting.nothing'),
       sections: {

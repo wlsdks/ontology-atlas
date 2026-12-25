@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 
 import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';
@@ -12,6 +13,10 @@ import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 const native = vi.hoisted(() => ({
   invoke: null as null | ((command: string, args: Record<string, unknown>) => Promise<unknown>),
 }));
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/desktop-shell/native-invoke')>(),
   nativeInvoke: () => native.invoke,
@@ -29,8 +34,8 @@ function answerNative(signIn: () => Promise<string>, repair: () => Promise<unkno
   };
 }
 
-afterEach(() => {
-  resetPanelHarness();
+afterEach(async () => {
+  await resetPanelHarness();
   keptPanels.reset();
   native.invoke = null;
   calls.length = 0;
@@ -119,8 +124,7 @@ describe('an answer that failed', () => {
   });
 
   it('keeps the returned question for the dock that opens next', async () => {
-    let kept = { text: '', prefillNonce: null as number | null };
-    const draftStore = { read: () => kept, write: (draft: typeof kept) => { kept = draft; } };
+    const draftStore = createChatDraftStore(null);
     await bootSession({ draftStore });
     await startUserTurn('What is a refund?');
     await failWith('fetch failed');

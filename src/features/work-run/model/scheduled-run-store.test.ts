@@ -74,6 +74,15 @@ describe('scheduled checks held by the app session beside the wiki check', () =>
     expect(scheduled(key)).toMatchObject({ card: 'closed', unseen: false });
   });
 
+  it('leaves a result to the card when a navigation is leaving Automations', () => {
+    const key = beginScheduled('pass-1', 1_000);
+    workRuns.enterAutomations(() => false);
+    workRuns.finishScheduled(key, { stopped: false, result: held(0) }, 2_000);
+    workRuns.leaveAutomations();
+    expect(scheduled(key)).toMatchObject({ card: 'open', unseen: true });
+    expect(seated()).toEqual([key]);
+  });
+
   it('shows no scheduled run of another folder', () => {
     beginScheduled('pass-1', 1_000);
     workRuns.leaveFolder('local:other', 2_000);

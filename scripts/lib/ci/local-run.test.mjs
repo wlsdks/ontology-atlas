@@ -23,6 +23,8 @@ const TREE = {
   'src-tauri/crates/mac-calls/src/names.rs': 'pub fn name() {}\n',
   'src-tauri/crates/upper/Cargo.toml': crate('upper', ['mac-calls']),
   'src-tauri/crates/plain/Cargo.toml': crate('plain'),
+  'src-tauri/src/tool_list.rs': 'const TOOLS: &str = include_str!("../crates/plain/surface/tools.json");\n',
+  'src-tauri/src/chat/turn.rs': 'use crate::tool_list::allowed;\n',
 };
 
 function rustCommands(paths, readersOf = () => []) {
@@ -49,6 +51,11 @@ describe('the Rust tests of a local run', () => {
     assert.deepEqual(rustCommands(['src-tauri/src/shell/window.rs']), ['pnpm rust:test -p ontology-atlas dock:: shell:: tray::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/lib.rs']), ['pnpm rust:test -p mac-calls -p upper', 'pnpm rust:test -p ontology-atlas library::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/names.rs']), ['pnpm rust:test -p mac-calls'], 'a file of that crate without macOS code');
+  });
+
+  it('are the modules that compile in a data file of a crate, with their direct users', () => {
+    assert.deepEqual(rustCommands(['src-tauri/crates/plain/surface/tools.json']), ['pnpm rust:test -p plain', 'pnpm rust:test -p ontology-atlas chat:: tool_list::']);
+    assert.deepEqual(rustCommands(['src-tauri/crates/plain/surface/notes.json']), ['pnpm rust:test -p plain']);
   });
 
   it('are the modules that name a file the app reads, and none for the crate root alone', () => {

@@ -55,7 +55,10 @@ apply on Windows, nor step 2 on a volume whose change time proves nothing, such 
 
 A listing makes a place older than the read that trusts it, so a file or folder could be swapped for
 a link in between. The open therefore refuses a link anywhere on the way. A review found the one read
-that did not, and it returned a file from outside the folder; a test now swaps both. Up to 20,000 results stay; past that, those the last scan did not use are dropped.
+that did not, and it returned a file from outside the folder; a test now swaps both. Up to 50,000
+results stay, one scan at its most; past that, those used longest ago are dropped. It was 20,000, and
+a scan of 100 files then cost the next one of 50,000 every result: 3.0 s, where it takes 0.8 s now.
+The 50,000 hold 41 MiB (generated files of nine imports each).
 
 ## Where the idea came from
 

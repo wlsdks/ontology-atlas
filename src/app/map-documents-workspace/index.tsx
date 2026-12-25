@@ -1,10 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 
-import { useLocalVaultState } from '@/entities/vault-session';
-import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { useLocalVaultState, useMapAddress } from '@/entities/vault-session';
+import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
-import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
@@ -43,7 +42,7 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
   // An organization holds no concept, so it has neither concept documents nor sets of them.
   const organizationFolder = isOrganizationFolder(vault.manifest);
   const view: DocumentsView = organizationFolder ? 'documents' : search.ontologyView ?? 'documents';
-  const back = documentReturn(search.via, useMapReadingContext(vault.handle).selectedId, organizationFolder);
+  const back = documentReturn(search.via, useMapAddress(), organizationFolder);
   const { label: backLabel, icon: backIcon } = RETURN[back.to];
   const selectView = (next: DocumentsView) => {
     void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });

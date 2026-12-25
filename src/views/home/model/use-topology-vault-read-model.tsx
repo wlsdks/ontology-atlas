@@ -273,7 +273,7 @@ export function useTopologyVaultReadModel({
         .map((node) => ({ slug: node.agentSlug as string, kind: node.kind })),
     [ontologyInsight],
   );
-  const { verdicts: summaryFreshness, unavailable: summaryHistoryUnavailable } = useSummaryFreshness(gitVaultPath ?? undefined, summaryFreshnessCandidates);
+  const { verdicts: summaryFreshness, unavailable: summaryHistoryUnavailable, cutShort: summaryHistoryCut } = useSummaryFreshness(gitVaultPath ?? undefined, summaryFreshnessCandidates);
   const handoffSource: "loaded-vault" | "read-only-sample" =
     vault.status === "loaded" ? "loaded-vault" : "read-only-sample";
   return {
@@ -281,6 +281,6 @@ export function useTopologyVaultReadModel({
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
     gitVaultPath, placeRoot, documentLost, documentGone, fullDetailSlug, setFullDetailSlug, expectRemoval, expectMade, justMade, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
-    needsVaultReason, summaryFreshness, summaryHistoryUnavailable
+    needsVaultReason, summaryFreshness, summaryHistoryUnavailable, summaryHistoryCut
   } as const;
 }

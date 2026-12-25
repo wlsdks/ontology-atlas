@@ -122,7 +122,7 @@ written but not shown, or still to be built, and the slice that closes it.
   when it cannot tell (Silent in the proof). A `Done` receipt carries the owner's revision.
 - **Against an older build.** The same build.
 - **Linux and Windows.** A process target is checked through a `pidfd` on Linux and a handle on
-  Windows. On Windows a file target is checked by path, not by a held folder handle (S13).
+  Windows. On Windows a file target is checked by path, not by a held folder handle.
 - **What the proof corrected.** `Revision` is not sealed against the door itself, because owners
   live in several service crates. What holds "a `Done` carries the owner's revision" is the receipt
   test and its planted fault, not a type.
@@ -134,7 +134,7 @@ written but not shown, or still to be built, and the slice that closes it.
   - One failure form: pass. `failed` before the log line; `unsettled` with a reason after it.
   - One test style: pass. The three scripted worlds of each act (T21).
   - No visible joint: gap. The control staying "doing" until its row reaches the receipt's
-    revision (R-PAGE-18) is a page test, not shown by the sketch (S10).
+    revision (R-PAGE-18) is a page test, not shown by the sketch and not built (S08).
 
 ### J4. Fact owners, the hub and the page
 
@@ -169,8 +169,8 @@ written but not shown, or still to be built, and the slice that closes it.
   - One failure form: pass. A gap with its reason.
   - One test style: gap. Counting is shown on macOS and Linux, and differs there: a descriptor count
     on Linux, a count of registrations at the port on macOS. Windows has none, because it has
-    no process source. The lease's expiry (Q6) and renewal were not run (S06).
-  - No visible joint: gap. One renewal per visible screen (R-PAGE-14) is a page test (S06).
+    no process source. The lease's expiry (Q6) and renewal were not run; the lease waits with S08.
+  - No visible joint: gap. One renewal per visible screen (R-PAGE-14) is a page test (S08).
 
 ### J6. The turn engine and the act door (a stop never queues)
 
@@ -218,7 +218,7 @@ written but not shown, or still to be built, and the slice that closes it.
     refused. A vault write has only the first road.
   - One failure form: pass. `Refuse(code)` of class `not-allowed`.
   - One test style: pass. A table test per rule and a counting judge.
-  - No visible joint: gap. One card, answerable once from either screen, is a page test (S10).
+  - No visible joint: gap. One card, answerable once from either screen, is a page test (S17).
 
 ### J8. The supervisor, the counters, the ledger and the act log
 
@@ -254,7 +254,7 @@ written but not shown, or still to be built, and the slice that closes it.
   - One failure form: pass. `unsettled` with `Restarted`.
   - One test style: pass. T21 with the crash table's assertion.
   - No visible joint: gap. A resumed run showing one history with no step twice is a run test, not
-    shown by the model (S19).
+    shown by the model (S22).
 
 ### J9. The supervisor and the hub
 
@@ -271,7 +271,7 @@ written but not shown, or still to be built, and the slice that closes it.
   - One failure form: pass. None.
   - One test style: pass. A scripted run with a counting planner.
   - No visible joint: gap. The supervisor reading the same queries as the page is shown for the
-    hub's side only; the report queue as ledger lines was not run (S19).
+    hub's side only; the report queue as ledger lines was not run (S22).
 
 ### J10. The keeper and the turn engine
 
@@ -325,7 +325,7 @@ written but not shown, or still to be built, and the slice that closes it.
   - One way: pass. The precedence table.
   - One failure form: pass. None; unknown with a reason.
   - One test style: pass. One table test per row and the drop-one property.
-  - No visible joint: gap. The page drawing three treatments and no more is a page test (S09).
+  - No visible joint: gap. The page drawing three treatments and no more is a page test (S08).
 
 ### J12. The catalogue, the turn socket, the tool server and an agent
 
@@ -363,8 +363,8 @@ written but not shown, or still to be built, and the slice that closes it.
 - **Failure form.** Generate-and-compare fails the build (T5).
 - **Unknown form.** None.
 - **Against an older build.** See [page-joint.md](page-joint.md) 12, row "a type". The public contract
-  for outside agents (`surface/`) is versioned on its own; until S04 generates it from the Rust
-  types it is written by hand, and nothing fails when the two drift (A19).
+  for outside agents (`surface/`) is versioned on its own; S04 did not generate it from the Rust
+  types, so it is written by hand, and nothing fails when the two drift (A19).
 - **Linux and Windows.** Nothing OS-specific: the same build on all three CI runners.
 - **Seam tests.** See [page-joint.md](page-joint.md) 12, row "a type".
 
@@ -461,9 +461,8 @@ Every row is settled: one part decides, and a second that needs the answer asks 
 with its status.**
 *Why.* The review of 2026-12-21 found every blocking fault at a joint nobody had walked (section 1).
 *Held by.* The package check (`pnpm architecture:check`, added by S04) fails when a joint of the table in section 2 has no full row in
-section 3. An architecture test lands with S04 for a joint named in code: a joint named in code that
-has no row fails with "a new joint has no row: add it to detail/joints.md with its status and its
-full row".
+section 3. No test reads the code for a joint without a row; a
+review does.
 
 **R-JOINT-2. A joint is called shown only when something supports the joint itself, not its two
 sides.**

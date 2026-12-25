@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * Finds an earlier run of a workflow that passed every job on the same tree as this commit, so a push
- * to `main` reuses the verdict its pull request already earned on those exact files instead of
- * compiling and testing them again. A pull-request run is matched by its head's tree: a head that
+ * Finds an earlier run of a workflow that passed every job on the same tree as this commit, so a run
+ * of `main` reuses the verdict those exact files already earned instead of compiling and testing them
+ * again. A pull-request run is matched by its head's tree: a head that
  * contains `main` tests that tree.
  *
  *   node scripts/desktop/find-passing-run-of-tree.mjs --workflow=<file> --tree=<sha> [--repo=owner/name]
- *     [--exclude-run=<id>] [--exempt-job=<name>]... [--require-job=<name> | --whole-rust-run]
+ *     [--exclude-run=<id>] [--exclude-event=<event>] [--exempt-job=<name>]...
+ *     [--require-job=<name> | --whole-rust-run]
  *
  * `--require-job` asks for that job alone, and `--whole-rust-run` for a run that `whole-rust-run.mjs`
- * calls whole.
+ * calls whole. `--exclude-event` leaves out the runs of an event that checks less than this one.
  *
  * Prints `run=<id>`, or `run=` when no such run exists or GitHub cannot be read, which makes the
  * caller run its jobs; it appends the same line to `$GITHUB_OUTPUT` when that is set.
@@ -30,9 +31,10 @@ export const RUN_LIMIT = 40;
  * @param {{ runs: Array<{ databaseId: number, headSha: string }>, tree: string, treeOf: (sha: string) => string | null, jobsOf: (id: number) => Array<{ name: string, conclusion: string }>, exemptJobs?: string[], requireJob?: string | null, wholeRust?: boolean, dispatchTitle?: string | null }} input
  * @returns {number | null}
  */
-export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], requireJob = null, wholeRust = false, dispatchTitle = null }) {
+export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], requireJob = null, wholeRust = false, dispatchTitle = null, excludeEvent = null }) {
   const exempt = new Set(exemptJobs);
   for (const run of runs) {
+    if (excludeEvent !== null && run.event === excludeEvent) continue;
     // A manual run may plan fewer lanes against a base it was given; only its full-set title counts.
     if (dispatchTitle !== null && run.event === "workflow_dispatch" && run.displayTitle !== dispatchTitle) continue;
     if (treeOf(run.headSha) !== tree) continue;
@@ -48,7 +50,7 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], 
 }
 
 function parseArgs(argv) {
-  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], requireJob: null, wholeRust: false, dispatchTitle: null };
+  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], requireJob: null, wholeRust: false, dispatchTitle: null, excludeEvent: null };
   for (const arg of argv) {
     if (arg.startsWith("--repo=")) options.repo = arg.slice("--repo=".length);
     else if (arg.startsWith("--workflow=")) options.workflow = arg.slice("--workflow=".length);
@@ -57,6 +59,7 @@ function parseArgs(argv) {
     else if (arg.startsWith("--exempt-job=")) options.exemptJobs.push(arg.slice("--exempt-job=".length));
     else if (arg.startsWith("--require-job=")) options.requireJob = arg.slice("--require-job=".length);
     else if (arg === "--whole-rust-run") options.wholeRust = true;
+    else if (arg.startsWith("--exclude-event=")) options.excludeEvent = arg.slice("--exclude-event=".length);
     else if (arg.startsWith("--dispatch-title=")) options.dispatchTitle = arg.slice("--dispatch-title=".length);
     else throw new Error(`unknown argument: ${arg}`);
   }
@@ -95,7 +98,7 @@ function main() {
       return trees.get(sha);
     };
     const jobsOf = (id) => JSON.parse(gh(["run", "view", String(id), "--repo", options.repo, "--json", "jobs"])).jobs ?? [];
-    const found = passingRunOfTree({ runs, tree: options.tree, treeOf, jobsOf, exemptJobs: options.exemptJobs, requireJob: options.requireJob, wholeRust: options.wholeRust, dispatchTitle: options.dispatchTitle });
+    const found = passingRunOfTree({ runs, tree: options.tree, treeOf, jobsOf, exemptJobs: options.exemptJobs, requireJob: options.requireJob, wholeRust: options.wholeRust, excludeEvent: options.excludeEvent, dispatchTitle: options.dispatchTitle });
     if (found) console.error(`[find-passing-run-of-tree] run ${found} passed every job on this tree`);
     report(found);
   } catch (error) {

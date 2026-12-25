@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { commandLoads, decodePlan, FULL_LANE_COMMANDS, isRelatedSweep, lanesOn } from './classify-change.mjs';
 import { collapseCoveredNodeTests } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
+import { MAIN_EVENT } from './plan-base.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
+import { handedCommand } from '../lib/ci/source-rules-command.mjs';
 
 /*
  * Measurement files never ride a shard: a ratio's result depends on which files land beside it.
@@ -42,12 +44,12 @@ export const MACOS_ONLY_GATE_COMMANDS = Object.freeze(['pnpm test:desktop:bridge
 const QUARANTINE_LANES = Object.freeze(['unit', 'perf']);
 
 /**
- * A Vitest sweep with every quarantined file excluded, so none of them blocks a merge; each
- * push to main runs them through `node scripts/ci/quarantine.mjs run-unit`. Package scripts that
+ * A Vitest sweep with every quarantined file excluded, so none of them blocks a merge; main's
+ * hourly run runs them through `node scripts/ci/quarantine.mjs run-unit`. Package scripts that
  * name their own files are left as written.
  */
 function withoutQuarantined(command, quarantinedVitest) {
-  if (quarantinedVitest.length === 0 || !/^(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
+  if (quarantinedVitest.length === 0 || !/^(?:node scripts\/ci\/failed-once\.mjs )?(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
@@ -68,7 +70,7 @@ function relatedSources(command) {
 
 /**
  * The test files the change adds or edits, three times at once with no retry, so an unsteady test is
- * red on the change that brings it. A push to main and a full run have no such change to judge.
+ * red on the change that brings it. Main's own run and a full run have no such change to judge.
  */
 function repeatOfChangedTests({ base, shard, eventName }) {
   // A full run has no branch to compare with, and `checks.yml` then passes a bare `origin/`.
@@ -120,6 +122,8 @@ export function commandsForLane({
     const commands = [...plan.lanes.gates.commands];
     if (eventName === 'pull_request' && base) {
       commands.unshift(`pnpm decisions:check -- --base=${shellArgument(base)}`);
+      // Names the vault nodes whose source this change edits, as a notice on the run. It never fails the lane.
+      commands.push(`pnpm vault:freshness -- --base=${shellArgument(base)}`);
     }
     return inOneNodeTestRun(collapseCoveredNodeTests(unique(
       platform === 'darwin'
@@ -136,7 +140,9 @@ export function commandsForLane({
   if (lane === 'unit') {
     const unit = plan.lanes.unit;
     const [index, total] = shardParts(shard);
-    const sharded = (command) => (total > 1 ? `${command} --shard=${index}/${total}` : command);
+    // A red main holds every merge, so there a failed test counts once it failed in two processes.
+    const twice = eventName === MAIN_EVENT ? 'node scripts/ci/failed-once.mjs ' : '';
+    const sharded = (command) => `${twice}${command}${total > 1 ? ` --shard=${index}/${total}` : ''}`;
     const wholeGraphOnly = index === 1;
     if (unit.mode === 'full') {
       return [...FULL_LANE_COMMANDS.unit.flatMap((command) => {
@@ -155,7 +161,7 @@ export function commandsForLane({
       if (!base) throw new Error('affected Vitest lane requires a comparison base');
       const sources = unique(joined.flatMap(relatedSources));
       commands.push(sharded(
-        `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)} -- --passWithNoTests --exclude='tests/contract/**' ${[...sources, MEASURED_LANES_EXCLUDED].join(' ')}`,
+        `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)}${plan.near ? ' --near' : ''} -- --passWithNoTests --exclude='tests/contract/**' ${[...sources, MEASURED_LANES_EXCLUDED].join(' ')}`,
       ));
     }
     if (unit.mode !== 'skip') commands.push(sharded(`pnpm exec vitest run tests/contract ${MEASURED_LANES_EXCLUDED}`));
@@ -356,7 +362,7 @@ export async function runCommands({
   for (const [index, command] of serial.entries()) {
     stdout.write(`\n[ci-lane] (${index + 1}/${serial.length}) ${command}\n`);
     const started = Date.now();
-    const result = await spawn(command, { cwd, env: childEnv, shell: true, stdio: 'inherit' });
+    const result = await spawn(handedCommand(command, env), { cwd, env: childEnv, shell: true, stdio: 'inherit' });
     report(command, result.status ?? 1, started);
   }
   for (const { command, result } of running) {

@@ -12,6 +12,10 @@ import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
 import { AutomationsPage } from './AutomationsPage';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn(), vault: {} as Record<string, unknown> }));
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/entities/vault-session', () => {
  const readVault = () => ({ status: 'idle', open: mocks.open, ...mocks.vault });
  return { useLocalVault: readVault,
@@ -41,7 +45,6 @@ function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerV
     running: null,
     agent: 'ready',
     agentLabel: 'Claude',
-    services: { status: 'read', rows: [] },
     revision: 1,
     notAllowedHere: new Set(),
     changedSinceAllowed: new Set(),
@@ -308,6 +311,19 @@ describe('Automations manager', () => {
     expect(mocks.open).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('link', { name: /get the app/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('automations-new')).not.toBeInTheDocument();
+  });
+
+  it.each(['ontology', 'documents'])('says on the %s tab that a newer Atlas made a schedule it cannot show, with schedules or without', (lane) => {
+    search = `kind=${lane}`;
+    const newer = [{ id: 'n', kind: 'tidy' }];
+    const { unmount } = renderPage(runner({ state: { v: 1, rounds: [], newer } }));
+    expect(screen.getByTestId('schedules-newer')).toHaveTextContent('1 schedule in this folder was made by a newer Atlas');
+    unmount();
+    const shown: RoundRecord = { id: 'shown', kind: lane === 'ontology' ? 'ontology' : 'consistency', name: 'Shown', enabled: true,
+      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+    renderPage(runner({ rounds: [shown], state: { v: 1, rounds: [shown], newer } }));
+    expect(screen.getByTestId(`automation-${shown.id}`)).toBeInTheDocument();
+    expect(screen.getByTestId('schedules-newer')).toBeInTheDocument();
   });
 
   it('keeps loading and malformed stores out of schedule actions, with a retry', () => {

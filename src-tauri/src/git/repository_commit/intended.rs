@@ -3,9 +3,11 @@
 
 use std::path::Path;
 
+use act_door::Turn;
+
 use super::entries::{Entry, Index, index, put_in_the_index};
 use super::{is_locked_out, while_locked, with_names};
-use crate::git::runner::{GitRun, LocalRun, run_local_with_input};
+use crate::git::runner::{GitRun, run_git_write_with_input};
 
 pub(super) struct Intended<'a> {
     names: Vec<&'a str>,
@@ -28,7 +30,7 @@ impl<'a> Intended<'a> {
     }
 
     /// Makes the names known, once more for a moment while another Git holds the index.
-    pub(super) fn add(&self, repo_root: &Path) -> Result<GitRun, String> {
+    pub(super) fn add(&self, turn: &Turn, repo_root: &Path) -> Result<GitRun, String> {
         if self.names.is_empty() {
             return Ok(GitRun {
                 success: true,
@@ -38,14 +40,14 @@ impl<'a> Intended<'a> {
         }
         let (args, stdin) = with_names(repo_root, vec!["add", "-N"], &self.names)?;
         while_locked(
-            || run_local_with_input(repo_root, LocalRun::Write, &args, &stdin).map(GitRun::from),
+            || run_git_write_with_input(turn, repo_root, &args, &stdin).map(GitRun::from),
             |run| run.as_ref().is_ok_and(is_locked_out),
         )
     }
 
     /// Takes the names out again, and says which still stand because another Git holds the index. A
     /// name whose text somebody staged since is theirs.
-    pub(super) fn undo(&self, repo_root: &Path) -> Vec<String> {
+    pub(super) fn undo(&self, turn: &Turn, repo_root: &Path) -> Vec<String> {
         if self.names.is_empty() {
             return Vec::new();
         }
@@ -66,7 +68,7 @@ impl<'a> Intended<'a> {
             if lines.is_empty() {
                 return Ok(());
             }
-            put_in_the_index(repo_root, &lines)
+            put_in_the_index(turn, repo_root, &lines)
         });
         if undone.is_ok() {
             return Vec::new();

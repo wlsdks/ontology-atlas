@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 
-import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from './chat-choice-card';
+import { ChatChoice } from './chat-choice-card';
 
 const WAYS = ['plan', 'sso', 'console'] as const satisfies readonly SignInWay[];
 
@@ -17,18 +17,16 @@ export function SignInWays({ disabled = false, onChoose }: { disabled?: boolean;
       {WAYS.map((way) => {
         const detail = way === 'console' ? t('consoleWhat') : null;
         return (
-          <button
+          <ChatChoice
             key={way}
-            type="button"
             data-testid={`sign-in-way-${way}`}
             aria-label={detail ? `${t(way)}. ${detail}` : t(way)}
             disabled={disabled}
-            onPointerMove={followChoicePointer}
-            onClick={() => onChoose(way)}
-            className={CHAT_CHOICE_CLASS}
-          >
-            <ChatChoiceFace label={t(way)} detail={detail} wraps />
-          </button>
+            label={t(way)}
+            detail={detail}
+            wraps
+            onChoose={() => onChoose(way)}
+          />
         );
       })}
     </div>

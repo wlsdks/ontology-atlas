@@ -8,9 +8,9 @@ import { agentActivityStatusOf, freshHeartbeat, isAgentTurnRunning } from './age
 const UPDATED_AT = Date.parse('2026-06-06T05:00:00.000Z');
 
 /** The status of a heartbeat file of this text, read by the app's Rust code `afterMs` after it was written. */
-async function statusOf(heartbeat: object, afterMs = 60_000) {
+async function statusOf(heartbeat: object, afterMs = 60_000, appStartedMs = 0) {
   const told = (await recordAnswer('vault_agent_heartbeat', JSON.stringify({ agent: 'codex', updatedAt: new Date(UPDATED_AT).toISOString(), ...heartbeat }))) as HeartbeatRead;
-  return agentActivityStatusOf(told, UPDATED_AT + afterMs);
+  return agentActivityStatusOf(told, UPDATED_AT + afterMs, appStartedMs);
 }
 
 describe('what the heartbeat of a folder says', () => {
@@ -20,6 +20,13 @@ describe('what the heartbeat of a folder says', () => {
     expect(late).toMatchObject({ kind: 'written', stale: true });
     expect(freshHeartbeat(late)).toBeNull();
     expect(isAgentTurnRunning(late)).toBe(false);
+  });
+
+  it('says nothing of a turn of the app that closed in the middle of it, and still does of an agent outside', async () => {
+    const appStartedAgain = UPDATED_AT + 30_000;
+    expect(freshHeartbeat(await statusOf({ state: 'planning', byAtlas: true }, 60_000, appStartedAgain))).toBeNull();
+    expect(freshHeartbeat(await statusOf({ state: 'planning' }, 60_000, appStartedAgain))).not.toBeNull();
+    expect(freshHeartbeat(await statusOf({ state: 'planning', byAtlas: true }, 60_000, UPDATED_AT - 1))).not.toBeNull();
   });
 
   it('counts a turn as running until its heartbeat says complete', async () => {

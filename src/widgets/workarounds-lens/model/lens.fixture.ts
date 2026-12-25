@@ -39,6 +39,7 @@ function place(
     shapes: shapes.map(([shape, n, file, line, text, rule]) => ({
       shape,
       count: n,
+      ...(rule ? { rule } : {}),
       example: { shape, file, line, text, ...(rule ? { rule } : {}) },
       fixBranch: `atlas/fix-${shape}-${id.slice(id.indexOf(':') + 1).replaceAll('/', '-')}`,
     })),

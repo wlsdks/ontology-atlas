@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
 
 import { sessionOf } from '../../model/monitor.fixture';
-import { outsideRowsOf, programKindsOf, sessionProgramsOf } from './program-rows';
+import { elsewhereRowsOf, outsideRowsOf, programKindsOf, sessionProgramsOf } from './program-rows';
 import { GB, group, holds, sampleOf } from './resources.fixture';
 
 const [one, two, three] = [sessionOf(1), sessionOf(2), sessionOf(3)];
@@ -44,7 +44,7 @@ describe('outside sessions', () => {
   const program = (name: string, gb: number, cpuCores: number | null): OutsideProgram => ({ name, count: 1, memoryBytes: gb * GB, cpuCores });
   const sample = sampleOf({
     sessions: { 301: holds(0.5, 2) },
-    outsidePrograms: { programs: [program('Sample A', 3, 0.4), program('Sample B', 1, 0.2), program('Sample C', 0.5, 0.1)], rest: null },
+    outsidePrograms: { programs: [program('Sample A', 3, 0.4), program('Sample B', 1, 0.2), program('Sample C', 0.5, 0.1)], rest: null, agents: [] },
   });
 
   it('every row together with the sessions is the figure of the computer', () => {
@@ -58,7 +58,7 @@ describe('outside sessions', () => {
 
   it('names a program that holds many cores and little memory', () => {
     const programs = [program('Sample A', 3, 0), program('Sample B', 1, 0), program('Compiler', 0.1, 8)];
-    const { named, more } = outsideRowsOf(sampleOf({ outsidePrograms: { programs, rest: null } }), [], 2);
+    const { named, more } = outsideRowsOf(sampleOf({ outsidePrograms: { programs, rest: null, agents: [] } }), [], 2);
     expect(named!.map(row => row.name), 'largest memory first').toEqual(['Sample A', 'Compiler']);
     expect(more).toMatchObject({ count: 1, cores: 0 });
   });
@@ -66,13 +66,24 @@ describe('outside sessions', () => {
   it('what is left is never below nothing, and unread cores stay unread', () => {
     const over = { ...sample, sessions: { 301: holds(5, 20) } };
     expect(outsideRowsOf(over, [one], 5).system).toEqual({ cores: 0, gb: 0 });
-    const unread = sampleOf({ outsidePrograms: { programs: [program('Sample A', 1, null), program('Sample B', 1, null)], rest: null } });
+    const unread = sampleOf({ outsidePrograms: { programs: [program('Sample A', 1, null), program('Sample B', 1, null)], rest: null, agents: [] } });
     expect(outsideRowsOf(unread, [], 1).more!.cores).toBeNull();
   });
 
   it('puts what is left first once it holds more than all the others, by cores or by memory', () => {
-    const outside = (cores: number, gb: number) => outsideRowsOf(sampleOf({ outsidePrograms: { programs: [program('Sample A', gb, cores)], rest: null } }), [], 5);
+    const outside = (cores: number, gb: number) => outsideRowsOf(sampleOf({ outsidePrograms: { programs: [program('Sample A', gb, cores)], rest: null, agents: [] } }), [], 5);
     expect([outside(1.2, 6), outside(0.2, 6), outside(1.2, 1)].map(({ isSystemLargest }) => isSystemLargest)).toEqual([false, true, true]);
+  });
+
+  it('counts the agents of other folders apart from what no name covers', () => {
+    const agent = (folder: string, gb: number, cpuCores: number) => ({ tool: 'codex' as const, folder: [folder], load: { memoryBytes: gb * GB, cpuCores, groups: [] } });
+    const agents = [agent('shop', 2, 0.5), agent('blog', 1, 0.25), agent('wiki', 0.5, 0.25)];
+    const withAgents = sampleOf({ outsidePrograms: { programs: [program('Sample A', 3, 0.4)], rest: null, agents } });
+    expect(outsideRowsOf(withAgents, [], 5).system!.gb).toBeCloseTo(10 - 3 - 3.5);
+    const { named, more } = elsewhereRowsOf(withAgents, 1);
+    expect(named.map(each => each.folder)).toEqual([['shop']]);
+    expect(more).toEqual({ count: 2, cores: 0.5, gb: 1.5 });
+    expect(elsewhereRowsOf(sampleOf({ outsidePrograms: null }), 5)).toEqual({ named: [], more: null });
   });
 
   it('names nothing when the programs were not read', () => {

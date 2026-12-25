@@ -7,6 +7,16 @@ use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
 
+use act_door::{Claim, Turn, Turns};
+
+/// A turn for what a test asks below a command.
+pub(crate) fn a_turn() -> Turn {
+    let turns = Turns::shared_with_nobody();
+    turns
+        .wait([Claim::file("of-a-test".as_ref())])
+        .expect("nobody else is in this line")
+}
+
 /// Records `folders` as the code folders connected for the projects of `vault`, as the app's own
 /// record writes them.
 pub(crate) fn connect(vault: &Path, folders: &[(&str, &Path)]) {

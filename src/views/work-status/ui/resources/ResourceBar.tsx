@@ -7,9 +7,8 @@ import type { MonitorSession } from '../../model/monitor-view';
 import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
 import { freeLabelFits, partLabelOf, rulerOf, underTileLefts, type BarPart, type PartLabel, type ResourceBarRead } from './resource-bars';
-import { RESOURCE_FORM, type ResourceSize } from './resource-form';
+import { EMPTY_GROUND, RESOURCE_FORM, type ResourceSize } from './resource-form';
 
-const EMPTY_GROUND = 'linear-gradient(var(--color-overlay-2), var(--color-overlay-2)), var(--color-elevated)';
 const STRONG_CLASS = 'font-[var(--font-weight-emphasis)]';
 const FIGURE_CLASS: Record<ResourceSize, string> = {
   s: STRONG_CLASS,

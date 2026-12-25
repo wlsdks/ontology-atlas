@@ -38,8 +38,18 @@ const EXPANDED_PARENTS: &str = "open";
 /// The address keys a place may hold, as `LAST_PLACE_KEYS` in `src/shared/lib/navigation/last-place.ts`
 /// lists them (`scope-registry.contract.test.ts` holds the two lists equal). Any other key, such as a
 /// one-time act that opens the agent panel or the editor, is no record the page wrote.
-const PLACE_KEYS: [&str; 10] = [
-    "p", "open", "realm", "c", "pathFrom", "pathTo", "mode", "impact", "recent", "lens",
+const PLACE_KEYS: [&str; 11] = [
+    "p",
+    "open",
+    "realm",
+    "c",
+    "pathFrom",
+    "pathTo",
+    "mode",
+    "impact",
+    "recent",
+    "lens",
+    "lensPlace",
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -312,17 +322,20 @@ impl PlacesStore {
         }
         self.save(&file)
     }
+
+    /// The folder may be gone, so its path is canonical when it still resolves and is used as given
+    /// otherwise, as the undo store does.
+    fn forget_unlisted(&self, root: &Path) {
+        if let Err(error) = self.forget(&crate::verbatim::as_once_canonical(root)) {
+            log::warn!("the last place could not be deleted: {error}");
+        }
+    }
 }
 
-/// A folder taken off the app's folder list loses its last place. The folder may be gone, so the
-/// path is canonical when it still resolves and is used as given otherwise, as the undo store does.
+/// A folder taken off the app's folder list loses its last place.
 pub(crate) fn forget(root: &Path) {
-    let Ok(store) = store() else {
-        return;
-    };
-    let root = crate::verbatim::as_once_canonical(root);
-    if let Err(error) = store.forget(&root) {
-        log::warn!("the last place could not be deleted: {error}");
+    if let Ok(store) = store() {
+        store.forget_unlisted(root);
     }
 }
 

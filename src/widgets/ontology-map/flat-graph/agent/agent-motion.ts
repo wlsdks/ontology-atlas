@@ -156,9 +156,9 @@ export class AgentMotion {
     return this.clock.dropped;
   }
 
-  /** Whether an agent's last request changed `concept` itself. */
+  /** Whether an agent's last request changed `concept`. */
   changed(concept: string): boolean {
-    return this.marks.changed.get(concept) === "itself";
+    return this.marks.changed.has(concept);
   }
 
   /** The concepts agents' last requests changed themselves, the latest first; the same array until the marks change. */
@@ -230,11 +230,11 @@ export class AgentMotion {
     this.noteRings(marks, at);
     this.lightReads(marks, scene, cut);
 
-    for (const [concept, reach] of marks.changed) {
+    for (const concept of marks.changed) {
       const inks = this.inksOf(concept);
       const isNew = inks.rim.to === 0;
       send(inks.rim, 1, at, ms(MS.settle));
-      send(inks.core, reach === "itself" ? 1 : 0, at, ms(MS.settle));
+      send(inks.core, 1, at, ms(MS.settle));
       if (isNew && !cut && this.clock.dropped < DROP.widening) this.widening = [...this.widening, { concept, at }].slice(-WIDENING_MAX);
     }
     for (const [concept, inks] of this.inks) if (!marks.changed.has(concept)) {

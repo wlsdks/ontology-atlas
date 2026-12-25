@@ -27,7 +27,7 @@ The reasons are not repeated here. Each record points at the Why block that argu
 | **D4** | One keeper per hosted agent, for conversations as well as terminals | amends core spec 7.9 (one keeper per channel, terminals only) and `d3de3e43` | [processes.md](processes.md) 8.2, 8.3 | S21 | no, unless the walk fails |
 | **D5** | What a run and an agent may do without a press: today's scope stays | new; keeps `0b5b52b6` and the "never" list of `ed30a160` | [acts.md](acts.md) 5, [bot.md](bot.md) 4 | S17 (people), S22 (runs) | **decided 2026-12-21: today's scope stays**; widening is decided again when the bot slices are built |
 | **D6** | One act log in app data | amends the written exception that names `workshop-cleanup.log`; adds a line to what `local-first.md` lets Atlas keep | [acts.md](acts.md) 7, [events.md](events.md) 8 | S10 | no |
-| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only**; extended 2026-12-22 to the narrowing and ending of revocations, never deletion, for the owner to confirm (section 2, D7) |
+| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only**; extended 2026-12-22 to the narrowing and ending of revocations, never deletion, for the owner to confirm (section 2, D7). Beside it since 2026-12-25: output that is made again, whose line may follow |
 | **D8** | The turn socket: a local socket through which an agent in a turn reaches Atlas's operations | new transport; amends core spec 5.8 ("no agent can start a session") | [acts.md](acts.md) 6 | S17 | no |
 | **D9** | This package supersedes the core architecture spec | supersedes `b6aa98bb`; keeps `4ad7e639` except as D1 amends it | [README.md](README.md) 6 | the pull request that lands the package | no |
 
@@ -40,6 +40,8 @@ dispatcher by every caller: the page, a run, an agent in a turn. The page keeps 
 their names. An act passes seven steps written once: admit, offer, verify, log, do, settle, record.
 A command of the app itself that needs the window or the tray stays an ordinary command and is never
 an operation.
+
+What has to be an act was narrowed on 2026-12-24 by record `22feecfa`: a change with no way back.
 
 **Replaces.** Core spec 5.11, "no dispatcher in front of commands until a second caller exists".
 The record's own falsifier has come true: a run and an agent in a turn are callers.
@@ -151,8 +153,8 @@ are not about one vault, and a vault may not be open.
 
 **Decided by the owner on 2026-12-21: stop only.** When the act log cannot be written, for example
 on a full disk, four acts may still run: end an agent, cancel a turn, pause a run, refuse a request.
-Every other act is refused with `cannot-record`. This is the one exception to "logged before done",
-and it has a name: an *unrecorded stop*.
+Every other act is refused with `cannot-record`, except one that only removes output which is made
+again (below). This exception to "logged before done" has a name: an *unrecorded stop*.
 
 - The person sees it at once: the receipt and the row say "Stopped. Not recorded."
 - Atlas keeps a note of each unrecorded stop in memory (Q28). When the log can be written again, it
@@ -175,6 +177,12 @@ connector's file and key) wait for the log and run as logged acts. Nothing that 
 writes or deletes joins it. *Falsifier:* a revocation run unrecorded that widened what any holder may do. If the owner
 keeps "stop only", the revocations are refused with `cannot-record` on a full disk and say so, and
 nothing else in the package changes.
+
+**Beside it since 2026-12-25: output that is made again.** Clearing build output deletes, and it runs on
+a full disk: its line is written after the change and not before ([acts.md](acts.md) 7, "A full disk").
+It is no unrecorded stop and not on the list above: the line that never comes hides only what the next
+build makes again. One act declares it, `build_output_clear`; any other deletion still waits for the
+log. Record: `031362b2`.
 
 **Dissent.** "No line, no act" with no exception is simpler to state. It lost because a full disk is
 when a person most needs to stop the agent that is filling it.

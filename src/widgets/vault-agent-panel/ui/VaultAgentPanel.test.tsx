@@ -1,6 +1,8 @@
 // What the panel holds: closing = stopping · the scope sheet comes first · the reflow contract.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
+import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
+import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,7 +139,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 
 import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { conversations } from '../model/conversation-store';
 import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
@@ -168,6 +172,11 @@ beforeEach(() => {
   codeReach.finalizedAt = null;
 });
 
+let draftStore = createChatDraftStore(null);
+beforeEach(() => {
+  draftStore = createChatDraftStore(null);
+});
+
 function renderPanel(overrides: Partial<PanelProps> = {}) {
   return render(panelElement(overrides));
 }
@@ -190,6 +199,7 @@ function panelElement(overrides: Partial<PanelProps> = {}) {
           visibleNodeCount: 12,
         }}
         onFocusNode={vi.fn()}
+        draftStore={draftStore}
         {...overrides}
       />
     </IntlProvider>
@@ -227,6 +237,7 @@ function loadQueueFolder() {
 
 describe('VaultAgentPanel', () => {
   beforeEach(() => {
+    conversations.reset();
     conceptGaps.gaps = { documents: new Set(), definition: new Set(), domain: new Set() };
     gitBridge.commits = [];
   });
@@ -278,6 +289,30 @@ describe('VaultAgentPanel', () => {
     await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
   });
 
+  it('says that another conversation works in the folder, offers its Stop, and keeps what was typed for after it', async () => {
+    vi.mocked(runAgentTurn).mockClear();
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    const input = await screen.findByTestId('vault-agent-input');
+    const stop = vi.fn();
+    const hold = { key: 'library:/vault:claude', folder: '/vault', waiting: false, stop, yields: true };
+    act(() => folderHolds.tell('kept-panels', [hold]));
+    fireEvent.change(input, { target: { value: 'Tighten the payment note.' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderBusy);
+    expect(input).toHaveValue('Tighten the payment note.');
+    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    expect(stop).toHaveBeenCalledTimes(1);
+    act(() => folderHolds.tell('kept-panels', [{ ...hold, waiting: true }]));
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderWaiting);
+    expect(runAgentTurn).not.toHaveBeenCalled();
+
+    act(() => folderHolds.tell('kept-panels', []));
+    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
   describe('a build that ended before the map was finished', () => {
     /** What the server's finalize leaves on disk, for the look after it. */
     const leavesItsTime = () => { codeReach.finalizedAt = '2999-01-01T00:00:00.000Z'; };
@@ -311,9 +346,8 @@ describe('VaultAgentPanel', () => {
 
       view.unmount();
       renderPanel({ vaultPath: '/project/atlas' });
-      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
-      expect(await screen.findByTestId('agent-empty-stage')).toBeInTheDocument();
-      expect(unfinished()).toBeInTheDocument();
+      expect(await screen.findByTestId('agent-turn')).toHaveAttribute('data-turn-status', 'done');
+      expect(await screen.findByTestId('agent-build-unfinished')).toBeInTheDocument();
 
       fireEvent.click(await screen.findByTestId('construction-action'));
       await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
@@ -537,13 +571,15 @@ describe('VaultAgentPanel', () => {
     native.setupPlan = FROM_NOTHING;
     vi.mocked(runAgentTurn).mockClear();
     loadQueueFolder();
-    const onWaitingDraft = vi.fn();
-    renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never, onWaitingDraft });
+    const waiting = () => draftStore.read().box.draft;
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of' }, prefillNonce: null });
+    renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never });
     const box = await screen.findByTestId<HTMLTextAreaElement>('vault-agent-input');
-    expect(onWaitingDraft, 'an empty box would erase a kept draft').not.toHaveBeenCalled();
+    expect(box, 'the words the dock kept').toHaveValue('Which parts of');
     fireEvent.click(screen.getAllByTestId('agent-first-words-chip')[0]!);
     expect(box.value).toContain('결제 처리');
-    expect(onWaitingDraft).toHaveBeenLastCalledWith(box.value);
+    expect(waiting()).toBe(box.value);
+    expect(screen.getByTestId('chat-words-aside')).toHaveTextContent('Which parts of');
     expect(screen.getByTestId('vault-agent-send')).toBeDisabled();
     expect(screen.getByTestId('vault-agent-seat')).toHaveTextContent(messages.vaultAgentPanel.locked.draftWaits);
 
@@ -552,7 +588,9 @@ describe('VaultAgentPanel', () => {
     expect(setUp, 'Enter goes to the press that makes someone ready').toHaveFocus();
     expect(runAgentTurn).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: '' } });
-    expect(onWaitingDraft).toHaveBeenLastCalledWith('');
+    expect(box, 'the chip’s sentence is gone, so the person’s own are back').toHaveValue('Which parts of');
+    fireEvent.change(box, { target: { value: '' } });
+    expect(waiting()).toBe('');
     secrets.stored = true;
   });
 
@@ -781,6 +819,23 @@ describe('VaultAgentPanel', () => {
       await waitFor(() => expect(input).toHaveFocus());
       fireEvent.click(screen.getByTestId('agent-ask-again'));
       expect(input.value).toBe('결제 처리의 규칙을 확인해 줘');
+      expect(runAgentTurn).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps writing it when the page goes, and the page that comes back needs no second consent', async () => {
+      const { view, finish, aborted } = await startAnswer();
+      view.unmount();
+      // The map draws its dock shut first, then opens it.
+      const back = renderPanel({ open: false });
+      back.rerender(panelElement({ open: true }));
+      expect(aborted()).toBe(false);
+      expect(await screen.findByTestId('vault-agent-stop')).toBeInTheDocument();
+      await act(async () => finish());
+      expect(await screen.findAllByText(ANSWER)).toHaveLength(1);
+      fireEvent.change(screen.getByTestId('vault-agent-input'), { target: { value: '다음 질문' } });
+      back.unmount();
+      renderPanel();
+      expect(await screen.findByTestId('vault-agent-input')).toHaveValue('다음 질문');
       expect(runAgentTurn).toHaveBeenCalledTimes(1);
     });
 

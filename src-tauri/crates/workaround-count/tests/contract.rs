@@ -82,12 +82,14 @@ fn sample_report() -> WorkaroundReport {
                     ShapeCount {
                         shape: "focusLater".to_string(),
                         count: 1,
+                        rule: None,
                         example: focus_later(),
                         fix_branch: "atlas/fix-focusLater-map-canvas".to_string(),
                     },
                     ShapeCount {
                         shape: "lintOff".to_string(),
                         count: 1,
+                        rule: lint_off.rule.clone(),
                         example: lint_off,
                         fix_branch: "atlas/fix-lintOff-map-canvas".to_string(),
                     },
@@ -107,6 +109,7 @@ fn sample_report() -> WorkaroundReport {
                 shapes: vec![ShapeCount {
                     shape: "swallowed".to_string(),
                     count: 1,
+                    rule: None,
                     example: swallowed,
                     fix_branch: "atlas/fix-swallowed-src-widgets-change-briefing".to_string(),
                 }],

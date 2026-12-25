@@ -2,17 +2,17 @@ import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'r
 
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
-import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui';
-import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
-
 import {
   alignLinesQuadratic,
   differsOnlyInvisibly,
   visibleLines,
   type AlignedLine,
   type AlignedRow,
-} from '../lib/align-lines';
+} from '@/shared/lib/align-lines';
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
+import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+
 import { excerptWindow, ExcerptFooter, FILL_ROWS_MAX, useRowsInView, WholeTextDialog } from './HarnessExcerpt';
 import type { TranslateFn } from './harness-setup-item';
 

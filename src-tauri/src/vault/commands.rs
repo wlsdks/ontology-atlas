@@ -1,6 +1,7 @@
 //! The commands of the page that ask for a vault's files, with the shapes of their answers. Only the
 //! app's root names them, to register them.
 
+pub(crate) use super::connectors_change::*;
 pub(crate) use super::create::*;
 pub(crate) use super::index::*;
 pub(crate) use super::last_place::*;

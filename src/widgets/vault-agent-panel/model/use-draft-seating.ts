@@ -1,24 +1,16 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, type RefObject } from 'react';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
-import { draftWithSeated } from '@/shared/lib/agent-chat/seated-draft';
 import { snapScrollTop } from '@/shared/lib/agent-chat/composer-growth';
 
 /**
- * Puts a sentence into the composer so it reads from the beginning: from a chip (`prefill`) or handed
- * over from outside (`prefillRequest`, such as "Ask the agent" on a queue row). Neither sends.
+ * Shows a sentence the app put in the composer from its beginning: from a chip (`prefill`) or handed
+ * over from outside (`arrivals` counts those, such as "Ask the agent" on a queue row). Neither sends.
  */
-export function useDraftSeating({
-  inputRef,
-  draft,
-  setDraft,
-  prefillRequest,
-}: {
+export function useDraftSeating({ inputRef, seat, arrivals }: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
-  draft: string;
-  setDraft: (text: string) => void;
-  /** `nonce` lets the same sentence be seated again. */
-  prefillRequest?: { text: string; nonce: number } | null;
+  seat: (text: string) => void;
+  arrivals: number;
 }) {
   const focusIntent = useFocusIntent();
   /**
@@ -37,11 +29,11 @@ export function useDraftSeating({
 
   /**
    * Focused in the press itself; seated once the commit that writes the value is done, as right
-   * after `setDraft` React has not written it yet.
+   * after `seat` React has not written it yet.
    */
   const prefill = useCallback(
     (text: string) => {
-      setDraft(text);
+      seat(text);
       const input = inputRef.current;
       if (!input) return;
       input.focus();
@@ -52,30 +44,13 @@ export function useDraftSeating({
         return true;
       });
     },
-    [focusIntent, inputRef, seatDraft, setDraft],
+    [focusIntent, inputRef, seat, seatDraft],
   );
 
-  /**
-   * A first message handed over from outside is taken as an adjustment during render, not an effect:
-   * an effect paints the stale value once first, which reads as a late response. It seats only when
-   * `nonce` changes, so a draft being edited is not overwritten every render.
-   */
-  const prefillNonce = prefillRequest?.nonce ?? null;
-  const prefillText = prefillRequest?.text ?? null;
-  const [seenPrefillNonce, setSeenPrefillNonce] = useState<number | null>(null);
-  const [seatedRequest, setSeatedRequest] = useState<string | null>(null);
-  if (prefillNonce !== null && prefillText && prefillNonce !== seenPrefillNonce) {
-    setSeenPrefillNonce(prefillNonce);
-    setDraft(draftWithSeated(draft, seatedRequest, prefillText));
-    setSeatedRequest(prefillText);
-  }
-  // Focus and caret are DOM operations, so they happen after render — the value is already in by then.
+  // Focus and caret are DOM operations, so they happen after render: the value is already in by then.
   useEffect(() => {
-    if (seenPrefillNonce === null) return;
-    const input = inputRef.current;
-    if (!input) return;
-    seatDraft(input);
-  }, [seenPrefillNonce, seatDraft, inputRef]);
+    if (arrivals > 0 && inputRef.current) seatDraft(inputRef.current);
+  }, [arrivals, seatDraft, inputRef]);
 
   return prefill;
 }

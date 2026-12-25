@@ -47,7 +47,7 @@ describe("buildTileFacts", () => {
     ];
     const facts = buildTileFacts({
       domains: [domain],
-      toCheck: { rows, conceptCount: 3, conceptRows: rows, reviewIds: new Set(), folderReviewCount: 0 },
+      toCheck: { rows, conceptCount: 3, conceptRows: rows, reviewIds: new Set(), untold: 0, folderReviewCount: 0 },
       changed: { rows: [{ id: "capability:history", name: "History", kind: "capability", agoDays: 2 }, { id: "element:service", name: "Service", kind: "element", agoDays: 0 }], total: 2, changedIds: new Set() },
       nowMs: NOW,
       pathOfDocument: (slug) => (slug === "e/gateway" ? "src/shared/payment/gateway.ts" : null),

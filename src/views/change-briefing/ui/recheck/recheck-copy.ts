@@ -1,10 +1,7 @@
 import { useLocale, useNow, useTranslations } from 'use-intl';
 import type { RecheckRow } from '../../model/recheck';
-import type { TriageChange, TriageGroup } from '../../model/recheck-triage';
-import type { RecheckReading } from '../../model/use-recheck';
+import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
 
-/** Commit types the digest names a kind of work for; any other reads as Other. */
-const NAMED_KINDS = new Set(['feat', 'fix', 'docs', 'chore', 'refactor', 'perf', 'test', 'style', 'design', 'build', 'ci', 'revert']);
 const DAY_MS = 86_400_000;
 /** Within a week a change reads as a day count ("3 days ago"); older, as its date. */
 const RELATIVE_DAYS = 7;
@@ -37,44 +34,10 @@ export function checkedDay(locale: string, day: string): string {
   return shortDate(locale, new Date(`${day.slice(0, 10)}T00:00`));
 }
 
-/** The tab's name with how many rows it lists, or the name alone until they are known: never a 0 nobody counted. */
-export function useRecheckTabLabel({ unread }: Pick<RecheckReading, 'unread'>, total: number): string {
+/** The tab's name with how many rows it lists, or the name alone until they are known, and where concepts were left unjudged: never a 0 nobody counted. */
+export function useRecheckTabLabel(reading: Pick<RecheckReading, 'unread' | 'availability' | 'untold'>, total: number): string {
   const t = useTranslations('changeBriefing.tabs');
-  return unread ? t('recheckUncounted') : t('recheck', { count: total });
-}
-
-export function useKindLabel(): (type: string | null | undefined) => string {
-  const kind = useTranslations('changeDigest.kind');
-  return (type) => kind(type && NAMED_KINDS.has(type) ? (type as 'feat') : 'other', { count: 1 });
-}
-
-/** A group's title: its change, or the reason a person or a reader gave. */
-export function useGroupTitle(): (group: TriageGroup) => string {
-  const t = useTranslations('changeBriefing.recheck');
-  return (group) => {
-    switch (group.kind) {
-      case 'change':
-        return group.title ?? '';
-      case 'gone':
-        return t('fileGone');
-      case 'other':
-        return t('otherChanges');
-      case 'reason':
-        return t(REASON_TITLES[group.reason as keyof typeof REASON_TITLES] ?? 'unverifiableHeader');
-    }
-  };
-}
-
-const REASON_TITLES = { raised: 'raisedHeader', 'changed-since-review': 'changedHeader', unverifiable: 'unverifiableHeader' } as const;
-
-/** A change's title, kind and day in one line, or '' while Git has not named it. */
-export function useChangeLine(): (change: Partial<TriageChange> | undefined) => string {
-  const t = useTranslations('changeBriefing.recheck');
-  const locale = useLocale();
-  const kind = useKindLabel();
-  return (change) => change?.title && change.committedAt
-    ? `${change.title} · ${t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}`
-    : '';
+  return reading.unread || (total === 0 && !isWholeReading(reading)) ? t('recheckUncounted') : t('recheck', { count: total });
 }
 
 /** A row's one plain line: where it sits on the map, when its code changed and which file, or the note a person left. */

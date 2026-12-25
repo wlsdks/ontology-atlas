@@ -1,12 +1,13 @@
-export {
-  AcpChatPanel,
-  type AcpMapIntent,
-  type AcpOntologyRelationPreview,
-} from './ui/AcpChatPanel';
+export { AcpChatPanel } from './ui/AcpChatPanel';
+export type { AcpMapIntent } from '@/features/acp-session';
 export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
-export type { AcpChatPanelProps, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
+export type { AcpChatPanelProps, AcpOntologyRelationPreview, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
-export { keptAwayRuntimeId, keptWaitingRuntimeId, stopConversationTurn } from './model/kept-panels';
+export { useIsHeldBack } from './ui/KeptPanelSeat';
+export { LeftCommands } from './ui/LeftCommands';
+export { useScreenWords } from './model/folder-busy';
+export { useWorkingConversation } from './model/use-working-conversation';
+export { keptWaitingRuntimeId, stopConversationTurn } from './model/kept-panels';
 export { waitingRequestControl } from './model/waiting-request';
 export { nextRequestNonce } from './model/request-nonce';
 export { leaveRequests, settleRequest, useIsToBeSent, useIsUnsent, useLeaving, useReplacedRequest, useRequestGivenBack, type LeftRequestEnd, type StayingRequest } from './model/left-request';
@@ -18,12 +19,13 @@ export {
   type AnswerSendResult,
   type AnswerTurn,
 } from './model/answer-turn/answer-turns';
-export { folderAgents, useFolderAgents, type FolderAgents } from './model/answer-turn/folder-agents';
+export { folderAgents, useFolderAgents, useLeftCommand, type FolderAgents, type LeftCommand } from './model/answer-turn/folder-agents';
 export { unverifiedKeepKey, useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
 export { ConversationDoor } from './ui/ConversationDoor';
+export { turnDoing } from './model/turn-doing';
 export { DOCK_SETTLE_FALLBACK_MS, dockReflowRunning } from './model/dock-settle';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';

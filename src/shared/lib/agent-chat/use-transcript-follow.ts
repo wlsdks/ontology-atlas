@@ -56,11 +56,21 @@ export function useTranscriptFollow({
     let jumpShown = false;
     let lastClientHeight = scroller.clientHeight;
     let lastScrollHeight = scroller.scrollHeight;
-    const read = (): ScrollBox => ({
-      scrollTop: scroller.scrollTop,
-      scrollHeight: scroller.scrollHeight,
-      clientHeight: scroller.clientHeight,
-    });
+    /**
+     * Shown again after its screen was away: the browser set the box back to its top, not the person.
+     * Every read does this first, since a focus or scroll event can come before the resize is reported.
+     */
+    const takeBackPlace = () => {
+      if (lastClientHeight !== 0 || scroller.clientHeight === 0) return;
+      lastClientHeight = scroller.clientHeight;
+      restoreRef.current = true;
+      scroller.scrollTop = stateRef.current.lastTop;
+      stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
+    };
+    const read = (): ScrollBox => {
+      takeBackPlace();
+      return { scrollTop: scroller.scrollTop, scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight };
+    };
     const syncJump = (box: ScrollBox) => {
       const next = showsJump(stateRef.current, box);
       if (next === jumpShown) return;
@@ -71,7 +81,7 @@ export function useTranscriptFollow({
     const look = (box: ScrollBox, grownPx = 0) => {
       // A box that is not drawn stands at 0, and the line the reader left it on is still to come back to.
       if (box.clientHeight === 0) return;
-      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx: lastClientHeight === 0 ? 0 : box.clientHeight - lastClientHeight });
+      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx: box.clientHeight - lastClientHeight });
     };
     const halt = () => {
       loop.cancel();
@@ -161,19 +171,14 @@ export function useTranscriptFollow({
       event.target?.addEventListener('touchcancel', onTouchEnd, { once: true, passive: true });
     };
     const observer = new ResizeObserver(() => {
-      if (lastClientHeight === 0 && scroller.clientHeight > 0) {
-        // Shown again after its screen was away: the browser set the box back to its top, not the person.
-        scroller.scrollTop = stateRef.current.lastTop;
-        stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
-      }
       const box = read();
-      lastScrollHeight = box.scrollHeight;
       // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
       // away again: from then on the same move would read as the person's.
-      look(box);
+      look(box, box.scrollHeight - lastScrollHeight);
+      lastScrollHeight = box.scrollHeight;
       if (box.clientHeight !== lastClientHeight) {
-        // Shown again, or squeezed from below by a card: keep the tail in view at once.
-        if (lastClientHeight === 0 || box.clientHeight < lastClientHeight) restoreRef.current = true;
+        // Squeezed from below by a card: keep the tail in view at once.
+        if (box.clientHeight < lastClientHeight) restoreRef.current = true;
         lastClientHeight = box.clientHeight;
       }
       syncJump(box);

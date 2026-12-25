@@ -1,82 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { edit, session, type SessionSetting } from '@/tests/helpers/permission-ask-session';
+import { HOLDS, writeRule } from '@/tests/helpers/write-rule-stand-in';
+
 import type { AcpEvent } from '../conversation/acp-events';
-import type { ActiveTurn } from '../turns/acp-turn';
-import { askPermission, type PendingPermission, type PermissionAskSession } from './ask-permission';
+import { askPermission, type PermissionAskSession } from './ask-permission';
 import type { OrganizationWriteJudge } from './organization-write-judge';
 import type { AcpPermissionRequest } from './permission-request';
 
-const undo = vi.hoisted(() => ({ ready: true, tracked: true }));
-vi.mock('@/shared/lib/agent-undo', () => ({ isTrackedByUndo: async () => undo.tracked, isUndoReady: () => undo.ready }));
+const undo = vi.hoisted(() => ({ ready: true }));
+vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => undo.ready }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
 
 beforeEach(() => {
   undo.ready = true;
-  undo.tracked = true;
+  writeRule.reset();
 });
-
-const OPTIONS = [
-  { optionId: 'allow', kind: 'allow_once', name: 'Yes' },
-  { optionId: 'reject', kind: 'reject_once', name: 'No' },
-];
-
-function edit(filePath: string): AcpPermissionRequest {
-  return {
-    title: 'Write',
-    toolCallId: 'call-1',
-    toolName: 'Write',
-    toolKind: 'edit',
-    filePath,
-    rawInput: { file_path: filePath, content: 'the whole document' },
-    reviewKind: 'permission',
-    pathVerdict: 'allow-inside-vault',
-    options: OPTIONS,
-  };
-}
-
-const ref = <Value,>(current: Value) => ({ current });
-
-interface SessionSetting {
-  /** False is the person's "Ask before every write". */
-  writesWithoutCard?: boolean;
-  modeId?: string | null;
-}
-
-/** A session with a turn running and no caller rule at all; by default writes may apply without a card. */
-function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | null, setting: SessionSetting = {}) {
-  const events: AcpEvent[] = [];
-  const pending: PendingPermission[] = [];
-  const turn = {
-    start: { sessionId: 's-1', vaultRoot, userEventId: 'u-1', text: 'Tidy the folder.' },
-    observer: null, cancelRequested: false, taskBaseline: null, investigation: false, readOnly: false,
-    outlivesScreen: false, stopping: false, removedConcepts: [], removalsAllowed: false, undoNoticeShown: false,
-  } as unknown as ActiveTurn;
-  const value: PermissionAskSession = {
-    runtimeId: 'claude-acp',
-    vaultRoot,
-    mcpServers: [],
-    approvalSettleMs: 0,
-    generationRef: ref(1),
-    statusRef: ref('ready' as never),
-    activeTurnRef: ref(turn),
-    sessionIdRef: ref('s-1'),
-    latestUserRequestRef: ref('Tidy the folder.'),
-    choicesRef: ref({ currentModeId: setting.modeId ?? null } as never),
-    autoDecideRef: ref(undefined),
-    organizationJudge,
-    approvedReceiptsRef: ref(new Map()),
-    pendingResolverRef: ref(null),
-    permissionDecisionTimerRef: ref(null),
-    openAsksRef: ref(0),
-    askChainRef: ref(Promise.resolve()),
-    setPending: (next) => { if (next && typeof next !== 'function') pending.push(next); },
-    writesWithoutCardNow: () => setting.writesWithoutCard ?? true,
-    beforeWrite: vi.fn(async () => {}),
-    emitWorkReceipt: () => {},
-    push: (event) => { events.push(event); },
-    setApprovedOntologyWriteTracked: () => {},
-  };
-  return { value, events, pending };
-}
 
 type Problem = { where: string; code: string; detail: string };
 const judging = (refused: Problem[], setAside: Problem[] = []): OrganizationWriteJudge => ({
@@ -92,14 +34,15 @@ const MAC_PATH = '/Users/me/acme/organization/roles/x.md';
 
 const applied = (events: AcpEvent[]) => events.some((event) => event.kind === 'notice' && event.text === 'applied-without-review');
 
-interface CardCondition { name: string; setting: SessionSetting; undoReady?: boolean; tracked?: boolean; undoNotice?: boolean }
+interface CardCondition { name: string; setting: SessionSetting; undoReady?: boolean; ruled?: typeof writeRule.answer; undoNotice?: boolean }
 
 /** Each way the person's setting or the undo store keeps a card for a write that would otherwise apply. */
 const CARD_CONDITIONS: CardCondition[] = [
   { name: 'Ask before every write', setting: { writesWithoutCard: false } },
   { name: 'undo is not ready', setting: {}, undoReady: false, undoNotice: true },
   { name: 'plan mode', setting: { modeId: 'plan' } },
-  { name: 'the undo store does not copy the file', setting: {}, tracked: false },
+  { name: 'the rule holds the write', setting: {}, ruled: HOLDS },
+  { name: 'the rule gave no answer', setting: {}, ruled: () => null },
 ];
 
 describe('what others saved is set apart before a write', () => {
@@ -128,6 +71,76 @@ describe('what others saved is set apart before a write', () => {
   });
 });
 
+describe('Ask before every write switched on while a write is on its way', () => {
+  const PATH = `${MAC_ROOT}/wiki/a.md`;
+  const cards = async (setting: SessionSetting, during: (switchOn: () => void, value: PermissionAskSession) => void) => {
+    const { value, events, pending } = session(MAC_ROOT, null, setting);
+    during(() => { setting.writesWithoutCard = false; }, value);
+    const answer = askPermission(edit(PATH), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(applied(events)).toBe(false);
+    pending[0].resolve('allow');
+    expect(await answer).toBe('allow');
+    expect(applied(events)).toBe(false);
+    expect(pending).toHaveLength(1);
+  };
+
+  it('shows the card when it is on by the time the rule has answered', async () => {
+    await cards({}, (switchOn) => {
+      const { answer } = writeRule;
+      writeRule.answer = async (asked) => { const verdict = await answer(asked); switchOn(); return verdict; };
+    });
+  });
+
+  it('shows the card when it is on by the time what others saved is set apart', async () => {
+    await cards({}, (switchOn, value) => { vi.mocked(value.beforeWrite).mockImplementationOnce(async () => switchOn()); });
+  });
+});
+
+describe('a write asked about a second time', () => {
+  it('is answered, sent, told and counted once, however often its card is pressed', async () => {
+    const { value, events, pending, turn } = session(MAC_ROOT, null, {});
+    value.mcpServers = [{ name: 'atlas-vault' }];
+    let switchedOn = false;
+    value.writesWithoutCardNow = () => !switchedOn;
+    vi.mocked(value.beforeWrite).mockImplementationOnce(async () => { switchedOn = true; });
+    const receipts = vi.fn();
+    const allowed = vi.fn();
+    Object.assign(value, { emitWorkReceipt: receipts, noteAllowed: allowed });
+    const removal: AcpPermissionRequest = {
+      ...edit(`${MAC_ROOT}/capabilities/old.md`), requestId: 7, sessionId: 's-1', toolName: 'mcp__atlas-vault__delete_concept', toolKind: 'other', filePath: null,
+      reviewKind: 'ontology-write', rawInput: { slug: 'capabilities/old', confirm: true },
+    };
+    const answers = vi.fn();
+    const asking = askPermission(removal, value).then(answers);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect([receipts.mock.calls.length, allowed.mock.calls.length, turn.removedConcepts, events]).toEqual([0, 0, [], []]);
+
+    pending[0].resolve('allow');
+    pending[0].resolve('reject');
+    pending[0].resolve('allow');
+    await asking;
+    expect(answers.mock.calls).toEqual([['allow']]);
+    expect(pending).toHaveLength(1);
+    expect(allowed).toHaveBeenCalledTimes(1);
+    expect(receipts.mock.calls.map(([receipt]) => [receipt.decision, receipt.appliedWithoutReview ?? false])).toEqual([['allowed', false]]);
+    // A person allowed it on its own card, so it is neither told as unreviewed nor spends the budget.
+    expect([turn.removedConcepts, events]).toEqual([[], []]);
+  });
+
+  it('counts a removal that went unasked once', async () => {
+    const { value, events, turn } = session(MAC_ROOT, null, {});
+    value.mcpServers = [{ name: 'atlas-vault' }];
+    const removal: AcpPermissionRequest = {
+      ...edit(''), requestId: 8, sessionId: 's-1', toolName: 'mcp__atlas-vault__delete_concept', toolKind: 'other', filePath: null,
+      reviewKind: 'ontology-write', rawInput: { slug: 'capabilities/old', confirm: true },
+    };
+    expect(await askPermission(removal, value)).toBe('allow');
+    expect(turn.removedConcepts).toEqual(['capabilities/old']);
+    expect(events).toHaveLength(1);
+  });
+});
+
 describe('a document that fits the shape is then any other vault Markdown write', () => {
   it('applies without a card, said as any write applied without review, when writes may and undo is ready', async () => {
     const { value, events, pending } = session(MAC_ROOT, judging([]));
@@ -137,9 +150,9 @@ describe('a document that fits the shape is then any other vault Markdown write'
     expect(pending).toHaveLength(0);
   });
 
-  it.each(CARD_CONDITIONS)('shows the card when $name', async ({ setting, undoReady = true, tracked = true, undoNotice = false }) => {
+  it.each(CARD_CONDITIONS)('shows the card when $name', async ({ setting, undoReady = true, ruled = writeRule.answer, undoNotice = false }) => {
     undo.ready = undoReady;
-    undo.tracked = tracked;
+    writeRule.answer = ruled;
     const { value, events, pending } = session(MAC_ROOT, judging([]), setting);
     void askPermission(edit(MAC_PATH), value);
     await vi.waitFor(() => expect(pending).toHaveLength(1));
@@ -147,9 +160,9 @@ describe('a document that fits the shape is then any other vault Markdown write'
     expect(events.some((event) => event.kind === 'notice' && event.text === 'undo-not-ready')).toBe(undoNotice);
   });
 
-  it.each(CARD_CONDITIONS)('still refuses a document with a problem when $name', async ({ setting, undoReady = true, tracked = true }) => {
+  it.each(CARD_CONDITIONS)('still refuses a document with a problem when $name', async ({ setting, undoReady = true, ruled = writeRule.answer }) => {
     undo.ready = undoReady;
-    undo.tracked = tracked;
+    writeRule.answer = ruled;
     const { value, events, pending } = session(MAC_ROOT, judging(RULING), setting);
     expect(await askPermission(edit(MAC_PATH), value)).toBeNull();
     expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: 'organization/roles/x.md', because: { problems: RULING } }));
@@ -224,9 +237,9 @@ describe('a page the screen found fitting', () => {
   it.each<CardCondition & { pathVerdict?: 'ask' }>([
     ...CARD_CONDITIONS,
     { name: 'Rust places the file outside the folder', setting: {}, pathVerdict: 'ask' },
-  ])('shows the card when $name', async ({ setting, undoReady = true, tracked = true, pathVerdict = 'allow-inside-vault' as const }) => {
+  ])('shows the card when $name', async ({ setting, undoReady = true, ruled = writeRule.answer, pathVerdict = 'allow-inside-vault' as const }) => {
     undo.ready = undoReady;
-    undo.tracked = tracked;
+    writeRule.answer = ruled;
     const { value, events, pending } = session(MAC_ROOT, null, setting);
     value.autoDecideRef.current = () => ({ fits: 'wiki/a.md' });
     void askPermission({ ...edit(PAGE), pathVerdict }, value);
@@ -257,7 +270,6 @@ describe('an edit inside a fix worktree (decision ba95a928)', () => {
 
   it('applies without a card and without a restore point: deleting the worktree undoes it', async () => {
     undo.ready = false;
-    undo.tracked = false;
     const { value, events, pending } = session(WORKTREE, null);
     expect(await askPermission(fixEdit(), value)).toBe('allow');
     expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'applied-without-review', detail: 'a.ts' }));

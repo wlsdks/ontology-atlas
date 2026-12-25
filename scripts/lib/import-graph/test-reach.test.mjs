@@ -81,6 +81,15 @@ write('src/pages/locales/en-strings.ts', "import { shared } from '../shared';\n"
 write('src/pages/shared.ts');
 write('src/pages/table-en.json', '{}');
 
+// Words: one screen a test shows, one it reaches through a namespace nobody wrote down, and one read from the disk.
+write('src/words/Nav.tsx', "import { useTranslations } from 'use-intl';\nconst t = useTranslations('nav');\n");
+write('src/words/Agents.tsx', "import { useTranslations } from 'use-intl';\nconst t = useTranslations('agents.list');\n");
+write('src/words/Title.tsx', "import { useTranslations } from 'use-intl';\nconst t = useTranslations(namespace);\n");
+const shows = (screen) => `import { ${screen} } from './${screen}';\nimport de from '../../messages/de.json';\nrender(<IntlProvider messages={de}><${screen} /></IntlProvider>);\n`;
+for (const screen of ['Nav', 'Agents', 'Title']) write(`src/words/${screen}.test.tsx`, shows(screen));
+write('src/words/keys-only.test.tsx', "import { Nav } from './Nav';\n");
+write('src/words/disk.test.ts', "import { readFileSync } from 'node:fs';\nJSON.parse(readFileSync('messages/de.json', 'utf8'));\n");
+
 const reach = createTestReach(repo);
 
 test('an import chain through relative, alias, .js-to-source and index specifiers reaches its tests', () => {
@@ -113,6 +122,20 @@ test('the nearest tests of a file import it, directly or through index files alo
   assert.deepEqual(reach.nearestTests(['src/shared/lib/format.ts']), ['src/shared/lib/format.test.ts']);
   assert.deepEqual(reach.nearestTests(['styles/named.css']), ['src/styles/named.test.ts'], 'a performance test is no unit test');
   assert.deepEqual(reach.nearestTests(['src/graph/removed-runtime.ts']), ['src/graph/runtime-forms.test.ts'], 'a deleted file a test still imports');
+});
+
+test('a test stands as many imports away as the shortest way takes, an index file adding none', () => {
+  write('src/far/one.ts');
+  write('src/far/index.ts', "export * from './one';\n");
+  write('src/far/two.ts', "import './index';\n");
+  write('src/far/two.test.ts', "import './two';\n");
+  write('src/far/index.test.ts', "import './index';\n");
+  write('src/far/long.ts', "import './two';\n");
+  write('src/far/long.test.ts', "import './long';\nimport './index';\n");
+  const far = createTestReach(repo);
+  assert.deepEqual(Object.fromEntries(far.testSteps(['src/far/one.ts'])), { 'src/far/index.test.ts': 1, 'src/far/long.test.ts': 1, 'src/far/two.test.ts': 2 });
+  assert.deepEqual(Object.fromEntries(far.testSteps([], ['src/far/two.ts'])), { 'src/far/two.test.ts': 2, 'src/far/long.test.ts': 3 }, 'a source stands one step away');
+  assert.deepEqual([...far.testSteps(['src/far/one.ts', 'styles/named.css'], far.unseenSources(['styles/named.css'])).keys()].sort(), far.testsReaching(['src/far/one.ts', 'styles/named.css']).unit, 'it meets every test the change reaches');
 });
 
 test('a file no test imports has the tests of the first importers that have any, and no further ones', () => {
@@ -168,6 +191,39 @@ test('a dynamic import of a template literal reaches every file its fixed prefix
   assert.deepEqual(reach.testsReaching(['messages/fr/metadata.json']).unit, ['src/pages/meta.test.ts'], 'a locale missing on disk');
   for (const unrelated of ['messages/en/other.json', 'src/pages/table-en.json']) {
     assert.deepEqual(reach.testsReaching([unrelated]).unit, [], unrelated);
+  }
+});
+
+test('an edited message part reaches the tests that hold its catalogue and reach a reader of its namespace', () => {
+  const part = 'messages/de/nav.json';
+  const holds = ['src/words/Agents.test.tsx', 'src/words/Nav.test.tsx', 'src/words/Title.test.tsx'];
+  assert.deepEqual(reach.testsReaching([part]).unit, holds, 'nothing known of the change: every test holding the catalogue');
+  assert.deepEqual(reach.unseenSources([part]), ['messages/de.json']);
+
+  const edited = reach.forChange({ editedParts: [part] });
+  const readers = ['src/words/Nav.test.tsx', 'src/words/Title.test.tsx', 'src/words/disk.test.ts'];
+  assert.deepEqual(edited.testsReaching([part]).unit, readers);
+  assert.deepEqual(edited.unseenSources([part]), readers, 'the run is handed the very tests the plan counts');
+  assert.deepEqual(edited.testsReaching(['messages/de/agents.json']).unit, holds, 'another part of the change, of which nothing is known');
+
+  const own = 'src/features/lists/messages/de/agents.json';
+  assert.deepEqual(reach.testsReaching([own]).unit, holds, 'a part in the folder of its feature is composed too');
+  assert.deepEqual(reach.forChange({ editedParts: [own] }).testsReaching([own]).unit, ['src/words/Agents.test.tsx', 'src/words/Title.test.tsx', 'src/words/disk.test.ts']);
+});
+
+test('a shared file that leaves the site-data program as it was starts none of its tests', () => {
+  const root = path.resolve(import.meta.dirname, '../../..');
+  const real = createTestReach(root);
+  for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
+    const all = real.testsReaching([file]).unit;
+    const same = real.forChange({ sameProgram: [file] });
+    // A few tests read the Rust folder themselves, whatever the program is.
+    const left = same.testsReaching([file]).unit;
+    assert.ok(left.length < 10 && all.length > 100, `${file}: ${all.length} tests for another program, ${left.length} for the same`);
+    assert.ok(!same.unseenSources([file]).some((each) => each.startsWith('scripts/')), file);
+    assert.ok(same.nearestTests([file]).every((each) => left.includes(each)), `${file}: the run on this computer`);
+    const withSource = same.testsReaching([file, 'src-tauri/crates/site-data/src/main.rs']).unit;
+    assert.ok(all.every((each) => withSource.includes(each) || left.includes(each)), 'a source of the program beside it starts them all');
   }
 });
 

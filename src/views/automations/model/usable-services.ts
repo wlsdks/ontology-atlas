@@ -1,4 +1,12 @@
-import type { ServiceList } from '@/features/library-rounds';
+/** `here`: `on` would attach on this computer, `waiting` is on in the folder and not allowed here, `off` is off in the folder. */
+interface ServiceRow {
+  id: string;
+  name: string;
+  here: 'on' | 'waiting' | 'off';
+}
+
+/** The folder's connected services, once their list was read. */
+export type ServiceList = { status: 'reading' } | { status: 'unread' } | { status: 'read'; rows: readonly ServiceRow[] };
 
 type Services = readonly { id: string; name: string }[];
 

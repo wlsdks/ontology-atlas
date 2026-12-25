@@ -4,13 +4,13 @@ import { branchScene } from "../../src/widgets/ontology-map/dial/branches/layout
 import type { DialModel, DialScene, DialTokens } from "../../src/widgets/ontology-map/dial/dial-shapes";
 import { askMapRings, writeRadialRequest, type LayoutGraphNode, type RadialLayoutSource } from "../../src/widgets/ontology-map/model/layout/layout";
 
-import { askLayoutProgramSync } from "../../scripts/design/look/layout-program.mjs";
+import { askLayoutOnce } from "./remembered-layout";
 
 /** An open branch and the rings of a map without a domain, from the app's Rust code, at once. */
 export const radialLayoutOf: RadialLayoutSource = (graph, only, part) => {
   const request = writeRadialRequest(graph, only, part, null);
   numberRequest(request, 1);
-  return askLayoutProgramSync(request);
+  return askLayoutOnce(request);
 };
 
 /** The dial of what `model` is made of, as the map draws a branch that holds it. */

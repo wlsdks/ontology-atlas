@@ -9,8 +9,7 @@ use super::next_step::split_next_step;
 use super::notice::{answered_error, failure_code, send_failure_error, shown_message};
 use super::ordered_json::Json;
 use super::protocol::{
-    AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, NoticeCode, ToolArgs,
-    TurnErrorCode,
+    AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, NoticeCode, ToolArgs, TurnErrorCode,
 };
 use super::provider::{
     Adapter, AgentTool, NormalizedResponse, NormalizedStop, Retry, Review, ToolResultPayload,
@@ -18,8 +17,8 @@ use super::provider::{
 };
 use super::scope::{ScopeCount, SendScope, counted_chars};
 use super::tool_branches::{
-    CallEnd, CallPorts, GateQuestion, HeldWrite, ServerReply, ToolBranches, ToolExecution,
-    failed_execution, naming_its_folder,
+    CallEnd, CallPorts, GateAnswer, GateQuestion, HeldWrite, ServerReply, ToolBranches,
+    ToolExecution, failed_execution, naming_its_folder,
 };
 
 /// Requests an ordinary turn may send, the closing one without tools included, so the screen can
@@ -98,10 +97,17 @@ pub(crate) trait Server {
     fn folder_to_connect(&self, project: Option<&str>) -> Option<String>;
 }
 
-/// The panel's answer to each gated call. `None` means the turn was cancelled while it waited;
-/// no answer is ever taken as "apply".
+/// Says something to the panel, in its place among the turn's events.
+pub(crate) type Tell<'a> = dyn FnMut(AgentTurnEventBody) + 'a;
+
+/// What each gated call may do.
 pub(crate) trait Gate {
-    fn ask(&mut self, question: &GateQuestion<'_>) -> Option<GateAnswer>;
+    /// Before the model hears the question.
+    fn open(&mut self, _tell: &mut Tell<'_>) {}
+    /// `None` means the turn was cancelled while it waited; no answer is ever taken as "apply".
+    fn ask(&mut self, question: &GateQuestion<'_>, tell: &mut Tell<'_>) -> Option<GateAnswer>;
+    /// The call last asked about is over.
+    fn landed(&mut self) {}
 }
 
 pub(crate) trait Sink {
@@ -174,7 +180,7 @@ impl<S: Server, G: Gate, K: Sink> CallPorts for CallSite<'_, '_, S, G, K> {
             gate: Some(question.gate),
             previews: question.previews,
         });
-        self.gate.ask(question)
+        self.gate.ask(question, &mut |body| self.events.emit(body))
     }
 
     fn hold(&mut self, call_id: &str, held: HeldWrite) {
@@ -328,6 +334,9 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
     } else {
         (AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP)
     };
+    if !stop.is_requested() {
+        gate.open(&mut |body| events.emit(body));
+    }
     let tools = server.tools();
     let mut sender = Sender {
         outbound,
@@ -458,7 +467,9 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
                     gate: &mut *gate,
                     events: &mut events,
                 };
-                match branches.run(&call, &mut site) {
+                let end = branches.run(&call, &mut site);
+                gate.landed();
+                match end {
                     CallEnd::Done(execution) => execution,
                     CallEnd::Failed(message) => failed_execution(
                         &call.name,

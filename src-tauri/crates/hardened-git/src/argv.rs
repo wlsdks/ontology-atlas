@@ -35,21 +35,25 @@ const REFUSES_LITERAL_PATHSPECS: [&str; 1] = ["check-ignore"];
 ///
 /// `diff.orderFile` and `mailmap.file` each name a file that `git` reads whole, however long it is,
 /// and the repository's config may name any: the first on `diff`, `log`, `status` and `commit`, of
-/// which the last two have no option to say no, the second on every `log` and `show`. No answer here
-/// asks for an order or a mapped name. `git` itself reads `/dev/null` as "no order", on Windows too.
-const READ_HARDENING: [&str; 6] = [
+/// which the last two have no option to say no, the second on every `log`, `show` and `blame`, which
+/// does not know `log.mailmap`. No answer here asks for an order or a mapped name. `git` itself
+/// reads `/dev/null` as "no order", on Windows too.
+const READ_HARDENING: [&str; 8] = [
     "-c",
     "log.follow=false",
     "-c",
     "log.mailmap=false",
     "-c",
+    "mailmap.file=/dev/null",
+    "-c",
     "diff.orderFile=/dev/null",
 ];
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
-/// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every run
-/// except a person's commit, which must run their own pre-commit hook. This setting covers the
-/// hook files; a hook a config names is turned off by name (`crate::config_overrides`).
+/// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every run this
+/// module builds except a person's commit, which must run their own pre-commit hook. The one run
+/// built elsewhere is the worktree a person starts work in (`crate::persons_worktree`). This setting
+/// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
 const HOOKS_HARDENING: [&str; 2] = ["-c", NO_HOOK_FILES];
 const NO_HOOK_FILES: &str = "core.hooksPath=/dev/null";
 
@@ -103,6 +107,9 @@ const NETWORK_HARDENING: [&str; 12] = [
 ];
 
 const DIFF_FAMILY: [&str; 3] = ["diff", "log", "show"];
+/// Reads each line through the `textconv` of the file's driver too, and reads whole every file that
+/// `blame.ignoreRevsFile` names; an empty value of that setting does not take back an earlier one.
+const BLAME: &str = "blame";
 const SIGNATURE_FAMILY: [&str; 2] = ["log", "show"];
 const NETWORK_SUBCOMMANDS: [&str; 5] = ["fetch", "pull", "push", "clone", "ls-remote"];
 
@@ -132,8 +139,8 @@ pub(crate) fn subcommand_at<S: AsRef<str>>(args: &[S]) -> Option<usize> {
     None
 }
 
-/// `diff`, `log` and `show` honour `diff.external`, per-driver `textconv` and (for `log` and
-/// `show`) a signature program, all commands the repository's config supplies; each is disabled
+/// `diff`, `log` and `show` honour `diff.external`, per-driver `textconv` (`blame` too) and (for
+/// `log` and `show`) a signature program, all commands the repository's config supplies; each is disabled
 /// right after the subcommand. `diff.submodule=diff` would show a moved submodule as a diff made
 /// inside it, with that repository's own programs, so the two commits are named instead.
 pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
@@ -161,6 +168,10 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
             out.push("--no-ext-diff".to_string());
             out.push("--no-textconv".to_string());
             out.push("--submodule=short".to_string());
+        }
+        if arg == BLAME {
+            out.push("--no-textconv".to_string());
+            out.push("--no-ignore-revs-file".to_string());
         }
         if SIGNATURE_FAMILY.contains(&arg) {
             out.push("--no-show-signature".to_string());
@@ -242,6 +253,20 @@ mod tests {
         );
         assert_eq!(subcommand_of::<&str>(&[]), None);
         assert_eq!(subcommand_of(&["--version"]), None);
+    }
+
+    #[test]
+    fn blame_loses_its_repository_supplied_program_and_file() {
+        assert_eq!(
+            with_diff_family_guard(&["blame", "--porcelain", "HEAD"]),
+            [
+                "blame",
+                "--no-textconv",
+                "--no-ignore-revs-file",
+                "--porcelain",
+                "HEAD"
+            ]
+        );
     }
 
     #[test]
@@ -340,6 +365,18 @@ mod tests {
         assert!(status.contains(&"core.hooksPath=/dev/null".to_string()));
         let commit = strings(&built(&cwd, &["commit", "-m", "x"], false).expect("argv"));
         assert!(!commit.contains(&"core.hooksPath=/dev/null".to_string()));
+        // Every worktree but the one a person starts work in, which `crate::persons_worktree` adds.
+        let worktree = [
+            "worktree",
+            "add",
+            "--no-track",
+            "-b",
+            "a",
+            "/nowhere",
+            "HEAD",
+        ];
+        let worktree = strings(&built(&cwd, &worktree, false).expect("argv"));
+        assert!(worktree.contains(&"core.hooksPath=/dev/null".to_string()));
         // A global option before the subcommand does not make `commit` look like another verb.
         let spaced = strings(&built(&cwd, &["-c", "a=b", "commit"], false).expect("argv"));
         assert!(!spaced.contains(&"core.hooksPath=/dev/null".to_string()));
@@ -385,6 +422,7 @@ mod tests {
         for setting in [
             "log.follow=false",
             "log.mailmap=false",
+            "mailmap.file=/dev/null",
             "diff.orderFile=/dev/null",
         ] {
             assert!(argv.contains(&setting.to_string()), "{setting}");

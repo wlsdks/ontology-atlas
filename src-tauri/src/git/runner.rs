@@ -3,12 +3,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
+use act_door::Turn;
 use atlas_contract::{Budget, Halt};
-use hardened_git::{GitOutput, GitRunError, HardeningError};
+use hardened_git::{GitOutput, GitRunError, HardeningError, Purpose};
 use machine_calls::program_search::{
     Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
 };
@@ -214,14 +215,20 @@ fn untranslated(args: &[&str]) -> (&'static str, &'static str) {
     }
 }
 
-/// Git speaks English ([`untranslated`]). The caller adds streams, a deadline and any other
-/// narrowing setting.
+/// A question for `git`, not yet started, which speaks English ([`untranslated`]). The caller adds
+/// streams, a deadline and any other narrowing setting.
 pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> {
     let mut command =
-        hardened_git::hardened_command(cwd, args, false, app_environment()).map_err(refused)?;
+        hardened_git::hardened_command(cwd, args, Purpose::Ask, false, app_environment())
+            .map_err(refused)?;
     let (name, value) = untranslated(args);
     command.env(name, value);
     Ok(command)
+}
+
+/// Refuses where the repository's own settings or files would stop `args`, and starts none of it.
+pub(super) fn check_run(cwd: &Path, args: &[&str]) -> Result<(), String> {
+    hardened_git::check_run(cwd, args, app_environment()).map_err(refused)
 }
 
 /// What `git --version` says.
@@ -292,22 +299,29 @@ fn unless_stood_in(deadline: Duration) -> Duration {
 }
 
 /// What a `git` that stays on this computer does, which says how long it may take.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LocalRun {
-    /// It answers a question and changes nothing.
+#[derive(Clone, Copy)]
+pub(crate) enum LocalRun<'turn> {
+    /// It answers a question and changes nothing: `hardened-git` refuses any other command.
     Read,
-    /// It changes files, the index, a ref or a setting.
-    Write,
+    /// It changes files, the index, a ref or a setting, in this turn.
+    Write(&'turn Turn),
 }
 
-impl LocalRun {
+impl LocalRun<'_> {
     /// A read has what `hardened-git` gives its own: enough for a large repository that no cache
     /// holds yet. A write has what fetching an agent has: a worktree of a large repository takes
     /// minutes on a slow disk, and one ended on the way could never be made.
     const fn longest(self) -> Duration {
         match self {
             Self::Read => Duration::from_mins(2),
-            Self::Write => Duration::from_mins(20),
+            Self::Write(_) => Duration::from_mins(20),
+        }
+    }
+
+    fn purpose(self) -> Purpose {
+        match self {
+            Self::Read => Purpose::Ask,
+            Self::Write(turn) => Purpose::change(turn),
         }
     }
 
@@ -319,7 +333,7 @@ impl LocalRun {
     fn terms(self) -> RunTerms<'static> {
         RunTerms {
             max_output: usize::MAX,
-            ..RunTerms::within(self.deadline())
+            ..RunTerms::within(self.purpose(), self.deadline())
         }
     }
 
@@ -327,7 +341,7 @@ impl LocalRun {
     pub(crate) const fn timeout_code(self) -> &'static str {
         match self {
             Self::Read => "git-read-timeout",
-            Self::Write => "git-timeout",
+            Self::Write(_) => "git-timeout",
         }
     }
 }
@@ -336,14 +350,18 @@ impl LocalRun {
 /// `Err` only when it could not run, was refused or was ended. A commit made here is one Atlas makes
 /// by itself, over files an agent may have written: it runs no hook and no signing program of the
 /// repository, and none without a name and an email is made (`hardened_git::as_own_run`).
-pub(crate) fn run_local(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
+pub(crate) fn run_local(
+    cwd: &Path,
+    kind: LocalRun<'_>,
+    args: &[&str],
+) -> Result<GitOutput, String> {
     run_local_with(cwd, kind, args, None, None)
 }
 
 /// [`run_local`] that reads `stdin`. Names go in and out as bytes.
 pub(crate) fn run_local_with_input(
     cwd: &Path,
-    kind: LocalRun,
+    kind: LocalRun<'_>,
     args: &[&str],
     stdin: &[u8],
 ) -> Result<GitOutput, String> {
@@ -354,7 +372,7 @@ pub(crate) fn run_local_with_input(
 /// is not set.
 pub(super) fn run_local_with_variables(
     cwd: &Path,
-    kind: LocalRun,
+    kind: LocalRun<'_>,
     args: &[&str],
     variables: &[(&str, Option<OsString>)],
 ) -> Result<GitOutput, String> {
@@ -367,7 +385,7 @@ pub(super) fn run_local_with_variables(
 
 fn run_local_with(
     cwd: &Path,
-    kind: LocalRun,
+    kind: LocalRun<'_>,
     args: &[&str],
     stdin: Option<&[u8]>,
     index_file: Option<&Path>,
@@ -384,7 +402,7 @@ fn run_local_with(
 /// makes does not pass here: see [`run_git_until_stopped`].
 fn run_own(
     cwd: &Path,
-    kind: LocalRun,
+    kind: LocalRun<'_>,
     args: &[&str],
     terms: RunTerms<'_>,
 ) -> Result<GitOutput, String> {
@@ -392,14 +410,34 @@ fn run_own(
     run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, kind.timeout_code()))
 }
 
+/// A local change with its failure as it was, for [`super::changed`].
+pub(super) fn run_own_change(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+) -> Result<GitOutput, GitRunError> {
+    let args = &hardened_git::as_own_run(args);
+    run_in_own_group(cwd, args, LocalRun::Write(turn).terms()).map_err(|FailedRun(error, _)| error)
+}
+
 /// A local question, answered in text.
 pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_local(cwd, LocalRun::Read, args).map(GitRun::from)
 }
 
-/// A local change.
-pub(super) fn run_git_write(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
-    run_local(cwd, LocalRun::Write, args).map(GitRun::from)
+/// A local change, in the caller's turn, as every run below that takes one.
+pub(super) fn run_git_write(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+    run_local(cwd, LocalRun::Write(turn), args).map(GitRun::from)
+}
+
+/// [`run_git_write`] that reads `stdin`, answered as `git` printed it.
+pub(super) fn run_git_write_with_input(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    stdin: &[u8],
+) -> Result<GitOutput, String> {
+    run_local_with_input(cwd, LocalRun::Write(turn), args, stdin)
 }
 
 /// Generous so a slow first pull finishes; it bounds a remote that accepts the
@@ -425,37 +463,57 @@ pub(super) fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), Stri
 
 /// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
 /// reaches a remote starts here, and none does past [`refuse_named_program`].
-pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
-    run_network_git_bytes(cwd, args).map(GitRun::from)
+pub(super) fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+    run_network_git_bytes(cwd, Purpose::change(turn), args).map(GitRun::from)
 }
 
-/// `git fetch --prune origin` for Workshop's cleanup, on the person's press, through the hardened
-/// network runner (the `git-remote` outbound row). `Ok(false)` when Git ran and failed.
-#[cfg(not(windows))]
-pub(crate) fn fetch_prune_origin(repo_root: &Path) -> Result<bool, String> {
-    run_network_git(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success)
+/// What a pull asks without a turn, each a read of Git's.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum NetworkQuestion {
+    CatFile,
+    Diff,
+    /// It keeps the merge it tries as objects that nothing names.
+    MergeTree,
 }
 
-/// [`run_network_git`] with what `git` printed as it is: a file's name is any bytes.
-pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
+/// A question that may have to fetch what a clone without all its content lacks, answered as `git`
+/// printed it: a file's name is any bytes.
+pub(super) fn ask_with_network(
+    cwd: &Path,
+    question: NetworkQuestion,
+    args: &[&str],
+) -> Result<GitOutput, String> {
+    let verb = match question {
+        NetworkQuestion::CatFile => "cat-file",
+        NetworkQuestion::Diff => "diff",
+        NetworkQuestion::MergeTree => "merge-tree",
+    };
+    run_network_git_bytes(cwd, Purpose::Ask, &[&[verb], args].concat())
+}
+
+fn run_network_git_bytes(cwd: &Path, purpose: Purpose, args: &[&str]) -> Result<GitOutput, String> {
     refuse_named_program(cwd, args)?;
-    run_with_network(cwd, args)
+    run_with_network(cwd, purpose, args)
 }
 
 /// Runs `git merge` as the second half of a pull: past every refusal a pull itself meets, since it
 /// writes the same files, and with a network, which a clone without all its content fetches from.
-pub(super) fn run_merge_half_of_pull(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+pub(super) fn run_merge_half_of_pull(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+) -> Result<GitRun, String> {
     refuse_named_program(cwd, &["pull"])?;
-    run_with_network(cwd, args).map(GitRun::from)
+    run_with_network(cwd, Purpose::change(turn), args).map(GitRun::from)
 }
 
 /// Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not run a hostile
 /// `post-merge`/`post-checkout` hook just because the user clicked it); they keep transports and
 /// lose only `ext::`. The `ssh` or `remote-https` git starts is ended with it.
-fn run_with_network(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
+fn run_with_network(cwd: &Path, purpose: Purpose, args: &[&str]) -> Result<GitOutput, String> {
     let terms = RunTerms {
         network: true,
-        ..RunTerms::within(NETWORK_GIT_DEADLINE)
+        ..RunTerms::within(purpose, NETWORK_GIT_DEADLINE)
     };
     run_in_own_group(cwd, args, terms)
         .map_err(|failed| failed.into_code(args, "git-network-timeout"))
@@ -465,13 +523,15 @@ fn run_with_network(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
 /// may never return: on Unix it runs in its own process group, and on expiry the group is ended with
 /// every program it started.
 pub(super) fn run_git_with_deadline(
+    turn: &Turn,
     cwd: &Path,
     args: &[&str],
     deadline: Duration,
 ) -> Result<GitRun, String> {
-    match run_in_own_group(cwd, args, RunTerms::within(deadline)) {
+    let kind = LocalRun::Write(turn);
+    match run_in_own_group(cwd, args, RunTerms::within(kind.purpose(), deadline)) {
         Ok(output) => Ok(output.into()),
-        Err(failed) => Err(failed.into_code(args, LocalRun::Write.timeout_code())),
+        Err(failed) => Err(failed.into_code(args, kind.timeout_code())),
     }
 }
 
@@ -509,26 +569,29 @@ pub(super) enum StoppableRun {
 /// expired run's is and the caller has its answer within [`ENDING`], also when the system holds the
 /// start or the end of `git`. One that is stopped before it began starts nothing.
 pub(super) fn run_git_until_stopped(
+    turn: &Turn,
     cwd: &Path,
     args: &[&str],
     stdin: &[u8],
     stop: &dyn Fn() -> bool,
 ) -> Result<StoppableRun, String> {
+    let kind = LocalRun::Write(turn);
     let terms = RunTerms {
         stdin: Some(stdin),
         stop: Some(stop),
-        ..RunTerms::within(Duration::MAX)
+        ..RunTerms::within(kind.purpose(), Duration::MAX)
     };
     match run_in_own_group(cwd, args, terms) {
         Ok(output) => Ok(StoppableRun::Finished(output.into())),
         Err(FailedRun(GitRunError::Stopped, _)) => Ok(StoppableRun::Stopped),
-        Err(failed) => Err(failed.into_code(args, LocalRun::Write.timeout_code())),
+        Err(failed) => Err(failed.into_code(args, kind.timeout_code())),
     }
 }
 
 /// What a run gets beside its arguments, and when it is ended.
 #[derive(Clone, Copy)]
 struct RunTerms<'a> {
+    purpose: Purpose,
     network: bool,
     stdin: Option<&'a [u8]>,
     index_file: Option<&'a Path>,
@@ -540,8 +603,9 @@ struct RunTerms<'a> {
 }
 
 impl RunTerms<'_> {
-    const fn within(deadline: Duration) -> Self {
+    const fn within(purpose: Purpose, deadline: Duration) -> Self {
         Self {
+            purpose,
             network: false,
             stdin: None,
             index_file: None,
@@ -597,6 +661,55 @@ const _: () = assert!(ENDING.as_secs() > machine_calls::signal::GROUP_END_WAIT.a
 
 /// How often a run that a person may stop is asked whether they did.
 const STOP_ASKED: Duration = Duration::from_millis(20);
+
+/// Which runs a step of a quit ends.
+enum Ended {
+    UnderWay,
+    AndLater,
+}
+
+static BEGUN: AtomicU64 = AtomicU64::new(0);
+static ENDED_UP_TO: AtomicU64 = AtomicU64::new(0);
+static UNDER_WAY: AtomicUsize = AtomicUsize::new(0);
+
+/// A run by its number, from its press until its group is gone.
+struct UnderWay(u64);
+
+impl UnderWay {
+    fn begins() -> Self {
+        UNDER_WAY.fetch_add(1, Ordering::SeqCst);
+        Self(BEGUN.fetch_add(1, Ordering::SeqCst) + 1)
+    }
+
+    fn is_ended(&self) -> bool {
+        self.0 <= ENDED_UP_TO.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for UnderWay {
+    fn drop(&mut self) {
+        UNDER_WAY.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Each step ends the process groups of the runs under way, as one that a person stopped is ended, so
+/// that none goes on without Atlas, and says how long their callers need. A second step ends what
+/// cleans up after the first and every later run, before it starts.
+pub(crate) fn end_runs() -> impl Iterator<Item = Duration> {
+    let steps = [Ended::UnderWay, Ended::AndLater].into_iter();
+    steps.filter_map(|which| {
+        let up_to = match which {
+            Ended::UnderWay => BEGUN.load(Ordering::SeqCst),
+            Ended::AndLater => u64::MAX,
+        };
+        ENDED_UP_TO.fetch_max(up_to, Ordering::SeqCst);
+        let ended = UNDER_WAY.load(Ordering::SeqCst);
+        (ended > 0).then(|| {
+            log::warn!("the quit ends {ended} git run(s)");
+            ENDING
+        })
+    })
+}
 
 fn run_in_own_group(
     cwd: &Path,
@@ -688,8 +801,10 @@ fn taken<T>(
 ///
 /// [`TreeJob`]: machine_calls::job::TreeJob
 struct GroupRun {
+    under_way: UnderWay,
     cwd: PathBuf,
     args: Vec<String>,
+    purpose: Purpose,
     network: bool,
     stdin: Option<Vec<u8>>,
     index_file: Option<PathBuf>,
@@ -710,8 +825,10 @@ impl GroupRun {
             environment.extend(value.clone().map(|value| (OsString::from(name), value)));
         }
         Self {
+            under_way: UnderWay::begins(),
             cwd: cwd.to_path_buf(),
             args: args.iter().map(|arg| (*arg).to_string()).collect(),
+            purpose: terms.purpose,
             network: terms.network,
             stdin: terms.stdin.map(<[u8]>::to_vec),
             index_file: terms.index_file.map(Path::to_path_buf),
@@ -723,8 +840,10 @@ impl GroupRun {
     }
 
     fn run(self) -> Result<GitOutput, GitRunError> {
-        let given_up = || self.given_up.load(Ordering::Relaxed);
+        let under_way = self.under_way;
+        let given_up = || self.given_up.load(Ordering::Relaxed) || under_way.is_ended();
         let mut invocation = hardened_git::GitInvocation::new(&self.cwd, &self.args);
+        invocation.purpose = self.purpose;
         invocation.network = self.network;
         invocation.max_output = self.max_output;
         invocation.timeout = self.deadline;
@@ -804,7 +923,7 @@ pub(crate) fn local_git_read(
     args: &[&str],
     budget: &Budget,
 ) -> Result<String, Halt<LocalReadFailure>> {
-    let terms = RunTerms::within(budget.left()?);
+    let terms = RunTerms::within(Purpose::Ask, budget.left()?);
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
         Ok(_) => Err(Halt::Refused(LocalReadFailure::Refused)),

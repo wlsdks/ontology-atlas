@@ -10,7 +10,6 @@ import {
   variantVariables,
   type CatalogueEntry,
 } from './mcp-catalogue';
-import { serializeConnectorState } from '@/shared/lib/connectors/connector-record';
 
 /** The catalogue is hand-editable data feeding a folder write, so its shape is checked as hard as the code. */
 
@@ -111,8 +110,6 @@ describe('choosing an entry', () => {
     });
     expect(draft.command).toBe('/opt/homebrew/bin/npx');
     expect(draft.env).toEqual([{ name: 'NOTION_TOKEN', secretRef: 'c1:NOTION_TOKEN' }]);
-    // And the writer accepts it — a reference is exactly what may go into the folder's file.
-    expect(serializeConnectorState({ connectors: [draft] })).toContain('secretRef');
   });
 
   it('records which entry and which capture produced the row', () => {

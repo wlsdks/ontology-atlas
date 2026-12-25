@@ -79,6 +79,9 @@ pub struct WorkaroundFinding {
 pub struct ShapeCount {
     pub shape: ShapeId,
     pub count: u32,
+    /// The one rule every `lintOff` line here turns off; absent when they differ or name none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
     pub example: WorkaroundFinding,
     /// The branch a fix of this shape here starts on, `atlas/fix-<shape>-<place-slug>`, before any
     /// `-2` a taken name adds. The app names it with the rule its fix start uses, so the page shows
@@ -188,10 +191,14 @@ pub struct FixStarted {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FixState {
+    /// This Atlas is writing the worktree's files.
+    Starting,
     Open,
     /// The branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout.
     Merged,
     WorktreeGone,
+    /// Atlas stopped while it wrote the worktree's files: nobody worked in it.
+    StartStopped,
 }
 
 /// A fix Atlas started in this repository.
@@ -204,7 +211,7 @@ pub struct FixRecord {
     pub place_id: PlaceId,
     pub shape: ShapeId,
     pub state: FixState,
-    /// Null until judged in this run of the app.
+    /// Null unless judged in this run of the app.
     pub verdict: Option<FixVerdict>,
 }
 

@@ -15,7 +15,7 @@ import type { AcpTurnStart } from './acp-turn';
 
 const TERMINAL_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
 /** Tool kinds that change no file. `think` is not one: Claude Code's subagents run, and write, under it. */
-const READING_TOOL_KINDS = new Set(['read', 'search', 'fetch', 'switch_mode']);
+export const READING_TOOL_KINDS: ReadonlySet<string> = new Set(['read', 'search', 'fetch', 'switch_mode']);
 /** Sessions where a tool that may write settled since the last group closed. */
 const unscannedWrites = new Set<string>();
 /** What closes the write window of a turn whose snapshot was refused, by session: with no undo behind it, its writes are still our agent's and not an outside change. */

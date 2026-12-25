@@ -65,6 +65,17 @@ it('keeps the sessions it shows when a later list is late, and says that list wa
   expect(result.current.read).toEqual({ ...shown, isLate: true });
 });
 
+it('shows who waits by a word that still stands though the list was not read, and once none stands says it was not', async () => {
+  const [waiting] = WAITING.rows!;
+  native.readAgentSessions.mockResolvedValue({ status: 'timedOut', readSerial: 2, rows: [waiting] });
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ state: 'approval' }], isLate: true });
+  native.readAgentSessions.mockResolvedValue({ status: 'timedOut', readSerial: 3, rows: [{ ...waiting, state: null }] });
+  await settle(3000);
+  expect(result.current).toEqual({ read: { status: 'failed' }, working: null });
+});
+
 it('keeps the sessions it shows when a later list is refused, and says why that list was not read', async () => {
   const { result } = renderHook(() => useSessionRows('/repo'));
   await settle(0);

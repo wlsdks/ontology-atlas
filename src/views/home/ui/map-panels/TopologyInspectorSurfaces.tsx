@@ -73,10 +73,12 @@ interface TopologyInspectorSurfacesProps {
     ReturnType<typeof useTopologyVaultReadModel>,
     | "summaryFreshness"
     | "summaryHistoryUnavailable"
+    | "summaryHistoryCut"
     | "setNeedsVaultReason"
     | "selectedOntologyNode"
     | "gitVaultPath"
     | "vault"
+    | "documentLost"
     | "ontologyInsight"
     | "placeRoot"
   >;
@@ -191,7 +193,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, vault, ontologyInsight, placeRoot } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, summaryHistoryCut, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, vault, ontologyInsight, placeRoot, documentLost } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -430,7 +432,9 @@ export function TopologyInspectorSurfaces({
                   ? { behindByDays: summaryFreshness.get(panelDatasheetModel.slug)!.daysBehind }
                   : null
               }
-              summaryHistoryUnavailable={summaryHistoryUnavailable.has(panelDatasheetModel.slug)}
+              untoldSummary={
+                summaryHistoryUnavailable.has(panelDatasheetModel.slug) ? "unread" : summaryHistoryCut.has(panelDatasheetModel.slug) ? "cut" : null
+              }
               groups={panelDatasheetModel.groups}
               reach={panelDatasheetModel.reach}
               updatedAtLabel={panelDatasheetModel.updatedAtLabel}
@@ -451,6 +455,7 @@ export function TopologyInspectorSurfaces({
                   })
                   : undefined,
                 summaryHistoryUnavailable: tSummaryFreshness("unavailable"),
+                summaryHistoryCut: tSummaryFreshness("cutShort"),
                 editConflictMessage: tEditProvenance("conflictMessage"),
                 close: t("controls.close"),
                 openFullDetail: t("nodeDatasheet.openFullDetail"),
@@ -506,6 +511,7 @@ export function TopologyInspectorSurfaces({
               onAskedEditTaken={letGoOfAskedEdit}
               onRename={conceptWritable ? renameConcept : undefined}
               onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
+              documentLost={documentLost}
               undocumented={panelDatasheetModel.undocumented}
               unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}

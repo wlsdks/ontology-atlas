@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Builds one fail-closed CI impact plan from a Git diff. Pull requests and pushes to `main` pay for
- * affected evidence, and a push whose tree already passed every Checks job reuses that verdict;
+ * Builds one fail-closed CI impact plan from a Git diff. Pull requests and main's own runs pay for
+ * affected evidence, and a run of main whose tree already passed every Checks job reuses that verdict;
  * a manual run, a dependency and a path nobody placed run every lane. A change to this planner runs
  * every gate and MCP check, one to the test configuration every test. `machinesFor` says how many
  * machines the plan takes.
@@ -14,10 +14,13 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { comparableBranch, lastGreenCommit, usablePushBefore } from './plan-base.mjs';
+import { nearTests } from './near-tests.mjs';
+import { MAIN_EVENT, comparableBranch, lastGreenCommit } from './plan-base.mjs';
 import { readDurations } from './vitest-weights.mjs';
+import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
+import { needsNoCargo } from '../lib/ci/source-rules-command.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
 import { PLANNED_PATHS } from '../lib/check-rules/ci.mjs';
@@ -41,10 +44,14 @@ export const PROGRAM_SIZE_COMMAND = 'cargo build --release --locked -p mcp-serve
 /** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
 const CARGO_METADATA_GATES = ['pnpm licenses:check', 'pnpm notice:check'];
 
-/** Whether one of `commands` starts cargo, so its machine installs the toolchain and restores the Rust cache first. */
+/**
+ * Whether one of `commands` starts cargo, so its machine installs the toolchain and restores the Rust
+ * cache first. `pnpm mcp:differential:build` starts none there: the machine is handed that program, and
+ * the programs of the tests that only read source (`needsNoCargo`).
+ */
 export function usesCargo(commands) {
-  return commands.some((command) => CARGO_METADATA_GATES.includes(command) ||
-    command.split('&&').some((part) => /^\s*(?:cargo |pnpm mcp:differential:build\b)/.test(part)));
+  return commands.some((command) => !needsNoCargo(command) && (CARGO_METADATA_GATES.includes(command) ||
+    command.split('&&').some((part) => /^\s*cargo /.test(part))));
 }
 
 export const FULL_LANE_COMMANDS = Object.freeze({
@@ -63,6 +70,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm test:guide-examples',
     'pnpm agents:check',
     'pnpm vault:audit',
+    'pnpm vault:validate',
     'pnpm test:claude:hooks',
     'pnpm test:pr:land',
     'pnpm test:review:facts && pnpm test:brief:new',
@@ -114,7 +122,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm architecture:check',
     // A full plan can carry Rust too, so the files the app writes, its operations and its module
     // graph are held here as they are in a plan of the changed paths.
-    'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
+    'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test app_files_inventory --test structure_rules',
     'pnpm test:catalogue',
     'pnpm docs:move -- --check',
   ]),
@@ -184,7 +192,7 @@ const ROOT_ALL_LANE_INPUTS = [
 
 const ROOT_UNIT_FULL_INPUTS = [
   /^vite(?:st)?\.config\.ts$/,
-  /^scripts\/ci\/vitest-isolation\.mjs$/,
+  /^scripts\/ci\/vitest-(?:isolation|page-environment)\.mjs$/,
   /^vitest\.setup\.ts$/,
   /^tsconfig(?:\.[^/]+)?\.json$/,
 ];
@@ -361,7 +369,7 @@ const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
  * neither the import graph nor a kept list can name the changes each one judges. Every mode but
  * `skip` therefore includes them. The unit suites are the ones whose imports or disk reads reach it.
  */
-function unitPlan({ paths, existingPaths, suggestions, full }) {
+function unitPlan({ paths, existingPaths, suggestions, full, known }) {
   if (full || paths.some((path) => matchesAny(path, ROOT_UNIT_FULL_INPUTS))) {
     return { mode: 'full', affected: false, knip: true, extraCommands: [] };
   }
@@ -374,7 +382,7 @@ function unitPlan({ paths, existingPaths, suggestions, full }) {
   const graphPaths = existingPaths.filter((path) => !isGenerated(path) && !matchesAny(path, ROOT_VITEST_INPUTS));
   const affected =
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
-    (graphPaths.length > 0 && readTestReach().testsReaching(graphPaths).unit.length > 0);
+    (graphPaths.length > 0 && readTestReach().forChange(known).testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
   const extraCommands = unique(commands
     .filter((command) => command !== 'pnpm knip' && command !== 'pnpm test:contracts')
@@ -488,15 +496,17 @@ function gatesPlan({ suggestions, full }) {
   // every comparable PR keeps this required lane alive even with no mapping.
   // `vault:audit` is standing too: a vault `path:` breaks when any file it names is moved or
   // deleted, and the rename-aware diff above names only a moved file's new path. It asks the
-  // compiled MCP program's `validate_vault` for that drift.
-  return { run: true, commands: unique([...commands, 'pnpm vault:audit']) };
+  // compiled MCP program's `validate_vault` for that drift and fails on nothing else, so
+  // `vault:validate`, under a second, reads the notes' own errors: a changed rule can find one in a
+  // vault nobody edited.
+  return { run: true, commands: unique([...commands, 'pnpm vault:audit', 'pnpm vault:validate']) };
 }
 
 /** The suggestions for the files the changed scripts name, plus the package-script guards. */
-function packageScriptSuggestions(existing, deleted, scriptFiles) {
+function packageScriptSuggestions(existing, deleted, scriptFiles, known) {
   const suggestions = suggestFocusedChecks(
     unique([...existing.filter((path) => path !== 'package.json'), ...scriptFiles]),
-    { deletedPaths: deleted },
+    { deletedPaths: deleted, known },
   );
   const reason = 'package.json scripts changed';
   return {
@@ -513,10 +523,10 @@ function packageScriptSuggestions(existing, deleted, scriptFiles) {
 /**
  * @param {{
  *   files?: string[], deletedFiles?: string[], forceFull?: boolean, fullReason?: string | null,
- *   packageScripts?: { changed: string[] } | null,
- * }} [options] `packageScripts` says `package.json` changed only in these `scripts` entries.
+ *   packageScripts?: { changed: string[] } | null, known?: { editedParts: string[], sameProgram: string[] },
+ * }} [options] `known` is what comparing with the base told of single paths (`knownAgainst`). `packageScripts` says `package.json` changed only in these `scripts` entries.
  */
-export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null, packageScripts = null } = {}) {
+export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null, packageScripts = null, known } = {}) {
   const paths = unique([...files, ...deletedFiles].map(normalizeChangedPath).filter(Boolean));
   const existing = unique(files.map(normalizeChangedPath).filter(Boolean));
   const deleted = unique(deletedFiles.map(normalizeChangedPath).filter(Boolean));
@@ -529,13 +539,14 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
   const full = forceFull || rootAllChanged || unknownPaths.length > 0;
   const scriptFiles = scriptsOnly ? packageScriptFiles(scriptsOnly.changed).filter((path) => existsSync(path)) : [];
   const suggestions = scriptsOnly
-    ? packageScriptSuggestions(existing, deleted, scriptFiles)
-    : suggestFocusedChecks(existing, { deletedPaths: deleted });
+    ? packageScriptSuggestions(existing, deleted, scriptFiles, known)
+    : suggestFocusedChecks(existing, { deletedPaths: deleted, known });
   const unit = unitPlan({
     paths,
     existingPaths: existing,
     suggestions,
     full,
+    known,
   });
   const mcp = mcpPlan({
     suggestions,
@@ -564,6 +575,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
     version: 1,
     full,
     paths,
+    ...(known ? { known } : {}),
     unknownPaths,
     reason: forceFull
       ? fullReason ?? 'no safe comparison or exhaustive event — all lanes'
@@ -589,16 +601,17 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
  *   eventName?: string,
  * }} input
  */
-export function decide({ base, head, files = [], deletedFiles = [], eventName = 'pull_request', packageScripts = null }) {
+export function decide({ base, head, files = [], deletedFiles = [], eventName = 'pull_request', packageScripts = null, known }) {
   // A merge group stacks pull requests on today's main, a tree nothing has built: it is exhaustive
   // by name, not by the `eventName !== 'pull_request'` fallthrough below.
   const mergeGroup = eventName === 'merge_group';
   // A manual run given a branch to compare with plans like a pull request against it.
   const comparedDispatch = eventName === 'workflow_dispatch' && Boolean(base);
   const forceFull = mergeGroup ||
-    (!['pull_request', 'push'].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
+    (!['pull_request', MAIN_EVENT].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
   const fullReason = mergeGroup ? 'merge group: this combination has never been built — exhaustive lanes' : null;
-  return buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts });
+  const plan = buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts, known });
+  return eventName === 'pull_request' && plan.lanes.unit.affected ? { ...plan, near: true } : plan;
 }
 
 /** Every lane idle, keeping the changed paths as evidence of what the reused verdict covered. */
@@ -609,12 +622,12 @@ function idleLanes() {
 }
 
 /**
- * A push to `main` whose tree an earlier Checks run passed in every job (a pull request's or
- * a nightly run's, found by `find-passing-run-of-tree.mjs`) runs no lane again.
+ * A run of main whose tree an earlier run of main or the full set passed in every job (found by
+ * `find-passing-run-of-tree.mjs`) runs no lane again.
  */
 export function reuseTreeVerdict(plan, { eventName, run, head, tree } = {}) {
   const id = Number(run);
-  if (eventName !== 'push' || !/^[1-9]\d*$/.test(String(run ?? '')) || !Number.isSafeInteger(id) ||
+  if (eventName !== MAIN_EVENT || !/^[1-9]\d*$/.test(String(run ?? '')) || !Number.isSafeInteger(id) ||
       !/^[a-f0-9]{40}$/.test(head ?? '') || !/^[a-f0-9]{40}$/.test(tree ?? '') || plan.unknownPaths.length > 0) return plan;
   return {
     ...plan,
@@ -786,7 +799,7 @@ export function validatePlan(plan) {
  * reach go in its place.
  */
 export function encodeLanePlan(plan) {
-  return encodePlan({ ...plan, paths: [], testWeight: testWeight(plan) });
+  return encodePlan({ ...plan, paths: [], known: undefined, testWeight: testWeight(plan) });
 }
 
 export function decodePlan(encoded) {
@@ -817,13 +830,17 @@ const WAIT_SAVED_PER_SECOND = 1.5;
 
 /**
  * The seconds of the long commands in lanes of their own (run 51599705608; the gates still ran beside
- * each other there). The other 55 average 1.7 s.
+ * each other there). The other 55 average 1.7 s. The comparison with the goldens took 105 s there with
+ * the build of its program, which a machine is now handed; the build was 64% of that command in four
+ * runs of 24 December 2026 (51630701521, 51628728134, 51627026422, 51624945110), so 38 s are left.
+ * The structure tests run from a handed program too: 16 s was their running time without optimisation in
+ * three runs of the same day (51639086008, 51638832173, 51637518916); compiling them took 32 to 38 s.
  */
 export const COMMAND_SECONDS = Object.freeze({
   'pnpm lint': 133,
   [PROGRAM_SIZE_COMMAND]: 117,
-  'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential': 105,
-  'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules': 46,
+  'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential': 38,
+  'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test app_files_inventory --test structure_rules': 16,
   'pnpm test:perf': 38,
   'pnpm test:desktop:check': 33,
   'pnpm typecheck': 32,
@@ -837,6 +854,12 @@ export const COMMAND_SECONDS = Object.freeze({
 });
 const OTHER_COMMAND_SECONDS = 2;
 
+/** The unit tests the plan's changed files start. */
+function startedTests({ paths, known, near }) {
+  const change = readTestReach().forChange(known);
+  return near ? nearTests(paths, change.unseenSources(paths)).near : change.testsReaching(paths).unit;
+}
+
 /** The measured seconds of the plan's unit and contract tests. */
 function testWeight(plan) {
   const { unit } = plan.lanes;
@@ -844,7 +867,7 @@ function testWeight(plan) {
   const weights = Object.entries(readDurations());
   // Vitest answers a file its configuration is loaded from with every test.
   const everyTest = unit.mode === 'full' || plan.paths.some((path) => testConfigFiles().has(path));
-  const reached = everyTest ? null : new Set(readTestReach().testsReaching(plan.paths).unit);
+  const reached = everyTest ? null : new Set(startedTests(plan));
   return weights.reduce((sum, [key, weight]) => {
     const path = key.slice(key.indexOf(':') + 1);
     return reached === null || path.startsWith('tests/contract/') || reached.has(path) ? sum + weight : sum;
@@ -933,14 +956,14 @@ if (import.meta.main) {
     'pull_request';
   let base;
   let tip = null;
-  if (eventName === 'push') {
-    // A push compares with the last commit of main whose own run was green, so what a red or a
-    // replaced run left unchecked is in it. origin/main is already HEAD; without a green commit the
+  if (eventName === MAIN_EVENT) {
+    // Main's run compares with the last commit whose own run was green, so every merge since, and what
+    // a red or a replaced run left unchecked, is in it. origin/main is already HEAD; without a green commit the
     // plan runs every lane.
     const isAncestor = (commit) => {
       try { git(['merge-base', '--is-ancestor', commit, 'HEAD^']); return true; } catch { return false; }
     };
-    tip = usablePushBefore(process.env.PUSH_BEFORE);
+    try { tip = git(['rev-parse', '--verify', 'HEAD^']); } catch { /* a first commit has none */ }
     base = lastGreenCommit(process.env.GREEN_COMMITS, isAncestor);
   } else if (eventName === 'workflow_dispatch') {
     // Only an explicit, plain branch name compares; anything else stays an exhaustive run.
@@ -961,13 +984,14 @@ if (import.meta.main) {
   const files = unique([...changed, ...moved]);
   const deletedFiles = changedFiles(base, 'D');
   const packageScripts = files.includes('package.json') ? scriptsOnlyChangeSince(base) : null;
-  const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts }), moved);
+  const known = knownAgainst(base, files);
+  const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts, known }), moved);
   const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
-  // The run that passed on this tree judged its own difference from the commit before this push, so
+  // The run that passed on this tree judged its own difference from the commit before this one, so
   // its verdict stands for the whole only when that commit was green.
   const treeVerdict = reuseTreeVerdict(plan, { eventName, run: base !== null && base === tip ? reusedRun : '', head, tree });
   if (treeVerdict !== plan) {
-    console.log(`[ci-impact] main-push reuse: run ${reusedRun} passed every job on tree ${tree}`);
+    console.log(`[ci-impact] main reuse: run ${reusedRun} passed every job on tree ${tree}`);
   }
   emit(treeVerdict, base ?? tip);
 }

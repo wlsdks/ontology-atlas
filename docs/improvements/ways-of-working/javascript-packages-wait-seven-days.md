@@ -39,7 +39,7 @@ The commit names no alternative.
 Without the wait, a bad release that is found and pulled within a week can reach the lockfile if an
 update runs in that week. What remains: the committed lockfile with `--frozen-lockfile` in CI, the
 trust policy that refuses a release with less publishing evidence than the one before, the refusal
-of dependencies from Git or a URL, and `pnpm audit` on every merge and before every release
+of dependencies from Git or a URL, and `pnpm audit` with the hourly checks of `main` and before every release
 (`SECURITY.md`, Dependency installs).
 
 ## Where the idea came from

@@ -17,6 +17,7 @@ export {
   isMissingFolderError,
 } from './model/vault-opening/classify-vault-access-error';
 export { useDataSourceMode } from './model/vault-source/use-data-source-mode';
+export { useMapAddress } from './model/vault-source/use-map-address';
 export { useVaultLoadProgress } from './model/vault-opening/vault-load-progress';
 export { useArrivingManifest } from './model/vault-opening/vault-arrival';
 export { useAskOpenFolder } from './model/held-folder/use-ask-open-folder';

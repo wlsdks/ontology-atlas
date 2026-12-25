@@ -1,19 +1,19 @@
 import { useSyncExternalStore } from 'react';
 
 import { withoutName, withoutSteps } from '@/shared/lib/work-status/signals/session-registry';
-import { stopServer, type ServerStop, type ServerStopOffer } from '@/shared/lib/work-status/tauri-work-status';
+import { stopServer, type ServerStop, type ShownServer } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { PortLine } from './port-lines';
 
 /** What the person is asked, as it stood when they pressed Stop server: later samples change none of it. */
 export interface StopQuestion {
   line: PortLine;
-  offer: ServerStopOffer;
+  server: ShownServer;
   sessionNumber: number;
   /** The command the session was running. */
   step: string | null;
-  /** A yes was given and Rust sent nothing: the question stands again, and a second yes is a new decision. */
-  notStopped: boolean;
+  /** The code of why a yes sent nothing: the question stands again, and a second yes is a new decision. */
+  refused: string | null;
 }
 
 export interface StopAnswer {
@@ -35,8 +35,9 @@ export const ANSWER_STANDS_MS = 60_000;
 
 const idle = (root: string): StopRun => ({ root, asked: null, stopping: null, answers: [] });
 
-/** Whether the server is gone, whatever is known of its port. */
-export const hasEnded = ({ status }: ServerStop): boolean => status === 'stopped' || status === 'endedUnchecked';
+/** The server is gone, whatever is known of its port. */
+export const ENDED = ['stopped', 'port-held', 'ended-unchecked'] as const satisfies readonly ServerStop['kind'][];
+export const hasEnded = ({ kind }: ServerStop): boolean => ENDED.some(ended => ended === kind);
 
 /**
  * What `answer` says of its row now that the row reads `line`, from a sample that began no earlier
@@ -44,14 +45,14 @@ export const hasEnded = ({ status }: ServerStop): boolean => status === 'stopped
  */
 export function standingOutcome({ question, outcome, atMs }: StopAnswer, line: PortLine | null, begunAfterMs: number | null, nowMs: number): ServerStop | null {
   if (nowMs - atMs >= ANSWER_STANDS_MS) return null;
-  const sameServer = line?.offer?.id === question.offer.id;
-  if (outcome.status === 'stopped') return line && !sameServer ? { status: 'again' } : outcome;
-  if (outcome.status === 'endedUnchecked') return line && !sameServer ? null : outcome;
-  if (outcome.status === 'sentUnchecked') {
+  const sameServer = line?.server?.pid === question.server.pid && line.server.startSecond === question.server.startSecond;
+  if (outcome.kind === 'stopped') return line && !sameServer ? { kind: 'again', ports: line.ports.filter(port => question.line.ports.includes(port)) } : outcome;
+  if (outcome.kind === 'ended-unchecked' || outcome.kind === 'port-held') return line && !sameServer ? null : outcome;
+  if (outcome.kind === 'unknown' || outcome.kind === 'port-closed') {
     const isSeenSince = sameServer && begunAfterMs !== null && begunAfterMs >= atMs;
     return isSeenSince || (line && !sameServer) ? null : outcome;
   }
-  if (outcome.status === 'stillRunning') return sameServer ? outcome : null;
+  if (outcome.kind === 'still-running') return sameServer ? outcome : null;
   return outcome;
 }
 
@@ -89,23 +90,19 @@ export function forgetPorts(): void {
   if (run.asked || run.stopping || run.answers.length > 0) set({ ...run, asked: null, stopping: run.stopping && withoutWords(run.stopping), answers: [] });
 }
 
-/** Sends the yes to `question`, once, by the offer it was drawn from. */
+/** The server is no longer what its row showed: the row says so, and there is nothing to try again. */
+const NOT_AS_SHOWN: ReadonlySet<string> = new Set(['server-gone', 'server-changed', 'target-changed']);
+
+/** Sends the yes to `question`, once, for the server it was drawn from. */
 export async function confirmStop(question: StopQuestion): Promise<void> {
   if (run.asked !== question) return;
   const { root } = run;
   set({ ...run, asked: null, stopping: question });
-  let outcome: ServerStop | null;
-  try {
-    outcome = await stopServer(root, question.offer);
-  } catch {
-    // The call itself broke, so nobody knows what became of the server: the next sample shows it.
-    if (run.stopping?.offer === question.offer) set({ ...run, stopping: null });
-    return;
-  }
+  const outcome = await stopServer(root, question.server);
   const { stopping } = run;
-  if (stopping?.offer !== question.offer) return;
-  if (outcome) set({ ...run, stopping: null, answers: [...run.answers, { question: withoutWords(question), outcome, atMs: Date.now() }] });
-  else set({ ...run, stopping: null, asked: { ...stopping, notStopped: true } });
+  if (stopping?.server !== question.server) return;
+  if (outcome.kind === 'not-stopped' && !NOT_AS_SHOWN.has(outcome.code)) set({ ...run, stopping: null, asked: { ...stopping, refused: outcome.code } });
+  else set({ ...run, stopping: null, answers: [...run.answers, { question: withoutWords(question), outcome, atMs: Date.now() }] });
 }
 
 export function useStopRun(root: string): StopRun {

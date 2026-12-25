@@ -9,6 +9,9 @@ decisions: [d3de3e43-1ee3-4763-a13a-ce0a9a784408, d966966e-e400-43fa-aa21-8d51cb
 
 # Workshop terminals: your agents in terminals inside Atlas
 
+> **2026-12-24:** the first version is now [Start work](2026-12-24-start-work.md), which names the few
+> parts of this document that still hold. Do not build from the rest.
+
 **In one minute.** Today you run your coding agents in some other terminal and come back to Atlas
 to see which one needs you. This spec makes Workshop the place where they run.
 
@@ -1363,3 +1366,5 @@ the name. The exception rows these need are the owner's to write, drafted under 
   removed because nothing read them; re-add them with the screen that reads them. The English stays
   in this spec's copy tables; Korean, Japanese and Chinese are in Git at `2e3d503d9a`.
 - 2026-12-22: the core architecture and slice plan this cites are superseded by `docs/architecture/README.md` and `docs/architecture/migration.md`.
+- 2026-12-24: [Start work](2026-12-24-start-work.md) replaces the first version (steps 1 to 3): the seat
+  is the Work screen in Monitor's place, a new worktree and a plain shell come in, and the hook words, switch and column go.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, ID_NOT_PRINTED_YET, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
+import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, joinedLines, jointProblems, lintIds, listed, ownerStatements, packageProblems, plannedRowProblems, printedIdProblems, printedIds, reviewRowProblems, ruleText, rulebookRows, sliceStates, unprovenScripts } from './architecture-check.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
 const ERRORS = 'docs/architecture/detail/errors.md';
@@ -115,12 +115,12 @@ test('R-CHECK-1: a text the code compares with, cites or comments on is no print
 });
 
 test('the count line and the table by area are the figures of the rows', () => {
-  const figures = (line, ...table) => `${line}\n\n| Area | enforced | ratcheted | planned | withdrawn | All |\n|---|---|---|---|---|---|\n${table.join('\n')}\n\n${rulebook(row('R-ERR-1', 'errors.md', 'enforced'), row('R-ERR-2', 'errors.md'), row('I1', 'errors.md'))}`;
-  const line = '3 rows: 1 enforced, 0 ratcheted, 2 planned, 0 withdrawn';
-  const [err, invariant] = ['| ERR | 1 | 0 | 1 | 0 | 2 |', '| invariant | 0 | 0 | 1 | 0 | 1 |'];
+  const figures = (line, ...table) => `${line}\n\n| Area | enforced | ratcheted | planned | review | withdrawn | All |\n|---|---|---|---|---|---|---|\n${table.join('\n')}\n\n${rulebook(row('R-ERR-1', 'errors.md', 'enforced'), row('R-ERR-2', 'errors.md'), row('I1', 'errors.md'))}`;
+  const line = '3 rows: 1 enforced, 0 ratcheted, 2 planned, 0 review, 0 withdrawn';
+  const [err, invariant] = ['| ERR | 1 | 0 | 1 | 0 | 0 | 2 |', '| invariant | 0 | 0 | 1 | 0 | 0 | 1 |'];
   assert.deepEqual(countProblems(figures(line, err, invariant)), []);
   only(countProblems(figures(line.replace('1 enforced', '0 enforced'), err, invariant)), /rulebook\.md:1: the count line says 3 rows: 0 enforced.* and the rows are 3 rows: 1 enforced/);
-  only(countProblems(figures(line, err.replace('1 | 0 | 1', '0 | 0 | 2'), invariant)), /rulebook\.md:5: the row of ERR says 0 \| 0 \| 2 \| 0 \| 2, and the rows are 1 \| 0 \| 1 \| 0 \| 2/);
+  only(countProblems(figures(line, err.replace('1 | 0 | 1', '0 | 0 | 2'), invariant)), /rulebook\.md:5: the row of ERR says 0 \| 0 \| 2 \| 0 \| 0 \| 2, and the rows are 1 \| 0 \| 1 \| 0 \| 0 \| 2/);
   only(countProblems(figures(line, err)), /the table by area has no row of invariant/);
   only(countProblems(figures('', err, invariant)), /has no count line/);
 });
@@ -135,7 +135,7 @@ const lints = (unwrap, { denies = true, reason = '[R-ERR-2] ask first' } = {}) =
 test('R-CHECK-1: an enforced rule is named by a check that prints it or a lint that is on', () => {
   const rows = rulebookRows(rulebook(...['R-ERR-1', 'R-ERR-2', 'I1'].map((id) => row(id, 'errors.md', 'enforced (`a.rs`)')), row('I2', 'errors.md')));
   const printed = { 'tests/a.test.ts': says('I1') };
-  const problems = (checks, found, waiting = {}) => enforcedRowProblems(rows, checks, found, waiting);
+  const problems = (checks, found) => enforcedRowProblems(rows, checks, found);
   assert.deepEqual(problems(printed, lints('"warn"')), []);
   assert.deepEqual(problems(printed, lints('{ level = "deny", priority = 1 }', { denies: true })), []);
 
@@ -145,36 +145,74 @@ test('R-CHECK-1: an enforced rule is named by a check that prints it or a lint t
   assert.match(off[0], /R-ERR-1 is named beside a lint that holds nothing: the lint `unwrap_used` is at level allow/);
   assert.match(off[1], /R-ERR-1 is enforced and no check prints its id/);
   assert.match(problems(printed, lints('"warn"', { denies: false }))[0], /at level warn and the lint command does not deny warnings/);
-  only(enforcedRowProblems(rows.filter(({ id }) => id !== 'R-ERR-2'), printed, lints('"warn"'), {}), /a lint names `\[R-ERR-2\]`, which the rulebook does not hold/);
+  only(enforcedRowProblems(rows.filter(({ id }) => id !== 'R-ERR-2'), printed, lints('"warn"')), /a lint names `\[R-ERR-2\]`, which the rulebook does not hold/);
+});
+
+test('R-CHECK-1: a ratcheted rule is named by a check too', () => {
+  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'ratcheted: a list')));
+  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': says('I1') }, []), []);
+  only(enforcedRowProblems(rows, {}, []), /^\[R-CHECK-1\] I1 is ratcheted and no check prints its id/);
+});
+
+const SLICES = `### 2.1 How each slice stands
+
+| State | Slices | Rules still owed |
+|---|---|---|
+| built | S01, S05 (S05a and S05b) | |
+| built in part | S10 | S10: I1 |
+| not started | S16 | |
+| refused | S07 | |
+`;
+
+test('R-CHECK-1: a planned rule waits for a slice that can still bring it, or for a first event', () => {
+  const slices = sliceStates(SLICES);
+  assert.deepEqual([...slices.keys()], ['S01', 'S05', 'S05a', 'S05b', 'S10', 'S16', 'S07']);
+  const problems = (state, id = 'R-ERR-1') => plannedRowProblems(rulebookRows(rulebook(row(id, 'errors.md', state), ...(id === 'I1' ? [] : [row('I1', 'errors.md')]))), slices);
+  for (const state of ['planned, S16', 'enforced for a, built with S01; the rest planned, S16', 'planned, the first slice that sends one', 'enforced', 'review']) assert.deepEqual(problems(state), [], state);
+  only(problems('planned, S01'), /^\[R-CHECK-1\] R-ERR-1 is planned for S01, which is built .*say `review` or `withdrawn`/);
+  only(problems('enforced for a; planned for b: S05b'), /R-ERR-1 is planned for S05b, which is built/);
+  only(problems('planned, S16 (a), S07 (b)'), /R-ERR-1 is planned for S07, which is refused/);
+  only(problems('planned, S10'), /R-ERR-1 is planned for S10, which is built and does not owe it/);
+  only(problems('planned, S99'), /R-ERR-1 is planned for S99, which has no state/);
+  only(problems('planned, no check can hold it'), /R-ERR-1 is planned and names no slice and no first event/);
+  only(problems('enforced', 'I1'), /S10 is said to owe I1, whose row does not wait for it: take I1 off/);
+  only(plannedRowProblems([], sliceStates(SLICES.replace('| refused |', '| done |'))).filter((problem) => !/owe/.test(problem)), /S07 has the state `done`, which is none of built/);
+});
+
+test('R-CHECK-1: a rule held by review says why', () => {
+  const rows = (mechanism) => rulebookRows(rulebook(row('I1', 'errors.md', 'review').replace('| suite |', `| ${mechanism} |`)));
+  assert.deepEqual(reviewRowProblems(rows('review: no lint can tell')), []);
+  only(reviewRowProblems(rows('suite')), /^\[R-CHECK-1\] I1 is held by review and its mechanism does not say why/);
+  assert.deepEqual(listed(rows('review: no lint can tell'), 'review'), ['I1: review: no lint can tell']);
+  assert.deepEqual(listed(rulebookRows(files()[RULEBOOK]), 'S10'), ['R-ERR-1: planned, S10', 'R-ERR-2: planned, S10', 'I1: planned, S10']);
+});
+
+const lists = ({ commands = ['old'], modules = ['git', 'vault'], edges = ['git -> vault'], shell_commands = [] } = {}) =>
+  Object.entries({ commands, shell_commands, modules, edges }).map(([list, names]) => `${list} = [\n${names.map((name) => `    "${name}",\n`).join('')}]\n`).join('\n');
+
+test('R1, T20 and R11: a line that joins a closed list of shrinking-lists.toml is refused', () => {
+  const joined = (after, checks = {}) => joinedLines(lists(), lists(after), checks);
+  assert.deepEqual(joined({ commands: [], modules: ['git'], edges: [], shell_commands: ['tray'] }), []);
+  only(joined({ commands: ['old', 'new_one'] }), /^\[R1\] `new_one` joined `commands` of .*pnpm operation:new/);
+  only(joined({ commands: ['new_one'] }), /^\[R1\]/);
+  only(joined({ modules: ['git', 'vault', 'lamp'] }), /^\[T20\] `lamp` joined `modules`.*a new domain starts as a crate/);
+  only(joined({ edges: ['git -> vault', 'vault -> git'] }), /^\[R11\] `vault -> git` joined `edges`.*pass the value in/);
+  assert.deepEqual(joined({ modules: ['git', 'folder'], edges: ['git -> folder'] }), [], 'a module renamed');
+  only(joined({ modules: ['git', 'folder'], edges: ['git -> folder', 'folder -> git'] }), /^\[R11\] `folder -> git`/);
+  assert.deepEqual(joinedLines(null, lists({ commands: ['new_one'] }), {}), [], 'with nothing to compare with it says nothing');
+});
+
+test('R1: a command that takes a turn of a repository joins the list', () => {
+  const file = (body) => ({ 'src-tauri/src/git/new_one.rs': `#[tauri::command]\npub async fn new_one() { ${body} }\n#[tauri::command]\nfn next() { Turns::of_the_app() }\n` });
+  const joined = (checks) => joinedLines(lists(), lists({ commands: ['old', 'new_one'] }), checks);
+  assert.deepEqual(joined(file('run_blocking(|| Turns::of_the_app().wait([]))')), []);
+  only(joined(file('')), /^\[R1\]/);
 });
 
 test('a row whose message is that of another rule is held by the check that prints that one', () => {
   const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced').replace('"[I1] a \\| b"', 'that of T1: "a line is missing"')));
-  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': says('T1') }, [], {}), []);
-  only(enforcedRowProblems(rows, { 'a.rs': says('T2') }, [], {}), /I1 is enforced and no check prints its id: .* with `\[T1\] `/);
-});
-
-test('an id that waits for its tests leaves the list once it is printed or its rule is not enforced', () => {
-  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced'), row('I2', 'errors.md')));
-  const waits = { file: 'a.rs', tests: ['quit_ends'] };
-  const holding = '    #[test]\n    fn quit_ends() {}\n';
-  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': holding }, [], { I1: waits }), []);
-  only(enforcedRowProblems(rows, { 'a.rs': `${holding}${says('I1')}` }, [], { I1: waits }), /I1 is in ID_NOT_PRINTED_YET and waits for nothing/);
-  only(enforcedRowProblems(rows, { 'a.rs': `${holding}${says('I1')}` }, [], { I2: waits }), /I2 is in ID_NOT_PRINTED_YET and waits for nothing/);
-});
-
-test('an id that waits for its tests loses its exception with them', () => {
-  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced')));
-  const found = (text, waits = { file: 'a.rs', tests: ['quit_ends'] }) => enforcedRowProblems(rows, { 'a.rs': text }, [], { I1: waits });
-  for (const gone of ['', 'fn quit_ends() {}\n', '// #[test]\nfn quit_ends() {}\n', '#[test]\n#[ignore]\nfn quit_ends() {}\n', '#[test]\nfn quit_ends_late() {}\n']) {
-    only(found(gone), /^\[R-CHECK-1\] I1 is in ID_NOT_PRINTED_YET and its tests quit_ends no longer run in a\.rs/);
-  }
-  assert.deepEqual(found('#[test]\n#[cfg(unix)]\nfn quit_ends() {}\n'), []);
-  only(found('', 'later'), /I1 is in ID_NOT_PRINTED_YET and names no file with the tests that hold it/);
-});
-
-test('ID_NOT_PRINTED_YET only shrinks: a removal lowers this count, and nothing raises it', () => {
-  assert.equal(Object.keys(ID_NOT_PRINTED_YET).length, 1);
+  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': says('T1') }, []), []);
+  only(enforcedRowProblems(rows, { 'a.rs': says('T2') }, []), /I1 is enforced and no check prints its id: .* with `\[T1\] `/);
 });
 
 test('R-TEST-14: a check script that names a rule has a test beside it that names it', () => {

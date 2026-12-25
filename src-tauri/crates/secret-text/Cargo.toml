@@ -1,0 +1,18 @@
+[package]
+name = "secret-text"
+version = "0.1.0"
+description = "Which names, words and addresses hold a secret, and a text with them masked"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

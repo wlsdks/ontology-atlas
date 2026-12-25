@@ -245,9 +245,84 @@
           "slug": "organization/goals/faster-refunds",
           "title": "Faster refunds",
           "to": "organization/roles/finance-lead"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Rui",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: Rui took over the claims team on November 1.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": "2026-11-01",
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "held_by",
+          "slug": "organization/roles/claims-team-lead",
+          "title": "Claims team lead",
+          "to": null
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Claims team lead",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: The claims database is ours now.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "owned_by",
+          "slug": "organization/systems/claims-db",
+          "title": "Claims database",
+          "to": "organization/roles/claims-team-lead"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "2026-03-01",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: Operations office was merged into finance in March.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "ended",
+          "slug": "organization/units/operations-office",
+          "title": "Operations office",
+          "to": null
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "around 450",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: We pay around 450 refunds a month.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "fact:refunds a month",
+          "slug": "organization/work/refund-approval",
+          "title": "Refund approval",
+          "to": null
         }
       ],
-      "lastWordMore": 4,
       "owed": [],
       "promised": [],
       "saidAbout": [],
@@ -444,7 +519,6 @@
           "to": null
         }
       ],
-      "lastWordMore": 0,
       "owed": [],
       "promised": [
         {

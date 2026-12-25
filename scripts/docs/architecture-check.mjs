@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Checks the design package in docs/architecture/ against its own rulebook: section 5 of
 // detail/rulebook.md (each rule has one owner statement and one row), R-JOINT-1 of detail/joints.md,
-// and R-CHECK-1 of detail/conventions.md: each id a check prints is in the rulebook, and each rule
-// the rulebook calls enforced is named by the check or the lint that holds it.
+// and R-CHECK-1 of detail/conventions.md: each id a check prints is in the rulebook, each rule the
+// rulebook calls enforced or ratcheted is named by the check or the lint that holds it, and each rule
+// it calls planned waits for a slice that migration.md does not call built. Beside them it compares
+// the lists of src-tauri/shrinking-lists.toml that take no new line with the merge base.
 //
 //   pnpm architecture:check
 //   pnpm architecture:check -- --rule R-PERS-1     # the rule's sentence, from its owner file
+//   pnpm architecture:check -- --list S16          # the rules that wait for a slice, or stand in a state (review)
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,28 +22,17 @@ const PACKAGE = 'docs/architecture';
 const RULEBOOK = `${PACKAGE}/detail/rulebook.md`;
 const JOINTS = `${PACKAGE}/detail/joints.md`;
 const BUDGETS = `${PACKAGE}/quality-and-budgets.md`;
+const MIGRATION = `${PACKAGE}/migration.md`;
+const LISTS = 'src-tauri/shrinking-lists.toml';
 
 /** Fewer than these mean the walk or a table's shape broke, not that the package is clean. */
-export const AT_LEAST = Object.freeze({ files: 25, rows: 250, joints: 16, checkFiles: 1_000 });
-
-/**
- * Enforced rules whose tests cannot print the id yet, each with those tests, so the rule loses its
- * exception when they go. An entry leaves with the change that adds the id, and the test beside this
- * file holds how many are left; none is added.
- */
-export const ID_NOT_PRINTED_YET = Object.freeze({
-  // Open branches change this file; S05 gives the tests the id with each stage its bound.
-  'R-LIFE-2': {
-    file: 'src-tauri/src/lib.rs',
-    tests: ['exit_stops_agents_and_waits_for_running_work', 'a_non_exit_event_leaves_work_running', 'the_event_loop_routes_every_event_through_the_shutdown_path'],
-  },
-});
+export const AT_LEAST = Object.freeze({ files: 25, rows: 250, joints: 16, slices: 37, checkFiles: 1_000 });
 
 const MANIFEST = 'src-tauri/Cargo.toml';
 const CLIPPY = 'src-tauri/clippy.toml';
 
 const ID = String.raw`(?:R-[A-Z]+-\d+|[CIRT]\d+)`;
-const STATES = ['enforced', 'ratcheted', 'planned', 'withdrawn'];
+const STATES = ['enforced', 'ratcheted', 'planned', 'review', 'withdrawn'];
 const JOINT_STATUS = /^\*\*(?:shown\b|accepted risk\*\* \([^)]*\bA\d+\b)/;
 
 const cellsOf = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((cell) => cell.trim());
@@ -66,6 +58,7 @@ export function rulebookRows(text) {
         mechanism,
         message,
         state: STATES.find((name) => state.startsWith(name)),
+        stateCell: state,
       });
     }
   });
@@ -219,21 +212,111 @@ export function lintIds({ manifest, clippy, denies }) {
   });
 }
 
-/** The tests of an entry of `ID_NOT_PRINTED_YET` that no longer run, or `null` when it names none. */
-function goneTests(waits, checks) {
-  if (!waits.file || !waits.tests?.length) return null;
-  const text = checks[waits.file] ?? '';
-  return waits.tests.filter((name) => {
-    const marks = new RegExp(String.raw`^((?:[ \t]*#\[[^\n]*\]\n)+)[ \t]*fn ${name}\(`, 'm').exec(text)?.[1] ?? '';
-    return !/#\[test\]/.test(marks) || /#\[ignore\b/.test(marks);
+const SLICE = /\bS\d\d?[a-z]?\b/g;
+const SLICE_STATES = ['built', 'built in part', 'not started', 'held', 'refused', 'dropped'];
+
+/** The table of migration.md that says how each slice stands: its state, and for one built in part the rules it still owes. */
+export function sliceStates(text) {
+  const table = /^\| State \| Slices \| Rules still owed \|\n\|[-|\s]+\|\n((?:\|.*\n)+)/m.exec(text)?.[1] ?? '';
+  return new Map(
+    table.trimEnd().split('\n').filter(Boolean).flatMap((line) => {
+      const [state, slices, owed] = cellsOf(line);
+      const owes = Object.fromEntries(owed.split(';').map((part) => part.split(':')).map(([slice, ids = '']) => [slice.trim(), ids.split(',').map((id) => id.trim())]));
+      return [...slices.matchAll(SLICE)].map(([slice]) => [slice, { state, owes: owes[slice] ?? [] }]);
+    }),
+  );
+}
+
+/** The slices, and whether an event, that the planned part of a row's state waits for; `null` where nothing is planned. */
+function waitsFor(row) {
+  const planned = (row.stateCell ?? '').split(';').map((clause) => /\bplanned\b.*/.exec(clause)?.[0]).filter(Boolean);
+  if (planned.length === 0) return null;
+  const text = planned.join(' ');
+  return { slices: [...new Set([...text.matchAll(SLICE)].map(([slice]) => slice))], isAnEvent: /\bthe first\b/.test(text) };
+}
+
+/** Each rule that is planned waits for something that can still come, and each rule a slice owes is planned for it. */
+export function plannedRowProblems(rows, slices) {
+  const instead = 'name the check that holds it (enforced), the slice or the first event that will bring one, or say `review` or `withdrawn`';
+  return [
+    ...[...slices].filter(([, { state }]) => !SLICE_STATES.includes(state)).map(([slice, { state }]) => `${MIGRATION}: ${slice} has the state \`${state}\`, which is none of ${SLICE_STATES.join(', ')}`),
+    ...rows.flatMap((row) => {
+      const waits = waitsFor(row);
+      if (!waits) return [];
+      const at = `(${RULEBOOK}:${row.line})`;
+      if (waits.slices.length === 0 && !waits.isAnEvent) return [`[R-CHECK-1] ${row.id} is planned and names no slice and no first event: ${instead} ${at}`];
+      return waits.slices.flatMap((slice) => {
+        const { state, owes } = slices.get(slice) ?? {};
+        if (!state) return [`[R-CHECK-1] ${row.id} is planned for ${slice}, which has no state in ${MIGRATION}, section 2.1: add it there ${at}`];
+        if (['built', 'refused', 'dropped'].includes(state)) return [`[R-CHECK-1] ${row.id} is planned for ${slice}, which is ${state} (${MIGRATION}, section 2.1): ${instead} ${at}`];
+        if (state === 'built in part' && !owes.includes(row.id)) return [`[R-CHECK-1] ${row.id} is planned for ${slice}, which is built and does not owe it (${MIGRATION}, section 2.1): ${instead} ${at}`];
+        return [];
+      });
+    }),
+    ...[...slices].flatMap(([slice, { owes }]) =>
+      owes
+        .filter((id) => !waitsFor(rows.find((row) => row.id === id) ?? {})?.slices.includes(slice))
+        .map((id) => `[R-CHECK-1] ${slice} is said to owe ${id}, whose row does not wait for it: take ${id} off the slice's line in ${MIGRATION}, section 2.1`)),
+  ];
+}
+
+/** A rule no check holds says so in its mechanism, with the reason. */
+export function reviewRowProblems(rows) {
+  return rows
+    .filter((row) => row.state === 'review' && !row.mechanism.startsWith('review: '))
+    .map((row) => `[R-CHECK-1] ${row.id} is held by review and its mechanism does not say why: start that cell with \`review: <reason>\` (${RULEBOOK}:${row.line})`);
+}
+
+/** The names of each list of shrinking-lists.toml. */
+export function namesByList(text) {
+  const lists = {};
+  let list = null;
+  for (const line of text.split('\n')) {
+    list = /^(\w+) = \[/.exec(line)?.[1] ?? list;
+    const name = /^\s*"(.*)",?\s*$/.exec(line)?.[1];
+    if (list && name) (lists[list] ??= []).push(name);
+  }
+  return lists;
+}
+
+/** Whether the command is the one kind that may still join: it takes a repository's turn (acts.md 4.1). */
+function takesATurn(command, checks) {
+  return Object.entries(checks).some(([file, text]) => {
+    if (!file.startsWith('src-tauri/src/')) return false;
+    const [, body] = text.split(new RegExp(String.raw`\bfn ${command}\b`));
+    return body !== undefined && body.split('#[tauri::command')[0].includes('Turns::of_the_app()');
   });
 }
 
 /**
- * R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. A row
- * whose message is "that of X" is held by the check that prints X.
+ * Lines that joined a list of what the app crate still holds from before the catalogue. The Rust test
+ * asks for the line of whatever the code has, so a line typed by hand would satisfy it. `before` is
+ * the file at the merge base, or `null` when there is none to compare with. One module gone and one
+ * new is a module renamed, and its edges are read under its new name.
  */
-export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTED_YET) {
+export function joinedLines(before, after, checks) {
+  if (before === null) return [];
+  const [was, now] = [namesByList(before), namesByList(after)];
+  const joined = (list, had = was[list] ?? []) => (now[list] ?? []).filter((name) => !had.includes(name));
+  const gone = (was.modules ?? []).filter((name) => !(now.modules ?? []).includes(name));
+  const isRenamed = gone.length === 1 && joined('modules').length === 1;
+  const renamed = (name) => (isRenamed && name === gone[0] ? joined('modules')[0] : name);
+  const edges = (was.edges ?? []).map((edge) => edge.split(' -> ').map(renamed).join(' -> '));
+  const refused = (id, list, name, instead) => `[${id}] \`${name}\` joined \`${list}\` of ${LISTS}, which takes no new line: ${instead}`;
+  return [
+    ...joined('commands')
+      .filter((name) => !takesATurn(name, checks))
+      .map((name) => refused('R1', 'commands', name, 'declare it as an operation, `pnpm operation:new`; only a command that takes a repository\'s turn joins, which `--kind=act --changes=repository` writes')),
+    ...(isRenamed ? [] : joined('modules')).map((name) => refused('T20', 'modules', name, 'a new domain starts as a crate, `pnpm operation:new -- --domain=<new>`')),
+    ...joined('edges', edges).map((edge) => refused('R11', 'edges', edge, 'pass the value in where the root calls, or put what both modules need in a crate')),
+  ];
+}
+
+/**
+ * R-CHECK-1's other half: each enforced or ratcheted rule is named by the check or the lint that holds
+ * it. A row whose message is "that of X" is held by the check that prints X.
+ */
+export function enforcedRowProblems(rows, checks, lints) {
   const held = new Set([...Object.values(checks).flatMap((text) => printedIds(text).map(({ id }) => id)), ...lints.filter((lint) => !lint.off).map(({ id }) => id)]);
   const known = new Set(rows.map((row) => row.id));
   const printsFor = (row) => new RegExp(`^that of (${ID})\\b`).exec(row.message)?.[1] ?? row.id;
@@ -241,16 +324,8 @@ export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTE
     ...lints.filter((lint) => lint.off).map((lint) => `[R-CHECK-1] ${lint.id} is named beside a lint that holds nothing: ${lint.off} (${lint.at})`),
     ...lints.filter((lint) => !known.has(lint.id)).map((lint) => `[R-CHECK-1] a lint names \`[${lint.id}]\`, which the rulebook does not hold: ${lint.at}`),
     ...rows
-      .filter((row) => row.state === 'enforced' && !held.has(row.id) && !held.has(printsFor(row)) && !Object.hasOwn(waiting, row.id))
-      .map((row) => `[R-CHECK-1] ${row.id} is enforced and no check prints its id: start the failure message of the check that holds it with \`[${printsFor(row)}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
-    ...Object.keys(waiting)
-      .filter((id) => held.has(id) || rows.find((row) => row.id === id)?.state !== 'enforced')
-      .map((id) => `[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and waits for nothing: remove its entry`),
-    ...Object.entries(waiting).flatMap(([id, waits]) => {
-      const gone = goneTests(waits, checks);
-      if (gone?.length === 0) return [];
-      return [`[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and ${gone ? `its tests ${gone.join(', ')} no longer run in ${waits.file}` : 'names no file with the tests that hold it'}: name the tests that hold the rule today, or correct the row's state`];
-    }),
+      .filter((row) => ['enforced', 'ratcheted'].includes(row.state) && !held.has(row.id) && !held.has(printsFor(row)))
+      .map((row) => `[R-CHECK-1] ${row.id} is ${row.state} and no check prints its id: start the failure message of the check that holds it with \`[${printsFor(row)}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
   ];
 }
 
@@ -312,14 +387,24 @@ function readLints(root) {
   return lintIds({ manifest: read(MANIFEST), clippy: read(CLIPPY), denies: / -- -D warnings\b/.test(RUST_LINT_COMMAND) });
 }
 
-export function check(files, checks, lints) {
+/** The text of `file` where this branch left the main one, or `null` when git knows no such place or no such file. */
+function atMergeBase(root, file) {
+  const git = (args) => {
+    const { status, stdout } = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
+    return status === 0 ? stdout : null;
+  };
+  const base = [process.env.DECISION_BASE_REF, 'origin/main', 'main'].filter(Boolean).map((ref) => git(['merge-base', 'HEAD', ref])?.trim()).find(Boolean);
+  return base ? git(['show', `${base}:${file}`]) : null;
+}
+
+export function check(files, checks, lints, lists = { before: null, after: '' }) {
   const rows = rulebookRows(files[RULEBOOK] ?? '');
   const joints = jointProblems(files[JOINTS] ?? '');
-  const counts = { files: Object.keys(files).length, rows: rows.length, joints: joints.count, checkFiles: Object.keys(checks).length };
+  const counts = { files: Object.keys(files).length, rows: rows.length, joints: joints.count, slices: sliceStates(files[MIGRATION] ?? '').size, checkFiles: Object.keys(checks).length };
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
     .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
+  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...plannedRowProblems(rows, sliceStates(files[MIGRATION] ?? '')), ...reviewRowProblems(rows), ...joinedLines(lists.before, lists.after, checks), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */
@@ -330,6 +415,11 @@ export function ruleText(files, id) {
   return `${id}. ${statement.sentence}\n${statement.file}:${statement.line} (${row.state}; row: ${RULEBOOK}:${row.line})`;
 }
 
+/** What `--list` prints: the rows that wait for a slice, or stand in a state. */
+export function listed(rows, wanted) {
+  return rows.filter((row) => row.state === wanted || waitsFor(row)?.slices.includes(wanted)).map((row) => `${row.id}: ${row.state === 'review' ? row.mechanism : row.stateCell}`);
+}
+
 function main(args) {
   const files = readPackage(ROOT);
   if (args[0] === '--rule' && args.length === 2) {
@@ -338,8 +428,14 @@ function main(args) {
     console.log(text);
     return;
   }
-  if (args.length > 0) throw new Error('usage: pnpm architecture:check [-- --rule <id>]');
-  const { counts, problems } = check(files, readChecks(ROOT), readLints(ROOT));
+  if (args[0] === '--list' && args.length === 2) {
+    const found = listed(rulebookRows(files[RULEBOOK] ?? ''), args[1]);
+    console.log(found.length > 0 ? found.join('\n') : `no rule waits for ${args[1]} or stands in that state`);
+    return;
+  }
+  if (args.length > 0) throw new Error('usage: pnpm architecture:check [-- --rule <id> | --list <slice or state>]');
+  const lists = { before: atMergeBase(ROOT, LISTS), after: readFileSync(path.join(ROOT, LISTS), 'utf8') };
+  const { counts, problems } = check(files, readChecks(ROOT), readLints(ROOT), lists);
   if (problems.length > 0) throw new Error(`${problems.length} problem(s):\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
   console.log(`[architecture:check] ok · ${counts.rows} rules in ${counts.files} files, ${counts.joints} joints, ids printed by ${counts.checkFiles} check files`);
 }

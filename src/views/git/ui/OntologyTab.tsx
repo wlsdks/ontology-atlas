@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { AtlasGitPanel, useStaleConcepts, type RemoteAction } from "@/widgets/atlas-git-panel";
+import { AtlasGitPanel, useConceptCodeStates, type RemoteAction } from "@/widgets/atlas-git-panel";
 
 import { useOntologyGraph } from "../model/use-ontology-graph";
 
@@ -14,6 +14,6 @@ export function OntologyTab(props: {
   unreadable: (reason: string | null, retry: () => void) => ReactNode;
 }) {
   const graph = useOntologyGraph();
-  const staleIds = useStaleConcepts(graph?.nodes);
-  return <AtlasGitPanel {...props} graph={graph} staleIds={staleIds} className="flex-1" />;
+  const codeStates = useConceptCodeStates(graph?.nodes);
+  return <AtlasGitPanel {...props} graph={graph} codeStates={codeStates} className="flex-1" />;
 }

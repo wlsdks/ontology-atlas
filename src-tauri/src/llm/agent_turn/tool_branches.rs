@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use super::ordered_json::{self, Json};
-use super::protocol::{GateAnswer, ShownKind, ToolGate, ToolOutcome};
+use super::protocol::{ShownKind, ToolGate, ToolOutcome};
 use super::provider::{AgentTool, NormalizedToolCall};
 use super::scope::counted_chars;
 
@@ -118,6 +118,29 @@ pub(crate) struct GateQuestion<'a> {
     pub args: &'a Json,
     pub gate: ToolGate,
     pub previews: bool,
+}
+
+/// What a gated call may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GateAnswer {
+    /// Send the read; `false` refuses it unsent (a path outside the opened folders).
+    Read { send: bool },
+    /// `apply`: the write goes now without a card. `may_preview`: a `confirm: false` preview of
+    /// these arguments may run before the person decides.
+    Write { apply: bool, may_preview: bool },
+}
+
+impl GateAnswer {
+    /// Nothing is read, previewed or applied.
+    pub(crate) const fn refusing(gate: ToolGate) -> Self {
+        match gate {
+            ToolGate::Read => Self::Read { send: false },
+            ToolGate::Write => Self::Write {
+                apply: false,
+                may_preview: false,
+            },
+        }
+    }
 }
 
 /// What the call's surroundings provide: the server, the gate, and where a held write goes.

@@ -134,7 +134,9 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyFailed": "Could not copy",
-      "saveAsNew": "Save as a new document"
+      "saveAsNew": "Save as a new document",
+      "cannotSave": "This cannot be saved: its document is no longer in the folder, or can no longer be read as a concept. Copy your text before you close this.",
+      "discard": "Discard my text"
     },
     "saveIdentityUid": "This line (uid) is the permanent id that keeps the document recognizable even after a rename, so it cannot be changed. Restore the uid line, or delete only that line and save: Atlas then writes the right one.",
     "saveIdentityHistory": "This line (merged_uids) records the documents merged into this one, so it cannot be edited here. Restore that line and the save will go through.",
@@ -265,10 +267,7 @@
       "newDocButtonLabel": "New document",
       "newDocDisabledHint": "Open your ontology folder to create documents: click to pick one",
       "review": {
-        "raisedHeader": "To decide · {count}",
-        "changedHeader": "Changed after review · {count}",
         "docChipRaised": "To decide",
-        "unverifiableHeader": "Could not be checked · {count}",
         "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
         "reviewedOn": "checked {date}",
         "reviewedOnTitle": "The day a person read this document and said the meaning was right",

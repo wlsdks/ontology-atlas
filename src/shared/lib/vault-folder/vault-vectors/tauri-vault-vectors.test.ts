@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: tauriApiMock.listen,
 }));
 
-import { vaultIndexPreference } from '../vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 import {
   deleteVectorModel,
   revealVectorModel,

@@ -6,10 +6,13 @@
 )]
 use std::path::Path;
 
+use act_door::Turn;
 use serde::Serialize;
 
 use super::repo::find_repo_root;
-use super::runner::run_git;
+use super::repository_commit::running::Doing;
+use super::runner::{LocalRun, run_git};
+use super::turn::in_turn;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
 
@@ -106,7 +109,7 @@ pub enum GitIdentitySet {
 pub fn git_identity(vault_path: String) -> Result<Option<GitIdentity>, String> {
     crate::blocking::in_place(|| {
         let surroundings = Surroundings::of_this_process();
-        let Some(repo_root) = repository(&vault_path)? else {
+        let Some(repo_root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
             return Ok(None);
         };
         read_identity(&repo_root, &surroundings).map(Some)
@@ -115,35 +118,36 @@ pub fn git_identity(vault_path: String) -> Result<Option<GitIdentity>, String> {
 
 /// Only on a press. Writes `user.name` and `user.email` to this repository's own settings file and
 /// nowhere else, both or neither.
-#[tauri::command(async)]
-pub fn git_identity_set(
+#[tauri::command]
+pub async fn git_identity_set(
     vault_path: String,
     name: String,
     email: String,
 ) -> Result<Option<GitIdentitySet>, String> {
-    crate::blocking::in_place(|| {
+    in_turn(vault_path, Doing::Settings, move |turn, vault| {
         let surroundings = Surroundings::of_this_process();
-        let Some(repo_root) = repository(&vault_path)? else {
+        let Some(repo_root) = find_repo_root(vault)? else {
             return Ok(None);
         };
-        set_identity(&repo_root, &surroundings, &name, &email).map(Some)
+        set_identity(turn, &repo_root, &surroundings, &name, &email).map(Some)
     })
+    .await
 }
 
 /// Only on a press. Puts back what stood there before the [`git_identity_set`] that answered `undo`.
-#[tauri::command(async)]
-pub fn git_identity_undo(vault_path: String, undo: u32) -> Result<Option<GitIdentity>, String> {
-    crate::blocking::in_place(|| {
+#[tauri::command]
+pub async fn git_identity_undo(
+    vault_path: String,
+    undo: u32,
+) -> Result<Option<GitIdentity>, String> {
+    in_turn(vault_path, Doing::Settings, move |turn, vault| {
         let surroundings = Surroundings::of_this_process();
-        let Some(repo_root) = repository(&vault_path)? else {
+        let Some(repo_root) = find_repo_root(vault)? else {
             return Ok(None);
         };
-        undo_identity(&repo_root, &surroundings, undo).map(Some)
+        undo_identity(turn, &repo_root, &surroundings, undo).map(Some)
     })
-}
-
-fn repository(vault_path: &str) -> Result<Option<std::path::PathBuf>, String> {
-    find_repo_root(&GrantedVault::named_or_code(vault_path)?)
+    .await
 }
 
 fn read_identity(repo_root: &Path, surroundings: &Surroundings) -> Result<GitIdentity, String> {
@@ -213,7 +217,7 @@ fn carried(
 ) -> Result<Option<(String, String)>, String> {
     // Without this Git makes an email up from the computer's name.
     let args = ["-c", "user.useConfigOnly=true", "var", "GIT_AUTHOR_IDENT"];
-    let output = surroundings.git(repo_root, &[settings, &args].concat())?;
+    let output = surroundings.git(repo_root, LocalRun::Read, &[settings, &args].concat())?;
     if !output.success() {
         return Ok(None);
     }
@@ -243,6 +247,7 @@ fn is_in_last_commits(repo_root: &Path, email: &str) -> bool {
 }
 
 fn set_identity(
+    turn: &Turn,
     repo_root: &Path,
     surroundings: &Surroundings,
     name: &str,
@@ -260,7 +265,7 @@ fn set_identity(
         Place::Own(config) => config,
         Place::Elsewhere(elsewhere) => return Ok(GitIdentitySet::Elsewhere(elsewhere)),
     };
-    let mut locked = LockedConfig::of(repo_root, surroundings, config)?;
+    let mut locked = LockedConfig::of(turn, repo_root, surroundings, config)?;
     let undo = Undo::before(&locked)?;
     for (field, value) in wanted {
         locked.set(field, value)?;
@@ -290,6 +295,7 @@ fn set_identity(
 }
 
 fn undo_identity(
+    turn: &Turn,
     repo_root: &Path,
     surroundings: &Surroundings,
     number: u32,
@@ -302,7 +308,7 @@ fn undo_identity(
     if undo.config != config {
         return Err(coded("git-identity-undo-gone", ""));
     }
-    let mut locked = LockedConfig::of(repo_root, surroundings, config.to_path_buf())?;
+    let mut locked = LockedConfig::of(turn, repo_root, surroundings, config.to_path_buf())?;
     undo.put_back(&mut locked)?;
     locked.take_place()?;
     undo::forget(number);

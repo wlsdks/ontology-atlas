@@ -6,6 +6,7 @@
  * product's own `invoke`, `Channel` and `listen` reach it unchanged. Source text is read by the app's
  * Rust code (`site-data serve`), as in the browser fake.
  */
+import type { ConnectorsChangeAsked } from '@/shared/contract/vault';
 import {
   OFF_VECTOR_STATUS,
   type VectorFailure,
@@ -18,11 +19,15 @@ import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
+import { connectorsChangeAnswer } from './connectors-change-answer';
 import { invokeOf } from './fake-operations';
 import { createOpenVaultBridge } from './open-vault-bridge';
 import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
+import { writeRuleFakes } from './write-rule-stand-in';
+
+const CONNECTORS = '.ontology-atlas/connectors.json';
 
 type JsonRecord = Record<string, unknown>;
 type JsonRpcId = number | string;
@@ -140,7 +145,8 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const scenario = options.scenario ?? 'successful-write';
   const runtimeIds = options.runtimes === 'none' ? [] : options.runtimes ?? null;
   const runtimes = runtimeIds === null ? [RUNTIME] : runtimeIds.map((id) => LIBRARY_RUNTIMES[id]);
-  const modes = options.modes ?? [{ id: 'default', name: 'Default' }];
+  // Codex lists the mode Atlas sets it to; one that is not listed does not count as asking.
+  const modes = options.modes ?? [{ id: 'default', name: 'Default' }, ...(runtimeIds?.includes('codex-acp') ? [{ id: 'read-only', name: 'Read only' }] : [])];
   const files = new Map<string, Uint8Array>();
   const mtimes = new Map<string, number>();
   let nextMtime = options.mtime ?? 1_727_000_000_000;
@@ -361,7 +367,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
-  const operation = invokeOf(recordFakes(text, () => files.keys()), (command, args) => {
+  const operation = invokeOf({ ...recordFakes(text, () => files.keys()), ...writeRuleFakes }, (command, args) => {
     if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
     if (openVault.answers(command)) return openVault.invoke(command, args);
     return options.fallback?.(command, args as JsonRecord) ?? null;
@@ -526,6 +532,8 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       }
       case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
       case 'close_source_search': openVault.closeSourceSearch(args); return null;
+      case 'vault_connectors_change':
+        return connectorsChangeAnswer(args.asked as ConnectorsChangeAsked, () => text(CONNECTORS) ?? null, (written) => write(CONNECTORS, written));
       default:
         return operation(command, args);
     }

@@ -9,6 +9,26 @@
     "pressure": "normal"
   },
   "outsidePrograms": {
+    "agents": [
+      {
+        "folder": [
+          "sample-warehouse"
+        ],
+        "load": {
+          "cpuCores": 1.5,
+          "groups": [
+            {
+              "count": 3,
+              "cpuCores": 1.5,
+              "memoryBytes": 2147483648,
+              "tool": "rust"
+            }
+          ],
+          "memoryBytes": 2147483648
+        },
+        "tool": "codex"
+      }
+    ],
     "programs": [
       {
         "count": 9,
@@ -47,9 +67,7 @@
       "processes": 1,
       "script": "vite.js",
       "startedAt": 1766397540,
-      "stop": {
-        "id": 4
-      },
+      "stopPid": 311,
       "tool": "node"
     },
     {
@@ -66,7 +84,7 @@
       "processes": 1,
       "script": null,
       "startedAt": null,
-      "stop": null,
+      "stopPid": null,
       "tool": "other"
     },
     {
@@ -85,7 +103,7 @@
       "processes": 2,
       "script": "serve-built-folder.mjs",
       "startedAt": 1766395920,
-      "stop": null,
+      "stopPid": null,
       "tool": "node"
     }
   ],

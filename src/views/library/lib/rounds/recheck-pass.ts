@@ -11,6 +11,7 @@ import {
   type RecheckCandidate,
   type TakenConcept,
 } from "@/features/library-rounds";
+import { failureCodeOf } from "@/shared/lib/failures/failure-code";
 import type { RecheckCommitResult, RecheckDiff, RecheckDocumentWrite, RecheckGitState } from "@/shared/lib/git/tauri-recheck";
 
 import type { SourceRead } from "./agent-turn-summary";
@@ -128,6 +129,20 @@ function readsUnder(reads: readonly SourceRead[], repoRoot: string | null): Set<
   return new Set(reads.filter((read) => root !== null && read.root !== null && trim(read.root) === root).map((read) => read.path));
 }
 
+/**
+ * Asks again for as long as another change of Atlas goes first, since the agent's answers are paid for
+ * and only this run holds them. Each ask waits half a minute, and `expectedHead` keeps a late one honest.
+ */
+async function commitInTurn(ports: RecheckPassPorts, input: Parameters<RecheckPassPorts["commit"]>[0]): Promise<RecheckCommitResult | null> {
+  for (;;) {
+    try {
+      return await ports.commit(input);
+    } catch (error) {
+      if (failureCodeOf(error) !== "act-busy") throw error;
+    }
+  }
+}
+
 export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPassResult> {
   const { ports } = input;
   // Git refuses these names at the commit; finding out after the agent's turn would waste it.
@@ -212,7 +227,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   record.concepts = [...applied.concepts, ...leftRefused];
   if (applied.marks.length === 0) return finish("rechecked", { ...toolFacts, checked });
 
-  const committed = await ports.commit({
+  const committed = await commitInTurn(ports, {
     roundId: input.roundId,
     passId: input.passId,
     expectedHead: head,

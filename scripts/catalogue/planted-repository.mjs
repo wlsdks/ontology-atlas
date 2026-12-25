@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FAMILY = 'src-tauri/crates/confined-files/tests/family_boundary.rs';
+const FAMILY = 'src-tauri/crates/source-rules/tests/family_boundary.rs';
 
 const contract = (domain, operation, rest) => `// Generated from the Rust types; do not edit. Regenerate with
 // \`ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types\`.
@@ -36,10 +36,10 @@ const FILES = {
     '\nexport type ShelfBook = { title: string, loan: Loan | null, };\n\nexport type Loan = { dueMs: number, };\n\nexport type ShelfBooksInput = { shelfPath: string, };\n',
   ),
   'src/shared/contract/reading-room.ts': contract('ReadingRoom', "  /** The seats beside each shelf. */\n  room_seats: { kind: 'query'; input: RoomSeatsInput; output: number; code: never };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
-  'src/shared/lib/atlas-client/call.ts': "import { invoke } from '@tauri-apps/api/core';\n\nimport type { ShelfFactsOperations } from '@/shared/contract/shelf-facts';\nimport type { ReadingRoomOperations } from '@/shared/contract/reading-room';\n\nexport interface Operations extends ShelfFactsOperations, ReadingRoomOperations {}\n",
+  'src/shared/lib/atlas-client/call.ts': "import { invoke } from '@tauri-apps/api/core';\n\nimport type { ShelfFactsOperations } from '@/shared/contract/shelf-facts';\nimport type { ReadingRoomOperations } from '@/shared/contract/reading-room';\n\nexport interface Operations extends ShelfFactsOperations, ReadingRoomOperations {}\n\n// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no act is listed yet\nexport interface Acts {}\n",
   'src-tauri/shrinking-lists.toml': 'commands = [\n  "read_shelf_text",\n]\n\nkept_names = [\n  "read_shelf_text",\n]\n',
   'src-tauri/Cargo.toml': '[workspace]\nmembers = [\n  "crates/desk-rules",\n  "crates/desk-care",\n]\n\n[workspace.package]\nedition = "2024"\n\n[dependencies]\ndesk-rules = { path = "crates/desk-rules" }\nurl = "2"\n\n[target.\'cfg(unix)\'.dependencies.libc]\nversion = "0.2"\n',
-  'src-tauri/src/lib.rs': 'mod desks;\nmod shelf_facts;\n\nfn register_operations(app: &App, catalogue: &mut CatalogueBuilder) {\n    shelf_facts::operations::register(catalogue, &shelf_facts::reads::Reads);\n}\n',
+  'src-tauri/src/lib.rs': 'mod desks;\nmod shelf_facts;\n\nfn register_operations(app: &App, catalogue: &mut CatalogueBuilder) {\n    shelf_facts::operations::register(catalogue, &shelf_facts::reads::Reads);\n}\n\nfn run() {\n    builder\n        .invoke_handler(tauri::generate_handler![\n            desks::drawers::open_drawer,\n        ]);\n}\n',
   'src-tauri/src/desks.rs': 'use std::fmt;\n\nmod drawers;\n',
   'src-tauri/src/shelf_facts/operations.rs': list('ShelfBooks', 'shelf_books'),
   'src-tauri/src/shelf_facts/operations/shelf_books.rs': 'const NAME: &str = "shelf_books";\n',
@@ -73,7 +73,7 @@ export type Loan = { page: number, };
 
 export function plantedRepository() {
   const root = mkdtempSync(path.join(tmpdir(), 'atlas-catalogue-'));
-  for (const folder of ['src-tauri/crates/act-door/tests/operation_templates', 'src-tauri/crates/confined-files/tests']) cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
+  for (const folder of ['src-tauri/crates/act-door/tests/operation_templates', 'src-tauri/crates/source-rules/tests']) cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
   for (const [file, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);

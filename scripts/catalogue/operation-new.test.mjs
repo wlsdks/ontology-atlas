@@ -14,6 +14,7 @@ giveOwnGitHome();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ASK = { domain: 'shelf-facts', kind: 'fetch', name: 'shelf_notes', summary: 'The notes of one shelf.' };
 const NEW_DOMAIN = { ...ASK, domain: 'trial-facts', 'belongs-to': 'machine' };
+const ACT = { kind: 'act', changes: 'no-way-back', name: 'shelf_clearing' };
 const paths = (made) => [...made.creates, ...made.edits].map((file) => file.path);
 
 const repositories = [];
@@ -49,6 +50,9 @@ describe('what a scaffold writes in the repository as it is', () => {
   const cases = [
     ...domains(ROOT).flatMap(({ id, contract }) => ['query', 'fetch', 'cue'].map((kind) => [{ ...ASK, domain: id, ...(contract && { feature: true }), kind, name: 'scaffold_trial_rows' }, next])),
     [{ ...NEW_DOMAIN, name: 'scaffold_trial_rows' }, budget(quality, 'the first of a new domain')],
+    [{ ...ASK, domain: 'work-status', kind: 'act', changes: 'no-way-back', name: 'scaffold_trial_rows' }, budget(quality, 'An act')],
+    [{ ...ASK, domain: 'git', kind: 'act', changes: 'repository', name: 'scaffold_trial_rows' }, budget(quality, "A change under a repository's turn")],
+    [{ ...ASK, domain: 'agent-attention', feature: true, kind: 'act', changes: 'file', name: 'scaffold_trial_rows' }, budget(quality, 'A checked save')],
   ];
 
   it('is exactly what budget Q24 says, and fits the files it is added to', () => {
@@ -150,7 +154,7 @@ describe('the scaffold', () => {
     for (const line of ['\nact-door = {', '\nserde = {', '\n[dev-dependencies]\n', '\n\n[lints]\n']) once(manifest, line);
     const root = 'src-tauri/crates/desk-care/src/lib.rs';
     for (const line of ['\nmod owner;', '\nmod operations;', '\npub use operations::register;', '\npub use reads::Reads;']) once(root, line);
-    once('src-tauri/crates/confined-files/tests/family_boundary.rs', '&["actor-kit", "serde", "act-door", "atlas-contract"]');
+    once('src-tauri/crates/source-rules/tests/family_boundary.rs', '&["actor-kit", "serde", "act-door", "atlas-contract"]');
     once('src-tauri/Cargo.toml', '\ndesk-care = { path = "crates/desk-care" }');
     once('src-tauri/src/lib.rs', '\n    desk_care::register(catalogue, &desk_care::Reads);\n}');
   });
@@ -163,6 +167,66 @@ describe('the scaffold', () => {
     once('src-tauri/src/compositions.rs', '\npub(crate) mod quiet_room;');
     once('src-tauri/src/lib.rs', '\n    compositions::quiet_room::operations::register(catalogue, &compositions::quiet_room::reads::Reads);\n}');
     assert.ok(domains(root).some(({ id }) => id === 'quiet-room'));
+  });
+});
+
+describe('what changes something', () => {
+  it('is asked first which of the three it is', () => {
+    const { root } = planted();
+    assert.throws(() => plan({ ...ASK, ...ACT, changes: undefined }, root), (error) => ['no-way-back', 'repository', 'file'].every((answer) => error.message.includes(`--changes=${answer}\n`)));
+    assert.throws(() => plan({ ...ASK, ...ACT, changes: 'mine' }, root), /an act is asked first/);
+    assert.throws(() => plan({ ...ASK, changes: 'file' }, root), /a fetch changes nothing/);
+  });
+
+  it('with no way back is an act, whose first test is that nothing changed since the offer', () => {
+    const { make, once, read } = planted();
+    make(ACT);
+    once('src-tauri/src/shelf_facts/operations.rs', '\n    act shelf_clearing::ShelfClearing;\n');
+    const act = 'src-tauri/src/shelf_facts/operations/shelf_clearing.rs';
+    once(act, 'impl Performs<ShelfClearing> for Reads {');
+    once(act, '"shelf-clearing-gone"');
+    assert.doesNotMatch(read(act), /NewAct|new.act|TheDomain/);
+    once('src-tauri/src/shelf_facts/operations/shelf_clearing_tests.rs', '\nfn shelf_clearing_changes_nothing_that_changed_since_the_offer() {');
+  });
+
+  it('as the first of a new domain joins the page\'s map of acts', () => {
+    const { make, read } = planted();
+    make({ ...NEW_DOMAIN, ...ACT });
+    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Acts extends TrialFactsActs \{\}$/m);
+    assert.doesNotMatch(read('src/shared/lib/atlas-client/call.ts'), /no act is listed yet/);
+  });
+
+  it('of a repository is a command that holds its turn, in the module that owns it', () => {
+    const { root, make, once, read } = planted();
+    const turn = { ...ACT, changes: 'repository', domain: 'desks' };
+    make(turn);
+    once('src-tauri/src/desks.rs', '\npub(crate) mod shelf_clearing;');
+    once('src-tauri/src/lib.rs', '\n            desks::shelf_clearing::shelf_clearing,\n');
+    once('src-tauri/shrinking-lists.toml', 'commands = [\n  "read_shelf_text",\n  "shelf_clearing",\n]');
+    once('src-tauri/src/desks/shelf_clearing.rs', '#[tauri::command]\npub(crate) async fn shelf_clearing(');
+    once('src-tauri/src/desks/shelf_clearing.rs', '.wait([Claim::repository(&repository)])');
+    assert.doesNotMatch(read('src-tauri/src/desks/shelf_clearing.rs'), /new.turn/);
+    once('src-tauri/src/desks/shelf_clearing_tests.rs', '\nfn shelf_clearing_looks_again_once_it_holds_the_turn() {');
+    assert.throws(() => plan({ ...ASK, ...turn, domain: 'planted-lamp', feature: true }, root), /stays when the feature leaves/);
+    assert.throws(() => plan({ ...ASK, ...turn, domain: 'nowhere' }, root), /`nowhere` is none/);
+  });
+
+  it("of a person's file is a checked save of a feature, tested against another program", () => {
+    const { root, make, once } = planted();
+    const save = { ...ACT, changes: 'file', domain: 'planted-lamp', feature: true };
+    make(save);
+    once('src/features/planted-lamp/model/shelf-clearing.ts', 'export const shelfClearing = (folder: FileSystemDirectoryHandle) => openToChange(folder, FILE);');
+    once('src/features/planted-lamp/model/shelf-clearing.test.ts', 'rejects.toBeInstanceOf(ChangedOnDiskError)');
+    assert.throws(() => plan({ ...ASK, ...save, domain: 'desks', feature: undefined }, root), /`openToChange`/);
+  });
+
+  it('says next what each leaves to do', () => {
+    const { root } = planted();
+    const steps = (change) => nextSteps(plan({ ...ASK, ...ACT, ...change }, root), { ...ASK, ...ACT, ...change });
+    assert.match(steps({}), /`Seen` holds every fact[\s\S]*Door::with_log_in[\s\S]*catalogue:check/);
+    assert.doesNotMatch(steps({}), /NEVER_WAITS/);
+    assert.match(steps({ changes: 'repository', domain: 'desks' }), /is lent `&Turn`[\s\S]*otherwise only shrinks/);
+    assert.match(steps({ changes: 'file', domain: 'planted-lamp', feature: true }), /name the file[\s\S]*pnpm vitest run/);
   });
 });
 
@@ -219,7 +283,6 @@ describe('a scaffold that fails', () => {
 describe('what the scaffold refuses', () => {
   const { root } = planted();
   for (const [what, change, says] of [
-    ['an act', { kind: 'act' }, /S10 brings/],
     ['a kind there is none of', { kind: 'topic' }, /--kind must be query/],
     ['a verb first', { name: 'read_shelf_notes' }, /`shelf_notes`, not/],
     ['one word', { name: 'notes' }, /two words or more/],

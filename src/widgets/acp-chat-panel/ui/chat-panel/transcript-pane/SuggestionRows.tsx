@@ -16,7 +16,7 @@ import {
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
-import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
+import { ChatChoice } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { ChatT } from '../chat-panel-props';
@@ -129,24 +129,23 @@ export function SuggestionRows({
             const label = t(`suggest.${suggestion.kind}.label`, suggestion.params);
             const because = t(`suggest.${suggestion.kind}.because`, suggestion.params);
             return (
-              <button
+              <ChatChoice
                 key={suggestion.kind}
                 ref={(node) => {
                   buttonsRef.current[index] = node;
                 }}
-                type="button"
                 tabIndex={index === tabStop ? 0 : -1}
                 disabled={!enabled(suggestion)}
                 title={`${label}\n${because}`}
                 data-testid={`acp-chat-suggestion-${suggestion.kind}`}
-                className={cn(CHAT_CHOICE_CLASS, 'motion-stagger-in')}
+                className="motion-stagger-in"
                 style={{ '--motion-stagger-index': index * 2 } as CSSProperties}
-                onPointerMove={followChoicePointer}
                 onFocus={() => setActiveIndex(index)}
-                onClick={() => onSelect(suggestion)}
-              >
-                <ChatChoiceFace glyph={<Glyph size={ICON_SIZE.md} aria-hidden />} label={label} detail={because} />
-              </button>
+                onChoose={() => onSelect(suggestion)}
+                glyph={<Glyph size={ICON_SIZE.md} aria-hidden />}
+                label={label}
+                detail={because}
+              />
             );
           })}
         </div>

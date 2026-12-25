@@ -48,7 +48,7 @@
       "cli": "Claude Code",
       "connector": "연결 도구"
     },
-    "stop": "멈추기",
+    "stop": "중지",
     "starting": "시작하는 중…",
     "stepSize": "{total}단계 중 {n}단계: {step} · {size}",
     "browserNext": "끝나면 로그인할 방법을 골라요."

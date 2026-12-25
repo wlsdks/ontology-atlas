@@ -1,4 +1,4 @@
-import { openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
+import { askForSummary, openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -237,9 +237,7 @@ describe('Library retained answer refresh', () => {
       press(await screen.findByTestId('library-questions-open'));
       press(await screen.findByTestId('answer-refresh-again'));
     } else if (kind === 'report') {
-      fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'How long are records kept?' } });
-      press(screen.getByTestId('question-desk-search'));
-      press(await screen.findByTestId('question-desk-summarize'));
+      await askForSummary('How long are records kept?');
     } else {
       press(await screen.findByTestId('library-progress-continue'));
     }
@@ -267,9 +265,7 @@ describe('Library retained answer refresh', () => {
       press(await screen.findByTestId('library-questions-open'));
       press(await screen.findByTestId('answer-refresh-again'));
     } else {
-      fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'How long are records kept?' } });
-      press(screen.getByTestId('question-desk-search'));
-      press(await screen.findByTestId('question-desk-summarize'));
+      await askForSummary('How long are records kept?');
     }
     await prompted(page.bridge);
     page.bridge.agent.read();
@@ -297,11 +293,11 @@ describe('Library retained answer refresh', () => {
     const card = await screen.findByTestId('acp-permission-card');
     expect(card).toHaveTextContent(enMessages.acpChat.permission.pageChecking);
     expect(within(card).getByTestId('acp-permission-allow')).toBeDisabled();
-    expect(within(card).getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(card.querySelector('[data-waits-for-person]')).toHaveFocus();
 
     letGo();
     expect(await screen.findByText(enMessages.acpChat.permission.pageFits)).toBeInTheDocument();
-    expect(within(card).getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(card.querySelector('[data-waits-for-person]')).toHaveFocus();
     press(within(card).getByTestId('acp-permission-allow'));
     await waitFor(() => expect(page.bridge.sent.find(({ method, message }) => method === 'response' && message.id === 902)?.message.result)
       .toEqual({ outcome: { outcome: 'selected', optionId: 'allow' } }));

@@ -18,18 +18,23 @@ import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
+import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
-import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
+import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
+import { reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-presence";
 import { useMapRequestsGivenBack } from "../../model/agent/use-map-requests-given-back";
 import { followSession } from "../../model/agent/agent-marks/use-agent-work";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
-import { useShownFixConversation } from "@/features/workarounds-fix";
+import type { AcpTurnActivity } from "@/features/acp-session";
+import { useFixChecksUnderWay, useShownFixConversation } from "@/features/workarounds-fix";
+import { FixConversationPanel } from "./FixConversationPanel";
 
-const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
+/** The name the map's own conversation reports its turn under. */
+const MAP_CONVERSATION = "map";
 
 interface TopologyAgentDockProps {
   /** What the Map's start screen hears of the turn that makes the first map. */
@@ -107,6 +112,7 @@ export function TopologyAgentDock({
   const tGray=useTranslations('grayArea');
   const sayNotSent=useSayNotSent();
   const fixConversation = useShownFixConversation();
+  const fixChecks = useFixChecksUnderWay();
   const [investigationRefused,setInvestigationRefused]=useState(false);
   const { gitVaultPath, ontologyInsight, vault, selectedOntologyNode } = topologyVaultReadModel;
   const vaultAgentPrefill=incomingPrefill?.context&&incomingPrefill.context.vaultPath!==gitVaultPath?null:incomingPrefill;
@@ -133,10 +139,11 @@ export function TopologyAgentDock({
     setAgentOpeningRequest, acpRuntime, acpRuntimes, chooseAcpRuntime, setAcpPresentationVisible,investigationBasis
   } = acpRuntimeController;
   const { acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt } = topologyAgentActivity;
+  const tellMapTurn = useCallback((activity: AcpTurnActivity | null) => handleAcpTurnActivityChange(MAP_CONVERSATION, activity), [handleAcpTurnActivityChange]);
   const { meaningAnalysisContext, analysisCapture, captureTaskBaseline } = topologyTurnCapture;
   const { edgePanelModel, setAcpRelationPreview } = topologyAuthoring;
-  const draftStore = useMemo(() => createChatDraftStore(vault.handle), [vault.handle]);
-  const keepWaitingDraft = useCallback((text: string) => draftStore.write({ text, prefillNonce: null }), [draftStore]);
+  const draftStore = useMemo(() => createChatDraftStore(gitVaultPath && `map:${gitVaultPath}`), [gitVaultPath]);
+  const preparedRequest = vaultAgentPrefill ?? askPrefill;
   const draftContextKey=JSON.stringify([gitVaultPath,vaultAgentPrefill?.nonce,investigationBasis?.nonce]);
   const [draftContext,setDraftContext]=useState<ChatDraftPresence>(null);
   const handleDraftPresence = useMemo(
@@ -149,6 +156,11 @@ export function TopologyAgentDock({
   const checkedSubject = investigationLabel ?? preparedContext ?? null;
   const composerSubject = checkedSubject ?? (edgePanelModel ? null : selectedName);
   const subjectRef = selectedOntologyNode ? resolveNodeAgentTarget(selectedOntologyNode).ref ?? selectedOntologyNode.id : null;
+  // A question about a checked gap names its own subject, so the selected concept is not told beside it.
+  const selectedConcept = useMemo(
+    () => checkedSubject === null && composerSubject && subjectRef && selectedName ? { slug: subjectRef, label: selectedName } : null,
+    [checkedSubject, composerSubject, selectedName, subjectRef],
+  );
   const dockSuggestions = useMemo(
     // The slug sent is the selected concept's, so the name shown is too, whatever a check asks about.
     () => composerSubject && subjectRef && selectedName ? subjectSuggestions({ slug: subjectRef, label: selectedName }) : chatSuggestions,
@@ -186,6 +198,8 @@ export function TopologyAgentDock({
   const [surfaceHeld, setSurfaceHeld] = useState(acpDockFrameOpen);
   if (acpDockFrameOpen && !surfaceHeld) setSurfaceHeld(true);
   const dockHolds = surfaceHeld && (runtimeChatOpen || chatMounted);
+  /** A check runs on while the dock shows something else, such as the conversation of the fix it checks. */
+  const checksOutOfSight = fixChecks.filter(({ conversation }) => !(runtimeChatOpen || chatMounted) || conversation.key !== fixConversation?.conversation.key);
   const mapConversation = acpRuntime && gitVaultPath ? (
     <AcpChatPanel
     // A session is bound to one process, so changing the runtime rebuilds the panel.
@@ -204,7 +218,8 @@ export function TopologyAgentDock({
     mcpServers={acpMcpServers}
     sessionEnabled={acpChatOpen || checkGoesOn}
     resumeLatest
-    prefillRequest={vaultAgentPrefill ?? askPrefill}
+    prefillRequest={preparedRequest}
+    isBoxElsewhere={keyChatOpen}
     openingRequest={agentOpeningRequest}
     requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
     draftStore={draftStore}
@@ -217,6 +232,7 @@ export function TopologyAgentDock({
     onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);grayAreaAsk?.refuse(nonce);if(checkKey)sayNotSent(investigationBasis?.label);}}
     suggestions={dockSuggestions}
     composerSubject={composerSubject}
+    selectedConcept={selectedConcept}
     onDraftPresenceChange={handleDraftPresence}
     onSuggestionAction={handleChatSuggestionAction}
     knownSlugs={chatKnownSlugs}
@@ -225,7 +241,7 @@ export function TopologyAgentDock({
     presentationRequest={routeState.askBusinessFlow ? businessFlowRequest : null}
     onPresentationVisibilityChange={setAcpPresentationVisible}
     onHoverSlug={handleChatHoverSlug}
-    onTurnActivityChange={handleAcpTurnActivityChange}
+    onTurnActivityChange={tellMapTurn}
     onSessionTold={(told) => followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told)}
     {...(checkKey ? askReports : firstMapReports)}
     onMapIntent={handleAcpMapIntent}
@@ -273,10 +289,10 @@ export function TopologyAgentDock({
           resizeHandle={
             <AcpChatResizeHandle width={chatWidth.width} onWidth={chatWidth.setWidth} onCommit={chatWidth.commitWidth} />
           }
-          prefillRequest={vaultAgentPrefill ?? askPrefill}
+          prefillRequest={preparedRequest}
           takesFocusOnOpen={takesFocusOnOpen}
           putAway={conversationPutAway}
-          onWaitingDraft={keepWaitingDraft}
+          draftStore={draftStore}
         />
       </SilentSuspense>
     </ErrorBoundary>
@@ -344,26 +360,12 @@ export function TopologyAgentDock({
                 open={acpDockFrameOpen}
                 onClose={() => { fixConversation?.hide(); closeVaultAgent(); }}
                 conversation={acpRuntime && gitVaultPath && fixConversation ? (
-                  // A workarounds fix's conversation, in its worktree, briefed by Atlas; kept running
-                  // when the dock seats another, so its result reaches the lens.
-                  <AcpChatPanel
+                  <FixConversationPanel
                     key={fixConversation.conversation.key}
-                    keepKey={fixConversation.conversation.key}
-                    runtimeId={acpRuntime.id}
-                    runtimeLabel={acpRuntime.label}
-                    vaultRoot={fixConversation.conversation.cwd}
-                    fixId={fixConversation.conversation.fixId}
-                    askDoor={DESTINATION_ADDRESS.map}
+                    fix={fixConversation}
+                    runtime={acpRuntime}
                     mcpServers={acpMcpServers}
                     sessionEnabled={acpChatOpen}
-                    // The fixing conversation picks up where it was when a sentence goes back to it;
-                    // every check is a fresh one.
-                    resumeLatest={fixConversation.conversation.stage === 'fixing'}
-                    openingRequest={fixConversation.conversation.request}
-                    requestScopeKey={fixConversation.conversation.key}
-                    onOpeningRequestSent={fixConversation.onRequestSent}
-                    onTurnEnded={fixConversation.onTurnEnded}
-                    onTurnStopChange={fixConversation.onTurnStopChange}
                     onTurnActivityChange={handleAcpTurnActivityChange}
                   />
                 ) : acpRuntime && gitVaultPath ? <>
@@ -376,6 +378,11 @@ export function TopologyAgentDock({
         ) : null}
       </div>
     ) : null}
+    {acpRuntime && gitVaultPath ? checksOutOfSight.map((check) => (
+      <div key={check.conversation.key} hidden data-testid="map-fix-check">
+        <FixConversationPanel fix={check} runtime={acpRuntime} mcpServers={acpMcpServers} sessionEnabled putAway onTurnActivityChange={handleAcpTurnActivityChange} />
+      </div>
+    )) : null}
     {checkGoesOn && !acpDockFrameOpen && !dockHolds ? <div hidden data-testid="map-check-conversation">{mapConversation}</div> : null}
   </>);
 }
