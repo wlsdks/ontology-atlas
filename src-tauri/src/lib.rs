@@ -505,6 +505,8 @@ pub fn run() {
                         machine_calls::terminal_profiles::terminal_profile_homes,
                     );
                 }
+                #[cfg(target_os = "macos")]
+                app.manage(work_status::list_choice_in(&store));
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
                     .keep_in(&store);
@@ -542,35 +544,31 @@ pub fn run() {
                 install_native_tray(app)?;
             }
             #[cfg(target_os = "macos")]
-            if !stays_out_of_sight() || starts_without_a_window() {
-                if let Ok(data_folder) = app.path().app_data_dir() {
-                    app_shell::control_tower::watch_from_now_on(
-                        app.handle(),
-                        app_shell::control_tower::Sources {
-                            settings: work_status::config_homes,
-                            may_ask: work_status::may_ask,
-                            lists: work_status::every_home,
-                            chosen: vault::chosen_folders,
-                            worktrees_of: |folder| {
-                                let worktrees = git::worktree_folders(folder).into_iter();
-                                worktrees.map(|(folder, _)| folder).collect()
-                            },
-                            when_switched: work_status::when_switched,
-                            open_folder: |app| {
-                                app.state::<open_vault::HeldFolders>()
-                                    .folder_of(MAIN_WINDOW_LABEL)
-                            },
-                            when_opened: |app, tell| {
-                                app.state::<open_vault::HeldFolders>().when_changed(tell);
-                            },
-                            data_folder,
+            if (!stays_out_of_sight() || starts_without_a_window())
+                && let Ok(data_folder) = app.path().app_data_dir()
+            {
+                app_shell::control_tower::watch_from_now_on(
+                    app.handle(),
+                    app_shell::control_tower::Sources {
+                        settings: work_status::config_homes,
+                        may_ask: work_status::may_ask,
+                        lists: work_status::every_home,
+                        chosen: vault::chosen_folders,
+                        worktrees_of: |folder| {
+                            let worktrees = git::worktree_folders(folder).into_iter();
+                            worktrees.map(|(folder, _)| folder).collect()
                         },
-                    );
-                }
-                // Only the page knows how the person has this, and here is none to say it.
-                if starts_without_a_window() {
-                    work_status::work_status_set_agent_sessions_read(true);
-                }
+                        when_switched: work_status::when_switched,
+                        open_folder: |app| {
+                            app.state::<open_vault::HeldFolders>()
+                                .folder_of(MAIN_WINDOW_LABEL)
+                        },
+                        when_opened: |app, tell| {
+                            app.state::<open_vault::HeldFolders>().when_changed(tell);
+                        },
+                        data_folder,
+                    },
+                );
             }
 
             #[cfg(desktop)]

@@ -1511,7 +1511,6 @@ in a test browser that installs the faked app runtime). The bundled
                            maps, who waits first (docs/features/all-projects.md). Rust reads one
                            project at a time and hands over what is drawn (`projects_folder_map`).
                            It belongs to no folder: it stands whichever is in front and with none.
-                           Without the build switch it leads to /topology
 /for-you                   Needs you (labelled so since 2026-12-22; earlier For you, Your
                            turn, Needs input): what waits for the person in the open folder, leading the work
                            group of a codebase folder's rail (docs/specs/2026-12-19-for-you-tab.md,

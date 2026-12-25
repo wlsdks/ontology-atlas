@@ -49,14 +49,6 @@ describe("appFolderProblems", () => {
     assert.match(problems.join("\n"), /sitemap\.xml is a file only the website serves/);
   });
 
-  it("holds the window that asks which projects to open only in a test build", () => {
-    const { folder, put } = makeAppFolder();
-    put("assets/map-b2.js", 'import("./pick-projects-f6.js")');
-    put("assets/pick-projects-f6.js");
-    assert.match(appFolderProblems(folder, {}).join("\n"), /pick-projects-f6\.js is the code of a window only a test build holds/);
-    assert.deepEqual(appFolderProblems(folder, { ATLAS_PUBLIC_SEVERAL_PROJECTS: "on" }), []);
-  });
-
   it("refuses the code of the website's download page even when a chunk names it", () => {
     const { folder, put } = makeAppFolder();
     put("assets/index-a1.js", `import("./map-b2.js");import("./download-e5.js");const mark="/logo.png",icons="/acp-icons/",row=\`/brand/mascot-\${name}-row-128.png\`;`);

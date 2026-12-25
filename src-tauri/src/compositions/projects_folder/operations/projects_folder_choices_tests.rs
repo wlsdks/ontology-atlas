@@ -27,6 +27,7 @@ fn projects_folder_choices_tells_a_folder_with_the_projects_that_open_with_it_al
         [FolderChoice {
             folder: dev.to_string_lossy().into_owned(),
             open: vec![blog.to_string_lossy().into_owned()],
+            moved: Vec::new(),
         }]
     );
 }

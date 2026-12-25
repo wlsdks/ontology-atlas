@@ -51,7 +51,7 @@ use crate::acp::session::HostedAgent;
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::{begun_among, holds_conversation};
 #[cfg(target_os = "macos")]
-pub(crate) use agent_sessions::{config_homes, every_home, may_ask, when_switched};
+pub(crate) use agent_sessions::{config_homes, every_home, list_choice_in, may_ask, when_switched};
 
 fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
     agents.iter().map(|agent| agent.key.pid()).collect()
@@ -103,9 +103,15 @@ fn open_worktree(vault_path: &str) -> Option<PathBuf> {
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the
 /// program, and the last list leaves memory.
 #[tauri::command(async)]
-pub fn work_status_set_agent_sessions_read(on: bool) {
+pub fn work_status_set_agent_sessions_read<R: tauri::Runtime>(app: tauri::AppHandle<R>, on: bool) {
     crate::blocking::in_place(|| {
         agent_sessions::set_reading(on);
+        #[cfg(target_os = "macos")]
+        if let Some(choice) = tauri::Manager::try_state::<agent_sessions::ListChoice>(&app) {
+            choice.follow();
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = &app;
     });
 }
 

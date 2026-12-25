@@ -18,6 +18,15 @@ pub(crate) struct FolderChoice {
     pub(crate) folder: String,
     /// Those of it that open with it.
     pub(crate) open: Vec<String>,
+    /// Those of them that moved, for what was opened at the older place.
+    pub(crate) moved: Vec<MovedProject>,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct MovedProject {
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
 #[wire(output)]
@@ -52,6 +61,12 @@ impl Fetches<ProjectsFolderChoices> for Desk {
             .map(|one| FolderChoice {
                 folder: shown(&one.folder),
                 open: one.open.iter().map(|place| shown(place)).collect(),
+                moved: (one.moved.iter())
+                    .map(|(from, to)| MovedProject {
+                        from: shown(from),
+                        to: shown(to),
+                    })
+                    .collect(),
             })
             .filter(|one| !one.open.is_empty());
         Ok(FolderChoices {
