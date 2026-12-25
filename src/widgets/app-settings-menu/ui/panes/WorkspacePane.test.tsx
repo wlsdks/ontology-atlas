@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -180,7 +180,8 @@ describe('the Ontology folder pane', () => {
   it('says it could not read the automations when the map check is the unreadable one', async () => {
     env.mapCheckRead.mockResolvedValue({ status: 'malformed', state: { rounds: [] } });
     mount();
-    expect(await screen.findByTestId('app-settings-folder-door-schedules')).toHaveTextContent(enMessages.settingsFolder.kept.readFailed);
+    // The row says it is reading first.
+    await waitFor(() => expect(screen.getByTestId('app-settings-folder-door-schedules')).toHaveTextContent(enMessages.settingsFolder.kept.readFailed));
   });
 
   it('counts an organization folder in its documents and sources, as the start screen does', async () => {
