@@ -13,7 +13,7 @@
 mod activity;
 #[cfg(test)]
 #[cfg(unix)]
-mod acts_in_tests;
+pub(crate) mod acts_in_tests;
 mod agent_processes;
 mod agent_roll;
 mod agent_sessions;

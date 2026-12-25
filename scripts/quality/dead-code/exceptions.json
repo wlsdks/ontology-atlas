@@ -576,6 +576,18 @@
       "reason": "The map each domain adds its streams to; only open-stream.ts reads it until the conversation screen reads the first one (S16), which takes this entry out.",
       "consumer": "src/shared/lib/atlas-client/open-stream.ts",
       "witness": "Streams"
+    },
+    {
+      "key": "frontend:runtime:types:src/shared/contract/conversations.ts:ConversationsActs",
+      "reason": "Generated from the acts of a conversation, which the conversation screen presses first (S16) and takes this entry out.",
+      "consumer": "src-tauri/src/acp/conversations/operations/generated_types_tests.rs",
+      "witness": "src/shared/contract/conversations.ts"
+    },
+    {
+      "key": "frontend:runtime:types:src/shared/contract/conversations.ts:ConversationsStreams",
+      "reason": "Generated from the stream of a conversation, which the conversation screen opens first (S16) and takes this entry out.",
+      "consumer": "src-tauri/src/acp/conversations/operations/generated_types_tests.rs",
+      "witness": "src/shared/contract/conversations.ts"
     }
   ]
 }

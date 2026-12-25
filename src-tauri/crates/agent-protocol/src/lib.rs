@@ -16,6 +16,7 @@ mod json;
 mod kinds;
 mod lenient;
 mod limits;
+mod rpc_error;
 #[cfg(any(test, feature = "test-hooks"))]
 mod scripted;
 mod session_update;
@@ -26,7 +27,7 @@ mod wire_tests;
 
 pub use from_agent::{
     AgentAsk, AgentLine, AgentNews, AgentSaid, Answer, AskedCall, Initialized, LongAsk, ModeChoice,
-    ModelChoice, Models, Modes, Opened, OptionKind, PermissionOption, PermissionRequest, RpcError,
+    ModelChoice, Models, Modes, Opened, OptionKind, PermissionOption, PermissionRequest,
     SessionRow, SessionRows, StopReason, TurnEnded, Unknown, Unread, Withdrawal,
 };
 pub use from_atlas::{
@@ -41,6 +42,7 @@ pub use ids::{
 };
 pub use json::{Json, Meta};
 pub use limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
+pub use rpc_error::RpcError;
 #[cfg(any(test, feature = "test-hooks"))]
 pub use scripted::UnreadLine;
 pub use session_update::{

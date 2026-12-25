@@ -347,7 +347,7 @@
         "hint": "이 파일의 앞부분만 읽은 문서: {pages}. 나머지는 아직 위키 문서에 없어요."
       },
       "stale": {
-        "label": "위키 문서를 쓴 뒤 바뀐 자료",
+        "label": "확인할 자료",
         "hint": "이 파일의 다른 버전으로 쓰였거나 해시를 남기지 않은 문서: {pages}."
       },
       "checking": {
@@ -731,7 +731,7 @@
       "coveredLine": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요",
       "coveredChecking": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {checking, number}개는 확인하고 있어요",
       "coveredPartial": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {partial, number}개는 앞부분만 읽었어요",
-      "coveredStale": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {stale, number}개는 자료가 바뀌었어요",
+      "coveredStale": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {stale, number}개는 문서를 확인해야 해요",
       "coveredUnreadable": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {unreadable, number}개는 읽을 수 없어요"
     },
     "brainAgent": "{name}",
@@ -1118,7 +1118,7 @@
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",
     "batchReturned": "지난 요청의 자료 {count, number}개는 아직 위키 문서가 없어 목록 맨 뒤로 옮겼어요.",
     "allDone": "더 쓸 위키 문서가 없어요",
-    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
+    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 확인해야 해요"
   },
   "writing": {
     "aria": "위키 문서 쓰는 중",

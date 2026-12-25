@@ -145,10 +145,19 @@ fn the_newest_conversation_opens_unless_the_one_wanted_is_listed() {
         { "sessionId": "old", "cwd": "/work/lamps", "updatedAt": "2026-09-08T00:00:00Z" },
         { "sessionId": "new", "cwd": "/work/lamps", "updatedAt": "2026-09-09T00:00:00Z" },
     ] });
-    for (first, opened) in [(None, "new"), (Some("old"), "old"), (Some("gone"), "new")] {
+    for (first, apart, opened) in [
+        (None, "", "new"),
+        (Some("old"), "", "old"),
+        (Some("gone"), "", "new"),
+        (None, "new", "old"),
+        (Some("new"), "new", "new"),
+    ] {
         let mut chat = Chat::new(claude());
-        let first = first.map(SessionId::new);
-        chat.begin(beginning(Resume::Latest { first }, Asking::ByTheRule));
+        let resume = Resume::Latest {
+            first: first.map(SessionId::new),
+            apart: vec![SessionId::new(apart)],
+        };
+        chat.begin(beginning(resume, Asking::ByTheRule));
         chat.answers("session/list", rows.clone());
         let mut answer = chat.opens_as.clone();
         answer["sessionId"] = json!(opened);
@@ -168,7 +177,13 @@ fn the_newest_conversation_opens_unless_the_one_wanted_is_listed() {
 #[test]
 fn a_program_that_cannot_list_opens_a_new_conversation() {
     let mut chat = Chat::new(claude());
-    chat.begin(beginning(Resume::Latest { first: None }, Asking::ByTheRule));
+    chat.begin(beginning(
+        Resume::Latest {
+            first: None,
+            apart: Vec::new(),
+        },
+        Asking::ByTheRule,
+    ));
     chat.refuses("session/list", "no such method");
     let opened = chat.opens_as.clone();
     chat.answers("session/new", opened);

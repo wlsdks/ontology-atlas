@@ -9,7 +9,10 @@ use turn_judge::{
 };
 
 use super::ProgramLines;
-use super::command::{Command, FromProgram, LineId, Lost, PersonAnswer, Pressing, Reached, Rest};
+use super::command::{
+    Command, FromProgram, LastTurn, LineId, Lost, PersonAnswer, Pressing, Reached, Rest,
+};
+use super::delivery::{Deliveries, Taken};
 use super::host::{
     AllowTaken, HeldIn, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
     WhatTurnDid,
@@ -22,7 +25,7 @@ use crate::conversation::{
     RefusedBecause, Ruling, Subject, TurnId,
 };
 use crate::limits::{JUDGE_ANSWER, UNDO_ANSWER, WAITING_LINES};
-use agent_protocol::AtlasSaid;
+use agent_protocol::{AtlasCall, AtlasSaid};
 
 /// The one folder a turn on the organization may change.
 const ORGANIZATION: &str = "organization";
@@ -39,6 +42,7 @@ pub(super) struct Actor<H> {
     /// Weak: a conversation nobody else reaches ends.
     to_itself: mpsc::WeakSender<Command>,
     mailbox: Mailbox<Pressing, Command, FromProgram>,
+    last_turn: LastTurn,
     asking: Asking,
     /// Of the request being taken.
     terms: Option<Box<TurnTerms>>,
@@ -50,10 +54,11 @@ pub(super) struct Actor<H> {
     questions: VecDeque<Asked>,
     judging: Option<BeingJudged>,
     /// It waits for the lines before it.
-    carried: Option<(JudgedAnswer, oneshot::Sender<AllowTaken>)>,
+    carried: Option<(JudgedAnswer, oneshot::Sender<Taken<AllowTaken>>)>,
     lines: u64,
     /// The lines nobody has said to have reached the program, in order.
     on_their_way: Vec<LineId>,
+    deliveries: Deliveries,
 }
 
 /// With the host: first for a verdict, and after an allow with the door.
@@ -78,6 +83,7 @@ impl<H: Host> Actor<H> {
         host: H,
         to_itself: mpsc::WeakSender<Command>,
         mut mailbox: Mailbox<Pressing, Command, FromProgram>,
+        last_turn: LastTurn,
     ) -> Self {
         let asking = mailbox.cell().asking;
         Self {
@@ -86,6 +92,7 @@ impl<H: Host> Actor<H> {
             host,
             to_itself,
             mailbox,
+            last_turn,
             asking,
             terms: None,
             turn: None,
@@ -96,6 +103,7 @@ impl<H: Host> Actor<H> {
             carried: None,
             lines: 0,
             on_their_way: Vec::new(),
+            deliveries: Deliveries::default(),
         }
     }
 
@@ -176,6 +184,7 @@ impl<H: Host> Actor<H> {
     fn program_ended(&mut self, how: ProgramEnd) {
         self.mailbox.stop_listening();
         self.on_their_way.clear();
+        self.deliveries.program_ended();
         self.conversation.program_ended(how);
     }
 
@@ -215,17 +224,27 @@ impl<H: Host> Actor<H> {
             }
             Command::Prompt(request, terms, told) => {
                 self.terms = Some(terms);
-                let _ = told.send(self.conversation.prompt(request));
+                let sent = self.conversation.prompt(request);
+                self.last_turn.is(self.conversation.last_turn());
+                let is_sent = sent.is_ok();
+                let (tells, taken) = Taken::new(sent);
+                if is_sent {
+                    self.deliveries.wait_for_request(tells);
+                }
+                let _ = told.send(taken);
             }
             Command::Answer(answer, told) => {
-                let _ = told.send(self.answer(&answer));
+                let answered = self.answer(&answer);
+                self.tell(told, answered, now);
             }
             Command::Allow(judged, told) => self.arrived(*judged, told, now),
             Command::ChooseModel(model, told) => {
-                let _ = told.send(self.conversation.choose_model(model, now));
+                let chosen = self.conversation.choose_model(model, now);
+                self.tell(told, chosen, now);
             }
             Command::ChooseMode(mode, told) => {
-                let _ = told.send(self.conversation.choose_mode(mode, now));
+                let chosen = self.conversation.choose_mode(mode, now);
+                self.tell(told, chosen, now);
             }
             Command::Judged(ask, found) => {
                 if let Some((asked, judgement)) = self.end_judging(ask) {
@@ -242,7 +261,18 @@ impl<H: Host> Actor<H> {
         }
     }
 
+    /// Told once what follows has begun, so the lines it brought are known.
+    fn tell<T>(&mut self, told: oneshot::Sender<Taken<T>>, answer: T, now: Instant) {
+        let before = self.lines;
+        self.do_what_follows(now);
+        let (tells, taken) = Taken::new(answer);
+        let its_own = self.on_their_way.iter().filter(|line| line.0 > before);
+        self.deliveries.wait_for(its_own.copied().collect(), tells);
+        let _ = told.send(taken);
+    }
+
     fn do_what_follows(&mut self, now: Instant) {
+        self.last_turn.is(self.conversation.last_turn());
         while let Some(effect) = self.conversation.next_effect() {
             match effect {
                 Effect::Write(said) => self.write(&said),
@@ -250,6 +280,7 @@ impl<H: Host> Actor<H> {
                 Effect::Judge(asked) => self.questions.push_back(asked),
                 Effect::TurnOpened { turn, by } => self.turn_opened(turn, by, now),
                 Effect::TurnEnded { turn, outcome } => {
+                    self.deliveries.turn_ended();
                     if let Some(ended) = self.turn.take() {
                         self.last_mandate = ended.mandate;
                         self.host.undo(UndoStep::End { turn });
@@ -273,6 +304,13 @@ impl<H: Host> Actor<H> {
         self.lines += 1;
         let line = LineId(self.lines);
         self.on_their_way.push(line);
+        if let AtlasSaid::Calls {
+            call: AtlasCall::Prompt(_),
+            ..
+        } = said
+        {
+            self.deliveries.request_goes(line);
+        }
         let lost = match said {
             AtlasSaid::Calls { id, .. } => Lost::Call(*id),
             AtlasSaid::Answers { .. } => Lost::Answer,
@@ -294,6 +332,7 @@ impl<H: Host> Actor<H> {
             return;
         };
         self.on_their_way.remove(at);
+        self.deliveries.arrived(line, reached);
         match reached {
             Reached::TheProgram | Reached::Nobody(Lost::Stop) => {}
             Reached::Nobody(Lost::Call(call)) => self.conversation.not_written(call, now),
@@ -443,6 +482,7 @@ impl<H: Host> Actor<H> {
             None => Some(Command::NotAllowed(ask)),
         });
         self.host.allow(JudgedAnswer {
+            conversation: Arc::clone(&self.held_in),
             asked,
             subject,
             proof,
@@ -452,16 +492,22 @@ impl<H: Host> Actor<H> {
 
     /// Back from the door. A line still on its way may wait at a full pipe, and what is handed to the
     /// host after it could not be taken back.
-    fn arrived(&mut self, judged: JudgedAnswer, told: oneshot::Sender<AllowTaken>, now: Instant) {
+    fn arrived(
+        &mut self,
+        judged: JudgedAnswer,
+        told: oneshot::Sender<Taken<AllowTaken>>,
+        now: Instant,
+    ) {
         let current = self.judging.as_ref().map(|judging| judging.asked.id);
         if current != Some(judged.asked.id) {
             // Too late, and the one that waits may still be good.
-            let _ = told.send(self.allow(judged, now));
+            let taken = self.allow(judged, now);
+            self.tell(told, taken, now);
             return;
         }
         if let Some((_, before)) = self.carried.replace((judged, told)) {
             // Its question is no longer the one that is judged.
-            let _ = before.send(AllowTaken::NotSent(Answered::NotAsked));
+            self.tell(before, AllowTaken::NotSent(Answered::NotAsked), now);
         }
     }
 
@@ -474,7 +520,8 @@ impl<H: Host> Actor<H> {
         let Some((judged, told)) = self.carried.take_if(|carried| !waits(carried)) else {
             return false;
         };
-        let _ = told.send(self.allow(judged, now));
+        let taken = self.allow(judged, now);
+        self.tell(told, taken, now);
         true
     }
 

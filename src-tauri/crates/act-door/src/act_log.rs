@@ -28,6 +28,8 @@ const FORMAT: u64 = 1;
 /// A start that finds more cuts the log to its newest `KEPT_BYTES`.
 const CUT_PAST_BYTES: usize = 1024 * 1024;
 const KEPT_BYTES: usize = 768 * 1024;
+/// An agent asks far more often than a person presses, and must not push out what the person did.
+const KEPT_JUDGED_BYTES: usize = 192 * 1024;
 /// How a line ended that a person dismissed: nothing else is known of the change.
 const SEEN: &str = "seen";
 const NAME_CHARACTERS: usize = 120;
@@ -112,6 +114,8 @@ pub(crate) enum BegunBy {
     Person,
     /// A rule the person set, with nobody there.
     Rule,
+    /// A proof that it may, made for this one change.
+    Proof,
 }
 
 impl BegunBy {
@@ -119,6 +123,7 @@ impl BegunBy {
         match self {
             Self::Person => None,
             Self::Rule => Some("rule"),
+            Self::Proof => Some("judge"),
         }
     }
 }
@@ -215,7 +220,7 @@ impl ActLog {
         let file = OwnLog::lock_and_open(&folder.join(LOG), &folder.join(LOCK), |held| {
             let lines = HeldLines::of(held);
             unended = lines.unended();
-            (held.len() > CUT_PAST_BYTES).then(|| lines.cut_to(KEPT_BYTES))
+            (held.len() > CUT_PAST_BYTES).then(|| lines.cut_to(KEPT_BYTES, KEPT_JUDGED_BYTES))
         })?;
         Ok(Self { file, unended })
     }

@@ -83,7 +83,7 @@ fn without_an_undo_the_request_goes_and_every_write_asks() {
             let sent = app
                 .handle
                 .prompt(crate::conversation::tests::request("Go."), super::terms());
-            assert!(sent.await.unwrap().is_ok());
+            assert!(sent.await.unwrap().answer.is_ok());
             app.settle().await;
             if lost {
                 app.did.clear();
@@ -118,7 +118,7 @@ fn a_write_that_would_go_with_an_undo_says_once_why_it_asks() {
         let sent = app
             .handle
             .prompt(crate::conversation::tests::request("Go."), super::terms());
-        assert!(sent.await.unwrap().is_ok());
+        assert!(sent.await.unwrap().answer.is_ok());
         app.settle().await;
         app.gives_undo(UndoTaken::NotForThisTurn).await;
         for id in [7, 8] {

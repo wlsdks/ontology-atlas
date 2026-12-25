@@ -128,7 +128,7 @@ impl AcpSessions {
 
     /// Marks each session of `window`, a fix's included, orphaned, and answers those to end now:
     /// at a close every one; at a reload one that waits on an answer or has no prompt in flight,
-    /// since no page reattaches to it. One still working on a prompt is ended when it next asks
+    /// since no page reattaches to it, unless the app holds its conversation. One still working on a prompt is ended when it next asks
     /// (`agent_said`), and so is one whose end here fails.
     pub(super) fn orphan_window(&self, window: &str, gone: PageGone) -> Result<Ending, String> {
         let mut registry = self.map()?;
@@ -140,6 +140,9 @@ impl AcpSessions {
                 .filter(|(_, handle)| handle.window == window)
                 .filter_map(|(id, handle)| {
                     let mut exchange = handle.exchange();
+                    if exchange.holder == Holder::App && gone == PageGone::Reloaded {
+                        return None;
+                    }
                     exchange.holder = Holder::Orphaned;
                     let ends = match gone {
                         PageGone::Closed => true,

@@ -22,7 +22,7 @@ fn a_request_waits_for_its_undo_and_then_goes() {
     still(async {
         let mut app = Played::resting(Asking::ByTheRule).await;
         let sent = app.handle.prompt(request("Go."), terms()).await;
-        let turn = sent.unwrap().unwrap();
+        let turn = sent.unwrap().answer.unwrap();
         app.settle().await;
         assert!(!app.wrote("session/prompt"));
 

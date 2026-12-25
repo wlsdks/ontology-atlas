@@ -99,6 +99,7 @@ pub enum Says {
 #[derive(Debug)]
 #[must_use]
 pub struct JudgedAnswer {
+    pub(super) conversation: Arc<HeldIn>,
     pub(super) asked: Asked,
     pub(super) subject: Subject,
     pub(super) proof: JudgedAllow,
@@ -107,6 +108,16 @@ pub struct JudgedAnswer {
 }
 
 impl JudgedAnswer {
+    /// The conversation it is for, as Atlas names it.
+    pub fn conversation(&self) -> &str {
+        &self.conversation.conversation
+    }
+
+    /// The call it lets go, where the program named one.
+    pub fn call(&self) -> Option<&ToolCallId> {
+        self.asked.question.call()?.tool_call_id.as_ref()
+    }
+
     pub const fn asked(&self) -> &Asked {
         &self.asked
     }

@@ -15,6 +15,15 @@ pub type OfferOf<A, P> = Result<
     Halt<<A as Act>::Failure>,
 >;
 
+/// An act that a proof may begin, with nobody there to press.
+pub trait PerformsProven<A: Act>: Performs<A> {
+    /// Good for one change. Whoever decides makes one, and nothing that crosses to a caller does.
+    type Proof;
+
+    /// The one change it allows. It names all of the change, so no caller's word reaches it.
+    fn proven(&self, proof: Self::Proof) -> (Self::Target, Self::Seen);
+}
+
 /// What makes the change of one target of the act `A`, given how its line stands.
 pub type EffectOf<A, P, Line> = fn(
     &P,
@@ -46,6 +55,11 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     /// `Some` declares that this act only removes output which is made again, and names what removes it
     /// where a full disk has no room for the line: refused then, it could never make that room.
     const REMOVES_REMADE: Option<EffectOf<A, Self, LineFollows>> = None;
+
+    /// `Some` declares that this act only takes away what goes on by itself, as an agent that runs, and
+    /// names what does so where a full disk has no room for the line: what runs may be what fills the
+    /// disk. No rule begins such an act.
+    const ONLY_TAKES_AWAY: Option<EffectOf<A, Self, LineFollows>> = None;
 
     /// Reads what would change, and changes nothing.
     fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>

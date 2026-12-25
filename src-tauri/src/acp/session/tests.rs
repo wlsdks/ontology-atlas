@@ -395,6 +395,7 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page: sessions.page_of("main"),
+                    held_by: super::registry::HeldBy::Page,
                     vault_root: fix.worktree.clone(),
                     fix: Some(fix.session()),
                 },
@@ -433,6 +434,7 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page: sessions.page_of(window),
+                    held_by: super::registry::HeldBy::Page,
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                 },
@@ -646,6 +648,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
             .insert_session(
                 id.to_string(),
                 NewSession {
+                    held_by: super::registry::HeldBy::Page,
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page,
@@ -659,7 +662,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
     assert_eq!(register("late", 89, old_page), Registered::Orphaned);
     assert_eq!(
         register("fresh", 90, sessions.page_of("main")),
-        Registered::ForPage
+        Registered::Held
     );
 
     let ended = Mutex::new(Vec::new());
@@ -693,6 +696,7 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
     let registered = sessions.insert_session(
         "started".to_string(),
         registry::NewSession {
+            held_by: super::registry::HeldBy::Page,
             runtime_id: "claude-acp".to_string(),
             key,
             page,
@@ -831,6 +835,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
                 runtime_id: "claude-acp".to_string(),
                 key: ProcessKey::fixture(34),
                 page: sessions.page_of("main"),
+                held_by: super::registry::HeldBy::Page,
                 vault_root: fix.worktree.clone(),
                 fix: Some(fix.session()),
             },
