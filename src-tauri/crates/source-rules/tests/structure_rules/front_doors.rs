@@ -73,7 +73,7 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 8] = [
+const LENT: [(&str, Option<&str>, &str); 7] = [
     ("git_calls", Some("git"), "`crate::git`"),
     (
         "connected_code",
@@ -100,8 +100,6 @@ const LENT: [(&str, Option<&str>, &str); 8] = [
         Some("llm"),
         "`crate::llm`, `crate::vault_agent_tools`, `crate::jev` or `crate::agent_setup`",
     ),
-    ),
-    (
     ("workarounds", None, "`crate::workarounds`"),
 ];
 

@@ -136,8 +136,8 @@ pub(crate) use runner::hardened_repository;
 pub(crate) use runner::lone_local_git_read;
 /// One read's text within the caller's budget, or why there is none.
 pub(crate) use runner::{LocalReadFailure, local_git_read, repeated_local_git_read};
-/// One local run and all it printed, ended after the time a read or a write may take.
-pub(crate) use runner::{LocalRun, run_local};
+/// How a local run is meant: a read, or a write.
+pub(crate) use runner::LocalRun;
 /// Which part of a change Atlas is at, for who stops one.
 pub(crate) use running::Part;
 /// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.
