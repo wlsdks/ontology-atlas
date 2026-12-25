@@ -19,7 +19,9 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use hardened_git::{GitInvocation, KeptIndexes, run_git};
-use support::{TempDir, isolated_environment, new_repository, plain_git, plain_git_lenient};
+use support::{
+    TempDir, for_git, isolated_environment, new_repository, plain_git, plain_git_lenient,
+};
 
 const STATUS: [&str; 6] = [
     "status",
@@ -96,7 +98,7 @@ impl Asked {
             .current_dir(&self.repo)
             .env_clear()
             .envs(self.environment.iter().cloned())
-            .env("GIT_INDEX_FILE", &copy)
+            .env("GIT_INDEX_FILE", for_git(&copy))
             .output()
             .expect("git runs");
         assert!(output.status.success(), "{args:?}");
