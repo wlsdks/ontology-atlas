@@ -203,6 +203,7 @@
     "test:ci:impact": "node --test scripts/ci/classify-change.test.mjs scripts/ci/plan-base.test.mjs scripts/ci/run-ci-lane.test.mjs",
     "ci:programs": "node scripts/ci/check-programs.mjs",
     "ci:programs:check": "node scripts/ci/check-programs.mjs --check",
+    "rust:faults": "node scripts/quality/rust-faults.mjs",
     "rust:lint:windows": "node scripts/ci/lint-rust-windows.mjs",
     "rust:test": "node scripts/ci/rust-test.mjs",
     "pr:land": "node scripts/landing/pr-land.mjs",

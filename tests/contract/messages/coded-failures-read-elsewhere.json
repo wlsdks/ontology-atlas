@@ -469,6 +469,26 @@
     ],
     "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
+  "agent-too-many": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.tooMany.title"
+      }
+    ],
+    "why": "The panel says that as many agents run as may, and what to do."
+  },
+  "agent-not-asked-yet": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
+      }
+    ],
+    "why": "The page ends an agent at once only after it was asked to end and went on, so the panel never asks for this."
+  },
   "agent-vault-not-granted": {
     "reader": "screen",
     "read": [

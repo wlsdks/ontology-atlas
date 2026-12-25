@@ -2,7 +2,7 @@
 //! all at quit.
 
 use super::AcpSessions;
-use super::agent_process::{end_tree, terminate_tree, terminate_trees};
+use super::agent_process::{Tree, ask_tree, end_tree, terminate_tree, terminate_trees};
 use super::registry::{Holder, Turn};
 use machine_calls::process_key::ProcessKey;
 use std::process::Child;
@@ -86,6 +86,18 @@ impl AcpSessions {
         };
         terminate(key)?;
         self.forget_stopped(session_id, key)
+    }
+
+    /// Asks it to end. One that still runs stays a session of the app.
+    pub(super) fn ask_to_stop(&self, session_id: &str) -> Result<Tree, String> {
+        let Some(key) = self.key(session_id)? else {
+            return Ok(Tree::Gone);
+        };
+        let became = ask_tree(key)?;
+        if became == Tree::Gone {
+            self.forget_stopped(session_id, key)?;
+        }
+        Ok(became)
     }
 
     /// Ends an agent whose page went while it started, and forgets it. Nothing waits for `child` yet,

@@ -125,7 +125,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q13** | the act log | one file. A start that finds it past 1 MiB cuts it to its newest 768 KiB, about 3,500 lines of 220 bytes, and keeps every older line that has no ending or that a newer Atlas wrote. It is never cut while acts run. Four times Cleanup's old trimmed log (256 KiB). When agents act often enough to pass this within one run of the app (Q55), it is cut then too | S10 |
 | **Q14** | an offer | valid for 10 minutes, and only while its targets still verify (Cleanup's rule from the start) | S10 |
 | **Q15** | reading a session file of any size | at most N16's caps per read; a 100 MB file costs one 256 KiB tail read | S05c (kept) |
-| **Q16** | hosted agents at once | at most 40; the 41st start is refused with a named code | S17 |
+| **Q16** | hosted agents at once | at most 40; the 41st start is refused with a named code (`agent-too-many`; the conversations the page itself holds are not counted) | S17 |
 | **Q17** | threads | 0 per outside agent; 0 dedicated threads per conversation in the app process (today N9); 3 in each keeper | S16, S20 |
 | **Q18** | what a keeper holds for the engine | at most 1 MiB of inbound lines the engine has not acknowledged, or one whole line if larger (N21); at the cap it stops reading the agent's output and drops nothing. *Proposed; only with a keeper*: one sixteenth of the longest line an agent may send | S20 |
 | **Q19** | a terminal session's memory | 10 MiB each, 410 MiB for 40 (core spec budget 3, unchanged) | the terminal track |
@@ -144,7 +144,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q33** | how a sleep is noticed | the continuous clock ran more than 5 s ahead of the awake clock within one round of the clock port's grid. *Proposed*: larger than any pause of a loaded machine within one round, smaller than any real sleep; to be measured on the test clock and in the walk on a real sleep | the resolver, which S09 did not need |
 | **Q34** | when a source counts as speaking | its last good read is younger than twice its pace (Q7), on the awake clock, and it is in no gap | the resolver, which S09 did not need |
 | **Q35** | bytes the architecture adds to the instructions every agent always loads | 0 (M11 leaves 3) | S04 |
-| **Q36** | what an agent is handed | an operation's one-line summary: at most 160 bytes. One operation's whole definition: at most 4 KiB (*proposed*; N26). All definitions under one mandate: at most 48 KiB, today's figure for the API runner (N26) | S04, S17 |
+| **Q36** | what an agent is handed | an operation's one-line summary: at most 160 bytes. One operation's whole definition: at most 4 KiB (*proposed*; N26). All definitions under one mandate: at most 48 KiB, today's figure for the API runner (N26) | S04, S17a |
 | **Q37** | generated files one operation's change rewrites | its own domain's one, `src/shared/contract/<domain>.ts`; the first operation of a new domain also changes `Cargo.lock` and the crate register of `docs/ARCHITECTURE.md` | S04 |
 | **Q38** | withdrawn: "adding an operation rebuilds only its own domain crate and the programs that link it" is what invariant I13 makes true by construction, so a budget would count what a dependency check already refuses | | |
 | **Q39** | when a sign of work is recent, when a row reads "no new sign", when it is quiet | not this package's: `docs/specs/2026-12-21-running-tab.md`, "Working right now" (60 s, 10 min, and 2 min for a step whose programs are gone). The resolver takes them as one committed table that cites that spec | the resolver, which S09 did not need |
@@ -157,7 +157,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q46** | an act's settle bound | every act names one Q id for it: ending a program Q22; removing a worktree Q5; answering a request, until the agent's next line and at most 10 s (*proposed*) | S10, S16 |
 | **Q47** | `turn_cancel` | the protocol's cancel is sent and the turn has 5 s to end, today's `TURN_STOP_GRACE_MS`; then the process is ended by key and the conversation opens again from the agent's own session (R-PROC-4). `Unsettled(TimedOut)` is left for an end nobody could observe | S16, S17 |
 | **Q48** | a keeper's proof and greeting | 2 s from connect. *Proposed*: a local socket and one keyed hash | S20 |
-| **Q49** | the turn socket's peer check and greeting | 1 s. *Proposed*: two system calls (M5) | S17 |
+| **Q49** | the turn socket's peer check and greeting | 1 s. *Proposed*: two system calls (M5) | S17a |
 | **Q50** | a session-file or vault read on the blocking pool | 5 s, then `deadline-passed` to a fetch or a miss in a lane; the pool's slot stays held until the read returns ([concurrency.md](concurrency.md), section 2.3). *Proposed*: the size cap (N16) bounds bytes, not time | S05c |
 | **Q51** | a due-time sleep of standing work | at most 60 s of awake time; then the clock port reads the wall clock again, so a missed start is seen within this after a wake. *Proposed*: one clock read a minute costs nothing | S22 |
 | **Q52** | flushed writes per reserved step of a run | 3: the reservation, the act log's "will do", the ledger's "started" ([detail/crash-table.md](detail/crash-table.md), section 2), plus the keychain write of Q54 | S22 |
@@ -167,7 +167,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q56** | a revocation reaching a holder that cannot be narrowed | 1 s: a process holding a removed secret, or a keeper not answering by then whose agent holds one, is ended; any other unreachable keeper is narrowed at reattach. A turn or a run is narrowed by writing the cell beside its inbox, which does not wait, so it is never ended by this limit. *Proposed*: the cell write and the stored mandate's line (R-TURN-12) take milliseconds | S16 |
 | **Q57** | the table of processes | a listing that takes 2 s counts as a miss; a table is told for 10 s and dropped 10 s after the last ask. *Proposed*: a listing takes 2.4 ms (M1), so one that takes 2 s hangs; ten seconds is how long a hidden page keeps names | S05c |
 | **Q58** | the reading of load | shared for 4 s, under the page's 5 s, so each of its asks gets a new one; a reading that takes 4 s, its table's 2 s included, is late, which is under the fetch's 5 s; a rate needs a reading at most 15 s before. Kept as long as a table (Q57). *Proposed*: the three numbers but the second are those the sampler had | S05d |
-| **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
+| **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17a |
 
 ## 4. Counts that may only fall
 
@@ -247,7 +247,7 @@ holds no real agent, no network and no timing: tests own the clock.
 |---|---|---|
 | does not compile | a caller built outside a transport; an effect without its proof (invariants I3, I5, I6) | `cargo test`, compile-fail cases |
 | lint | a service crate that spawns a thread, opens an unbounded channel, waits on a program with no deadline (I10) or reads the time outside the clock port (I17) | `cargo clippy` with the service lint file |
-| architecture test | who depends on whom; every act has a row in the authority table (S17); every app-data file is on the inventory | `family_boundary.rs` and its kin |
+| architecture test | who depends on whom; every act has a row in the authority table (S17a); every app-data file is on the inventory | `family_boundary.rs` and its kin |
 | generated, then compared | the catalogue, the TypeScript types, the tool schemas | the generator test |
 | names on a list | section 4 | `source-rules` and contract tests |
 | count on a fixture | section 3 | unit tests, and the fleet gate once it is built |
@@ -385,7 +385,7 @@ to the old handler list: part of the probe of assumption A2.
 | lc-3 | wait between TERM and KILL for Atlas's own program with an effect | 2 s (*proposed*, equal to Q22) | budget |
 | lc-4 | Windows: a job object per started program in place of `taskkill /T /F` | built (`src-tauri/crates/machine-calls/src/job.rs`) | S27 |
 | lc-5 | unbounded `.output()`, `.status()` and `wait_with_output()` in the app crate | 0 since 2026-12-23 (13 before, a lower bound) | lint: `src-tauri/clippy.toml` |
-| lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | planned: S17, with `agent_end` |
+| lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | built for `agent_end`; quit and the page's own client keep 1 s |
 
 ### 8.6 [detail/observability.md](detail/observability.md)
 

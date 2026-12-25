@@ -73,15 +73,6 @@ pub(crate) const CHECK_IDS: &[&str] = &[
 pub(crate) const REPAIRABLE_IDS: &[&str] =
     &["npx-cache", "config-dir", "credentials-link", "login"];
 
-/// Only Claude Code signs in for a folder (`auth login` under `CLAUDE_CONFIG_DIR`); Codex links
-/// the terminal's login file, so its sign-in stays in the terminal.
-const SIGNS_IN_FOR_A_FOLDER: &[&str] = &["claude-acp"];
-
-/// Copy of `GATED_SESSION_MODE` in `src/features/acp-session/model/runtime-wiring/runtime-gate.ts`, held
-/// by `tests/contract/agent-chat/agent-doctor-checks.contract.test.ts` against drift. Codex's `read-only`
-/// is a vault-scoped write sandbox, so Git history is the undo.
-pub(crate) const SESSION_MODE_GATE: &[(&str, &str)] = &[("codex-acp", "read-only")];
-
 /// Values so tests can swap them.
 pub(crate) struct DoctorContext<'a> {
     pub runtime_id: &'a str,
@@ -117,18 +108,12 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
         if acp::registry::chat_eligible(ctx.runtime_id)
             && acp::isolation::config_env_for(ctx.runtime_id).is_some()
         {
-            let detail = SESSION_MODE_GATE
-                .iter()
-                .find(|(id, _)| *id == ctx.runtime_id)
-                .map_or_else(
-                    || "isolation".into(),
-                    |(_, mode)| format!("isolation+session-mode:{mode}+server-checkpoint"),
-                );
+            let detail = agent_programs::held_in_mode(ctx.runtime_id).map_or_else(
+                || "isolation".into(),
+                |mode| format!("isolation+session-mode:{mode}+server-checkpoint"),
+            );
             AcpCheck::ok("gate", Some(detail))
-        } else if let Some((_, mode)) = SESSION_MODE_GATE
-            .iter()
-            .find(|(id, _)| *id == ctx.runtime_id)
-        {
+        } else if let Some(mode) = agent_programs::held_in_mode(ctx.runtime_id) {
             AcpCheck::ok("gate", Some(format!("session-mode:{mode}")))
         } else {
             AcpCheck::problem("gate", false, None)
@@ -163,7 +148,7 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     };
     folder_checks(ctx, spec, &mut out);
 
-    let can_sign_in = SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id) && ctx.cli.is_some();
+    let can_sign_in = agent_programs::signs_in_atlas(ctx.runtime_id) && ctx.cli.is_some();
     out.push(match ctx.login {
         Some(CurrentLogin::SignedOut) => AcpCheck::problem("login", can_sign_in, None),
         Some(CurrentLogin::App) => AcpCheck::ok("login", Some("app".to_string())),
@@ -266,7 +251,7 @@ pub(crate) fn repair(
         "login" => {
             let (cli, (press, way)) = ctx
                 .cli
-                .filter(|_| SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id))
+                .filter(|_| agent_programs::signs_in_atlas(ctx.runtime_id))
                 .zip(press)
                 .ok_or_else(|| "repair-failed:no-sign-in".to_string())?;
             let login = acp::isolation::hold_login(ctx.runtime_id);
@@ -437,10 +422,6 @@ mod tests {
             Some("isolation+session-mode:read-only+server-checkpoint"),
             "codex must report the full measured boundary, not isolation alone"
         );
-        assert!(
-            SESSION_MODE_GATE.contains(&("codex-acp", "read-only")),
-            "the doctor must mirror the mode the screen forces before the session is usable"
-        );
 
         let mut c = ctx(&base, None);
         c.runtime_id = "amp-acp";
@@ -603,7 +584,7 @@ mod tests {
     /// reject-without-write and allow-with-write earns it (decisions (111), (113)).
     #[test]
     fn an_isolated_runtime_is_not_automatically_chat_eligible() {
-        for id in acp::registry::CHAT_ELIGIBLE {
+        for id in agent_programs::PROGRAMS.iter().map(|program| program.id) {
             assert!(
                 acp::isolation::config_env_for(id).is_some(),
                 "{id} may hold the chat gate but the app does not control its config"

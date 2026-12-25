@@ -220,6 +220,21 @@ impl From<InvokeResponseBody> for Body {
     }
 }
 
+/// A failure as its fixtures say it: every one names its own ask, which no fixture can know.
+fn without_its_request(mut refusal: Value) -> Value {
+    if refusal.get("code").is_some() {
+        let request = refusal
+            .as_object_mut()
+            .and_then(|told| told.remove("requestId"));
+        let is_one = request.as_ref().and_then(Value::as_str);
+        assert!(
+            is_one.is_some_and(|request| uuid::Uuid::parse_str(request).is_ok()),
+            "[R-ERR-4] this reply has no request id: take it from the Ask: {refusal}"
+        );
+    }
+    refusal
+}
+
 /// What came over every channel, and a wake for whoever waits for more.
 type Heard = (Mutex<Vec<(CallbackFn, usize, Body)>>, Condvar);
 
@@ -277,7 +292,7 @@ impl Page {
         Received {
             reply: match reply {
                 InvokeResponse::Ok(body) => Ok(body.into()),
-                InvokeResponse::Err(refusal) => Err(refusal.0),
+                InvokeResponse::Err(refusal) => Err(without_its_request(refusal.0)),
             },
             channel: std::mem::take(&mut *self.channel.0.lock().unwrap()),
         }
@@ -536,7 +551,7 @@ fn a_read_that_never_returns_fails_on_time_and_every_other_read_still_answers() 
             panic!("[C5] the page was left waiting for a read that never returns");
         };
         assert_eq!(
-            refusal.0,
+            without_its_request(refusal.0),
             json!({ "code": "deadline-passed", "class": "not-now", "retry": { "kind": "after", "afterMs": 60_000 } })
         );
     }
@@ -563,7 +578,17 @@ impl log::Log for AppLog {
     fn flush(&self) {}
 }
 
-/// A failure streak is one line until the operation answers again, and a development build is told
+/// Every line of an ask names it.
+fn without_the_request_of(line: &str) -> String {
+    let (before, rest) = line
+        .split_once(" (request ")
+        .expect("[R-OBS-4] no request id");
+    let (request, after) = rest.split_once(')').expect("an id in brackets");
+    assert!(uuid::Uuid::parse_str(request).is_ok(), "{line}");
+    format!("{before}{after}")
+}
+
+/// A failure streak is one warning until the operation answers again, and a development build is told
 /// how long each fetch took.
 #[test]
 fn the_log_names_an_operation_with_its_code_or_its_time_and_never_what_was_sent() {
@@ -584,16 +609,27 @@ fn the_log_names_an_operation_with_its_code_or_its_time_and_never_what_was_sent(
         let _ = page.invoke(name, input);
     }
     let lines = std::mem::take(&mut *APP_LOG.0.lock().unwrap());
-    let of = |word: &str| -> Vec<_> { lines.iter().filter(|line| line.contains(word)).collect() };
+    let of = |word: &str| -> Vec<_> {
+        let lines = lines.iter().map(|line| without_the_request_of(line));
+        lines.filter(|line| line.contains(word)).collect()
+    };
     assert_eq!(
         of(" failed: "),
         [
             "WARN operation shelf_book failed: no-book-there",
+            "DEBUG operation shelf_book failed: no-book-there",
             "WARN operation shelf_book failed: invalid-input",
+            "DEBUG operation shelf_book failed: no-book-there",
             "ERROR operation broken_thread failed: atlas-defect",
+            "DEBUG operation broken_thread failed: atlas-defect",
             "WARN operation shelf_book failed: no-book-there",
         ]
     );
+    let ids: std::collections::HashSet<_> = (lines.iter())
+        .filter(|line| line.contains(" failed: "))
+        .map(|line| line.split_once("(request ").expect("[R-OBS-4]").1)
+        .collect();
+    assert_eq!(ids.len(), 7, "[R-OBS-4] each ask has its own id: {lines:?}");
     let timed = of("operation broken_thread took ");
     assert_eq!(timed.len(), 2, "{lines:?}");
     for line in timed {

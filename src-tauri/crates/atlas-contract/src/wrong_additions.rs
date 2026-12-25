@@ -8,7 +8,7 @@
 /// ```
 /// ```compile_fail,E0451
 /// let mint = act_door::PageMint::take().unwrap();
-/// let caller: act_door::Caller = act_door::Caller { kind: panic!() };
+/// let caller: act_door::Caller = act_door::Caller { kind: panic!(), request: panic!() };
 /// ```
 struct CallerWithoutAMint;
 
