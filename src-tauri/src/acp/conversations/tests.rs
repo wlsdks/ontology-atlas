@@ -16,6 +16,7 @@ use turn_engine::{FromProgram, ProgramEnd, RefusedBecause, Standing};
 
 use super::facts::CheckDocument;
 use super::held::locked;
+use super::start::add_to;
 use super::{Conversations, DocumentCheck, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
 use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked, Programs, Sent};
@@ -620,4 +621,16 @@ fn an_agent_can_be_ended_on_a_disk_without_room_for_the_line() {
     )
     .unwrap();
     assert_eq!(*app.programs.ended.lock().unwrap(), ["program-1"]);
+}
+
+#[test]
+fn what_starts_the_agent_of_a_fix_keeps_what_the_page_asked_it_to_tell() {
+    let object = |value: Value| value.as_object().unwrap().clone();
+    let mut told = object(json!({ "claudeCode": { "emitRawSDKMessages": [] }, "other": 1 }));
+    let of_the_fix = json!({ "claudeCode": { "options": { "sandbox": true } } });
+    add_to(&mut told, object(of_the_fix));
+    let both = json!({
+        "claudeCode": { "emitRawSDKMessages": [], "options": { "sandbox": true } }, "other": 1,
+    });
+    assert_eq!(Value::from(told), both);
 }
