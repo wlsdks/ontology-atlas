@@ -8,7 +8,7 @@ import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** Outside the installed app nothing is read: the folder answers as holding nothing. */
 const NOTHING_READ: OrganizationOverview = {
-  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [],
+  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], workBands: [], unattached: [],
   sourcesUnread: [], problems: [], documentsRead: 0, documentsUnreadable: 0,
 };
 
