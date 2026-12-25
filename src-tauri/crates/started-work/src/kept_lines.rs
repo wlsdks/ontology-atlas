@@ -1,0 +1,181 @@
+//! The one line Atlas keeps of each started work, to go on with it after a restart: a small file named by
+//! the work's first conversation. A file each, so a crash, a damaged file or another Atlas costs no
+//! other work its line. What it may hold is the thirteenth exception's "Kept" row.
+
+use std::io;
+use std::path::PathBuf;
+use std::time::SystemTime;
+
+use confined_files::{
+    ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
+    remove_left_temporaries, remove_stored, replace_stored,
+};
+use serde::de::Error as _;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use uuid::Uuid;
+
+use crate::answers::{LostLine, WhyLost};
+use crate::branch_name::short_line;
+use crate::project::is_something_at;
+
+/// A build that writes another tool, or means something else by a field, writes a larger one.
+const FORMAT: u32 = 1;
+const FORMAT_FIELD: &str = "format";
+const CLAUDE_CODE: &str = "claude";
+const ENDING: &str = ".json";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct KeptLine {
+    /// The work's first conversation, which names its file.
+    #[serde(skip)]
+    pub(crate) first: Uuid,
+    format: u32,
+    pub(crate) repository: PathBuf,
+    pub(crate) worktree: PathBuf,
+    pub(crate) branch: String,
+    /// What the work was in, as `branch_name::kept_words` makes it.
+    pub(crate) work: String,
+    /// The name the person typed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    tool: String,
+    /// The first one, and the spare where there is one. None until an agent is opened: a start that
+    /// Atlas died in left it so.
+    pub(crate) conversations: Vec<Uuid>,
+    pub(crate) started_at: i64,
+    /// Fields of a later build, written back as they were found.
+    #[serde(flatten)]
+    later: Map<String, Value>,
+}
+
+impl KeptLine {
+    pub(crate) fn new(first: Uuid, repository: PathBuf, worktree: PathBuf, branch: String) -> Self {
+        Self {
+            first,
+            format: FORMAT,
+            repository,
+            worktree,
+            branch,
+            work: String::new(),
+            name: None,
+            tool: CLAUDE_CODE.into(),
+            conversations: Vec::new(),
+            started_at: 0,
+            later: Map::new(),
+        }
+    }
+
+    /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
+    /// began stay.
+    fn over(mut self, standing: Self) -> Self {
+        self.later = standing.later;
+        for conversation in standing.conversations {
+            if !self.conversations.contains(&conversation) {
+                self.conversations.push(conversation);
+            }
+        }
+        self
+    }
+}
+
+pub(crate) struct KeptLines {
+    folder: PathBuf,
+}
+
+impl KeptLines {
+    pub(crate) fn in_folder(folder: PathBuf) -> Self {
+        Self { folder }
+    }
+
+    fn file(&self, first: Uuid) -> PathBuf {
+        self.folder.join(format!("{first}{ENDING}"))
+    }
+
+    fn read(&self, first: Uuid) -> io::Result<StoredRecord<KeptLine>> {
+        read_stored(&self.file(first), FORMAT_FIELD, FORMAT, |bytes| {
+            let mut line: KeptLine = serde_json::from_slice(bytes)?;
+            line.work = short_line(&line.work);
+            line.name = line.name.as_deref().map(short_line);
+            line.first = first;
+            let is_whole = line.tool == CLAUDE_CODE
+                && line.conversations.first().is_none_or(|one| *one == first)
+                && line.repository.is_absolute()
+                && line.worktree.is_absolute();
+            is_whole
+                .then_some(line)
+                .ok_or_else(|| serde_json::Error::custom("no line of this work"))
+        })
+    }
+
+    /// Every line there is, and each that cannot be read.
+    pub(crate) fn all(&self) -> (Vec<KeptLine>, Vec<LostLine>) {
+        let now = SystemTime::now();
+        prune_set_aside(&self.folder, now);
+        remove_left_temporaries(&self.folder, now);
+        let names = match ProbeFolder::open(&self.folder).and_then(|folder| folder.list("")) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(_) => {
+                let every = LostLine {
+                    id: None,
+                    why: WhyLost::Unreadable,
+                };
+                return (Vec::new(), vec![every]);
+            }
+        };
+        let ids = names
+            .iter()
+            .filter_map(|entry| entry.name.strip_suffix(ENDING)?.parse::<Uuid>().ok());
+        let (mut lines, mut lost) = (Vec::new(), Vec::new());
+        for id in ids {
+            let why = match self.read(id) {
+                Ok(StoredRecord::Own(line)) => {
+                    lines.push(line.into_inner());
+                    continue;
+                }
+                Ok(StoredRecord::Absent) => continue,
+                Ok(StoredRecord::Newer) => WhyLost::WrittenByNewerAtlas,
+                Ok(StoredRecord::Damaged(_)) => WhyLost::Damaged,
+                Err(_) => WhyLost::Unreadable,
+            };
+            lost.push(LostLine { id: Some(id), why });
+        }
+        lines.sort_by_key(|line| line.started_at);
+        (lines, lost)
+    }
+
+    /// Writes the line whole or leaves what stands there.
+    pub(crate) fn save(&self, line: &KeptLine) -> Result<(), StoredError> {
+        const TRIES: usize = 3;
+        let first = line.first;
+        let mut saved = Err(StoredError::Changed);
+        for _ in 0..TRIES {
+            let mut kept = match self.read(first)? {
+                StoredRecord::Own(mut kept) => {
+                    *kept = line.clone().over(kept.clone());
+                    kept
+                }
+                other => other.with(line.clone())?,
+            };
+            let text = serde_json::to_vec(&*kept).map_err(io::Error::from)?;
+            saved = replace_stored(&self.file(first), &mut kept, &text).map(drop);
+            if !matches!(saved, Err(StoredError::Changed)) {
+                break;
+            }
+        }
+        saved
+    }
+
+    pub(crate) fn has(&self, first: Uuid) -> bool {
+        is_something_at(&self.file(first))
+    }
+
+    /// With what was set aside of the line and what a write cut short left of it.
+    pub(crate) fn remove(&self, first: Uuid) -> Result<(), StoredError> {
+        remove_stored(&self.file(first), self.read(first)?)?;
+        remove_copies_of(&self.file(first));
+        Ok(())
+    }
+}

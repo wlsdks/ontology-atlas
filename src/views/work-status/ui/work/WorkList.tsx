@@ -16,6 +16,7 @@ import { ComputerLine } from './ComputerLine';
 import { useHandHold } from './use-hand-hold';
 import { FOCUS_CLASS, FOOT_CLASS } from './work-classes';
 import { TakenOffRow } from './TakenOffRow';
+import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
@@ -30,11 +31,13 @@ export interface WorkListProps {
   inFront: string | null;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
-  state: Pick<DeskState, 'endedAtMs' | 'stopping' | 'takenOffAtMs'>;
+  state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs'>;
   spellOf: (row: WorkRow) => TaskSpell;
   repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
   hueOf: (row: WorkRow) => ListRow['hue'];
+  /** Whether the chosen folder can be read; the computer's figures come with its reads, and so does the tab they open. */
+  isUsable?: boolean;
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
   onNew: () => void;
@@ -49,7 +52,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, inFront, continuesThere, state, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, inFront, continuesThere, state, spellOf, repositoryOf, nameOf, hueOf, isUsable = true, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs, activity } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -83,7 +86,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, continues
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 [scrollbar-width:none]">
         <ul>
           {rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (
-            <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
+            <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
           ) : (
             <WorkRowItem
               key={row.key}
@@ -95,6 +98,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, continues
               isInFront={row.key === frontKey}
               repository={repositoryOf(row)}
               isStopping={state.stopping.has(row.key)}
+              stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
               endedAtMs={state.endedAtMs[row.key] ?? null}
               spell={spellOf(row)}
               continuesThere={row.key === continuesThere}
@@ -111,7 +115,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, continues
       <div className="flex-none px-2 pb-2.5 pt-2">
         {notice}
         {list.elsewhere.length > 0 ? <Elsewhere sessions={list.elsewhere} chosen={chosen} nowMs={nowMs} onChoose={onElsewhere} /> : null}
-        <ComputerLine monitor={monitor} />
+        {isUsable ? <ComputerLine monitor={monitor} /> : null}
       </div>
     </nav>
   );

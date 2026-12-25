@@ -183,7 +183,7 @@ test("a turn left on another screen goes on, and its card is found from Needs yo
   await expect(page.getByTestId("agent-turn")).toHaveCount(1);
 });
 
-test.describe("Monitor", () => {
+test.describe("Work", () => {
   test.use({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
 
   for (const locale of ["en", "ko"] as const) {
@@ -202,14 +202,18 @@ test.describe("Monitor", () => {
         await input.press("Enter");
       };
       const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}-${locale}.png`), animations: "disabled" });
-      const row = page.getByTestId("monitor-row").filter({ hasText: "Anthropic" });
+      const elsewhere = page.getByTestId("work-elsewhere");
+      const row = page.getByTestId("work-elsewhere-list").getByRole("listitem").filter({ hasText: "Anthropic" });
+      const opened = page.getByTestId("work-elsewhere-stage").getByTestId("monitor-row");
       await ask();
       await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
       await page.getByTestId("app-nav-rail-item-workStatus").click();
-      await expect(page.getByTestId("monitor-row")).toHaveCount(3);
-      await expect(row).toHaveAttribute("data-state", "working");
-      await shot("monitor-running");
-      await row.getByTestId("monitor-stop").click();
+      await expect(elsewhere).toContainText("3");
+      await elsewhere.click();
+      await row.getByRole("button").click();
+      await expect(opened).toHaveAttribute("data-state", "working");
+      await shot("work-running");
+      await opened.getByTestId("monitor-stop").click();
       await expect(row).toHaveCount(0);
       expect((await agentTurnPlayerState(page)).cancelled).toBe(1);
 
@@ -217,9 +221,11 @@ test.describe("Monitor", () => {
       await ask();
       await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
       await page.getByTestId("app-nav-rail-item-workStatus").click();
-      await expect(row).toHaveAttribute("data-group", "needsYou");
-      await expect(row.getByTestId("monitor-stop")).toHaveCount(0);
-      await shot("monitor-card");
+      const waiting = page.getByTestId("work-rows").getByRole("button").filter({ hasText: "Anthropic" });
+      await waiting.click();
+      await expect(opened).toHaveAttribute("data-group", "needsYou");
+      await expect(opened.getByTestId("monitor-stop")).toHaveCount(0);
+      await shot("work-card");
       await page.getByTestId("app-nav-rail-item-forYou").click();
       await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toContainText("Anthropic");
       await page.locator('[data-testid="for-you-row"][data-row-kind="ask"]').click();

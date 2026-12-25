@@ -112,6 +112,8 @@ struct Found {
     claude: Option<PathBuf>,
     /// The adapter in the npx cache, which starts without npx.
     cached: Option<acp::launch::AcpLaunch>,
+    /// Atlas's own server program, where this build has one.
+    atlas_server: Option<PathBuf>,
 }
 
 impl Found {
@@ -181,6 +183,9 @@ impl Found {
             npx,
             claude,
             cached,
+            atlas_server: app
+                .try_state::<codex_config::FindServerProgram>()
+                .and_then(|find| find.0(app)),
         })
     }
 
@@ -223,7 +228,12 @@ impl Found {
         let fix_agent = folder.fix.as_ref().and_then(|fix| fix.agent.as_ref());
         let mut told = fix_agent.map_or_else(Vec::new, |start| start.env.clone());
         if runtime_id == "codex-acp" {
-            codex_config::add_to(&mut told, vault_server);
+            codex_config::AtlasServers {
+                handed: vault_server,
+                program: self.atlas_server.as_deref(),
+                project_settings: &codex_config::project_settings(&folder.root),
+            }
+            .add_to(&mut told);
         }
         command.envs(told);
         Ok(command)

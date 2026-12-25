@@ -4,6 +4,7 @@
   "newTitle": "新規作成",
   "openShortTitle": "開く",
   "mergedBody": "確認し直す概念とマージされた変更",
+  "startedWorks": "任せた仕事{count}件",
   "busy": "フォルダを開いています…",
   "errorFallback": "フォルダを開けませんでした。もう一度お試しください。",
   "errorRootRejected": "このフォルダはマップに使えません。システムフォルダやホームフォルダ全体ではなく、文書が入っているフォルダを選んでください。",

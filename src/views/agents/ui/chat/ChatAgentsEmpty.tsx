@@ -25,7 +25,7 @@ export function ChatAgentsEmpty({ checking, onFound, onReady, onOpenChat }: { ch
       variant="outline"
       size="lg"
       data-testid="agents-find-again"
-      disabled={checking}
+      busy={checking}
       onClick={() => announceAcpRuntimesChanged()}
     >
       {checking ? t('board.finding') : t('board.findAgain')}

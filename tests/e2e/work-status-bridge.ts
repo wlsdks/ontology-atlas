@@ -148,6 +148,10 @@ export interface OpenOptions {
   over?: boolean;
   width?: number;
   height?: number;
+  /** The tab the page opens on; Sessions by default. */
+  view?: "timeline" | "resources" | "worktrees";
+  /** Linux has the Sessions tab, a Mac has Work in its place. Figures come from `load` on both. */
+  system?: "macos" | "linux";
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
@@ -164,6 +168,7 @@ interface InitArgs {
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
+  system: "macos" | "linux";
   monitor: MonitorAnswers;
 }
 
@@ -185,9 +190,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
+    system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
@@ -403,12 +409,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const read = state.activity[worktreeId];
         return read ? { stamp: `s${state.activityVersion}`, readAtMs: Date.now(), ...nothingToSay, ...structuredClone(read) } : null;
       },
-      work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
+      work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : system === "linux" ? { kind: "unknown", why: "no-source" } : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
     };
 
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
+      // No task was started here.
+      if (command === "started_work_list" || command === "started_work_lost") return answer({ is: "done", value: [] });
+      if (command === "started_work_preview") return answer({ is: "refused", why: { is: "noCommit" } });
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
@@ -534,9 +543,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   await seedFirstRunSeen(page);
-  await installWorkStatusBridge(page, rows, activity, options);
+  await installWorkStatusBridge(page, rows, activity, { system: options.view ? "macos" : "linux", ...options });
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
-  await page.goto(`/${options.locale ?? "en"}/work-status/`);
+  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
   await page.getByTestId("work-status-choose").click();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
