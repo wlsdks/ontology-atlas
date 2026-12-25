@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
 import { repositoryFiles } from '../../helpers/repository-files';
-import { shippedRust } from '../../helpers/shipped-rust';
+import { beforeInlineTests } from '../../helpers/shipped-rust';
 import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '@/widgets/app-settings-menu/model/outbound-paths';
 
 /** A host the code names that no outbound row lists, each with its reason. */
@@ -55,7 +55,7 @@ function productionRustHosts(files = appRustFiles()): Map<string, string[]> {
   for (const [rustRoot, file] of files) {
     if (isTestModuleFile(file, rustRoot)) continue;
     const source = readFileSync(file, 'utf8');
-    const production = shippedRust(source);
+    const production = beforeInlineTests(source);
     for (const match of production.matchAll(HOST_PATTERN)) {
       const host = match[1]!.toLowerCase();
       hosts.set(host, [...(hosts.get(host) ?? []), relative(ROOT, file)]);

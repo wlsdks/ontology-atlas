@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { repositoryFiles } from '../../helpers/repository-files';
-import { shippedRust } from '../../helpers/shipped-rust';
+import { beforeInlineTests } from '../../helpers/shipped-rust';
 
 /**
  * The `ontology-atlas://` scheme has exactly one door: no uid addresses, no node addresses, no second
@@ -29,7 +29,7 @@ function read(relativePath: string): string {
 
 /** Source without its test module — negative examples in tests are the point, not a violation. */
 function shippedBody(relativePath: string): string {
-  return shippedRust(read(relativePath));
+  return beforeInlineTests(read(relativePath));
 }
 
 function sourceFiles(relativeDir: string): string[] {
