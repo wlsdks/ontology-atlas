@@ -49,7 +49,14 @@ impl Desk {
             let folder = root.join(branch);
             git(
                 &shop,
-                &["worktree", "add", "-q", "-b", branch, folder.to_str().unwrap()],
+                &[
+                    "worktree",
+                    "add",
+                    "-q",
+                    "-b",
+                    branch,
+                    folder.to_str().unwrap(),
+                ],
             );
             json!({
                 "repository": shop, "folder": folder, "branch": branch, "what": branch,
@@ -111,7 +118,10 @@ fn started_work_changes_joins_each_task_with_the_part_of_the_map_it_changes() {
 
     let held = json!({ "openId": 1, "revision": 3, "look": 0 });
     let mut told = desk.told("shop", &held);
-    assert_eq!((&told["kind"], &told["map"]), (&json!("read"), &json!("read")));
+    assert_eq!(
+        (&told["kind"], &told["map"]),
+        (&json!("read"), &json!("read"))
+    );
     let pays = &mut told["tasks"][0];
     let changed_at = pays["read"]["files"][0]["changedAt"].take();
     assert!(changed_at.is_string(), "{changed_at}");
