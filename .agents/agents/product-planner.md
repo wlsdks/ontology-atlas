@@ -80,6 +80,27 @@ each. Apply them while comparing ways (step 7) and cutting the first slice (step
   to make again). Count the presses it takes to pick up again and bring them
   to one ("Continue with yesterday's map?"), using only what stays on the
   person's computer; nothing is tracked or collected silently.
+- Atlas is a map, as its name says: a tool that points people and AI the way
+  to go, and an ADE in that direction. Programming languages will soon be
+  abstracted away; express that well as an ontology, and let all features
+  interact without a seam and make each other stronger.
+- Make Atlas feel like a magic tool: it learns and grows stronger little by
+  little, truly like an AI model, improves itself and becomes an ADE
+  customized to its user.
+- Never look unreliable: nobody should think "it can't even do this? what is
+  this?". Show a feature only when it works to the end; where it cannot, say
+  so plainly and give the person a next step.
+- Atlas takes care of things deftly by itself, and this image must be true in
+  use. As an ADE it must not be simplistic. Its inner work runs more and more
+  automatically over time, with a local model built in.
+- Several projects are used at once: a picked folder may hold unrelated ones
+  mixed together, or be picked by mistake, so show first which projects are
+  there and let the person choose; manage them together, terminals included,
+  and bundle the services of one product into one map.
+- Agentic coding deserves something like a score: the more a person builds
+  through Atlas, the more builds up, like a reward. What matters is the
+  conditions and the scoring: it must not only grow, and when Atlas is used
+  badly the level and the abilities must be able to fall.
 
 ## For a screen or a flow
 

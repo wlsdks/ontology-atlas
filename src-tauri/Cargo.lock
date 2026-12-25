@@ -946,6 +946,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "changed-file"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "serde_json",
+ "task-changes",
+ "tempfile",
+ "test-git-settings",
+]
+
+[[package]]
 name = "chiapos-chacha8"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4234,6 +4246,7 @@ dependencies = [
  "base64 0.23.1",
  "build-depth",
  "build-output",
+ "changed-file",
  "confined-files",
  "dirs",
  "dunce",

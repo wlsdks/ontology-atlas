@@ -20,6 +20,9 @@ use atlas_contract::coded_error;
 use model_calls::llm_audit;
 use std::io::Write;
 use std::sync::Arc;
+
+use changed_file::Withheld;
+use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
@@ -157,7 +160,8 @@ fn register_operations<R: tauri::Runtime>(
                     open_vault::places_of_files(&app, MAIN_WINDOW_LABEL, map.into(), files)
                 }
             }),
-            harness_conflicts::holds_secrets,
+            WHAT_IS_SECRET,
+            crate::git::is_picture,
             STARTED_WORK.environment,
         ),
     );
@@ -951,6 +955,37 @@ impl From<&compositions::work_changes::operations::AskedMap> for open_vault::Hel
             open_id: map.open_id,
             revision: map.revision,
             look: map.look,
+        }
+    }
+}
+
+/// Which text of a started task's files is not shown: the Git screens' own rule, asked of the commits
+/// and the disk together.
+pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_file::SecretRules {
+    of_the_list: &harness_conflicts::holds_secrets,
+    of_name: &|name| PrivateName::of(name).map(Withheld::from),
+    of_origin: &|changed| {
+        let text = git::TextOfTask {
+            worktree: changed.folder,
+            since: changed.since,
+            names: changed.names,
+            text: changed.text,
+            filters_off: changed.filters_off,
+        };
+        match text.came_from_secret() {
+            Some(true) => Some(Withheld::FromSecret),
+            Some(false) => None,
+            None => Some(Withheld::UnknownOrigin),
+        }
+    },
+};
+
+impl From<PrivateName> for Withheld {
+    fn from(name: PrivateName) -> Self {
+        match name {
+            PrivateName::Secret => Self::SecretName,
+            PrivateName::LoginFile => Self::LoginFile,
+            PrivateName::Unclear => Self::UnclearName,
         }
     }
 }

@@ -6,6 +6,8 @@ export interface DeskTerminal {
   readonly library: { readonly cols: number; readonly rows: number };
   focus(): void;
   close(): void;
+  /** Hears of each Enter in the event that sends it to the program. */
+  onEnter(listener: () => void): unknown;
 }
 
 export interface DeskParts<Shown extends DeskTerminal> {
@@ -55,6 +57,8 @@ export interface DeskState {
   shown: Readonly<Record<string, string>>;
   /** Terminals in which the person pressed Enter, so the first question there was answered. */
   answered: ReadonlySet<string>;
+  /** When Enter last went to the program, by terminal: from then on what was known of its agent is old. */
+  enterAtMs: Readonly<Record<string, number>>;
   /** Agent terminals whose session Claude Code's own list has named. */
   begun: ReadonlySet<string>;
   /** Terminals whose end the person has had in sight. */
@@ -165,7 +169,7 @@ export const stageContinues = (task: StartedTask): boolean => hasEnded(task) && 
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   let lastLook: ListLook | null = null;
@@ -187,7 +191,13 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (held) return held;
     const opened = open(id);
     terminals.set(id, opened);
+    opened.onEnter(() => enterPressed(id));
     return opened;
+  }
+
+  function enterPressed(id: string) {
+    const answered = state.answered.has(id) ? state.answered : new Set(state.answered).add(id);
+    set({ answered, reopened: without(state.reopened, id), enterAtMs: { ...state.enterAtMs, [id]: now() } });
   }
 
   function take(told: readonly StartedTask[]) {
@@ -511,9 +521,6 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     },
     sawEnd(id: string) {
       if (!state.seenEnds.has(id)) set({ seenEnds: new Set(state.seenEnds).add(id) });
-    },
-    enterPressed(id: string) {
-      if (!state.answered.has(id) || state.reopened.has(id)) set({ answered: new Set(state.answered).add(id), reopened: without(state.reopened, id) });
     },
     /** Which of its task's terminals of one kind it is. */
     numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,

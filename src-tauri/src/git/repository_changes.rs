@@ -36,6 +36,7 @@ use hooks::Hooks;
 use lines::GitFileLines;
 use lock::{Lock, quietly};
 use rows::GitChangedRow;
+pub(crate) use rows::is_picture;
 pub(super) use rows::{Kind, binary_kind};
 
 /// Rows sent at most, in the order they are drawn; `total` still counts every one.

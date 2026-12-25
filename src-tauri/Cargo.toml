@@ -73,6 +73,7 @@ members = [
   "crates/started-work",
   "crates/task-changes",
   "crates/model-calls",
+  "crates/changed-file",
 ]
 
 [workspace.package]
@@ -286,6 +287,7 @@ started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
 # What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
 model-calls = { path = "crates/model-calls" }
+changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"

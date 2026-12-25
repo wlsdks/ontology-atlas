@@ -211,7 +211,9 @@
       "goTo_deliverables": "前往交付物",
       "switchFolder": "打开其他文件夹",
       "toggleTaskList": "收起或展开任务列表",
-      "toggleTaskResult": "收起或展开已更改的文件和终端"
+      "toggleTaskResult": "收起或展开已更改的文件和终端",
+      "stepChangedFiles": "阅读已更改的文件时，打开上一个或下一个",
+      "closeChangedFile": "关闭正在阅读的已更改文件"
     },
     "keys": {
       "drag": "拖动",

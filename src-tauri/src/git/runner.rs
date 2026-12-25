@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use act_door::Turn;
 use atlas_contract::{Budget, Halt};
@@ -737,8 +737,12 @@ fn run_in_own_group(
 ) -> Result<GitOutput, FailedRun> {
     let given_up = Arc::new(AtomicBool::new(false));
     let run = GroupRun::new(cwd, args, terms, Arc::clone(&given_up));
-    let longest = terms.deadline.saturating_add(ENDING);
-    let run = move || run.run();
+    let left =
+        hardened_git::last_moment().map(|moment| moment.saturating_duration_since(Instant::now()));
+    let longest = terms.deadline.min(left.unwrap_or(terms.deadline));
+    let longest = longest.saturating_add(ENDING);
+    let last_moment = run.last_moment;
+    let run = move || hardened_git::ending_by(last_moment, || run.run());
     let answer = match terms.stop {
         None => answered_within(longest, &given_up, run),
         Some(stop) => answered_until(stop, &given_up, run),
@@ -831,6 +835,8 @@ struct GroupRun {
     max_output: usize,
     deadline: Duration,
     environment: Vec<(OsString, OsString)>,
+    /// Of the question the caller asks it for.
+    last_moment: Option<Instant>,
     /// Nobody waits for it any more.
     given_up: Arc<AtomicBool>,
 }
@@ -856,6 +862,7 @@ impl GroupRun {
             max_output: terms.max_output,
             deadline: terms.deadline,
             environment,
+            last_moment: hardened_git::last_moment(),
             given_up,
         }
     }

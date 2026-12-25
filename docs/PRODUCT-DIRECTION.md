@@ -7,6 +7,27 @@ area: product
 
 # PRODUCT DIRECTION — The map you and your AI agent keep
 
+> **[v15 A map that points the way and grows with its user, 2026-12-25]** Atlas
+> is a map, as its name says, and a map shows people and their AI agents which
+> way to go. For a place in the product it says what the place is for, where not
+> to go (its limits and what was already decided) and where to ask. Programming
+> languages will soon be a layer that few people look at, so the map speaks in
+> what the product does and why, and code stays the evidence under it. Every
+> feature works with the others without a seam: the map starts a task, Harness
+> gives the agent its rules, Review brings the result back to the map, for one
+> project and for several at once. Atlas should feel like a magic tool that
+> grows stronger with use, the way an AI model grows by learning: it improves
+> itself and fits itself to its user. What it learns is lines a person can read,
+> measure and take back, on the map and in the harness; no model is trained.
+> Atlas takes care of things by itself, in fact and not only in image. As an ADE
+> it has depth and is not simplistic, and its inner work runs more and more
+> automatically, in time with a local model built in. v15
+> keeps v14's category and words, v13's split between facts and intent and v12's
+> measure of value. It changes what the map is for, from telling what is there
+> to pointing the way, and replaces the thesis's repeated entry. What is true
+> today, what comes next and what is hope: [Today, next and
+> hope](#today-next-and-hope-v15).
+
 > **[v14 Brand: the map you and your AI agent keep, 2026-12-20]** Atlas is a
 > desktop app for work people hand to AI agents. The person and their agent
 > keep one Markdown map together, of their code (a Code folder) or of a
@@ -67,11 +88,14 @@ to approve each one. Convenience reduces the effort needed to do these things; i
 does not replace them. Neither a graph nor an approval button guarantees code
 safety.
 
-**The repeated entry.** Task-aware agent context is the strongest workflow
-hypothesis: give the coding agent the reviewed meaning relevant to the current
-task, its implementation anchors, constraints, evidence, and unknowns. The
-person need not open Atlas for every task. A configured MCP connection is an
-interface, not a guarantee that every host calls it or respects its guidance.
+**The repeated entry (v15).** A task starts from a place on the map: the person
+picks where the product should change, and the agent begins with what search in
+the code cannot tell it, which is what the place is for, its limits, what was
+already decided there and what is still open. This is a hypothesis until a trial
+shows it. Finding files is not part of it, because agents already do that well
+without the map. The person need not open Atlas for every task. A configured MCP
+connection is an interface, not a guarantee that every host calls it or respects
+its guidance.
 
 **The human workbench.** Map, Architecture, Library, and Git
 help people inspect the meaning and evidence behind a question or
@@ -90,6 +114,13 @@ semantic change or its absence. Meaning acceptance, code verification, merge,
 and deployment remain separate decisions. Do not generate a proposal merely to
 make every task look like learning.
 
+**The loop that learns (v15).** When a person corrects an agent, the correction
+is kept where the next task will meet it: on the place it is about, or in the
+harness when it holds everywhere. Atlas proposes, the person keeps, later work
+shows whether it came back, and one press takes it back. A line Atlas adds never
+rewrites one that is there. This does not turn Atlas into a conversation memory:
+it keeps a few reviewed lines, not what was said.
+
 **The hardest capability.** Recovering useful meaning from unfamiliar work
 repositories is the central risk. README headings, folders, imports, and graph
 health are evidence, not business understanding. Source-first investigation of
@@ -107,6 +138,38 @@ uncertainty, and correction history can be reused across tasks and agents.
 Meaning acquisition, later-task usefulness, review burden, and retention are
 separate measurements. Public copy states current mechanisms and their limits;
 development priorities do not become shipped guarantees.
+
+### Today, next and hope (v15)
+
+Read at `e38cc368` on 2026-12-25. A row moves to the left only when the thing named
+in its last column has happened.
+
+| Of the direction | Today | Next | Hope | What would move it |
+|---|---|---|---|---|
+| Several projects at once | One folder is open at a time. Its map may name several projects; nothing leads across folders | The owner's first plan, written on its own, and the base of the rows below: a place, a task and a lesson each belong to a project | A person sees and directs all their projects on one map | That plan names its own measure |
+| Points the way | A concept says what it covers, what is not its job and what depends on it. Of this repository's 42 capabilities none names a decision, and 1 of their 79 uncertainty lines is a question | [A task starts from a place](specs/2026-12-25-start-a-task-from-the-map.md) with its limits, decisions and questions | A person says where the product should go, and the way there is already marked | The trial in that spec: agents given the decisions cross them half as often |
+| Every feature works with the others | Work names the concepts a task's files belong to and another task on the same concept. Review asks which concepts to look at again. No task can be started from the map | The same place is in the map, the task, its result and Review | Nobody carries a sentence from one screen to another by hand | The owner starts 3 of 10 tasks from the map |
+| Grows stronger with use | Harness › Improve learns seven habits that cost tokens or time, writes a note only on Keep, and judges it later | [What a person had to say twice](specs/2026-12-25-learn-from-corrections.md) becomes a line on the place or a note, counted afterwards | A class of small lines applies by itself, shown and undoable, because its record earned it (v13's dial) | 20 proposals of which 19 are kept as they stand and none is taken back in 30 days |
+| Takes care of things by itself | A schedule the person set runs an agent's round in a wiki or organization folder. The model Atlas can download itself only finds passages by meaning; one that writes text is a runner the person sets up | The built-in local model has a plan of its own, not written yet | The inner work goes on without being asked, and the person meets results and the questions only they can answer | Each kind of work earns it by its measured accuracy (v13's dial), on an ordinary computer |
+| Fits its user | One person's habits per repository | Their corrections; versions of the harness, planned separately | At the start of a task the place, the rules and the model already fit the person and the work | Each part shown to help by itself first |
+| Languages become a layer below | A concept's text needs no language. Import evidence is read for TypeScript, JavaScript, Python, Rust and Go | No work planned | The same map outlives a rewrite in another language | A repository that changed its language and kept its map |
+
+**Shown means it works to the end.** Nobody should use Atlas and think "it can't even do this? what is
+this?". A row above reaches a screen only when it works to the end for the person it is shown to.
+Where Atlas cannot do something, it says so plainly and gives the person a next step. This holds for
+every feature, not only the new ones.
+
+**What the measurements forbid us to say.** With the map an agent found 64% of the files a
+task needed and 61% without it, at 1.54 times the cost
+([experiment](experiments/2026-12-24-does-the-map-help-an-agent-find-files.md)). An agent told to
+fill a stale map found all seven missing features and lost 3 to 11 true statements in each run
+([experiment](experiments/2026-12-25-agents-fill-a-stale-map.md)). On 32 merges the rule that marks
+concepts by exact file found 8 of the 27 that one judge wanted looked at and 11 of the other's 25
+([experiment](experiments/2026-12-24-how-often-review-marks-the-right-concept.md)). So no public
+sentence says that agents work better with the map, that Atlas learns or that it improves itself.
+When a row's last column has happened, a sentence may say what that measurement showed and no more.
+"Magic" and "ADE" stay words of ours. What learns without being looked at can lose what was right,
+which is why every line is added, never rewritten, and is shown, counted and undoable.
 
 The
 [PO operating system](PRODUCT-OWNER-OPERATING-SYSTEM.md) turns this product model

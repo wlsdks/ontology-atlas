@@ -62,7 +62,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 50] = [
+const FAMILY: [(&str, &[&str]); 51] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -530,6 +530,10 @@ const FAMILY: [(&str, &[&str]); 50] = [
     (
         "task-changes",
         &["atlas-contract", "confined-files", "hardened-git"],
+    ),
+    (
+        "changed-file",
+        &["atlas-contract", "confined-files", "task-changes"],
     ),
     (
         "worktree-conflicts",
@@ -1544,7 +1548,9 @@ const DOMAINS: [&str; 15] = [
 
 /// The only edges from a rule crate to another rule crate. A new edge needs a line here and
 /// its reason in the pull request, and a line whose edge is gone fails until it is removed.
-const RULE_EDGES: [(&str, &str); 31] = [
+const RULE_EDGES: [(&str, &str); 32] = [
+    // The text of a changed file is told only of a file the list has, from the commit it names.
+    ("changed-file", "task-changes"),
     // The page is told these two records by the judge the agents are answered by.
     ("vault-records", "analysis-archive-format"),
     ("vault-records", "saved-constellations"),

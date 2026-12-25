@@ -37,7 +37,7 @@ struct Desk {
 
 impl Desk {
     fn new(places: Arc<FindPlaces>) -> Self {
-        let root = TestFolder::canonical("work-changes");
+        let root = TestFolder::plain("work-changes");
         let home = root.join("home");
         let kept = home.join("started-work");
         fs::create_dir_all(&kept).unwrap();
@@ -76,7 +76,8 @@ impl Desk {
         let reads = Reads::of(
             work,
             places,
-            |path| path.contains(".env"),
+            crate::WHAT_IS_SECRET,
+            crate::git::is_picture,
             SETTINGS.environment,
         );
         Self { root, reads }
