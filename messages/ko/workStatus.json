@@ -498,6 +498,20 @@
     "nothing": "커밋 안 한 파일도, 켜져 있는 Node.js·Python·Java 서버도 없어요.",
     "noFiles": "커밋 안 한 파일이 없어요."
   },
+  "taskAccount": {
+    "label": "에이전트",
+    "pick": "계정 고르기",
+    "once": "이번 일만 이 계정으로 열어요.",
+    "keep": "이 프로젝트에서 계속 쓰기",
+    "signedOut": "시작하면 {agent}에서 로그인부터 해요.",
+    "startSwitched": "바뀐 계정으로 시작",
+    "pickOne": "이 프로젝트에서 쓰던 계정이 목록에 없어요.",
+    "gone": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 폴더가 없어서 이어갈 수 없어요",
+    "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
+    "manage": "계정 관리",
+    "usageFiveHour": "5시간 {percent, number}%",
+    "usageWeekly": "주간 {percent, number}%"
+  },
   "startWork": {
     "screen": "작업",
     "hint": "에이전트에게 일을 맡기고, 누가 나를 기다리는지 봐요",

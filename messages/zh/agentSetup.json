@@ -10,7 +10,7 @@
       "signIn": "登录",
       "pastChats": "历史对话"
     },
-    "account": "需要 Claude 付费方案：Pro、Max、Ultra、Team 或 Enterprise。",
+    "account": "需要 Claude 付费方案（Pro、Max、Ultra、Team 或 Enterprise）或 Anthropic Console 账户。",
     "setUp": "准备 Claude",
     "other": "其他回答方式",
     "titleInstalling": "正在准备 Claude",
@@ -22,7 +22,7 @@
     "title": "在 Atlas 中准备 Claude",
     "stepNode": "Node.js {version}",
     "stepCli": "Claude Code {version}",
-    "stepConnector": "让 Claude Code 在 Atlas 中回答的连接工具",
+    "stepConnector": "让 Claude 在 Atlas 中回答的连接工具",
     "stepSignIn": "登录 Claude",
     "leaves": "准备过程中不会发送文件夹中的任何内容。",
     "commands": "显示实际命令",
@@ -30,9 +30,9 @@
     "cancel": "取消",
     "fromNode": "来自 nodejs.org。",
     "deleteApp": "删除应用后，这些都会留在这台电脑上",
-    "deleteAppHow": "要一并删除程序和登录，请在删除应用前，在智能体设置的 Claude Code 中点击“删除…”。对话和连接工具仍会保留。",
+    "deleteAppHow": "要一并删除程序和登录，请在删除应用前，在智能体设置的 Claude 中点击“删除…”。对话和连接工具仍会保留。",
     "total": "共下载约 {size}。",
-    "thenSignIn": "完成后会打开浏览器，供你登录 Claude。",
+    "thenSignIn": "完成后，你可以选择如何登录 Claude。",
     "terminal": "你的终端保持不变。",
     "fromBoth": "Node.js 来自 nodejs.org，其余来自你使用的 npm 软件源。",
     "fromNpm": "来自你使用的 npm 软件源。",
@@ -51,7 +51,7 @@
     "stop": "停止",
     "starting": "正在开始…",
     "stepSize": "第 {n}/{total} 步：{step} · {size}",
-    "browserNext": "完成后，浏览器会打开登录页面。"
+    "browserNext": "完成后，你可以选择登录方式。"
   },
   "checking": "正在这台电脑上查找 Claude…",
   "signIn": {
@@ -115,7 +115,7 @@
     "heldSignIn": "Atlas 保存的 Claude 登录",
     "title": "要删除 Atlas 准备的内容吗？",
     "titleSignIn": "要删除 Atlas 保存的登录吗？",
-    "bodySignIn": "打开的对话会结束。如果终端已登录，下次对话会再次使用该登录。",
+    "bodySignIn": "打开的对话会结束。下次在这里与 Claude 对话时需要重新登录。",
     "cancel": "保留",
     "confirm": "删除",
     "failedFiles": "登录已删除，打开的对话也已结束，但部分文件仍在这台电脑上。请重试。",
@@ -131,5 +131,13 @@
     "failedKeychain": "钥匙串未允许 Atlas 删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试，并在 macOS 要求时输入密码。",
     "heldFiles": "Atlas 文件夹中的 Claude 文件",
     "bodyFiles": "删除 Atlas 文件夹中的 Claude 文件，例如设置。打开的对话会结束。"
+  },
+  "ownSignIn": {
+    "ask": "请登录一次 Claude",
+    "why": "对话与终端分开登录。选择后会打开浏览器。",
+    "plan": "Claude 订阅",
+    "sso": "组织登录（SSO）",
+    "console": "Anthropic Console",
+    "consoleWhat": "按用量付费。可能会结束这台电脑上的 Claude 订阅登录。"
   }
 }

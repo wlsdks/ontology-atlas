@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isDiagnosticStderr, readAcpTrouble } from './acp-trouble';
+import { isDiagnosticStderr, asksForSignIn, readAcpTrouble } from './acp-trouble';
 
 /**
  * Tested against measured strings only — tuned to an invented error, it would fail to recognize a
@@ -107,5 +107,17 @@ describe('a tool that ran out of plan', () => {
     expect(readAcpTrouble(codex).kind).toBe('limit');
     // The limit is read before the other kinds: it is the most specific fact about what the
     // person can do next, and the message names the hour it lifts.
+  });
+});
+
+describe('asksForSignIn', () => {
+  it.each([
+    ['sign-in-needed', true],
+    ['isolation-failed:sign-in-needed:the keychain kept it', true],
+    ['isolation-failed:could not write', false],
+    ['Internal error: Failed to authenticate: OAuth session expired', false],
+  ])('%s: %s', (raw, asks) => {
+    expect(asksForSignIn(raw)).toBe(asks);
+    if (asks) expect(readAcpTrouble(raw).kind).toBe('auth');
   });
 });

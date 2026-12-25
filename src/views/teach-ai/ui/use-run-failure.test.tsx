@@ -22,6 +22,12 @@ describe('what a run without an answer says', () => {
     expect(read(runtimeId, error, ['a line'])).toEqual({ sentence, repair, raw: `${error}\na line` });
   });
 
+  it('asks for the first sign-in where Atlas started nothing without one', () => {
+    expect(read('claude-acp', 'sign-in-needed')).toEqual({
+      sentence: messages.agentSetup.ownSignIn.ask, repair: { kind: 'signIn', runtimeId: 'claude-acp' }, raw: null,
+    });
+  });
+
   it('has nothing to open when the program said nothing, and hides the mark of a program that ended', () => {
     expect(read('claude-acp', '').raw).toBeNull();
     expect(read('claude-acp', 'agent-exited').raw).toBeNull();

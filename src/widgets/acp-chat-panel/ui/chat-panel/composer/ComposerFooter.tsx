@@ -116,7 +116,7 @@ interface ComposerFooterProps {
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
-  /** Null while the dock waits for another conversation, whose card says what goes on. */
+  /** Null while a card above says what the chat waits for: another conversation, or a sign-in. */
   footerStatus: FooterStatus | null;
   downloading: boolean;
   displayStatus: FooterStatus;

@@ -95,11 +95,11 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding }: {
             <FailureDetails label={tTrouble('details')} raw={failure?.raw} className="pl-6.5" />
           </div>
         ) : null}
-        <div className="flex min-w-0 items-center gap-4 pt-5">
+        <div className="flex min-w-0 items-center gap-4 pt-5 has-[[role=group]]:flex-wrap">
           {run ? <StopButton onStop={() => folder.stopFirst()} />
             : agent.state === 'missing' ? <ConnectAgent />
               : (
-                <div className="flex flex-none items-center gap-2">
+                <div className="flex flex-none flex-wrap items-center gap-2 has-[[role=group]]:basis-full">
                   <RunRepair repair={failure?.repair ?? null} onSignedIn={() => void folder.begin()}>
                     <Button size="sm" variant={failure?.repair ? 'outline' : undefined} disabled={!canBegin} onClick={begin} data-testid="teach-begin">{t(failure ? 'tryAgain' : 'first.begin')}</Button>
                   </RunRepair>

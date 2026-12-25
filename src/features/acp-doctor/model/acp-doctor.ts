@@ -1,3 +1,4 @@
+import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /** Bridge to `src-tauri/src/acp/doctor.rs`, the source of truth: it returns ids and measured facts only, and copy comes from i18n. App-only: a browser cannot spawn processes or read the keychain (`.claude/rules/surfaces.md`). */
@@ -19,10 +20,10 @@ export async function diagnoseAgent(runtimeId: string): Promise<AcpCheck[]> {
   return invoke<AcpCheck[]>('acp_diagnose', { runtimeId });
 }
 
-export async function repairAgentCheck(runtimeId: string, checkId: string): Promise<AcpCheck[]> {
+export async function repairAgentCheck(runtimeId: string, checkId: string, way?: SignInWay): Promise<AcpCheck[]> {
   const invoke = nativeInvoke();
   if (!invoke) return [];
-  return invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId });
+  return invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId, way });
 }
 
 /** Ends the browser sign-in that waits, whoever started it; nothing happens when none does. */
@@ -30,7 +31,7 @@ export async function stopSignIn(): Promise<void> {
   await nativeInvoke()?.('acp_setup_stop_sign_in');
 }
 
-/** Not a logout: the app reuses the terminal login, so logging out would erase someone else's login or do nothing. */
+/** Rebuilds what the app made for the agent, a sign-in made here included; the terminal's own stays. */
 export async function resetAgentConnection(runtimeId: string): Promise<AcpCheck[]> {
   const invoke = nativeInvoke();
   if (!invoke) return [];

@@ -336,7 +336,6 @@ fn the_program_is_named_by_its_whole_path() {
 #[test]
 fn each_verb_is_the_one_the_program_takes() {
     assert_eq!(super::FIND_ITEM, concat!("find-generic", "-password"));
-    assert_eq!(super::ADD_ITEM, concat!("add-generic", "-password"));
     assert_eq!(super::DELETE_ITEM, concat!("delete-generic", "-password"));
 }
 
@@ -377,4 +376,20 @@ fn a_second_stand_in_over_a_live_one_is_refused() {
 
     let _first = KeychainStandIn::install(&[]);
     let _second = KeychainStandIn::install(&[]);
+}
+
+/// The item is asked for and deleted by name, so a name that is off by one letter would leave the copy
+/// where it is, or reach an item of the person's.
+#[test]
+fn the_item_of_a_folder_is_the_one_claude_code_makes() {
+    assert_eq!(
+        super::item_of_folder(Path::new("/Users/stark/.claude")),
+        "Claude Code-credentials-ce4c8c26"
+    );
+    assert_eq!(
+        super::item_of_folder(Path::new(
+            "/Users/stark/Library/Application Support/dev.jinan.ontology-atlas/agent-config/claude-acp"
+        )),
+        "Claude Code-credentials-85f2eaa5"
+    );
 }

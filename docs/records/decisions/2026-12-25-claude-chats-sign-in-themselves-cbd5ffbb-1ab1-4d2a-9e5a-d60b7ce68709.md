@@ -1,0 +1,12 @@
+---
+id: cbd5ffbb-1ab1-4d2a-9e5a-d60b7ce68709
+date: 2026-12-25
+---
+## 2026-12-25 — Claude chats sign in for themselves; Atlas copies no sign-in
+
+**Why**: a copied renewal token works once, so two copies can sign each other out. Anthropic's legal page forbids developers to "collect, store, or intermediate" Claude.ai credentials. A sign-in question ended halfway has signed people out (`docs/research/2026-12-25-agent-accounts-without-credentials.md`).
+**Prior**: overturns `e0c8ea7b`, the part of `d9954ecc` that puts the terminal's sign-in first, and both 2026-09-08 records on the mirror ("follows the terminal login", "The login carrier"). Exception fifteen ends.
+**Decision**: no code of Atlas reads, copies, links or compares a Claude sign-in. A chat without its own shows a card with the three ways of `claude auth login`, none chosen, then sends the typed words once. The old copy is deleted once, never signed out: only the item or link of Atlas's own folder, and only without the mark of a sign-in made in Atlas. In doubt it stays. Atlas never ends a sign-in question. A planned run before the sign-in ends with the reason. The chat is "Claude Agent", its row "Claude". Codex keeps its link.
+**Dissent**: everyone who used the terminal's sign-in signs in once more. Anthropic's Agent SDK page lets no other developer offer a claude.ai sign-in without approval; this does not settle that.
+**Falsifier**: an Atlas chat, question or the deletion signs a person's terminal out; or the chats ask again though nothing ended the sign-in.
+**Owner**: Stark, who asked for no licence or terms problem and which direction is right. The lead chose this one. Landing waits for the owner's look.

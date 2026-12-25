@@ -17,7 +17,6 @@ interface TroubleOnCard {
 
 const CLAUDE_HINT_KEY: Readonly<Record<SignInHolder, string>> = {
   atlas: 'trouble.auth.hintApp',
-  terminal: 'trouble.auth.hintTerminal',
   computer: 'trouble.auth.hint',
 };
 

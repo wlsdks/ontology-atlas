@@ -10,7 +10,7 @@
       "signIn": "サインイン",
       "pastChats": "過去の会話"
     },
-    "account": "Claudeの有料プラン（Pro、Max、Ultra、Team、Enterprise）が必要です。",
+    "account": "Claudeの有料プラン（Pro、Max、Ultra、Team、Enterprise）かAnthropic Consoleのアカウントが必要です。",
     "setUp": "Claudeを準備する",
     "other": "ほかの方法で答える",
     "titleInstalling": "Claudeを準備しています",
@@ -22,7 +22,7 @@
     "title": "AtlasでClaudeを準備する",
     "stepNode": "Node.js {version}",
     "stepCli": "Claude Code {version}",
-    "stepConnector": "Claude CodeをAtlasにつなぐ接続ツール",
+    "stepConnector": "ClaudeをAtlasにつなぐ接続ツール",
     "stepSignIn": "Claudeにサインイン",
     "leaves": "準備のあいだ、フォルダの内容は送りません。",
     "commands": "実際のコマンドを表示",
@@ -30,9 +30,9 @@
     "cancel": "キャンセル",
     "fromNode": "nodejs.orgからダウンロードします。",
     "deleteApp": "アプリを削除しても、すべてこのコンピュータに残ります",
-    "deleteAppHow": "プログラムとサインインも消すには、アプリを削除する前に、エージェント設定のClaude Codeで「削除…」を押してください。会話と接続ツールは、それでも残ります。",
+    "deleteAppHow": "プログラムとサインインも消すには、アプリを削除する前に、エージェント設定のClaudeで「削除…」を押してください。会話と接続ツールは、それでも残ります。",
     "total": "合計で約{size}をダウンロードします。",
-    "thenSignIn": "終わるとブラウザが開くので、Claudeにサインインします。",
+    "thenSignIn": "終わったら、Claudeへのサインイン方法を選びます。",
     "terminal": "ターミナルはそのままです。",
     "fromBoth": "Node.jsはnodejs.orgから、残りはお使いのnpmレジストリからダウンロードします。",
     "fromNpm": "お使いのnpmレジストリからダウンロードします。",
@@ -51,7 +51,7 @@
     "stop": "停止",
     "starting": "開始しています…",
     "stepSize": "ステップ{n}/{total}: {step} · {size}",
-    "browserNext": "終わると、ブラウザでサインインページが開きます。"
+    "browserNext": "終わったら、サインイン方法を選びます。"
   },
   "checking": "このコンピュータでClaudeを探しています…",
   "signIn": {
@@ -115,7 +115,7 @@
     "heldSignIn": "Atlasが保管するClaudeのサインイン",
     "title": "Atlasが準備したものを削除しますか？",
     "titleSignIn": "Atlasが保管するサインインを削除しますか？",
-    "bodySignIn": "開いている会話は終了します。ターミナルでサインイン済みなら、次の会話はそのサインインをまた使います。",
+    "bodySignIn": "開いている会話は終了します。次にここでClaudeと会話するときは、もう一度サインインが必要です。",
     "cancel": "そのままにする",
     "confirm": "削除",
     "failedFiles": "サインインは削除し、開いていた会話も終了しました。一部のファイルは削除できず、このコンピュータに残っています。もう一度押してください。",
@@ -131,5 +131,13 @@
     "failedKeychain": "キーチェーンの許可が得られず、Claudeのサインインを削除できませんでした。ほかも残っています。開いていた会話は終了しました。もう一度押し、macOSにパスワードを求められたら入力してください。",
     "heldFiles": "Atlasのフォルダ内のClaudeのファイル",
     "bodyFiles": "Atlasのフォルダ内の、設定などClaudeのファイルを削除します。開いている会話は終了します。"
+  },
+  "ownSignIn": {
+    "ask": "Claudeに一度サインインしてください",
+    "why": "会話はターミナルとは別にサインインします。選ぶとブラウザが開きます。",
+    "plan": "Claudeサブスクリプション",
+    "sso": "組織のサインイン（SSO）",
+    "console": "Anthropic Console",
+    "consoleWhat": "使った分だけ支払います。このコンピュータのClaudeサブスクリプションのサインインが切れることがあります。"
   }
 }

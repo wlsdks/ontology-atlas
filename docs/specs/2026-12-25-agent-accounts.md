@@ -1,0 +1,200 @@
+---
+title: "Agent accounts: which account a task runs on"
+doc_type: spec
+status: draft
+area: agents
+date: 2026-12-25
+decisions: []
+---
+
+# Agent accounts: which account a task runs on
+
+## Decision
+
+Build, in small slices. **Approved to build on 2026-12-25**, for what *What the owner approved* lists; the frontmatter stays
+`draft` until it is built, as the message check asks. First, Atlas stops copying a Claude sign-in for its chats. Then a person
+lists the Claude accounts they already use, gives each project one, and can pick another for a single task, and sees how much
+of each plan is used. Codex follows with the one account it has here. Signing in happens in Agents alone, never in a chat. An
+account is a name and a folder, never a sign-in. Atlas never changes accounts by itself.
+
+## Person and moment
+
+A developer with a company account and a personal one presses Start in a project and needs the right account to open.
+Remembered for: *the right account opens, and I can see which.* The owner asked for it on 2026-12-25.
+
+*Episode* (`docs/DECISIONS.md`, 2026-09-08): after the owner changed accounts in the terminal, Atlas's chats stayed on the old
+one and stopped at its limit. *Belief*: an account per project is the right size; users of another tool ask for it most.
+
+## Today
+
+Outside facts: `docs/research/2026-12-25-agent-accounts-without-credentials.md`. No policy brief was read. A terminal of Work
+gets none of the variables Atlas was started with, so `claude` opens on `~/.claude` unless the person's shell files say
+otherwise. Until slice 1, chats copied a terminal's sign-in between keychain items (record `e0c8ea7b`), and Atlas ended its
+own sign-in questions after 5 seconds, which has signed people out, says Claude Code's changelog.
+
+Tried with Claude Code 2.1.358, a throwaway home and made-up sign-ins. The default folder named in `CLAUDE_CONFIG_DIR` is
+another sign-in than with nothing set. A signed-in folder moved to another path reports nobody, though its conversations are
+still in it. A task resumed from another account's folder finds no conversation. A linked skills folder works; MCP servers the
+person added do not come along. A `statusLine` in a `--settings` file gets both percentages and both reset times after the
+first answer. The person's own line is then gone; run by Atlas's line on the same data, it shows as before. A second
+`--settings` drops the whole first one, and with `disableAllHooks` nothing comes.
+
+## Problem and alternatives
+
+Chosen: point the tool at a folder, the documented way, where each account has a store of its own. Lost: doing nothing, since
+Start runs plain `claude` and passes by an alias of another name; and copying sign-ins, since two copies can sign each other
+out, and Anthropic's legal page forbids developers to "collect, store, or intermediate Claude.ai credentials or session
+tokens".
+
+**What would sink it:** *a second account feels like an empty tool.* In a bare folder it does. So accounts already in use come
+first, and a new one shares skills and instructions. **Probe before slice 5:** the owner does one real task on a second
+account. Pass: nothing missed.
+
+## The choices
+
+**Chats sign in for themselves, in Agents** (slice 1). This overturns `e0c8ea7b` and the two sign-in records of 2026-09-08. A
+chat without a sign-in has one sentence, `inAgents.why`, and one button, `inAgents.open`. In Agents the row `chatRow` offers
+every way the tool offers (`ownSignIn`) and picks none. The words typed in the chat, past chats and the terminal's sign-in
+stay. The copy is deleted, never signed out, since it is the terminal's own. The row in Agents reads "Claude" and a chat
+"Claude Agent", the names Anthropic allows for what is built on the Agent SDK; the program stays "Claude Code".
+
+**Accounts are rows with a radio.** The filled one opens new tasks: one for all agents, so choosing Codex's empties Claude's.
+A project with an account of its own is named on that account's row (`usedIn`, `usedInMany`). A green dot with an address
+means signed in; where the tool names none, as Codex, the word stands there. For `computer` Atlas sets nothing.
+
+**Folders already signed in are used in place.** Only the tool writes there; Atlas signs nobody in or out. It looks for the
+names `~/.claude-*` and in the one place it already lists for terminal profiles, and takes any folder they choose. It keeps
+the path letter for letter, asks only when a person looks, one question at a time, and never ends one; the tool finishes.
+
+**How much of the plan is used, only as the tool says it** (slice 4). Atlas starts the agent of a task with a settings file of
+its own for that run. Its status line passes on four figures, the five-hour and the weekly percentage and when each starts
+anew, then runs the person's own line on the same data and shows what that prints. So Atlas reads their `statusLine` entry,
+and nothing else of those files, when a terminal opens. Where what their shell calls `claude` already carries `--settings`,
+Atlas hands over nothing. A figure is as of the last answer and says its time; it goes when its window starts anew. Codex's
+own server answers the same (`account/rateLimits/read`), asked in slice 6 when a person looks.
+
+**What comes along is a checkbox they see.** `add.share`, on at first, with `shareWhat` and `apart` behind its mark. It links
+each personal skill, the instruction file and the folders `rules`, `commands` and `agents`, and looks again at each start.
+Settings can hold a key that outranks the account, so they stay apart.
+
+## Flow
+
+1. When the person opens Claude in Agents, Atlas shows the accounts under `newTasks`, then the chat, MCP and program rows
+   (`missing` when the shell finds none), and asks each account once. Codex shows whether it is signed in.
+2. When they press `add.action`, the pane lists the accounts already signed in, with `add.hereWhat` behind the info mark of
+   that heading. `add.use` adds one, named by its address until renamed.
+3. When they press `add.fresh`, a terminal in the pane opens the tool in a new folder of Atlas. The account is added once the
+   tool reports it, unless it is on the list (`add.same`).
+4. When they open the box in Work, its line shows the tool, the account's name and its address: the project's, else the one
+   with the radio. With one account, no Codex and nothing wrong, the tool alone. A pick is for this task (`once`) unless
+   `keep` is pressed.
+5. When they press Start, the agent and the task's plain terminals open on that account. With two or more accounts the agent's
+   tab names it. Continue uses the same one for good; changing the project's account touches new tasks only.
+6. When the agent has answered, the account's row in Agents shows both limits, when each starts anew and as of when. In Work
+   one line above "This computer" shows them for the open task's account, or the box's: its name, `usageFiveHour`,
+   `usageWeekly`. After an hour it is grey. Its time shows on hover, and a press opens Agents.
+
+## States
+
+Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Words only*: no picture yet.
+
+| State | What the person sees | What they can do |
+|---|---|---|
+| Asking (*words only*) | the address last accepted, grey and without a dot; `checking` when there is none; after 20 s `noAnswer`. The row still fills when the answer comes | go on. Start pressed now waits up to 5 s, then opens |
+| Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start: the tool asks first, and the message goes once, after it |
+| Another account than the one last accepted | amber dot, the new address, `before`; `switched` in the list and under the box | `accept`; in the box `startSwitched`, or another account |
+| A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, once above the list, with the radios off | Start goes on, on the key |
+| Usage in Agents (*words only*) | under the address, in the rail's own words: "5-hour limit: 43% used", "Resets 17:40", the same for the week, "as of 14:20" | go on |
+| No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
+| Folder gone, in Agents | amber dot, `folderGone`, the path; no radio | `repick`; `takeOff` in the menu |
+| Folder gone, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
+| The project's account left the list (*words only*) | the box's line reads the tool and `pick`; under it `pickOne`; Start is off | pick one: it becomes the project's, without `once` |
+| Looking for accounts; the largest case, 16 | `add.looking`; rows join from the top as each answers, and the pane scrolls; a signed-out folder is not listed | `add.use`, `add.chooseFolder` |
+
+**`repick` takes a folder** where the tool reports the same account, or nobody, as a moved folder always does; the tool then
+asks once. In a task the folder must also hold its conversation. Another account's folder is refused (`otherAccount`).
+
+## Copy and mistakes
+
+The words are in `messages/{en,ko}`: `agents.json` (`accounts`), `workStatus.json` (`taskAccount`) and `agentSetup.json`
+(`inAgents`, `ownSignIn`); Japanese and Chinese are drafts. The box takes `switched`, `before` and `keyUsed` from `accounts`,
+and usage in Agents takes `limitFigure`, `resets` and `asOf` from `navRail.usage`, so that a limit has one name. Slice 2 makes
+`agents.workspace.agents` "Agents" and `agents.chat.showNotHere` "{count} other agents".
+
+An account taken off by mistake is put back (`putBack`); its folder was not touched. One a running task uses cannot be taken
+off (`inUse`). `signOut` is only for Atlas's folders, after one question, by the tool's own command; the conversations stay.
+
+## Slices
+
+| Slice | True when it lands | Checks, all new |
+|---|---|---|
+| 1 Chats sign in for themselves | Atlas copies no Claude sign-in and ends no sign-in question halfway | From a home whose chats used a copy: the chat leads to Agents, no browser opens before a way is chosen there, the typed words are still in the chat, the terminal's keychain item is the same, Atlas's copy is gone |
+| 2 Who is signed in | Agents shows `computer`, its address or key, and the program | With a planted alias, slow shell file, key and missing program, the row says what a terminal of Work then shows. Ten openings in a minute ask once. A stand-in that answers after 8 s finishes, also when Atlas quits at 2 s |
+| 3 Accounts in use | Folders used in place; the project's account; another for one task; Work sees their sessions | Criteria 1 to 3 |
+| 4 Usage | Each Claude account shows its two limits, in Agents and in Work | With a made-up sign-in and a stand-in service: both figures and times arrive after one answer, on the right one of two accounts. The person's own line, from their settings and from the project's, prints what it prints without Atlas. An alias with `--settings` keeps all of it. No other field of the status line's data is kept, and no request of Atlas's own leaves |
+| 5 A new sign-in | A second Claude account in Atlas's folder, sharing skills and instructions | Criterion 4. The tool's own list of ways shows whole |
+| 6 Codex, one account | Signed in or not, its limits, and a task can start with it | The checks of slice 2 with Codex. After Quit no Codex program is left |
+
+## What the owner approved
+
+Asked by the lead and answered yes on 2026-12-25, to build as drawn. They were told that passwords and sign-in data are not
+looked at. Slice 1 they left to the lead, who chose it; they see its screen before it lands.
+
+1. Asking Claude or Codex, through a terminal, which account is signed in, to show it on screen.
+2. Keeping on this computer only the account's name, folder and email, and the account chosen per project and per task.
+3. Using folders already signed in elsewhere in place, uncopied, and reading the conversation state there, to show such tasks.
+4. Making a folder for a new account and linking skills and instructions.
+5. Later that day: signing in only in Agents, the chat apart from the terminal; and showing how much of the plan is used.
+
+**Waiting for the owner's word:** the press "Change" beside the program, which the pictures show (`change`, `choose`,
+`unchoose`, `notIt`); when a sign-in ends (`endsSoon`); reading the `statusLine` entry, without which slice 4 does not start;
+and keeping the last figures on disk, since point 2 says "only". Until then they are in memory, gone after a restart, though
+someone choosing an account in the morning wants the weekly one.
+
+**Rules that change, each with its record:** exception fifteen goes with slice 1; `local-first.md`, promise 3; the thirteenth
+exception (the question, the variable, the folders, and for slice 4 the settings file and the read of `statusLine`, which it
+forbids today); the fifth and its Session files (homes).
+
+**Open risks.** Anthropic's page for the Agent SDK, which chats use, does not let other developers offer a claude.ai sign-in
+without its approval. Whether Atlas's chats may use a plan, and whether its Commercial Terms reach an app on the person's own
+computer, is not clear to us. No person has read OpenAI's terms on several accounts, so several Codex accounts wait.
+
+## Out of scope
+
+Accounts for chats, while the risk above is open. Changing accounts at a usage limit, or suggesting it. Anthropic's usage
+address, costs and token history. Figures of a `claude` the person starts by hand. Moving a task to another account. Telling
+two Console sign-ins apart. A permission mode, start arguments and a trial message.
+
+## Acceptance criteria
+
+1. Given two signed-in folders, shell files that name neither, and a project set to the second, when Start is pressed, then
+   `claude auth status`, typed after the agent ends and in a plain terminal of the task, names the second. The next box shows
+   the project's again.
+2. Given a task begun on the second account, when the project's account changes and Continue is pressed, then the same
+   conversation goes on. With that folder moved away there is no Continue and no message is sent; picked again, it goes on.
+3. Given a folder used in place and a stand-in tool that writes nothing, when it is added, used and taken off, then it is byte
+   for byte the same, and no code of slices 2 to 6 opens a sign-in file or the keychain.
+4. Given a new account that shares, then a personal skill and an instruction of the first work in it, and a key in the first
+   one's settings does not reach it. With sharing off, only the links are gone.
+5. The owner, on five tasks after slice 3, uses two accounts and never opens a terminal to find out which one is used. With
+   fewer than five in a week, the lead asks them why.
+
+## Risks
+
+- **The wrong account opens**, because a shell file names a folder. So the agent's line sets it after those files.
+- **The address shown is not the account used**, because the tool reports a cached copy and another app can swap the sign-in.
+  `add.elsewhereWhat` says it can lag, and nothing on screen says who is billed.
+- **A sign-in is lost and Atlas is blamed.** So questions are rare and never ended; before Claude Code 2.1.317 Atlas does not
+  ask.
+
+## Forecast and later
+
+65% that criterion 5 holds. The lead reads it with the owner a week after slice 3 lands. Later: several Codex accounts, after
+a person has read the terms. The MCP servers a person added, if the probe misses them. Guessed, since no real sign-in was
+used: that deleting Atlas's copy leaves the terminal signed in, and that a real plan's figures arrive as the made-up ones did.
+
+## Revisions
+
+- 2026-12-25: after the research, the end of copied sign-ins became slice 1. Then approved.
+- 2026-12-25: slice 1 built (`cbd5ffbb`). Where an organization sets Bedrock, Vertex or Foundry, no question comes.
+- 2026-12-25: the owner moved every sign-in to Agents, so the chat's card went, and asked for usage, now slice 4.

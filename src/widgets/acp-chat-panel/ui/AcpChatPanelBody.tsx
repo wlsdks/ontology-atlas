@@ -4,12 +4,13 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
 import { turnRunsAway } from '../model/kept-panels';
@@ -39,6 +40,7 @@ import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter
 import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
+import { OwnSignInCard } from './chat-panel/OwnSignInCard';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
 import { LeaveConversationQuestion } from './chat-panel/LeaveConversationQuestion';
 import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
@@ -325,8 +327,10 @@ export function AcpChatPanelBody({
   const trouble = error ? readAcpTrouble(error, diagnostics) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
   const authRepair = authRepairOf(runtimeId);
+  /* Nothing broke: the agent was not started, because its folder has no sign-in yet. */
+  const asksOwnSignIn = error !== null && authRepair.tool === 'claude' && asksForSignIn(error);
   const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
-  const pressSignInRef = useRef<(() => void) | null>(null);
+  const pressSignInRef = useRef<((way: SignInWay) => void) | null>(null);
   const doctor = useAgentDoctor(runtimeId, undefined, { pressSignIn: pressSignInRef });
   const showDoctor = Boolean(runtimeId);
 
@@ -484,11 +488,23 @@ export function AcpChatPanelBody({
     doctor.forget();
     void retry();
   };
+  /** The words typed while the chat asked for a sign-in go out once, when it opens. */
+  const openSignedIn = () => {
+    const plan = asksOwnSignIn
+      ? planSubmit({ draft, status: sessionStatus, connecting, mustWait: true, request: seatedRequest, selected: selectedConcept })
+      : null;
+    if (plan) {
+      setDraft('');
+      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
+    }
+    tryAgain();
+  };
   const claudeSignIn = useClaudeSignIn({
+    runtimeId,
     needed: trouble?.kind === 'auth' && authRepair.tool === 'claude',
     doctor,
     pressRef: pressSignInRef,
-    retry: tryAgain,
+    retry: openSignedIn,
   });
 
   useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
@@ -594,7 +610,7 @@ export function AcpChatPanelBody({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
 
-  const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting';
+  const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn;
   const canSend = status === 'ready';
 
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
@@ -730,7 +746,7 @@ export function AcpChatPanelBody({
     onTurnWorkChange, onTurnStopChange, onBusyChange,
   });
 
-  const footerStatus = awaitingAnswer ? 'awaiting' : displayStatus;
+  const footerStatus = asksOwnSignIn ? null : awaitingAnswer ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({
     presentationIntent,
@@ -781,7 +797,7 @@ export function AcpChatPanelBody({
   });
   const tailMounted = tail.kind === 'unanswered' || (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
-  const emptyStage = events.length === 0 && !connecting && !connectStopped && !folderBusy;
+  const emptyStage = events.length === 0 && !asksOwnSignIn && !connecting && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
   const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
   const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
@@ -939,7 +955,9 @@ export function AcpChatPanelBody({
         />
       </ChatTranscriptPane>
 
-      {error ? (
+      {asksOwnSignIn && claudeSignIn ? (
+        <OwnSignInCard signIn={claudeSignIn} />
+      ) : error ? (
         <ErrorCard
           t={t}
           error={error}

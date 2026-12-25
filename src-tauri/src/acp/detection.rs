@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use machine_calls::program_search::joined_without_unjoinable;
 
 use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
-use super::isolation::{ClaudeFolder, CurrentLogin, isolation_for};
+use super::isolation::{ClaudeFolder, CurrentLogin, chatted_before, isolation_for};
 use super::launch::adapter_bin_name;
 use super::registry::{RegistryLaunch, registry};
 use command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
@@ -16,6 +16,10 @@ use login_probe::login_probe_args;
 
 #[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts, each read by name on the page"
+)]
 pub(crate) struct AcpRuntimeStatus {
     pub id: String,
     pub label: String,
@@ -42,6 +46,8 @@ pub(crate) struct AcpRuntimeStatus {
     pub isolated: bool,
     /// The app can install it into its own folder (`INSTALLABLE_CLI`).
     pub installable: bool,
+    /// Past chats are here, so a missing sign-in is asked for in the chat and not in the setup.
+    pub chatted_before: bool,
 }
 
 /// One answer for display and launch, or the UI names one program and runs another.
@@ -66,6 +72,12 @@ fn launcher_missing_state(launch: &RegistryLaunch) -> &'static str {
         RegistryLaunch::Uvx { .. } => "uvx-missing",
         RegistryLaunch::Binary { .. } => "binary-missing",
     }
+}
+
+/// Claude's chats use the sign-in of Atlas's own folder, so the terminal's is no answer for them and
+/// is not asked; [`detect_for_app`] asks about that folder.
+fn signs_in_for_its_folder(runtime_id: &str) -> bool {
+    isolation_for(runtime_id).is_some_and(|spec| !spec.links_terminal_login())
 }
 
 /// A missing CLI is reported before a missing launcher: its action is clearer.
@@ -103,8 +115,10 @@ pub(crate) fn detect_runtimes(
             } else if login_ok == Some(false) {
                 // Say it before the user opens a conversation and hits `Authentication required`.
                 "login-needed"
-            } else if login_question.is_some() && login_ok.is_none() {
-                // Asked but no answer: unknown, not signed out. The tool stays launchable.
+            } else if signs_in_for_its_folder(&agent.id)
+                || login_question.is_some() && login_ok.is_none()
+            {
+                // Not asked here, or no answer: unknown, not signed out. The tool stays launchable.
                 "login-unknown"
             } else if agent.cli.is_none() {
                 // We have not recorded which CLI this adapter wraps, so it cannot be verified;
@@ -140,19 +154,21 @@ pub(crate) fn detect_runtimes(
                 },
                 isolated: isolation_for(&agent.id).is_some(),
                 installable: crate::acp::install::cli::installable_package(&agent.id).is_some(),
+                chatted_before: false,
             }
         })
         .collect()
 }
 
 /// `detect_runtimes` for the app: with the programs Atlas installed, and with Claude signed in or
-/// not as a conversation started now would find it. Copies and changes nothing itself; `claude` may
-/// refresh its own files when asked whether it is signed in.
+/// not as a conversation started now would find it. Changes nothing itself; `claude` may
+/// refresh its own files when it is asked, which only `asks` allows.
 pub(crate) fn detect_for_app(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
     probe: &FsProbe<'_>,
     app_data_dir: Option<&Path>,
+    asks: bool,
 ) -> Vec<AcpRuntimeStatus> {
     let managed_bin = app_data_dir.map(managed_cli_bin_dir);
     let managed_node_bin = app_data_dir.and_then(managed_node_bin_dir);
@@ -163,7 +179,7 @@ pub(crate) fn detect_for_app(
         managed_bin.as_deref(),
         managed_node_bin.as_deref(),
     );
-    let Some(app_data_dir) = app_data_dir else {
+    let Some(app_data_dir) = app_data_dir.filter(|_| asks) else {
         return runtimes;
     };
     let Some(claude) = runtimes
@@ -172,12 +188,11 @@ pub(crate) fn detect_for_app(
     else {
         return runtimes;
     };
-    // The terminal's own answer; a runtime nobody asked has none to correct.
-    let terminal_signed_in = match claude.state.as_str() {
-        "ready" => true,
-        "login-needed" => false,
-        _ => return runtimes,
-    };
+    claude.chatted_before = chatted_before(&claude.id, app_data_dir);
+    // Something else is missing first.
+    if claude.state != "login-unknown" {
+        return runtimes;
+    }
     let Some(cli) = claude.cli_path.as_deref().map(Path::new) else {
         return runtimes;
     };
@@ -194,9 +209,9 @@ pub(crate) fn detect_for_app(
         app_data_dir,
         path_env: &child_path.to_string_lossy(),
     };
-    claude.state = match folder.current_login(home, || Some(terminal_signed_in)) {
+    claude.state = match folder.current_login() {
         Some(CurrentLogin::SignedOut) => "login-needed",
-        Some(CurrentLogin::App | CurrentLogin::Terminal | CurrentLogin::Computer) => "ready",
+        Some(CurrentLogin::App | CurrentLogin::Computer) => "ready",
         None => "login-unknown",
     }
     .to_string();

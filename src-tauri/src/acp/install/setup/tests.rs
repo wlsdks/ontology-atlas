@@ -83,7 +83,7 @@ impl Computer {
     ) -> Result<Plan, InstallError> {
         let answer = move |_: &Path, _: &str| {
             if signed_in {
-                CurrentLogin::Terminal
+                CurrentLogin::App
             } else {
                 CurrentLogin::SignedOut
             }
@@ -381,14 +381,21 @@ fn the_sheet_shows_what_install_runs_character_for_character() {
     assert_eq!(*recorder.ran.borrow(), shown_runs);
 
     let sign_in = plan.steps.last().unwrap();
-    let Action::Run { program, env, .. } = &sign_in.actions[0] else {
-        panic!("the sign-in is a command");
-    };
-    let built = crate::acp::isolation::sign_in_command(program, &env[0].1, &plan.path_env);
-    assert_eq!(
-        rendered_command(&built, &[crate::acp::isolation::SIGN_IN_FOLDER_ENV]),
-        sign_in.lines()[0]
-    );
+    let built: Vec<String> = sign_in
+        .actions
+        .iter()
+        .zip(SignInWay::ALL)
+        .map(|(action, way)| {
+            let Action::Run { program, env, .. } = action else {
+                panic!("the sign-in is a command");
+            };
+            let command =
+                crate::acp::isolation::sign_in_command(program, way, &env[0].1, &plan.path_env);
+            rendered_command(&command, &[crate::acp::isolation::SIGN_IN_FOLDER_ENV])
+        })
+        .collect();
+    assert_eq!(built.len(), SignInWay::ALL.len());
+    assert_eq!(built, sign_in.lines());
     // Every program the sheet names lies in the app's own folders.
     for line in plan.install_steps().flat_map(Step::lines) {
         assert!(
@@ -469,7 +476,7 @@ fn everything_here_and_signed_in_plans_nothing_to_install() {
     assert!(
         plan.facts.program
             && plan.facts.runtime == RuntimeFact::Found
-            && plan.facts.sign_in == CurrentLogin::Terminal
+            && plan.facts.sign_in == CurrentLogin::App
     );
 }
 
@@ -770,8 +777,6 @@ fn the_plan_says_what_remove_would_take_and_whether_chats_are_here() {
 
     std::fs::write(folder.join(".credentials.json"), b"{}").unwrap();
     std::fs::write(project.join("chat.jsonl"), b"{}").unwrap();
-    assert_eq!(computer.facts().removes.sign_in, KeptSignIn::Copied);
-    std::fs::write(folder.join(".atlas-signed-in-here"), b"").unwrap();
     assert_eq!(computer.facts().removes.sign_in, KeptSignIn::App);
 
     computer.remove().unwrap();

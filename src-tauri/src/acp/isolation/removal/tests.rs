@@ -2,7 +2,7 @@ use super::*;
 #[cfg(target_os = "macos")]
 use crate::acp::isolation::{
     keychain::{
-        DELETE_ITEM, FIND_ITEM,
+        DELETE_ITEM, FIND_ITEM, item_of_folder,
         test_support::{Deletion, KeychainStandIn},
     },
     signed_in_here,
@@ -48,6 +48,14 @@ fn names_in(dir: &Path) -> Vec<String> {
 }
 
 #[test]
+fn an_agent_without_a_chat_was_not_used_before() {
+    let base = TestFolder::new("never-chatted");
+    folder_in_use(&base, "claude-acp");
+    assert!(!chatted_before("claude-acp", &base));
+    assert!(!chatted_before("no-such-agent", &base));
+}
+
+#[test]
 fn only_the_past_chats_stay_in_an_agents_folder() {
     let cases: [(&str, &[&str], &[&str]); 2] = [
         ("claude-acp", &["projects/-vault/chat.jsonl"], &["projects"]),
@@ -67,6 +75,7 @@ fn only_the_past_chats_stay_in_an_agents_folder() {
         let chats: Vec<PathBuf> = chats.iter().map(|chat| put_chat(&dir, chat)).collect();
 
         clear_app_folder(runtime_id, &base, BRIEFLY).expect("the folder is cleared");
+        assert!(chatted_before(runtime_id, &base), "{runtime_id}");
 
         assert_eq!(names_in(&dir), left, "{runtime_id}");
         for chat in chats {
@@ -85,7 +94,7 @@ fn a_folder_without_chats_goes_whole() {
     assert!(!dir.exists());
 }
 
-/// Atlas's folder may link the terminal's login, and a person may have linked a folder of theirs:
+/// An earlier Atlas linked the terminal's login, and a person may have linked a folder of theirs:
 /// deleting the link never deletes what it points at.
 #[cfg(unix)]
 #[test]
@@ -125,7 +134,7 @@ fn a_sign_in_that_may_still_be_stored_stops_the_removal_before_anything_else() {
         let dir = folder_in_use(base, "claude-acp");
         put_chat(&dir, "projects/-vault/chat.jsonl");
         let before = names_in(&dir);
-        let _keychain = keychain(&claude_credentials_service(&dir));
+        let _keychain = keychain(&item_of_folder(&dir));
 
         let kept =
             clear_app_folder("claude-acp", base, BRIEFLY).expect_err("the sign-in is still stored");
@@ -159,7 +168,7 @@ fn a_sign_in_that_may_still_be_stored_stops_the_removal_before_anything_else() {
 fn every_item_of_the_folder_goes_before_its_mark() {
     let base = TestFolder::new("clear-items");
     let dir = folder_in_use(&base, "claude-acp");
-    let service = claude_credentials_service(&dir);
+    let service = item_of_folder(&dir);
     let keychain = KeychainStandIn::holding(&service, 2, Deletion::Works);
 
     remove_app_login("claude-acp", &dir, BRIEFLY).expect("the sign-in is gone");
@@ -192,10 +201,7 @@ fn a_missing_item_is_never_deleted_and_codex_has_none_to_look_for() {
     clear_app_folder("codex-acp", &base, BRIEFLY).expect("cleared");
     assert!(keychain.calls().is_empty());
     clear_app_folder("claude-acp", &base, BRIEFLY).expect("cleared");
-    assert_eq!(
-        keychain.calls(),
-        [[FIND_ITEM, "-s", &claude_credentials_service(&dir)]]
-    );
+    assert_eq!(keychain.calls(), [[FIND_ITEM, "-s", &item_of_folder(&dir)]]);
 }
 
 /// macOS may ask for the password first. A press waits while the person types it.
@@ -204,7 +210,7 @@ fn a_missing_item_is_never_deleted_and_codex_has_none_to_look_for() {
 fn a_deletion_waits_for_a_password_longer_than_a_lookup_does() {
     let base = TestFolder::new("clear-password");
     let dir = folder_in_use(&base, "claude-acp");
-    let service = claude_credentials_service(&dir);
+    let service = item_of_folder(&dir);
     let _keychain = KeychainStandIn::holding(&service, 1, Deletion::WorksAfterAPassword);
     clear_app_folder("claude-acp", &base, PASSWORD_DIALOG_TIME).expect("the sign-in is gone");
     assert!(!dir.exists());
