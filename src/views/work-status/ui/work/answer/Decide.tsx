@@ -2,6 +2,7 @@ import type { KeyboardEvent, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, Textarea } from '@/shared/ui';
 
 import { answeredIn, choiceOf, type Draft } from '../../../model/work/task-asks';
@@ -53,7 +54,7 @@ export function Decide({ ask, draft, sending, trouble, guard: { ref, press }, sa
   const refusal = press(refuse);
   const onKeyDown = (event: KeyboardEvent) => {
     // Enter that ends a syllable is not for the field.
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key !== 'Enter' || event.shiftKey || isImeComposing(event)) return;
     event.preventDefault();
     if (!hasWords || event.repeat || sending !== null) return;
     refusal.onKeyDown(event);

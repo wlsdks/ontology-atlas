@@ -8,7 +8,9 @@ use crate::compositions::task_asks::tests::{Desk, TASK, offer, press};
 
 /// What a page is told next.
 fn told(attachment: &Attachment) -> Value {
-    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     let frame = runtime.block_on(attachment.next()).unwrap().unwrap();
     serde_json::from_str(&frame).unwrap()
 }
@@ -17,7 +19,10 @@ fn told(attachment: &Attachment) -> Value {
 fn a_page_is_told_what_waits_now_and_each_change_after_it() {
     let desk = Desk::asking(&[
         ("Bash", json!({ "command": "one" })),
-        ("Edit", json!({ "file_path": "/elsewhere", "old_string": "a", "new_string": "b" })),
+        (
+            "Edit",
+            json!({ "file_path": "/elsewhere", "old_string": "a", "new_string": "b" }),
+        ),
     ]);
     let open = || {
         let attached = Opens::<TaskAsks>::open(&desk.reads, TaskAsksInput {});
@@ -26,8 +31,15 @@ fn a_page_is_told_what_waits_now_and_each_change_after_it() {
     let page = open();
     let present = told(&page);
     let asks = present["body"]["asks"].as_array().unwrap();
-    assert_eq!((&present["kind"], asks.len()), (&json!("snapshot"), 2), "{present}");
-    assert!(asks.iter().all(|ask| ask["task"] == TASK && ask["elsewhere"].is_null()));
+    assert_eq!(
+        (&present["kind"], asks.len()),
+        (&json!("snapshot"), 2),
+        "{present}"
+    );
+    assert!(
+        asks.iter()
+            .all(|ask| ask["task"] == TASK && ask["elsewhere"].is_null())
+    );
     let id = desk.id_of("one");
     let acts = desk.acts();
     let offered = offer(&acts, &id, &json!({ "kind": "allow-once" })).unwrap();

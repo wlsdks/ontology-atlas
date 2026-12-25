@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { Button } from '@/shared/ui';
@@ -107,7 +108,7 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
   }, [insideRef]);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Escape' || isImeComposing(event)) return;
     event.preventDefault();
     event.stopPropagation();
     insideRef.current = false;

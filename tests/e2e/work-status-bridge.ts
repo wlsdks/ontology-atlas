@@ -9,11 +9,11 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { GivenAnswer, TaskAsk } from "../../src/shared/contract/task-asks";
+import type { GivenAnswer, TaskAsk, TaskAsksItem } from "../../src/shared/contract/task-asks";
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
-import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
+import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
@@ -377,27 +377,36 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** As Rust: a request goes once it is answered, and an answer that comes later finds nothing. */
     let asks = structuredClone(firstAsks);
     let endsAs: "done" | "failed" | "never" = "done";
-    let asksFrames: { at: number; send: (frame: unknown) => void } | null = null;
-    const tellAsk = (body: unknown) => asksFrames?.send({ kind: "item", at: (asksFrames.at += 1), body });
+    let asksTold: { item: (item: TaskAsksItem) => void } | null = null;
     const takeAsk = (id: string) => {
       const waited = asks.some((ask) => ask.id === id);
       asks = asks.filter((ask) => ask.id !== id);
-      if (waited) tellAsk({ kind: "went", id });
+      if (waited) asksTold?.item({ kind: "went", id });
       return waited;
     };
     target.__workStatusAsks = {
       came: (ask: TaskAsk) => {
         asks.push(ask);
-        tellAsk({ kind: "came", ask });
+        asksTold?.item({ kind: "came", ask });
       },
       went: takeAsk,
       endAs: (next: typeof endsAs) => { endsAs = next; },
     };
-    const readAsks = (asked: { ask: string; frames?: { onmessage: (frame: unknown) => void } }) => {
+    const streams: StreamFakes = {
+      task_asks: {
+        open: (_, tell) => {
+          asksTold = tell;
+          tell.snapshot({ asks: structuredClone(asks) });
+        },
+      },
+    };
+    /** Each frame has its place, as Rust numbers them. */
+    const answerStream = (name: keyof StreamFakes, asked: { ask: string; input?: unknown; frames?: { onmessage: (frame: unknown) => void } }): unknown => {
       if (asked.ask !== "open") return asked.ask === "acknowledge" ? true : null;
-      asksFrames = { at: 1, send: (frame) => asked.frames!.onmessage(frame) };
-      asksFrames.send({ kind: "snapshot", at: 1, body: { asks: structuredClone(asks) } });
-      return null;
+      let at = 0;
+      const send = (kind: "snapshot" | "item", body: unknown) => asked.frames!.onmessage({ kind, at: (at += 1), body });
+      const { open } = streams[name] as { open: (input: unknown, tell: object) => unknown };
+      return open(asked.input, { snapshot: (body: unknown) => send("snapshot", body), item: (body: unknown) => send("item", body), end: () => asked.frames!.onmessage({ kind: "end" }) }) ?? null;
     };
     acts.task_ask_answer = {
       offer: (given) => {
@@ -508,7 +517,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-      if (command === "task_asks") return answer(readAsks(args as unknown as Parameters<typeof readAsks>[0]));
+      if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));

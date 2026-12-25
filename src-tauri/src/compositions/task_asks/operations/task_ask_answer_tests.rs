@@ -20,14 +20,22 @@ fn an_answer_reaches_the_request_it_was_given_to_once_and_the_log_says_no_word_o
     assert_eq!(press(&acts, &doubled), "task-ask-not-waiting");
     assert_eq!(desk.decision(0), json!({ "behavior": "allow" }));
     let refuse = json!({ "kind": "refuse", "reason": "s3cret 이유" });
-    assert_eq!(press(&acts, &offer(&acts, &second, &refuse).unwrap()), "done");
+    assert_eq!(
+        press(&acts, &offer(&acts, &second, &refuse).unwrap()),
+        "done"
+    );
     assert_eq!(desk.decision(1)["message"], "s3cret 이유");
 
     let logs = fs::read_dir(desk.log()).unwrap();
     let lines = logs.filter_map(|file| fs::read_to_string(file.unwrap().path()).ok());
     let lines: String = lines.collect();
     assert!(!lines.contains("s3cret"), "{lines}");
-    for says in [TASK, r#""asked":"command""#, r#""answer":"allow""#, r#""answer":"refuse""#] {
+    for says in [
+        TASK,
+        r#""asked":"command""#,
+        r#""answer":"allow""#,
+        r#""answer":"refuse""#,
+    ] {
         assert!(lines.contains(says), "{says} in {lines}");
     }
 }
@@ -57,8 +65,17 @@ fn an_answer_that_does_not_fit_leaves_the_request_waiting() {
     let asks = serde_json::to_value(desk.asks()).unwrap();
     let id = asks[0]["id"].as_str().unwrap();
     let press_of = |answer: &Value| press(&acts, &offer(&acts, id, answer).unwrap());
-    assert_eq!(press_of(&json!({ "kind": "allow-once" })), "task-ask-answer-does-not-fit");
+    assert_eq!(
+        press_of(&json!({ "kind": "allow-once" })),
+        "task-ask-answer-does-not-fit"
+    );
     assert_eq!(desk.asks().len(), 1);
-    assert_eq!(press_of(&json!({ "kind": "choose", "picked": [["초록"]] })), "done");
-    assert_eq!(desk.decision(0)["updatedInput"]["answers"], json!({ "Which?": "초록" }));
+    assert_eq!(
+        press_of(&json!({ "kind": "choose", "picked": [["초록"]] })),
+        "done"
+    );
+    assert_eq!(
+        desk.decision(0)["updatedInput"]["answers"],
+        json!({ "Which?": "초록" })
+    );
 }
