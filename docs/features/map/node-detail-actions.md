@@ -69,6 +69,12 @@ routes: [/topology]
   and a project's source. **Edit body** ends in **Cancel** and **Save** under the
   text, in view while a long one is written; closing the sheet returns the
   keyboard to **Details**.
+- **Link a code file** stands on the card of a capability or element whose document names no code, and in **Code location** of its details. It
+  opens the system's file chooser in the folder the concept's code is compared with: the one connected for its project, else the repository around
+  the map. The picked file's path under that folder is written as `path:` with **Undo**; the file is not opened. A file outside the folder, or whose
+  name says it can hold keys or passwords, is refused where it was asked for. Without a folder that can be read the details offer to connect one, and
+  the card says nothing. **Unlink** beside the document's own `path:` takes it out, and once that file is gone **Link another file** replaces it. The
+  details say that the concept will show in Review only where Git dates both the code and the map.
 - **Escape** from **Show only what is inside** returns to where the person was: nothing chosen when nothing was.
 - The relation-line guide is pull-only in the existing `?` shortcut sheet, with the open view's own line samples. The
   map corner no longer carries a persistent legend, and INDEX no longer repeats

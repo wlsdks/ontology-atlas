@@ -1,5 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { expect, it, vi } from "vitest";
 
@@ -24,10 +23,10 @@ function draw(link: Partial<ConceptCodeLink> | null, paths: string[] = [], gone:
   return { ...presses, view };
 }
 
-it("offers a file for a concept without one and says what for", async () => {
+it("offers a file for a concept without one and says what for", () => {
   const { onPick } = draw({});
   expect(screen.getByText(words.link.why)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: words.link.pick }));
+  fireEvent.click(screen.getByRole("button", { name: words.link.pick }));
   expect(onPick).toHaveBeenCalledOnce();
 });
 
@@ -37,10 +36,10 @@ it("promises no Review where no Git compares the file", () => {
   expect(screen.getByRole("button", { name: words.link.pick })).toBeVisible();
 });
 
-it("leads to the code folder first when none can be read", async () => {
+it("leads to the code folder first when none can be read", () => {
   const { onConnect, onPick } = draw({ folder: "unconnected" });
   expect(screen.getByText(words.link.unconnected)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: words.state.connect }));
+  fireEvent.click(screen.getByRole("button", { name: words.state.connect }));
   expect(onConnect).toHaveBeenCalledOnce();
   expect(onPick).not.toHaveBeenCalled();
 });
@@ -51,12 +50,12 @@ it("says why a file was not linked in place of the invitation", () => {
   expect(screen.queryByText(words.link.why)).toBeNull();
 });
 
-it("unlinks only the file the document names as its own", async () => {
+it("unlinks only the file the document names as its own", () => {
   const onUnlink = vi.fn();
   draw({ own: "src/a.ts", isWanted: false, onUnlink }, ["src/a.ts", "src/b.ts"]);
   const [own, other] = screen.getAllByRole("listitem");
   expect(within(other!).queryByRole("button", { name: words.link.unlink })).toBeNull();
-  await userEvent.click(within(own!).getByRole("button", { name: words.link.unlink }));
+  fireEvent.click(within(own!).getByRole("button", { name: words.link.unlink }));
   expect(onUnlink).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button", { name: words.link.pick })).toBeNull();
 });
