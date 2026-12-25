@@ -24,6 +24,7 @@ and it and `confined-files` are the only crates that may name `std::process`.
 | `src/pre_read.rs` | The `git` runs made before the one asked for, with a time limit and a size limit: the run is refused when one cannot finish, cannot read the config, or finds a name that cannot be turned off |
 | `src/runner.rs` | `hardened_command`, the one way to start a hardened `git`, and `run_git`: one process, bounded output on both streams, a timeout that can end a process group of its own, standard input, no console window, and no wait on a stream a process git left running still holds |
 | `src/index_copy.rs` | The index a `git diff` with the files on disk reads: a copy in a private folder of the system's temporary folder, gone after the run; one that a killed process left goes a day later. `git diff` leaves out a file that was only touched and then writes the index, and no setting turns off the second alone. `hardened_command` makes no copy, so a `diff` started from there lists a touched file |
+| `src/kept_index.rs`, `src/kept_index/` | For a question asked again and again (`GitInvocation::kept`): a private index kept from one to the next, so that `git` reads each touched file and each unchanged folder once. `question.rs` says which runs are such a question and what `git` is told for them, `rules.rs` which files besides the index decide the answer, `run.rs` what of a run is kept. Anything it does not know for sure is asked of the repository's own index, and so is every question outside a local APFS disk |
 | `src/persons_worktree.rs` | `add_persons_worktree`, the one run whose repository programs start: the new worktree a person starts work in runs that repository's `post-checkout` hook and content filters, as in their terminal. It writes its own arguments, so it can be no other command |
 | `src/history_state.rs` | `HistoryState`: the commit `HEAD` names plus the shallow, graft and replacement files, so a caller can keep what a `log` said until one of them moves; and the commits a shallow clone ends at, which date nothing |
 | `src/repo_path.rs` | `RepoPath`: a place in a repository, checked when built; the names an agent wrote are refused for any spelling that could be an option, and the real names of a folder never are |
@@ -38,8 +39,9 @@ shows none runs, `tests/repository_programs.rs` does so for the programs a pull,
 reaches and compares the merge with `git`'s own, `tests/nested_repositories.rs` does so for
 submodules and for a config that changes between two runs, `tests/endless_files.rs` plants a pipe
 and a huge file where `git` reads a whole file, `tests/index_left_alone.rs` asks each kind of question
-beside a file that was only touched and compares the Git folder before and after, and
-`tests/typed_reads.rs` holds the typed reads against real repositories.
+beside a file that was only touched and compares the Git folder before and after,
+`tests/repeated_questions.rs` compares the answers over a kept index with plain `git`'s after named changes
+and after steps drawn by chance, and `tests/typed_reads.rs` holds the typed reads against real repositories.
 
 The files `git` keeps for itself at a fixed place (`HEAD`, `index`, `packed-refs`, a ref, a pack, the
 commit graph, the alternates of an alternate) are not looked at first. Only a folder received with

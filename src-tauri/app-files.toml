@@ -637,6 +637,23 @@ newer_case = "a_newer_acp_work_line_is_kept_as_it_is"
 
 [[file]]
 place = "cache"
+path = "kept-indexes/<process>/<number>.index"
+owner = "hardened_git::kept_index"
+written_by = ["make"]
+also_written_by = ["hardened_git::kept_index::run::KeptRun::end"]
+kind = "scratch"
+cap = "32 working trees, 128 MiB together, 64 MiB each; all of them go with a folder off the list, and those of an ended process at the next start"
+
+[[file]]
+place = "cache"
+path = "kept-indexes/<process>/<run>/index"
+owner = "hardened_git::kept_index::run"
+written_by = ["KeptRun::new"]
+kind = "scratch"
+cap = "one a run, gone with it"
+
+[[file]]
+place = "cache"
 path = "workaround-weeks/1/<folder key>.json"
 owner = "ontology_atlas::workarounds::count::kept_weeks"
 written_by = ["write"]

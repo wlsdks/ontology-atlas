@@ -13,7 +13,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use hardened_git::{ChangeKind, GitInvocation, Purpose, Repository, hardened_command, run_git};
+use hardened_git::{
+    ChangeKind, GitInvocation, KeptIndexes, Purpose, Repository, hardened_command, run_git,
+};
 use support::{TempDir, for_git, isolated_environment, new_repository, plain_git};
 
 /// Every file of a Git folder with its content and its time, and the time of each folder in it: a
@@ -92,14 +94,26 @@ fn owned(args: &[&str]) -> Vec<String> {
     args.iter().map(|arg| (*arg).to_string()).collect()
 }
 
+/// The answer, which is the same three times: from the repository's own index, and twice with the one
+/// that is kept for such questions.
 fn asked(repo: &Path, args: &[&str], network: bool) -> String {
+    let folder = TempDir::new("kept-indexes");
+    let kept = KeptIndexes::inside(folder.join("all"));
     let args = owned(args);
-    let mut invocation = GitInvocation::new(repo, &args);
-    invocation.network = network;
-    invocation.environment = Some(isolated_environment());
-    let output = run_git(invocation).expect("git runs");
-    assert!(output.success(), "{args:?}: {}", output.stderr_text());
-    output.stdout_text()
+    let ask = |kept| {
+        let mut invocation = GitInvocation::new(repo, &args);
+        invocation.network = network;
+        invocation.kept = kept;
+        invocation.environment = Some(isolated_environment());
+        let output = run_git(invocation).expect("git runs");
+        assert!(output.success(), "{args:?}: {}", output.stderr_text());
+        output.stdout_text()
+    };
+    let answer = ask(None);
+    for _ in 0..2 {
+        assert_eq!(ask(Some(&kept)), answer, "{args:?} of the kept index");
+    }
+    answer
 }
 
 const CHANGED: &[&str] = if cfg!(unix) {
@@ -157,6 +171,11 @@ fn a_question_leaves_the_index_alone_and_lists_what_changed_but_not_what_was_onl
     );
     let same = ["diff", "--quiet", "--", "touched.md", "touched.bin"];
     assert_eq!(asked(&repo, &same, false), "");
+    std::fs::write(repo.join("new.md"), "new\n").expect("a file");
+    let status = ["status", "--porcelain", "--untracked-files=all"];
+    let listed = asked(&repo, &status, false);
+    assert_eq!(listed.lines().count(), CHANGED.len() + 1, "{listed}");
+    std::fs::remove_file(repo.join("new.md")).expect("removed");
 
     let reader = Repository::at(&repo).with_environment(isolated_environment());
     let rows = reader.working_tree(&[]).expect("a status").rows;
@@ -249,4 +268,19 @@ fn an_index_of_the_callers_own_leaves_no_part_of_itself_in_the_git_folder() {
     let listed = output.stdout_text();
     assert_eq!(listed.lines().collect::<Vec<_>>(), CHANGED);
     before.is_as_it_was("a question");
+}
+
+#[test]
+fn a_question_leaves_no_part_of_a_kept_index_in_the_git_folder() {
+    let base = TempDir::new("index-split-kept");
+    let repo = repository(&base);
+    test_git_settings::set(&repo, &[("core.splitIndex", "true")]);
+    let before = GitFolder::of(&repo);
+    for args in [
+        &["status", "--porcelain", "--untracked-files=all"][..],
+        &["diff", "--name-only"],
+    ] {
+        assert_eq!(asked(&repo, args, false).lines().count(), CHANGED.len());
+        before.is_as_it_was(&format!("{args:?}"));
+    }
 }
