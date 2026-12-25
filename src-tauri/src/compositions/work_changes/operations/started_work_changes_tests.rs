@@ -37,7 +37,7 @@ struct Desk {
 
 impl Desk {
     fn new(places: Arc<FindPlaces>) -> Self {
-        let root = TestFolder::canonical("work-changes");
+        let root = TestFolder::plain("work-changes");
         let home = root.join("home");
         let kept = home.join("started-work");
         fs::create_dir_all(&kept).unwrap();

@@ -22,7 +22,7 @@ impl Shop {
     /// `main` with `src/pay.ts`, `src/cart.ts` and `README.md`, ten lines each.
     pub fn new() -> Self {
         let folder = tempfile::tempdir().expect("a folder");
-        let root = folder.path().canonicalize().expect("its real path");
+        let root = confined_files::real_path(folder.path()).expect("its real path");
         let shop = Self {
             _folder: folder,
             limits: Limits::default(),
