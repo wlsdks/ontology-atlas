@@ -42,6 +42,16 @@ describe('the last work on Merged', () => {
     expect(within(rest).getAllByTestId('last-work-file')).toHaveLength(7);
   });
 
+  it.each<[string, Partial<FinishedWork>, string, boolean]>([
+    ['a branch of several commits by its name', { branch: 'feat/cart', commitsAhead: 61 }, 'feat/cart', true],
+    ['a branch of one commit by that commit', { branch: 'feat/cart', commitsAhead: 1 }, 'keep the limit', false],
+    ['commits on no branch by the newest', { branch: null, commitsAhead: 3 }, 'keep the limit', false],
+  ])('titles %s', async (_, work, title, saysNewest) => {
+    await openMerged({ kind: 'found', work: { ...WORK, ...work } });
+    expect((await screen.findByTestId('last-work-title')).textContent).toBe(title);
+    expect(screen.getByTestId('last-work').textContent?.includes('newest: keep the limit')).toBe(saysNewest);
+  });
+
   it('opens and closes changed lines under their row, and stands as it was left after a visit elsewhere', async () => {
     const page = await openMerged({ kind: 'found', work: WORK });
     await screen.findByTestId('last-work-cited');
