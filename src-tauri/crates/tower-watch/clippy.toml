@@ -1,0 +1,95 @@
+# The clippy.toml of every family crate (vault-document, ontology-graph, source-scan). A family
+# crate reaches the disk through `confined-files` and runs `git` through `hardened-git`, so the
+# standard library's own entry points are disallowed there. Clippy resolves each path to the item,
+# so an alias (`use std as s`), a macro expansion, a `#[path]` module and a raw string cannot hide
+# a use. `tests/family_boundary.rs` holds every family crate's copy equal to this file and runs
+# clippy over a planted crate to prove each line below can fail.
+#
+# The first three lines are the workspace's own `clippy.toml`, repeated because Clippy reads
+# the nearest file only.
+allow-unwrap-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+
+disallowed-types = [
+  { path = "std::fs::File", reason = "open files through confined-files" },
+  { path = "std::fs::OpenOptions", reason = "open files through confined-files" },
+  { path = "std::fs::DirEntry", reason = "list folders through confined-files" },
+  { path = "std::fs::ReadDir", reason = "list folders through confined-files" },
+  { path = "std::fs::Metadata", reason = "ask about files through confined-files" },
+  { path = "std::process::Command", reason = "run programs through hardened-git" },
+  { path = "std::process::Child", reason = "run programs through hardened-git" },
+  # One owner holds a fact, so a service crate has no lock.
+  { path = "std::sync::Mutex", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "std::sync::RwLock", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "tokio::sync::Mutex", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "tokio::sync::RwLock", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+]
+
+disallowed-methods = [
+  { path = "std::fs::read", reason = "read files through confined-files" },
+  { path = "std::fs::read_to_string", reason = "read files through confined-files" },
+  { path = "std::fs::read_dir", reason = "list folders through confined-files" },
+  { path = "std::fs::read_link", reason = "resolve links through confined-files" },
+  { path = "std::fs::write", reason = "write files through confined-files" },
+  { path = "std::fs::copy", reason = "write files through confined-files" },
+  { path = "std::fs::rename", reason = "write files through confined-files" },
+  { path = "std::fs::hard_link", reason = "write files through confined-files" },
+  { path = "std::fs::soft_link", reason = "write files through confined-files" },
+  { path = "std::fs::create_dir", reason = "write files through confined-files" },
+  { path = "std::fs::create_dir_all", reason = "write files through confined-files" },
+  { path = "std::fs::remove_file", reason = "write files through confined-files" },
+  { path = "std::fs::remove_dir", reason = "write files through confined-files" },
+  { path = "std::fs::remove_dir_all", reason = "write files through confined-files" },
+  { path = "std::fs::set_permissions", reason = "write files through confined-files" },
+  { path = "std::fs::canonicalize", reason = "resolve links through confined-files" },
+  { path = "std::fs::metadata", reason = "ask about files through confined-files" },
+  { path = "std::fs::symlink_metadata", reason = "ask about files through confined-files" },
+  { path = "std::fs::exists", reason = "ask about files through confined-files" },
+  { path = "std::fs::File::open", reason = "open files through confined-files" },
+  { path = "std::fs::File::create", reason = "open files through confined-files" },
+  { path = "std::fs::File::create_new", reason = "open files through confined-files" },
+  { path = "std::fs::File::options", reason = "open files through confined-files" },
+  { path = "std::fs::OpenOptions::open", reason = "open files through confined-files" },
+  { path = "std::path::Path::exists", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::try_exists", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::is_file", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::is_dir", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::is_symlink", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::metadata", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::symlink_metadata", reason = "ask about files through confined-files" },
+  { path = "std::path::Path::canonicalize", reason = "resolve links through confined-files" },
+  { path = "std::path::Path::read_dir", reason = "list folders through confined-files" },
+  { path = "std::path::Path::read_link", reason = "resolve links through confined-files" },
+  { path = "std::process::Command::new", reason = "run programs through hardened-git" },
+  { path = "std::process::Command::spawn", reason = "run programs through hardened-git" },
+  { path = "std::process::Command::output", reason = "run programs through hardened-git" },
+  { path = "std::process::Command::status", reason = "run programs through hardened-git" },
+  # Only one platform has each of these, so a path that is missing on the other is not an error.
+  { path = "std::os::unix::fs::symlink", reason = "write files through confined-files", allow-invalid = true },
+  { path = "std::os::unix::fs::chown", reason = "write files through confined-files", allow-invalid = true },
+  { path = "std::os::windows::fs::symlink_file", reason = "write files through confined-files", allow-invalid = true },
+  { path = "std::os::windows::fs::symlink_dir", reason = "write files through confined-files", allow-invalid = true },
+  # A crate that reads XML gets its bytes from confined-files; quick-xml could open a path itself.
+  # A family crate without quick-xml has no such path, so a missing one is not an error.
+  { path = "quick_xml::Reader::from_file", reason = "open files through confined-files", allow-invalid = true },
+  { path = "quick_xml::NsReader::from_file", reason = "open files through confined-files", allow-invalid = true },
+  # A service crate reads through a lane of `actor-kit`, which owns the threads, the waiting and the
+  # clock: a value one owner holds needs no lock, and no other wait has a deadline to end it.
+  { path = "std::thread::spawn", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "std::thread::Builder::spawn", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "std::thread::sleep", reason = "a Lane of actor-kit rests without holding a thread" },
+  { path = "std::sync::mpsc::channel", reason = "a queue without a bound grows until the app ends" },
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "a queue without a bound grows until the app ends" },
+  { path = "tokio::task::spawn_blocking", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "tokio::runtime::Handle::spawn_blocking", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "tokio::task::block_in_place", allow-invalid = true, reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "tokio::runtime::Handle::block_on", reason = "answer with a future: its caller knows whether its thread may wait" },
+  { path = "std::time::Instant::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::Instant::elapsed", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::SystemTime::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::SystemTime::elapsed", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "tokio::time::Instant::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "tokio::time::Instant::elapsed", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::panic::catch_unwind", reason = "[R-ERR-8] a Lane of actor-kit tells a panic as a failed read" },
+]

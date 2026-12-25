@@ -362,27 +362,31 @@ mod on_this_mac {
         }
     }
 
-    /// Which part of the stand-in tree a re-started copy of this test binary plays.
-    const ROLE: &str = "ATLAS_LOAD_TEST_ROLE";
+    /// Makes this test binary, started again, play the agent's child.
+    const PLAYS_THE_CHILD: &str = "ATLAS_LOAD_TEST_PLAYS_THE_CHILD";
     const WORKTREE: &str = "ATLAS_LOAD_TEST_WORKTREE";
     const SCRATCH: &str = "ATLAS_LOAD_TEST_SCRATCH";
     const TEST_NAME: &str =
         "an_agent_tree_is_measured_and_no_argument_or_environment_value_is_read";
+    /// Not the last command, or `bash` would become the child instead of starting it.
+    const STARTS_THE_CHILD: &str = "cd \"$ATLAS_LOAD_TEST_WORKTREE\" && \"$0\" \"$@\"; true";
 
-    /// This test binary started again to run only this test, as `program`, playing `role`. The
-    /// planted text rides in an argument (a `--skip` filter that matches no test) and in the
+    /// The agent, which starts this test binary to run only this test, as its child in worktree A.
+    /// The planted text rides in an argument (a `--skip` filter that matches no test) and in the
     /// environment.
-    fn stand_in(program: &std::path::Path, role: &str) -> Command {
+    fn stand_in(agent: &std::path::Path) -> Command {
         let (_, module) = module_path!().split_once("::").unwrap();
-        let mut command = Command::new(program);
+        let mut command = Command::new(agent);
         command
+            .args(["-c", STARTS_THE_CHILD])
+            .arg(std::env::current_exe().expect("this program"))
             .args([
                 "--exact",
                 &format!("{module}::{TEST_NAME}"),
                 "--test-threads=1",
             ])
             .args(["--skip", PLANTED])
-            .env(ROLE, role)
+            .env(PLAYS_THE_CHILD, "1")
             .env("SECRET_VALUE", PLANTED)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -390,46 +394,31 @@ mod on_this_mac {
         command
     }
 
-    /// The agent starts the child in worktree A; the child holds 200 MiB and starts a grandchild
-    /// in a temporary folder. Each waits on the one it started, which sleeps out the minute; the
+    /// Holds 200 MiB and starts a grandchild in a temporary folder, which sleeps out the minute; the
     /// test kills the group sooner.
-    fn play(role: &str) {
-        let program = std::env::current_exe().expect("this program");
-        match role {
-            "agent" => {
-                let worktree = std::env::var_os(WORKTREE).expect("the worktree");
-                let mut child = stand_in(&program, "child")
-                    .current_dir(worktree)
-                    .spawn()
-                    .expect("the child starts");
-                let _ = child.wait();
-            }
-            "child" => {
-                let held = vec![1u8; 200 * 1024 * 1024];
-                let scratch = std::env::var_os(SCRATCH).expect("the scratch folder");
-                let mut grandchild = Command::new("/bin/sleep")
-                    .arg("60")
-                    .current_dir(scratch)
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .expect("the grandchild starts");
-                let _ = grandchild.wait();
-                assert_eq!(held.len(), 200 * 1024 * 1024);
-            }
-            other => panic!("no role {other}"),
-        }
+    fn play_the_child() {
+        let held = vec![1u8; 200 * 1024 * 1024];
+        let scratch = std::env::var_os(SCRATCH).expect("the scratch folder");
+        let mut grandchild = Command::new("/bin/sleep")
+            .arg("60")
+            .current_dir(scratch)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the grandchild starts");
+        let _ = grandchild.wait();
+        assert_eq!(held.len(), 200 * 1024 * 1024);
     }
 
-    /// A stand-in agent: this test binary copied under the name `claude`, so the kernel names it
-    /// as Claude Code; it needs no program this Mac may lack or have installed elsewhere. It
-    /// starts a child in worktree A that holds 200 MiB, and that child starts a grandchild in a
-    /// temporary folder; the planted text rides in arguments and environment.
+    /// A stand-in agent: a small program under the name `claude`, so the kernel names it as Claude
+    /// Code; it needs no program this Mac may lack or have installed elsewhere. It starts a child in
+    /// worktree A that holds 200 MiB, and that child starts a grandchild in a temporary folder; the
+    /// planted text rides in arguments and environment.
     #[test]
     fn an_agent_tree_is_measured_and_no_argument_or_environment_value_is_read() {
-        if let Ok(role) = std::env::var(ROLE) {
-            play(&role);
+        if std::env::var_os(PLAYS_THE_CHILD).is_some() {
+            play_the_child();
             return;
         }
         let base_temp = tempfile::tempdir().expect("a temporary folder");
@@ -441,10 +430,9 @@ mod on_this_mac {
         let worktree = crate::verbatim::canonicalize(&worktree).expect("canonical worktree");
         let scratch = crate::verbatim::canonicalize(&scratch).expect("canonical scratch");
         let agent = base.join("claude");
-        std::fs::copy(std::env::current_exe().expect("this program"), &agent)
-            .expect("stand-in agent");
+        crate::test_program::place_program(&agent);
 
-        let spawned = stand_in(&agent, "agent")
+        let spawned = stand_in(&agent)
             .process_group(0)
             .env(WORKTREE, &worktree)
             .env(SCRATCH, &scratch)

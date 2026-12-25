@@ -78,9 +78,6 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
 
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
-  // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
-  const comparesHere = readyRoot !== null && readyRoot === bound.root;
-  const conflicts = useHarnessConflicts(comparesHere ? readyRoot : null, readAtMs).count ?? 0;
 
   // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
   const replaceSearch = useReplaceSearch<MonitorSearch>();
@@ -162,7 +159,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       vaultRoot={vaultRoot}
       codeFolder={bound.root}
       search={search}
-      conflicts={conflicts}
+      comparedRoot={readyRoot === bound.root ? readyRoot : null}
+      readAtMs={readAtMs}
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
       isChosenHere={chosen !== null}
@@ -198,7 +196,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** One repository: Work on a Mac, and the tabs under one toolbar. */
-function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
+function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { comparedRoot: string | null; readAtMs: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -212,7 +210,11 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
   const isOnMac = monitor.platform === 'macos';
-  if (tab === 'sessions' && isOnMac) {
+  const isWork = tab === 'sessions' && isOnMac;
+  // Only the repository Harness reads has a Conflicts tab to open, and only the tabs say what collides: Work
+  // shows none of it, and comparing runs Git in every changed worktree. This screen's own watch says when again.
+  const conflicts = useHarnessConflicts(isWork ? null : comparedRoot, readAtMs).count ?? 0;
+  if (isWork) {
     const notice = isStopped || heldSinceMs !== null ? (
       <div className="px-4 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}

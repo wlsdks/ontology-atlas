@@ -6,7 +6,7 @@
  * the BSDs); the lock lives in a small `lockf` process this run starts, so the operating system
  * gives the slot back when the run ends or dies, and no slot is ever assigned ahead.
  *
- *   node scripts/lib/heavy-slots.mjs run --name <command name> -- <shell command>
+ *   node scripts/lib/heavy-slots.mjs run [--name <command name>] -- <shell command, or a program and its arguments>
  *   node scripts/lib/heavy-slots.mjs who            (`pnpm heavy:who`)
  *   node scripts/lib/heavy-slots.mjs share          prints `export NAME=value` lines of `shareOfMachine`
  *
@@ -281,12 +281,10 @@ function runCommand(command, { cwd, env }) {
   });
 }
 
-/** Runs a shell command in a heavy slot (or at once, by `leasePlan`) and resolves its exit code. */
-export async function runHeavy({
-  command, name = commandName(command), env = process.env, cwd = process.cwd(), out = process.stdout, lockf,
-} = {}) {
+/** Awaits `run(env)` in a heavy slot (or at once, by `leasePlan`), with the environment it is to give what it starts. */
+export async function inHeavySlot({ name, env = process.env, cwd = process.cwd(), out = process.stdout, lockf }, run) {
   const plan = leasePlan(env, lockf ? { lockf } : {});
-  if (!plan.lease) return runCommand(command, { cwd, env });
+  if (!plan.lease) return run(env);
   const count = slotCount(env);
   const directory = slotDirectory(env);
   const waitMs = (Number.parseInt(env.ATLAS_HEAVY_WAIT_SECONDS ?? '', 10) || DEFAULT_WAIT_SECONDS) * 1000;
@@ -305,11 +303,16 @@ export async function runHeavy({
   const release = () => lease.release();
   process.on('exit', release);
   try {
-    return await runCommand(command, { cwd, env: { ...env, ...shareOfMachine(env), ATLAS_HEAVY_LOCK_HELD: '1' } });
+    return await run({ ...env, ...shareOfMachine(env), ATLAS_HEAVY_LOCK_HELD: '1' });
   } finally {
     process.off('exit', release);
     release();
   }
+}
+
+/** Runs a shell command in a heavy slot (or at once, by `leasePlan`) and resolves its exit code. */
+export function runHeavy({ command, name = commandName(command), cwd = process.cwd(), ...options } = {}) {
+  return inHeavySlot({ ...options, name, cwd }, (env) => runCommand(command, { cwd, env }));
 }
 
 /** `text` as one word of a shell command line. */
@@ -338,12 +341,13 @@ async function main(argv) {
   }
   const split = rest.indexOf('--');
   if (verb !== 'run' || split < 0 || split === rest.length - 1) {
-    console.error('usage: heavy-slots.mjs run [--name <command name>] -- <shell command>\n       heavy-slots.mjs who\n       heavy-slots.mjs share');
+    console.error('usage: heavy-slots.mjs run [--name <command name>] -- <shell command, or a program and its arguments>\n       heavy-slots.mjs who\n       heavy-slots.mjs share');
     return 2;
   }
   const nameAt = rest.indexOf('--name');
   const name = nameAt >= 0 && nameAt < split ? rest[nameAt + 1] : undefined;
-  const command = rest.slice(split + 1).join(' ');
+  const words = rest.slice(split + 1);
+  const command = words.length === 1 ? words[0] : words.map(quote).join(' ');
   return runHeavy({ command, name });
 }
 

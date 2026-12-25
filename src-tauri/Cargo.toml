@@ -75,6 +75,7 @@ members = [
   "crates/task-changes",
   "crates/control-tower",
   "crates/session-signals",
+  "crates/tower-watch",
   "crates/model-calls",
   "crates/changed-file",
 ]

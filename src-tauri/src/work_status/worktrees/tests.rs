@@ -686,7 +686,7 @@ fn a_command_in_a_worktree_does_not_say_its_agent_stands_there() {
     );
 }
 
-/// A copy of `sleep` named `codex` stands in for the real program: the kernel names a process
+/// A small program named `codex` stands in for the real program: the kernel names a process
 /// after its executable, so this is the same evidence a Codex session gives.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
@@ -696,9 +696,10 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let bin = repo.dir.join("bin");
     fs::create_dir_all(&bin).unwrap();
     let codex = bin.join("codex");
-    fs::copy("/bin/sleep", &codex).unwrap();
+    crate::test_program::place_program(&codex);
     let mut child = Command::new(&codex)
-        .arg("30")
+        .args(["-c", "read -r _"])
+        .stdin(std::process::Stdio::piped())
         .current_dir(&held)
         .spawn()
         .expect("the stand-in starts");
