@@ -521,6 +521,10 @@ pub fn run() {
                         },
                     );
                 }
+                // Only the page knows how the person has this, and here is none to say it.
+                if starts_without_a_window() {
+                    work_status::work_status_set_agent_sessions_read(true);
+                }
             }
 
             #[cfg(desktop)]

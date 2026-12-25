@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 54] = [
+pub const LISTED: [(&str, &str); 55] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",

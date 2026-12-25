@@ -35,7 +35,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { AT_REST_ENV, ensureReader, readAtRest } from './lib/at-rest.mjs';
+import { AT_REST_ENV, ensureReader, openApp, readAtRest } from './lib/at-rest.mjs';
 import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
@@ -170,11 +170,7 @@ async function measureAtRest(vault) {
   const reader = ensureReader();
   console.log(`\n## At rest: no window, ${files.toLocaleString('en-US')} files granted · ${REST_SETTLE_S} s to settle, ${REST_S} s read`);
   grant([vault.dir]);
-  child = spawn(app.executable, [], {
-    cwd: join(app.bundle, 'Contents', 'MacOS'),
-    env: { ...process.env, ...app.environment, HOME, ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1', [OUT_OF_SIGHT_ENV]: '1', [AT_REST_ENV]: '1' },
-    stdio: 'ignore',
-  });
+  child = await openApp({ ...app, env: { HOME, ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1', [OUT_OF_SIGHT_ENV]: '1', [AT_REST_ENV]: '1' } });
   const rest = await readAtRest({ reader, child, restS: REST_SETTLE_S, measureS: REST_S });
   await quit();
   const over = printBudgetTable({

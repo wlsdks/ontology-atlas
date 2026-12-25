@@ -12,6 +12,31 @@ const MB = 1048576;
 const SAMPLE_MS = 5000;
 const CARGO_ROOT = fileURLToPath(new URL('../../../src-tauri', import.meta.url));
 
+/**
+ * Starts the app as Finder does and gives it as `{ pid, exitCode, kill }`. One started from a terminal
+ * is the terminal's to macOS, and its WebKit processes with it, so none could be told to be the app's.
+ */
+export async function openApp({ bundle, executable, env }) {
+  const running = () => new Set((spawnSync('/usr/bin/pgrep', ['-f', `^${executable}`], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number));
+  const before = running();
+  const opened = spawnSync('/usr/bin/open', ['-n', '-g', '-j', ...Object.entries(env).flatMap(([name, value]) => ['--env', `${name}=${value}`]), bundle], { encoding: 'utf8' });
+  if (opened.status !== 0) throw new Error(`macOS did not open the app: ${opened.stderr.trim()}`);
+  for (let tries = 0; tries < 100; tries += 1) {
+    const pid = [...running()].find((candidate) => !before.has(candidate));
+    if (pid) return { pid, get exitCode() { return isRunning(pid) ? null : 0; }, kill: (signal) => isRunning(pid) && process.kill(pid, signal) };
+    await wait(100);
+  }
+  throw new Error('the app did not start');
+}
+
+function isRunning(pid) {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
+
 /** Builds the program that reads the kernel's figures, which `ps` and `top` leave out, and gives its path. */
 export function ensureReader() {
   const built = spawnSync('cargo', ['build', '--quiet', '-p', 'machine-calls', '--example', 'process_use'], { cwd: CARGO_ROOT, stdio: 'inherit' });
@@ -37,6 +62,7 @@ function sample(reader, app) {
   }
   const helpers = webkitHelpers();
   const uses = parseUses(execFileSync(reader, [app, ...started, ...helpers.keys()].map(String), { encoding: 'utf8' }));
+  if (uses.some((use) => use.pid === app && use.answerable !== app)) throw new Error('macOS holds another app answerable for this one, so its WebKit processes cannot be told; start it with openApp');
   const own = uses.filter((use) => !helpers.has(use.pid) || use.answerable === app);
   return { t: Date.now(), uses: own.map((use) => ({ ...use, webkit: helpers.get(use.pid) ?? null })) };
 }
@@ -68,20 +94,20 @@ export function restFigures(samples, app) {
 
 /** Lets the app settle for `restS`, then reads it every five seconds for `measureS`. */
 export async function readAtRest({ reader, child, restS, measureS }) {
-  const isRunning = () => child.exitCode === null && child.signalCode === null;
+  const runs = () => child.exitCode === null;
   const until = async (end, every) => {
-    while (Date.now() < end && isRunning()) await wait(Math.min(every, Math.max(0, end - Date.now())));
+    while (Date.now() < end && runs()) await wait(Math.min(every, Math.max(0, end - Date.now())));
   };
   await until(Date.now() + restS * 1000, 1000);
   const samples = [];
   const end = Date.now() + measureS * 1000;
-  while (isRunning()) {
+  while (runs()) {
     const read = sample(reader, child.pid);
     // It may end between the look at it and the read.
     if (read.uses.some((use) => use.pid === child.pid)) samples.push(read);
     if (Date.now() >= end) break;
     await until(Math.min(end, Date.now() + SAMPLE_MS), SAMPLE_MS);
   }
-  if (!isRunning() || samples.length < 2) throw new Error('the app ended while it was at rest');
+  if (!runs() || samples.length < 2) throw new Error('the app ended while it was at rest');
   return restFigures(samples, child.pid);
 }

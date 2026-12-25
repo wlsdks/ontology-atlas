@@ -2,9 +2,12 @@
 //! each that runs, with its number, that of the app macOS holds answerable for it, its physical
 //! footprint in bytes, its CPU time and that of its ended children in nanoseconds, and how often it
 //! woke a resting processor. `ps` and `top` tell neither of the last two.
-#![allow(
-    clippy::print_stdout,
-    reason = "a measuring tool prints what it measured"
+#![cfg_attr(
+    target_os = "macos",
+    expect(
+        clippy::print_stdout,
+        reason = "a measuring tool prints what it measured"
+    )
 )]
 
 #[cfg(target_os = "macos")]
