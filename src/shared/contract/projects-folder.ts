@@ -53,7 +53,11 @@ folder: string,
 /**
  * Those of it that open with it.
  */
-open: Array<string>, };
+open: Array<string>,
+/**
+ * Those of them that moved, for what was opened at the older place.
+ */
+moved: Array<MovedProject>, };
 
 export type FolderChoices = {
 /**
@@ -93,6 +97,8 @@ export type Look = { "kind": "whole" } | { "kind": "inside", path: string, name:
  * in `At`.
  */
 export type Moment = string;
+
+export type MovedProject = { from: string, to: string, };
 
 export type OpenProject = { name: string,
 /**

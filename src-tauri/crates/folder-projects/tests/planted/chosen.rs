@@ -160,6 +160,8 @@ fn a_project_that_moved_is_found_and_a_new_one_is_offered_until_it_is_answered()
     assert_eq!(names(&opened.moved), ["b2"]);
     assert_eq!(opened.moved[0].above, "kept/side");
     assert_eq!(names(&opened.new), ["invoice"]);
+    let moves = desk.chosen().expect("known").remove(0).moved;
+    assert_eq!(moves, [(dev.join("b"), dev.join("kept/side/b2"))]);
 
     // Not answered, so it is offered again, and the move is told once.
     let (_, again) = reopened(&planted, &dev);
