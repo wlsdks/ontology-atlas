@@ -8,9 +8,9 @@ import ko from '../../../../../messages/ko.json';
 import zh from '../../../../../messages/zh.json';
 
 const pick = vi.hoisted(() => vi.fn(async (_title?: string) => null));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', async (importOriginal) => ({
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  pickTauriVaultDirectory: pick,
+  pickProjectsFolder: pick,
 }));
 
 import { LocalVaultProvider, useLocalVaultActions } from './LocalVaultProvider';

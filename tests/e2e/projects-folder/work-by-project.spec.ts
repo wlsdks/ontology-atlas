@@ -8,8 +8,6 @@ import { inAtlas, taskOf, workRowOf } from '../work-screen-fixture';
 import { installWorkStatusBridge } from '../work-status-bridge';
 import { DEV, fakeProjectsFolder, type FakeFolder } from './projects-folder-fixture';
 
-test.skip(process.env.ATLAS_PUBLIC_SEVERAL_PROJECTS !== 'on', 'run with ATLAS_PUBLIC_SEVERAL_PROJECTS=on');
-
 const project = (path: string) => ({ name: path.split('/').at(-1)!, path, above: '', isGone: false });
 /** The folder in front, and two beside it. */
 const THREE: Opened = { folder: DEV, projects: [DESKTOP_VAULT_ROOT, `${DEV}/shop-web`, `${DEV}/blog`].map(project), moved: [], new: [], isLooking: false, isKept: true };

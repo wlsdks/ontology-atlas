@@ -20,6 +20,7 @@
   "projects": "{count, number} 个项目",
   "organizationContents": "组织文档 {documents} 个 · 来源 {sources} 个",
   "taughtContents": "教过的工作 {jobs} 项{documents, plural, =0 {} other { · 组织文档 # 个}} · 来源 {sources} 个",
+  "projectUnit": "项目",
   "organizationUnit": "文档",
   "jobUnit": "工作",
   "conceptUnit": "概念",

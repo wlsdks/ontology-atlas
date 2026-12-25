@@ -121,6 +121,8 @@ pub struct Chosen {
     pub projects: Vec<PathBuf>,
     /// Where they stood before they moved.
     pub former: Vec<PathBuf>,
+    /// Of those that open with it, from where to where each moved.
+    pub moved: Vec<(PathBuf, PathBuf)>,
 }
 
 /// Why a choice was not dropped.
@@ -492,6 +494,14 @@ impl Desk {
             projects: one.ever_opened().map(Path::to_path_buf).collect(),
             former: (one.projects.iter())
                 .flat_map(|project| project.former.clone())
+                .collect(),
+            moved: (one.projects.iter().filter(|project| project.is_open))
+                .flat_map(|project| {
+                    project
+                        .former
+                        .iter()
+                        .map(|from| (from.clone(), project.path.clone()))
+                })
                 .collect(),
             folder: one.folder,
         });
