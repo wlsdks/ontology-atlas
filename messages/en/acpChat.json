@@ -407,6 +407,10 @@
       "hint": "Agent setup shows what state this agent is in. The button below opens it.",
       "door": "Open Agent setup"
     },
+    "tooMany": {
+      "title": "Forty agents already run in Atlas",
+      "hint": "That is as many as Atlas keeps running at once. End a chat you no longer need, then press \"Try again\" below."
+    },
     "network": {
       "title": "Cannot connect to the network",
       "hint": "Check your internet connection, then press \"Try again\" below. Reading and editing the map works offline."

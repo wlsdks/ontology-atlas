@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentStartInput, Card, Change, ConversationItem, ConversationShown, EndKeeps, Phase, RequestAnswerInput, RowBody } from '@/shared/contract/conversations';
+import type { AgentStartInput, Card, Change, ConversationItem, ConversationShown, EndHow, EndKeeps, Phase, RequestAnswerInput, RowBody } from '@/shared/contract/conversations';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
@@ -40,6 +40,9 @@ const refusedWith = <Code extends string>(code: Code) => ({ kind: 'not-done' as 
 class App {
   started: AgentStartInput[] = [];
   ended: Array<[string, EndKeeps]> = [];
+  ways: EndHow[] = [];
+  /** Whether the agent ends when it is asked to. */
+  listens = true;
   prompts: string[] = [];
   answers: RequestAnswerInput[] = [];
   stopped: number[] = [];
@@ -56,6 +59,7 @@ class App {
 
   constructor() {
     let ending: [string, EndKeeps] = ['', 'nothing'];
+    let way: EndHow = 'asked';
     let asked: RequestAnswerInput;
     let text = '';
     native.invoke.mockImplementation(invokeOf({
@@ -71,8 +75,10 @@ class App {
         },
       },
       agent_end: {
-        offer: ({ conversation, keeps }) => ((ending = [conversation, keeps]), { shown: null }),
+        offer: ({ conversation, keeps, how }) => ((ending = [conversation, keeps]), (way = how), { shown: null }),
         press: () => {
+          this.ways.push(way);
+          if (way === 'asked' && !this.listens) return [{ kind: 'unknown' }];
           this.ended.push(ending);
           this.phase({ kind: 'at-rest' });
           return [{ kind: 'done', did: null }];
@@ -434,6 +440,14 @@ describe('a conversation the app holds', () => {
     await session.stop();
     expect(session.read()).toMatchObject({ status: 'idle', events: [{ kind: 'user' }, { kind: 'tool', status: 'interrupted' }] });
     expect(ended).toHaveBeenCalledWith(true);
+  });
+
+  it.each([[true, ['asked']], [false, ['asked', 'at-once']]] as const)('asks the agent to end first, and at once only where it goes on (listens: %s)', async (listens, ways) => {
+    app.listens = listens;
+    const session = await opened();
+    await session.stop();
+    expect(app.ways).toEqual(ways);
+    expect(app.ended).toEqual([['talk-1', 'nothing']]);
   });
 
   it('follows a turn the agent begins by itself', async () => {

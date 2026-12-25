@@ -1,9 +1,11 @@
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
+
 /** In-app runtimes need app-owned isolation and the MCP write checkpoint; Codex also enters read-only first, since a filesystem sandbox cannot guard an MCP child's writes. */
 
 /** A runtime absent here is not switched: no mode is imposed on a tool whose mode names were never measured. */
-export const GATED_SESSION_MODE: Readonly<Record<string, string>> = {
-  'codex-acp': 'read-only',
-};
+export const GATED_SESSION_MODE: Readonly<Record<string, string>> = Object.fromEntries(
+  AGENT_PROGRAMS.flatMap(({ id, askingMode, opensInAskingMode }) => (opensInAskingMode && askingMode !== null ? [[id, askingMode]] : [])),
+);
 
 /** The only path to "guarded", or the screen's sentence and the action taken diverge. */
 export function isGuardedRuntime(runtimeId: string, isolated: boolean): boolean {
@@ -20,5 +22,5 @@ export function runtimeCarriesConnectors(runtimeId: string | null | undefined): 
   return typeof runtimeId === 'string' && CONFIG_ISOLATED_RUNTIMES.has(runtimeId);
 }
 
-/** Those of `ISOLATION` in `src-tauri/src/acp/isolation.rs` whose own configuration asks; `runtime-gate.test.ts` fails on one Rust does not isolate. */
-const CONFIG_ISOLATED_RUNTIMES: ReadonlySet<string> = new Set(['claude-acp']);
+/** `runtime-gate.test.ts` fails on one Rust does not isolate (`src-tauri/src/acp/isolation.rs`). */
+const CONFIG_ISOLATED_RUNTIMES: ReadonlySet<string> = new Set(AGENT_PROGRAMS.filter(program => program.settingsMakeItAsk).map(program => program.id));

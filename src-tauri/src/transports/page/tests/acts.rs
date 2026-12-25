@@ -163,7 +163,7 @@ impl Press {
                 Ok(serde_json::from_str(&all).unwrap())
             }
             InvokeResponse::Ok(InvokeResponseBody::Raw(bytes)) => panic!("not JSON: {bytes:?}"),
-            InvokeResponse::Err(refusal) => Err(refusal.0),
+            InvokeResponse::Err(refusal) => Err(super::without_its_request(refusal.0)),
         }
     }
 }

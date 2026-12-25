@@ -1,5 +1,6 @@
 //! T13 (`docs/architecture/ai-extension.md` 6): the protocol, the turn engine and the judge name no
-//! agent program, nor a field only one of them sends.
+//! agent program, nor a field only one of them sends. The app crate and the page still do in the files
+//! listed here, a list that only shrinks.
 #![expect(
     clippy::disallowed_methods,
     reason = "the test reads the source of other crates"
@@ -32,16 +33,24 @@ fn offences(file: &str, source: &str) -> Vec<String> {
 
 fn is_a_test(path: &Path) -> bool {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    path.iter().any(|part| part == "tests") || stem.ends_with("tests") || stem.starts_with("test_")
+    path.iter().any(|part| part == "tests")
+        || [".test", ".fixture", "tests"]
+            .iter()
+            .any(|ending| stem.ends_with(ending))
+        || stem.starts_with("test_")
 }
 
-fn sources(folder: &Path) -> Vec<PathBuf> {
+fn sources(folder: &Path, endings: &[&str]) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).expect("a folder of source") {
         let path = entry.expect("an entry").path();
         if path.is_dir() {
-            found.extend(sources(&path));
-        } else if path.extension().is_some_and(|kind| kind == "rs") && !is_a_test(&path) {
+            found.extend(sources(&path, endings));
+        } else if path
+            .extension()
+            .is_some_and(|kind| endings.iter().any(|ending| kind == *ending))
+            && !is_a_test(&path)
+        {
             found.push(path);
         }
     }
@@ -57,7 +66,7 @@ fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
         concat!(env!("CARGO_MANIFEST_DIR"), "/../turn-judge/src"),
     ] {
         let folder = fs::canonicalize(folder).expect("the crate's source");
-        let files = sources(&folder);
+        let files = sources(&folder, &["rs"]);
         assert!(files.len() > 5, "only {files:?} was read");
         for file in files {
             let source = fs::read_to_string(&file).expect("a source file");
@@ -65,6 +74,77 @@ fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
         }
     }
     assert_eq!(found, Vec::<String>::new());
+}
+
+/// What still asks "is it this program?" of an id, instead of asking the program's file.
+const STILL_NAMES_ONE: &[&str] = &[
+    "src-tauri/src/acp/detection.rs",
+    "src-tauri/src/acp/detection/login_probe.rs",
+    "src-tauri/src/acp/install/answers.rs",
+    "src-tauri/src/acp/install/cli.rs",
+    "src-tauri/src/acp/isolation.rs",
+    "src-tauri/src/acp/isolation/copied_sign_in.rs",
+    "src-tauri/src/acp/isolation/current_login.rs",
+    "src-tauri/src/acp/isolation/login_lock.rs",
+    "src-tauri/src/acp/isolation/sign_in.rs",
+    "src-tauri/src/acp/launch/runtime_environment.rs",
+    "src-tauri/src/acp/runtime.rs",
+    "src-tauri/src/acp/session/fix_scope.rs",
+    "src-tauri/src/acp/session/registry.rs",
+    "src-tauri/src/acp/session/start.rs",
+    "src-tauri/src/work_status/worktrees.rs",
+    "src/features/acp-doctor/ui/use-agent-doctor.tsx",
+    "src/features/acp-session/model/quiet-turn/quiet-session.ts",
+    "src/features/acp-session/model/turns/told-work.ts",
+    "src/shared/lib/agent-activity/agent-display-name.ts",
+    "src/shared/lib/agent-chat/clearing-error.ts",
+    "src/views/agents/model/agent-paths.ts",
+    "src/views/agents/ui/chat/AgentsBoard.tsx",
+    "src/views/agents/ui/chat/GuidePlate.tsx",
+    "src/views/home/ui/map-surfaces/MapStartSurface.tsx",
+    "src/views/teach-ai/ui/teach-parts.tsx",
+    "src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx",
+];
+
+/// Whether shipped lines, those before a file's own tests, hold a program's id as a word of the code.
+fn compares_an_id(source: &str) -> bool {
+    let shipped = source.split("\nmod tests {").next().unwrap_or_default();
+    PROGRAMS.iter().any(|program| {
+        ['"', '\'']
+            .iter()
+            .any(|quote| shipped.contains(&format!("{quote}{}{quote}", program.id)))
+    })
+}
+
+#[test]
+fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let mut found = Vec::new();
+    for (folder, endings) in [("src-tauri/src", &["rs"][..]), ("src", &["ts", "tsx"][..])] {
+        for file in sources(&root.join(folder), endings) {
+            let source = fs::read_to_string(&file).expect("a source file");
+            let name = file.strip_prefix(&root).expect("a file of the repository");
+            let name = name.to_string_lossy().replace('\\', "/");
+            if name != "src/shared/contract/agent-programs.ts" && compares_an_id(&source) {
+                found.push(name);
+            }
+        }
+    }
+    found.sort_unstable();
+    assert_eq!(
+        found, STILL_NAMES_ONE,
+        "[R12] [R-NAME-15] a program's name is used outside its adapter: give its file in `agent-programs` a field \
+         and ask that; a listed file that names none any more leaves the list"
+    );
+}
+
+#[test]
+fn an_id_in_a_files_own_tests_is_not_counted() {
+    assert!(compares_an_id(r#"id == "codex-acp""#));
+    assert!(compares_an_id("runtime.id === 'claude-acp'"));
+    assert!(!compares_an_id(
+        "fn a() {}\nmod tests {\n    \"codex-acp\"\n}"
+    ));
 }
 
 #[test]

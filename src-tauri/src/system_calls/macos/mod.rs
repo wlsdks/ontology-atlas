@@ -6,6 +6,7 @@ pub(crate) mod title_bar;
 pub(crate) mod typed_text;
 pub(crate) mod unseen_window;
 pub(crate) mod webview;
+pub(crate) mod window_list;
 
 /// Moves the calling thread to the utility quality-of-service class; answers the error number,
 /// 0 when it moved.
