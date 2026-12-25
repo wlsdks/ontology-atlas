@@ -404,6 +404,28 @@ fn areas() -> BTreeSet<String> {
 }
 
 #[test]
+fn what_the_root_takes_for_itself_no_other_file_names() {
+    let root = "use ::agent_setup::{isolation, launch};\nuse granted_vault as vault;";
+    let of =
+        |place: &str, text: &str| front_doors::beside_the_root(&[planted_file(place, text)], root);
+    for text in [
+        "fn f() { crate::isolation::stop_sign_in() }",
+        "use crate::launch::npx_cache;",
+        "use super::super::isolation::{self, stop_sign_in};",
+    ] {
+        assert_eq!(of("src/app_shell/tray.rs", text).len(), 1, "{text}");
+        assert_eq!(of("src/lib.rs", text), NONE);
+    }
+    for text in [
+        "fn f() { crate::vault::launch::initialize() }",
+        "mod launch; fn f() { launch::now() }",
+        "fn f() { crate::app_shell::launch::now() }",
+    ] {
+        assert_eq!(of("src/app_shell/tray.rs", text), NONE, "{text}");
+    }
+}
+
+#[test]
 fn a_command_named_past_a_front_door_is_refused() {
     let lent = front_doors::lent(LENDS, &areas());
     let names = [

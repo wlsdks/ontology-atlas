@@ -110,6 +110,7 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     let lent = front_doors::lent(&root, &areas);
     assert!(lent.contains("vault"), "the root lends {lent:?}");
     misnamed.extend(front_doors::offences(&files, &lent));
+    misnamed.extend(front_doors::beside_the_root(&files, &root));
     misnamed.extend(front_doors::second_clients(&files));
     misnamed.extend(front_doors::past_its_line(&files));
     misnamed.extend(front_doors::past_the_vault(&files));

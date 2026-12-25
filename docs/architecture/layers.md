@@ -319,7 +319,7 @@ hears of a changed folder, what deletes the search index of one taken off the li
 
 **One front door.** The `use` lines of `src/lib.rs` are the one place where the app names a crate cut from it, found by
 `kind = "area"` in its manifest. Every other file, its tests too, asks through what the root lends (`crate::vault`), never
-for the parts there for the root to wire, and never under a second name (T24).
+for the parts there for the root to wire, and never under a second name; of `agent-setup`, which deletes sign-ins and reads secrets, for nothing at all (T24).
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
 lines on 2026-12-26, tests left out, all counted one way. The last column is the share of the app's lines that an edit there compiles again when the app is
