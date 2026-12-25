@@ -13,8 +13,8 @@ use vault_document::frontmatter::{Frontmatter, Scalar, Value};
 
 use crate::concept_name::{code_path_name, display_title, slug_characters, slugify_name};
 use crate::holders::{Holding, holders};
-use crate::note::tail;
 use crate::rows::{ConceptRow, DocumentRow, FolderCensus, RelationRow, RelationType};
+use vault_document::tail_of;
 
 /// The frontmatter keys a note's relations are read from, with the notes on why.
 const RELATION_KEYS: [&str; 11] = [
@@ -118,7 +118,7 @@ fn own_concept(note: &DocumentRow) -> Option<ConceptRow> {
     let kind = kind_of(frontmatter)?;
     let title = Some(trim(&note.title))
         .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| tail(&note.slug));
+        .unwrap_or_else(|| tail_of(&note.slug));
     // A project is named by its frontmatter slug, the name its card and its links use; every
     // other kind by its file, which references point at.
     let name = frontmatter
@@ -126,7 +126,7 @@ fn own_concept(note: &DocumentRow) -> Option<ConceptRow> {
         .map(trim)
         .filter(|slug| kind == "project" && !slug.is_empty())
         .unwrap_or_else(|| {
-            Some(tail(&note.slug))
+            Some(tail_of(&note.slug))
                 .filter(|t| !t.is_empty())
                 .unwrap_or(&note.slug)
         });
@@ -385,7 +385,7 @@ fn reason<'a>(notes: &'a IndexMap<String, Scalar>, to: &str) -> Option<&'a str> 
     notes.iter().find_map(|(reference, why)| {
         let Scalar::Text(why) = why else { return None };
         let why = trim(why);
-        let last = tail(reference);
+        let last = tail_of(reference);
         let names_it = reference == name
             || last == name
             || slug_characters(reference).eq(name.chars())
@@ -476,7 +476,7 @@ impl<'a> Assembly<'a> {
             None => self.push(concept),
         };
         let declared = note.frontmatter.text("slug").unwrap_or_default();
-        for alias in [&*note.slug, tail(&note.slug), declared] {
+        for alias in [&*note.slug, tail_of(&note.slug), declared] {
             let alias = trim(alias);
             if alias.is_empty() {
                 continue;

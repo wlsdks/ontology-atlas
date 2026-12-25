@@ -9,7 +9,7 @@ use indexmap::IndexMap;
 use serde::Serialize;
 
 use super::relation_filter::EchoedRelations;
-use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
+use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId, Target};
 use crate::query::domain_lookup::DomainLookup;
 use crate::query::edge_rows::CompiledEdge;
 use crate::query::name_counts::sorted_counts;
@@ -30,6 +30,7 @@ struct DomainCounts {
     outgoing: usize,
     incoming: usize,
     self_edges: usize,
+    boundary_edges: usize,
     external_edges: usize,
     unresolved_edges: usize,
 }
@@ -43,6 +44,9 @@ struct DomainRow<'a> {
     incoming: usize,
     #[serde(rename = "selfEdges")]
     self_edges: usize,
+    /// Edges to a node outside the project asked about.
+    #[serde(rename = "boundaryEdges")]
+    boundary_edges: usize,
     #[serde(rename = "externalEdges")]
     external_edges: usize,
     #[serde(rename = "unresolvedEdges")]
@@ -82,6 +86,9 @@ struct MatrixSummary {
     cross_domain_edges: usize,
     #[serde(rename = "selfDomainEdges")]
     self_domain_edges: usize,
+    /// Edges to a node outside the project asked about.
+    #[serde(rename = "boundaryEdges")]
+    boundary_edges: usize,
     #[serde(rename = "externalEdges")]
     external_edges: usize,
     #[serde(rename = "unresolvedEdges")]
@@ -105,6 +112,7 @@ struct Tally {
     pairs: HashMap<(NodeId, NodeId), PairTally>,
     cross: usize,
     own: usize,
+    boundary: usize,
     external: usize,
     unresolved: usize,
 }
@@ -124,6 +132,7 @@ fn tally(
         pairs: HashMap::new(),
         cross: 0,
         own: 0,
+        boundary: 0,
         external: 0,
         unresolved: 0,
     };
@@ -140,19 +149,24 @@ fn tally(
         let Some(from_domain) = domain_for.get(&edge.from).copied() else {
             continue;
         };
-        if edge.is_external() {
-            tally.external += 1;
-            if let Some(counts) = tally.domain_counts.get_mut(&from_domain) {
+        let counts = tally.domain_counts.entry(from_domain).or_default();
+        let to = match edge.target {
+            Target::Node(to) if scope.contains(to) => to,
+            Target::Node(_) => {
+                tally.boundary += 1;
+                counts.boundary_edges += 1;
+                continue;
+            }
+            Target::External => {
+                tally.external += 1;
                 counts.external_edges += 1;
+                continue;
             }
-            continue;
-        }
-        let Some(to) = edge.to().filter(|to| scope.contains(*to)) else {
-            tally.unresolved += 1;
-            if let Some(counts) = tally.domain_counts.get_mut(&from_domain) {
+            Target::Unresolved => {
+                tally.unresolved += 1;
                 counts.unresolved_edges += 1;
+                continue;
             }
-            continue;
         };
         let Some(to_domain) = domain_for.get(&to).copied() else {
             continue;
@@ -267,6 +281,7 @@ pub fn domain_matrix<'a>(
                 outgoing: count(|counts| counts.outgoing),
                 incoming: count(|counts| counts.incoming),
                 self_edges: count(|counts| counts.self_edges),
+                boundary_edges: count(|counts| counts.boundary_edges),
                 external_edges: count(|counts| counts.external_edges),
                 unresolved_edges: count(|counts| counts.unresolved_edges),
             }
@@ -284,6 +299,7 @@ pub fn domain_matrix<'a>(
             unassigned_nodes: scope.nodes.len() - domain_for.len(),
             cross_domain_edges: tallied.cross,
             self_domain_edges: tallied.own,
+            boundary_edges: tallied.boundary,
             external_edges: tallied.external,
             unresolved_edges: tallied.unresolved,
         },

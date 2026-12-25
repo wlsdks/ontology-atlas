@@ -1,7 +1,6 @@
-//! The folder's sources counted by folder and by file type, kept per source so that a changed one
-//! moves only its own counts.
+//! The folder's sources counted by folder and by file type.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use answer_format::utf16;
@@ -88,8 +87,8 @@ pub struct SourceGroup {
     pub waiting: u32,
     /// Lower case with its numbers padded; compared by UTF-16 unit.
     sort_name: Box<str>,
-    /// How many pages were written on each day.
-    days: BTreeMap<u32, u32>,
+    /// The days its pages were written on.
+    days: BTreeSet<u32>,
 }
 
 impl SourceGroup {
@@ -100,13 +99,13 @@ impl SourceGroup {
             total: 0,
             by_state: [0; SourceState::COUNT],
             waiting: 0,
-            days: BTreeMap::new(),
+            days: BTreeSet::new(),
         }
     }
 
     /// The day of its newest page, dates after `today` left out.
     pub fn latest_day(&self, today: u32) -> Option<u32> {
-        self.days.range(..=today).next_back().map(|(&day, _)| day)
+        self.days.range(..=today).next_back().copied()
     }
 
     pub(super) fn compare_names(&self, other: &Self) -> std::cmp::Ordering {
@@ -114,30 +113,15 @@ impl SourceGroup {
             .then_with(|| utf16::compare(self.key.name(), other.key.name()))
     }
 
-    fn count(&mut self, source: &Counted) {
+    fn count(&mut self, source: &SourceRow<'_>) {
         self.total += 1;
         self.waiting += u32::from(source.is_waiting);
         if let Some(count) = self.by_state.get_mut(source.state as usize) {
             *count += 1;
         }
-        if let Some(day) = source.day {
-            *self.days.entry(day).or_default() += 1;
-        }
-    }
-
-    fn discount(&mut self, source: &Counted) {
-        self.total -= 1;
-        self.waiting -= u32::from(source.is_waiting);
-        if let Some(count) = self.by_state.get_mut(source.state as usize) {
-            *count -= 1;
-        }
-        if let Some(day) = source.day
-            && let Some(count) = self.days.get_mut(&day)
-        {
-            *count -= 1;
-            if *count == 0 {
-                self.days.remove(&day);
-            }
+        // Only a source with its page has that page's day.
+        if source.state == SourceState::Compiled {
+            self.days.extend(source.compiled_day);
         }
     }
 }
@@ -164,15 +148,6 @@ fn sort_name(name: &str) -> String {
     padded
 }
 
-/// What one source counts as.
-#[derive(Debug)]
-struct Counted {
-    format: Arc<str>,
-    state: SourceState,
-    is_waiting: bool,
-    day: Option<u32>,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SourcesShape {
     /// Groups by folder, the files directly in `sources/` among them.
@@ -194,74 +169,31 @@ impl SourcesShape {
     }
 }
 
-/// The folder's sources, counted. A change costs O(changed).
+/// The folder's sources, counted.
 #[derive(Debug, Default)]
 pub struct SourceGroups {
-    sources: HashMap<Box<str>, Counted>,
     root: Option<SourceGroup>,
     folders: HashMap<Arc<str>, SourceGroup>,
     types: HashMap<Arc<str>, SourceGroup>,
 }
 
 impl SourceGroups {
+    /// No two sources share a path. O(sources).
     pub fn new<'a>(sources: impl IntoIterator<Item = SourceRow<'a>>) -> Self {
         let mut groups = Self::default();
-        groups.update([], sources);
-        groups
-    }
-
-    /// Follows a change: the paths that left, and every source that arrived or changed.
-    pub fn update<'a, 'b>(
-        &mut self,
-        removed: impl IntoIterator<Item = &'b str>,
-        changed: impl IntoIterator<Item = SourceRow<'a>>,
-    ) {
-        for path in removed {
-            if let Some(source) = self.sources.remove(path) {
-                self.discount(path, &source);
-            }
-        }
-        for row in changed {
-            // Only a source with its page has that page's day.
-            let day = row
-                .compiled_day
-                .filter(|_| row.state == SourceState::Compiled);
-            let folder = match first_folder(row.path) {
-                None => self
+        for source in sources {
+            let folder = match first_folder(source.path) {
+                None => groups
                     .root
                     .get_or_insert_with(|| SourceGroup::new(SourceGroupKey::Root)),
-                Some(name) => group_of(&mut self.folders, &composed(name), SourceGroupKey::Folder),
-            };
-            let kind = group_of(&mut self.types, row.format, SourceGroupKey::Type);
-            let SourceGroupKey::Type(format) = &kind.key else {
-                continue;
-            };
-            let source = Counted {
-                format: Arc::clone(format),
-                state: row.state,
-                is_waiting: row.is_waiting,
-                day,
+                Some(name) => {
+                    group_of(&mut groups.folders, &composed(name), SourceGroupKey::Folder)
+                }
             };
             folder.count(&source);
-            kind.count(&source);
-            if let Some(before) = self.sources.insert(row.path.into(), source) {
-                self.discount(row.path, &before);
-            }
+            group_of(&mut groups.types, source.format, SourceGroupKey::Type).count(&source);
         }
-    }
-
-    fn discount(&mut self, path: &str, source: &Counted) {
-        let name = first_folder(path).map(composed);
-        match &name {
-            None => {
-                if let Some(root) = &mut self.root {
-                    root.discount(source);
-                }
-                self.root.take_if(|root| root.total == 0);
-            }
-            Some(name) => discount_in(&mut self.folders, name, source),
-        }
-        discount_in(&mut self.types, &source.format, source);
+        groups
     }
 
     /// The groups that hold a source, in no order.
@@ -296,15 +228,6 @@ fn group_of<'groups>(
     let entry = groups.entry(name);
     let name = Arc::clone(entry.key());
     entry.or_insert_with(|| SourceGroup::new(key(name)))
-}
-
-fn discount_in(groups: &mut HashMap<Arc<str>, SourceGroup>, name: &str, source: &Counted) {
-    if let Some(group) = groups.get_mut(name) {
-        group.discount(source);
-        if group.total == 0 {
-            groups.remove(name);
-        }
-    }
 }
 
 /// The folder directly under `sources/` a path sits in.

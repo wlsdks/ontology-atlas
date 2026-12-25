@@ -16,13 +16,13 @@ use indexmap::IndexMap;
 use serde::Serialize;
 use vault_document::frontmatter::Value;
 
-use super::graph_summary::top_hub_ids;
 use super::health::HealthCheck;
 use super::outside_checks::AttentionAction;
 use super::workspace_brief::{
     BriefHealth, BriefSummary, NextAction, ProjectMaps, workspace_brief_of,
 };
 use crate::compiled_graph::{CompiledGraph, NodeId};
+use crate::query::hub_ranking::top_hub_ids;
 use crate::query::operation_defaults::AGENT_BRIEF_LIMIT;
 use crate::query::project_root::{project_named_or_only, project_roots};
 use crate::query::query_error::QueryError;

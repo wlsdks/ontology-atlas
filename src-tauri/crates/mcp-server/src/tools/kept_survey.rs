@@ -13,10 +13,15 @@ use crate::error::ToolError;
 /// A source file over this many bytes is generated or data, never read as code.
 const SURVEY_FILE_BYTES: usize = 1024 * 1024;
 
-/// The folder the vault lies in below `root`, `/`-separated; `None` when the vault is the root or
-/// outside it.
+/// The folder the vault lies in below `root`, a real path, `/`-separated; `None` when the vault is
+/// the root or outside it. A vault opened through a symbolic link lies where the link leads.
 pub fn vault_below(root: &std::path::Path, vault_root: &std::path::Path) -> Option<String> {
-    let below = vault_root.strip_prefix(root).ok()?;
+    let real = confined_files::real_path(vault_root).ok();
+    let below = real
+        .as_deref()
+        .unwrap_or(vault_root)
+        .strip_prefix(root)
+        .ok()?;
     let parts: Vec<String> = below
         .components()
         .map(|part| part.as_os_str().to_string_lossy().into_owned())

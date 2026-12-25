@@ -199,3 +199,38 @@ fn a_link_loop_a_link_out_and_a_credential_name_neither_hang_nor_reach_the_map()
         "{text}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_vault_opened_through_a_link_is_the_repository_s_own_vault() {
+    let (scene, root) = repository();
+    write(
+        &root,
+        "ontology/order.md",
+        "---\nuid: 11111111-1111-4111-8111-111111111111\nkind: domain\ntitle: Order\n---\n\nOrders.\n",
+    );
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-q", "-m", "start"]);
+    let links = tempfile::tempdir().expect("temp dir");
+    let linked = links.path().join("vault");
+    std::os::unix::fs::symlink(root.join("ontology"), &linked).expect("link");
+
+    let run = run_to_end(
+        &[
+            ("OATLAS_VAULT", &linked.to_string_lossy()),
+            ("OATLAS_REPO_ROOT", &root.to_string_lossy()),
+        ],
+        call(
+            1,
+            "patch_concept",
+            r#"{"slug":"order","frontmatter":{"description":"What a customer buys."}}"#,
+        )
+        .as_bytes(),
+    );
+
+    let record = std::fs::read_to_string(root.join("ontology/.ontology-atlas/map-analysis.jsonl"))
+        .unwrap_or_else(|error| panic!("no record ({error}): {:?}", run.lines));
+    let line: Value = serde_json::from_str(record.lines().last().expect("a line")).expect("json");
+    assert_eq!(line["sourceDirty"], false, "{line}");
+    drop(scene);
+}

@@ -3,7 +3,7 @@
 //! such as `a|b` or `(?:` is no business of a pattern engine; the script server's patterns are
 //! what these scans keep the meaning of, ECMAScript's `\w` (ASCII letters, digits, `_`) and `\s`.
 
-use repository_survey::is_js_space;
+use answer_format::whitespace::is_whitespace;
 
 /// ECMAScript's `\w` plus `$`, the characters an identifier is made of.
 fn is_identifier_character(character: char) -> bool {
@@ -25,7 +25,7 @@ pub fn calls_name(line: &str, name: &str) -> bool {
         let before = line.get(..at).and_then(|head| head.chars().next_back());
         let after = line.get(at + name.len()..).unwrap_or("");
         !before.is_some_and(is_identifier_character)
-            && after.trim_start_matches(is_js_space).starts_with('(')
+            && after.trim_start_matches(is_whitespace).starts_with('(')
     })
 }
 
@@ -38,7 +38,7 @@ pub fn returns_named(signature: &str, owner: &str) -> bool {
     };
     signature.match_indices(')').any(|(at, _)| {
         let rest = signature.get(at + 1..).unwrap_or("");
-        let rest = rest.trim_start_matches(is_js_space);
+        let rest = rest.trim_start_matches(is_whitespace);
         let rest = rest.strip_prefix('(').unwrap_or(rest);
         let rest = rest.strip_prefix('*').unwrap_or(rest);
         rest.strip_prefix(owner).is_some_and(|after| {

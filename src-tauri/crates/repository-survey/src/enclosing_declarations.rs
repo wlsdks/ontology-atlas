@@ -5,12 +5,13 @@
 //! function. A text scan, as the survey's other readers: a brace inside a string can misjudge a
 //! line.
 
+use answer_format::whitespace::is_whitespace;
 use std::sync::LazyLock;
 
 use regex::Regex;
 use source_scan::rust_impl_subject;
 
-use crate::js_pattern::{is_js_space, js_regex, js_trim_end};
+use crate::js_pattern::{js_regex, js_trim_end};
 use crate::operator_language::OperatorLanguage;
 
 static GO_FUNC: LazyLock<Regex> = LazyLock::new(|| {
@@ -184,7 +185,7 @@ fn python_declarations(lines: &[String]) -> Enclosures {
     // Each open block: its indent, the function it is or sits in, and the nearest class.
     let mut open: Vec<(usize, Option<usize>, Option<String>)> = Vec::new();
     for line in lines {
-        if line.trim_matches(is_js_space).is_empty() {
+        if line.trim_matches(is_whitespace).is_empty() {
             found
                 .at_line
                 .push(open.last().and_then(|(_, definition, _)| *definition));

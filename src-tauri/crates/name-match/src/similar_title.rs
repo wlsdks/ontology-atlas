@@ -53,26 +53,32 @@ fn normalize_title(text: &str) -> String {
     collapse_whitespace(&text.to_lowercase())
 }
 
-fn title_similarity(a: &str, b: &str) -> f64 {
-    let normalized_a = normalize_title(a);
-    let normalized_b = normalize_title(b);
-    if normalized_a.is_empty() || normalized_b.is_empty() {
-        return 0.0;
+/// The title being typed, made ready once for every candidate name.
+struct TypedTitle {
+    normalized: String,
+    words: HashSet<String>,
+}
+
+impl TypedTitle {
+    fn new(title: &str) -> Self {
+        Self {
+            normalized: normalize_title(title),
+            words: words(title),
+        }
     }
-    if normalized_a == normalized_b {
-        return 1.0;
+
+    /// 1 for the same title after normalisation, otherwise the share of words in common.
+    fn similarity(&self, name: &str) -> f64 {
+        if normalize_title(name) == self.normalized {
+            return 1.0;
+        }
+        let words = words(name);
+        let shared = self.words.intersection(&words).count();
+        if shared == 0 {
+            return 0.0;
+        }
+        number::share(shared, self.words.len() + words.len() - shared)
     }
-    let words_a = words(a);
-    let words_b = words(b);
-    if words_a.is_empty() || words_b.is_empty() {
-        return 0.0;
-    }
-    let shared = words_a.intersection(&words_b).count();
-    if shared == 0 {
-        return 0.0;
-    }
-    let union = words_a.len() + words_b.len() - shared;
-    number::share(shared, union)
 }
 
 /// The single highest-scoring close match of the same `kind` for the title being typed, the first
@@ -118,7 +124,8 @@ pub(crate) fn closest_name_until<'a, Names>(
 where
     Names: IntoIterator<Item = &'a str>,
 {
-    if normalize_title(title).is_empty() || kind.is_empty() {
+    let typed = TypedTitle::new(title);
+    if typed.normalized.is_empty() || kind.is_empty() {
         return Ok(None);
     }
     let mut best: Option<SimilarNodeMatch> = None;
@@ -131,7 +138,7 @@ where
         }
         let score = names
             .into_iter()
-            .map(|name| title_similarity(title, name))
+            .map(|name| typed.similarity(name))
             .fold(0.0, f64::max);
         if score == 0.0 || (score < 1.0 && score < min_score) {
             continue;
@@ -141,6 +148,10 @@ where
                 candidate: position,
                 score,
             });
+        }
+        // Nothing beats the same title, and the first of a tie wins.
+        if score >= 1.0 {
+            break;
         }
     }
     Ok(best)
@@ -182,6 +193,23 @@ mod tests {
             DEFAULT_MIN_SCORE,
         );
         assert_eq!(excluded.map(|found| found.candidate), Some(2));
+    }
+
+    #[test]
+    fn the_first_of_two_equal_titles_wins_over_a_later_one() {
+        let held = [
+            candidate("near", "Order flow review", "domain"),
+            candidate("first", "order flow", "domain"),
+            candidate("second", "Order Flow", "domain"),
+        ];
+        let found = find_similar_node_by_title("Order flow", "domain", &held, None, 0.6);
+        assert_eq!(
+            found,
+            Some(SimilarNodeMatch {
+                candidate: 1,
+                score: 1.0
+            })
+        );
     }
 
     #[test]

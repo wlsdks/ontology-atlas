@@ -1,3 +1,4 @@
+use answer_format::code_fence::{CodeFences, FencedLine};
 use answer_format::whitespace::{collapse_whitespace, is_line_terminator, is_whitespace, trim};
 use vault_document::starter_body::META_MODEL_REFERENCE;
 
@@ -58,20 +59,18 @@ impl DefinitionPlace {
 /// told a definition is missing while one stands in the note. O(body).
 pub(super) fn holds_a_definition(body: &str) -> bool {
     let mut place = DefinitionPlace::default();
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for raw in body.split('\n') {
         let line = trim(raw);
-        if line.starts_with("```") || line.starts_with("~~~") {
-            fenced = !fenced;
+        let is_passed_over = match fences.read(line) {
+            FencedLine::Mark => true,
+            FencedLine::Code => false,
+            FencedLine::Outside => {
+                place.read_heading(line) || line.is_empty() || line.contains(META_MODEL_REFERENCE)
+            }
+        };
+        if is_passed_over {
             continue;
-        }
-        if !fenced {
-            if place.read_heading(line) {
-                continue;
-            }
-            if line.is_empty() || line.contains(META_MODEL_REFERENCE) {
-                continue;
-            }
         }
         if place.is_here() {
             return true;

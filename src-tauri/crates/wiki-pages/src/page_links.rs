@@ -1,6 +1,7 @@
 //! The page links of a body: `[[target]]`, `[[target|text]]`, `[[target#anchor]]`. A citation
 //! (`src:`) is not a link, and fenced code holds none.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
@@ -30,22 +31,13 @@ fn page_slug(target: &str) -> Option<String> {
     })
 }
 
-fn opens_fence(line: &str) -> bool {
-    let rest = line.trim_start_matches(answer_format::whitespace::is_whitespace);
-    rest.starts_with("```") || rest.starts_with("~~~")
-}
-
 /// Each target with the file line of its first appearance, in order. `first_line` is the file
 /// line of the body's first line.
 pub fn page_links(body: &str, line_offset: usize) -> Vec<(String, usize)> {
     let mut found: Vec<(String, usize)> = Vec::new();
-    let mut in_fence = false;
+    let mut fences = CodeFences::default();
     for (index, line) in body.split('\n').enumerate() {
-        if opens_fence(line) {
-            in_fence = !in_fence;
-            continue;
-        }
-        if in_fence || !line.contains("[[") {
+        if fences.read(line) != FencedLine::Outside || !line.contains("[[") {
             continue;
         }
         for link in LINK.captures_iter(line) {
@@ -75,5 +67,11 @@ mod tests {
                 ("capabilities/x".to_string(), 15),
             ]
         );
+    }
+
+    #[test]
+    fn a_link_in_an_example_that_shows_a_fence_is_none() {
+        let body = "````markdown\n```\n[[shown]]\n```\n````\n[[real]]";
+        assert_eq!(page_links(body, 0), [("wiki/real".to_string(), 6)]);
     }
 }

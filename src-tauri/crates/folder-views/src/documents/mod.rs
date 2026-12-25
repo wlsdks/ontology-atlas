@@ -11,10 +11,8 @@ pub use collections::{
     Collection, CollectionCounts, FolderContents, FolderDocuments, FolderKind, FolderShape,
     tag_index,
 };
-pub use related::{RelatedDocument, RelatedDocuments, RelatedReason, RelatedTo};
-pub use tree_order::{
-    DocumentTree, FolderSplices, TreeEntry, TreeEntryKind, TreeGroup, TreeOrder, TreeSort,
-};
+pub use related::{RelatedDocument, RelatedReason, RelatedTo, related_documents};
+pub use tree_order::{DocumentTree, TreeEntry, TreeEntryKind, TreeGroup, TreeOrder, TreeSort};
 
 use vault_document::frontmatter::Frontmatter;
 

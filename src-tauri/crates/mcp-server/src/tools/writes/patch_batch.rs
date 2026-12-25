@@ -278,13 +278,14 @@ fn read_patch(item: &Setting, index: usize) -> Result<Patch, ToolError> {
 /// The patches of the call, each checked, with no node named twice and none reserved for a person.
 fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Patch>, ToolError> {
     let items = sent_patches(arguments)?;
+    let references = view.references();
     let mut patches: Vec<Patch> = Vec::with_capacity(items.len());
     let mut named: Vec<String> = Vec::with_capacity(items.len());
     for (index, item) in items.iter().enumerate() {
         let patch = read_patch(item, index)?;
         // The node a name means, so `domains/b` and `Domains/B` are one node named twice.
-        let node = view
-            .resolve(&patch.slug)?
+        let node = references
+            .slug_of(&patch.slug)?
             .unwrap_or_else(|| patch.slug.clone());
         if named.contains(&node) {
             return Err(ToolError::invalid(format!(

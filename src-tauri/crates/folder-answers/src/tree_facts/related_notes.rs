@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use answer_format::collation::korean;
-use folder_views::{Document, NameOrder, RelatedDocuments, RelatedReason, RelatedTo};
+use folder_views::{Document, NameOrder, RelatedReason, RelatedTo, related_documents};
 use open_folder::DocumentRow;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
@@ -62,17 +62,17 @@ pub(super) fn related_notes(
     title: Option<String>,
     limit: u32,
 ) -> Vec<RelatedNote> {
-    let related = RelatedDocuments::new(
+    let related = related_documents(
         &RelatedTo { names, title },
         SLUG_ORDER,
         notes.iter().map(|note| document(note)),
     );
     related
-        .top(limit.min(RELATED_NOTES_MAX) as usize)
-        .iter()
+        .into_iter()
+        .take(limit.min(RELATED_NOTES_MAX) as usize)
         .map(|found| RelatedNote {
-            slug: found.slug.clone(),
-            reasons: found.reasons.iter().copied().map(Into::into).collect(),
+            slug: found.slug,
+            reasons: found.reasons.into_iter().map(Into::into).collect(),
         })
         .collect()
 }

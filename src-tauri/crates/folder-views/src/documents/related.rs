@@ -1,14 +1,13 @@
 //! The notes about one project, the surest first.
 
-use std::cmp::{Ordering, Reverse};
-use std::collections::HashSet;
+use std::cmp::Reverse;
 
 use answer_format::utf16;
 use answer_format::whitespace::is_whitespace;
 use vault_document::frontmatter::{Frontmatter, Value};
 
 use super::Document;
-use crate::name_order::{NameOrder, place_all};
+use crate::name_order::NameOrder;
 
 /// The project notes are looked for by.
 #[derive(Debug, Clone)]
@@ -52,14 +51,6 @@ pub struct RelatedDocument {
     pub reasons: Vec<RelatedReason>,
 }
 
-/// Every note about one project, held so that a saved note is judged alone.
-#[derive(Debug)]
-pub struct RelatedDocuments {
-    asked: Asked,
-    names: NameOrder,
-    found: Vec<RelatedDocument>,
-}
-
 /// The project's names as each rule compares them.
 #[derive(Debug)]
 struct Asked {
@@ -69,77 +60,46 @@ struct Asked {
     title: Option<String>,
 }
 
-impl RelatedDocuments {
-    /// O(notes).
-    pub fn new<'a, Text: AsRef<str> + 'a>(
-        asked: &RelatedTo,
-        names: NameOrder,
-        documents: impl IntoIterator<Item = Document<'a, Text>>,
-    ) -> Self {
-        let each = |shape: fn(&String) -> String| asked.names.iter().map(shape).collect();
-        let mut related = Self {
-            asked: Asked {
-                lowered: each(|name| name.to_lowercase()),
-                links: each(|name| format!("project:{name}")),
-                addresses: each(|name| format!("/project/{name}")),
-                title: asked
-                    .title
-                    .as_ref()
-                    .filter(|title| !title.is_empty())
-                    .map(|title| title.to_lowercase()),
-            },
-            names,
-            found: Vec::new(),
-        };
-        related.update([], documents);
-        related
-    }
-
-    /// Follows a change: the slugs that left, and every note that arrived or was saved.
-    /// O(changed + found).
-    pub fn update<'a, 'b, Text: AsRef<str> + 'a>(
-        &mut self,
-        removed: impl IntoIterator<Item = &'b str>,
-        saved: impl IntoIterator<Item = Document<'a, Text>>,
-    ) {
-        let mut changed: HashSet<&str> = removed.into_iter().collect();
-        let mut arrived = Vec::new();
-        let saved: Vec<Document<'a, Text>> = saved.into_iter().collect();
-        let mut lowered = String::new();
-        for document in &saved {
-            changed.insert(document.slug);
-            let reasons = self.asked.reasons(document, &mut lowered);
-            if !reasons.is_empty() {
-                arrived.push(RelatedDocument {
-                    slug: document.slug.into(),
-                    score: reasons.iter().map(|reason| reason.weight()).sum(),
-                    reasons,
-                });
-            }
-        }
-        if !self.found.is_empty() {
-            self.found.retain(|note| !changed.contains(&*note.slug));
-        }
-        let names = self.names;
-        let compare = |left: &RelatedDocument, right: &RelatedDocument| -> Ordering {
-            right
-                .score
-                .cmp(&left.score)
-                .then_with(|| names.compare_total(&left.slug, &right.slug))
-        };
-        place_all(&mut self.found, arrived, compare, |found| {
-            found.sort_by(|left, right| utf16::compare(&left.slug, &right.slug));
-            found.sort_by_cached_key(|note| (Reverse(note.score), names.sort_key(&note.slug)));
-        });
-    }
-
-    /// The surest notes first; the same score by slug.
-    pub fn top(&self, count: usize) -> &[RelatedDocument] {
-        self.found.get(..count).unwrap_or(&self.found)
-    }
+/// Every note about the project, the surest first; the same score by slug. O(notes), and one sort of
+/// those found.
+pub fn related_documents<'a, Text: AsRef<str> + 'a>(
+    asked: &RelatedTo,
+    names: NameOrder,
+    documents: impl IntoIterator<Item = Document<'a, Text>>,
+) -> Vec<RelatedDocument> {
+    let asked = Asked::of(asked);
+    let mut lowered = String::new();
+    let mut found: Vec<RelatedDocument> = documents
+        .into_iter()
+        .filter_map(|document| {
+            let reasons = asked.reasons(&document, &mut lowered);
+            (!reasons.is_empty()).then(|| RelatedDocument {
+                slug: document.slug.into(),
+                score: reasons.iter().map(|reason| reason.weight()).sum(),
+                reasons,
+            })
+        })
+        .collect();
+    found.sort_by(|left, right| utf16::compare(&left.slug, &right.slug));
+    found.sort_by_cached_key(|note| (Reverse(note.score), names.sort_key(&note.slug)));
+    found
 }
 
 impl Asked {
+    fn of(asked: &RelatedTo) -> Self {
+        let each = |shape: fn(&String) -> String| asked.names.iter().map(shape).collect();
+        Self {
+            lowered: each(|name| name.to_lowercase()),
+            links: each(|name| format!("project:{name}")),
+            addresses: each(|name| format!("/project/{name}")),
+            title: asked
+                .title
+                .as_ref()
+                .filter(|title| !title.is_empty())
+                .map(|title| title.to_lowercase()),
+        }
+    }
+
     /// O(the note's links, tags and opening); `lowered` is kept between notes.
     fn reasons<Text: AsRef<str>>(
         &self,

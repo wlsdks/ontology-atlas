@@ -3,13 +3,14 @@
 //! `enable_cache`, `onlyPublishWithReleaseLabel`). Read from Go and Rust structs, script
 //! interfaces and object types, and Python classes.
 
+use answer_format::whitespace::is_whitespace;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
 use crate::enclosing_declarations::{brace_delta, indent_of};
-use crate::js_pattern::{is_js_space, js_regex, js_trim_end};
+use crate::js_pattern::{js_regex, js_trim_end};
 use crate::operator_language::OperatorLanguage;
 
 static SETTINGS_TYPE: LazyLock<Regex> =
@@ -104,7 +105,7 @@ impl Recorder<'_> {
             return;
         }
         let type_text = field.get(2).map_or("", |kind| kind.as_str());
-        let boolean = BOOLEAN_TYPE.is_match(type_text.trim_matches(is_js_space));
+        let boolean = BOOLEAN_TYPE.is_match(type_text.trim_matches(is_whitespace));
         let toggle = boolean
             && (TOGGLE_CAMEL.is_match(name) || TOGGLE_SNAKE.is_match(name) || is_bare_toggle(name));
         let section =

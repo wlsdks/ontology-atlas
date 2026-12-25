@@ -10,6 +10,7 @@
 //! not, because it never folds a non-ASCII letter to an ASCII one. No survey path or name holds
 //! either character in practice; a pattern that must not match them is written with a class.
 
+use answer_format::whitespace::is_whitespace;
 use regex::Regex;
 
 /// ECMAScript `WhiteSpace` and `LineTerminator`, as a class body.
@@ -18,24 +19,9 @@ const WORD: &str = "A-Za-z0-9_";
 /// The four ECMAScript line terminators, as a class body.
 const LINE_TERMINATORS: &str = "\\n\\r\\x{2028}\\x{2029}";
 
-/// Whether ECMAScript calls `character` white space or a line terminator.
-pub fn is_js_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200A}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202F}'
-                | '\u{205F}'
-                | '\u{3000}'
-                | '\u{FEFF}'
-    )
-}
-
 /// `text` without the white space and line terminators ECMAScript's `trimEnd` removes at its end.
 pub fn js_trim_end(text: &str) -> &str {
-    text.trim_end_matches(is_js_space)
+    text.trim_end_matches(is_whitespace)
 }
 
 /// `pattern` with `\s`, `\S`, `\w`, `\W`, `\d`, `\D` and `\b` read as ECMAScript reads them. Every

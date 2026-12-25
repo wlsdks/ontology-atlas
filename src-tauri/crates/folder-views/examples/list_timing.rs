@@ -1,5 +1,5 @@
 //! Times every list over an input `scripts/folder-views/write-timing-input.mjs` wrote: made whole, and
-//! following one saved note. Each number is the median of eleven runs.
+//! the wiki index following one saved page. Each number is the median of eleven runs.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -17,14 +17,13 @@ use std::io::BufReader;
 use std::time::{Duration, Instant};
 
 use folder_views::{
-    AgentFindings, Collection, ConceptKind, DocumentTree, FolderDocuments, FolderSplices,
-    IndexTree, ReaderClock, RelatedDocuments, RelatedTo, SourceGrouping, SourceGroups, SourceSort,
-    SourceSortColumn, Splice, TreeEntryKind, TreeGroup, TreeOrder, TreeSort, WikiIndex, WikiPage,
-    degrees, domain_census, map_census, nearest_domains, project_metrics, realm_ledger,
-    source_table, tag_index,
+    AgentFindings, Collection, ConceptKind, DocumentTree, FolderDocuments, IndexTree, ReaderClock,
+    RelatedTo, SourceGrouping, SourceGroups, SourceSort, SourceSortColumn, TreeGroup, TreeOrder,
+    TreeSort, WikiIndex, WikiPage, domain_census, map_census, nearest_domains, project_metrics,
+    realm_ledger, related_documents, source_table, tag_index,
 };
 use serde::Deserialize;
-use support::{HeldFolder, HeldRelation, HeldSource, korean};
+use support::{HeldFolder, HeldSource, korean};
 
 const ROUNDS: usize = 11;
 const LANGUAGE: &str = "ko";
@@ -52,14 +51,6 @@ fn timed<Answer>(name: &str, mut run: impl FnMut(usize) -> Answer) {
     report(name, times.collect());
 }
 
-fn one_row<Row>(position: usize, row: Row) -> Vec<Splice<Row>> {
-    vec![Splice {
-        position,
-        removed: 1,
-        rows: vec![row],
-    }]
-}
-
 fn main() {
     let path = std::env::args().nth(1).expect("the input file");
     let file = BufReader::new(File::open(path).expect("the input file opens"));
@@ -82,40 +73,17 @@ fn concepts(input: &HeldFolder, names: folder_views::NameOrder) {
     timed("concepts and relations as numbers", |_| {
         held.graph(LANGUAGE)
     });
-    let mut graph = held.graph(LANGUAGE);
+    let graph = held.graph(LANGUAGE);
     timed("index tree", |_| {
         let index = IndexTree::new(&graph, names);
-        let rows = index.rows(&graph);
+        let rows = index.rows();
         (index, rows)
     });
-    let mut index = IndexTree::new(&graph, names);
-    // A saved concept: its name changes, and one of its relations is stated again.
-    let mut following = [Vec::new(), Vec::new(), Vec::new()];
-    for round in 0..ROUNDS {
-        let at = (round * 977) % held.concepts.len();
-        let name = format!("{} {round}", held.concepts[at].name(LANGUAGE));
-        let mut concept = held.concepts[at].row(LANGUAGE);
-        concept.name = &name;
-        let relation = held.relations.get(at).map(HeldRelation::row);
-        let relations = relation.map_or_else(Vec::new, |relation| one_row(at, relation));
-        let start = Instant::now();
-        let touched = graph.update(one_row(at, concept), relations);
-        let numbered = Instant::now();
-        black_box(index.update(&graph, names, &touched));
-        let placed = Instant::now();
-        black_box(index.rows(&graph));
-        following[0].push(numbered - start);
-        following[1].push(placed - numbered);
-        following[2].push(placed.elapsed());
-    }
-    let [numbers, tree, rows] = following;
-    report("  the numbers follow one concept", numbers);
-    report("  the index tree follows it", tree);
-    report("  reading every row of the index", rows);
+    let index = IndexTree::new(&graph, names);
     let kinds = [ConceptKind::Domain];
     timed("domain census", |_| domain_census(&graph, names, &kinds));
     timed("map census", |_| map_census(&graph));
-    timed("degrees", |_| degrees(&graph));
+    timed("degrees", |_| graph.degrees());
     timed("nearest domain of every concept", |_| {
         nearest_domains(&graph)
     });
@@ -141,20 +109,12 @@ fn documents(input: &HeldFolder, names: folder_views::NameOrder) {
             .zip(&read)
             .map(|(note, read)| note.row(read))
     };
-    let saved = |round: usize| {
-        let at = (round * 977) % input.documents.len();
-        (at, input.documents[at].row(&read[at]))
-    };
     let asked = RelatedTo {
         names: vec!["store".to_string(), "second".to_string()],
         title: Some("Order".to_string()),
     };
     timed("related notes", |_| {
-        RelatedDocuments::new(&asked, names, rows())
-    });
-    let mut related = RelatedDocuments::new(&asked, names, rows());
-    timed("  one note saved", |round| {
-        related.update([], [saved(round).1]);
+        related_documents(&asked, names, rows())
     });
     let lists = |folder: &FolderDocuments| {
         let guides: Vec<u32> = folder.listed(Some(Collection::Guides)).collect();
@@ -166,12 +126,6 @@ fn documents(input: &HeldFolder, names: folder_views::NameOrder) {
         let lists = lists(&folder);
         (folder, lists)
     });
-    let mut folder = FolderDocuments::new(rows());
-    timed("  one note saved", |round| {
-        let (at, note) = saved(round);
-        folder.update(one_row(at, note));
-        folder.contents()
-    });
     timed("tags of every note", |_| {
         tag_index((0..).zip(input.documents.iter().map(|note| note.4.as_slice())))
     });
@@ -182,25 +136,6 @@ fn documents(input: &HeldFolder, names: folder_views::NameOrder) {
     let entries = input.tree(&read, LANGUAGE);
     timed("documents tree, newest first", |_| {
         DocumentTree::new(order, names, entries.iter().cloned())
-    });
-    let mut tree = DocumentTree::new(order, names, entries.iter().cloned());
-    let notes: Vec<_> = entries
-        .iter()
-        .flat_map(|(folder, rows)| {
-            let notes = rows.iter().enumerate();
-            let notes = notes.filter(|(_, row)| row.kind != TreeEntryKind::Folder);
-            notes.map(move |(at, row)| (*folder, at, *row))
-        })
-        .collect();
-    timed("  one note saved", |round| {
-        let (folder, at, mut row) = notes[(round * 977) % notes.len()];
-        row.kind = TreeEntryKind::Note {
-            modified_ms: input.now + i64::try_from(round).unwrap_or(0),
-        };
-        tree.update(vec![FolderSplices {
-            folder,
-            splices: one_row(at, row),
-        }])
     });
 }
 
@@ -241,18 +176,7 @@ fn library(input: &HeldFolder, names: folder_views::NameOrder) {
     });
     let sources = || input.sources.iter().map(HeldSource::row);
     timed("source groups", |_| SourceGroups::new(sources()));
-    let mut groups = SourceGroups::new(sources());
-    timed("  one source changed", |round| {
-        let other = input.sources[(round * 31) % input.sources.len()].row();
-        let row = input.sources[round].row();
-        groups.update(
-            [],
-            [folder_views::SourceRow {
-                state: other.state,
-                ..row
-            }],
-        );
-    });
+    let groups = SourceGroups::new(sources());
     let sort = SourceSort {
         column: SourceSortColumn::Waiting,
         is_descending: true,

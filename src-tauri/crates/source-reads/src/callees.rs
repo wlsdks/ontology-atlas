@@ -236,13 +236,13 @@ fn bases_of(file: &OpenedFile, owner: &OutlineDeclaration) -> Vec<String> {
     if utf16::len(raw) > LINE_CHARS {
         return Vec::new();
     }
-    let line = raw.trim_matches(repository_survey::is_js_space);
+    let line = raw.trim_matches(answer_format::whitespace::is_whitespace);
     if let Some(python) = PYTHON_BASES.captures(line).and_then(|found| found.get(1)) {
         return python
             .as_str()
             .split(',')
             .map(|part| {
-                let trimmed = part.trim_matches(repository_survey::is_js_space);
+                let trimmed = part.trim_matches(answer_format::whitespace::is_whitespace);
                 let head = trimmed.split('[').next().unwrap_or("");
                 head.rsplit('.').next().unwrap_or("").to_string()
             })
@@ -400,7 +400,7 @@ pub fn callees_of(
         declaration.signature.as_str()
     };
     let go_receiver = GO_RECEIVER
-        .captures(signature.trim_matches(repository_survey::is_js_space))
+        .captures(signature.trim_matches(answer_format::whitespace::is_whitespace))
         .and_then(|found| found.get(1))
         .map(|found| found.as_str().to_string());
     let own_type = declaration

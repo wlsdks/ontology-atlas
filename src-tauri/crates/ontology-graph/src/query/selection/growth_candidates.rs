@@ -12,7 +12,7 @@ use serde::Serialize;
 use vault_document::frontmatter::Value;
 use vault_document::starter_body::starter_body;
 
-use super::ignored_references::is_ignored;
+use super::ignored_references::IgnoredReferences;
 use super::proposed_action::{ConceptRow, ProposedAction};
 use super::reference_repair::{near_match_slug, suggested_slug, title_from_reference};
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
@@ -94,6 +94,7 @@ pub fn external_elements<'a>(
     ignore_patterns: &[String],
     wanted: WantedRows<'_>,
 ) -> ExternalElements<'a> {
+    let ignored_references = IgnoredReferences::of(ignore_patterns);
     let mut ignored = 0;
     let mut kept: Vec<EdgeId> = Vec::new();
     for id in graph.edge_ids() {
@@ -101,7 +102,7 @@ pub fn external_elements<'a>(
         if !edge.is_external() || edge.via != "elements" {
             continue;
         }
-        if is_ignored(ignore_patterns, &edge.reference) {
+        if ignored_references.cover(&edge.reference) {
             ignored += 1;
         } else {
             kept.push(id);

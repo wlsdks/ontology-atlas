@@ -11,12 +11,12 @@ mod support;
 use std::collections::{HashMap, HashSet};
 
 use folder_views::{
-    AgentFinding, Collection, ConceptGraph, ConceptKind, DocumentTree, FolderDocuments, FolderKind,
-    IndexTree, NameOrder, ReaderClock, RelatedDocuments, RelatedReason, RelatedTo, SourceGrouping,
-    SourceGroups, SourceSort, SourceSortColumn, SourceTableRow, TreeGroup, TreeOrder, TreeSort,
-    WikiGroup, WikiIndex, WikiPage, WikiReason, WriteUpLink, agent_findings, capabilities_under,
-    degrees, domain_census, map_census, nearest_domains, project_metrics, realm_ledger,
-    source_doubts, source_table, tag_index,
+    AgentFinding, Collection, Concept, ConceptGraph, ConceptKind, DocumentTree, FolderDocuments,
+    FolderKind, IndexTree, NameOrder, ReaderClock, RelatedReason, RelatedTo, Relation,
+    RelationKind, SourceGrouping, SourceGroups, SourceSort, SourceSortColumn, SourceTableRow,
+    TreeGroup, TreeOrder, TreeSort, WikiGroup, WikiIndex, WikiPage, WikiReason, WriteUpLink,
+    agent_findings, capabilities_under, domain_census, map_census, nearest_domains,
+    project_metrics, realm_ledger, related_documents, source_doubts, source_table, tag_index,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -83,7 +83,7 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
     compare("mapCensus", json!([census.concepts, census.relations]));
     compare("containers", json!(positions(&held.containers())));
     compare("nearestDomains", json!(positions(&nearest_domains(&held))));
-    compare("degrees", json!(degrees(&held)));
+    compare("degrees", json!(held.degrees()));
     let holders = (0..)
         .zip(&input.concepts)
         .filter(|(_, concept)| ["domain", "project", "capability"].contains(&concept.1.as_str()));
@@ -197,7 +197,7 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
     for language in LANGUAGES {
         let held = input.graph(language);
         let names = name_order(language);
-        let rows = IndexTree::new(&held, names).rows(&held);
+        let rows = IndexTree::new(&held, names).rows();
         let rows: Vec<_> = rows.iter().map(|row| [row.concept, row.depth]).collect();
         let census = domain_census(&held, names, &[ConceptKind::Domain, ConceptKind::Project]);
         let totals: Vec<u32> = census.iter().map(folder_views::CensusRow::total).collect();
@@ -338,10 +338,10 @@ fn the_lists_of_notes_are_the_recorded_ones() {
                 names: related_names,
                 title: asked.project_name,
             };
-            let related = RelatedDocuments::new(&asked, names, rows());
+            let related = related_documents(&asked, names, rows());
             let found: Vec<_> = related
-                .top(50)
                 .iter()
+                .take(50)
                 .map(|note| {
                     let reasons: Vec<_> = note.reasons.iter().copied().map(reason_text).collect();
                     json!([at[&*note.slug], note.score, reasons])
@@ -365,7 +365,7 @@ fn the_tree_is_in_every_recorded_order() {
                     let tree = DocumentTree::new(order, names, input.tree(&frontmatters, language));
                     let folders = input.folders.iter();
                     folders
-                        .map(|folder| tree.shown(&folder.0))
+                        .map(|folder| tree.shown(&folder.0).to_vec())
                         .collect::<Vec<_>>()
                 })
             });
@@ -674,7 +674,61 @@ fn a_folder_is_an_organizations_only_while_it_states_no_concept() {
 fn an_empty_graph_has_empty_lists() {
     let graph = ConceptGraph::default();
     let index = IndexTree::new(&graph, name_order("ko"));
-    assert!(graph.is_empty() && index.rows(&graph).is_empty());
+    assert!(graph.is_empty() && index.rows().is_empty());
     assert_eq!(realm_ledger(&graph, &index, 0, 6), None);
     assert!(capabilities_under(&graph, 0).is_empty());
+}
+
+/// Two siblings with one name stand in the order of the relations that place them.
+#[test]
+fn siblings_of_one_name_keep_the_order_of_their_relations() {
+    let concept = |id, kind| Concept::<&str> {
+        id,
+        kind,
+        name: "Orders",
+        projects: &[],
+    };
+    let contains = |to| Relation {
+        from: "all",
+        to,
+        kind: RelationKind::Contains,
+    };
+    let rows = |relations: [Relation<'_>; 2]| -> Vec<u32> {
+        let concepts = [
+            concept("all", ConceptKind::Domain),
+            concept("first", ConceptKind::Capability),
+            concept("second", ConceptKind::Capability),
+        ];
+        let graph = ConceptGraph::new(concepts, relations);
+        let index = IndexTree::new(&graph, name_order("ko"));
+        index.rows().iter().map(|row| row.concept).collect()
+    };
+    assert_eq!(rows([contains("first"), contains("second")]), [0, 1, 2]);
+    assert_eq!(rows([contains("second"), contains("first")]), [0, 2, 1]);
+}
+
+/// A relation to an id no concept has keeps its place in the folder's list, touches its other end
+/// and leaves no realm.
+#[test]
+fn a_relation_to_nothing_only_touches_its_other_end() {
+    let concept = |id| Concept::<&str> {
+        id,
+        kind: ConceptKind::Domain,
+        name: id,
+        projects: &[],
+    };
+    let depends = |from, to| Relation {
+        from,
+        to,
+        kind: RelationKind::DependsOn,
+    };
+    let graph = ConceptGraph::new(
+        [concept("a"), concept("b")],
+        [depends("a", "gone"), depends("a", "b")],
+    );
+    assert_eq!(graph.degrees(), [2, 1]);
+    let index = IndexTree::new(&graph, name_order("ko"));
+    let ledger = realm_ledger(&graph, &index, 0, 6).expect("a realm");
+    let crossings: Vec<u32> = ledger.crossings.iter().map(|to| to.relation).collect();
+    assert_eq!((ledger.boundary, crossings), (1, vec![1]));
 }

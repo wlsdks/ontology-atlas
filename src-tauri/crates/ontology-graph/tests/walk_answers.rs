@@ -297,3 +297,52 @@ fn of_two_equally_short_ways_a_walk_takes_the_one_whose_node_comes_first_in_the_
         .map(|row| row["path"].clone());
     assert_eq!(to_target, Some(through_build));
 }
+
+/// `shop` holds `order` and `cart`; `order` depends on `ledger`, which the project `office` holds,
+/// and names one dependency no note has.
+#[test]
+fn a_link_to_another_project_is_a_boundary_edge_and_not_an_unresolved_one() {
+    let capability_in = |name: &str, number: usize, extra: &str| {
+        (
+            format!("capabilities/{name}.md"),
+            node(number, "capability", extra),
+        )
+    };
+    let graph = compiled(&[
+        (
+            "shop.md".to_string(),
+            node(1, "project", "domains:\n  - domains/buying\n"),
+        ),
+        (
+            "office.md".to_string(),
+            node(2, "project", "domains:\n  - domains/books\n"),
+        ),
+        (
+            "domains/buying.md".to_string(),
+            node(3, "domain", "capabilities:\n  - capabilities/order\n"),
+        ),
+        (
+            "domains/books.md".to_string(),
+            node(4, "domain", "capabilities:\n  - capabilities/ledger\n"),
+        ),
+        capability_in(
+            "order",
+            5,
+            "domain: domains/buying\ndependencies:\n  - capabilities/ledger\n  - capabilities/nobody\n",
+        ),
+        capability_in("ledger", 6, "domain: domains/books\n"),
+    ]);
+
+    let matrix = answer(
+        &graph,
+        &QueryRequest {
+            project: Some("shop".to_string()),
+            ..call("domain_matrix")
+        },
+    );
+
+    assert_eq!(matrix["summary"]["boundaryEdges"], 1, "{matrix}");
+    assert_eq!(matrix["summary"]["unresolvedEdges"], 1, "{matrix}");
+    assert_eq!(matrix["domains"][0]["boundaryEdges"], 1, "{matrix}");
+    assert_eq!(matrix["domains"][0]["unresolvedEdges"], 1, "{matrix}");
+}

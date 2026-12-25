@@ -4,6 +4,7 @@
 //! exists. Headings that describe the document (installation, license, out of scope) are skipped,
 //! and dated specs, records and plans are history, not operator docs.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -199,7 +200,6 @@ static HISTORY_DOCS: LazyLock<Regex> = LazyLock::new(|| {
         r"(?i)(?:^|/)(?:specs?|records?|decisions?|adrs?|rfcs?|plans?|proposals?|archive|history|changelogs?|retros?)/",
     )
 });
-static FENCE: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^\s*(?:```|~~~)"));
 static ATX: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^(#{1,6})[ \t]+(.*)$"));
 static FRONT_TITLE: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^title:[ \t]*(.*)$"));
 static QUOTES: LazyLock<Regex> = LazyLock::new(|| js_regex(r#"^["']|["']$"#));
@@ -252,13 +252,9 @@ struct Heading {
 /// A heading for each one at the given levels, fenced code skipped.
 fn headings_of(text: &str, levels: &[usize]) -> Vec<Heading> {
     let mut rows = Vec::new();
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for (index, line) in bounded_lines(text).iter().enumerate() {
-        if FENCE.is_match(line) {
-            fenced = !fenced;
-            continue;
-        }
-        if fenced {
+        if fences.read(line) != FencedLine::Outside {
             continue;
         }
         if let Some(found) = ATX.captures(line) {
