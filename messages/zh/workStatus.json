@@ -181,11 +181,10 @@
       "endedUnchecked": ":{port} 上的服务器已结束。Atlas 未能确认它启动的程序是否仍占用该端口。",
       "sentUnchecked": "已请求停止 :{port} 上的服务器，但 Atlas 未能确认它是否已停止。",
       "memory": "约可收回 {memory}。",
-      "step": "会话 {number} 正在运行：{command}",
+      "step": "会话 {number} 正在运行：<code>{command}</code>",
       "stopping": "正在停止…",
       "again": ":{port} 会话 {number} 又启动了它。",
-      "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。",
-      "bodyShort": "会话 {number} 会继续工作。"
+      "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。"
     },
     "cancel": "取消"
   },
@@ -418,9 +417,10 @@
     "outsideAgentShort": "此仓库之外",
     "macos": "macOS",
     "openFor": "已运行 {age}",
+    "openForShort": "{age}",
     "openDays": "超过 {days} 天",
     "morePorts": "另外 {count} 个",
-    "processes": "{count} 个程序"
+    "apps": "应用和 macOS"
   },
   "disk": {
     "heading": "磁盘 {total} GB",

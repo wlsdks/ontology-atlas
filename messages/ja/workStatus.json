@@ -181,11 +181,10 @@
       "endedUnchecked": ":{port}のサーバーは終了しました。このサーバーが起動したプログラムがまだポートを使っているかは確認できませんでした。",
       "sentUnchecked": ":{port}のサーバーに停止を求めましたが、止まったかどうかは確認できませんでした。",
       "memory": "約{memory}が戻ります。",
-      "step": "セッション{number}がいま実行中：{command}",
+      "step": "セッション{number}がいま実行中：<code>{command}</code>",
       "stopping": "止めています…",
       "again": ":{port}をセッション{number}が再び起動しました。",
-      "body": ":{port}でセッション{number}が起動したサーバーが止まります。セッションは作業を続け、再び起動することもあります。",
-      "bodyShort": "セッション{number}は作業を続けます。"
+      "body": ":{port}でセッション{number}が起動したサーバーが止まります。セッションは作業を続け、再び起動することもあります。"
     },
     "cancel": "キャンセル"
   },
@@ -418,9 +417,10 @@
     "outsideAgentShort": "リポジトリ外",
     "macos": "macOS",
     "openFor": "{age}経過",
+    "openForShort": "{age}",
     "openDays": "{days}日以上",
     "morePorts": "ほか{count}個",
-    "processes": "プログラム{count}個"
+    "apps": "アプリとmacOS"
   },
   "disk": {
     "heading": "ディスク{total} GB",

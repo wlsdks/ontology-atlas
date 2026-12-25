@@ -181,11 +181,10 @@
       "endedUnchecked": ":{port} 서버는 꺼졌어요. 이 서버가 켠 프로그램이 포트를 아직 쓰는지는 확인하지 못했어요.",
       "sentUnchecked": ":{port} 서버에 꺼 달라고 했어요. 꺼졌는지는 확인하지 못했어요.",
       "memory": "약 {memory} 돌려받아요.",
-      "step": "세션 {number}번이 지금 실행 중인 것: {command}",
+      "step": "세션 {number}번이 지금 실행 중인 것: <code>{command}</code>",
       "stopping": "끄는 중…",
       "again": ":{port} 세션 {number}번이 다시 켰어요.",
-      "body": "세션 {number}번이 :{port}에 켠 서버가 꺼져요. 세션은 계속 일하고, 다시 켤 수도 있어요.",
-      "bodyShort": "세션 {number}번은 계속 일해요."
+      "body": "세션 {number}번이 :{port}에 켠 서버가 꺼져요. 세션은 계속 일하고, 다시 켤 수도 있어요."
     },
     "cancel": "취소"
   },
@@ -418,9 +417,10 @@
     "outsideAgentShort": "이 저장소 밖",
     "macos": "macOS",
     "openFor": "{age}째",
+    "openForShort": "{age}째",
     "openDays": "{days, plural, =1 {하루} other {#일}} 넘게",
     "morePorts": "외 {count}개",
-    "processes": "프로그램 {count}개"
+    "apps": "앱과 macOS"
   },
   "disk": {
     "heading": "디스크 {total} GB",

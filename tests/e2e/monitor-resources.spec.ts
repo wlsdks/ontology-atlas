@@ -161,17 +161,18 @@ test("a program outside sessions has no Stop, and two programs on one port have 
 for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const) {
   test(`every kind of server says what, where, whose and how long at ${width}, and the list ends on the page where it has room`, async ({ page }) => {
     await openResources(page, withLoad(CALM, { ports: everyKind() }), { width, height, buildOutput: DISK.somethingToClear });
+    const running = width === 1040 ? "" : "running ";
     for (const [number, ...words] of [
-      [5173, "vite.js", "main-5", "running 41 min"],
-      [3000, "vite.js", "storefront", width === 1040 ? "Outside this repository" : "Agent outside this repository", "running 1 h 8 min"],
-      [3110, ":3111", "serve-built-folder.mjs", "2 programs", "needs-context", "Outside sessions", "running 2 h 17 min"],
-      [3247, "vite.js", "walk-map-canvas", "Outside sessions", "running 2 h"],
-      [11434, "Ollama", "Outside sessions", "over 1 day"],
-      [5000, ":7000", "AirPlay Receiver", "macOS", "over 2 days"],
+      [5173, "vite.js", "main-5", `${running}41 min`],
+      [3000, "vite.js", "storefront", width === 1040 ? "Outside this repository" : "Agent outside this repository", `${running}1 h 8 min`],
+      [3110, "3111", "serve-built-folder.mjs", "needs-context", "Outside sessions", `${running}2 h 17 min`],
+      [3247, "vite.js", "walk-map-canvas", "Outside sessions", `${running}2 h`],
+      [11434, "Ollama", "over 1 day"],
+      [5000, "7000", "AirPlay Receiver", "macOS", "over 2 days"],
     ] as const) for (const word of words) await expect(port(page, number)).toContainText(word);
     await expect(page.getByTestId("monitor-stop-server")).toHaveCount(1);
     await expect(port(page, 5173).getByTestId("monitor-stop-server")).toHaveCount(1);
-    // Under the bars and the disk, these six servers are taller than a window of 900 px, and the page scrolls.
+    // Under the bars and the disk, these servers and apps are taller than a window of 900 px, and the page scrolls.
     if (height >= 1000) await expect.poll(() => tab(page).evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   });
 
@@ -201,7 +202,7 @@ for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const)
 test("a server on two ports is one row, and its question names both and stops one process", async ({ page }) => {
   await openResources(page, withLoad(CALM, { ports: sessionServers() }), { width: 1040, height: 720 });
   const vite = port(page, 4400);
-  await expect(vite).toContainText(":4400:24678");
+  await expect(vite).toContainText("440024678");
   await stopButton(vite).click();
   await expect(question(page)).toContainText("Stop the server on :4400, :24678?");
   await expect(question(page)).toContainText("Session 2 keeps working.");
@@ -305,11 +306,17 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
 test("the ports take the room the disk's block leaves when it goes", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.measuring });
   await expect(disk(page)).toBeVisible();
-  const height = async () => (await places(page))[0]!.height;
-  await expect.poll(height).toBeLessThan(60);
+  const before = await places(page);
   await setBuildOutput(page, DISK.onAnotherSystem);
   await expect(disk(page)).toHaveCount(0);
-  await expect.poll(height).toBeGreaterThan(60);
+  await expect.poll(async () => (await places(page))[0]!.y).toBeLessThan(before[0]!.y - 100);
+  const after = await places(page);
+  const risen = before[0]!.y - after[0]!.y;
+  expect(after).toEqual(before.map((row) => ({ ...row, y: row.y - risen })));
+  const headingTop = (part: string) => page.getByTestId(part).getByRole("heading").first().evaluate((element) => element.getBoundingClientRect().top);
+  expect(await headingTop("monitor-ports")).toBe(await headingTop("monitor-programs"));
+  await stopButton(port(page, 3000)).click();
+  await expect(question(page)).toContainText("The session keeps working and may start it again. About 0.4 GB comes back.");
 });
 
 test("a clear pressed twice is one, goes on while another tab is open, and its result is told once", async ({ page }) => {
