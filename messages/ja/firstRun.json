@@ -24,7 +24,14 @@
     "noPictureCounted": "概念{count}件 · 次に開くと地図が出ます",
     "noConcepts": "まだ概念がありません。ファイルに概念ができると地図が出ます",
     "unreached": "このフォルダに届きませんでした · 開くともう一度確かめます",
-    "drawn": "{total}件中{drawn}件を描きました"
+    "drawn": "{total}件中{drawn}件を描きました",
+    "organizationTip": "リストから選ぶと、そのフォルダの中身が表示されます",
+    "noJob": "まだ教えた仕事がありません",
+    "noJobNext": "フォルダを開くと、最初の仕事から教えられます",
+    "jobs": "教えた仕事{count}件",
+    "moreJobs": "ほか{count}件",
+    "documents": "組織の文書",
+    "sources": "資料{count}件"
   },
   "example": {
     "title": "ファイルが地図になるしくみ",

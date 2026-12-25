@@ -76,15 +76,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-writes"
-version = "0.1.0"
-dependencies = [
- "atlas-contract",
- "confined-files",
- "serde_json",
-]
-
-[[package]]
 name = "ahash"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4156,7 +4147,6 @@ dependencies = [
  "act-door",
  "agent-file-scan",
  "agent-undo",
- "agent-writes",
  "analysis-archive-format",
  "answer-format",
  "apple-native-keyring-store",
@@ -4233,6 +4223,7 @@ dependencies = [
  "tokio",
  "toml",
  "ts-rs",
+ "turn-judge",
  "unicode-segmentation",
  "url",
  "uuid",
@@ -7054,6 +7045,18 @@ dependencies = [
  "serde",
  "serde_json",
  "whole-characters",
+]
+
+[[package]]
+name = "turn-judge"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

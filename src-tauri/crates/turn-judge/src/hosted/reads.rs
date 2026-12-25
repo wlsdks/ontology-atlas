@@ -3,13 +3,15 @@
 
 use serde_json::Value;
 
-use super::{HostedRequest, Placed, RUN, ReadIn, Review};
+use super::{HostedCall, RUN, Review};
+use crate::facts::Placed;
 use crate::file_filter::is_ordinary_filter;
 use crate::opened_folders::{climbs, hides_a_character, is_relative, trimmed};
 use crate::tool_table::{Arguments, ToolRule, rule_of};
+use crate::verdict::ReadIn;
 
-const READ: &str = "read";
-const SEARCH: &str = "search";
+pub(super) const READ: &str = "read";
+pub(super) const SEARCH: &str = "search";
 /// Claude Code's search of file text, whose `pattern` is an expression and names no file.
 const TEXT_SEARCH: &str = "Grep";
 /// What Claude Code's shell tool takes. Any other argument could change what runs.
@@ -50,21 +52,21 @@ impl<'a> PlainCommand<'a> {
     }
 }
 
-impl HostedRequest<'_> {
-    pub(super) fn reads_in(&self) -> Option<ReadIn> {
+impl HostedCall<'_> {
+    pub(crate) fn reads_in(&self, placed: Placed) -> Option<ReadIn> {
         if self.review != Review::Permission {
             return None;
         }
-        match self.placed {
+        match placed {
             Placed::CodeFolder => self.looks_into_code().then_some(ReadIn::CodeFolder),
             _ => self
-                .looks_into_the_open_folder()
+                .looks_into_the_open_folder(placed)
                 .then_some(ReadIn::OpenFolder),
         }
     }
 
-    fn looks_into_the_open_folder(&self) -> bool {
-        let is_inside = matches!(self.placed, Placed::InVault | Placed::HiddenInVault);
+    fn looks_into_the_open_folder(&self, placed: Placed) -> bool {
+        let is_inside = matches!(placed, Placed::InVault | Placed::HiddenInVault);
         match self.atlas_tool() {
             Some(tool) => {
                 !self.may_be_a_commands_words()
@@ -75,7 +77,7 @@ impl HostedRequest<'_> {
             }
             None => {
                 matches!(self.kind, Some(READ | SEARCH))
-                    && (is_inside || self.placed == Placed::FixWorktree)
+                    && (is_inside || placed == Placed::FixWorktree)
                     && self.arguments_stay_on_the_path()
             }
         }

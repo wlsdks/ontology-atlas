@@ -282,3 +282,8 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   most of the panel said nothing. It is now one body cut across: the sentence, the field and the rules, in the columns of the working screen,
   so the edge and the pasted text keep their place when work begins. A job that is there but has no rules can be looked into as a new one is,
   from its own sentence; before, only a new job could.
+- 2026-12-25: the start screen names a folder's taught jobs. Someone who had taught three jobs saw an empty map and a "0" there. The folder
+  record keeps up to 12 names, and a record from before is read once more. A folder with map concepts stays a code folder and keeps its map:
+  it opens on the map and has no Teach the AI, so job names there would promise a page it does not open.
+- 2026-12-25: Organization, before anything is read, lists the jobs taught in its folder, and a press opens that one. Someone who had taught a
+  job and then looked at Organization saw an empty page that asked for sources, as if nothing in the folder could be used yet.

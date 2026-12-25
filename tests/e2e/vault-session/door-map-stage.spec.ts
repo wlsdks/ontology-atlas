@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { holdDesktopReads, installDesktopRailRuntime, seedKnownDesktopFolders, storefrontFiles } from '../desktop-rail-arrival-harness';
+import { holdDesktopReads, installDesktopRailRuntime, releaseDesktopReads, seedKnownDesktopFolders, storefrontFiles } from '../desktop-rail-arrival-harness';
 import { readListedFolder } from '../../../scripts/design/look/open-folder-program.mjs';
 import { buildMarkdown } from '../../../scripts/lib/frontmatter-codec.mjs';
 
@@ -33,7 +33,7 @@ async function seedThree(page: Page) {
   const claims = vault(2);
   await seedKnownDesktopFolders(page, [
     { path: PATHS[0], hoursAgo: 1, kind: 'code', counts: { documents: shop.length + 3, concepts: shop.length }, mapSummary: (await readListedFolder(shop)).mapSummary },
-    { path: PATHS[1], hoursAgo: 5, kind: 'fde', counts: { documents: claims.length, concepts: claims.length }, mapSummary: (await readListedFolder(claims)).mapSummary },
+    { path: PATHS[1], hoursAgo: 5, kind: 'code', counts: { documents: claims.length, concepts: claims.length }, mapSummary: (await readListedFolder(claims)).mapSummary },
     // An older record, counted before the door kept a map picture.
     { path: PATHS[2], hoursAgo: 30, counts: { documents: 40, concepts: 12 } },
   ]);
@@ -68,6 +68,34 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await page.getByTestId('recent-vault-open').nth(2).focus();
   await expect(stage).toHaveAttribute('data-stage-state', 'placeholder');
   await expect(stage.locator('[role="alert"]')).toHaveCount(0);
+});
+
+test('an organization folder counts its jobs, then names them once the older record is read, for good', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 832 });
+  const cafe = '/Users/probe/cafe';
+  const job = (title: string) => buildMarkdown({ frontmatter: { type: 'rules', title }, body: '' });
+  await installDesktopRailRuntime(page, {}, undefined, {
+    replaceFixture: true,
+    // Beside a second folder, since one known alone opens by itself.
+    folders: { [PATHS[0]!]: {}, [cafe]: { 'organization/rules/a.md': job('Weekly stock report'), 'organization/rules/b.md': job('Booking replies') } },
+    holdReadsUntilReleased: [cafe],
+  });
+  await seedKnownDesktopFolders(page, [
+    { path: cafe, kind: 'fde', counts: { documents: 2, concepts: 0, organizationDocuments: 0, taughtJobs: 2, sources: 0 }, mapSummary: (await readListedFolder([])).mapSummary },
+    { path: PATHS[0]!, hoursAgo: 1, kind: 'code', counts: { documents: 21, concepts: 21 }, mapSummary: (await readListedFolder(vault(4))).mapSummary },
+  ]);
+  await page.goto('/en/?guides=off');
+  const names = page.locator('[data-scene-layer]:not([data-leaving]) [data-scene-label]');
+  await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'organization');
+  await expect(names).toHaveText(['2 taught jobs']);
+
+  await releaseDesktopReads(page);
+  await expect(names).toHaveText(['Booking replies', 'Weekly stock report']);
+  await expect(page.getByTestId('recent-vault-count')).toHaveText(['2jobs', '21concepts']);
+
+  // Read once: the folder is held again, and its names come from the record.
+  await page.reload();
+  await expect(names).toHaveText(['Booking replies', 'Weekly stock report']);
 });
 
 test('a true first run builds one of the example maps, captioned as one, the starters first', async ({ page }) => {

@@ -65,16 +65,17 @@ the tile out.
 
 ## The start stage
 
-A screen of an organization folder with nothing to show yet (Organization, its
-Map, Today, Flow, Measures, Deliverables) keeps its own drawing and title and
+A screen of an organization folder with nothing to show yet (Map, Today, Flow,
+Measures, Deliverables) keeps its own drawing and title and
 says the same thing under it with the same two buttons, so none sends the
-person to another screen only to be told to connect an agent.
+person to another screen only to be told to connect an agent. Organization itself
+has a body of its own ([No documents](#what-the-page-shows)).
 
 | What the folder has | It says | First button |
 |---|---|---|
-| No unread source | A coding agent fills this in by reading sources, or you write it yourself | Add sources, in the dialog Organization uses |
+| No unread source | An AI fills this in by reading sources, or you write it yourself | Add sources, in the dialog Organization uses |
 | Unread sources, no agent | The same | Connect an agent |
-| Unread sources and an agent | How many wait, and that reading fills this in | On Organization, Read the new sources; elsewhere Read them in Organization |
+| Unread sources and an agent | How many wait, and that reading fills this in | Read them in Organization |
 | Its sources being read | Reading your sources | None |
 
 The second button is always **Add by hand**. It opens the Map with the form for
@@ -601,15 +602,19 @@ out.
   nothing and sends nothing there.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
-- **No documents:** the start stage. Without a source its first action, Add
-  sources, opens the Add sources dialog; once something goes in the folder is
-  read again and the stage turns, in place, into the next one, whose header
-  holds Add sources. The sources waiting are listed under it and each opens in
-  place to be read, without the file manager. A quiet link says it opens the
-  folder's `sources/` in Finder (File Explorer on Windows); the page stays
-  where it is.
-- **The Add sources dialog** (from the header whenever sources wait or
-  documents exist, or from the empty stage) holds two ways in. A note: a text
+- **No documents:** one body in three bands, each with its name at the left:
+  - **Sources.** Without a file, two lines say what to drop here; with some, each
+    stands by its name (a typed note by its first words) and opens in place. Under
+    them one sentence says what becomes of them, beside the one next press: Add
+    sources, Read the new sources, Connect an agent, or Stop. Once files stand,
+    Add sources is under the band's name.
+  - **What reading gives you:** who does it, decisions, promises and disagreements,
+    each in a few words, with Add by hand while no request runs.
+  - **Jobs taught:** the first five by name, and a link to the rest. Each opens in
+    [Teach the AI](teach-ai.md) on that job. Without one a press goes there to
+    teach it; a job file that cannot be read is said, never counted as none.
+- **The Add sources dialog** (from the header once
+  documents exist, else from the body) holds two ways in. A note: a text
   area and a date that starts at today; Add note is unavailable while the text
   is blank, and saves the text exactly as typed, create-only, as the first
   free `sources/notes/<date>-<n>.md` (`n` from 1). Files: the Wiki's own picker
@@ -623,19 +628,24 @@ out.
   again. Show sources in Finder stands in it as a quiet link. Escape and Close
   write nothing.
 - **While a read of the sources runs** (from the press until the folder is
-  read again after the turn): the stage of a folder with no documents is
-  titled Reading your sources, and its line says how many documents the turn
-  has written so far; before the first, how many sources it reads, and once
-  the turn's own tool events show every sent source read, All read. Writing
-  the documents; Read
-  the new sources and the line that the agent is still working are gone. In
+  read again after the turn), a folder with no documents keeps its body, also
+  after the turn has written the first ones. The sentence says how many sources
+  it reads, then how many of them it has read, then All read. Writing the
+  documents, then how many documents are written; each file that was read is
+  marked Read. A file added meanwhile, or one past the eight a press sends, says
+  Read next time and is offered when the turn ends. The sentence also says when
+  the agent waits for an answer in the conversation. Stop ends the reading: the
+  documents written stay, and every source none of them cites is offered again. A
+  page left and opened again shows the files without marks and Reading your
+  sources, and reads the folder when the turn ends. In
   a folder with documents the same line stands where the sentence of what
   changed will stand, the header's Read the new sources leaves until the
   turn ends, and the views stay usable. The count is of the organization
   documents the turn's finished file edits name.
 - **Dropping files**, in every state of an organization folder and every
   view, copies them into `sources/` as the Wiki's drop does: the page is
-  outlined while files are over it, a large drop asks first, and the Wiki's
+  outlined while files are over it (without documents the cell of the sources is, and
+  the sentence says that dropping copies), a large drop asks first, and the Wiki's
   copy line (progress, Stop, what was skipped and why) stands at the bottom
   of the page until it is closed; the folder is then read again.
 - **Documents present:** the page header gains a switch with three

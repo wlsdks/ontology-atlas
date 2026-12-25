@@ -96,6 +96,14 @@ const SLOW = [
   /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|mcp:differential:build|test:desktop:check|test:mcp:bundle|dogfood:walk|rust:lint:windows)(?:\s|$)/,
 ];
 
+/**
+ * Under a minute, and red more often for their time than any other test: 41 of the 99 red steps in 186
+ * local runs (2026-12-25), often after minutes of Rust tests that passed.
+ */
+const OFTEN_RED = /^(?:pnpm test:contracts|cargo clippy)\b/;
+/** Minutes each, though the command names no cargo. A slice keeps them, so they are not in `SLOW`. */
+const RUST_TESTS = /^pnpm (?:rust:test|catalogue:check)\b/;
+
 /** -1: generators, 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
 export function stepTier(command, { recentFailures = new Set() } = {}) {
   if (isGeneratorStep(command)) return -1;
@@ -126,6 +134,14 @@ function tierOf(step, options) {
   return tier > 0 && step.tier !== undefined ? step.tier : tier;
 }
 
+/** Where a step runs: its tier, with what is often red before the other tests and Rust's tests after them. */
+function placeOf(step, options) {
+  const tier = tierOf(step, options);
+  if (tier < 2) return tier;
+  if (OFTEN_RED.test(step.command)) return 1.5;
+  return RUST_TESTS.test(step.command) ? 3 : tier;
+}
+
 /**
  * Generators first, so no step reads output older than the tree; then cheapest and most likely to
  * fail first. A stable sort keeps the list's own order inside a tier,
@@ -133,7 +149,7 @@ function tierOf(step, options) {
  */
 export function orderSteps(steps, options = {}) {
   return steps
-    .map((step, index) => ({ step, index, tier: tierOf(step, options) }))
-    .sort((a, b) => a.tier - b.tier || a.index - b.index)
+    .map((step, index) => ({ step, index, place: placeOf(step, options) }))
+    .sort((a, b) => a.place - b.place || a.index - b.index)
     .map(({ step }) => step);
 }

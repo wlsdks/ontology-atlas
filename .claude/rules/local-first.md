@@ -44,10 +44,10 @@
 
 - File access goes in Rust (`src-tauri/src/open_vault/`); only
   `src/shared/lib/open-vault/` calls it.
-- No second canonical store. IndexedDB holds only
-  folder records (path, counts, kind, map picture), preferences live in
-  localStorage, the derived index only what files recompute: no user
-  state, edits, approvals or drafts. The files on disk win.
+- No second canonical store. IndexedDB holds only folder records
+  (path, counts, kind, job names, map picture), localStorage
+  preferences, the derived index only what files recompute: no user
+  state, edits, approvals or drafts. Files on disk win.
 
 ## Security
 

@@ -21,7 +21,7 @@ export interface JudgedIn {
 }
 
 /**
- * What Rust's rule (`src-tauri/crates/agent-writes`) says of one request, apart from the setting Ask
+ * What Rust's rule (`src-tauri/crates/turn-judge`) says of one request, apart from the setting Ask
  * before every write and the turn's restore point: both may change while it is asked, so the caller
  * reads them after. No answer, whatever the reason, is a card.
  */

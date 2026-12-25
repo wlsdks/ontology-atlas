@@ -45,7 +45,7 @@ vi.mock('@/widgets/organization-claim', async (original) => ({
   ...(await original<typeof import('@/widgets/organization-claim')>()),
   AddByHandLink: () => null,
   WaitingSourceRows: () => null,
-  useAddSources: () => ({ sources: { over: false, scope: 'customer', droppedNoteVault: null }, openAdding: () => undefined, openSource: () => undefined, openSourcesFolder: null, dialogs: null }),
+  useAddSources: () => ({ sources: { over: false, scope: 'customer', droppedNoteVault: null }, openAdding: () => undefined, openSource: () => undefined, dialogs: null }),
 }));
 vi.mock('../model/use-organization-overview', () => ({ todayStamp: () => '2026-11-25', useOrganizationOverview: () => ({ overview, failed: false, readNow: async () => overview }) }));
 vi.mock('../model/use-organization-chart', () => ({ useOrganizationChart: () => ({ chart, failed: false, readNow: () => undefined }) }));
@@ -69,6 +69,8 @@ import { OrganizationPage } from './OrganizationPage';
 afterEach(() => {
   cleanup();
   toast.dismiss();
+  wroteAsApp.length = 0;
+  restoreRefused.with = null;
 });
 
 const visit = (search = {}) => render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationPage search={search} /></ToastProvider></IntlProvider>);
@@ -137,7 +139,6 @@ it('says that nothing was undone when a claim of the ruling is no longer as it l
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   expect(await screen.findByText('The file was changed since, so nothing was undone.')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
-  restoreRefused.with = null;
 });
 
 it('names the file it could not read on the chart, and never calls work held by no one when its holder is that file', () => {
