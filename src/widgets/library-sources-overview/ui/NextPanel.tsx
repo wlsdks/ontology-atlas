@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { useTranslations } from "use-intl";
 
-import { sourceFolderOf, type LibrarySourceRow } from "@/entities/docs-vault";
+import { isKnownChanged, sourceFolderOf, type LibrarySourceRow } from "@/entities/docs-vault";
 import { badgeClass } from "@/shared/ui/badge-class";
 import { controlClass } from "@/shared/ui/control-class";
 import { Sheet } from "@/shared/ui/marks/sheet";
@@ -120,7 +120,9 @@ export function NextPanel({
                     </span>
                   ) : null}
                 </span>
-                {row.state === "stale" ? (
+                {row.state === "stale" && !isKnownChanged(row) ? (
+                  <span data-testid="sources-panel-unsure" className="flex-none text-label leading-label text-[color:var(--color-text-tertiary)]">{t("source.writeUp.unhashed")}</span>
+                ) : row.state === "stale" ? (
                   <span data-testid="sources-panel-changed" className="flex-none text-label leading-label text-[color:var(--color-status-warning)]">{t("sourcesHome.panel.changed")}</span>
                 ) : row.state === PANEL_DEFAULT_STATE ? null : <SourceStateWord state={row.state} t={t} />}
               </button>

@@ -272,8 +272,9 @@ the right pane is the progress band over the Sources overview** (2026-11-21,
 in Wiki it is the question desk. A folder with wiki pages and no source shows the empty
 folder's start stage there. When the folder has a source, the **progress band**
 (`docs/specs/2026-11-19-source-progress.md`) stands on top of the overview. It says in one sentence how many
-sources have a wiki page, with today's additions beside it, and also counts the sources that changed
-after their page was written, since those wait too. It draws no percent and no bar. Under it is one row of
+sources have a wiki page, with today's additions beside it, and also counts the sources whose
+page needs checking, since those wait too: the source changed after the page was written, or the page
+recorded nothing of what it read, so nobody can tell. It draws no percent and no bar. Under it is one row of
 state presses, each a swatch, its word and a count, ending in a clear press (an × named `Show all N`)
 whose slot is held from the first paint, so a press resizes nothing in the band. With one state there is
 no press and the row stays empty.
@@ -319,7 +320,7 @@ type when there are fewer than two folders; a switch picks either), each row its
 source count, a state bar in the legend's inks, how many have a page and how many wait, and the day of its
 latest wiki page; under the table the five pages written last, each a light written sheet with the source it came
 from and its date on one line; on the right the files the band's write button sends next, in its
-order, each marked only when its state is not the panel's usual no-page (one with a page says its source changed), under the press's
+order, each marked only when its state is not the panel's usual no-page (one with a page says its source changed, or that nobody can tell), under the press's
 explanation and, in the app, what leaves the computer: Atlas sends sources nowhere, and an agent
 given a page to write or a question reads the sources it needs, which may reach that agent's
 service. A short window scrolls the list, never that text or the foot. Rows arrive as
