@@ -1,7 +1,7 @@
 //! What the Rust side of a small feature may name (`docs/architecture/small-features.md`): no other
 //! feature (T18), of the app and its crates only what is listed here (T18), what waits only in a fetch
-//! or an act, and what changes a file only where an act performs (T8). It does not see what a program
-//! changes, nor what a plugin does.
+//! or an act, what changes a file only where an act performs, and a disk only through the folder a
+//! person granted (T8). It does not see what a program reads or changes, nor what a plugin does.
 
 use std::collections::BTreeSet;
 
@@ -14,11 +14,32 @@ use crate::words;
 
 /// What a feature may name of the app and its crates, each with what it is for. What writes stays off
 /// it: a feature that keeps a change asks for it with an act.
-const MAY_USE: [(&str, &str); 3] = [
+const MAY_USE: [(&str, &str); 6] = [
     ("MAIN_WINDOW_LABEL", "to find the window"),
     ("act_door", "to list its operations"),
     ("atlas_contract", "to write an operation"),
+    ("vault::AskedVault", "to take the folder the page names"),
+    ("vault::VaultFiles", "to read it"),
+    ("vault::VaultRefused", "to say why it was not read"),
 ];
+/// The features that reach a disk other than through `VaultFiles`, each with what it reads there. Such
+/// a read has its section in `.claude/rules/surface-exceptions.md` too.
+pub const REACHES_ELSEWHERE: [(&str, &str); 0] = [];
+/// What opens a file or asks a disk about one, by a path.
+const ASKS_A_DISK: [&str; 10] = [
+    "canonicalize",
+    "exists",
+    "is_dir",
+    "is_file",
+    "is_symlink",
+    "metadata",
+    "read_dir",
+    "read_link",
+    "symlink_metadata",
+    "try_exists",
+];
+/// What an `AskedVault` answers with the path of the folder, or with all that the app may do in it.
+const HANDS_OUT_THE_FOLDER: [&str; 2] = ["as_named", "granted"];
 /// The functions of `std::fs` and `File` that change a file or a folder.
 const CHANGES: [&str; 14] = [
     "copy",
@@ -42,7 +63,11 @@ const THREE_WAYS: &str = "What has no way back is an act, a person's file is a c
                           and a repository's change is a command that takes a turn: `pnpm operation:new \
                           -- --kind=act` asks which, and writes it";
 
-pub fn offences(modules: &[Module], crates: &BTreeSet<String>) -> Vec<String> {
+pub fn offences(
+    modules: &[Module],
+    crates: &BTreeSet<String>,
+    elsewhere: &[(&str, &str)],
+) -> Vec<String> {
     let kinds = operations::kinds(modules);
     let of_kind = |kind: &str| -> BTreeSet<&str> {
         let held = kinds.iter().filter(|(_, kinds)| kinds.contains(&kind));
@@ -63,15 +88,19 @@ pub fn offences(modules: &[Module], crates: &BTreeSet<String>) -> Vec<String> {
                     offences.insert(another_feature(shown, other));
                 }
                 Some([_, FEATURES, ..] | [_]) => {}
-                Some([_, named, ..]) => offences.extend(not_listed(shown, named)),
+                Some([_, named @ ..]) => offences.extend(not_listed(shown, named)),
+                None if path.len() == 1 => offences.extend(whole_folder(shown, path)),
                 _ => {
                     if let [first, _, ..] = path.as_slice()
                         && crates.contains(first)
                     {
-                        offences.extend(not_listed(shown, first));
+                        offences.extend(not_listed(shown, &[first.as_str()]));
                     }
                 }
             }
+        }
+        if !elsewhere.iter().any(|(feature, _)| feature == own) {
+            offences.extend(disk_by_itself(shown, &paths));
         }
         // A fetch or an act may stand on modules of its own, below its file.
         let is_below = |files: &BTreeSet<&str>| {
@@ -178,16 +207,51 @@ fn wait(shown: &str, paths: &[Vec<String>], operations: &BTreeSet<String>) -> Op
     })
 }
 
-fn not_listed(shown: &str, other: &str) -> Option<String> {
-    if MAY_USE.iter().any(|(listed, _)| *listed == other) {
+fn not_listed(shown: &str, named: &[&str]) -> Option<String> {
+    let is_listed = |(listed, _): &(&str, &str)| {
+        let listed: Vec<&str> = listed.split("::").collect();
+        named.starts_with(&listed)
+    };
+    if MAY_USE.iter().any(is_listed) {
         return None;
     }
+    let other = named.join("::");
     let listed = MAY_USE.map(|(name, why)| format!("`{name}` {why}"));
     Some(format!(
         "[T18] `{shown}` uses `{other}` of the app, and a feature uses only {}. {THREE_WAYS}. \
          What only reads is listed in `MAY_USE` of \
          `structure_rules/feature_folders.rs` with what it is for",
         listed.join(", ")
+    ))
+}
+
+/// The folder itself, taken out of what gives a feature its files.
+fn whole_folder(shown: &str, path: &[String]) -> Option<String> {
+    let asked = path
+        .iter()
+        .find(|part| HANDS_OUT_THE_FOLDER.contains(&part.as_str()))?;
+    Some(format!(
+        "[T18] `{shown}` asks a folder for `{asked}`, which hands out its path: a feature asks \
+         `AskedVault::files` for its files by name, and `claim` for what its act claims"
+    ))
+}
+
+/// A disk this feature reaches with a path of its own, where no grant was asked.
+fn disk_by_itself(shown: &str, paths: &[Vec<String>]) -> Option<String> {
+    let path = paths.iter().find(|path| {
+        path.windows(2)
+            .any(|pair| matches!(pair, [of, _] if of == "fs" || of == "File"))
+            || path.iter().any(|part| part == "OpenOptions")
+            || path
+                .last()
+                .is_some_and(|last| ASKS_A_DISK.contains(&last.as_str()))
+    })?;
+    Some(format!(
+        "[T8] `{shown}` reaches a disk by itself with `{}`, where nobody asked whether the person \
+         granted it: take the folder as an `AskedVault` and read it with `files()`. What lies \
+         outside every open folder is listed in `REACHES_ELSEWHERE` of \
+         `structure_rules/feature_folders.rs` with what is read there",
+        path.join("::")
     ))
 }
 

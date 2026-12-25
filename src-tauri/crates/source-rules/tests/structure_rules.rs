@@ -133,7 +133,11 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
 
     let crates = source.crates.keys().cloned().collect();
     let mut app = app_crate::read(&source.modules, &crates);
-    offences.extend(feature_folders::offences(&source.modules, &crates));
+    offences.extend(feature_folders::offences(
+        &source.modules,
+        &crates,
+        &feature_folders::REACHES_ELSEWHERE,
+    ));
     assert!(!app.now.shell_commands.is_empty(), "no handler list read");
     app.now.kept_names = names
         .union(&app.now.commands)
