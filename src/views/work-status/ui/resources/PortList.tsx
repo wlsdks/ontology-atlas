@@ -117,8 +117,11 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
     if (arrives === null || arrivedAt.current === focusPort) return;
     arrivedAt.current = focusPort;
     const row = rowOf(arrives);
-    row?.scrollIntoView({ block: 'nearest' });
-    row?.focus({ preventScroll: true });
+    if (!row) return;
+    row.scrollIntoView({ block: 'nearest' });
+    row.focus({ preventScroll: true });
+    row.dataset.arrived = '';
+    row.addEventListener('blur', () => delete row.dataset.arrived, { once: true });
   });
 
   // The pressed button is gone while the server stops, so its row keeps the keyboard; what the answer

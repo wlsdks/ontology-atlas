@@ -242,6 +242,16 @@ test("a pressed program row marks its session's port", async ({ page }) => {
   await expect(port(page, 5173)).not.toHaveAttribute("data-marked", "true");
 });
 
+test("a port pressed in the toolbar with the mouse rings its bar until the keyboard leaves it", async ({ page }) => {
+  await openResources(page, CALM);
+  const ring = () => port(page, 3000).evaluate((bar) => getComputedStyle(bar, "::after").boxShadow);
+  await page.locator('[data-vital="ports"]').getByRole("button", { name: ":3000" }).click();
+  await expect(port(page, 3000)).toBeFocused();
+  await expect.poll(ring).toContain("inset");
+  await page.getByTestId("monitor-ports").getByRole("heading").first().focus();
+  await expect.poll(ring).toBe("none");
+});
+
 test("with the read off there is one sentence and the switch, and no figure", async ({ page }) => {
   await openResources(page, CALM);
   await page.getByTestId("work-status-reads-open").click();

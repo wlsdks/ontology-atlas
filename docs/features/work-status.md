@@ -52,7 +52,7 @@ Mac only.
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
 tab. A figure that was not read, or whose read is off, is a word, never a zero;
 after a hide the last figures stay dim with their age until the next read. A
-press on CPU or memory opens Resources, and one on a port opens its row there.
+press on CPU or memory opens Resources, and one on a port opens its row there and rings it until the person moves on.
 Red means the computer is overloaded, by the rule under Load. On the other three
 tabs an amber button names the session that has waited longest and opens it.
 
