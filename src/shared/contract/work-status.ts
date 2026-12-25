@@ -718,6 +718,10 @@ export type PushTarget = { remote: string, refspecs: Array<string>, };
  */
 export type RuleNews = {
 /**
+ * Atlas clears by itself in some repository.
+ */
+isOn: boolean,
+/**
  * Free now on the fullest disk where a rule can clear no more; `null` while there is none.
  */
 shortFreeBytes: ByteSize | null,
