@@ -2,12 +2,15 @@ import type { ReactNode, Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 
 import { FOCUS_CLASS } from '../work-classes';
 import type { Panel } from './panels';
 
 const WORDS = { list: ['foldList', 'openList'], result: ['foldResult', 'openResult'] } as const;
 const KEYS = { list: '⌘B', result: '⌥⌘B' };
+/** A terminal's program has Control+B, so the app's own key has Shift beside it. */
+const KEYS_ON_LINUX = { list: 'Ctrl+Shift+B', result: 'Ctrl+Shift+Alt+B' };
 const PLATE_X = { list: 4, result: 10.4 };
 const LINE_X = { list: 6.8, result: 11.2 };
 
@@ -34,7 +37,7 @@ export function PanelButton({ panel, isOpen, onPress, marks, said, className, re
       data-testid={`work-panel-${panel}`}
       aria-expanded={isOpen}
       aria-label={said ? `${word}, ${said}` : word}
-      title={`${word} ${KEYS[panel]}`}
+      title={`${word} ${(isApplePlatform() ? KEYS : KEYS_ON_LINUX)[panel]}`}
       // A press by pointer leaves the typing where it is, in a terminal most of the time.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPress}

@@ -31,9 +31,14 @@ describe('attachLinks', () => {
     expect(addon.pattern.exec(line)?.[0]).toBe(address);
   });
 
-  it('opens a web link with Command and a click, and nothing else', () => {
-    const command = { metaKey: true } as MouseEvent;
-    const plain = { metaKey: false } as MouseEvent;
+  it.each([
+    ['Command on a Mac', 'MacIntel', { metaKey: true }, { ctrlKey: true }],
+    ['Control on Linux', 'Linux x86_64', { ctrlKey: true }, { metaKey: true }],
+  ])('opens a web link with %s and a click, and nothing else', (_name, platform, held, other) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+    invoke.mockClear();
+    const command = held as MouseEvent;
+    const plain = other as MouseEvent;
     addon.activate(plain, 'https://example.com');
     for (const address of ['file:///etc/passwd', 'vscode://open', 'javascript:alert(1)']) {
       terminal.options.linkHandler?.activate(command, address, {} as never);

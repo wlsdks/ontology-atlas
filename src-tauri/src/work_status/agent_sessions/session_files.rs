@@ -5,7 +5,6 @@
 //! every path stay in Rust.
 
 mod file_read;
-mod homes;
 mod records;
 mod steps;
 mod subagents;
@@ -17,6 +16,7 @@ mod trail;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use super::homes::project_folders;
 use super::parse::SessionKey;
 use super::plain_text::PlainText;
 use super::session_facts::{SessionFacts, SubagentsRead, SubagentsStatus};
@@ -25,8 +25,6 @@ use crate::work_status::step_trail::{HandKey, KnownHand};
 use file_read::FileRead;
 use records::Record;
 use subagents::{MetaSays, Subagent, in_order, listed_ids, transcript_path};
-
-pub(crate) use homes::{config_homes, holds_conversation};
 
 /// Subagent ids a session's notifications ended, kept so each is never read again.
 const ENDED_CAP: usize = 4096;
@@ -218,7 +216,7 @@ impl Followed {
         let has_accepted = self.accepted().is_some();
         if !has_accepted {
             let cwd = target.cwd.to_string_lossy();
-            for folder in homes::project_folders(homes, &cwd) {
+            for folder in project_folders(homes, &cwd) {
                 if !self.files.iter().any(|file| file.folder == folder) {
                     self.files.push(SessionFile::new(folder, target.key));
                 }

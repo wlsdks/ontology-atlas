@@ -3,21 +3,52 @@ use std::path::Path;
 
 use crate::account::Account;
 
-/// What a program started from the Dock has for a `PATH`; the shell's own files add the rest.
-const SYSTEM_PATH: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
+/// What a program started from the desktop has for a `PATH`; the shell's own files add the rest.
+const SYSTEM_PATH: &str = if cfg!(target_os = "macos") {
+    "/usr/bin:/bin:/usr/sbin:/sbin"
+} else {
+    "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
+};
 
 /// Read by programs to know which terminal they run in.
 const TERMINAL_NAME: &str = "Ontology_Atlas";
 
-/// The only variables taken from Atlas's own environment: what macOS sets for each login of this
+/// For an account that has none. Each system has its own without an install.
+const LANGUAGE: &str = if cfg!(target_os = "macos") {
+    "en_US.UTF-8"
+} else {
+    "C.UTF-8"
+};
+
+/// The only variables taken from Atlas's own environment: what the system sets for each login of this
 /// account, and the person's language. Everything else Atlas was started with stays out.
-const OF_THE_LOGIN: [&str; 6] = [
+#[cfg(target_os = "macos")]
+const OF_THE_LOGIN: &[&str] = &[
     "TMPDIR",
     "SSH_AUTH_SOCK",
     "__CF_USER_TEXT_ENCODING",
     "LANG",
     "LC_ALL",
     "LC_CTYPE",
+];
+
+/// As on macOS, and where the person's screen and session are: a program opens the browser to sign in,
+/// reads a picture from the clipboard and asks the keyring through them.
+#[cfg(not(target_os = "macos"))]
+const OF_THE_LOGIN: &[&str] = &[
+    "TMPDIR",
+    "SSH_AUTH_SOCK",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "DISPLAY",
+    "XAUTHORITY",
+    "WAYLAND_DISPLAY",
+    "XDG_RUNTIME_DIR",
+    "XDG_SESSION_TYPE",
+    "XDG_CURRENT_DESKTOP",
+    "KDE_SESSION_VERSION",
+    "DBUS_SESSION_BUS_ADDRESS",
 ];
 
 /// The whole environment a terminal's shell starts with. `held` answers what Atlas itself has.
@@ -37,16 +68,13 @@ pub(crate) fn environment(
         ("COLORTERM", "truecolor".into()),
         ("TERM_PROGRAM", TERMINAL_NAME.into()),
     ];
-    let of_the_login =
-        OF_THE_LOGIN.map(|name| (name, held(name).filter(|value| !value.is_empty())));
-    variables.extend(
-        of_the_login
-            .into_iter()
-            .filter_map(|(name, value)| Some((name, value?))),
-    );
+    variables.extend(OF_THE_LOGIN.iter().filter_map(|name| {
+        let value = held(name).filter(|value| !value.is_empty())?;
+        Some((*name, value))
+    }));
     // A program started from the Dock has no language, and a shell without one breaks Korean.
     if !variables.iter().any(|(name, _)| *name == "LANG") {
-        variables.push(("LANG", "en_US.UTF-8".into()));
+        variables.push(("LANG", LANGUAGE.into()));
     }
     variables
 }
@@ -79,8 +107,8 @@ mod tests {
             languages[0].1.clone()
         };
         assert_eq!(language(&[("LANG", "ko_KR.UTF-8")]), "ko_KR.UTF-8");
-        assert_eq!(language(&[]), "en_US.UTF-8");
-        assert_eq!(language(&[("LANG", "")]), "en_US.UTF-8");
+        assert_eq!(language(&[]), LANGUAGE);
+        assert_eq!(language(&[("LANG", "")]), LANGUAGE);
     }
 
     #[test]
@@ -91,6 +119,7 @@ mod tests {
             ("PATH", "/planted"),
             ("CLAUDE_CONFIG_DIR", "/planted"),
             ("ANTHROPIC_API_KEY", "planted"),
+            ("LD_LIBRARY_PATH", "/planted"),
             ("SSH_AUTH_SOCK", "/agent"),
         ]);
         assert!(

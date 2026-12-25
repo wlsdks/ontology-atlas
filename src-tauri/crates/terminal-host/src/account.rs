@@ -3,9 +3,13 @@ use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-/// The shell macOS gives an account, and the one a Claude Code line runs in when the person's own
+/// The shell the system gives an account, and the one a Claude Code line runs in when the person's own
 /// shell does not read that line.
-pub(crate) const SYSTEM_SHELL: &str = "/bin/zsh";
+pub(crate) const SYSTEM_SHELL: &str = if cfg!(target_os = "macos") {
+    "/bin/zsh"
+} else {
+    "/bin/bash"
+};
 
 /// The person's account as the system records it, whatever `$SHELL` or `$HOME` say.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,9 +91,8 @@ unsafe fn copied(text: *const libc::c_char) -> Option<OsString> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_shell_is_the_account_record_s_and_not_the_variable_s() {
-        let account = Account::of_this_person().expect("this person has an account");
+    #[cfg(target_os = "macos")]
+    fn recorded_shell(account: &Account) -> Option<String> {
         let recorded = std::process::Command::new("/usr/bin/dscl")
             .args([".", "-read"])
             .arg(Path::new("/Users").join(&account.name))
@@ -97,8 +100,24 @@ mod tests {
             .output()
             .unwrap();
         let recorded = String::from_utf8(recorded.stdout).unwrap();
-        // A directory account has no local record to compare with.
-        if let Some(shell) = recorded.trim().strip_prefix("UserShell: ") {
+        Some(recorded.trim().strip_prefix("UserShell: ")?.to_string())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn recorded_shell(account: &Account) -> Option<String> {
+        let accounts = std::fs::read_to_string("/etc/passwd").unwrap();
+        let name = account.name.to_str()?;
+        accounts.lines().find_map(|line| {
+            let mut fields = line.split(':');
+            (fields.next() == Some(name)).then(|| fields.next_back().unwrap_or_default().into())
+        })
+    }
+
+    #[test]
+    fn the_shell_is_the_account_record_s_and_not_the_variable_s() {
+        let account = Account::of_this_person().expect("this person has an account");
+        // An account of a directory may have no local record to compare with.
+        if let Some(shell) = recorded_shell(&account) {
             assert_eq!(account.shell, usable_shell(shell.into()));
         }
         assert!(account.home.is_absolute());
