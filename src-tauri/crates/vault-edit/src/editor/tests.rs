@@ -287,6 +287,15 @@ fn a_rename_follows_the_title_heading_only_when_it_names_the_old_title() {
     );
 }
 
+#[test]
+fn a_renamed_title_heading_keeps_the_line_ending_and_the_mark_of_its_file() {
+    let raw = "\u{feff}---\r\ntitle: Pay\r\n---\r\n\r\n# Pay\r\n\r\nTakes money.\r\n";
+    assert_eq!(
+        editor_rename_heading(raw, "Pay", "Charge"),
+        raw.replace("# Pay", "# Charge")
+    );
+}
+
 const OWN: &str = "0f1e2d3c-4b5a-4678-9abc-def012345678";
 const FRESH: &str = "1f1e2d3c-4b5a-4678-9abc-def012345678";
 

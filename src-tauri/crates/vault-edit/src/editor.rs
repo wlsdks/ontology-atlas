@@ -673,20 +673,28 @@ static TITLE_HEADING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^ {0,3}#\s+(.+?)(?:\s+#+)?\s*$").expect("the heading pattern"));
 
 /// `raw` with its title heading, the first line of the body that is not blank, renamed from
-/// `previous` to `next`; unchanged when that line is no heading or names something else.
+/// `previous` to `next`; unchanged when that line is no heading or names something else. The line
+/// keeps its ending.
 pub fn editor_rename_heading(raw: &str, previous: &str, next: &str) -> String {
-    let head = FRONTMATTER_BLOCK.find(raw).map_or(0, |found| found.end());
-    let (frontmatter, body) = raw.split_at(head);
-    let mut lines: Vec<&str> = body.split('\n').collect();
-    let Some(first) = lines.iter_mut().find(|line| !trim(line).is_empty()) else {
+    let text = raw.strip_prefix(BYTE_ORDER_MARK).unwrap_or(raw);
+    let frontmatter_end = FRONTMATTER_BLOCK.find(text).map_or(0, |found| found.end());
+    let (_, body) = text.split_at(frontmatter_end);
+    let blank_lines_len: usize = body
+        .split_inclusive('\n')
+        .take_while(|line| trim(line).is_empty())
+        .map(str::len)
+        .sum();
+    let (before_heading, from_heading) = raw.split_at(raw.len() - body.len() + blank_lines_len);
+    let line = from_heading.split('\n').next().unwrap_or(from_heading);
+    let heading = line.strip_suffix('\r').unwrap_or(line);
+    let is_previous_title = TITLE_HEADING
+        .captures(heading)
+        .is_some_and(|found| trim(&found[1]) == trim(previous));
+    if !is_previous_title {
         return raw.to_string();
-    };
-    let renamed = match TITLE_HEADING.captures(first) {
-        Some(heading) if trim(&heading[1]) == trim(previous) => format!("# {}", trim(next)),
-        _ => return raw.to_string(),
-    };
-    *first = &renamed;
-    format!("{frontmatter}{}", lines.join("\n"))
+    }
+    let (_, after_heading) = from_heading.split_at(heading.len());
+    format!("{before_heading}# {}{after_heading}", trim(next))
 }
 
 /// What a key edit may carry besides its keys: a relation the meaning editor changes and the
