@@ -24,7 +24,7 @@ use regex::{Captures, Regex};
 use vault_document::schema::{
     Currentness, REVIEWED_DIGEST_KEY, is_node_uid, review_currentness, review_digest,
 };
-use vault_document::{Document, LoadedDocument, RawShape, tail_of};
+use vault_document::{Document, LoadedDocument, RawShape, ReferenceIndex, tail_of};
 
 use crate::backlink_rewrite::{
     KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten,
@@ -661,13 +661,15 @@ pub struct EditorAlongside<'a> {
 
 /// `text`, already given its key edits, with what `alongside` asks: a relation written (and the
 /// one it replaces taken away) or, with no new side, the old one removed; then the heading renamed.
+/// `notes` are the vault's, needed only for a relation.
 pub fn editor_alongside(
+    notes: &ReferenceIndex<'_>,
     text: String,
     alongside: &EditorAlongside<'_>,
 ) -> Result<String, EditRefusal> {
     let text = match (alongside.relation_from, alongside.relation_to) {
-        (from, Some(to)) => editor_relation_change(&text, from, to, alongside.why)?,
-        (Some(from), None) => editor_relation_removal(&text, from)?,
+        (from, Some(to)) => editor_relation_change(notes, &text, from, to, alongside.why)?,
+        (Some(from), None) => editor_relation_removal(notes, &text, from)?,
         (None, None) => text,
     };
     Ok(match alongside.heading {

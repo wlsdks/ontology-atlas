@@ -220,7 +220,14 @@ fn a_wildcard_that_may_match_a_link_out_of_the_project_asks() {
         project.code.join("src/deep/er/away"),
     )
     .unwrap();
+    // As a Mac's archive writes it, in parts; zsh reads the name composed.
+    std::os::unix::fs::symlink(
+        project.base.join("outside"),
+        project.code.join("src/deep/e\u{301}t"),
+    )
+    .unwrap();
     for command in [
+        "ls <P>/src/deep/\u{e9}*",
         "ls <P>/src/o*",
         "ls <P>/src/ou?",
         "ls <P>/src/[o]ut",
@@ -238,7 +245,7 @@ fn a_wildcard_that_may_match_a_link_out_of_the_project_asks() {
         "ls <P>/src/a*",
         "wc -l <P>/src/*.js",
         "ls <P>/sr*/app.js",
-        "ls <P>/src/deep/*",
+        "ls <P>/src/deep/a*",
         "ls <P>/src/nothing-*",
     ] {
         assert!(project.reads(command), "{command} should pass");

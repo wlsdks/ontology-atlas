@@ -4,6 +4,7 @@
 
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
+use vault_document::nfc;
 
 use super::placement::{
     is_hidden_or_control, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
@@ -695,7 +696,8 @@ fn every_expansion_stays_inside(roots: &[PathBuf], root: &Path, names: &[String]
 }
 
 /// Whether a shell may expand `pattern` to `name`. Shells read `[…]` in their own ways, so a pattern
-/// that holds one may match anything.
+/// that holds one may match anything. A letter outside ASCII is compared in every way one reads it: as
+/// it is written, composed (zsh on a Mac), and by its bytes (any shell in the C locale).
 fn may_match(pattern: &str, name: &str) -> bool {
     if name.starts_with('.') {
         return false;
@@ -703,8 +705,18 @@ fn may_match(pattern: &str, name: &str) -> bool {
     if pattern.contains('[') {
         return true;
     }
-    let pattern: Vec<char> = pattern.chars().collect();
-    let name: Vec<char> = name.chars().collect();
+    if pattern.is_ascii() && name.is_ascii() {
+        return matches_letters(pattern.chars(), name.chars());
+    }
+    let as_letters = |text: &str| text.bytes().map(char::from).collect::<String>();
+    matches_letters(pattern.chars(), name.chars())
+        || matches_letters(nfc(pattern).chars(), nfc(name).chars())
+        || matches_letters(as_letters(pattern).chars(), as_letters(name).chars())
+}
+
+/// Whether `pattern`, of letters, `*` and `?`, matches the whole of `name`.
+fn matches_letters(pattern: impl Iterator<Item = char>, name: impl Iterator<Item = char>) -> bool {
+    let name: Vec<char> = name.collect();
     // `matches[n]`: the pattern read so far matches the first `n` characters of the name.
     let mut matches: Vec<bool> = std::iter::once(true)
         .chain(name.iter().map(|_| false))

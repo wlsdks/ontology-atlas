@@ -18,7 +18,7 @@ mod meanwhile_tests;
 mod tests;
 
 use confined_files::VaultRoot;
-use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
+use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault, ReferenceIndex};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields,
     NodeUids, PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_as_own_note,
@@ -182,7 +182,13 @@ fn plan_frontmatter(
     let note = read_note(&vault, slug)?.ok_or_else(|| missing(slug))?;
     check_version(slug, of, &note)?;
     check_patch(&fields_of(&note.text), changes)?;
-    let mut after = editor_alongside(editor_edit_frontmatter(&note.text, changes), alongside)
+    let documents = match (alongside.relation_from, alongside.relation_to) {
+        (None, None) => None,
+        _ => Some(load_documents(&vault)?),
+    };
+    let notes = ReferenceIndex::new(documents.as_deref().unwrap_or_default());
+    let edited = editor_edit_frontmatter(&note.text, changes);
+    let mut after = editor_alongside(&notes, edited, alongside)
         .map_err(|refusal| EditErrorCode::EditRefused.with(refusal))?;
     if after != note.text {
         after = identified(&vault, slug, Some(&note.text), after)?;

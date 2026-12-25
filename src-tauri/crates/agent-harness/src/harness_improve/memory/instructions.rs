@@ -6,6 +6,7 @@
 //! module's tests from disk and by `instruction-bytes.fixture.test.ts` through the scan.
 
 use super::super::contract::{ConfigFs, EntryKind, Reason};
+use agent_file_scan::rule_globs;
 use connected_code::harness_source::scope::is_denied_name;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -58,10 +59,6 @@ fn is_js_line_end(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
-}
-
 /// `text` with each match of `open…close` removed, shortest first, as a global lazy regex does.
 fn without_spans(text: &str, open: &str, close: &str, inner: impl Fn(char) -> bool) -> String {
     let mut out = String::with_capacity(text.len());
@@ -104,105 +101,6 @@ pub(crate) fn imports_agents_md(claude_md: &str) -> bool {
     })
 }
 
-/// Line starts of `text` as multiline `^` sees them.
-fn line_starts(text: &str) -> impl Iterator<Item = usize> + '_ {
-    std::iter::once(0).chain(
-        text.char_indices()
-            .filter(|(_, c)| is_js_line_end(*c))
-            .map(|(at, c)| at + c.len_utf8()),
-    )
-}
-
-/// The line from `at` up to its terminator, and the index just past that terminator if any.
-fn line_at(text: &str, at: usize) -> (&str, Option<usize>) {
-    let rest = &text[at..];
-    match rest.char_indices().find(|(_, c)| is_js_line_end(*c)) {
-        Some((offset, c)) => (&rest[..offset], Some(at + offset + c.len_utf8())),
-        None => (rest, None),
-    }
-}
-
-fn is_tab_or_space(c: char) -> bool {
-    c == ' ' || c == '\t'
-}
-
-/// `[ \t]+-[ \t]*.*`: a list line; `Some(item)` holds what follows the dash.
-fn list_line(line: &str) -> Option<&str> {
-    let rest = line.trim_start_matches(is_tab_or_space);
-    if rest.len() == line.len() {
-        return None;
-    }
-    rest.strip_prefix('-')
-}
-
-fn unquote(glob: &str) -> &str {
-    let glob = js_trim(glob);
-    let glob = glob.strip_prefix(['"', '\'']).unwrap_or(glob);
-    glob.strip_suffix(['"', '\'']).unwrap_or(glob)
-}
-
-/// The frontmatter's body: `/^---\n([\s\S]*?)\n---/`.
-fn frontmatter(text: &str) -> Option<&str> {
-    let rest = text.strip_prefix("---\n")?;
-    let end = rest.find("\n---")?;
-    Some(&rest[..end])
-}
-
-/// Whether `ruleGlobs` in `scope-declarations.ts` finds any glob: a rule with none is always
-/// loaded.
-pub(crate) fn has_rule_globs(text: &str) -> bool {
-    let Some(head) = frontmatter(text) else {
-        return false;
-    };
-    // `^paths:[ \t]*\n((?:[ \t]+-[ \t]*.*\n?)+)`: the first block form decides.
-    for start in line_starts(head) {
-        let (line, next) = line_at(head, start);
-        let Some(after) = line.strip_prefix("paths:") else {
-            continue;
-        };
-        let ends_in_newline = next.is_some_and(|next| head[..next].ends_with('\n'));
-        if !after.chars().all(is_tab_or_space) || !ends_in_newline {
-            continue;
-        }
-        let mut at = next;
-        let mut items = Vec::new();
-        while let Some(position) = at {
-            let (line, next) = line_at(head, position);
-            let Some(item) = list_line(line) else {
-                break;
-            };
-            items.push(item);
-            if !next.is_some_and(|next| head[..next].ends_with('\n')) {
-                break;
-            }
-            at = next;
-        }
-        if items.is_empty() {
-            continue;
-        }
-        // `^[ \t]+-[ \t]*(.+?)[ \t]*$` needs one character after the dash.
-        return items.iter().any(|item| !item.is_empty());
-    }
-    // `^paths:[ \t]*(\S.*?)[ \t]*$`: the inline forms.
-    for start in line_starts(head) {
-        let (line, _) = line_at(head, start);
-        let Some(after) = line.strip_prefix("paths:") else {
-            continue;
-        };
-        let value = after.trim_start_matches(is_tab_or_space);
-        if value.chars().next().is_none_or(is_js_space) {
-            continue;
-        }
-        let value = value.trim_end_matches(is_tab_or_space);
-        let value = value.strip_prefix('[').unwrap_or(value);
-        let value = value.strip_suffix(']').unwrap_or(value);
-        return unquote(value)
-            .split(',')
-            .any(|glob| !unquote(glob).is_empty());
-    }
-    false
-}
-
 /// The rule over files already read: the TypeScript rule's own inputs.
 pub fn instruction_bytes_of(files: &[InstructionFile]) -> Option<u64> {
     let claude = files.iter().find(|file| file.path == "CLAUDE.md");
@@ -213,7 +111,7 @@ pub fn instruction_bytes_of(files: &[InstructionFile]) -> Option<u64> {
             file.path
                 .strip_prefix(".claude/rules/")
                 .is_some_and(|rest| rest.len() > ".md".len() && rest.ends_with(".md"))
-                && !has_rule_globs(&file.text)
+                && rule_globs(&file.text).is_empty()
         })
         .map(|file| file.bytes)
         .collect();
