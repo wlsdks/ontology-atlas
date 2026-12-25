@@ -17,7 +17,7 @@ metrics:
   divider_frames_run_2: 616
   divider_frames_with_gap_run_2: 237
   divider_gap_pt_max: 14
-  runs_thrown_away: 3
+  runs_thrown_away: 5
   korean_sentences: 10
   korean_sentences_exact: 10
   snapshot_ms_median: 4.4

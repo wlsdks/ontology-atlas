@@ -34,7 +34,7 @@ environment:
   node: "v24.16.0"
   pnpm: "10.34.9"
   rustc: "1.100.1 (20ddd0171 2026-11-25)"
-  models: "lead: claude-opus-5-6 unrecorded; cases: claude-sonnet-5-6 unrecorded; waits: claude-haiku-5-5 unrecorded"
+  models: "lead: claude-opus-5-6 unrecorded; cases: claude-sonnet-5-6 unrecorded; waits: claude-haiku-5-5 unrecorded; typing: claude-haiku-5-5 unrecorded"
   ci_runner: none
   base_commit: "7d7c8d4e5143a9f9e0b2554ddd6a6108a94a172a"
 links:
