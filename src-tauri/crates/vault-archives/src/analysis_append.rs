@@ -164,56 +164,16 @@ fn publish_exclusively(
     name: &std::ffi::CStr,
     contents: &str,
 ) -> Result<bool, String> {
-    use confined_files::directory_handles::{create_new_file_at, link_at, remove_file_at};
-    use std::os::unix::fs::MetadataExt;
-    let temporary_name =
-        std::ffi::CString::new(temporary_name()).map_err(|error| error.to_string())?;
-    let mut temporary = create_new_file_at(parent, temporary_name.as_c_str(), 0o600)
-        .map_err(|error| error.to_string())?;
-    let result = (|| -> Result<bool, String> {
-        if temporary
-            .metadata()
-            .map_err(|error| error.to_string())?
-            .nlink()
-            != 1
-        {
-            return Err("analysis temporary identity changed".into());
-        }
-        temporary
-            .write_all(contents.as_bytes())
-            .map_err(|error| error.to_string())?;
-        temporary.sync_all().map_err(|error| error.to_string())?;
-        if temporary
-            .metadata()
-            .map_err(|error| error.to_string())?
-            .nlink()
-            != 1
-        {
-            return Err("analysis temporary identity changed".into());
-        }
-        // linkat publishes a complete inode and cannot replace an existing name.
-        match link_at(parent, &temporary_name, name) {
-            Ok(()) => {
-                parent.sync_all().map_err(|error| error.to_string())?;
-                Ok(true)
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                existing_matches(parent, name, contents)
-            }
-            Err(error) => Err(error.to_string()),
-        }
-    })();
-    let removed = remove_file_at(parent, &temporary_name);
-    if removed.is_err() && result.is_ok() {
-        return Err("analysis temporary cleanup failed; retry the same record".into());
+    let published = confined_files::folder_entries::create_first_free_entry_with(
+        parent,
+        [name.to_owned()],
+        0o600,
+        |file| file.write_all(contents.as_bytes()),
+    )?;
+    match published {
+        Some(_) => Ok(true),
+        None => existing_matches(parent, name, contents),
     }
-    result
-}
-
-/// The vault-open sweep removes a leftover only under a name it recognises.
-#[cfg(any(unix, test))]
-fn temporary_name() -> String {
-    confined_files::next_create_temporary_name()
 }
 
 /// Windows lacks `openat`: the record's folder is held open and checked on its handle, and the
@@ -256,9 +216,11 @@ mod tests {
         let root = root_temp.path().join(format!(
             "atlas-analysis-leftover-{}-{}",
             std::process::id(),
-            temporary_name()
+            confined_files::next_create_temporary_name()
         ));
-        let leftover = root.join(ARCHIVE_DIRECTORY).join(temporary_name());
+        let leftover = root
+            .join(ARCHIVE_DIRECTORY)
+            .join(confined_files::next_create_temporary_name());
         fs::create_dir_all(leftover.parent().unwrap()).unwrap();
         fs::write(&leftover, "partial").unwrap();
         let root = confined_files::verbatim::canonicalize(root).unwrap();

@@ -60,7 +60,7 @@ pub const PASSES_ON: [&str; 89] = [
     "confined_files::folder_entries::write_entry_atomically_with_guard",
     "confined_files::directory_handles::claim_then_rename_at",
     "confined_files::directory_handles::create_new_file_at",
-    "confined_files::directory_handles::link_at",
+    "confined_files::directory_handles::rename_over_claimed_at",
     "confined_files::directory_handles::link_then_remove_at",
     "confined_files::directory_handles::move_new_at",
     "git_review::held_text::aside::make_link",

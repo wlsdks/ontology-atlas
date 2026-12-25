@@ -301,11 +301,6 @@ pub fn remove_folder_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
     rustix::fs::unlinkat(parent, name, AtFlags::REMOVEDIR).map_err(io::Error::from)
 }
 
-/// Gives `from`'s file the second name `to` in the same folder; never replaces an entry.
-pub fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
-    rustix::fs::linkat(parent, from, parent, to, AtFlags::empty()).map_err(io::Error::from)
-}
-
 /// Moves `from` to the free name `to` in the same folder; an entry already there answers
 /// `AlreadyExists` and is never replaced. It is a rename, not a second name, because macOS tells no
 /// watcher when a file that once had two names is deleted, so the app would list it for good. A

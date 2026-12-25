@@ -41,6 +41,24 @@ fn settings_that_cannot_be_read_keep_checks_off_and_are_not_written_over() {
 }
 
 #[test]
+fn whether_a_newer_atlas_wrote_a_ledger_is_read_once_for_each_version_of_it() {
+    let (world, runtime) = checked_world("asked-once");
+    let store = &runtime.store;
+    let key = world.key();
+    let ledger = store.repo_dir(&key).join("ledger.json");
+    let bytes = std::fs::read(&ledger).expect("a ledger");
+    assert!(!store.keeps_for_newer_atlas(&key).expect("read"));
+
+    // Only the kept answer can say so of this version.
+    store.asked_if_newer().get_mut(&ledger).expect("kept").1 = true;
+    assert!(store.keeps_for_newer_atlas(&key).expect("known"));
+    std::fs::write(&ledger, [&bytes[..], b"\n"].concat()).expect("another version");
+    assert!(!store.keeps_for_newer_atlas(&key).expect("read again"));
+    std::fs::write(&ledger, "{\"schema\": 999}").expect("a newer ledger");
+    assert!(store.keeps_for_newer_atlas(&key).expect("read again"));
+}
+
+#[test]
 fn a_history_file_that_cannot_be_read_is_not_written_over() {
     for name in [
         "state.json",

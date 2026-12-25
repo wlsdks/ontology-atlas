@@ -100,41 +100,31 @@ fn a_newer_meaning_transition_artifact_is_kept_as_it_is() {
     assert!(read_meaning_transition_artifact_text(path, id, digest).is_err());
 }
 
-/// The member is linked and its temporary cannot be removed (the folder turned read-only in
-/// between): the bundle is published, so the call says so, the member reads back, and the same
-/// bundle again finds the identical bytes rather than an identity conflict. The leftover is the
-/// vault-open sweep's.
+/// A member that still has the name of its temporary, as one an earlier Atlas linked can, reads back,
+/// and the same bundle again finds the identical bytes rather than an identity conflict.
 #[cfg(unix)]
 #[test]
-fn a_temporary_left_after_publication_leaves_the_bundle_published_and_retryable() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_temporary_left_beside_a_member_leaves_the_bundle_published_and_retryable() {
     let (root, name, body, artifact) = fixture();
     let id = identity(&root);
     let path = root.to_string_lossy().into_owned();
     let digest = artifact.digest.clone();
     let folder = root.join(".ontology-atlas/meaning-transitions/artifacts");
-    let locked = folder.clone();
-    super::super::confined::on_the_next_link(move || {
-        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    });
     let first = append_meaning_transition_bundle(
         path.clone(),
         id.clone(),
         name.clone(),
         body.clone(),
         vec![artifact],
-    );
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
-    let first = first.unwrap();
+    )
+    .unwrap();
     assert!(first.record_created && first.artifacts[0].created);
-    let leftovers = fs::read_dir(&folder)
-        .unwrap()
-        .filter(|entry| {
-            let name = entry.as_ref().unwrap().file_name();
-            confined_files::is_atlas_temporary(&name.to_string_lossy())
-        })
-        .count();
-    assert_eq!(leftovers, 1);
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+    fs::hard_link(
+        folder.join(&first.artifacts[0].file_name),
+        folder.join(confined_files::next_create_temporary_name()),
+    )
+    .unwrap();
 
     let again = MeaningTransitionArtifactInput {
         digest: digest.clone(),

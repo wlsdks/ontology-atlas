@@ -124,6 +124,12 @@ pub(super) fn commit(turn: &Turn, fix: &FixGround) -> Result<(String, Vec<String
         }
         entries.push((path, entry));
     }
+    let is_gone = |(_, entry): &(_, _)| matches!(entry, staging::Entry::Gone);
+    let null_id = if entries.iter().any(is_gone) {
+        pinned.null_id()?
+    } else {
+        String::new()
+    };
     let mut index_info = Vec::new();
     for (path, entry) in entries {
         let (mode, id) = match entry {
@@ -132,7 +138,7 @@ pub(super) fn commit(turn: &Turn, fix: &FixGround) -> Result<(String, Vec<String
                 pinned.store(turn, &bytes)?,
             ),
             staging::Entry::Link { target } => ("120000", pinned.store(turn, &target)?),
-            staging::Entry::Gone => ("0", pinned.null_id()?),
+            staging::Entry::Gone => ("0", null_id.clone()),
         };
         index_info.extend_from_slice(format!("{mode} {id}\t{path}").as_bytes());
         index_info.push(0);
