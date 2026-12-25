@@ -2,7 +2,7 @@ use super::*;
 #[cfg(target_os = "macos")]
 use crate::acp::isolation::{
     keychain::{
-        DELETE_ITEM, FIND_ITEM, item_of_folder,
+        DELETE_ITEM, FIND_ITEM, Lookup, items_of_folder, look_up, sign_in_items,
         test_support::{Deletion, KeychainStandIn},
     },
     signed_in_here,
@@ -134,7 +134,7 @@ fn a_sign_in_that_may_still_be_stored_stops_the_removal_before_anything_else() {
         let dir = folder_in_use(base, "claude-acp");
         put_chat(&dir, "projects/-vault/chat.jsonl");
         let before = names_in(&dir);
-        let _keychain = keychain(&item_of_folder(&dir));
+        let _keychain = keychain(&sign_in_items(&dir)[0]);
 
         let kept =
             clear_app_folder("claude-acp", base, BRIEFLY).expect_err("the sign-in is still stored");
@@ -162,32 +162,41 @@ fn a_sign_in_that_may_still_be_stored_stops_the_removal_before_anything_else() {
     ));
 }
 
-/// One service can hold an item per account; the sign-in is gone only when all of them are.
+/// The folder's sign-in and the API key a Console sign-in left are items of its own, and one service
+/// can hold an item per account. The sign-in is gone only when all of them are, and then its mark goes.
 #[cfg(target_os = "macos")]
 #[test]
 fn every_item_of_the_folder_goes_before_its_mark() {
     let base = TestFolder::new("clear-items");
-    let dir = folder_in_use(&base, "claude-acp");
-    let service = item_of_folder(&dir);
-    let keychain = KeychainStandIn::holding(&service, 2, Deletion::Works);
+    let dir = isolation_for("claude-acp").expect("the folder").dir(&base);
+    let of_the_folder = items_of_folder(&dir);
+    assert_eq!(of_the_folder.len(), 2, "the sign-in and the API key");
+    for service in &of_the_folder {
+        folder_in_use(&base, "claude-acp");
+        let keychain = KeychainStandIn::holding(service, 2, Deletion::Works);
 
-    remove_app_login("claude-acp", &dir, BRIEFLY).expect("the sign-in is gone");
+        remove_app_login("claude-acp", &dir, BRIEFLY).expect("the sign-in is gone");
 
-    let verbs: Vec<String> = keychain
-        .calls()
-        .iter()
-        .map(|call| {
-            assert_eq!(call[1..], ["-s", &service], "another item was asked about");
-            call[0].clone()
-        })
-        .collect();
-    assert_eq!(
-        verbs,
-        [FIND_ITEM, DELETE_ITEM, FIND_ITEM, DELETE_ITEM, FIND_ITEM]
-    );
-    assert!(!signed_in_here(&dir));
-    assert!(!dir.join(".credentials.json").exists());
-    assert!(dir.join("settings.json").exists());
+        assert_eq!(
+            look_up(service),
+            Lookup::Absent,
+            "{service} is still stored"
+        );
+        for call in keychain.calls() {
+            assert!([FIND_ITEM, DELETE_ITEM].contains(&call[0].as_str()));
+            assert!(
+                of_the_folder.contains(&call[2]),
+                "not the folder's: {call:?}"
+            );
+        }
+        assert!(!signed_in_here(&dir));
+        assert!(!dir.join(".credentials.json").exists());
+        assert!(dir.join("settings.json").exists());
+    }
+    folder_in_use(&base, "claude-acp");
+    let _keychain = KeychainStandIn::holding(&of_the_folder[1], 1, Deletion::Fails);
+    remove_app_login("claude-acp", &dir, BRIEFLY).expect_err("the key is still stored");
+    assert!(signed_in_here(&dir), "the mark went before the last item");
 }
 
 /// Deleting a missing item can raise a macOS approval dialog, so it is only looked for.
@@ -201,7 +210,11 @@ fn a_missing_item_is_never_deleted_and_codex_has_none_to_look_for() {
     clear_app_folder("codex-acp", &base, BRIEFLY).expect("cleared");
     assert!(keychain.calls().is_empty());
     clear_app_folder("claude-acp", &base, BRIEFLY).expect("cleared");
-    assert_eq!(keychain.calls(), [[FIND_ITEM, "-s", &item_of_folder(&dir)]]);
+    let looked_for: Vec<Vec<String>> = items_of_folder(&dir)
+        .into_iter()
+        .map(|item| vec![FIND_ITEM.into(), "-s".into(), item])
+        .collect();
+    assert_eq!(keychain.calls(), looked_for);
 }
 
 /// macOS may ask for the password first. A press waits while the person types it.
@@ -210,8 +223,8 @@ fn a_missing_item_is_never_deleted_and_codex_has_none_to_look_for() {
 fn a_deletion_waits_for_a_password_longer_than_a_lookup_does() {
     let base = TestFolder::new("clear-password");
     let dir = folder_in_use(&base, "claude-acp");
-    let service = item_of_folder(&dir);
-    let _keychain = KeychainStandIn::holding(&service, 1, Deletion::WorksAfterAPassword);
+    let service = &sign_in_items(&dir)[0];
+    let _keychain = KeychainStandIn::holding(service, 1, Deletion::WorksAfterAPassword);
     clear_app_folder("claude-acp", &base, PASSWORD_DIALOG_TIME).expect("the sign-in is gone");
     assert!(!dir.exists());
 }

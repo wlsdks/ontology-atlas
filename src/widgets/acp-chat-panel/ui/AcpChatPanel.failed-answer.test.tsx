@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAcpRuntimesChanged, announceAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 
 import { keptPanels } from '../model/kept-panels';
@@ -299,6 +299,18 @@ describe('a Claude sign-in that ended', () => {
     expect(count('session/prompt')).toBe(1);
     expect(box().value).toBe('What is a refund?');
     expect(screen.queryByTestId('acp-chat-error')).toBeNull();
+  });
+
+  it('reopens once Agents finds a sign-in made in a terminal, and again only when it finds one again', async () => {
+    answerNative(async () => 'app');
+    await failSignedOut();
+    act(() => announceAgentReady('codex-acp'));
+    expect(count('initialize')).toBe(1);
+    act(() => announceAgentReady('claude-acp'));
+    await reopenAt(2);
+    expect(count('session/prompt')).toBe(1);
+    act(() => announceAgentReady('claude-acp'));
+    expect(count('initialize'), 'a chat that is open stays as it is').toBe(2);
   });
 
   it('has the check lead to Agents too, and signs nobody in', async () => {

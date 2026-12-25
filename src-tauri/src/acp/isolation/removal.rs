@@ -49,9 +49,7 @@ pub(crate) fn kept_for(runtime_id: &str, app_data_dir: &Path) -> Kept {
         KeptSignIn::None
     } else {
         match held_in(&config_dir) {
-            Held::Own => KeptSignIn::App,
-            #[cfg(target_os = "macos")]
-            Held::Copy => KeptSignIn::App,
+            Held::Own | Held::Unmarked => KeptSignIn::App,
             Held::Nothing => KeptSignIn::None,
             #[cfg(target_os = "macos")]
             Held::Unanswered => KeptSignIn::Unknown,
@@ -159,8 +157,8 @@ pub(crate) fn gone(deletion: io::Result<()>) -> io::Result<()> {
     }
 }
 
-/// Takes the sign-in Atlas keeps for `runtime_id` out of `config_dir`: the keychain item, then the
-/// file or link beside it. The mark that says it was made here goes only after both are gone, so a
+/// Takes the sign-in Atlas keeps for `runtime_id` out of `config_dir`: the keychain items, then the
+/// file or link beside it. The mark that says it was made here goes only after all are gone, so a
 /// sign-in that stays is still known as the person's own. The keychain gets `keychain_limit`.
 fn remove_app_login(
     runtime_id: &str,
@@ -176,7 +174,9 @@ fn remove_app_login(
     };
     #[cfg(target_os = "macos")]
     if spec.keeps_login_in_keychain() {
-        keychain::delete_items(&keychain::item_of_folder(config_dir), keychain_limit)?;
+        for item in keychain::items_of_folder(config_dir) {
+            keychain::delete_items(&item, keychain_limit)?;
+        }
     }
     // A folder that is itself a link holds the files of whoever it points at.
     if !config_dir.is_symlink() {

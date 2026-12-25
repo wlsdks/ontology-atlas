@@ -11,21 +11,20 @@ use std::time::Duration;
 #[cfg(target_os = "macos")]
 use super::NotRemoved;
 #[cfg(target_os = "macos")]
-use super::keychain::{self, Lookup, item_of_folder, look_up};
+use super::keychain::{self, Lookup, look_up, sign_in_items};
 use super::signed_in_here;
 
-/// The file that says no copy is in the folder's keychain item any more, so an item found later is
-/// the person's own, whether or not its sign-in left the mark.
+/// The file that says the copy was deleted, so an item found later is never deleted by a start: an
+/// older Atlas may have brought the copy back, or the person made it. It is not used either.
 #[cfg(target_os = "macos")]
 const NO_COPY_MARK: &str = ".atlas-copies-no-sign-in";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Held {
-    /// A sign-in made for this folder. It may have lapsed.
+    /// A sign-in the person made in Atlas, as the mark beside it says. It may have lapsed.
     Own,
-    /// Only what an earlier Atlas copied. No conversation starts on it.
-    #[cfg(target_os = "macos")]
-    Copy,
+    /// A sign-in without that mark, such as an earlier Atlas's copy. No conversation starts on it.
+    Unmarked,
     Nothing,
     /// Only the keychain could say, and it does not.
     #[cfg(target_os = "macos")]
@@ -34,26 +33,24 @@ pub(super) enum Held {
 
 /// Reads the folder and the attributes of its own item; no secret, and no item of another folder.
 pub(super) fn held_in(config_dir: &Path) -> Held {
-    // An earlier Atlas linked the terminal's file here, so a link is no sign-in of this folder.
-    let own_file = std::fs::symlink_metadata(config_dir.join(".credentials.json"))
-        .is_ok_and(|meta| meta.is_file());
     if signed_in_here(config_dir) {
         return Held::Own;
     }
-    #[cfg(target_os = "macos")]
+    // An earlier Atlas linked the terminal's file here, so a link is no sign-in of this folder.
+    if std::fs::symlink_metadata(config_dir.join(".credentials.json"))
+        .is_ok_and(|meta| meta.is_file())
     {
-        let copied = may_hold_a_copy(config_dir);
-        if own_file && !copied {
-            return Held::Own;
-        }
-        match look_up(&item_of_folder(config_dir)) {
-            Lookup::Present if copied => return Held::Copy,
-            Lookup::Present => return Held::Own,
+        return Held::Unmarked;
+    }
+    #[cfg(target_os = "macos")]
+    for item in sign_in_items(config_dir) {
+        match look_up(&item) {
+            Lookup::Present => return Held::Unmarked,
             Lookup::Unanswered => return Held::Unanswered,
             Lookup::Absent => {}
         }
     }
-    if own_file { Held::Own } else { Held::Nothing }
+    Held::Nothing
 }
 
 /// Every version that could sign in for this folder left a mark after it, and every version that
@@ -77,7 +74,9 @@ pub(super) fn end_copy(config_dir: &Path, limit: Duration) -> Result<(), NotRemo
         return Ok(());
     }
     if may_hold_a_copy(config_dir) {
-        keychain::delete_items(&item_of_folder(config_dir), limit)?;
+        for item in sign_in_items(config_dir) {
+            keychain::delete_items(&item, limit)?;
+        }
         log::info!("acp sign-in: no copy of the terminal's is left");
     }
     std::fs::File::options()

@@ -136,8 +136,7 @@
     "why": "对话与终端分开登录。选择后会打开浏览器。",
     "plan": "Claude 订阅",
     "sso": "组织登录（SSO）",
-    "console": "Anthropic Console",
-    "consoleWhat": "按用量付费。可能会结束这台电脑上的 Claude 订阅登录。"
+    "console": "在终端登录 Anthropic Console 后，这里的对话也会使用该登录。"
   },
   "inAgents": {
     "why": "要开始对话，请先在“智能体”中连接一次 Claude。",
@@ -150,6 +149,9 @@
     "stays": "历史对话和终端的登录保持不变。",
     "confirm": "退出登录",
     "doing": "正在退出登录…",
-    "done": "已退出登录。历史对话已保留。"
+    "done": "已退出登录。历史对话已保留。",
+    "computer": "对话正在使用这台电脑的登录，Atlas 无法将其退出。",
+    "doneComputer": "已删除 Atlas 的登录。对话仍通过这台电脑的登录保持登录状态。",
+    "doneUnknown": "已删除 Atlas 的登录。未能确认是否还有其他登录。"
   }
 }

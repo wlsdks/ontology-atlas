@@ -55,7 +55,7 @@ account. Pass: they do not go back to their old terminal for something missing.
 
 **Chats sign in for themselves** (slice 1). This overturns `e0c8ea7b` and the two sign-in records of 2026-09-08. The price is
 one sign-in, on Claude's row in Agents (`ownSignIn`), before any browser opens; the typed words, past chats and the terminal's
-sign-in stay. Nobody signs in inside a chat: it says so and leads to that row (`inAgents`). The row offers every way the tool offers and picks none; whoever builds it checks the tool's own list. The copy is deleted,
+sign-in stay. Nobody signs in inside a chat: it says so and leads to that row (`inAgents`). The row offers the ways that sign in Atlas's own folder and nothing else, and picks none; Anthropic Console, which signs in the whole computer, is made in a terminal. The copy is deleted,
 never signed out, since it is the terminal's own. What is built on the Agent SDK may be called "Claude Agent", or "Claude" in
 a menu of agents, so the row in Agents reads "Claude" and a chat "Claude Agent". The program stays "Claude Code".
 
@@ -202,3 +202,8 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
   setup card, whose install now ends at the same three rows.
 - 2026-12-25: the owner saw the built card in the chat and moved signing in to Agents. The chat and the setup card beside it end
   in one button to Claude's row, the words typed wait for the person's own Send, and that row has Sign out.
+- 2026-12-25: a security review took Anthropic Console out of the ways to sign in inside Atlas. `claude auth login --console`
+  stores its sign-in outside Atlas's folder, so Sign out here did not undo it and it can end the computer's subscription sign-in.
+  One made in a terminal still works for chats. Sign out now asks again before it says anything, and is not offered
+  while the computer's own sign-in answers. A sign-in in Atlas's folder without the mark of one made in Atlas is not used. A
+  waiting chat opens whenever Agents finds Claude signed in, also from a terminal. Slice 3 has to decide on `consoleWarn` again.

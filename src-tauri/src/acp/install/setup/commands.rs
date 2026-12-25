@@ -550,7 +550,9 @@ mod tests {
         let folder = agent_folder(&app_data, "claude-acp");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(folder.join(file), "{}").unwrap();
+        }
         let state = || sign_in_state("claude-acp", &app_data, None, Some(bin.as_os_str()));
         for (answer, expected) in [
             ("exit 7", SignInState::Unknown),
@@ -581,7 +583,9 @@ mod tests {
         let folder = agent_folder(&app_data, "claude-acp");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(folder.join(file), "{}").unwrap();
+        }
         crate::test_program::write_stand_in(
             &bin.join("claude"),
             "[ \"$1\" = --version ] && echo 2.1.237; exit 0",
@@ -612,7 +616,9 @@ mod tests {
             &bin.join("claude"),
             "[ \"$1\" = --version ] && { echo 2.1.237; exit 0; }; exit 7",
         );
-        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(folder.join(file), "{}").unwrap();
+        }
         let path_env = Some(bin.as_os_str());
         let sign_in = || {
             let plan = read_plan("claude-acp", &app_data, Some(&home), path_env).unwrap();

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentReady, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+
+/** Only a pass that asked for the sign-in calls an agent ready. */
+function tellReady(runtimes: readonly AcpRuntimeStatus[]): void {
+  for (const { id, state } of runtimes) if (state === 'ready') announceAgentReady(id);
+}
 
 /**
  * The agents this computer can run, read by the existing detection: a disk-only pass draws at once
@@ -31,6 +36,7 @@ export function useAgentRuntimes(enabled: boolean): {
         if (cancelled || !full) return;
         setRuntimes(full);
         setLoginChecked(true);
+        tellReady(full);
       });
     });
     return () => {
@@ -44,6 +50,7 @@ export function useAgentRuntimes(enabled: boolean): {
       .then((full) => {
         setRuntimes(full);
         setLoginChecked(true);
+        if (full) tellReady(full);
       })
       .finally(() => setChecking(false));
   }, [setRuntimes]);

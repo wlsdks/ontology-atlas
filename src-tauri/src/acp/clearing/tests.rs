@@ -276,7 +276,9 @@ fn no_question_to_claude_runs_while_its_login_is_deleted() {
         base.join("app/agent-config/claude-acp"),
     );
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+    for file in [".credentials.json", ".atlas-signed-in-here"] {
+        std::fs::write(folder.join(file), "{}").unwrap();
+    }
     let (asked, go, answered) = (base.join("asked"), base.join("go"), base.join("answered"));
     crate::test_program::write_stand_in(
         &cli,

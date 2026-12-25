@@ -136,8 +136,7 @@
     "why": "Chats sign in separately from your terminal. Choose one and your browser opens.",
     "plan": "Claude subscription",
     "sso": "Your organization's sign-in (SSO)",
-    "console": "Anthropic Console",
-    "consoleWhat": "You pay for what you use. It can end your Claude subscription sign-in on this computer."
+    "console": "If you sign in to Anthropic Console in a terminal, chats here use that too."
   },
   "inAgents": {
     "why": "To chat, connect Claude once in Agents.",
@@ -150,6 +149,9 @@
     "stays": "Your past chats and your terminal's sign-in stay.",
     "confirm": "Sign out",
     "doing": "Signing out…",
-    "done": "Signed out. Your past chats were kept."
+    "done": "Signed out. Your past chats were kept.",
+    "computer": "Chats use this computer's own sign-in, which Atlas can't sign out.",
+    "doneComputer": "Atlas's own sign-in was deleted. Chats stay signed in through this computer's own sign-in.",
+    "doneUnknown": "Atlas's own sign-in was deleted. Atlas could not check whether chats are still signed in some other way."
   }
 }

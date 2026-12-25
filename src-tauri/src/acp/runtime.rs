@@ -7,7 +7,7 @@ use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
 use crate::acp::install::answers::AgentPrograms;
 use crate::acp::install::failure::InstallError;
 use crate::acp::install::setup::commands as setup;
-use crate::acp::isolation::{SignInPress, SignInWay};
+use crate::acp::isolation::{CurrentLogin, SignInPress, SignInWay};
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -518,7 +518,7 @@ struct OwnedDoctorContext {
     cli: Option<PathBuf>,
     launcher: Option<PathBuf>,
     path_env: String,
-    isolated_logged_out: Option<bool>,
+    login: Option<CurrentLogin>,
     adapter_fetching: bool,
 }
 
@@ -531,7 +531,7 @@ impl OwnedDoctorContext {
             cli: self.cli.as_deref(),
             launcher: self.launcher.as_deref(),
             path_env: &self.path_env,
-            isolated_logged_out: self.isolated_logged_out,
+            login: self.login,
             adapter_fetching: self.adapter_fetching,
         }
     }
@@ -590,19 +590,24 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
 
     // Only Claude Code signs in for a folder; Codex's links the terminal's login file, so it signs in
     // as the terminal does.
-    let isolated_logged_out = cli.as_deref().and_then(|cli| {
+    let login = cli.as_deref().and_then(|cli| {
         if runtime_id == "claude-acp" {
             return acp::isolation::ClaudeFolder {
                 cli,
                 app_data_dir: &app_data_dir,
                 path_env: &path_env,
             }
-            .current_login()
-            .map(|login| login == acp::isolation::CurrentLogin::SignedOut);
+            .current_login();
         }
         acp::isolation::isolation_for(runtime_id)?;
         let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
-        login_ok(runtime_id, cli, args, &path_env).map(|signed_in| !signed_in)
+        login_ok(runtime_id, cli, args, &path_env).map(|signed_in| {
+            if signed_in {
+                CurrentLogin::Computer
+            } else {
+                CurrentLogin::SignedOut
+            }
+        })
     });
 
     Ok(OwnedDoctorContext {
@@ -612,7 +617,7 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
         cli,
         launcher,
         path_env,
-        isolated_logged_out,
+        login,
         adapter_fetching: app
             .try_state::<AdapterFetches>()
             .is_some_and(|fetches| fetches.is_fetching(runtime_id)),
