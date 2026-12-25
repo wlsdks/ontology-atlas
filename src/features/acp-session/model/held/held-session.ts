@@ -460,7 +460,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     },
     start, stop, reopen, retry, switchSession, restOn, stopTurn, rest,
     leftRunning: leftRunning.ask,
-    send: (text: string, shownAs?: string, author?: RequestAuthor, onTaken?: () => void) => turns.send(text, undefined, shownAs, author, onTaken),
+    send: (text: string, shownAs?: string, author?: RequestAuthor, take?: () => boolean) => turns.send(text, undefined, shownAs, author, take),
     sendInvestigation: (text: string, guard: InvestigationSendGuard, shownAs?: string) => turns.send(text, guard, shownAs),
     chooseModel: (model: string) => choose({ kind: 'model', model }),
     chooseMode: (mode: string) => choose({ kind: 'mode', mode }),

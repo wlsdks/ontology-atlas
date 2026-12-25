@@ -343,6 +343,11 @@ export function useAcpSession({
   const holdAskingModeRef = useRef<(() => true | Promise<boolean>) | null>(null);
   const stopTurnRef = useRef<(() => void) | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
+  /** Moves on with each change to another conversation, agent or folder; what was asked of one goes to no other. */
+  const conversationRef = useRef(0);
+  useEffect(() => {
+    conversationRef.current += 1;
+  }, [runtimeId, vaultRoot]);
   const acpSessionRef = useRef<string | null>(null);
   const unlistenRef = useRef<(() => void) | null>(null);
   const disposedRef = useRef(false);
@@ -950,6 +955,7 @@ export function useAcpSession({
   /** Ends the process, with `sessionId`, or a blank conversation, for the next start to open. */
   const leaveFor = useCallback(
     async (sessionId: string | null, asked?: boolean) => {
+      conversationRef.current += 1;
       // At once: until the old agent has ended, a request pressed now must wait for the next one.
       setStatusTracked('starting');
       await stopRef.current?.(asked);
@@ -1109,28 +1115,33 @@ export function useAcpSession({
   }, [noteGoesUnasked]);
   /**
    * Leaves the conversation with a program that asks about every write, begun anew where the running one
-   * would not. False where there is none, which the screen says.
+   * would not. False where there is none, which the screen says, or where the person left it meanwhile.
    */
   const holdAskingProgram = useCallback(async () => {
+    const conversation = conversationRef.current;
+    const isLeft = () => conversationRef.current !== conversation;
     const statusNow = () => statusRef.current;
     await endForKeptAllowRef.current?.();
+    if (isLeft()) return false;
     if (!restingRef.current) return !(goesUnaskedRef.current && readAskBeforeEveryWrite());
     // The one that starts now is another request's.
     if (statusNow() === 'starting') return false;
     await reopenRef.current?.();
-    if (statusNow() !== 'ready') return false;
-    if (!(await isAllowKept())) return true;
+    if (isLeft() || statusNow() !== 'ready') return false;
+    const isKept = await isAllowKept();
+    if (isLeft()) return false;
+    if (!isKept) return true;
     failTurn(ALLOWS_UNKNOWN);
     setStatusTracked('error');
     return false;
   }, [failTurn, isAllowKept, setStatusTracked]);
   const sendInternal = useCallback(
-    async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor, onTaken?: () => void): Promise<boolean> => {
+    async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor, take?: () => boolean): Promise<boolean> => {
       // The conversation may be open and its mode not yet settled.
       if (statusRef.current === 'starting') return false;
       isSetBackRef.current = false;
       if (readAskBeforeEveryWrite() && !activeTurnRef.current && !(await holdAskingProgram())) return false;
-      return sendTurn(text, guard, turnSession, shown, author, onTaken);
+      return sendTurn(text, guard, turnSession, shown, author, take);
     },
     [holdAskingProgram, turnSession],
   );
@@ -1148,10 +1159,11 @@ export function useAcpSession({
   }, [agentRests, turnSession]);
   /**
    * `shown`: the one line the transcript shows for a request the app wrote in full; whether it went.
-   * `onTaken`: the transcript has the request, so whoever wrote it need not keep it.
+   * `take`: asked as the transcript takes the request, so whoever wrote it need not keep it; false where
+   * its words went back to the person, and then nothing is sent.
    */
   const send = useCallback(
-    (text: string, shown?: string, author?: RequestAuthor, onTaken?: () => void): Promise<boolean> => sendInternal(text, undefined, shown, author, onTaken),
+    (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean): Promise<boolean> => sendInternal(text, undefined, shown, author, take),
     [sendInternal],
   );
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard, shown?: string) => sendInternal(text, guard, shown), [sendInternal]);

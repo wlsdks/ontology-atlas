@@ -6,8 +6,9 @@ import { heldRequestStillMeant } from './outgoing-request';
 
 /**
  * A request pressed while the agent starts is kept and goes out once, when it is ready. If it stops
- * being meant it returns to a composer instead: this one's when the connection is stopped, and the
- * next tool's when the person switches to another, whose panel is handed it (`handedRequests`).
+ * being meant it returns to a composer instead: this one's when the connection is stopped or the
+ * person opens another chat, and the next tool's when the person switches to another, whose panel is
+ * handed it (`handedRequests`).
  *
  * One that is sent is kept too until the conversation has it, for the agent may have to begin anew
  * first, and may fail to. Then it waits or returns as any other.
@@ -30,7 +31,7 @@ export function useHeldRequest({
   status: SessionState['status'];
   connectStopped: boolean;
   setBox: (next: (box: MessageBox) => MessageBox) => void;
-  sendAsPerson: (text: string, onTaken: () => void) => Promise<boolean>;
+  sendAsPerson: (text: string, take: () => boolean) => Promise<boolean>;
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
   onTypedRequestSettled?: () => void;
@@ -64,13 +65,16 @@ export function useHeldRequest({
   }, [handedRequests, returnHeldToComposer, takeHandedRequests]);
   const sendRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request'>, isHeld = false) => {
     const going: HeldRequest = { ...request, runtimeId, vaultRoot };
+    goingRef.current = going;
     let isTaken = false;
     let isReported = isHeld;
     setNextStepsDismissed(false);
     const sent = sendAsPerson(going.text, () => {
+      if (goingRef.current !== going) return false;
       isTaken = true;
       if (isReported) onTypedRequestSettled?.();
-      if (goingRef.current === going) setGoingRequest(null);
+      setGoingRequest(null);
+      return true;
     });
     if (isHeld) setHeldRequest(null);
     if (isTaken) return;
@@ -91,11 +95,18 @@ export function useHeldRequest({
     setHeldRequest(null);
     returnHeldToComposer(heldRequest);
   }, [heldRequest, onTypedRequestSettled, returnHeldToComposer]);
-  /** For a request that another one overtakes, wherever the panel stands. */
-  const giveHeldUp = useCallback(() => {
-    if (kept) setHeldRequest(null);
-    else returnHeld();
-  }, [kept, returnHeld]);
+  /** For a request that another one overtakes, or whose conversation is left, wherever the panel stands. */
+  const giveUp = useCallback(() => {
+    const waiting = heldRequest ?? goingRef.current;
+    if (!waiting) return;
+    setHeldRequest(null);
+    setGoingRequest(null);
+    if (!kept) returnHeldToComposer(waiting);
+  }, [heldRequest, kept, returnHeldToComposer, setGoingRequest]);
+  useEffect(() => {
+    const going = goingRef.current;
+    if (going && (going.runtimeId !== runtimeId || going.vaultRoot !== vaultRoot)) giveUp();
+  }, [giveUp, runtimeId, vaultRoot]);
 
-  return { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveHeldUp };
+  return { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveUp };
 }

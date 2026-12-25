@@ -33,14 +33,43 @@ async function starts(at: number, opening: 'session/new' | 'session/load') {
 }
 
 async function opened(keepKey?: string) {
-  render(
+  const panelOf = (at: { runtimeId?: string; vaultRoot?: string }) => (
     <>
       <AcpChatPanelKeeper />
-      <AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" resumeLatest={false} keepKey={keepKey} />
-    </>,
+      <AcpChatPanel runtimeId="claude-acp" runtimeLabel="An agent" vaultRoot="/vault" resumeLatest={false} keepKey={keepKey} {...at} />
+    </>
   );
+  const view = render(panelOf({}));
   await starts(1, 'session/new');
   await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
+  return { shows: (at: { runtimeId?: string; vaultRoot?: string }) => view.rerender(panelOf(at)) };
+}
+
+/** Opens a past chat, the way to another one that stays open while an agent starts. */
+async function openPast(sessionId: string) {
+  fireEvent.click(await screen.findByTestId('acp-chat-history'));
+  const rows = await screen.findAllByTestId('acp-chat-history-item');
+  const row = rows.find((candidate) => candidate.dataset.sessionId === sessionId)!;
+  fireEvent.click(row.querySelector('button') ?? row);
+}
+
+/** The other chat opens, and nothing of the person goes into it. */
+async function opensWithout(words: string, at: number) {
+  await waitFor(() => expect(count('initialize')).toBe(at));
+  await act(async () => replyTo('initialize', { protocolVersion: 1 }));
+  await waitFor(() => expect(bridge.sent.at(-1)?.method).toBe('session/load'));
+  await act(async () => replyTo('session/load', {}));
+  await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
+  expect(count('session/prompt')).toBe(0);
+  expect(userRows()).toEqual([]);
+  expect(box().value).toBe(words);
+  expect(screen.queryByTestId('acp-starting-held')).toBeNull();
+}
+
+/** The past chats that History lists, in the answer to the newest question for them. */
+async function listed() {
+  await waitFor(() => expect(count('session/list')).toBeGreaterThan(0));
+  await act(async () => replyTo('session/list', { sessions: ['past', 'older'].map((sessionId) => ({ sessionId, cwd: '/vault', title: `Chat ${sessionId}`, updatedAt: '2026-12-01T00:00:00.000Z' })) }));
 }
 
 function press() {
@@ -121,6 +150,31 @@ describe.each([['alone', undefined], ['in a panel that is kept', 'library:/vault
     expect(userRows()).toEqual([]);
   });
 
+  it('returns to the box, and never goes into another chat that the person opens meanwhile', async () => {
+    writeAskBeforeEveryWrite(true);
+    await opened(keepKey);
+    await listed();
+    writeRule.keptAllow = 'goes-unasked';
+    press();
+    await waitFor(() => expect(count('initialize')).toBe(2));
+    writeRule.keptAllow = 'none';
+    await openPast('past');
+    await waitFor(() => expect(box().value).toBe(WORDS));
+    await opensWithout(WORDS, 3);
+  });
+
+  it('returns to the box, and never goes into another chat, while any chat opens', async () => {
+    await opened(keepKey);
+    await listed();
+    await openPast('past');
+    await waitFor(() => expect(count('initialize')).toBe(2));
+    press();
+    await waitFor(() => expect(screen.getByTestId('acp-starting-held')).toHaveTextContent(WORDS));
+    await openPast('older');
+    await waitFor(() => expect(box().value).toBe(WORDS));
+    await opensWithout(WORDS, 3);
+  });
+
   it('goes out once where the setting itself ends the agent under it', async () => {
     await opened(keepKey);
     writeRule.keptAllow = 'goes-unasked';
@@ -135,4 +189,21 @@ describe.each([['alone', undefined], ['in a panel that is kept', 'library:/vault
     expect(userRows()).toEqual([WORDS]);
     expect(box().value).toBe('');
   });
+});
+
+it.each([['another agent', { runtimeId: 'codex-acp' }], ['another folder', { vaultRoot: '/other' }]])('a message on its way returns to the box when the panel shows %s', async (_to, other) => {
+  writeAskBeforeEveryWrite(true);
+  const { shows } = await opened();
+  writeRule.keptAllow = 'goes-unasked';
+  press();
+  await waitFor(() => expect(count('initialize')).toBe(2));
+  writeRule.keptAllow = 'none';
+  shows(other);
+  await waitFor(() => expect(box().value).toBe(WORDS));
+  await act(async () => replyTo('initialize', { protocolVersion: 1 }));
+  await waitFor(() => expect(bridge.sent.at(-1)?.method).toBe('session/new'));
+  await act(async () => replyTo('session/new', { sessionId: 's-2' }));
+  await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
+  expect(count('session/prompt')).toBe(0);
+  expect(box().value).toBe(WORDS);
 });

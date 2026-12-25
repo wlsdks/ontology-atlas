@@ -2978,6 +2978,8 @@ describe('Ask before every write and an allow given for good', () => {
     return result;
   }
 
+  type Opened = Awaited<ReturnType<typeof opened>>;
+
   async function asksToRun(result: { current: ReturnType<typeof useAcpSession> }, id: number) {
     bridge.holdPrompt = true;
     void result.current.send('Stage the notes.');
@@ -3068,7 +3070,7 @@ describe('Ask before every write and an allow given for good', () => {
     writeAskBeforeEveryWrite(true);
     const result = await opened();
     writeRule.keptAllow = null;
-    const taken = vi.fn();
+    const taken = vi.fn(() => true);
     let going!: Promise<boolean>;
     act(() => { going = result.current.send('Stage the notes.', undefined, undefined, taken); });
     await begins(2, going);
@@ -3083,6 +3085,37 @@ describe('Ask before every write and an allow given for good', () => {
     await act(async () => { await result.current.send('Stage the notes.', undefined, undefined, taken); });
     expect(taken).toHaveBeenCalledOnce();
     expect(prompts()).toBe(1);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it.each([
+    ['another chat', (result: Opened) => result.current.switchSession('s-past')],
+    ['a new chat', (result: Opened) => result.current.switchSession(null)],
+  ])('sends nothing into %s that the person opens while the agent begins anew', async (_to, opens) => {
+    writeAskBeforeEveryWrite(true);
+    const result = await opened();
+    writeRule.keptAllow = 'goes-unasked';
+    const taken = vi.fn(() => true);
+    let going!: Promise<boolean>;
+    act(() => { going = result.current.send('Stage the notes.', undefined, undefined, taken); });
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    writeRule.keptAllow = 'none';
+    const beginsAnew = bridge.release;
+    let moved!: Promise<void>;
+    act(() => { moved = opens(result); });
+    await begins(3, moved);
+    await act(async () => { beginsAnew?.(); expect(await going).toBe(false); });
+    expect(taken).not.toHaveBeenCalled();
+    expect(prompts()).toBe(0);
+    expect(result.current).toMatchObject({ status: 'ready', error: null });
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('sends nothing whose words went back to the person meanwhile', async () => {
+    const result = await opened();
+    await act(async () => expect(await result.current.send('Stage the notes.', undefined, undefined, () => false)).toBe(false));
+    expect(prompts()).toBe(0);
+    expect(result.current.events.filter((event) => event.kind === 'user')).toEqual([]);
     await act(async () => { await result.current.stop(); });
   });
 

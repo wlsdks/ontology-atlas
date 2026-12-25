@@ -151,8 +151,8 @@ export async function sendTurn(
   session: TurnSendSession,
   shown?: string,
   author: RequestAuthor = guard || shown ? 'app' : 'person',
-  /** The transcript has the request, sent or not: from here nobody else need keep its words. */
-  onTaken?: () => void,
+  /** From here the transcript has the request, sent or not, and nobody else need keep its words. False where they went back to the person. */
+  take?: () => boolean,
 ): Promise<boolean> {
   const {
     runtimeId,
@@ -198,6 +198,7 @@ export async function sendTurn(
     && investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current)
   );
   if (guard && (statusRef.current !== 'ready' || !permissionCurrent())) return false;
+  if (take?.() === false) return false;
   const generation = generationRef.current;
   const userEventId = nextEventId();
   const start: AcpTurnStart = { runtimeId, sessionId, vaultRoot, userEventId, text, startedAt: new Date().toISOString() };
@@ -220,7 +221,6 @@ export async function sendTurn(
     ...(shown ? { shown } : {}),
     ...(author === 'person' ? { fromPerson: true } : {}),
   });
-  onTaken?.();
   setLastTurnUpdateAt(Date.now());
   setStatusTracked('thinking');
   // With nothing to take, the prompt leaves in the press itself.

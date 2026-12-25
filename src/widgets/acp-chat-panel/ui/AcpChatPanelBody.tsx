@@ -423,7 +423,7 @@ export function AcpChatPanelBody({
 
   const displayStatus = displayStatusOf(connectStopped, status);
   const connecting = displayStatus === 'starting';
-  const { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
+  const { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveUp } = useHeldRequest({
     runtimeId,
     vaultRoot,
     status: sessionStatus,
@@ -460,7 +460,7 @@ export function AcpChatPanelBody({
     folderHeld: folderBusy !== null,
     heldRequest,
     sendHeldRequest,
-    onOpeningTakesTurn: giveHeldUp,
+    onOpeningTakesTurn: giveUp,
   });
 
   /** The request waits in sight for an agent that starts, or starts again, or for another conversation of the folder to end. */
@@ -480,15 +480,17 @@ export function AcpChatPanelBody({
       inputRef.current?.focus();
       return;
     }
+    if (goingRequest) return;
     if (mustWait) {
       holdRequest({ text: request, lead: request, request: null });
       return;
     }
-    if (status !== 'ready' || goingRequest) return;
+    if (status !== 'ready') return;
     sendRequest({ text: request, lead: request, request: null });
   };
-  /** Another conversation than the one whose connection was stopped: what waited on that one is not sent here. */
+  /** Another conversation than the one on screen: what waited on that one is not sent here. */
   const startOver = () => {
+    giveUp();
     if (connectStoppedRef.current && openingNonce !== null) onStoppedRequest?.(openingNonce, true);
     markConnectStopped(false);
   };
