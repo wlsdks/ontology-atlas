@@ -124,7 +124,7 @@
       "unread": "읽지 못함"
     },
     "cause": {
-      "queue": "코어보다 일이 {times}배 많아요",
+      "queue": "지난 1분 평균으로 코어보다 일이 {times}배 많았어요",
       "cores": "코어 {total}개 중 {used}개를 쓰고 있어요",
       "pressureHigh": "메모리 압박이 높아요",
       "pressureCritical": "메모리 압박이 위험 단계예요",

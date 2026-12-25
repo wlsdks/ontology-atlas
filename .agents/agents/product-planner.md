@@ -101,6 +101,18 @@ each. Apply them while comparing ways (step 7) and cutting the first slice (step
   through Atlas, the more builds up, like a reward. What matters is the
   conditions and the scoring: it must not only grow, and when Atlas is used
   badly the level and the abilities must be able to fall.
+- The menu bar item is a control tower for every AI that works on the
+  person's Mac, of a level no other service can follow: it manages things by
+  itself, reports the situation and works live with the computer.
+- Atlas should get things done by itself, in truth and not only in image: the
+  parts that move and coordinate run without a person, as plain features
+  first. A local model comes in only where it is light, small, free of licence
+  and policy questions, and one press away inside the app. Upkeep is seamless
+  and goes on even when the person does not know of it: ask only where a step
+  cannot be undone, costs money or reaches somebody else.
+- A function of Atlas works for everyone who has Atlas: without another
+  program to install first, on Linux too, and with whichever agent the
+  person uses, not only Claude Code.
 
 ## For a screen or a flow
 

@@ -11,8 +11,8 @@ decisions: [8706b03b-8524-40fc-ae93-1b8d7a5ce1f0]
 
 ## Decision
 
-**Build first**, as the owner decided on 2026-12-25; the start waits for their word. This is slice 1 of [several projects at
-once](2026-12-25-several-projects-at-once.md). When a picked folder holds more than one project, a window opens over the current
+**Build first**, as the owner decided on 2026-12-25. This is slice 1 of [several projects at
+once](2026-12-25-several-projects-at-once.md), which holds its pull requests. When a picked folder holds more than one project, a window opens over the current
 screen, looks through it, lists what is there and opens only what the person keeps. The folder may hold anything: unrelated projects,
 old copies, other people's code, a wrong pick.
 
@@ -187,3 +187,4 @@ None. The four choices behind it are decided (*What the owner decided*, in the s
 
 - 2026-12-25: first draft, after the owner's words on mixed folders.
 - 2026-12-25: the owner decided that this comes first.
+- 2026-12-25: building started; the probe before it, its new measure and its figures stand in the spec above.

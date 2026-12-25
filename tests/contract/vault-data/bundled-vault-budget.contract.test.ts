@@ -27,11 +27,11 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-// 2026-12-25, the product direction's v15 and two plans: total 1,307,587 bytes, 8,417 more than main,
-// with room for the plans that follow. `pnpm build:first-load out en/download` reads 777 KB raw,
-// 251 KB brotli with and without them, from the same files: a sample's data loads only when it is
-// shown. The 12 KB since 2026-12-24 (765 KB, 246 KB) are screens main gained, not documents.
-const AGGREGATE_BUDGET_BYTES = 1.27 * 1024 * 1024;
+// 2026-12-25, the plans for the menu bar, upkeep, a conversation, a browser and a desktop hand: total
+// 1,342,048 bytes, 24,158 more than main, with 1 KB to spare. `pnpm build:first-load out en/download`
+// reads 777 KB raw, 251 KB brotli with and without them, and every built script and style is the same
+// file: a sample's data loads only when it is shown.
+const AGGREGATE_BUDGET_BYTES = 1.281 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {

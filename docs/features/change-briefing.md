@@ -292,7 +292,8 @@ reads from the plain story down to the raw commits.
   its 24 hours with one tick per change at its local commit minute; ticks too
   close to draw apart stack upward. A week, a month or custom dates up to 62
   days draw one column per day, and a year or longer custom dates one column per
-  week starting Monday, each column's height the square root of its count.
+  week starting Monday, each column's height the square root of its count; with every
+  change in one day or week there is nothing to compare and no columns are drawn.
   Notable changes take the accent. Each tick or column is a button named by its
   time or date and count; pointing at or focusing it names its newest title, and
   pressing it selects that change in its group.

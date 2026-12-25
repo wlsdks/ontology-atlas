@@ -349,7 +349,7 @@ test.describe("Monitor's states", () => {
     const calm = await ink();
     await setLoad(page, { ...LOADED, mac: { ...LOADED.mac!, cpuCores: 17.8, loadAverage1: 58} });
     await expect(cpu).toContainText("Overloaded", { timeout: 40_000 });
-    await expect(page.getByTestId("monitor-cause")).toHaveText("3.2 times more work than cores");
+    await expect(page.getByTestId("monitor-cause")).toHaveText("3.2 times more work than cores over the last minute");
     expect(await ink()).not.toBe(calm);
   });
 
