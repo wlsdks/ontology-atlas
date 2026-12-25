@@ -33,15 +33,16 @@ const press = async (element: HTMLElement) => {
   await settle();
 };
 
-async function show(calls: Parameters<typeof scriptedAgentAccounts>[0] = {}) {
+async function show(calls: Parameters<typeof scriptedAgentAccounts>[0] = {}, codex: AcpRuntimeStatus['state'] | null = null) {
   link.now = scriptedAgentAccounts({ list: listOf(home, { ...work, usage: used(43, 12) }), whoIsSignedIn: who({ computer: atHome }), ...calls });
   const claude = {
     id: 'claude-acp', label: 'Claude Agent', description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
     launchKind: 'npx', state: 'ready', cliPath: '/usr/local/bin/claude', adapterPath: null, adapterPackage: null, isolated: true, installable: false,
   } as unknown as AcpRuntimeStatus;
+  const agents = codex === null ? [claude] : [claude, { ...claude, id: 'codex-acp', label: 'Codex', state: codex, cliPath: '/usr/local/bin/codex' }];
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
-      <AgentsBoard list={chatAgentListOf([claude], [], true)} finding={false} mcpClients={new Set()} above={null} onOpenChat={vi.fn()} onOpenMcp={vi.fn()} onRuntimesChanged={vi.fn()} />
+      <AgentsBoard list={chatAgentListOf(agents, [], true)} finding={false} mcpClients={new Set()} above={null} onOpenChat={vi.fn()} onOpenMcp={vi.fn()} onRuntimesChanged={vi.fn()} />
     </IntlProvider>,
   );
   await settle();
@@ -121,11 +122,13 @@ it('renames in the row, and leaves the name at Escape', async () => {
   fireEvent.keyDown(field, { key: 'Escape' });
   await settle();
   expect(link.now.rename).not.toHaveBeenCalled();
+  expect(document.activeElement, 'the keyboard stays on the row').toBe(within(row(workAccount)).getByTestId('agents-account-menu'));
   await fromMenu(workAccount, 'agents-account-rename');
   fireEvent.change(screen.getByTestId('agents-account-name'), { target: { value: 'Office' } });
   fireEvent.keyDown(screen.getByTestId('agents-account-name'), { key: 'Enter' });
   await settle();
   expect(link.now.rename).toHaveBeenCalledWith(workAccount, 'Office');
+  expect(document.activeElement).toBe(within(row(workAccount)).getByTestId('agents-account-menu'));
 });
 
 it('keeps the place of an account taken off, with the press that puts it back', async () => {
@@ -137,8 +140,10 @@ it('keeps the place of an account taken off, with the press that puts it back', 
   });
   await fromMenu(workAccount, 'agents-account-take-off');
   expect(row(workAccount)).toHaveTextContent(words.takenOff);
+  expect(document.activeElement).toBe(within(row(workAccount)).getByTestId('agents-account-put-back'));
   await press(within(row(workAccount)).getByTestId('agents-account-put-back'));
   expect(row(workAccount)).toHaveTextContent('sam@work.example');
+  expect(document.activeElement).toBe(within(row(workAccount)).getByTestId('agents-account-menu'));
 });
 
 it('says in the row why an account in use stays', async () => {
@@ -177,4 +182,31 @@ it('adds an account already signed in, and closes once none is left', async () =
   expect(lists).toBeGreaterThan(before);
   // The dialog leaves with its last picture still in it.
   await waitFor(() => expect(screen.queryByTestId('agents-found-account')).not.toBeInTheDocument());
+});
+
+it('goes on to the next account to add, or the one before it, with the keyboard', async () => {
+  const folders = ['one', 'two', 'three'].map((id) => ({ id, folder: `/Users/sam/.claude-${id}` }));
+  await show({
+    list: listOf(home),
+    find: async () => ({ is: 'done', value: folders }) as never,
+    add: async (id: string) => ({ is: 'done', value: id }),
+    whoIsSignedIn: async (_tool: string, id?: string) => (folders.some((folder) => folder.id === id) ? says({ is: 'signedIn', address: `${id}@x.example` }) : atHome),
+  });
+  await press(screen.getByTestId('agents-add-account'));
+  const add = async (address: string) => {
+    const button = screen.getByRole('button', { name: words.add.useName.replace('{address}', address) });
+    button.focus();
+    await press(button);
+    return document.activeElement?.getAttribute('aria-label');
+  };
+  expect(await add('two@x.example')).toContain('three@x.example');
+  expect(await add('three@x.example')).toContain('one@x.example');
+});
+
+it('says what a chat with Codex lacks first, and how to sign in where only the terminal is needed', async () => {
+  await show({ whoIsSignedIn: async (tool: string) => (tool === 'codex' ? says({ is: 'signedOut' }) : atHome) }, 'node-missing');
+  const codex = screen.getByTestId('agents-plate-codex-acp');
+  expect(within(codex).getByTestId('agents-account')).toHaveTextContent('codex login');
+  expect(within(codex).getByTestId('agents-chat-command')).toBeInTheDocument();
+  expect(within(codex).getByTestId('agents-chat-state').textContent).toMatch(/needs Node\.js\. .*Check and fix/);
 });

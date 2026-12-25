@@ -6,6 +6,7 @@ import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-grou
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
+import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import { AccountRow, RenameField } from './AccountRow';
 import { Code, PlateRow, type PlateHeight } from './plate';
 import { RowMenu } from './RowMenu';
@@ -32,6 +33,7 @@ export function shownAccounts({ list, takenOff }: AgentAccounts): { rows: Accoun
 export function ClaudeAccounts({ accounts, headsId }: { accounts: AgentAccounts; headsId: string }) {
   const t = useTranslations('agents.accounts');
   const words = useAccountWords(accounts.nowMs);
+  const keptFocus = useKeptRowFocus<HTMLDivElement>('data-account');
   const [renaming, setRenaming] = useState<string | null>(null);
   const { rows, height } = shownAccounts(accounts);
   const { list, takenOff } = accounts;
@@ -149,7 +151,7 @@ export function ClaudeAccounts({ accounts, headsId }: { accounts: AgentAccounts;
   };
 
   return (
-    <div {...(many ? { ...radios.groupProps, 'aria-labelledby': headsId } : null)} className="contents">
+    <div {...keptFocus} {...(many ? { ...radios.groupProps, 'aria-labelledby': headsId } : null)} className="contents">
       {keyOfAll === null ? null : (
         <p data-testid="agents-key-of-all" className="col-span-4 col-start-2 row-start-1 flex min-h-12 items-center border-b border-[color:var(--color-divider)] text-body leading-body text-[color:var(--color-text-primary)]">
           <span>{t.rich('keyForAll', { key: () => <span className="font-mono text-label">{keyOfAll}</span> })}</span>
