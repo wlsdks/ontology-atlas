@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { waitFor } from '@/tests/helpers/wait-for';
+
 import en from '../../../../messages/en.json';
 
 const env = vi.hoisted(() => ({
@@ -21,18 +22,24 @@ const env = vi.hoisted(() => ({
   heldAtMs: null as number | null,
   /** What Rust was told of load, in order. */
   loadTold: [] as boolean[],
+  /** The address the page last went to. */
+  went: null as object | null,
+  /** Tasks started before stand on Work. */
+  hasTasks: false,
 }));
 const HANDLE = {} as FileSystemDirectoryHandle;
 const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  useNavigate: () => () => undefined,
+  useNavigate: () => ({ search }: { search: (previous: object) => object }) => void (env.went = search({ view: 'resources' })),
 }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('@/entities/vault-session', () => ({
   useDataSourceMode: () => 'local',
   useLocalVaultState: () => ({ handle: HANDLE, status: 'loaded', restoreAttempted: true }),
+  useLocalVault: () => ({ manifest: null }),
+  heldFolderOf: () => null,
   useOpenFolderManifest: () => ({ docs: DOCS }),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
@@ -70,6 +77,11 @@ vi.mock('./WorkshopPreviewStage', () => ({
     return <div data-testid="stage" />;
   },
 }));
+// Work's own screen has its tests; here only the chooser it is handed counts.
+vi.mock('./work/WorkScreen', () => ({
+  default: ({ unusable, notice, chooseRepository }: { unusable?: { withoutTasks: ReactNode }; notice: ReactNode; chooseRepository: ReactNode }) =>
+    unusable && !env.hasTasks ? unusable.withoutTasks : <div data-testid="work-screen">{chooseRepository}{notice}</div>,
+}));
 
 const { WorkStatusPage } = await import('./WorkStatusPage');
 const { lookAtGitAgain } = await import('@/shared/lib/open-vault/git-look');
@@ -78,7 +90,7 @@ const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => 
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [] });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -89,7 +101,7 @@ describe('Monitor and the connected code folder', () => {
     expect(screen.getByTestId('work-status-read-again')).toBeInTheDocument();
     expect(stage.querySelector('[data-testid="work-status-choose"]')).toBeNull();
     // The way out of a folder on a disk that no longer answers.
-    expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOther);
+    expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOtherCode);
   });
 
   it('keeps a board whose later read was late, and says how old it is', async () => {
@@ -105,6 +117,26 @@ describe('Monitor and the connected code folder', () => {
     mount();
     expect(await screen.findByTestId('work-status-stopped')).toHaveTextContent(en.workStatus.idle.stoppedBody);
     expect(screen.getByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
+  });
+
+  it('leads from the tabs of a Mac back to Work, and holds no tab for the sessions that are there', async () => {
+    env.heldAtMs = Date.now();
+    mount({ view: 'resources' });
+    expect(await screen.findByTestId('monitor-tab-resources')).toBeInTheDocument();
+    expect(screen.queryByTestId('monitor-tab-sessions')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en.workStatus.startWork.computer);
+    expect(screen.getByTestId('monitor-to-work')).toHaveTextContent(en.workStatus.startWork.screen);
+    fireEvent.click(screen.getByTestId('monitor-to-work'));
+    expect(env.went).not.toBeNull();
+    expect(env.went).not.toHaveProperty('view', 'resources');
+  });
+
+  it('asks for a code folder in the words of what is chosen so far', async () => {
+    Object.assign(env, { hasTasks: true, gone: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    mount();
+    expect(await screen.findByTestId('work-screen')).toHaveTextContent(en.codeFolder.pickerTitle);
+    fireEvent.click(screen.getByTestId('work-status-choose'));
+    await waitFor(() => expect(screen.getByTestId('work-screen')).toHaveTextContent(en.codeFolder.chooseOtherCode));
   });
 
   it('keeps load on for the repository chosen next, and tells it off once when Monitor is left', async () => {

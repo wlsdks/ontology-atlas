@@ -48,8 +48,8 @@ computer and the remote, and Fetch, Pull and Push.
   address into the repository's settings and sends nothing.
 - **Agents.** When a Claude Code session started in this working copy is open,
   a line says whether it is working or waiting for the person, and opens
-  Monitor. Other tools are not seen, and none seen is not proof of none. It
-  follows Monitor's own switch.
+  Work. Other tools are not seen, and none seen is not proof of none. It
+  follows Work's own switch.
 
 ### Push
 
@@ -320,7 +320,7 @@ person's global settings runs as in a terminal. So, for the first kind:
 - when Git cannot tell whether such a document changed, the Ontology tab says it
   was not compared instead of calling it changed.
 
-A scheduled recheck, a workaround fix and Monitor's worktree cleanup follow the
+A scheduled recheck, a workaround fix and Work's worktree cleanup follow the
 same rule. The one check is `src-tauri/crates/hardened-git/src/replaced_filters.rs`.
 
 ## What writes, and when

@@ -22,7 +22,7 @@ const STATE_INK: Record<SaveState, string> = {
   saved: 'text-[color:var(--color-text-tertiary)]',
   saving: 'text-[color:var(--color-text-tertiary)]',
   unsaved: 'text-[color:var(--color-text-secondary)]',
-  failed: 'text-[color:var(--color-status-danger)]',
+  failed: 'text-[color:var(--color-danger-text-strong)]',
 };
 
 /** The editor's one bar: the marks to write with, and the one place that says how the text stands. */
@@ -30,7 +30,7 @@ export function EditorBar({ state, preview, onTogglePreview, goneText, onSave, o
   const t = useTranslations('vaultWidgets.editor');
   const saving = state === 'saving';
   return (
-    <div className="flex h-11 flex-none items-center gap-2 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)] px-4">
+    <div className="flex h-11 flex-none items-center gap-2 px-4">
       <FormatButtons {...format} />
       <div className="ml-auto flex flex-none items-center gap-1.5">
         <span data-testid="docs-save-state" data-state={state} aria-live="polite" className={cn('mr-1.5 whitespace-nowrap text-body leading-body', STATE_INK[state])}>

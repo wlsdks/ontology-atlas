@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readingStep, readsFewerThanWait } from './reading-progress';
+import { readingStep } from './reading-progress';
 
 describe('the line a read shows while it runs', () => {
   it('says it is reading until every source it was sent has been read', () => {
@@ -19,13 +19,5 @@ describe('the line a read shows while it runs', () => {
 
   it('never calls a request that sent nothing all read', () => {
     expect(readingStep({ sent: 0, read: 0, written: 0 })).toBe('reading');
-  });
-});
-
-describe('the scope line under the read button', () => {
-  it('shows only when fewer are sent than wait', () => {
-    expect(readsFewerThanWait(8, 12)).toBe(true);
-    expect(readsFewerThanWait(7, 7)).toBe(false);
-    expect(readsFewerThanWait(0, 0)).toBe(false);
   });
 });

@@ -8,17 +8,22 @@ import type {
 /** Two ways of knowing whose standing answers differ somewhere, as the crate names them in `between`. */
 export type AccountPair = 'written-said' | 'said-seen' | 'written-seen' | 'said-said' | 'written-written' | 'seen-seen';
 
-/** The drawing's order: the two gaps, the arc beneath, then the loops. Ties on arrival go to the first. */
+/** The menu's order: what differs across two ways of knowing, then within one. Ties on arrival go to the first. */
 export const ACCOUNT_PAIRS: readonly AccountPair[] = ['written-said', 'said-seen', 'written-seen', 'said-said', 'written-written', 'seen-seen'];
 
 export type OrganizationFigure = 'paper' | 'secondhand' | 'notKnown' | 'pastDue';
 
-/** What the list shows: a pair, a figure, every document, or the claims set aside. */
-export type Selection = AccountPair | OrganizationFigure | 'everything' | 'problems';
+/**
+ * What the list view shows: the folder by its work, or records: every place answers differ, those
+ * of one pair, a figure, every document, or the claims set aside.
+ */
+export type Selection = 'work' | 'differ' | AccountPair | OrganizationFigure | 'everything' | 'problems';
 
 export const ORGANIZATION_TYPES: readonly OrganizationType[] = ['unit', 'role', 'system', 'work', 'decision', 'commitment', 'goal'];
 
 export interface OrganizationCounts {
+  /** Every place answers differ; one may count in several pairs. */
+  differ: number;
   pairs: Record<AccountPair, number>;
   paper: number;
   secondhand: number;
@@ -44,6 +49,7 @@ export function organizationCounts(overview: OrganizationOverview): Organization
     for (const pair of new Set(row.between)) if (isAccountPair(pair)) pairs[pair] += 1;
   }
   return {
+    differ: overview.accountsDiffer.length,
     pairs,
     paper: overview.paperOutOfDate.length,
     secondhand: overview.secondhand.length,
@@ -52,8 +58,9 @@ export function organizationCounts(overview: OrganizationOverview): Organization
   };
 }
 
-/** The pair with the most places, else the first figure with rows in this order, else every document. */
-export function arrivalSelection(counts: OrganizationCounts): Selection {
+/** The folder by its work; without one, the pair with the most places, else the first figure with rows in this order, else every document. */
+export function arrivalSelection(counts: OrganizationCounts, hasWork: boolean): Selection {
+  if (hasWork) return 'work';
   let best: AccountPair | null = null;
   for (const pair of ACCOUNT_PAIRS) if (counts.pairs[pair] > 0 && (best === null || counts.pairs[pair] > counts.pairs[best])) best = pair;
   if (best) return best;
@@ -61,10 +68,16 @@ export function arrivalSelection(counts: OrganizationCounts): Selection {
   return 'everything';
 }
 
-export function selectionCount(counts: OrganizationCounts, selection: Selection, documents: number, problems: number): number {
+export function selectionCount(counts: OrganizationCounts, selection: Exclude<Selection, 'work'>, documents: number, problems: number): number {
   if (selection === 'everything') return documents;
   if (selection === 'problems') return problems;
   return isAccountPair(selection) ? counts.pairs[selection] : counts[selection];
+}
+
+/** The pairs the menu over the list offers: each that has places, and the one chosen; none when there is nothing to choose between. */
+export function offeredPairs(counts: OrganizationCounts, selection: Selection): readonly AccountPair[] {
+  const offered = ACCOUNT_PAIRS.filter((pair) => counts.pairs[pair] > 0 || pair === selection);
+  return offered.length > 1 ? offered : [];
 }
 
 export type ListRow =
@@ -136,9 +149,9 @@ export function notKnownRows(overview: OrganizationOverview): ListRow[] {
 /** One selection's rows, grouped as the list draws them; one pass over the rows it names. */
 export function selectionGroups(overview: OrganizationOverview, selection: Selection): ListGroup[] {
   const byDocument = (row: ListRow): GroupHeading => ({ kind: 'document', slug: row.slug ?? '' });
-  if (isAccountPair(selection)) {
+  if (selection === 'differ' || isAccountPair(selection)) {
     const rows: ListRow[] = overview.accountsDiffer
-      .filter((row) => row.between.includes(selection))
+      .filter((row) => selection === 'differ' || row.between.includes(selection))
       .map((row) => ({ kind: 'differ', key: `differ${SEP}${row.slug}${SEP}${row.says}`, slug: row.slug, says: row.says }));
     return groupedBy(rows, byDocument);
   }

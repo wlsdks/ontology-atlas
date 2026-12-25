@@ -5,7 +5,7 @@ import { StageLines, type StageLine } from './StageLines';
 /** A line over or under a terminal, in the screen's own words, with what the person can do about it. */
 export function StageStrip({ testId, text, lines, action }: { testId: string; text: string; lines?: readonly StageLine[]; action?: ReactNode }) {
   return (
-    <div role="status" data-testid={testId} className="flex min-h-12 flex-none items-center gap-3 bg-[color:var(--color-frame)] py-2 pl-5 pr-3">
+    <div role="status" data-testid={testId} className="flex min-h-11 flex-none items-center gap-3 border-y border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4.5 py-2">
       <div className="min-w-0 flex-1">
         <p className="text-body leading-body text-[color:var(--color-text-primary)]">{text}</p>
         {lines && lines.length > 0 ? (

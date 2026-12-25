@@ -71,6 +71,8 @@ pub(crate) struct AgentProcess {
     pub(crate) started_at: Option<i64>,
     /// The working folder of the agent or of a command it runs.
     pub(crate) folder: PathBuf,
+    /// `folder` is the agent program's own, not only a command's.
+    pub(crate) stands_here: bool,
     /// The terminal program it runs in; `None` for tmux, a launchd job or a name outside the list.
     pub(crate) terminal: Option<TerminalProgram>,
 }
@@ -96,6 +98,7 @@ pub(crate) fn credit_to_agents(table: &ProcessTable, acp_pids: &[u32]) -> Vec<Ag
                 pid: agent.pid,
                 tool: agent.tool?,
                 started_at: agent.started_at,
+                stands_here: agent.folder.as_ref() == Some(&folder),
                 folder,
                 terminal: terminal_of(agent, &by_pid, &table.logins),
             })
@@ -256,6 +259,7 @@ mod tests {
             tool: AgentTool::Codex,
             started_at: Some(1),
             folder: "/repo".into(),
+            stands_here: true,
             terminal: None,
         };
         Agents {

@@ -9,6 +9,8 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
+import type { StartedWorkChangesOutput } from "../../src/shared/contract/work-changes";
+import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
 
@@ -81,7 +83,7 @@ export const lock = (session: typeof CLAUDE): WorktreeLock => ({
   state: "live", tool: "claudeCode", agentId: `a${session.pid}`, pid: session.pid, sessionStartedAt: session.start, lockedAt: (NOW_S - 1800) * 1000,
 });
 /** A Claude Code program in a worktree, and the terminal program it runs under (`null`: not known). */
-export const agentProcess = (session: typeof CLAUDE, terminal: TerminalProgram | null = null): WorktreeProcess => ({ pid: session.pid, tool: "claudeCode", startedAt: session.start, terminal });
+export const agentProcess = (session: typeof CLAUDE, terminal: TerminalProgram | null = null): WorktreeProcess => ({ pid: session.pid, tool: "claudeCode", startedAt: session.start, standsHere: true, terminal });
 export const working = (branch: string, session: typeof CLAUDE, root = REPO_ROOT) =>
   row(branch, { lock: lock(session), agentProcesses: [agentProcess(session)] }, root);
 
@@ -140,6 +142,10 @@ export interface OpenOptions {
   buildOutput?: BuildOutputRead;
   /** What the session list says from the first read. */
   sessions?: AgentSessionRow[];
+  /** The tasks started in Atlas, as `started_work_list` answers them; none by default. */
+  tasks?: StartedTask[];
+  /** What each task changed, as `started_work_changes` answers it; no file by default. */
+  changes?: StartedWorkChangesOutput;
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -165,12 +171,20 @@ interface InitArgs {
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
   buildOutput: BuildOutputRead;
   sessions: AgentSessionRow[];
+  tasks: StartedTask[];
+  changes: StartedWorkChangesOutput;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
   system: "macos" | "linux";
   monitor: MonitorAnswers;
 }
+
+const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => ({
+  kind: "read",
+  map: "not-asked",
+  tasks: tasks.map(({ id }) => ({ task: id, read: { kind: "read", since: "a".repeat(40), total: { files: 0, added: 0, removed: 0, extent: "whole" }, files: [], places: [] } })),
+});
 
 /**
  * Installs the stubbed bridge for every page the test opens from now on. `openWorkStatus` adds the
@@ -187,13 +201,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
     sessions: options.sessions ?? [],
+    tasks: options.tasks ?? [],
+    changes: options.changes ?? noChanges(options.tasks ?? []),
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
@@ -412,12 +428,27 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : system === "linux" ? { kind: "unknown", why: "no-source" } : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
     };
 
+    /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
+    const startedWork: Record<string, (args: Args) => unknown> = {
+      started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
+      started_work_lost: () => ({ is: "done", value: [] }),
+      started_work_changes: () => structuredClone(changes),
+      started_work_preview: ({ branch }) => ({
+        is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
+        from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
+      }),
+      terminal_attach: () => ({ attach: 1, cols: 100, rows: 30 }),
+      terminal_detach: () => null,
+      terminal_resize: () => null,
+      terminal_drawn: () => null,
+      // Whether quitting must ask here first, for terminals that run and words not sent.
+      quit_words_held: () => null,
+    };
+
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-      // No task was started here.
-      if (command === "started_work_list" || command === "started_work_lost") return answer({ is: "done", value: [] });
-      if (command === "started_work_preview") return answer({ is: "refused", why: { is: "noCommit" } });
+      if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
@@ -547,8 +578,19 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
   await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
   await page.getByTestId("work-status-choose").click();
+  // Tasks stand in a list before a folder is chosen too; only a folder's own Work says how busy the computer is.
+  if (options.system === "macos" && !options.view) await page.getByTestId("work-computer").waitFor();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
+}
+
+/** Goes to one of the views beside Work. On macOS Work has no tabs, so its own way there is the line of this computer. */
+export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
+  const tab = page.getByTestId(`monitor-tab-${view}`);
+  await tab.or(page.getByTestId("work-computer")).click();
+  await tab.click();
+  // The tab bar moves the focus to the selected tab as it draws it, so what follows waits for that.
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 export const setRows = (page: Page, next: Row[]) =>
@@ -732,7 +774,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
   const root = options.root ?? REPO_ROOT;
   const nowS = Math.floor(nowMs / 1000);
   const pids = PICTURE_D_PIDS;
-  const at = (pid: number, agoS: number, terminal: TerminalProgram | null): WorktreeProcess => ({ pid, tool: "claudeCode", startedAt: nowS - agoS, terminal });
+  const at = (pid: number, agoS: number, terminal: TerminalProgram | null): WorktreeProcess => ({ pid, tool: "claudeCode", startedAt: nowS - agoS, standsHere: true, terminal });
   const agentRow = (branch: string, pid: number, agoS: number, terminal: TerminalProgram | null = "ghostty") =>
     row(branch, { lastCommitAt: nowS - 900, agentProcesses: [at(pid, agoS, terminal)] }, root);
 
@@ -857,7 +899,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
   return { rows, activity, sessions, load, pulse, pushFolder: `${root}/.claude/worktrees/${idOf(PUSH_BRANCH)}` };
 }
 
-/** Opens Running on picture D's data with the waiting agent an outside Claude Code in iTerm. */
+/** Opens Work on picture D's data with the waiting agent an outside Claude Code in iTerm. */
 export async function openPictureD(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
   const picture = pictureD(options.nowMs ?? Date.now(), { asks: "outside", root: options.root });
   await openWorkStatus(page, picture.rows, picture.activity, { width: 1440, height: 900, ...options, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
@@ -885,7 +927,7 @@ export interface MonitorFour {
 export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   const nowS = Math.floor(nowMs / 1000);
   const worktree = (branch: string, pid: number, startedAgoS: number, terminal: TerminalProgram) =>
-    row(branch, { lastCommitAt: nowS - 900, agentProcesses: [{ pid, tool: "claudeCode", startedAt: nowS - startedAgoS, terminal }] }, root);
+    row(branch, { lastCommitAt: nowS - 900, agentProcesses: [{ pid, tool: "claudeCode", startedAt: nowS - startedAgoS, standsHere: true, terminal }] }, root);
   const changed = (files: [path: string, agoS: number][], more: Partial<ActivityRead> = {}): ActivityRead => ({
     commits: [], uncommitted: files.length, latestFile: files[0]?.[0] ?? null, onBase: false,
     files: files.map(([path, agoS]) => ({ path, changedAt: nowS - agoS, isNew: false })), ...more,
@@ -937,7 +979,7 @@ export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   };
 }
 
-/** Opens Monitor on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
+/** Opens Work on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
 export async function openMonitorFour(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
   const four = monitorFour(options.nowMs ?? Date.now(), options.root);
   await openWorkStatus(page, four.rows, four.activity, { width: 1440, height: 900, ...options, sessions: four.sessions, load: four.load, pulse: four.pulse });

@@ -329,7 +329,7 @@
     "failed": "失败了"
   },
   "tab": {
-    "label": "工作页面视图",
+    "label": "工作视图",
     "sessions": "会话",
     "timeline": "图表",
     "resources": "资源",
@@ -539,7 +539,6 @@
     "making": "正在创建文件夹… {seconds} 秒",
     "trust": "如果 Claude Code 询问是否信任此文件夹，要继续请选择 Yes。一开始选中的是 No，只按 Enter 会结束 Claude Code。",
     "agentEnded": "Claude Code 已结束。点“继续”会接着对话。",
-    "answer": "在终端中回答",
     "terminal": "终端",
     "closeTerminal": "关闭此终端",
     "elsewhere": "其他终端",
@@ -556,19 +555,40 @@
     "macOnly": "目前只有 Mac 能从 Atlas 开始工作。在这台电脑上，请在你自己的终端里启动智能体。",
     "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、文件夹和分支。",
     "pane": {
-      "changedFiles": "此任务更改的文件",
-      "code": "代码",
-      "test": "测试",
-      "doc": "文档",
       "folderOf": "{name} 文件夹",
       "rest": "其他 {count} 处",
       "more": "还有 {count} 个",
-      "open": "已更改的文件 {count}",
       "moreDeleted": "还有 {count} 个，其中 {deleted} 个已删除",
       "noText": "从名称看，此文件可能含有机密信息，因此 Atlas 不读取其内容。",
       "now": "刚刚",
       "deleted": "已删除",
-      "none": "还没有文件更改"
+      "none": "还没有文件更改",
+      "noneFound": "未发现更改，可能有 Atlas 看不到的更改",
+      "total": "已更改的文件 {count, number}",
+      "atLeast": "已更改的文件至少 {count, number} 个",
+      "reading": "正在读取已更改的文件",
+      "top": "顶层文件夹",
+      "image": "图片",
+      "binary": "二进制",
+      "notRead": "未读取",
+      "notCounted": "未计数",
+      "notCountedWhy": "未统计此文件的行数。",
+      "overlap": {
+        "file": "另一个任务也更改了 <file>{path}</file>",
+        "files": "另一个任务也更改了其中 {count} 个文件",
+        "part": "另一个任务也更改了 {part}",
+        "rest": "其他 {count} 个"
+      },
+      "unread": {
+        "not-made": "此任务的文件夹尚未创建",
+        "gone": "此任务的文件夹已不存在，无法读取已更改的文件",
+        "rebasing": "Git 正在变基，暂不读取已更改的文件",
+        "merging": "Git 正在合并，暂不读取已更改的文件",
+        "bisecting": "Git 正在二分查找，暂不读取已更改的文件",
+        "no-start": "Git 已无法指出此分支的起点，因此无法得知已更改的文件",
+        "unreadable": "无法读取已更改的文件",
+        "late": "未能及时读取已更改的文件。Atlas 会再试一次。"
+      }
     },
     "leftBefore": "之前尝试开始这项工作时创建的内容没能全部清除。留下的内容在下面。",
     "fail": {
@@ -623,7 +643,6 @@
     "starting": "正在启动",
     "lookThere": "请看终端",
     "runs": "正在运行",
-    "reopened": "已重新打开",
     "agentEndedUnsent": "Claude Code 已结束，你最初写的消息还没有发送。点“继续”会用那条消息开始。",
     "notFound": "没有找到可以接着的对话，所以打开了新的对话。请在那里重新写下要做的事。",
     "notFoundUnsent": "在这里没有找到之前的对话。你最初写的消息在下面，需要的话请复制后发送。",
@@ -643,7 +662,6 @@
       "gitMissing": "这台电脑上没有 Git，无法开始新工作。",
       "unread": "现在无法读取 {folder}，不能开始新工作。请选择其他文件夹，或稍后再来。"
     },
-    "begun": "开始：{age}",
     "resting": "现在没有运行。点“继续”会在这个文件夹里重新打开 Claude Code。如果之前还没有对话，请在那里重新写下要做的事。",
     "otherConversation": "这个任务还有另一段对话。要打开它，请把下面的命令粘贴到这个任务的终端里。",
     "otherConversationMaybe": "这个任务可能还有另一段对话，也可能是空的。要查看，请把下面的命令粘贴到这个任务的终端里。",
@@ -683,6 +701,30 @@
     "notKept": "重新打开 Atlas 后，这个任务不会在列表中。文件夹和分支会保留。",
     "agentEndedUnknown": "Claude Code 已结束。点“继续”会在这个文件夹里重新打开。如果之前还没有对话，请在那里重新写下要做的事。",
     "runsElsewhere": "Claude Code 正在另一个终端或应用中，在这个文件夹里运行。在那里结束后，就可以在这里继续。",
-    "neverBegan": "Atlas 在 Claude Code 启动之前就关闭了，因此文件夹的准备工作可能没有完成，你写的内容也没有发送。按“继续”会在这个文件夹中启动 Claude Code。"
+    "neverBegan": "Atlas 在 Claude Code 启动之前就关闭了，因此文件夹的准备工作可能没有完成，你写的内容也没有发送。按“继续”会在这个文件夹中启动 Claude Code。",
+    "panels": {
+      "foldList": "收起任务列表",
+      "openList": "展开任务列表",
+      "foldResult": "收起已更改的文件和终端",
+      "openResult": "展开已更改的文件和终端"
+    },
+    "marks": {
+      "terminalFailed": "终端失败",
+      "terminalFinished": "终端已结束",
+      "overlap": "重叠 {count}"
+    },
+    "programFinished": "已结束",
+    "programFailed": "失败",
+    "noteOf": "智能体的说明，命令共 {count} 个字符",
+    "wantsCommand": "它想运行一条命令",
+    "readThere": "{count} 个字符，请在终端中阅读",
+    "readInChat": "{count} 个字符，请在对话中阅读",
+    "answerThere": "请在终端中回答",
+    "vitals": {
+      "unread": "CPU、内存未读取",
+      "off": "CPU、内存已关闭"
+    },
+    "result": "已更改的文件和终端",
+    "stopped": "已停止"
   }
 }

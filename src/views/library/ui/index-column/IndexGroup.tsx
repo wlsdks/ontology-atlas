@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 
+import { cn } from "@/shared/lib/cn";
 import { Chip, RowButton } from "@/shared/ui";
+import { pageRowClass } from "@/shared/ui/page-ground";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 /** A group's heading: label left, count right, quiet. 38 px including the gap above it. */
@@ -10,7 +12,7 @@ export function IndexGroupHeading({ label, count, locale }: { label: string; cou
       role="heading"
       aria-level={3}
       data-index-heading=""
-      className="flex h-[38px] flex-none items-center justify-between gap-2 px-2 pt-2 text-label font-[var(--font-weight-emphasis)] tracking-label text-[color:var(--color-text-tertiary)]"
+      className="flex h-[38px] flex-none items-center justify-between gap-2 pt-2 pr-4.5 pl-2 text-label font-[var(--font-weight-emphasis)] tracking-label text-[color:var(--color-text-tertiary)]"
     >
       <span className="min-w-0 truncate">{label}</span>
       <span className="flex-none font-normal tabular-nums">
@@ -46,7 +48,7 @@ export function IndexGroupMore({
       tabIndex={tabIndex}
       onFocus={onFocus}
       onClick={onPress}
-      className="h-8 flex-none py-0 pl-[26px] pr-2"
+      className={cn("h-8 flex-none py-0 pl-[26px] pr-2", pageRowClass(false))}
     >
       <span className="min-w-0 truncate text-label text-[color:var(--color-indigo-accent)]">{label}</span>
     </RowButton>

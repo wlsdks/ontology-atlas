@@ -13,11 +13,16 @@ export type TerminalLook = {
   readonly fontSize: number;
 };
 
+const USUAL_SIZE = 14;
+
 export const TEXT_SIZES = { smallest: 9, largest: 28 };
 
 export function defaultLook(): TerminalLook {
-  return { theme: graphiteTheme(), fontFamily: '"JetBrains Mono Variable"', fontSize: 13 };
+  return { theme: graphiteTheme(), fontFamily: '"Terminal D2Coding"', fontSize: USUAL_SIZE };
 }
+
+/** How wide a letter stands at the usual size: D2Coding is drawn half as wide as its size. */
+export const USUAL_CELL_WIDTH = USUAL_SIZE / 2;
 
 /** White over a dark ground, which every theme that ships has. */
 const SCROLLBAR = { scrollbarSliderBackground: '#ffffff29', scrollbarSliderHoverBackground: '#ffffff47', scrollbarSliderActiveBackground: '#ffffff5c' };

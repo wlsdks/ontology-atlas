@@ -121,7 +121,7 @@ test("each answer is said in its own words, and none seen, an ended session or a
   }
 });
 
-test("a press opens Monitor, and the keyboard hears what Atlas cannot see", async ({ page }) => {
+test("a press opens Work, and the keyboard hears what Atlas cannot see", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installAgents(page, recorded("waiting"));
   await openGit(page);

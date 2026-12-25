@@ -539,7 +539,6 @@
     "making": "Making the folder… {seconds}s",
     "trust": "To go on, choose Yes if Claude Code asks whether you trust this folder. No is selected at first, so Enter alone ends Claude Code.",
     "agentEnded": "Claude Code ended. Continue goes on with the conversation.",
-    "answer": "Answer in its terminal",
     "terminal": "Terminal",
     "closeTerminal": "Close this terminal",
     "elsewhere": "Other terminals",
@@ -556,19 +555,40 @@
     "macOnly": "Starting work from Atlas needs a Mac for now. On this computer, start your agent in your own terminal.",
     "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, its folder and its branch.",
     "pane": {
-      "changedFiles": "Files changed in this task",
-      "code": "Code",
-      "test": "Tests",
-      "doc": "Docs",
       "folderOf": "{name} folder",
       "rest": "{count, plural, one {# other place} other {# other places}}",
       "more": "{count} more",
-      "open": "Changed files {count}",
       "moreDeleted": "{count} more, {deleted} of them deleted",
       "noText": "This file's name says it may hold a secret, so Atlas does not read it.",
       "now": "just now",
       "deleted": "deleted",
-      "none": "No file has changed yet"
+      "none": "No file has changed yet",
+      "noneFound": "No change found, though Atlas may not see every one",
+      "total": "Changed files {count, number}",
+      "atLeast": "At least {count, number} changed files",
+      "reading": "Reading the changed files",
+      "top": "Top folder",
+      "image": "image",
+      "binary": "binary",
+      "notRead": "not read",
+      "notCounted": "not counted",
+      "notCountedWhy": "The lines of this file were not counted.",
+      "overlap": {
+        "file": "Another task also changed <file>{path}</file>",
+        "files": "Another task also changed {count} of these files",
+        "part": "Another task also changed {part}",
+        "rest": "{count} more"
+      },
+      "unread": {
+        "not-made": "The folder of this task is not made yet",
+        "gone": "The folder of this task is gone, so its changed files could not be read",
+        "rebasing": "Changed files are not read while Git rebases",
+        "merging": "Changed files are not read while Git merges",
+        "bisecting": "Changed files are not read while Git bisects",
+        "no-start": "Git no longer says where this branch began, so its changed files are not known",
+        "unreadable": "The changed files could not be read",
+        "late": "The changed files were not read in time. Atlas tries again."
+      }
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
@@ -623,7 +643,6 @@
     "starting": "Starting",
     "lookThere": "Look at its terminal",
     "runs": "Running",
-    "reopened": "Opened again",
     "agentEndedUnsent": "Claude Code ended, and your first message was not sent yet. Continue starts with that message.",
     "notFound": "No conversation to go on with was found, so a new one is open. Write there what to do.",
     "notFoundUnsent": "The earlier conversation was not found here. Your first message is below. Copy it and send it if you still need it.",
@@ -643,7 +662,6 @@
       "gitMissing": "Git is not on this computer, so no new work can start.",
       "unread": "{folder} could not be read just now, so no new work can start. Choose another folder, or come back in a moment."
     },
-    "begun": "Started {age}",
     "resting": "Not running now. Continue opens Claude Code again in this folder. If there was no conversation yet, write there again what to do.",
     "otherConversation": "This task has another conversation. To open it, paste this command into a terminal of this task.",
     "otherConversationMaybe": "This task may have another conversation. It can also be empty. To look, paste this command into a terminal of this task.",
@@ -683,6 +701,30 @@
     "notKept": "After a restart of Atlas this task is not in the list. Its folder and branch stay.",
     "agentEndedUnknown": "Claude Code ended. Continue opens it again in this folder. If there was no conversation yet, write there again what to do.",
     "runsElsewhere": "Claude Code is already running in this folder, in another terminal or app. End it there, and you can continue here.",
-    "neverBegan": "Atlas closed before Claude Code started here, so the setup may be unfinished and your message was not sent. Continue starts Claude Code in this folder."
+    "neverBegan": "Atlas closed before Claude Code started here, so the setup may be unfinished and your message was not sent. Continue starts Claude Code in this folder.",
+    "panels": {
+      "foldList": "Collapse task list",
+      "openList": "Expand task list",
+      "foldResult": "Collapse changed files and terminals",
+      "openResult": "Expand changed files and terminals"
+    },
+    "marks": {
+      "terminalFailed": "Terminal failed",
+      "terminalFinished": "Terminal finished",
+      "overlap": "Overlap {count}"
+    },
+    "programFinished": "finished",
+    "programFailed": "failed",
+    "noteOf": "Its note, {count}-character command",
+    "wantsCommand": "It wants to run a command",
+    "readThere": "{count} characters, read in its terminal",
+    "readInChat": "{count} characters, read in its chat",
+    "answerThere": "Answer in its terminal",
+    "vitals": {
+      "unread": "CPU, memory not read",
+      "off": "CPU, memory off"
+    },
+    "result": "Changed files and terminals",
+    "stopped": "Stopped"
   }
 }

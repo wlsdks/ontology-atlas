@@ -623,6 +623,7 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
         tool: AgentTool::Codex,
         started_at: Some(1),
         folder: folder.to_path_buf(),
+        stands_here: true,
         terminal: None,
     };
     let read = read_repository(
@@ -645,6 +646,44 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
     assert_eq!(pids(row(&read.rows, "feat/nested")), vec![7]);
     let main = read.rows.iter().find(|row| row.main_checkout).unwrap();
     assert_eq!(pids(main), vec![8]);
+}
+
+/// A lead agent looks into its workers' folders all day; only its own folder says where it stands.
+#[test]
+fn a_command_in_a_worktree_does_not_say_its_agent_stands_there() {
+    let repo = Repo::new("process-visit");
+    let task = repo.worktree("feat/task");
+    let inner = task.join("src");
+    fs::create_dir_all(&inner).unwrap();
+    let process = |pid, parent, tool, folder: &Path| ProcessFacts {
+        pid,
+        parent,
+        started_at: Some(i64::from(pid)),
+        tool,
+        folder: Some(folder.to_path_buf()),
+        name: "program".into(),
+    };
+    let claude = Some(AgentTool::ClaudeCode);
+    let table = table_of(vec![
+        process(20, 2, claude, &repo.main),
+        process(21, 20, None, &task),
+        process(30, 2, claude, &inner),
+        process(31, 30, None, &task),
+    ]);
+    let at_work = at_work(credit_to_agents(&table, &[]));
+    let read = read_repository(&repo.main, &[], &at_work, &unhurried()).expect("repository reads");
+    let standing = |row: &WorktreeRow| {
+        let agents = row.agent_processes.iter();
+        agents
+            .map(|agent| (agent.pid, agent.stands_here))
+            .collect::<Vec<_>>()
+    };
+    let main = read.rows.iter().find(|row| row.main_checkout).unwrap();
+    assert_eq!(standing(main), [(20, true)]);
+    assert_eq!(
+        standing(row(&read.rows, "feat/task")),
+        [(20, false), (30, true)]
+    );
 }
 
 /// A copy of `sleep` named `codex` stands in for the real program: the kernel names a process
@@ -699,6 +738,7 @@ fn an_agent_that_left_is_told_once_in_each_worktree_it_worked_in() {
             tool: AgentTool::ClaudeCode,
             started_at: Some(1),
             folder,
+            stands_here: true,
             terminal: None,
         },
         last_here_ms,
@@ -733,6 +773,7 @@ fn the_fingerprint_moves_when_an_agent_leaves_and_again_when_its_program_ends() 
         tool: AgentTool::Codex,
         started_at: Some(1),
         folder: repo.main.clone(),
+        stands_here: true,
         terminal: None,
     };
     let digest = |agents: &Agents| admin_fingerprint(&repo.main, agents).expect("a digest");
@@ -767,6 +808,7 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
             tool: AgentTool::Codex,
             started_at: Some(1),
             folder: inside,
+            stands_here: true,
             terminal: None,
         }]),
         &unhurried(),

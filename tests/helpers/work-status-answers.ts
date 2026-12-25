@@ -11,4 +11,4 @@ export const worktreeAnswer = (id: string, patch: Partial<WorktreeRow> = {}): Wo
 });
 
 /** A Claude Code program the process list shows, and what the test says of it. */
-export const processAnswer = (pid: number, patch: Partial<WorktreeProcess> = {}): WorktreeProcess => ({ pid, tool: 'claudeCode', startedAt: 1, terminal: null, ...patch });
+export const processAnswer = (pid: number, patch: Partial<WorktreeProcess> = {}): WorktreeProcess => ({ pid, tool: 'claudeCode', startedAt: 1, standsHere: true, terminal: null, ...patch });

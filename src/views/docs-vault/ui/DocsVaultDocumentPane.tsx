@@ -19,6 +19,7 @@ import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultEditor, DocsVaultViewer, DocumentActions, useWaitingDraft } from '@/widgets/docs-vault';
 import type { VaultManifest } from '@/entities/docs-vault';
+import { documentPlace } from '../lib/document-place';
 import { useDocumentBand } from '../model/use-document-band';
 import { useEditorNote } from '../model/use-editor-note';
 import { DocFrontmatterBlock, propertyCountOf } from './DocFrontmatterBlock';
@@ -131,9 +132,7 @@ export function DocsVaultDocumentPane({
     () => (manifest.backlinkSources?.[selectedDoc.slug] ?? []).flatMap((slug) => docsBySlug.get(slug) ?? []),
     [docsBySlug, manifest.backlinkSources, selectedDoc.slug],
   );
-  const domain = typeof selectedDoc.frontmatter?.domain === 'string' ? selectedDoc.frontmatter.domain.trim() : '';
-  const domainDoc = domain ? docsBySlug.get(refSlugResolver.get(domain) ?? domain) : undefined;
-  const domainName = domainDoc ? resolveLocaleDisplayName(domainDoc.frontmatter, locale, domainDoc.title) : domain || null;
+  const place = documentPlace(selectedDoc, { projects, docsBySlug, refSlugResolver, locale });
   const band = useDocumentBand({ doc: selectedDoc, problems, reviewRow: selectedReviewRow, getDocContent });
   const editorNote = useEditorNote(problems, band);
   const draftText = useWaitingDraft(draftScope, selectedDoc.slug, !editing);
@@ -182,7 +181,8 @@ export function DocsVaultDocumentPane({
           title={title}
           titleAnchor={titleAnchor}
           projects={projects}
-          domainName={domainName}
+          place={place}
+          onOpenHolder={handleSelect}
           propertyCount={propertyCountOf(selectedDoc)}
           wayBackIsMap={wayBackIsMap}
           onOpenProperties={() => setProperties({ slug: selectedDoc.slug, choosesKind: false })}

@@ -74,7 +74,7 @@ test("a document opened by its address keeps the place it was left at later in t
   const title = page.getByTestId("organization-detail-title");
   const scroller = page.getByTestId("organization-detail").locator("xpath=..");
   const top = () => scroller.evaluate((node) => Math.round(node.scrollTop));
-  await expect.poll(top).toBeGreaterThan(0);
+  await expect(page.getByTestId("organization-compare")).toBeInViewport();
   await scroller.evaluate((node) => { node.scrollTop = 40; });
   await expect.poll(top).toBe(40);
   await page.getByTestId("organization").getByRole("option").filter({ hasText: "Claims team" }).first().click();

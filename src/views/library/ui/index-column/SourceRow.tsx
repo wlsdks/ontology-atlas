@@ -5,6 +5,7 @@ import { formatSourceBytes, sourceFolderOf, type LibrarySourceRow } from "@/enti
 import { passageLabelText } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { RowButton } from "@/shared/ui";
+import { pageRowClass } from "@/shared/ui/page-ground";
 import { controlClass } from "@/shared/ui/control-class";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -86,7 +87,7 @@ export function SourceRow({
         })}`}
         hoverSurface="lift"
         hoverInk="strong"
-        className={cn("group relative", INDEX_ROW_INSET, active && "bg-[color:var(--color-indigo-a16)]")}
+        className={cn("group relative", INDEX_ROW_INSET, pageRowClass(active, "pr-5.5"))}
       >
         <IndexGlyph><FileText size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
         <span className="sr-only">{row.name}</span>
@@ -154,7 +155,7 @@ export function SourceRow({
             hoverInk: "strong",
             hoverSurface: "lift",
             active: hitOpen,
-            className: `w-full ${INDEX_ROW_INSET} pl-9`,
+            className: cn(INDEX_ROW_INSET, pageRowClass(false), "pl-9"),
           })}
         >
           {/* Only the address wears the accent link ink; tinting the quoted line would dress the file's own words as a control. */}
