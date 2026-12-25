@@ -24,8 +24,9 @@ use crate::git::{LocalReadFailure, base_reference};
 
 use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
-use super::git_read::{git_read, read_admin_file, unless_late};
+use super::git_read::{git_read, read_admin_file, repeated_local_git_read, unless_late};
 use super::worktrees::points_back;
+use crate::git::PageIndexes;
 use stamps::{activity_stamp, base_stamp, commit_stamp, common_dir_of, named_base};
 use uncommitted::{Change, Uncommitted, UncommittedFile};
 
@@ -236,10 +237,11 @@ pub(super) fn read_activity(
     root: &Path,
     id: &str,
     base_branch: Option<&str>,
+    indexes: &PageIndexes,
     budget: &Budget,
 ) -> Result<Option<WorktreeActivity>, Late> {
     uncommitted::keep();
-    exclusively(|| read_worktree(root, id, base_branch, budget)).unwrap_or(Ok(None))
+    exclusively(|| read_worktree(root, id, base_branch, indexes, budget)).unwrap_or(Ok(None))
 }
 
 /// Runs `read` unless another read runs, and frees the place however `read` ends.
@@ -271,6 +273,7 @@ fn read_worktree(
     root: &Path,
     id: &str,
     base_branch: Option<&str>,
+    indexes: &PageIndexes,
     budget: &Budget,
 ) -> Result<Option<WorktreeActivity>, Late> {
     let base_branch = named_base(base_branch);
@@ -278,7 +281,7 @@ fn read_worktree(
         return Ok(None);
     };
     let stamp = activity_stamp(&admin, base_branch);
-    let files = uncommitted(root, id, &folder, &budget.share(FILES_SHARE));
+    let files = uncommitted(root, id, &folder, indexes, &budget.share(FILES_SHARE));
     let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
     let facts = commit_facts(
         &admin,
@@ -578,10 +581,11 @@ fn uncommitted(
     root: &Path,
     id: &str,
     folder: &Path,
+    indexes: &PageIndexes,
     budget: &Budget,
 ) -> Result<WorktreeActivity, Late> {
     let read_at_ms = now_ms();
-    let status = match git_read(folder, &STATUS, budget) {
+    let status = match repeated_local_git_read(folder, &STATUS, indexes, budget) {
         Ok(status) => Some(status),
         Err(Halt::Refused(_)) => None,
         Err(Halt::Late) => return Err(Late),

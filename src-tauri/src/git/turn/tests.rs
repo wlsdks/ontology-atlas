@@ -22,9 +22,10 @@ use tauri::async_runtime::{block_on, spawn};
 use super::git_commit_stop;
 use crate::app_shell::act_door::{CutShort, finish_work};
 use crate::blocking;
+use crate::git::PageIndexes;
 use crate::git::end_runs;
 use crate::git::remote::{git_fetch, git_pull, git_set_remote};
-use crate::git::repository_changes::git_repository_changes;
+use crate::git::repository_changes::repository_changes;
 use crate::git::repository_commit::git_commit_chosen;
 use crate::git::repository_commit::running::{Doing, Wait, Waiting, wait_around};
 use crate::git::snapshot::git_push_only;
@@ -65,7 +66,7 @@ fn wait_for(file: &Path) {
 }
 
 fn commit(scratch: &Scratch) -> impl Future<Output = Value> + Send + use<> {
-    let shown = json!(git_repository_changes(scratch.vault()).unwrap());
+    let shown = json!(repository_changes(&scratch.vault(), &PageIndexes::default()).unwrap());
     let files = serde_json::from_value(shown["rows"].clone()).unwrap();
     let (subject, branch) = ("Mine".to_string(), Some("main".to_string()));
     let answer = git_commit_chosen(scratch.vault(), subject, None, branch, files);

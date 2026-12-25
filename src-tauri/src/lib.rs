@@ -374,6 +374,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
+            clear_kept_indexes: git::clear_kept_indexes,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
@@ -435,6 +436,9 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            if let Ok(cache) = app.path().app_cache_dir() {
+                app.manage(git::PageIndexes::inside(&cache));
+            }
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
@@ -457,7 +461,9 @@ pub fn run() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
+                let launching = app.handle().clone();
                 std::thread::spawn(move || {
+                    git::sweep_kept_indexes(&launching);
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
@@ -1302,12 +1308,15 @@ mod startup_tests {
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
-             forget_workaround_weeks:workarounds::count::forget,})",
+             forget_workaround_weeks:workarounds::count::forget,\
+             clear_kept_indexes:git::clear_kept_indexes,})",
+            "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
             "letlaunched=webview_verify::launch_folders();",
-            "vault::launch::finish_removals(launched);",
+            "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
+             vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");

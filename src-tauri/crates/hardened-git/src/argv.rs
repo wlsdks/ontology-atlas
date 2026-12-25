@@ -130,6 +130,7 @@ fn index_settings(verb: Option<&str>, index: Index) -> &'static [&'static str] {
             "-c",
             "core.splitIndex=false",
         ],
+        (Index::Kept(question), _) => question.settings(),
     }
 }
 

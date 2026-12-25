@@ -1,6 +1,7 @@
 //! What is not discarded, each with the file, the index and the Trash as they were.
 
 use super::*;
+use crate::git::PageIndexes;
 use crate::git::repository_files::NoTick;
 
 fn refused(why: Reason) -> GitDiscardAnswer {
@@ -203,7 +204,7 @@ fn the_row_offers_discard_where_the_question_is_asked() {
     planted.write("a.locked", "two\n");
     planted.write("new.txt", "new\n");
     planted.git(&["config", "filter.lock.clean", "tr a-z A-Z"]);
-    let changes = json!(git_repository_changes(planted.vault()).unwrap());
+    let changes = json!(repository_changes(&planted.vault(), &PageIndexes::default()).unwrap());
     let rows = changes["rows"].as_array().unwrap();
     assert!(rows.len() > 7, "{rows:?}");
     let mut offered = 0;

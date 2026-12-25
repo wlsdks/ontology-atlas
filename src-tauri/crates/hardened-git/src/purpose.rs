@@ -3,6 +3,7 @@
 
 use crate::HardeningError;
 use crate::argv::subcommand_at;
+use crate::kept_index::Question;
 
 /// Whoever may change a repository now: that a turn is held, and not that it is the one of the
 /// repository the run is for, which the caller claims. `act-door`'s `Turn` is the one there is outside tests
@@ -50,6 +51,8 @@ pub(crate) enum Index {
     /// ([`GitInvocation::index_file`](crate::GitInvocation::index_file)), or a copy made for it
     /// (`crate::index_copy`).
     OfTheRun,
+    /// A copy of the one kept for the questions asked most (`crate::kept_index`).
+    Kept(Question),
 }
 
 /// These change nothing, whatever stands behind them. `merge-tree` and `mktree` keep what they make

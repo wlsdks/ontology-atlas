@@ -9,10 +9,11 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::document::{RestoreOver, git_document_diff};
-use super::repository_changes::git_repository_changes;
+use super::repository_changes::repository_changes;
 use super::status::git_status;
 use super::test_support::Scratch;
 use super::test_support::presses::{git_commit_chosen, git_pull, git_push_only, git_restore_file};
+use crate::git::PageIndexes;
 
 const REFUSAL: &str = "git-repository-filter";
 const PLAIN: &str = "the plan is secret\n";
@@ -121,7 +122,7 @@ impl Encrypted {
 }
 
 fn commit(scratch: &Scratch, files: &[&str]) -> Result<Value, String> {
-    let shown = git_repository_changes(scratch.vault())?;
+    let shown = repository_changes(&scratch.vault(), &PageIndexes::default())?;
     let shown = serde_json::to_value(shown).unwrap();
     let rows = shown["rows"].as_array().unwrap();
     let row = |file: &&str| {

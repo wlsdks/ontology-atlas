@@ -1,8 +1,9 @@
 use super::raw_diff::{DiffedFile, moved_names};
 use super::{LOGIN_FILES, READERS, is_reached_without_links, is_secret_name, read_together};
+use crate::git::PageIndexes;
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
-use crate::git::repository_changes::{git_file_lines, git_repository_changes};
+use crate::git::repository_changes::{git_file_lines, repository_changes};
 use crate::git::test_support::Scratch;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -69,7 +70,7 @@ fn nothing_is_shown_where_the_last_commit_cannot_be_read() {
     fs::write(scratch.work.join(".git/refs/heads/main"), "no commit\n").unwrap();
     assert!(lines().is_err());
     assert!(git_diff(scratch.vault(), None).is_err());
-    assert!(git_repository_changes(scratch.vault()).is_err());
+    assert!(repository_changes(&scratch.vault(), &PageIndexes::default()).is_err());
 }
 
 /// Its new name says nothing, and its patch would show the old file's lines.

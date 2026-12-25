@@ -3,6 +3,7 @@ use std::fs;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::git::PageIndexes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 
 mod lines;
@@ -10,7 +11,7 @@ mod lines;
 mod recorded;
 
 fn changes_of(vault: &str) -> Value {
-    let answer = git_repository_changes(vault.to_string()).expect("the read goes well");
+    let answer = repository_changes(vault, &PageIndexes::default()).expect("the read goes well");
     serde_json::to_value(answer).unwrap()
 }
 
@@ -217,7 +218,10 @@ fn more_files_than_are_drawn_are_counted_and_the_first_are_sent() {
     let sent = paths(&changes);
     assert_eq!(sent.len(), MAX_ROWS);
     assert_eq!(sent[..2], ["map/last.md", "many/00/000.txt"]);
-    assert_eq!(git_changed_file_count(planted.vault()), Some(more + 1));
+    assert_eq!(
+        changed_file_count(&planted.vault(), &PageIndexes::default()),
+        Some(more + 1)
+    );
 }
 
 #[test]
@@ -241,7 +245,7 @@ fn a_lock_that_stands_is_named_and_the_rows_are_still_sent() {
         confined_files::real_path(&lock).unwrap()
     );
     assert!((700..760).contains(&changes["lock"]["forSeconds"].as_u64().unwrap()));
-    assert_eq!(git_changed_file_count(vault), None);
+    assert_eq!(changed_file_count(&vault, &PageIndexes::default()), None);
     assert!(lock.exists(), "it is the other program's to take away");
 }
 
@@ -272,9 +276,12 @@ fn a_read_that_git_ends_with_an_error_is_an_error() {
     let planted = Planted::new("changes-failed", &[("a.txt", "1\n")]);
     planted.write("a.txt", "2\n");
     planted.write(".git/index", "no index");
-    let failed = git_repository_changes(planted.vault()).unwrap_err();
+    let failed = repository_changes(&planted.vault(), &PageIndexes::default()).unwrap_err();
     assert!(failed.starts_with("git-"), "{failed}");
-    assert_eq!(git_changed_file_count(planted.vault()), None);
+    assert_eq!(
+        changed_file_count(&planted.vault(), &PageIndexes::default()),
+        None
+    );
 }
 
 #[cfg(unix)]
