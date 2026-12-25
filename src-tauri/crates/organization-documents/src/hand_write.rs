@@ -1,6 +1,6 @@
 //! What a person makes by hand on the organization map: a new document, and a relation from one
-//! document to another resting on one sentence they type; and on the Measures tab, a value of a
-//! goal's measure resting on one sentence the same way. The sentence becomes a dated note under
+//! document to another resting on one sentence they type; on the Measures tab, a value of a
+//! goal's measure; and the end of a promise, each resting on one sentence the same way. The sentence becomes a dated note under
 //! `sources/notes/` that the claim quotes and the read log names, so a hand-made claim has a
 //! source and a checked quote like any other, and it passes the same judge an agent's write
 //! passes. Every rule here is text in, text or a refusal out; the caller reads and writes.
@@ -8,6 +8,8 @@
 //! A write is a list of [`FileWrite`]s made from one read. Its [`HandReceipt`] names each file it
 //! created or changed and the version it left there; [`undo_hand_write`] takes the write back
 //! only while every one of those files is still that version.
+
+mod closed_promise;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -29,6 +31,8 @@ use crate::shape::{
 };
 use crate::source_text::{SourceText, squash};
 use crate::write_judgement::{CurrentFile, judge_write};
+
+pub use closed_promise::{ClosedPromise, ClosingRequest, close_promise};
 
 /// The folder a typed note lands in, one file per note.
 pub const NOTES_DIR: &str = "sources/notes";
@@ -99,6 +103,14 @@ pub enum HandRefusal {
     Bound(String),
     /// A target's judged day that is not a date: as typed.
     JudgedDay(String),
+    /// The document whose end is stated is readable but not a commitment: its slug.
+    NotAPromise(String),
+    /// Not `done` or `dropped`: as given.
+    NotAnEnd(String),
+    /// The promise is already closed: its standing state.
+    AlreadyClosed(String),
+    /// A state newer than the day given stands, and would stay the answer: its day.
+    NewerState(String),
 }
 
 impl HandRefusal {
@@ -129,6 +141,10 @@ impl HandRefusal {
             Self::HasTarget(_) => "has-target",
             Self::Bound(_) => "bound",
             Self::JudgedDay(_) => "judged-day",
+            Self::NotAPromise(_) => "not-a-promise",
+            Self::NotAnEnd(_) => "not-an-end",
+            Self::AlreadyClosed(_) => "already-closed",
+            Self::NewerState(_) => "newer-state",
         }
     }
 
@@ -162,7 +178,11 @@ impl HandRefusal {
             | Self::NotAMeasure(detail)
             | Self::HasTarget(detail)
             | Self::Bound(detail)
-            | Self::JudgedDay(detail) => detail.clone(),
+            | Self::JudgedDay(detail)
+            | Self::NotAPromise(detail)
+            | Self::NotAnEnd(detail)
+            | Self::AlreadyClosed(detail)
+            | Self::NewerState(detail) => detail.clone(),
         }
     }
 }
