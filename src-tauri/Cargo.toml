@@ -178,6 +178,8 @@ open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 # Whether a fact could be read, with its TypeScript declaration (`work_status/operations/`).
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
+# One state of a quit for each test thread.
+actor-kit = { path = "crates/actor-kit", features = ["test-hooks"] }
 # A scripted process list, keys made by hand and a look at a bare process id.
 machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
 # One reading of load made from a process table a test writes.
@@ -260,6 +262,8 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
+# Where a command waits, and what a quit waits for (`src/blocking.rs`).
+actor-kit = { path = "crates/actor-kit" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
