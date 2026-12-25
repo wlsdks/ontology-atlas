@@ -1,54 +1,13 @@
-//! What the app asks Git. What other modules may ask stands here, and the compiler refuses them
-//! everything below but `commands`, which the structure rules leave to `lib.rs` (T24).
-//!
-//! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
-//! run that reaches a remote starts only on a person's press.
-
-mod briefing;
-mod changes;
-pub(crate) mod commands;
-mod commits;
-mod discard;
-mod document;
-mod enclosing;
-mod evidence;
-mod held_files;
-mod held_text;
-mod history;
-mod identity;
-mod incoming;
-mod kept_dates;
-#[cfg(test)]
-mod kept_indexes_tests;
-mod merge_stop;
-pub(crate) mod operations;
-mod passages;
-pub(crate) mod reads;
-mod recheck;
-mod releases;
-mod remote;
-#[cfg(test)]
-mod replaced_filter_tests;
-mod repository_changes;
-mod repository_commit;
-mod repository_files;
-mod repository_history;
-mod setup;
-mod snapshot;
-mod status;
-mod summary_freshness;
-#[cfg(test)]
-mod test_support;
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod turn_tests;
-mod unseen_edits;
+//! The door to the crates `git-calls` and `git-review`: what other modules may ask of Git stands here,
+//! and only this module names the two. The compiler refuses them everything else but `commands`, which the
+//! structure rules leave to `lib.rs` (T24).
 
 use git_calls::{
-    base_line, changed, classify, code_sources, kept_indexes, own_commit, repo, runner, running,
-    turn, worktree_places,
+    base_line, changed, code_sources, kept_indexes, repo, runner, running, turn, worktree_places,
 };
+
+/// What the root wires.
+pub(crate) use git_review::{commands, operations, reads};
 
 // Which repository is this?
 
@@ -86,6 +45,11 @@ pub(crate) use worktree_places::resolve_as_far_as_it_exists as normalize;
 /// The main checkout and the linked worktrees that are this repository's, each with its id.
 pub(crate) use worktree_places::worktree_folders;
 
+// What does a question about sources need of the agent's tools?
+
+/// How the tool replies in a body about to leave are found, which the root passes in.
+pub(crate) use git_review::ToolReplies;
+
 // When did it change, and where is its code?
 
 /// The code folders a vault's notes are read against, and which of them each project takes.
@@ -93,15 +57,15 @@ pub(crate) use code_sources::CodeSources;
 /// Whether a commit could hold a file, for a person who names it in a note.
 pub(crate) use code_sources::can_be_committed;
 /// When a vault's notes and the code they cite last changed, and which code changed in meaning.
-pub(crate) use evidence::folder_history::FolderHistory;
-/// When each of a few notes, or of a connected folder's files, last changed, for one question.
-pub(crate) use evidence::{code_dates, note_dates};
+pub(crate) use git_review::FolderHistory;
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
-pub(crate) use kept_dates::KeptDates;
+pub(crate) use git_review::KeptDates;
 /// The first line of each of a few commits.
-pub(crate) use recheck::causes::git_recheck_causes;
+pub(crate) use git_review::git_recheck_causes;
 /// What changed in cited files since a commit, without the lines a person must not see.
-pub(crate) use recheck::{RecheckDiffRequest, git_recheck_diffs};
+pub(crate) use git_review::{RecheckDiffRequest, git_recheck_diffs};
+/// When each of a few notes, or of a connected folder's files, last changed, for one question.
+pub(crate) use git_review::{code_dates, note_dates};
 
 // Which branch does work land on? Each function takes the caller's own way to read Git.
 
@@ -135,8 +99,6 @@ pub(crate) use runner::hardened_repository;
 pub(crate) use runner::lone_local_git_read;
 /// One read's text within the caller's budget, or why there is none.
 pub(crate) use runner::{LocalReadFailure, local_git_read, repeated_local_git_read};
-/// How a local run is meant: a read, or a write.
-pub(crate) use runner::LocalRun;
 /// Which part of a change Atlas is at, for who stops one.
 pub(crate) use running::Part;
 /// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.
@@ -147,10 +109,10 @@ pub(crate) use turn::fetch_prune_origin;
 
 // May a person see this text?
 
-/// What a file's name says of its text, and whether a started task's file holds a secret one's.
-pub(crate) use document::withheld::{PrivateName, TextOfTask};
 /// Whether a file's name is that of a picture, which has no lines to show.
-pub(crate) use repository_changes::is_picture;
+pub(crate) use git_review::is_picture;
+/// What a file's name says of its text, and whether a started task's file holds a secret one's.
+pub(crate) use git_review::{PrivateName, TextOfTask};
 
 // Do the repository's own settings stop a run?
 
@@ -164,4 +126,4 @@ pub(crate) use runner::filtered_files;
 
 /// The count on the Git tile's badge, which Monitor's own count of the same folder is held to.
 #[cfg(test)]
-pub(crate) use repository_changes::changed_file_count;
+pub(crate) use git_review::changed_file_count;

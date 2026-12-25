@@ -27,11 +27,12 @@ export const ownCrate = (id, crate = id) => ({ id, crate, module: 'crate::', ...
 
 const filesIn = (folder) => ({ folder, list: `${folder}/operations.rs`, operations: `${folder}/operations` });
 
-/** The domain of a crate cut from the app, whose operations keep the domain's name: `vault` of `granted-vault`. */
+/** The domain of a crate cut from the app, whose operations keep the domain's name: `vault` of `granted-vault`. The file they generate has it. */
 function areaDomain(root, name) {
-  const manifest = path.join(root, CRATES, name, 'Cargo.toml');
-  const text = existsSync(manifest) ? readFileSync(manifest, 'utf8') : '';
-  return isAreaManifest(text) ? /^domain = "([\w-]+)"/m.exec(text)?.[1] : undefined;
+  const folder = path.join(root, CRATES, name);
+  const read = (file) => (existsSync(path.join(folder, file)) ? readFileSync(path.join(folder, file), 'utf8') : '');
+  if (!isAreaManifest(read('Cargo.toml'))) return undefined;
+  return /"src\/shared\/contract\/([\w-]+)\.ts"/.exec(read('src/operations/generated_types_tests.rs'))?.[1];
 }
 
 /** Where the code of each domain with an operation is: a module or a part of one, a composition or a feature of the app crate, or a crate. */

@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 import { useCallback } from 'react';
 
 /**
- * Why Git can make no commit, as `src-tauri/src/git/recheck.rs` says it and as old lines of the run
+ * Why Git can make no commit, as `src-tauri/crates/git-review/src/recheck.rs` says it and as old lines of the run
  * history keep it, against the code `failures` has a sentence for.
  */
 const HOLDS = {

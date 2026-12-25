@@ -1,5 +1,5 @@
 /**
- * How a person reads the vault git record; Rust's `src-tauri/src/git/changes.rs` owns what gets
+ * How a person reads the vault git record; Rust's `src-tauri/crates/git-review/src/changes.rs` owns what gets
  * recorded, so screen copy stays free to change here. Concepts fold
  * apart from other files, paths split into name and place, git plumbing is stripped, and our own
  * commit subjects are read back into plain language.

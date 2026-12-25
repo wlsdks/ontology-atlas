@@ -10,7 +10,12 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
     let of_the_turn = root.join("../crates/vault-agent/src");
     files.push(fs::read_to_string(of_the_turn.join("llm.rs")).unwrap());
     production_sources(&of_the_turn.join("llm"), &mut files);
-    files.push(fs::read_to_string(root.join("git/briefing/source_chat.rs")).unwrap());
+    for of_a_question in ["source_chat.rs", "source_model.rs"] {
+        let file = root
+            .join("../crates/git-review/src/briefing")
+            .join(of_a_question);
+        files.push(fs::read_to_string(file).unwrap());
+    }
     production_sources(&root.join("../crates/model-calls/src"), &mut files);
     let mut signatures = Vec::new();
     for file in files {

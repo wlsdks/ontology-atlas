@@ -841,7 +841,7 @@ pub(crate) fn conversations() -> &'static Conversations {
 }
 
 /// The replies a request body about to leave carries; its audit line records them.
-pub(crate) fn replies_sent_in(body: &str) -> Vec<AuditToolReply> {
+pub fn replies_sent_in(body: &str) -> Vec<AuditToolReply> {
     CONVERSATIONS.replies_in(body)
 }
 

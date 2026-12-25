@@ -4,7 +4,7 @@ import type { GitOperation } from "../tauri-git";
 import type { GitNoTick } from "./changes";
 import { inTurn } from "./turn-wait";
 
-/** Typed wrappers over `src-tauri/src/git/repository_commit.rs`, which owns the contract. */
+/** Typed wrappers over `src-tauri/crates/git-review/src/repository_commit.rs`, which owns the contract. */
 
 /** One file as the page shows it. The stamp says in which state it was shown. */
 export interface GitShownFile {

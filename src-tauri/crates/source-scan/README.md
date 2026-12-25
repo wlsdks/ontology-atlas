@@ -76,7 +76,7 @@ one thing it asks of the vault is a `VaultFacts` the caller builds.
 
 Start with `scan_imports`, `reconcile_import_edges`, `build_next_relation_review`,
 `build_import_impact_focus`, `evaluate_architecture_conformance` and the dating and evidence
-functions. The app's evidence commands (`src-tauri/src/git/evidence/`)
+functions. The app's evidence commands (`src-tauri/crates/git-review/src/evidence/`)
 call the last group; the MCP server's `infer_imports` and `inspect_architecture` call the rest;
 `repository-survey` reads the walk (`walk_sorted`,
 `DEFAULT_IGNORE`), the outlines, the declarations and the workspace members.
