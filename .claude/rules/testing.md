@@ -101,6 +101,14 @@ sleeping.
 - Behaviour features and regression fixes: write the failing test first, make
   the narrowest scope green, then refactor. A regression fix ships with a test
   that detects that regression.
+- For a feature from a spec, those first tests are its acceptance criteria, each
+  as what a person does and then sees.
+- A feature behind a build switch: from its first pull request, run the tests of
+  what it replaces with the switch on as well as off. Otherwise they keep
+  proving the old path, and all break on the day the switch goes.
+- A stand-in replaces what lies outside the page (the command Rust answers, the
+  clock, the network), not an inner function on the way there: a test that names
+  the inner function breaks when the path changes and the behaviour does not.
 - When an interaction moves focus or inert state while it animates, also press
   the next key immediately, with normal motion, not only after the settled
   state or under reduced motion.
