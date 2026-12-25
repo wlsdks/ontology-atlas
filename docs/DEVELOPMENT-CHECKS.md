@@ -50,8 +50,8 @@ what is left to the pull request's CI, whose plan reads the whole mapping
 found further away.
 
 `--run` orders the checks (the generators `docs-vault:build` and
-`messages:build`, then the last run's failures, fast static checks, tests, and
-slow builds, Rust and browsers), runs Vitest files and `node --test` files of
+`messages:build`, then the last run's failures, fast static checks, contracts and
+clippy, other tests, and slow builds, Rust and browsers), runs Vitest files and `node --test` files of
 the same flags in one process each, and stops at the first failure;
 `--keep-going` runs everything, unless a generator, a build or the type check
 fails, which ends it since everything after would fail for the same reason. The
