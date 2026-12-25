@@ -3,7 +3,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
 use turn_judge::{
     AgentRuns, Allowed, Arguments, Asking, Because, Call, Fact, HostedCall, JudgeFacts, Known,
-    Mandate, Narrowing, OpenedFolders, PlainCommand, Question, ReadIn, Request, Review, StartedBy,
+    Mandate, OpenedFolders, PlainCommand, Question, ReadIn, Request, Review, StartedBy,
     ToolName, TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path,
     judge, turns_on,
 };
@@ -89,7 +89,7 @@ impl From<Verdict> for HostedVerdict {
 /// A turn as the page knows it: it holds the turn, and lays its setting, its mode and its undo over
 /// the answer. So the mandate here is the widest one of `session`.
 fn mandate_of(session: &str, folders: OpenedFolders, agents: &HostedAgents) -> Mandate {
-    let mut mandate = Mandate::new(TurnStart {
+    Mandate::new(TurnStart {
         turn: TurnId {
             conversation: session.to_string(),
             turn: String::new(),
@@ -98,12 +98,11 @@ fn mandate_of(session: &str, folders: OpenedFolders, agents: &HostedAgents) -> M
         folders,
         asking: Asking::ByTheRule,
         work: Work::Changes,
+        within: agents
+            .works_on_a_fix(session)
+            .then_some(Within::FixWorktree),
         tools: TurnTools::default(),
-    });
-    if agents.works_on_a_fix(session) {
-        mandate.narrow(Narrowing::To(Within::FixWorktree));
-    }
-    mandate
+    })
 }
 
 impl Operation for AgentRequestVerdict {

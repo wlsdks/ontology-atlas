@@ -2,11 +2,10 @@
 
 use serde_json::{Value, json};
 use turn_judge::{
-    Allowed, Call, HostedCall, Narrowing, Placed, PlainCommand, ReadIn, Review, ToolName, Within,
-    first_path,
+    Allowed, Call, HostedCall, Placed, PlainCommand, ReadIn, Review, ToolName, Within, first_path,
 };
 
-use crate::support::{allowed, mandate, placed};
+use crate::support::{allowed, mandate, mandate_within, placed};
 
 const FILE: &str = "/code/src/app.ts";
 const FOLDER: &str = "/code";
@@ -49,10 +48,11 @@ impl Asked<'_> {
             arguments,
             atlas_server,
         };
-        let mut mandate = mandate();
-        if self.placed == Placed::FixWorktree {
-            mandate.narrow(Narrowing::To(Within::FixWorktree));
-        }
+        let mandate = if self.placed == Placed::FixWorktree {
+            mandate_within(Within::FixWorktree)
+        } else {
+            mandate()
+        };
         allowed(&mandate, Call::Hosted(call), &placed(self.placed))
     }
 

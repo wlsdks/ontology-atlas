@@ -165,6 +165,10 @@ fn built_in<'a>(
     if call.is_a_preview() {
         return Err(Because::Preview.into());
     }
+    // It names a concept and no file, so nobody can tell whether that is one of the organization's.
+    if mandate.is_only(Within::Organization) {
+        return Err(Because::OutsideItsPlace.into());
+    }
     let change = call.change(mandate.folders()).ok_or(Because::Rule);
     changes(mandate, question, facts, change)
 }

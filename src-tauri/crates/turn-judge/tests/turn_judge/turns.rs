@@ -1,16 +1,15 @@
 //! What a mandate takes from a turn, and what that does to an answer already judged.
 
-use std::iter::empty;
-
 use serde_json::json;
 use turn_judge::{
-    Allowed, Answers, Asked, Asking, Because, Call, HostedCall, JudgedAllow, Mandate, Narrowing,
-    Placed, Refusal, Request, Revision, ShownHash, TurnId, TurnStart, TurnTools, Verdict, Within,
-    Work, judge,
+    Allowed, Answers, Arguments, Asked, Asking, Because, BuiltInCall, Call, HostedCall,
+    JudgedAllow, ListedAs, Mandate, Narrowing, Offered, OptionKind, Placed, Question, Refusal,
+    Request, ShownHash, TurnId, TurnStart, TurnTools, Verdict, Within, Work, judge,
 };
 
 use crate::support::{
-    ASKED, KNOWN, allowed, arguments, asking, atlas_write, edit, mandate, of_a_note, placed, start,
+    ALLOW_ONCE, ASKED, KNOWN, QUESTION, allowed, arguments, asking, atlas_write, edit, mandate,
+    mandate_within, of_a_note, placed, start,
 };
 
 fn narrowed(by: impl IntoIterator<Item = Narrowing>) -> Mandate {
@@ -45,24 +44,29 @@ fn a_switch_to_ask_before_every_write_stales_the_proof_and_holds_the_next_write(
 }
 
 #[test]
-fn each_narrowing_raises_the_revision_once_and_gives_nothing_back() {
+fn each_narrowing_stales_an_answer_judged_before_it_and_the_same_one_again_does_not() {
     let steps = [
         Narrowing::AskEveryWrite,
         Narrowing::ReadOnly,
-        Narrowing::To(Within::Organization),
-        Narrowing::Tools(empty::<String>().collect()),
+        Narrowing::Tools(TurnTools::default()),
     ];
     let mut mandate = Mandate::new(TurnStart {
         tools: ["work_status_read"].into_iter().collect(),
         ..start()
     });
-    let mut seen: Vec<Revision> = vec![mandate.revision()];
+    let nothing = Arguments::new();
+    let read = asking(Call::BuiltIn(BuiltInCall {
+        tool: "list_concepts",
+        listed_as: ListedAs::Reads,
+        arguments: &nothing,
+    }));
     for step in steps {
+        let judged_before = proof(&mandate, &read);
         mandate.narrow(step.clone());
-        assert!(!seen.contains(&mandate.revision()), "{step:?}");
-        seen.push(mandate.revision());
+        assert!(judged_before.is_stale(&mandate), "{step:?}");
+        let judged_after = proof(&mandate, &read);
         mandate.narrow(step.clone());
-        assert_eq!(seen.last(), Some(&mandate.revision()), "{step:?} again");
+        assert!(!judged_after.is_stale(&mandate), "{step:?} again");
     }
     mandate.narrow(Narrowing::Tools(["work_status_read"].into_iter().collect()));
     assert_eq!(
@@ -73,6 +77,56 @@ fn each_narrowing_raises_the_revision_once_and_gives_nothing_back() {
         ),
         Verdict::Refuse(Refusal::NotOffered)
     );
+}
+
+/// Every request here, under every start, and then under every narrowing of it.
+#[test]
+fn no_narrowing_lets_go_what_was_held() {
+    let note = of_a_note();
+    let in_the_fix = arguments(&json!({ "file_path": "/fix/app.ts" }));
+    let of_the_map = arguments(&json!({ "slug": "capabilities/pay", "body": "Pays." }));
+    let calls = [
+        Call::Hosted(edit(&note)),
+        Call::Hosted(edit(&in_the_fix)),
+        Call::Hosted(atlas_write("mcp__atlas-vault__patch_concept", &of_the_map)),
+        Call::BuiltIn(BuiltInCall {
+            tool: "patch_concept",
+            listed_as: ListedAs::Writes,
+            arguments: &of_the_map,
+        }),
+        Call::TurnRead("work_status_read"),
+    ];
+    let places = [Placed::InVault, Placed::FixWorktree, Placed::Elsewhere];
+    let steps = [
+        Narrowing::AskEveryWrite,
+        Narrowing::ReadOnly,
+        Narrowing::Tools(TurnTools::default()),
+    ];
+    for within in [None, Some(Within::Organization), Some(Within::FixWorktree)] {
+        for (call, place) in calls
+            .iter()
+            .flat_map(|call| places.map(|place| (*call, place)))
+        {
+            let wide = Mandate::new(TurnStart {
+                within,
+                tools: ["work_status_read"].into_iter().collect(),
+                ..start()
+            });
+            for step in &steps {
+                let mut narrow = wide.clone();
+                narrow.narrow(step.clone());
+                let facts = placed(place);
+                let goes = |mandate| {
+                    let verdict = judge(Some(mandate), &asking(call), &facts);
+                    matches!(verdict, Verdict::Allow(_))
+                };
+                assert!(
+                    goes(&wide) || !goes(&narrow),
+                    "{within:?} {step:?} {call:?}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -86,10 +140,7 @@ fn a_kept_mandate_made_again_is_never_wider_than_it_was_or_than_the_setting() {
     assert!(goes(&again(&wide, Asking::ByTheRule)));
     assert!(!goes(&again(&wide, Asking::EveryWrite)));
     assert!(!goes(&again(&narrow, Asking::ByTheRule)));
-    assert_eq!(
-        again(&narrow, Asking::ByTheRule).revision(),
-        narrow.revision()
-    );
+    assert_eq!(again(&narrow, Asking::ByTheRule), narrow);
     let judged_before = proof(&wide, &asking(edit));
     assert!(judged_before.is_stale(&again(&wide, Asking::EveryWrite)));
 }
@@ -112,7 +163,7 @@ fn a_turn_that_only_reads_changes_nothing_without_the_person() {
 
 #[test]
 fn an_organization_turn_changes_no_other_file_of_the_vault() {
-    let mandate = narrowed([Narrowing::To(Within::Organization)]);
+    let mandate = mandate_within(Within::Organization);
     let refused = |path: &str, kind| {
         let given = arguments(&json!({ "file_path": path }));
         let call = HostedCall {
@@ -145,11 +196,17 @@ fn an_organization_turn_changes_no_other_file_of_the_vault() {
     let patch = arguments(&json!({ "slug": "capabilities/pay", "body": "Pays." }));
     let of_the_map = Call::Hosted(atlas_write("mcp__atlas-vault__patch_concept", &patch));
     assert!(allowed(&mandate, of_the_map, &KNOWN).is_some());
+    let built_in = Call::BuiltIn(BuiltInCall {
+        tool: "patch_concept",
+        listed_as: ListedAs::Writes,
+        arguments: &patch,
+    });
+    assert_eq!(allowed(&mandate, built_in, &KNOWN), None);
 }
 
 #[test]
 fn a_fix_edits_its_worktree_and_no_vault() {
-    let mandate = narrowed([Narrowing::To(Within::FixWorktree)]);
+    let mandate = mandate_within(Within::FixWorktree);
     let in_the_fix = arguments(&json!({ "file_path": "/fix/app.ts" }));
     let in_the_fix = Call::Hosted(edit(&in_the_fix));
     let place = placed(Placed::FixWorktree);
@@ -166,8 +223,7 @@ fn a_fix_edits_its_worktree_and_no_vault() {
     };
     elsewhere(&mandate, Call::Hosted(edit(&note)), &KNOWN);
     elsewhere(&self::mandate(), in_the_fix, &place);
-    let places = [Within::FixWorktree, Within::Organization].map(Narrowing::To);
-    elsewhere(&narrowed(places), in_the_fix, &place);
+    elsewhere(&mandate_within(Within::Organization), in_the_fix, &place);
 }
 
 #[test]
@@ -180,20 +236,28 @@ fn a_proof_answers_its_own_request_of_its_own_turn_alone() {
         &Answers::AProgram {
             request: "7".to_string(),
             option: "yes".to_string(),
-            shown: ShownHash::of(ASKED.shown),
+            shown: ShownHash::of(ASKED.shown, &[ALLOW_ONCE]),
         }
     );
-    assert!(proof.is_for("c1", ASKED));
+    assert!(proof.is_for("c1", QUESTION));
     assert!(
-        !proof.is_for("c2", ASKED),
+        !proof.is_for("c2", QUESTION),
         "ids repeat across conversations"
     );
-    assert!(!proof.is_for("c1", Asked { id: "8", ..ASKED }));
+    let of = |asked, options| Question::OfAProgram { asked, options };
+    let other = Asked { id: "8", ..ASKED };
+    assert!(!proof.is_for("c1", of(other, &[ALLOW_ONCE])));
     let changed = Asked {
         shown: "Edit /vault/b.md",
         ..ASKED
     };
-    assert!(!proof.is_for("c1", changed));
+    assert!(!proof.is_for("c1", of(changed, &[ALLOW_ONCE])));
+    let turned = Offered {
+        kind: OptionKind::AllowAlways,
+        ..ALLOW_ONCE
+    };
+    assert!(!proof.is_for("c1", of(ASKED, &[turned])));
+    assert!(!proof.is_for("c1", Question::OfItsOwnTurn(ASKED)));
     let next_turn = Mandate::new(TurnStart {
         turn: TurnId {
             turn: "t2".to_string(),
@@ -201,7 +265,6 @@ fn a_proof_answers_its_own_request_of_its_own_turn_alone() {
         },
         ..start()
     });
-    assert_eq!(next_turn.revision(), mandate.revision());
     assert!(proof.is_stale(&next_turn));
 }
 

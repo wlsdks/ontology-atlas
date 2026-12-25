@@ -75,6 +75,19 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Instant;
 
+impl AcpSessions {
+    /// Takes a line of the agent, and ends whom it leaves to end.
+    pub(super) fn hears(
+        &self,
+        session_id: &str,
+        line: &str,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let ending = self.agent_said(session_id, line)?;
+        self.end_each(ending, terminate)
+    }
+}
+
 /// A plain writer in the place of an agent's stdin: a write that waits holds the runtime's thread,
 /// which is what a test of a write that waits is for.
 pub(super) struct AtOnce<W>(pub(super) W);
@@ -460,7 +473,7 @@ fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
         Ok(())
     };
     let ask = |session: &str, id: &str| {
-        sessions.agent_said(session, &request(id, "session/request_permission"), record)
+        sessions.hears(session, &request(id, "session/request_permission"), record)
     };
 
     for session in ["waiting", "working"] {
@@ -480,7 +493,7 @@ fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
         "a string id answers no numeric request"
     );
     sessions
-        .agent_said(
+        .hears(
             "working",
             r#"{"jsonrpc":"2.0","method":"session/update","params":{}}"#,
             record,
@@ -523,7 +536,7 @@ fn a_reload_ends_an_idle_agent_and_keeps_the_one_mid_prompt() {
         assert_eq!(send(&sessions, session, &prompt, HANG_DETECTOR), Ok(()));
     }
     sessions
-        .agent_said("turn-answered", &response("7"), record)
+        .hears("turn-answered", &response("7"), record)
         .unwrap();
 
     let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
@@ -553,7 +566,7 @@ fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
     let prompt = request("1", "session/prompt");
     assert_eq!(send(&sessions, "working", &prompt, HANG_DETECTOR), Ok(()));
     sessions
-        .agent_said("waiting", &request("0", "fs/read_text_file"), record)
+        .hears("waiting", &request("0", "fs/read_text_file"), record)
         .unwrap();
 
     let ending = sessions.orphan_window("second", PageGone::Closed).unwrap();
@@ -577,7 +590,7 @@ fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
     );
 
     sessions
-        .agent_said(
+        .hears(
             "working",
             &request("3", "session/request_permission"),
             record,
@@ -609,20 +622,14 @@ fn an_orphan_is_ended_when_the_agent_answers_its_last_prompt() {
     assert_eq!(sessions.end_each(ending, record), Ok(()));
     assert_eq!(ended_pids(&ended), Vec::<u32>::new());
 
-    sessions
-        .agent_said("one-turn", &response("1"), record)
-        .unwrap();
-    sessions
-        .agent_said("two-turns", &response("1"), record)
-        .unwrap();
+    sessions.hears("one-turn", &response("1"), record).unwrap();
+    sessions.hears("two-turns", &response("1"), record).unwrap();
     assert_eq!(ended_pids(&ended), vec![87]);
     assert!(
         sessions.contains("two-turns"),
         "an orphan still mid-turn was ended"
     );
-    sessions
-        .agent_said("two-turns", &response("2"), record)
-        .unwrap();
+    sessions.hears("two-turns", &response("2"), record).unwrap();
     assert_eq!(ended_pids(&ended), vec![87, 88]);
 }
 
@@ -662,7 +669,7 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
     };
     for session in ["late", "fresh"] {
         sessions
-            .agent_said(session, &request("0", "session/request_permission"), record)
+            .hears(session, &request("0", "session/request_permission"), record)
             .unwrap();
     }
     assert_eq!(

@@ -1,8 +1,8 @@
 use serde_json::json;
 use turn_judge::{
     AgentRuns, Arguments, Because, BuiltInCall, Call, CardSlot, Copies, Fact, JudgeFacts, Known,
-    ListedAs, Mandate, Narrowing, Offered, OptionKind, Placed, Question, Refusal, Request,
-    StartedBy, TurnRemovals, TurnStart, Undo, Verdict, Within, judge, turns_on,
+    ListedAs, Mandate, Offered, OptionKind, Placed, Question, Refusal, Request, StartedBy,
+    TurnRemovals, TurnStart, Undo, Verdict, Within, judge, turns_on,
 };
 
 use crate::support::{
@@ -39,14 +39,11 @@ struct Rule {
 
 impl Rule {
     fn mandate(&self, started_by: StartedBy) -> Mandate {
-        let mut mandate = Mandate::new(TurnStart {
+        Mandate::new(TurnStart {
             started_by,
+            within: self.within,
             ..start()
-        });
-        if let Some(place) = self.within {
-            mandate.narrow(Narrowing::To(place));
-        }
-        mandate
+        })
     }
 }
 

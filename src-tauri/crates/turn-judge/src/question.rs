@@ -21,6 +21,18 @@ pub enum OptionKind {
     Other,
 }
 
+impl OptionKind {
+    const fn word(self) -> &'static str {
+        match self {
+            Self::AllowOnce => "allow_once",
+            Self::AllowAlways => "allow_always",
+            Self::RejectOnce => "reject_once",
+            Self::RejectAlways => "reject_always",
+            Self::Other => "other",
+        }
+    }
+}
+
 /// One answer a permission request offers.
 #[derive(Debug, Clone, Copy)]
 pub struct Offered<'a> {
@@ -42,13 +54,24 @@ pub enum Question<'a> {
     HeldByThePage,
 }
 
-/// A hash of what was shown with a request.
+/// A hash of what was shown with a request, and of what each answer it offers does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShownHash([u8; 32]);
 
 impl ShownHash {
-    pub fn of(shown: &str) -> Self {
-        Self(Sha256::digest(shown).into())
+    pub fn of(shown: &str, options: &[Offered<'_>]) -> Self {
+        let mut hash = Sha256::new();
+        let mut add = |text: &str| {
+            // Its length first, or the end of one text could be the start of the next.
+            hash.update(text.len().to_le_bytes());
+            hash.update(text);
+        };
+        add(shown);
+        for option in options {
+            add(option.id);
+            add(option.kind.word());
+        }
+        Self(hash.finalize().into())
     }
 }
 
@@ -108,14 +131,14 @@ impl<'a> Question<'a> {
 impl From<Chosen<'_>> for Answers {
     fn from(Chosen { question, option }: Chosen<'_>) -> Self {
         match question {
-            Question::OfAProgram { asked, .. } => Self::AProgram {
+            Question::OfAProgram { asked, options } => Self::AProgram {
                 request: asked.id.to_string(),
                 option: option.to_string(),
-                shown: ShownHash::of(asked.shown),
+                shown: ShownHash::of(asked.shown, options),
             },
             Question::OfItsOwnTurn(asked) => Self::ItsOwnTurn {
                 request: asked.id.to_string(),
-                shown: ShownHash::of(asked.shown),
+                shown: ShownHash::of(asked.shown, &[]),
             },
             Question::HeldByThePage => Self::ThePagesOwn,
         }

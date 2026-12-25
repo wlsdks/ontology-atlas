@@ -88,6 +88,7 @@ impl<'a> WriteGate<'a> {
             folders: self.folder_side.opened_folders(self.vault_path),
             asking: Asking::ByTheRule,
             work: Work::Changes,
+            within: None,
             tools: TurnTools::default(),
         })
     }
