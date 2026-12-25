@@ -36,6 +36,7 @@ on:
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
+      - "scripts/lib/area-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/desktop/whole-rust-run.mjs"
       - "src-tauri/**"

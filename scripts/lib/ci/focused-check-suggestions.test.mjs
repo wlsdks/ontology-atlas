@@ -1385,6 +1385,7 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
     try {
       const directory = join(scratch, 'check-rules');
       cpSync(CHECK_RULES_DIRECTORY, directory, { recursive: true });
+      cpSync(new URL('../area-crates.mjs', import.meta.url), join(scratch, 'area-crates.mjs'));
       const before = await importCheckRules(pathToFileURL(`${directory}/`));
       writeFileSync(
         join(directory, 'zz-new-area.mjs'),

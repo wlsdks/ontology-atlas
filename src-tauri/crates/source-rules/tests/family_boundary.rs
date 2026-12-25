@@ -20,6 +20,10 @@
 //!    writes the register of crates and routes in `docs/ARCHITECTURE.md`, which a hand edit fails
 //!    (`the_register_in_the_architecture_document_is_generated`).
 //!
+//!    A crate of the kind `area` is code that left the app crate whole, along the edges it had there.
+//!    It has no list and no `clippy.toml`: Clippy then reads the app's own, one folder up, so what the
+//!    app refuses stays refused.
+//!
 //! 4. Every workspace crate is named for what it owns (R-NAME-1) and takes its lints from the
 //!    workspace (R-LINT-1).
 
@@ -648,13 +652,18 @@ fn workspace_metadata() -> Value {
     serde_json::from_slice(&output.stdout).expect("metadata is JSON")
 }
 
+fn is_an_area(package: &Value) -> bool {
+    let kind = package.pointer("/metadata/atlas/kind");
+    kind.and_then(Value::as_str) == Some(AREA)
+}
+
 /// Every offence in a `cargo metadata --no-deps` answer.
 fn dependency_offences(metadata: &Value) -> Vec<String> {
     let mut offences = Vec::new();
     let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
     for package in &packages {
         let name = package["name"].as_str().unwrap_or_default();
-        if OWNERS.contains(&name) || name == APP {
+        if OWNERS.contains(&name) || name == APP || is_an_area(package) {
             continue;
         }
         let Some((_, allowed)) = FAMILY.iter().find(|(family, _)| *family == name) else {
@@ -833,6 +842,124 @@ fn every_family_crate_carries_the_shared_clippy_file() {
         offences.extend(clippy_offence(family, kind.unwrap_or_default(), &found));
     }
     assert!(offences.is_empty(), "{}", offences.join("\n"));
+}
+
+/// An area crate with a lint file of its own no longer reads the app's.
+fn area_offence(name: &str, has_a_lint_file: bool) -> Option<String> {
+    has_a_lint_file.then(|| {
+        format!(
+            "[R-LINT-1] area crate `{name}` has a clippy.toml of its own, which hides what the app \
+             refuses: remove it, and Clippy reads src-tauri/clippy.toml"
+        )
+    })
+}
+
+#[test]
+fn an_area_crate_has_no_lint_file_of_its_own() {
+    let metadata = workspace_metadata();
+    let packages = metadata["packages"].as_array().expect("packages");
+    let offences: Vec<String> = packages
+        .iter()
+        .filter(|package| is_an_area(package))
+        .filter_map(|package| {
+            let name = package["name"].as_str()?;
+            let folder = crates_folder().join(name);
+            let hides = ["clippy.toml", ".clippy.toml"].map(|file| folder.join(file).exists());
+            area_offence(name, hides.contains(&true))
+        })
+        .collect();
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
+    assert!(area_offence("vault-desk", true).is_some_and(|line| line.contains("`vault-desk`")));
+    assert_eq!(area_offence("vault-desk", false), None);
+}
+
+/// What the app refuses, as code of an area crate, and the reason each refusal gives.
+const PLANTED_IN_AN_AREA: [(&str, &str, &str); 4] = [
+    (
+        "opens_a_folder",
+        "pub fn f() { confined_files::VaultRoot::of_real_path(); }\n",
+        "GrantedVault",
+    ),
+    (
+        "keeps_beside_a_folder",
+        "use confined_files::VaultSidecar as Kept;\npub fn f() { Kept::new(); }\n",
+        "GrantedVault",
+    ),
+    (
+        "waits_for_ever",
+        "pub fn f(git: &mut std::process::Command) { let _ = git.output(); }\n",
+        "waits for ever",
+    ),
+    (
+        "resolves_a_path",
+        "pub fn f(at: &std::path::Path) { let _ = at.canonicalize(); }\n",
+        "real_path",
+    ),
+];
+
+/// The planted crates stand as in the workspace: the app's lint file above `crates/`. The stand-in for
+/// `confined-files` has the names alone; that the names are real, Clippy says when it reads the app.
+#[test]
+fn an_area_crate_is_refused_what_the_app_refuses() {
+    let work = tempfile::tempdir().expect("temp dir");
+    let write = |file: &str, text: &str| {
+        let file = work.path().join(file);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("folders");
+        fs::write(file, text).expect("planted");
+    };
+    let manifest = |name: &str, rest: &str| {
+        format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n{rest}")
+    };
+    write(
+        "Cargo.toml",
+        "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\"]\n",
+    );
+    write(
+        "clippy.toml",
+        &fs::read_to_string(crates_folder().join("../clippy.toml")).expect("the app's lint file"),
+    );
+    write(
+        "crates/confined-files/Cargo.toml",
+        &manifest("confined-files", ""),
+    );
+    write(
+        "crates/confined-files/src/lib.rs",
+        "pub struct VaultRoot;\nimpl VaultRoot { pub fn of_real_path() {} pub fn open() {} }\n\
+         pub struct VaultSidecar;\nimpl VaultSidecar { pub fn new() {} pub fn of_real_path() {} }\n",
+    );
+    write(
+        "crates/planted/Cargo.toml",
+        &manifest(
+            "planted",
+            "[dependencies]\nconfined-files = { path = \"../confined-files\" }\n",
+        ),
+    );
+    let mut lib = "#![allow(clippy::disallowed_types, clippy::new_ret_no_self)]\n".to_string();
+    for (name, text, _) in PLANTED_IN_AN_AREA {
+        write(&format!("crates/planted/src/{name}.rs"), text);
+        lib.push_str(&format!("pub mod {name};\n"));
+    }
+    write("crates/planted/src/lib.rs", &lib);
+
+    let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args(["clippy", "--quiet", "--offline", "-p", "planted"])
+        .args(["--message-format", "short", "--manifest-path"])
+        .arg(work.path().join("Cargo.toml"))
+        .args(["--", "-D", "clippy::disallowed_methods"])
+        .env("CARGO_TARGET_DIR", work.path().join("target"))
+        .env_remove("CLIPPY_CONF_DIR")
+        .env_remove("RUSTC_WORKSPACE_WRAPPER")
+        .output()
+        .expect("cargo clippy runs");
+    let report = slash_separated(&output.stderr);
+    for (name, _, reason) in PLANTED_IN_AN_AREA {
+        assert!(
+            report
+                .lines()
+                .any(|line| line.contains(&format!("{name}.rs")) && line.contains("error")),
+            "[R-VAL-5] an area crate may do what the app refuses ({name}: {reason}):\n{report}"
+        );
+    }
 }
 
 #[test]
@@ -1390,7 +1517,10 @@ fn a_write_handler_that_goes_around_its_permit_fails_clippy_with_the_servers_own
 
 /// The kinds a crate states, in the order an edge may point: a crate depends on crates of its own
 /// kind or an earlier one, never a later one (architecture spec, 3.1).
-const KINDS: [&str; 4] = ["foundation", "rule", "service", "program"];
+const KINDS: [&str; 5] = ["foundation", "rule", "service", AREA, "program"];
+
+/// Code that left the app crate whole.
+const AREA: &str = "area";
 
 /// The fourteen domains of the architecture spec (3.2), and `shared` for a crate that serves every
 /// domain and owns none of their facts.
@@ -1677,6 +1807,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     let rule = |domain: &str| json!({ "kind": "rule", "domain": domain });
     let service = json!({ "kind": "service", "domain": "repository" });
     let foundation = json!({ "kind": "foundation", "domain": "vault" });
+    let area = json!({ "kind": "area", "domain": "vault" });
 
     let no_kind = json!({ "packages": [
         placed_package("brand-new-rule", &json!({ "domain": "vault" }), &[]),
@@ -1739,9 +1870,22 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("confined-files", &foundation, &[("confined-files", Some("dev"))]),
         placed_package("agent-undo", &json!({ "kind": "foundation", "domain": "record" }), &[("confined-files", None)]),
         placed_package("turn-engine", &service, &[("source-reads", None), ("confined-files", None)]),
-        placed_package("ontology-atlas", &json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("tauri", None)]),
+        placed_package("vault-desk", &area, &[("turn-engine", None), ("source-reads", None)]),
+        placed_package("git-desk", &area, &[("vault-desk", None), ("tauri", None)]),
+        placed_package("ontology-atlas", &json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("git-desk", None), ("tauri", None)]),
     ]});
     assert_eq!(structure_offences(&fine), Vec::<String>::new());
+
+    let held_up_by_an_area = json!({ "packages": [
+        placed_package("turn-engine", &service, &[("vault-desk", None)]),
+        placed_package("vault-desk", &area, &[]),
+    ]});
+    assert_eq!(structure_offences(&held_up_by_an_area).len(), 1);
+    assert_eq!(
+        dependency_offences(&held_up_by_an_area).len(),
+        1,
+        "an area crate has no list"
+    );
 }
 
 #[test]

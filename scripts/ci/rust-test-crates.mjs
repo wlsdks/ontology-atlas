@@ -17,7 +17,7 @@
  * computes the same answer on every OS, so one run on Linux proves it; a file system or process
  * crate behaves differently on APFS, NTFS and ext4, so it runs where the app ships. Tests that only
  * plant fixtures in a temporary folder do not make a crate platform-bound. The root package is the
- * Tauri app and always runs on macOS and Windows.
+ * Tauri app and always runs on macOS and Windows, and so does a crate cut from it (`kind = "area"`).
  *
  * A crate whose files climb out of the crate into the checkout's `../node_modules/` needs
  * `pnpm install` before its tests; a `node_modules` folder
@@ -30,6 +30,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { isAreaManifest } from '../lib/area-crates.mjs';
 
 const OS_GATE = /\bcfg(?:!|_attr)?\s*\([^\n]*?\b(?:windows|unix|target_os|target_family)\b|\bstd::os::(?:unix|windows)\b/;
 const SYSTEM_ACCESS = /\bstd::(?:fs|process)\b|\buse\s+std::\{[^}]*\b(?:fs|process)\b/;
@@ -67,6 +69,8 @@ export function workspaceMembers(manifest) {
 
 /** Whether the crate at `directory` runs the same on every OS, by the rule in this file's header. */
 export function isPortableCrate(directory) {
+  const manifest = path.join(directory, 'Cargo.toml');
+  if (existsSync(manifest) && isAreaManifest(readFileSync(manifest, 'utf8'))) return false;
   const sources = rustFiles(path.join(directory, 'src'));
   const tests = ['tests', 'benches', 'examples'].flatMap((folder) => rustFiles(path.join(directory, folder)));
   if (anyFileMatches([...sources, ...tests], OS_GATE)) return false;

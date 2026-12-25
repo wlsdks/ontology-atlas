@@ -865,7 +865,7 @@ fn a_fact_owner_reads_its_own_fact_and_no_other() {
 #[test]
 fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_the_list() {
     let of = |text: &str| Lists {
-        waits: waits::left(&planted("ontology_atlas::shelf", text)),
+        waits: waits::left(&planted("ontology_atlas::shelf", text), &[]),
         ..Lists::default()
     };
     let none = Lists::default();
