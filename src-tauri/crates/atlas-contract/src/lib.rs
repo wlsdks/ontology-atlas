@@ -2,6 +2,7 @@
 extern crate self as atlas_contract;
 
 mod budget;
+pub mod coded_error;
 mod failure;
 mod operation;
 #[cfg(feature = "typescript")]

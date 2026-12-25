@@ -3,8 +3,9 @@
 //! so the compiler lets every module name one. Every file is read, its tests too. No file, the root
 //! included, takes a door under another name or whole: what is named through that would not be seen.
 //!
-//! The network has the same kind of door: outside `llm`, `reqwest` lends the names of its headers and
-//! nothing that sends.
+//! The network has the same kind of door: outside `model-calls`, `reqwest` lends the names of its headers
+//! and nothing that sends. And that crate has the app's own door: only `src/llm.rs` with what stands
+//! below it, `src/secrets.rs` and the root name it, so what they do not lend no other module has.
 
 use crate::tree_names::File;
 
@@ -13,8 +14,13 @@ const DOORS: [&str; 4] = ["git", "llm", "open_vault", "vault"];
 /// What stands behind a door for the root alone.
 const BEHIND: [&str; 4] = ["commands", "launch", "operations", "reads"];
 const ROOT: &str = "src/lib.rs";
-/// The one module that names the HTTP client.
-const NETWORK: &str = "src/llm";
+/// The one crate that names the HTTP client.
+const NETWORK: &str = "crates/model-calls/src/";
+/// The one module of the app that names the client's builder, to hold the updater to the same client.
+const UPDATER_CHECK: &str = "src/llm.rs";
+/// The library that asks models, and the modules of the app that lend it to the others.
+const MODEL_CALLS: &str = "model_calls";
+const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
 
 pub fn offences(files: &[File]) -> Vec<String> {
     let others = files
@@ -75,20 +81,43 @@ fn hides(file: &File, door: &str) -> bool {
 
 /// A file that names the HTTP client itself, whose sends would pass the transfer log.
 pub fn second_clients(files: &[File]) -> Vec<String> {
-    let is_client = |path: &Vec<String>| {
+    let is_client = |file: &File, path: &[String]| {
         let mut parts = path.iter().skip_while(|part| *part != "reqwest");
-        parts.next().is_some() && parts.next().is_none_or(|part| part != "header")
+        parts.next().is_some()
+            && parts.next().is_none_or(|part| {
+                part != "header" && !(file.place == UPDATER_CHECK && part == "ClientBuilder")
+            })
     };
     files
         .iter()
-        .filter(|file| {
-            let rest = file.place.strip_prefix(NETWORK);
-            !rest.is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
-        })
-        .filter(|file| file.paths.iter().any(is_client))
+        .filter(|file| !file.place.starts_with(NETWORK))
+        .filter(|file| file.paths.iter().any(|path| is_client(file, path)))
         .map(|file| {
             format!(
                 "[T24] `{}` names `reqwest`: ask `src/llm.rs` for a `Get`, or send a body with its line",
+                file.place
+            )
+        })
+        .collect()
+}
+
+/// A module of the app that names the crate `model-calls` itself, past what its two doors lend.
+pub fn past_the_lenders(files: &[File]) -> Vec<String> {
+    let lends = |file: &File| {
+        file.place.strip_prefix("src/").is_some_and(|place| {
+            LENDERS.into_iter().any(|lender| {
+                let rest = place.strip_prefix(lender);
+                rest.is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
+            })
+        })
+    };
+    files
+        .iter()
+        .filter(|file| file.place.starts_with("src/") && !lends(file))
+        .filter(|file| file.paths.iter().flatten().any(|part| part == MODEL_CALLS))
+        .map(|file| {
+            format!(
+                "[T24] `{}` names `{MODEL_CALLS}`: ask through what `src/llm.rs` and `src/secrets.rs` name",
                 file.place
             )
         })

@@ -468,6 +468,14 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         "use super::super::http as wire;",
         "use crate::llm::{chat::chat_with, verify};",
         "use crate::llm as up;",
+        "use model_calls::http as wire;",
+        "use model_calls::{logged::Network, verify};",
+        "fn key() { let _ = ::model_calls::secrets::read_secret(\"openai\"); }",
+        "use ::model_calls::{logged::Network, verify};",
+        "use model_calls as wire;",
+        "use {model_calls as wire};",
+        "use model_calls::{self as wire};",
+        "extern crate model_calls;",
         "use super::super::{self as llm_tree};",
     ] {
         let found = planted("rounds.rs", anchor, &format!("{door}\n{anchor}"));
@@ -523,6 +531,10 @@ fn the_door_scan_reads_the_paths_the_files_name() {
             "use super::super::tool_branches::read;"
         ),
         ["crate::llm::agent_turn::tool_branches::read"]
+    );
+    assert_eq!(
+        door_scan::named_paths("rounds.rs", "use model_calls::{http::Call, logged};"),
+        ["model_calls::http::Call", "model_calls::logged"]
     );
 }
 

@@ -487,7 +487,7 @@ jobs:
           $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       # The key store against the runner's own Credential Manager. `ATLAS_REAL_KEY_STORE=1` lets the
-      # tests in `secrets.rs` `real_key_store` write under the `ontology-atlas-ci-probe` service
+      # tests in `model-calls`' `real_key_store` write under the `ontology-atlas-ci-probe` service
       # alone; in the step above they skip. The same crates as that step, so nothing builds again.
       # `--no-capture` prints each `ran` line, and fewer than two fails the step, so a test that
       # skipped cannot pass for one that ran.
@@ -656,11 +656,12 @@ jobs:
       - name: Place a stand-in MCP sidecar for cargo
         run: install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
+      # `model-calls` is cut from the app and holds the key store, whose Linux branch these steps read.
       - name: Check the app crate on Linux
-        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls --all-targets
 
       - name: Lint the app crate on Linux with clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls --all-targets -- -D warnings
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest
@@ -672,7 +673,7 @@ jobs:
       # under `cargo test`.
       - name: Run the app's Linux-only tests
         run: >-
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas -p model-calls --lib
           on_a_runtime_worker keyring agent_setup:: graphics_tests::
 
       # The key store against a real Secret Service: GNOME Keyring's secrets component on a session
@@ -688,7 +689,7 @@ jobs:
 
       # `--unlock` reads a password on standard input, creates the login keyring with it and unlocks
       # it, so the default collection exists, as the secret-service crate's own CI starts it; the
-      # password is a throwaway. `ATLAS_REAL_KEY_STORE=1` lets the tests in `secrets.rs`
+      # password is a throwaway. `ATLAS_REAL_KEY_STORE=1` lets the tests in `model-calls`'
       # `real_key_store` write under the `ontology-atlas-ci-probe` service alone; `--no-capture`
       # prints each `ran` line, and fewer than two fails the step, so a test that skipped cannot
       # pass for one that ran. The runtime-worker probe then runs again, now with the store present.
@@ -701,9 +702,9 @@ jobs:
           log="$(mktemp)"
           dbus-run-session -- bash -euo pipefail -c '
             printf "%s" ci-probe | gnome-keyring-daemon --components=secrets --daemonize --unlock
-            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
+            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p model-calls --lib \
               --no-capture real_key_store 2>&1 | tee "$0"
-            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
+            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p model-calls --lib \
               the_system_store_read_on_a_runtime_worker_never_panics
           ' "$log"
           ran="$(grep -c 'real key store: ran ' "$log" || true)"

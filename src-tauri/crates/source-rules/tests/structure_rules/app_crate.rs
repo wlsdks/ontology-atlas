@@ -263,7 +263,9 @@ fn passed_on(root: &Module) -> BTreeMap<String, String> {
     let mut names = BTreeMap::new();
     for item in &root.items {
         if let Item::Use(line) = item {
-            brought(&line.tree, None, &mut names);
+            // A path that starts with `::` is a library's, though a module here may have its name.
+            let library = line.leading_colon.as_ref().map(|_| "::");
+            brought(&line.tree, library, &mut names);
         }
     }
     names

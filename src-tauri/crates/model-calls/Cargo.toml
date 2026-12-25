@@ -1,0 +1,117 @@
+[package]
+name = "model-calls"
+version = "0.1.0"
+description = "What Atlas asks a language model and what of it leaves the computer: the HTTP client, the keys, the log of what was sent, chats, checks and embeddings"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "consent-and-settings"
+
+[lib]
+doctest = false
+
+[features]
+# The key store in memory in place of the system's, planted answers and what a test reads of a log,
+# for the tests of the app.
+test-hooks = []
+# A connection's name declares its TypeScript shape.
+typescript = ["dep:ts-rs"]
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+iso-time = { path = "../iso-time" }
+machine-calls = { path = "../machine-calls" }
+# The one runtime every request runs on (`src/http.rs`), which the app starts.
+tauri = { version = "2.13.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+uuid = { version = "1", features = ["v4"] }
+sha2 = { version = "0.11.1", default-features = false }
+log = "0.4"
+# `rt-multi-thread` names `block_in_place`, which lets a synchronous caller drive an HTTP request on
+# the app's runtime from a worker thread.
+tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "sync", "time"] }
+futures-util = "0.3"
+# Every HTTP request the app makes (`src/http.rs`), in place of a spawned system curl: the
+# reqwest 0.13 the updater links, over rustls with the OS trust store through
+# rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did under
+# curl; it is hyper-util code already compiled, not a crate.
+reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
+# The one crypto provider of the app, installed as it starts (`http::install_tls_provider`):
+# aws-lc-rs, rustls's default, whose key exchange is hybrid post-quantum. It brings aws-lc-rs and
+# aws-lc-sys, a C library compiled from the crate's own source (`.cargo/config.toml` refuses a
+# system copy) with prebuilt assembly on Windows, no CMake. reqwest's own `rustls` feature would
+# pick the same provider but puts quinn, never compiled, in the lock file.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs"] }
+# The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; safetensors is
+# the copy candle already resolves; url is already in the graph through tauri and parses the
+# download's redirect targets. tokenizers 1 is a second copy beside the 0.23 candle-core 0.11 still
+# names; it keeps what bge-m3's `tokenizer.json` needs: the Unigram model, the Precompiled
+# normalizer, `regex` (pure-Rust fancy-regex) for its `Replace`, and `convert`, which reads the
+# file's legacy 1.0 layout. `parallelism` keeps batches encoding across threads as 0.23 did.
+candle-core = "=0.11.1"
+candle-nn = "=0.11.1"
+candle-transformers = "=0.11.1"
+tokenizers = { version = "=1.0.0", default-features = false, features = ["convert", "normalizers", "parallelism", "regex", "unigram"] }
+safetensors = "=0.8.0"
+url = "2"
+# The model worker finds the model where the app keeps it, by the rule Tauri's
+# `app_data_dir` uses; the same dirs 7 tauri already resolves.
+dirs = "7"
+# Key storage: keyring-core with one store crate per system below, MIT OR Apache-2.0. `src/secrets.rs`
+# builds the store inside each key operation and never sets a process-wide default, so on Linux
+# every call opens its own Secret Service session and a restarted provider stays reachable.
+keyring-core = "1.1"
+# A test dependency only: no build that ships asks for `typescript`. MIT.
+ts-rs = { version = "12.0.1", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The file-based login keychain, where the keys earlier releases saved must stay found; the
+# `protected` store needs entitlements and is a different keychain.
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+# The built-in model's GPU (Metal) and CPU (Accelerate) paths; Windows and Linux run candle on the CPU.
+candle-core = { version = "=0.11.1", features = ["metal", "accelerate"] }
+candle-nn = { version = "=0.11.1", features = ["metal", "accelerate"] }
+candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] }
+# Frees what each batch leaves on the GPU's side (`src/embed/builtin/infer.rs`).
+objc2 = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Credential Manager under the target name `{account}.{service}` (the default delimiters), where
+# the keys earlier releases saved must stay found. No `search`: the app looks keys up by name.
+windows-native-keyring-store = { version = "1.1", default-features = false }
+# The audit log needs `LockFileEx`, `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`,
+# which std does not expose, to hold the same before-send guarantee on Windows as `openat` does on
+# Unix.
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }
+
+# The Secret Service: no per-app access (the key box says so); an item another program wrote with
+# the same service and username, in any collection, makes the read ambiguous. zbus on async-io, as
+# tokio panics on the Tauri worker; `crypto-rust` avoids OpenSSL. Another backend loses every key.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
+
+[dev-dependencies]
+tempfile = "3"
+# A pipe with a name at a file's place, and a look at a bare process id.
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+# A count as a person reads it, in what a measurement prints.
+answer-format = { path = "../answer-format" }
+# Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
+zip = { version = "9", default-features = false }
+# The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
+tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
+
+[lints]
+workspace = true

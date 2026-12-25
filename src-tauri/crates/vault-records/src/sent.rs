@@ -1,5 +1,5 @@
 //! `llm-audit.jsonl`: what left the computer for a model. The app writes a request's line before it
-//! sends, and when the request ends one more line that names it (`src-tauri/src/llm_audit.rs`). Builds
+//! sends, and when the request ends one more line that names it (`model-calls`' `llm_audit.rs`). Builds
 //! up to 2.17.13 wrote the outcome into the request's own line, and those lines read as they did.
 
 use std::collections::{HashMap, VecDeque};

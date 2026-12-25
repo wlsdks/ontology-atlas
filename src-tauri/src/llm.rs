@@ -1,25 +1,21 @@
 //! What the app asks a model, and what of it leaves the computer. What other modules may ask stands
 //! here and, for search by meaning, in `meaning`. The compiler refuses them everything else below but
-//! `commands`, which the structure rules leave to `lib.rs` (T24).
+//! `commands`, which the structure rules leave to `lib.rs` (T24). The requests, their log and the keys
+//! are the crate `model-calls`; only this module and `secrets` name it.
 //!
 //! A key never crosses to the page and leaves this process only for the host it is for. A body
 //! another module sends goes out only with the line the transfer log already holds for it. Nothing
 //! is asked without a person's press.
 
-mod address;
 mod agent_turn;
-mod chat;
-mod cloud_model;
 pub(crate) mod commands;
-mod embed;
-mod fetch;
 mod folder_side;
-mod http;
-mod local_endpoint;
-mod logged;
-pub(crate) mod meaning;
 mod requests;
+mod source;
 mod verify;
+
+pub(crate) use model_calls::meaning;
+use model_calls::{chat, fetch, http, local_endpoint, logged};
 
 #[cfg(test)]
 mod tests;
@@ -30,11 +26,11 @@ mod tests;
 pub(crate) use agent_turn::command::end_requests_of;
 /// What a model answered, with the line's host and time.
 pub(crate) use chat::LlmChatEcho;
-/// The question about commits and pull requests, to a model on this computer; the whole of it, its
-/// line and its Stop included.
-pub(crate) use chat::source::{SourceModelCapacity, SourceQuestion, ask_about_sources};
 /// Holds the request the page prepared, for work that its Stop ends.
 pub(crate) use requests::claim_request;
+/// The question about commits and pull requests, to a model on this computer; the whole of it, its
+/// line and its Stop included.
+pub(crate) use source::{SourceModelCapacity, SourceQuestion, ask_about_sources};
 
 // What does a turn need of the folder? The tool server answers, and the root installs it.
 
@@ -60,3 +56,9 @@ pub(crate) use http::{Failure, Flow, Receive, Stop};
 pub(crate) use logged::answer_with_line;
 /// One request with a body, sent once to the host and with the bytes its line names.
 pub(crate) use logged::{EndOfAnswer, LoggedPost, send_with_line};
+
+/// The updater plugin has no TLS of its own: its HTTPS is the feature this crate names on the
+/// reqwest both link. This stops compiling when a plugin release links another reqwest, whose
+/// update checks would fail with every test green.
+const _: fn(tauri_plugin_updater::UpdaterBuilder) -> tauri_plugin_updater::UpdaterBuilder =
+    |updater| updater.configure_client(|client: reqwest::ClientBuilder| client);

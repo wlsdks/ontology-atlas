@@ -37,7 +37,7 @@ command on 2026-12-21.
 | Rust test names | sentences: `a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking`. 1 of 4,588 starts with `test_`; the average name is about 11 words | MEASURED |
 | files named for a kind | 1 in Rust (`vault/vectors/types.rs`), 0 in TypeScript; no file carries `v2`, `new` or `old` | MEASURED `find` |
 | type names ending in Manager, Service, Handler, Helper, Util, Impl | 1 (`HookHandler`) | MEASURED |
-| failure codes | kebab-case, held by a contract test over every shipped Rust file under `src-tauri/src` | VERIFIED at `abd83933b4` `src-tauri/src/coded_error.rs:1-5`, its test `tests/contract/messages/coded-failure-sentences.contract.test.ts:235-238` (`mints only kebab-case codes`) |
+| failure codes | kebab-case, held by a contract test over every shipped Rust file under `src-tauri/src` and of each crate cut from it | VERIFIED at `abd83933b4` `src-tauri/src/coded_error.rs:1-5`, its test `tests/contract/messages/coded-failure-sentences.contract.test.ts:235-238` (`mints only kebab-case codes`) |
 | module files | 65 `mod.rs` files beside the `name.rs` plus `name/` form | MEASURED |
 | the naming rules themselves | prose only; no check reads a file, crate, command or test name | VERIFIED `.claude/rules/architecture.md:34-41,85-94`; a search of `tests/contract`, `scripts/` and `.githooks` found none |
 

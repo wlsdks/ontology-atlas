@@ -5,19 +5,19 @@ import type { FailureLookup } from '../failures/failure-code';
 
 /**
  * Typed wrappers over `src-tauri/src/secrets.rs` and `llm.rs`. No command returns the full key (a
- * source-reflection test in `secrets.rs` enforces it), so no type here holds one; the key passes
+ * source-reflection test in each enforces it), so no type here holds one; the key passes
  * through `secretSet` once. Without Tauri every wrapper returns `null`.
  */
 
 /**
  * Same order as the Rust `PROVIDERS` allow-list. Named vendors are frozen at three (see
- * `secrets.rs`); every other vendor takes the typed-address branch.
+ * `secrets.rs` in `model-calls`); every other vendor takes the typed-address branch.
  */
 export const SECRET_PROVIDERS = ['anthropic', 'openai', 'gemini'] as const;
 export type SecretProvider = (typeof SECRET_PROVIDERS)[number];
 
 /**
- * Where each key travels, shown before it is pasted. Must match `src-tauri/src/llm/verify.rs`;
+ * Where each key travels, shown before it is pasted. Must match `src-tauri/crates/model-calls/src/verify.rs`;
  * both test suites read `tests/fixtures/llm-provider-hosts.json`.
  */
 export const SECRET_PROVIDER_HOSTS: Record<SecretProvider, string> = {
@@ -162,7 +162,7 @@ export async function secretVerify(
 }
 
 /**
- * Rust answers `<code>: <English detail>` (`src-tauri/src/coded_error.rs`); the locale lives here. Pass
+ * Rust answers `<code>: <English detail>` (`src-tauri/crates/atlas-contract/src/coded_error.rs`); the locale lives here. Pass
  * the `failureLookup` lookup for the reader's language, or nothing for the payload untouched.
  */
 export function secretErrorMessage(error: unknown, lookup?: FailureLookup): string {

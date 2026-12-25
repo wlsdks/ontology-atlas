@@ -21,7 +21,7 @@ use super::super::outbound::Keys;
 use super::super::protocol::{AgentTurnRequest, ProviderName};
 use super::super::scope::counted_chars;
 use crate::llm::folder_side::InstalledFolderSide;
-use crate::llm::http::{self, Answer, Call, Failure, Place, Route, Stop};
+use crate::llm::http::{self, Answer, Call, Failure, Stop};
 use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
@@ -69,10 +69,6 @@ pub(super) fn to_loopback(url: &str, address: SocketAddr) -> String {
 pub(super) struct ToLoopback(pub SocketAddr);
 
 impl Transport for ToLoopback {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test's stand-in for `Network::post`, to the loopback provider"
-    )]
     fn post(
         &self,
         _line: &AuditReservation,
@@ -80,12 +76,7 @@ impl Transport for ToLoopback {
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
         let url = to_loopback(call.place.as_str(), self.0);
-        let rerouted = Call {
-            place: Place::Text(&url),
-            route: Route::for_url(&url),
-            ..*call
-        };
-        http::send(&rerouted, stop, None)
+        http::send_elsewhere(call, &url, stop)
     }
 }
 
@@ -270,7 +261,7 @@ pub(super) fn server_calls(vault: &Path) -> Vec<Value> {
 
 pub(super) fn audit_lines(vault: &Path) -> Vec<Value> {
     let log = std::fs::read_to_string(crate::llm_audit::audit_log_path(vault)).unwrap_or_default();
-    crate::llm_audit::tests::requests_in(&log)
+    crate::llm_audit::test_hooks::requests_in(&log)
 }
 
 pub(super) fn turn(

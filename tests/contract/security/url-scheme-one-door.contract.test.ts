@@ -2,6 +2,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
+
 /**
  * The `ontology-atlas://` scheme has exactly one door: no uid addresses, no node addresses, no second
  * address vocabulary for vault meaning, and no URL that writes or executes anything. The one door only
@@ -103,7 +106,8 @@ describe('the ontology-atlas:// scheme has exactly one door', () => {
   });
 
   it('mints no address but that one, anywhere it ships', () => {
-    const crate = sourceFiles('src-tauri/src').map((file) => file.slice(repoRoot.length + 1));
+    const cut = areaCrates(repoRoot).map((name) => `src-tauri/crates/${name}/src`);
+    const crate = repositoryFiles(['src-tauri/src', ...cut]).filter((file) => /\.(mjs|js|ts|tsx|rs)$/.test(file));
     expect(crate.length, 'the crate scan found no sources').toBeGreaterThan(30);
     for (const path of [
       ...crate,

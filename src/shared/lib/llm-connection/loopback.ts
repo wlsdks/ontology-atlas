@@ -15,7 +15,7 @@ function isIpv6Loopback(host: string): boolean {
 
 /**
  * Whether an address's host is this computer, decided as Rust's `is_loopback_authority` does
- * (`src-tauri/src/llm/local_endpoint.rs`): `localhost` in any case, an IPv4 address in 127.0.0.0/8
+ * (`src-tauri/crates/model-calls/src/local_endpoint.rs`): `localhost` in any case, an IPv4 address in 127.0.0.0/8
  * written as four plain decimal octets, or `::1` in any spelling. A name that only starts with a
  * loopback address, such as `127.0.0.1.example.com`, is another computer.
  */

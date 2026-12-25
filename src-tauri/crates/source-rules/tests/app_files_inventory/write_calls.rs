@@ -304,8 +304,7 @@ fn spells(body: &str, text: &str) -> bool {
 pub fn functions(modules: &[Module]) -> Vec<Function> {
     let mut all = Vec::new();
     let known: BTreeSet<&str> = modules.iter().map(|module| module.path.as_str()).collect();
-    for module in modules {
-        let names = Names::of(module, &known);
+    for (module, names) in modules.iter().zip(Names::of_all(modules, &known)) {
         for item in &module.items {
             read_item(&names, item, &mut all);
         }

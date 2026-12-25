@@ -38,6 +38,8 @@ const FOR_TESTS: Record<string, string> = {
   'map-model: write_held': 'the page writes a request in TypeScript; Rust tests write theirs with it',
   'mcp-server: judged_pages': 'the test-hooks build answers how many wiki pages a call judged',
   'mcp-server: vault_names_made': 'the test-hooks build answers how often a call listed the vault',
+  'model-calls: model_of_measured_store': 'the built-in model over a prepared store, for the measurement of the search by meaning in the app',
+  'model-calls: serve_measured_store': 'the worker of that measurement, which is its test program run again',
   'name-match: find_hangul_match': 'the range a Hangul query covers, held to the recorded corpus',
   'name-match: find_similar_node_by_title': 'the near-title rule over plain nodes, held to the recorded corpus',
   'name-match: of_body': 'a document body ranked without a folder behind it',

@@ -27,6 +27,8 @@ mod background_workers;
 mod change_times;
 mod composed_name;
 mod confined_file_read;
+#[cfg(unix)]
+pub mod directory_handles;
 mod durable_write;
 pub mod fault_points;
 mod format_folders;
@@ -66,6 +68,7 @@ mod temporary_name;
 mod vault_root;
 mod vault_sidecar;
 mod vault_walk;
+pub mod verbatim;
 mod write_plan;
 
 pub use absorbed_file::{

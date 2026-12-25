@@ -73,7 +73,7 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("outbound.rs", "crate::llm_audit::AuditOutcome"),
     ("outbound.rs", "crate::llm_audit::AuditToolRef"),
     ("outbound.rs", "crate::secrets::read_secret"),
-    ("protocol.rs", "crate::llm::local_endpoint::LOCAL_PROVIDER"),
+    ("protocol.rs", "model_calls::provider_name::ProviderName"),
     ("server_tools.rs", "crate::coded_error::coded"),
     ("server_tools.rs", "crate::llm::folder_side::Conversation"),
     ("server_tools.rs", "crate::llm::folder_side::FolderSide"),
@@ -211,16 +211,24 @@ fn expand(chars: &[char], at: &mut usize) -> Vec<Vec<String>> {
     }
 }
 
-/// Every path a file names from `crate`, `super` or `self`, resolved to full `crate::` paths.
+/// Every path a file names from `crate`, `super` or `self`, resolved to full `crate::` paths, and
+/// every path into the crate that sends, `model_calls`.
 pub(super) fn named_paths(file: &str, source: &str) -> Vec<String> {
     let chars: Vec<char> = without_comments(source).chars().collect();
     let mut paths = Vec::new();
     let mut at = 0;
     while at < chars.len() {
-        let head = ["crate::", "super::", "self::"]
+        let head = ["crate::", "super::", "self::", "model_calls::"]
             .into_iter()
             .find(|head| starts_with(&chars, at, head));
-        let after_ident = at > 0 && (is_ident(chars[at - 1]) || chars[at - 1] == ':');
+        let before_colons = at
+            .checked_sub(2)
+            .filter(|&two| chars[two..at] == [':', ':']);
+        // `::model_calls::…` is the crate itself; after a name, the colons lead into another path.
+        let from_the_root = head == Some("model_calls::")
+            && before_colons.is_some_and(|two| two == 0 || !is_ident(chars[two - 1]));
+        let after_ident =
+            at > 0 && !from_the_root && (is_ident(chars[at - 1]) || chars[at - 1] == ':');
         let before: String = chars[at.saturating_sub(3)..at].iter().collect();
         let in_visibility = before.ends_with("in ");
         if head.is_none() || after_ident || in_visibility {
@@ -231,7 +239,7 @@ pub(super) fn named_paths(file: &str, source: &str) -> Vec<String> {
             let mut resolved = module_of(file);
             let mut rest = leaf.into_iter().peekable();
             match rest.peek().map(String::as_str) {
-                Some("crate") => resolved.clear(),
+                Some("crate" | "model_calls") => resolved.clear(),
                 Some("self") => {
                     rest.next();
                 }
@@ -255,6 +263,16 @@ fn transport_posts(source: &str) -> usize {
         - source.matches("Call::post(").count()
 }
 
+/// Whether `source` names the crate `model_calls` whole, as `use model_calls as m` does.
+fn crate_renamed(source: &str) -> bool {
+    let code = without_comments(source);
+    code.match_indices("model_calls").any(|(at, name)| {
+        let after = &code[at + name.len()..];
+        let is_the_whole_word = !code[..at].ends_with(is_ident) && !after.starts_with(is_ident);
+        is_the_whole_word && !after.trim_start().starts_with("::")
+    })
+}
+
 /// Where the tree could reach the network, or a key, other than through `send_logged`.
 pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
     let mut problems = Vec::new();
@@ -263,6 +281,10 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
             if source.contains(network) {
                 problems.push(format!("{file} names {network}"));
             }
+        }
+        // Under another name its paths could not be told from a module's own.
+        if crate_renamed(source) {
+            problems.push(format!("{file} gives model_calls another name"));
         }
         // A transport asked to post anywhere else skips the line's host and body checks.
         if transport_posts(source) > 0 {
@@ -288,8 +310,8 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
 
 /// `logged.rs`, the one file the tree's sends go through.
 pub(super) fn logged_file() -> String {
-    let llm = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/llm");
-    std::fs::read_to_string(llm.join("logged.rs")).unwrap()
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("crates");
+    std::fs::read_to_string(crates.join("model-calls/src/logged.rs")).unwrap()
 }
 
 /// Where `logged.rs` could send without a line, or without holding the call to it.

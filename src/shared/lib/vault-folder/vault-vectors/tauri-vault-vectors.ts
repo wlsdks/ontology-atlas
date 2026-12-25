@@ -114,7 +114,7 @@ export const MAX_VECTOR_PREFIX_BYTES = 512;
 
 /**
  * The hosts the built-in model downloads from, the same list as `MODEL_DOWNLOAD_HOSTS` in
- * `src-tauri/src/llm/embed/builtin/download.rs` (a subdomain of one is that host); the Settings
+ * `src-tauri/crates/model-calls/src/embed/builtin/download.rs` (a subdomain of one is that host); the Settings
  * outbound row and the setup dialog name exactly these.
  */
 export const MODEL_DOWNLOAD_HOSTS = ['huggingface.co', 'hf.co'] as const;

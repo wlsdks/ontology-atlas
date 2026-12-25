@@ -1,7 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
  * A `#[tauri::command]` without `(async)` runs on the main thread and stops the event loop, which
@@ -121,12 +123,12 @@ function source(file: string): string {
   return readFileSync(join(crateSource, file), 'utf8').replace(/\r\n/g, '\n');
 }
 
-function rustFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return rustFiles(path);
-    return entry.name.endsWith('.rs') ? [path] : [];
-  });
+/** Each Rust file of the app and of the crates cut from it, relative to `src-tauri/src`. */
+function rustFiles(): string[] {
+  const cut = areaCrates(repoRoot).map((name) => `src-tauri/crates/${name}/src`);
+  return repositoryFiles(['src-tauri/src', ...cut])
+    .filter((file) => file.endsWith('.rs'))
+    .map((file) => relative(crateSource, join(repoRoot, file)));
 }
 
 const COMMAND_ATTRIBUTE = /^[ \t]*#\[tauri::command\b/gm;
@@ -154,7 +156,7 @@ function commandsOf(file: string, body: string): { commands: CommandDefinition[]
 }
 
 function everyCommand(): { commands: CommandDefinition[]; attributes: number } {
-  const found = rustFiles(crateSource).map((path) => commandsOf(relative(crateSource, path), source(relative(crateSource, path))));
+  const found = rustFiles().map((file) => commandsOf(file, source(file)));
   return {
     commands: found.flatMap(({ commands }) => commands),
     attributes: found.reduce((sum, { attributes }) => sum + attributes, 0),

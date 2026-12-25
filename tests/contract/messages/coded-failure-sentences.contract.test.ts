@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { contractFiles } from '../../../scripts/catalogue/contract.mjs';
+import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { repositoryFiles } from '../../helpers/repository-files';
 import { shippedRust } from '../../helpers/shipped-rust';
 import READ_ELSEWHERE from './coded-failures-read-elsewhere.json';
@@ -18,7 +19,8 @@ import READ_ELSEWHERE from './coded-failures-read-elsewhere.json';
  */
 
 const ROOT = process.cwd();
-const CRATE = path.join(ROOT, 'src-tauri/src');
+/** The app's sources and those of each crate cut from it. */
+const SOURCES = ['src-tauri/src', ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)];
 const MESSAGES = path.join(ROOT, 'messages');
 const LIST = 'tests/contract/messages/coded-failures-read-elsewhere.json';
 const OWN_SENTENCE_RULE =
@@ -68,14 +70,14 @@ function shipped(source: string): string {
 }
 
 /** A file a `#[cfg(test)] mod x;` declares, or the file beside it includes as its tests, or one under such a module's folder; never by its name alone. */
-function isTestFile(relative: string): boolean {
+function isTestFile(sources: string, relative: string): boolean {
   let name = relative.replace(/\.rs$/, '').replace(/\/mod$/, '');
   while (name.includes('/')) {
     const parent = name.slice(0, name.lastIndexOf('/'));
     const leaf = name.slice(name.lastIndexOf('/') + 1);
-    const owner = [`${parent}.rs`, `${parent}/mod.rs`].map((file) => path.join(CRATE, file)).find(existsSync);
+    const owner = [`${parent}.rs`, `${parent}/mod.rs`].map((file) => path.join(ROOT, sources, file)).find(existsSync);
     if (owner && new RegExp(`#\\[cfg\\(test\\)\\]\\s*(?:pub(?:\\([a-z]+\\))?\\s+)?mod\\s+${leaf}\\s*;`).test(readFileSync(owner, 'utf8'))) return true;
-    const beside = path.join(CRATE, `${name.replace(/_tests$/, '')}.rs`);
+    const beside = path.join(ROOT, sources, `${name.replace(/_tests$/, '')}.rs`);
     if (name.endsWith('_tests') && existsSync(beside) && readFileSync(beside, 'utf8').includes(`#[cfg(test)]\n#[path = "${leaf}.rs"]\nmod tests;`)) return true;
     name = parent;
   }
@@ -139,10 +141,10 @@ const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: Shipp
   },
   {
     // `keyring_failure(code, err)` keeps its caller's code, or says no store answered.
-    where: 'src-tauri/src/secrets.rs',
+    where: 'src-tauri/crates/model-calls/src/secrets.rs',
     argument: 'code',
     codes: (files) => [
-      ...literalsIn(/fn keyring_failure_code[\s\S]*?\n\}/.exec(files.find(({ where }) => where === 'src-tauri/src/secrets.rs')!.code)?.[0] ?? ''),
+      ...literalsIn(/fn keyring_failure_code[\s\S]*?\n\}/.exec(files.find(({ where }) => where === 'src-tauri/crates/model-calls/src/secrets.rs')!.code)?.[0] ?? ''),
       ...files.flatMap(({ code }) => [...code.matchAll(/\bkeyring_failure\(\s*"([^"]+)"/g)].map(([, found]) => found!)),
     ],
   },
@@ -182,10 +184,11 @@ interface Scan {
 
 /** Each code the crate's shipped Rust mints, with the files that mint it. */
 function scan(): Scan {
-  const files = readdirSync(CRATE, { recursive: true, encoding: 'utf8' })
-    .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => file.endsWith('.rs') && !isTestFile(file))
-    .map((file) => ({ where: `src-tauri/src/${file}`, code: shipped(readFileSync(path.join(CRATE, file), 'utf8')) }));
+  const files = SOURCES.flatMap((sources) =>
+    repositoryFiles([sources])
+      .filter((file) => file.endsWith('.rs') && !isTestFile(sources, path.posix.relative(sources, file)))
+      .map((file) => ({ where: file, code: shipped(readFileSync(path.join(ROOT, file), 'utf8')) })),
+  );
   const everywhere = new Map<string, string[]>();
   for (const { code } of files) for (const [name, values] of constantsOf(code)) everywhere.set(name, [...new Set([...(everywhere.get(name) ?? []), ...values])]);
   const minted = new Map<string, string[]>();
