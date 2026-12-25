@@ -105,13 +105,14 @@ impl StartedWork {
             let is_there = account.folder_is_there();
             let holds = self.settings.holds_conversation;
             let holds_it = is_there && holds(account.folder.as_ref(), &worktree, &conversations);
-            let is_new = account != was;
+            let mut is_new = account != was;
             let is_kept = {
                 let mut held = self.held();
                 let Some(task) = held.find(id) else { continue };
                 self.accounts.is_of_a_task(&account.folder);
                 task.account = Some(account);
                 task.account_is_there = is_there;
+                is_new |= holds_it && !task.has_begun;
                 task.has_begun |= holds_it;
                 task.conversation_is_there = holds_it || !task.has_begun;
                 task.is_kept

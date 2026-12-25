@@ -3,6 +3,7 @@
 use agent_accounts::{Chosen, Limit, Refusal as AccountRefusal, SignedIn, Usage};
 
 use super::*;
+use crate::answers::EarlierRun;
 
 impl Desk {
     /// An account of the list, signed in as `<name>@x`.
@@ -342,12 +343,60 @@ fn a_begun_task_goes_on_only_where_the_account_s_folder_holds_its_conversation()
 
 #[test]
 fn a_task_whose_conversation_never_began_goes_on_without_one_in_the_folder() {
-    let desk = Desk::new();
+    let mut desk = Desk::new();
     let account = desk.account("first");
     fs::write(desk.at("home/said/refuse"), "").unwrap();
     let task = desk.started_on(AccountId::Own(account));
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
     assert!(desk.work.list().unwrap()[0].can_continue);
+    desk.restart();
+    assert!(desk.work.list().unwrap()[0].can_continue);
+}
+
+#[test]
+fn a_task_left_at_the_trust_question_goes_on_after_atlas_was_closed() {
+    let mut desk = Desk::new();
+    let account = desk.account("first");
+    fs::write(desk.at("home/said/asks"), "").unwrap();
+    let task = desk.started_on(AccountId::Own(account));
+    let calls = || desk.said("calls").unwrap_or_default();
+    let begun = format!("begin {}\n", task.session);
+    until(|| calls() == begun, calls);
+    desk.restart();
+    fs::remove_file(desk.at("home/said/asks")).unwrap();
+
+    let row = desk.work.list().unwrap().remove(0);
+    assert_eq!(row.from_earlier_run, Some(EarlierRun::AgentOpened));
+    assert!(row.can_continue && row.account.unwrap().conversation_is_there);
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.wait_for_began_in("first", task.session);
+    assert_eq!(
+        desk.said("calls").unwrap(),
+        format!("{begun}resume {}\n{begun}", task.session)
+    );
+}
+
+#[test]
+fn a_kept_line_without_the_mark_is_not_known_to_have_begun_and_refuses_nothing() {
+    let mut desk = Desk::new();
+    let account = desk.account("first");
+    let task = desk.started_on(AccountId::Own(account));
+    let began = desk.at("first").join(format!("began-{}", task.session));
+    until(|| began.exists(), String::new);
+    let can_continue = |desk: &mut Desk| {
+        desk.restart();
+        desk.work.list().unwrap()[0].can_continue
+    };
+    assert!(can_continue(&mut desk));
+    fs::remove_file(began).unwrap();
+    assert!(!can_continue(&mut desk), "the mark was not kept");
+
+    let file = desk.at(&format!("home/kept/{}.json", task.session));
+    let mut line: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let mark = line.as_object_mut().unwrap().remove("hasBegun");
+    assert_eq!(mark, Some(true.into()));
+    fs::write(&file, line.to_string()).unwrap();
+    assert!(can_continue(&mut desk));
 }
 
 #[test]

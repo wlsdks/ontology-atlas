@@ -131,7 +131,8 @@ struct Task {
     /// Those of the two in which an answer was seen.
     begun: Vec<Uuid>,
     is_of_earlier_run: bool,
-    /// An agent was opened for it, or is about to be: it is kept before it happens.
+    /// An agent was opened for it, or is about to be: it is kept before it happens. It does not say that a
+    /// conversation began.
     is_agent_opened: bool,
     repository: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
@@ -147,7 +148,8 @@ struct Task {
     account: Option<Account>,
     /// As it was looked at last.
     account_is_there: bool,
-    /// A conversation of its was seen in this run, or an agent was opened in an earlier one.
+    /// Claude Code's file of a conversation of its was seen, in this run or an earlier one. `false` says
+    /// only that it is not known.
     has_begun: bool,
     /// Whether the account's folder holds a conversation that has begun.
     conversation_is_there: bool,
@@ -604,6 +606,7 @@ impl StartedWork {
             return;
         }
         let begun = (self.settings.have_begun)(&waiting);
+        let mut first_seen = Vec::new();
         for task in &mut self.held().tasks {
             let seen: Vec<Uuid> = task
                 .conversations()
@@ -612,7 +615,15 @@ impl StartedWork {
             if !seen.is_empty() {
                 task.begun.extend(seen);
                 task.message = None;
-                task.has_begun = true;
+                if !task.has_begun {
+                    task.has_begun = true;
+                    first_seen.push((task.id, task.is_kept));
+                }
+            }
+        }
+        for (id, is_kept) in first_seen {
+            if is_kept {
+                self.keep(id);
             }
         }
     }

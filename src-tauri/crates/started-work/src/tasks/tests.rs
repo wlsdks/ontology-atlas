@@ -26,7 +26,8 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
 
 /// `--resume` knows the sessions that began. A file `refuse` stands for a No to "Trust this folder?",
-/// a file `refused-<session>` for a conversation out of reach, and Enter ends it. It keeps its sessions where
+/// a file `asks` for that question left open, a file
+/// `refused-<session>` for a conversation out of reach, and Enter ends it. It keeps its sessions where
 /// `CLAUDE_CONFIG_DIR` says. Its first line is that of the package for Node.js: another script would be taken
 /// for the person's own.
 const STAND_IN: &str = r#"#!/usr/bin/env node
@@ -43,6 +44,7 @@ auth)
 --session-id)
   echo "begin $2" >> calls
   [ ! -e refuse ] && [ ! -e "$kept/began-$2" ] || exit 1
+  if [ -e asks ]; then read -r typed; exit 0; fi
   if [ "$3" = -- ]; then printf '%s' "$4" > "message-$2"; fi
   touch "$kept/began-$2" ;;
 esac
