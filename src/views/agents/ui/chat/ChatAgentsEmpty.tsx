@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AgentSetupCard, requestSetupSheet } from '@/features/agent-setup';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { MOTION, STAGGER } from '@/shared/motion';
 import { Button, FeatureStage, FeatureStagePulse, type FeatureStageMotion } from '@/shared/ui';
 
@@ -15,7 +16,7 @@ const CLAUDE = RUNTIME_OF_CLIENT['claude-code'];
  * The chat tab's detail when the computer holds no agent at all: what the tab is for, drawn, and
  * setting Claude up right here first, then looking again. It fills the detail pane beside the list and centres in it.
  */
-export function ChatAgentsEmpty({ checking, onFindAgain, onReady }: { checking: boolean; onFindAgain: () => void; onReady: (runtimeId: string) => void }) {
+export function ChatAgentsEmpty({ checking, onFound, onReady, onOpenChat }: { checking: boolean; onFound: () => void; onReady: (runtimeId: string) => void; onOpenChat: (runtimeId: string) => void }) {
   const t = useTranslations('agents');
   const tSetup = useTranslations('agentSetup');
   const [settingUp, setSettingUp] = useState(false);
@@ -25,7 +26,7 @@ export function ChatAgentsEmpty({ checking, onFindAgain, onReady }: { checking: 
       size="lg"
       data-testid="agents-find-again"
       disabled={checking}
-      onClick={onFindAgain}
+      onClick={() => announceAcpRuntimesChanged()}
     >
       {checking ? t('board.finding') : t('board.findAgain')}
     </Button>
@@ -33,7 +34,7 @@ export function ChatAgentsEmpty({ checking, onFindAgain, onReady }: { checking: 
   if (settingUp) {
     return (
       <div className="grid justify-items-start gap-4 px-6 py-8 xl:px-10 xl:py-10">
-        <AgentSetupCard runtimeId={CLAUDE} opensOnRequest onReady={() => onReady(CLAUDE)} onFound={onFindAgain} onOpenChat={() => onReady(CLAUDE)} className="w-full p-6" />
+        <AgentSetupCard runtimeId={CLAUDE} opensOnRequest onReady={() => onReady(CLAUDE)} onFound={onFound} onOpenChat={() => onOpenChat(CLAUDE)} className="w-full p-6" />
         {findAgain}
       </div>
     );

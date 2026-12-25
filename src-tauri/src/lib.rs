@@ -365,6 +365,7 @@ pub fn run() {
             vault::launch::initialize(app_data.as_deref(), |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
+            work_status::build_output::watch_from_now_on(app.handle());
             if let Some(store) = app_data {
                 app.state::<started_work::StartedWork>().keep_in(&store);
                 let launched = webview_verify::launch_folders();
@@ -374,6 +375,8 @@ pub fn run() {
                 let app_data = store.clone();
                 std::thread::spawn(move || {
                     vault::launch::finish_removals(launched);
+                    #[cfg(target_os = "macos")]
+                    acp::isolation::end_copy_at_start(&app_data);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);

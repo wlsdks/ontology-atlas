@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use act_door::{
     Became, CatalogueBuilder, Cleared, Door, EffectOf, LineFollows, OfferOf, Offered, Performs,
-    Record, Turns,
+    Record, RuleHalt, Turns,
 };
 use atlas_contract::{Act, Budget, Operation, wire};
 use confined_files::fault_points::{Fault, FaultRun};
@@ -287,6 +287,85 @@ fn any_other_error_than_a_full_disk_refuses_what_is_made_again_as_every_act() {
     let _taken = atlas.door.unended().unwrap();
     let _its_flush = FaultRun::under(&app.join("acts.log"), 2, Fault::Fails);
     assert_eq!(endings(atlas.pressed(&offer)), ["cannot-record"]);
+    assert_eq!(atlas.effects(), 0);
+}
+
+fn by_rule(atlas: &Atlas, targets: u8, then: Then) -> Result<(), RuleHalt<Infallible>> {
+    let builds = Arc::new(Builds {
+        world: atlas.world.clone(),
+        disk: Disk::default(),
+    });
+    let input = ProbeRemadeInput { targets, then };
+    let budget = Budget::of(ProbeRemade::DEADLINE);
+    atlas
+        .door
+        .by_rule::<ProbeRemade, _>(&builds, input, &budget, &(Box::new(|_| {}) as _))
+}
+
+#[test]
+fn what_a_rule_removes_has_its_lines_and_they_say_that_a_rule_began_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    by_rule(&atlas, 2, Then::ThereIsRoom).unwrap();
+    assert_eq!(atlas.effects(), 2);
+    let said = |line: &Value| {
+        (
+            line["n"].clone(),
+            line["by"].clone(),
+            line["became"].clone(),
+        )
+    };
+    assert_eq!(
+        lines(data.path()).iter().map(said).collect::<Vec<_>>(),
+        [
+            (json!(0), json!("rule"), Value::Null),
+            (json!(0), Value::Null, json!("done")),
+            (json!(1), json!("rule"), Value::Null),
+            (json!(1), Value::Null, json!("done")),
+        ]
+    );
+}
+
+#[test]
+fn a_rule_makes_room_on_a_full_disk_and_its_late_line_says_so() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, disk) = over(data.path());
+    let _taken = atlas.door.unended().unwrap();
+    let full = FaultRun::under(&data.path().join("app"), 1, Fault::DiskFull);
+    *disk.lock().unwrap() = Some(full);
+    let builds = Arc::new(Builds {
+        world: atlas.world.clone(),
+        disk,
+    });
+    let input = ProbeRemadeInput {
+        targets: 1,
+        then: Then::ThereIsRoom,
+    };
+    let budget = Budget::of(ProbeRemade::DEADLINE);
+    let on_step = Box::new(|_| {}) as _;
+    let door = &atlas.door;
+    door.by_rule::<ProbeRemade, _>(&builds, input, &budget, &on_step)
+        .unwrap();
+    let lines = lines(data.path());
+    let [line] = &lines[..] else {
+        panic!("{lines:?}");
+    };
+    assert_eq!(
+        (&line["by"], &line["written"]),
+        (&json!("rule"), &json!("afterwards"))
+    );
+}
+
+#[test]
+fn a_rule_begins_nothing_once_atlas_closes() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    atlas.door.close();
+    let refused = by_rule(&atlas, 1, Then::ThereIsRoom).unwrap_err();
+    assert!(
+        matches!(&refused, RuleHalt::Refused(why) if why.code() == "app-closing"),
+        "{refused:?}"
+    );
     assert_eq!(atlas.effects(), 0);
 }
 

@@ -424,27 +424,40 @@
   },
   "disk": {
     "heading": "磁盘 {total} GB",
-    "line": "可清除的构建产物约 {size} GB",
-    "measuring": "正在测量构建产物",
+    "line": "可清除的构建缓存约 {size} GB",
+    "measuring": "正在测量构建缓存",
     "clear": "清除",
     "clearMore": "再清除 {size} GB",
-    "clearing": "正在清除构建产物",
+    "clearing": "正在清除构建缓存",
     "stop": "停止",
-    "result": "{when} · 已清除构建产物，剩余空间多了 {size} GB",
+    "result": "{when} · 已清除构建缓存，剩余空间多了 {size} GB",
     "resultShort": "{when} · 剩余空间多了 {size} GB",
     "noGain": "已清除，但剩余空间没有增加",
-    "failed": "无法清除构建产物",
-    "partly": "部分构建产物无法删除",
-    "nothing": "没有可清除的构建产物",
+    "failed": "无法清除构建缓存",
+    "partly": "部分构建缓存无法删除",
+    "nothing": "没有可清除的构建缓存",
     "cleanUp": "{count, plural, =0 {查找已合并的} other {清理 # 个已合并的工作树}}",
-    "none": "没有 Cargo 构建产物",
+    "none": "没有 Cargo 构建缓存",
     "note": {
       "slower": "代码和已完成的应用都会保留，只是下次构建会变慢。",
       "startsOver": "代码会保留，下次构建从头开始。",
       "stays": "代码会保留。",
       "inUse": "都在使用或刚刚用过。代码和已完成的应用都会保留。",
       "inUseMerged": "都在使用或刚刚用过。清理工作树后，代码仍会保留。",
-      "noGain": "空间可能稍后才恢复，或期间保存了其他文件。"
+      "noGain": "空间可能稍后才恢复，或期间保存了其他文件。",
+      "ruled": "代码会保留，只是清除后的首次构建会变慢。"
+    },
+    "low": "磁盘剩余 <figure>{free}</figure> GB",
+    "rule": {
+      "label": "空间不足时自动清除构建缓存",
+      "stateOff": "关闭",
+      "choice": "剩余不足 {size} GB 时",
+      "consent": "先清除下次构建最用不到的，不再询问。",
+      "whileOpen": "在此仓库的所有工作树中、Atlas 打开时有效。清除较多时，下次构建会从头开始。",
+      "checked": "自动清除已开启",
+      "missed": "已有 {age} 未能检查磁盘",
+      "refused": "无法保存所选的值",
+      "result": "自动清除已开启 · {when} · 腾出 {size} GB"
     }
   },
   "trees": {
@@ -495,6 +508,18 @@
     "inResources": "在资源中查看",
     "nothing": "没有未提交的文件，也没有仍在运行的 Node.js、Python 或 Java 服务器。",
     "noFiles": "没有未提交的文件。"
+  },
+  "taskAccount": {
+    "label": "智能体",
+    "pick": "选择账户",
+    "once": "仅此任务使用此账户打开。",
+    "keep": "在此项目中一直使用",
+    "signedOut": "开始后，先在 {agent} 中登录。",
+    "startSwitched": "使用更改后的账户开始",
+    "pickOne": "此项目使用的账户不在列表中。",
+    "gone": "{whose, select, computer {终端账户} other {{name} 账户}}的文件夹不存在，因此无法继续",
+    "goneKept": "此任务的文件夹和分支仍然保留。",
+    "manage": "管理账户"
   },
   "startWork": {
     "screen": "工作",

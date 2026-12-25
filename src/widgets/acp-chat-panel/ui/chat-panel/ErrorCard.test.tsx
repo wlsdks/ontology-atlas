@@ -7,6 +7,7 @@ import type { useAgentDoctor } from '@/features/acp-doctor';
 import type { ChatT } from './chat-panel-props';
 import { ErrorCard } from './ErrorCard';
 
+vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 afterEach(cleanup);
@@ -33,7 +34,6 @@ function renderCard(error: string, runtimeId = 'claude-acp') {
       canChooseAnotherTool={false}
       failedAgain={false}
       begun={false}
-      claudeSignIn={null}
       retryDisabled={false}
       onRetry={() => {}}
       showDoctor={false}
@@ -48,6 +48,8 @@ describe('the sign-in card speaks for the session\'s own tool', () => {
     const card = renderAuthCard('claude-acp');
     expect(card.textContent).toContain('trouble.auth.titleClaude');
     expect(screen.queryByTestId('acp-chat-auth-repair')).toBeNull();
+    expect(screen.getByTestId('connect-in-agents')).toBeTruthy();
+    expect(screen.queryByTestId('sign-in-ways')).toBeNull();
   });
 
   it('Codex says to sign in from the terminal and shows codex login', () => {

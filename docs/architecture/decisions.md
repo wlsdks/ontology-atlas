@@ -182,7 +182,8 @@ nothing else in the package changes.
 a full disk: its line is written after the change and not before ([acts.md](acts.md) 7, "A full disk").
 It is no unrecorded stop and not on the list above: the line that never comes hides only what the next
 build makes again. One act declares it, `build_output_clear`; any other deletion still waits for the
-log. Record: `031362b2`.
+log. Record: `031362b2`. The same act is the only one a rule of a person may begin without a press
+([acts.md](acts.md) 5, "A rule").
 
 **Dissent.** "No line, no act" with no exception is simpler to state. It lost because a full disk is
 when a person most needs to stop the agent that is filling it.

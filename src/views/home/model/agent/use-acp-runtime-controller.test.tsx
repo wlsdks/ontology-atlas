@@ -8,12 +8,13 @@ import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
 import { useAcpRuntimeController } from './use-acp-runtime-controller';
 
-const claude = vi.hoisted(() => ({ state: 'ready' as string }));
+const claude = vi.hoisted(() => ({ state: 'ready' as string, chattedBefore: false }));
 const codex = vi.hoisted(() => ({ state: 'cli-missing' as string }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
   detectAcpRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AcpRuntimeStatus>[]> => [{
     id: 'claude-acp', label: 'Claude', icon: null, brandInk: null, verified: true, isolated: true,
+    chattedBefore: claude.chattedBefore,
     state: (options?.probeLogin ? claude.state : 'login-unknown') as AcpRuntimeStatus['state'],
   }, {
     id: 'codex-acp', label: 'Codex', icon: null, brandInk: null, verified: true, isolated: true,
@@ -23,6 +24,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
 
 beforeEach(() => {
   claude.state = 'ready';
+  claude.chattedBefore = false;
   codex.state = 'cli-missing';
   act(() => keptPanels.reset());
 });
@@ -60,6 +62,13 @@ it('keeps a chat through one silent check, and lets it go when the sign-in is go
   claude.state = 'login-needed';
   await tell(null);
   expect(map.current.acpRuntime).toBeNull();
+});
+
+it('opens the chat of a signed-out agent used before, where the card asks for the sign-in', async () => {
+  claude.state = 'login-needed';
+  claude.chattedBefore = true;
+  const map = await openMap();
+  expect(map.current.acpRuntime?.id).toBe('claude-acp');
 });
 
 it('opens the chat its own folder keeps, not the first one another folder keeps', async () => {

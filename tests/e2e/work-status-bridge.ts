@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -282,6 +282,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     /** The clear goes on, or is stopped, until the spec says how it ended. */
     let pressedStep: BuildOutputStep = "incremental";
+    let pickedAmount: Amount | null = null;
     const clearing = (phase: "clearing" | "stopping", step?: BuildOutputStep) => {
       if (state.buildOutput.kind !== "offered") return;
       const pressed = step ?? state.buildOutput.clearing?.step;
@@ -297,6 +298,20 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           const steps = [0, 1, 2].flatMap((n) => [{ n, became: null }, { n, became }]);
           [...steps, { n: 3, became: null }].forEach((step, index) => setTimeout(() => tell(step), 20 * (index + 1)));
           return new Promise(() => {});
+        },
+      },
+      build_output_rule_set: {
+        offer: ({ amount }) => {
+          pickedAmount = amount ?? null;
+          return { shown: null };
+        },
+        press: () => {
+          const { buildOutput } = state;
+          if (buildOutput.kind === "offered" && buildOutput.rule) {
+            const checkedAt = pickedAmount && new Date().toISOString();
+            state.buildOutput = { ...buildOutput, rule: { ...buildOutput.rule, keepsFree: pickedAmount, checkedAt } };
+          }
+          return [{ kind: "done", did: { keepsFree: pickedAmount } }];
         },
       },
       build_output_clear: {
@@ -330,6 +345,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
       build_output_read: () => structuredClone(state.buildOutput),
+      build_output_rule_news: () => ({ shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
         clearing("stopping");
         return null;

@@ -5,6 +5,8 @@ import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
 import type { Monitor } from '../../model/monitor-view';
+import { diskFiguresOf, isLow } from '../resources/disk-row';
+import { diskNow, useDiskRun } from '../resources/disk-run';
 import { sessionColour } from './session-colour';
 import { heldSamples, NO_SAMPLES, vitalsOf, type Figure, type PortsVital, type Vital } from './computer-vitals';
 
@@ -83,19 +85,31 @@ function Ports({ vital, onOpen }: { vital: PortsVital; onOpen: (port?: number) =
   );
 }
 
+/** What is left on a disk that runs short, in place of the ports. */
+function DiskShort({ freeGb, onOpen }: { freeGb: number; onOpen: () => void }) {
+  const t = useTranslations('workStatus');
+  return (
+    <button type="button" data-vital="disk" title={t('bar.open')} onClick={onOpen} className={cn(PRESS_CLASS, '-mx-1.5 flex h-8 items-center px-1.5 text-[color:var(--color-status-warning)]')}>
+      <span>{t.rich('disk.low', { free: freeGb, figure: chunks => <span className={FIGURE_CLASS}>{chunks}</span> })}</span>
+    </button>
+  );
+}
+
 /**
  * This computer at the toolbar's right end, the same place on every tab: cores, memory and the ports
- * sessions hold. Bars, units and a second port stand from 1400 px, where the English tabs leave room.
+ * sessions hold, or a disk that runs short. Bars, units and a second port stand from 1400 px, where the English tabs leave room.
  */
 export function Vitals({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus');
-  const { load: { sample }, nowMs, go, address } = monitor;
+  const { load: { sample }, nowMs, go, address, root, visible } = monitor;
   const [samples, setSamples] = useState(NO_SAMPLES);
   const held = heldSamples(samples, sample, nowMs);
   if (held !== samples) setSamples(held);
   const { cpu, memory, ports } = vitalsOf(monitor, held);
   // Resources draws the same bars large, so its toolbar keeps the figures alone.
   const drawsMeter = address.tab !== 'resources';
+  // The Disk block asks while Resources is open, and reads what could be cleared too.
+  const disk = diskNow(useDiskRun(root, visible && drawsMeter, false));
   const oldSinceMs = memory.kind === 'figure' ? memory.staleSinceMs : null;
   const age = oldSinceMs === null ? null : stepAgeOf(oldSinceMs, nowMs, 'noSign').text;
   return (
@@ -104,7 +118,7 @@ export function Vitals({ monitor }: { monitor: Monitor }) {
         <CpuOrMemory id="cpu" vital={cpu} drawsMeter={drawsMeter} meterClass="w-31.5 min-[1800.02px]:w-54" />
         <CpuOrMemory id="memory" vital={memory} drawsMeter={drawsMeter} meterClass="w-28 min-[1800.02px]:w-48" />
       </button>
-      {age ? <span data-testid="monitor-vitals-age">{t('age.ago', { age: t(age.key, age.values) })}</span> : <Ports vital={ports} onOpen={port => go.openTab('resources', { port })} />}
+      {disk && isLow(disk) ? <DiskShort freeGb={diskFiguresOf(disk).freeGb} onOpen={() => go.openTab('resources')} /> : age ? <span data-testid="monitor-vitals-age">{t('age.ago', { age: t(age.key, age.values) })}</span> : <Ports vital={ports} onOpen={port => go.openTab('resources', { port })} />}
     </div>
   );
 }

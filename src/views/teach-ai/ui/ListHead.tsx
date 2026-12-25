@@ -43,7 +43,7 @@ export function ListHead({ work, agent, onStop, onGoOn }: { work: JobWork; agent
           <span className="min-w-0 break-words">{failure.sentence}</span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 pl-5.5 empty:hidden">
-          {agent.state === 'missing' ? <ConnectAgent size="xs" variant="outline" /> : <RunRepair repair={failure.repair} size="xs" variant="outline" onSignedIn={onGoOn}>{goOn}</RunRepair>}
+          {agent.state === 'missing' ? <ConnectAgent size="xs" variant="outline" /> : <RunRepair repair={failure.repair} size="xs" variant="outline">{goOn}</RunRepair>}
           {failure.raw ? (
             <button type="button" aria-expanded={linesOpen} aria-controls="teach-run-lines" onClick={() => setRead(linesOpen ? null : work.noAnswer)} data-testid="teach-run-lines" className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' })}>
               {tTrouble('details')}

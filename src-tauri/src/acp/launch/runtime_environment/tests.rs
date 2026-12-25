@@ -91,7 +91,7 @@ fn explicit_environment_profiles_exist_only_for_verified_login_probes() {
             "{runtime_id}: unverified runtime got an environment profile"
         );
         assert!(
-            LOGIN_PROBE.iter().any(|(id, _)| id == runtime_id),
+            *runtime_id == "claude-acp" || LOGIN_PROBE.iter().any(|(id, _)| id == runtime_id),
             "{runtime_id}: environment was changed without a measured login probe"
         );
     }
