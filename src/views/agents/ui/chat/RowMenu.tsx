@@ -20,6 +20,7 @@ export interface RowMenuItem {
 export function RowMenu({ label, items, testId, disabled = false }: { label: string; items: readonly RowMenuItem[]; testId: string; disabled?: boolean }) {
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const menu = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const onKeyDown = (event: KeyboardEvent) => {
     const item = open ? menuItemForKey(menu.current, event.key) : null;
     if (!item) return;
@@ -29,6 +30,7 @@ export function RowMenu({ label, items, testId, disabled = false }: { label: str
   return (
     <div ref={ref} className="relative -my-0.5" onKeyDown={onKeyDown}>
       <button
+        ref={opener}
         type="button"
         aria-label={label}
         aria-haspopup="menu"
@@ -52,6 +54,8 @@ export function RowMenu({ label, items, testId, disabled = false }: { label: str
                 autoFocus={index === 0}
                 data-testid={item.testId}
                 onClick={() => {
+                  // The item goes with the menu; a dialog it opens gives the keyboard back to what stays.
+                  opener.current?.focus({ preventScroll: true });
                   setOpen(false);
                   item.onChoose();
                 }}

@@ -176,7 +176,6 @@ fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() 
         };
         assert_eq!(on(Some("/one@work/")), "/one@work/", "{shell}");
         assert_eq!(on(Some("/one@work")), "/one@work", "{shell}");
-        assert_eq!(on(None), "of@the.file", "{shell}");
     }
 }
 
@@ -278,7 +277,8 @@ fn a_claude_that_is_only_an_alias_is_no_program_for_an_account_of_the_list() {
 #[test]
 fn the_terminal_s_own_account_is_named_only_where_its_shell_names_no_folder_by_itself() {
     let cases = [
-        // Read in the alias or the function, so nothing is asked.
+        // Read in the variable, the alias or the function, so nothing is asked.
+        ("export CLAUDE_CONFIG_DIR=/private", 0, None),
         ("alias claude='CLAUDE_CONFIG_DIR=/private claude'", 0, None),
         (
             "claude() { case $PWD in *shop*) CLAUDE_CONFIG_DIR=/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }",
@@ -307,13 +307,6 @@ fn the_terminal_s_own_account_is_named_only_where_its_shell_names_no_folder_by_i
             );
             assert_eq!(home.asked(), asked_times, "{shell} {startup}");
         }
-        let home = Home::new(shell);
-        home.claude_of_its_folder();
-        home.startup("claude() { command claude \"$@\"; }; export CLAUDE_CONFIG_DIR=/mine");
-        let own = SignIn::SignedIn {
-            address: Some("sam@/mine".into()),
-        };
-        assert_eq!(home.sign_in_on(&CLAUDE_ASKED), own, "{shell}");
     }
 }
 

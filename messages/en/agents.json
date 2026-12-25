@@ -231,7 +231,7 @@
         "body": "Read the install guide, or press Find agents again if it is already installed."
       },
       "needsNode": {
-        "body": "Check and fix installs Node.js into the app's folder and checks the download's hash."
+        "body": "Chatting in the app needs Node.js. Check and fix installs it into the app's folder and checks the download's hash."
       },
       "needsUv": {
         "body": "Check and fix shows what is missing and fixes what the app can, in place."

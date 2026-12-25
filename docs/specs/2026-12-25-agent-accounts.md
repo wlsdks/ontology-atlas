@@ -132,7 +132,7 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 | The terminal's own account signed out, in Agents | `signedOut`, and `signInByTerminal` in the figures' place | sign in where they always do; Atlas asks again by itself when they come back to the window. A press that opens a terminal comes with slice 5 |
 | Another account than the one last accepted | amber dot, the new address, `before`; `signInChanged` in the list and under the box; no figure | `accept`; in the box `startSwitched`, or another account |
 | A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, `keyForAll` once above the list, with the radios off | start on the terminal's account, on the key. A listed one starts nothing |
-| Their shell decides the terminal's account, or a script a listed one (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before |
+| Their shell decides the terminal's account, or a script a listed one (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before, or choose a listed one, which opens past the shell |
 | Claude Code too old to ask, or its answer not readable (*words only*) | the grey address, and `updateToSee` or `notRead`; never `signedOut` | go on |
 | Usage in Agents | two columns, `column.fiveHour` and `column.weekly`: the percentage used, a bar, when the limit starts anew. Brighter from 70 %, amber from 85 %. The heads show only while a row has a figure | go on |
 | No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
@@ -293,3 +293,7 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
   before for as long as the page stood. Every account is now asked again as the person comes back, and before figures newer than its
   answer show; those wait for the answer. `accept` and `add` take the address the person saw, and answer `signInChanged` where the
   tool named another since. The chat's row names an address only where the tool says that it used Atlas's folder.
+- 2026-12-25: a tester used the built app. An exported `CLAUDE_CONFIG_DIR` read as a changed sign-in; it is `shellDecides` now, as an
+  alias is. Listed accounts can be chosen beside it: they open past the shell since `8f45d319`, so the "no choice there" of the first
+  review no longer holds. An account added and moved in one run was asked about in its old folder until a restart; the list's folder
+  counts now. The keyboard stays on the row a press was made in.

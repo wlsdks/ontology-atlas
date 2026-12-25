@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 
 import { cn } from "@/shared/lib/cn";
-import { firstPress } from "@/shared/lib/first-press";
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { useSurfacesCloseRequest } from "@/shared/lib/keyboard/surface-requests";
+import { isSecondPressHere } from "@/shared/lib/overlays/second-press";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import { answerEscapeInLayer } from "@/shared/lib/overlays/escape-layers";
 import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
@@ -102,10 +102,10 @@ export function Dialog({
 
   if (!mounted) return null;
 
-  // The second press of the double click that opened the dialog lands here, and answers nothing.
-  const handleScrimClick = firstPress((event: MouseEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) onClose();
-  });
+  // The second press on what opened the dialog lands here, and answers nothing.
+  const handleScrimClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && !isSecondPressHere(event)) onClose();
+  };
 
   return createPortal(
     <AnimatePresence onExitComplete={onExited}>

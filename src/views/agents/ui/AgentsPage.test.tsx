@@ -280,6 +280,19 @@ describe('chat agents tab', () => {
     expect(within(await screen.findByTestId('agents-check')).getByTestId('doctor-scan-codex-acp')).toBeInTheDocument();
   });
 
+  it('gives the keyboard back to the row whose menu opened the connection check', async () => {
+    detection.list = [runtime('codex-acp', 'Codex', 'ready')];
+    await renderPage();
+    const codex = await plateOf('codex-acp');
+    const menu = within(codex).getByTestId('agents-chat-menu');
+    fireEvent.click(menu);
+    const item = within(codex).getByTestId('agents-chat-check');
+    expect(document.activeElement).toBe(within(codex).getAllByRole('menuitem')[0]);
+    fireEvent.click(item);
+    fireEvent.click(await screen.findByTestId('agents-check-close'));
+    await waitFor(() => expect(document.activeElement).toBe(menu));
+  });
+
   it('gives a ready but unguarded runtime its reason, no chat press, and the way to MCP', async () => {
     detection.list = [runtime('claude-acp', 'Claude Agent', 'ready', { isolated: false })];
     await renderPage();

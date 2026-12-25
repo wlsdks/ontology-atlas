@@ -293,7 +293,12 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       if (at >= 0) setTakenOff({ account: read!.accounts[at]!, at });
     }),
     putBack: () => {
-      if (takenOff) void run('putBack', takenOff.account.id, () => agentAccountsLink.putBack(takenOff.account.id), () => setTakenOff(null));
+      if (takenOff) void run('putBack', takenOff.account.id, async () => {
+        const answer = await agentAccountsLink.putBack(takenOff.account.id);
+        // The list has it before the row of what was taken off goes, so no moment is without it.
+        if (answer.is === 'done') await readList();
+        return answer;
+      }, () => setTakenOff(null));
     },
     repick: (id, dialogTitle) => void run('repick', id, () => agentAccountsLink.repick(id, dialogTitle), () => {
       // The answer was about the folder it had.

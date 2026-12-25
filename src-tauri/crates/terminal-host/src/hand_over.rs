@@ -37,13 +37,14 @@ const SETTINGS: &str = "ATLAS_SETTINGS";
 /// last, so one the person brings would be lost, and what it forbids with it. On the terminal's own
 /// account no startup file may have named a folder either, whose status line Atlas did not read.
 pub(crate) fn decides(has_account: bool) -> String {
-    let opens = if has_account {
-        format!(r#"[ "{}" = {CLAUDE_ITSELF} ]"#, what_is_on_the_path())
+    let whose = if has_account {
+        what_is_on_the_path()
     } else {
-        let whose = whose();
-        format!(r#"[ -z "${{CLAUDE_CONFIG_DIR-}}" ] && [ "{whose}" = {CLAUDE_ITSELF} ]"#)
+        whose()
     };
-    format!("atlas_settings=; {opens} && atlas_settings=$ATLAS_SETTINGS; unset ATLAS_SETTINGS; ")
+    format!(
+        r#"atlas_settings=; [ "{whose}" = {CLAUDE_ITSELF} ] && atlas_settings=$ATLAS_SETTINGS; unset ATLAS_SETTINGS; "#
+    )
 }
 pub(crate) const OPTION: &str = r#" ${atlas_settings:+"--settings=$atlas_settings"}"#;
 
