@@ -1,5 +1,5 @@
 //! The door to the crate `git-calls` and to those that show and change a repository (`shown-changes`,
-//! `document-recheck` and `git-review`): what other modules may ask of Git stands here, and only this
+//! `document-recheck`, `git-history` and `git-review`): what other modules may ask of Git stands here, and only this
 //! module names them. The compiler refuses them everything else but `commands`, which the
 //! structure rules leave to `lib.rs` (T24).
 
@@ -10,6 +10,7 @@ use git_calls::{
 /// The commands of the page, which the root registers.
 pub(crate) mod commands {
     pub(crate) use document_recheck::commands::*;
+    pub(crate) use git_history::commands::*;
     pub(crate) use git_review::commands::*;
 }
 
@@ -25,6 +26,7 @@ pub(crate) mod operations {
 
     pub(crate) fn register(catalogue: &mut CatalogueBuilder, dates: &Reads) {
         document_recheck::operations::register(catalogue, dates);
+        git_history::operations::register(catalogue, &git_history::reads::Reads);
         git_review::operations::register(catalogue, &git_review::reads::Reads);
     }
 }
@@ -68,7 +70,7 @@ pub(crate) use worktree_places::worktree_folders;
 // What does a question about sources need of the agent's tools?
 
 /// How the tool replies in a body about to leave are found, which the root passes in.
-pub(crate) use git_review::ToolReplies;
+pub(crate) use git_history::ToolReplies;
 
 // When did it change, and where is its code?
 

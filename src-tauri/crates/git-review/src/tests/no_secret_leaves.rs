@@ -8,22 +8,22 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::PageIndexes;
-use crate::briefing::{
-    git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
-};
-use crate::commits::{git_commit_diff, git_diff, git_history};
 use crate::document::git_document_diff;
 use crate::held_text::git_held_text;
-use crate::incoming::git_incoming;
 use crate::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
 use crate::repository_changes::{
     FileAsked, changed_file_count, git_file_lines, repository_changes,
 };
-use crate::repository_history::git_repository_history;
-use crate::repository_history::opened::git_repository_commit;
-use crate::status::git_status;
 use crate::test_support::presses::{git_discard, git_discard_ask, git_held_texts, git_put_back};
 use document_recheck::{RecheckDiffRequest, git_recheck_diffs};
+use git_history::commands::git_incoming;
+use git_history::commands::git_repository_commit;
+use git_history::commands::git_repository_history;
+use git_history::commands::git_status;
+use git_history::commands::{
+    git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
+};
+use git_history::commands::{git_commit_diff, git_diff, git_history};
 use shown_changes::test_support::Scratch;
 
 const PLANTED: &str = "hunter2";

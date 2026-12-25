@@ -562,7 +562,7 @@ fn a_pull_into_a_branch_without_commits_keeps_gits_own_answer() {
     let answer = pair.pull().unwrap();
     assert_eq!(answer["ok"], true, "{answer}");
     assert_eq!(answer["changedFiles"], Value::Null, "{answer}");
-    let incoming = crate::incoming::git_incoming(pair.scratch.vault()).unwrap();
+    let incoming = git_history::commands::git_incoming(pair.scratch.vault()).unwrap();
     let incoming = serde_json::to_value(incoming).unwrap();
     assert!(incoming["lastCheck"].is_number(), "{incoming}");
 }

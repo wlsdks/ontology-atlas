@@ -1,17 +1,33 @@
 use std::fmt::Write;
 use std::fs;
+use std::ops::Deref;
 use std::path::Path;
 
 use serde_json::{Value, json};
 
 use super::opened::git_repository_commit;
 use super::{GitRepositoryHistory, git_repository_history};
-use crate::identity::test_support::{Planted, assert_recorded, call};
+use shown_changes::test_support::of_a_person::{self, assert_recorded, call};
 
 const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.example"];
 const JUN: [&str; 4] = ["-c", "user.name=Jun", "-c", "user.email=jun@work.example"];
 
+/// The planted repository of a person, with what these tests ask of its history.
+struct Planted(of_a_person::Planted);
+
+impl Deref for Planted {
+    type Target = of_a_person::Planted;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl Planted {
+    fn new(label: &str) -> Self {
+        Self(of_a_person::Planted::new(label))
+    }
+
     fn vault(&self) -> String {
         self.work.to_string_lossy().into_owned()
     }

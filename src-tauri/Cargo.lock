@@ -2579,33 +2579,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "git-review"
+name = "git-history"
 version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
  "answer-format",
  "atlas-contract",
- "build-depth",
  "confined-files",
- "connected-code",
- "document-recheck",
- "dunce",
- "folder-answers",
  "futures-util",
  "git-calls",
  "granted-vault",
  "hardened-git",
- "icu_normalizer",
- "log",
  "machine-calls",
  "model-calls",
  "name-match",
- "objc2",
- "objc2-foundation",
- "ontology-graph",
  "project-source",
- "regex",
  "repository-survey",
  "reqwest",
  "rfc3339-time",
@@ -2615,17 +2604,48 @@ dependencies = [
  "serde_json",
  "sha2",
  "shown-changes",
- "source-scan",
  "tauri",
  "tempfile",
  "test-folder",
  "test-git-settings",
  "ts-rs",
- "unicode-segmentation",
+ "vault-index",
+]
+
+[[package]]
+name = "git-review"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "document-recheck",
+ "dunce",
+ "git-calls",
+ "git-history",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "objc2",
+ "objc2-foundation",
+ "ontology-graph",
+ "project-source",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
  "uuid",
  "vault-document",
  "vault-index",
- "vault-validation",
 ]
 
 [[package]]
@@ -4505,6 +4525,7 @@ dependencies = [
  "folder-projects",
  "futures-util",
  "git-calls",
+ "git-history",
  "git-review",
  "granted-vault",
  "hardened-git",
@@ -6014,6 +6035,7 @@ dependencies = [
  "machine-calls",
  "model-calls",
  "serde",
+ "serde_json",
  "tempfile",
  "test-folder",
  "test-git-settings",

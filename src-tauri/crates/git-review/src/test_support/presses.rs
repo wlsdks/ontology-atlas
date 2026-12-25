@@ -12,7 +12,6 @@ use atlas_contract::FailureCode;
 
 use crate::discard::{self, Agreed, GitDiscardAnswer, GitDiscardQuestion};
 use crate::document::{GitRestoreResult, RestoreOver, restore_file};
-use crate::enclosing::init_project;
 use crate::held_text::{GitHeldAct, GitPutBackAnswer, held_texts, put_back_held};
 use crate::merge_stop::{
     self, Choice, FileShown, GitAbortAnswer, GitAbortQuestion, GitFinishAnswer, GitSettleAnswer,
@@ -23,7 +22,6 @@ use crate::remote::{
 use crate::repo::find_repo_root;
 use crate::repository_commit::{FileChosen, GitCommitAnswer, commit_chosen};
 use crate::running::{Doing, Part, Running};
-use crate::setup::{GitInitResult, init};
 use crate::snapshot::{PushOnlyOutcome, push_only};
 use crate::turn::with_turn;
 use granted_vault::GrantedVault;
@@ -95,16 +93,6 @@ pub(crate) fn git_push_only(
             expected_upstream,
             set_upstream,
         )
-    })
-}
-
-pub(crate) fn git_init(vault_path: String) -> Answer<GitInitResult> {
-    press(&vault_path, init)
-}
-
-pub(crate) fn git_init_project(vault_path: String, project_slug: String) -> Answer<GitInitResult> {
-    press(&vault_path, |turn, vault| {
-        init_project(turn, vault, &project_slug)
     })
 }
 

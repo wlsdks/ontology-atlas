@@ -14,10 +14,10 @@ use serde_json::Value;
 
 use super::repo::{find_repo_root, holds_git_data};
 use super::runner::run_git;
-use super::running::Doing;
 use super::setup::{GitInitResult, init_repository};
 use super::turn::in_turn;
 use atlas_contract::coded_error::coded;
+use git_calls::running::Doing;
 use granted_vault::{GrantedVault, is_source_granted, just_start_container};
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use super::runner::run_git_while;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
 
-pub(crate) mod opened;
+pub(super) mod opened;
 #[cfg(test)]
 mod tests;
 

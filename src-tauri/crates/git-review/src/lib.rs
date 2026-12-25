@@ -17,31 +17,23 @@
 #[cfg(test)]
 use test_git_settings as _;
 
-mod briefing;
 pub mod commands;
-mod commits;
 mod discard;
 mod document;
-mod enclosing;
 mod held_text;
 mod identity;
-mod incoming;
 #[cfg(test)]
 mod kept_indexes_tests;
 mod merge_stop;
 pub mod operations;
 pub mod reads;
-mod releases;
 mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
 mod repository_changes;
 mod repository_commit;
 mod repository_files;
-mod repository_history;
-mod setup;
 mod snapshot;
-mod status;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
@@ -53,13 +45,7 @@ mod turn_tests;
 mod withheld_tests;
 
 use git_calls::kept_indexes::PageIndexes;
-use git_calls::{base_line, bounded_read, classify, code_sources, repo, runner, running, turn};
-
-// What does a question about sources need of the agent's tools?
-
-/// How the tool replies in a body about to leave are found. The root passes it in, as their owner stands
-/// beside this crate.
-pub use briefing::source_model::ToolReplies;
+use git_calls::{classify, repo, runner, running, turn};
 
 // When did it change, and where is its code?
 

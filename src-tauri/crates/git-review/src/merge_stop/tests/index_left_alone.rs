@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use super::*;
 use crate::PageIndexes;
-use crate::commits::git_diff;
 use crate::merge_stop::stopped::{edited, unlike_the_last_commit};
 use crate::repository_changes::repository_changes;
-use crate::status::git_status;
+use git_history::commands::git_diff;
+use git_history::commands::git_status;
 use shown_changes::unseen_edits::unseen_edits;
 
 /// Stopped in a merge over `a.txt`. `program.sh` was only made a program, and two were only touched,

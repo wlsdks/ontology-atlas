@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 use std::fs;
 
 use crate::PageIndexes;
-use crate::commits::{git_commit_diff, git_diff};
 use crate::document::git_document_diff;
 use crate::repository_changes::{git_file_lines, repository_changes};
+use git_history::commands::{git_commit_diff, git_diff};
 use shown_changes::test_support::Scratch;
 
 const SECRET: &str = "TOKEN=hunter2";

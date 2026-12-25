@@ -10,9 +10,9 @@ use serde_json::{Value, json};
 
 use super::document::{RestoreOver, git_document_diff};
 use super::repository_changes::repository_changes;
-use super::status::git_status;
 use super::test_support::presses::{git_commit_chosen, git_pull, git_push_only, git_restore_file};
 use crate::PageIndexes;
+use git_history::commands::git_status;
 use shown_changes::test_support::Scratch;
 
 const REFUSAL: &str = "git-repository-filter";
@@ -245,7 +245,7 @@ fn an_unedited_document_the_repository_filters_is_never_called_changed() {
     let status = planted.status();
     assert_eq!(status["changedCount"], 0, "{status}");
     assert_eq!(status["uncompared"], json!(["plan.secret.md"]));
-    let diff = super::commits::git_diff(planted.scratch.vault(), None).unwrap();
+    let diff = git_history::commands::git_diff(planted.scratch.vault(), None).unwrap();
     let diff = serde_json::to_value(diff).unwrap();
     assert_eq!(diff["files"], json!([]), "{diff}");
     assert_eq!(diff["diff"], "", "{diff}");
@@ -511,7 +511,7 @@ fn a_patch_beside_a_filtered_document_holds_every_other_document_once() {
         planted.write(name, "two words\n");
     }
     planted.write("plan.secret.md", "an edit that is longer\n");
-    let diff = super::commits::git_diff(planted.scratch.vault(), None).unwrap();
+    let diff = git_history::commands::git_diff(planted.scratch.vault(), None).unwrap();
     let diff = serde_json::to_value(diff).unwrap();
     let patch = diff["diff"].as_str().unwrap();
     for name in &names {

@@ -144,10 +144,10 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
 
     let open_page = || {
         let vault = || scratch.vault();
-        crate::status::git_status(vault()).unwrap();
-        crate::commits::git_diff(vault(), Some(false)).unwrap();
-        crate::commits::git_history(vault(), Some(60), None).unwrap();
-        serde_json::to_value(crate::incoming::git_incoming(vault()).unwrap()).unwrap()
+        git_history::commands::git_status(vault()).unwrap();
+        git_history::commands::git_diff(vault(), Some(false)).unwrap();
+        git_history::commands::git_history(vault(), Some(60), None).unwrap();
+        serde_json::to_value(git_history::commands::git_incoming(vault()).unwrap()).unwrap()
     };
     assert_eq!(open_page()["total"], 0);
     git_fetch(scratch.vault()).unwrap();

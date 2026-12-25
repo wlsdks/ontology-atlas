@@ -87,6 +87,7 @@ members = [
   "crates/git-review",
   "crates/shown-changes",
   "crates/document-recheck",
+  "crates/git-history",
   "crates/source-library",
   "crates/vault-archives",
   "crates/agent-harness",
@@ -332,9 +333,11 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # What the Git screens and Changes show, and what a press does to a repository; `src/git.rs` lends it.
 git-review = { path = "crates/git-review" }
-# What a change may show, and whether a document still holds: two parts of the same screens.
+# What a change may show, whether a document still holds, and what the history tells: parts of the same
+# screens.
 shown-changes = { path = "crates/shown-changes" }
 document-recheck = { path = "crates/document-recheck" }
+git-history = { path = "crates/git-history" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
 # The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.

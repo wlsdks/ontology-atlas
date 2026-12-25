@@ -8,11 +8,12 @@ use tauri::async_runtime::block_on;
 #[cfg(unix)]
 use super::own_config::create_with;
 use super::settings::{Field, Settings, Source, Surroundings};
-use super::test_support::{Planted, assert_recorded, call};
+use super::test_support::Planted;
 use super::{
     GitIdentity, GitIdentitySet, SettingsElsewhere, Why, read_identity, set_identity, undo_identity,
 };
 use crate::repo::find_repo_root;
+use shown_changes::test_support::of_a_person::{assert_recorded, call};
 
 const KIM: (&str, &str) = ("Kim", "kim@home.example");
 const WORK: (&str, &str) = ("Kim at work", "kim@work.example");

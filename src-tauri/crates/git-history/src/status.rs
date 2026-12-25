@@ -31,9 +31,9 @@ pub struct GitStatusResult {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     holds_git_data: bool,
     repo_root: Option<String>,
-    pub(super) branch: Option<String>,
+    pub branch: Option<String>,
     /// `None` means push is unavailable.
-    pub(super) upstream: Option<String>,
+    pub upstream: Option<String>,
     changed_count: usize,
     /// Documents in the folder that may be changed or not: only the repository's own config names
     /// the filter that would tell, and Atlas does not start it. None is in `changed_count`, and a
@@ -42,9 +42,9 @@ pub struct GitStatusResult {
     /// The snapshot never touches them.
     staged_outside_vault: Vec<String>,
     /// `None` without an upstream. Without these the Push button could only lie.
-    pub(super) ahead: Option<usize>,
+    pub ahead: Option<usize>,
     /// `None` without an upstream.
-    pub(super) behind: Option<usize>,
+    pub behind: Option<usize>,
     /// The commits `ahead` counts (`@{u}..HEAD`), newest first, so the page can tell each listed
     /// commit by its identity. Repository-wide; at most `AHEAD_IDS_READ`, while `ahead` stays
     /// exact. Absent without an upstream or when git could not list them.
@@ -64,7 +64,7 @@ pub struct GitStatusResult {
     pub(super) ahead_in_folder: Option<usize>,
     /// Read locally, never contacting the remote. "No remote", "never pushed" and
     /// "no branch" need different next steps, or connecting a remote overwrites origin.
-    pub(super) has_origin: bool,
+    pub has_origin: bool,
     /// Nothing can be sent until a branch is checked out.
     detached: bool,
     /// `None` before the first commit.
