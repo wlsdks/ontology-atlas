@@ -45,6 +45,7 @@ import {
   type PendingPermission,
 } from './permissions/ask-permission';
 import type { OrganizationWriteJudge } from './permissions/organization-write-judge';
+import { goesByAKeptAllow } from './permissions/kept-allow';
 import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
@@ -360,6 +361,18 @@ export function useAcpSession({
   const onWorkReceiptRef = useRef(onWorkReceipt);
   const onWorkEndedRef = useRef(onWorkEnded);
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
+  /** The running program writes without a question by an allow it was given for good, which no mode takes back. */
+  const [goesUnasked, setGoesUnasked] = useState(false);
+  const goesUnaskedRef = useRef(false);
+  const noteGoesUnasked = useCallback((next: boolean) => {
+    goesUnaskedRef.current = next;
+    setGoesUnasked(next);
+  }, []);
+  /** Whether the running program was told, as it began, to ask about what a file lets it do. */
+  const wasToldToAskRef = useRef(false);
+  /** The end of a program that goes unasked: none starts before it is gone. */
+  const endingRef = useRef<Promise<void> | null>(null);
+  const endForKeptAllowRef = useRef<(() => Promise<boolean>) | null>(null);
   const writesWithoutCardNow = useCallback(
     () => rememberChoices && !readAskBeforeEveryWrite(),
     [rememberChoices],
@@ -555,7 +568,7 @@ export function useAcpSession({
   useEffect(() => {
     if (!askBeforeEveryWrite || statusRef.current === 'starting') return;
     isSetBackRef.current = false;
-    void holdAskingModeRef.current?.();
+    void endForKeptAllowRef.current?.().then((isEnded) => isEnded || holdAskingModeRef.current?.());
   }, [askBeforeEveryWrite]);
 
   const onModeMoved = useCallback((from: string | null, modeId: string) => {
@@ -623,6 +636,8 @@ export function useAcpSession({
     askChainRef,
     setPending,
     writesWithoutCardNow,
+    asksEveryWriteNow: readAskBeforeEveryWrite,
+    noteLastingAllow: () => noteGoesUnasked(true),
     beforeWrite: async (toolCallId, toolKind) => {
       const turn = activeTurnRef.current?.start;
       if (turn) await beforeTurnWrite(turn.sessionId, toolCallId, toolKind);
@@ -631,7 +646,7 @@ export function useAcpSession({
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-  }, withdrawn), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
+  }, withdrawn), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, noteGoesUnasked, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
     // A switch can end after its panel is gone, and nothing would stop an agent started then.
@@ -645,6 +660,12 @@ export function useAcpSession({
     setStatusTracked('starting');
     setError(null);
     try {
+      if (endingRef.current) {
+        await endingRef.current;
+        // It could not be ended, which the screen says.
+        if (stale() || acpSessionRef.current !== null) return;
+        setStatusTracked('starting');
+      }
       // The adapter download belongs to Rust: closing the panel here leaves it running, and the
       // next start joins it instead of beginning again.
       await prepareAcpAdapter(runtimeId, (bytes) => {
@@ -652,13 +673,16 @@ export function useAcpSession({
       });
       if (stale()) return;
       setDownload(null);
-      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, { fixId, vaultServerAsks: vaultWriteConsentOn(mcpServers) });
+      const asksEveryWrite = readAskBeforeEveryWrite();
+      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, { fixId, vaultServerAsks: vaultWriteConsentOn(mcpServers), asksEveryWrite });
       if (!acpSessionId) throw new Error('bridge-unavailable');
       if (stale()) {
         await stopAcpSession(acpSessionId);
         return;
       }
       acpSessionRef.current = acpSessionId;
+      wasToldToAskRef.current = asksEveryWrite;
+      noteGoesUnasked(false);
       setAgentPid(acpSessionPid(acpSessionId));
       agentRef.current = NEW_AGENT;
       setCommands(NO_COMMANDS);
@@ -711,6 +735,7 @@ export function useAcpSession({
         onExit: () => {
           // A late callback from an old session must not clear the current ref.
           if (stale() || acpSessionRef.current !== acpSessionId) return;
+          noteGoesUnasked(false);
           if (statusRef.current === 'ready' && openAsksRef.current === 0) {
             const session = sessionIdRef.current;
             generationRef.current += 1;
@@ -848,6 +873,8 @@ export function useAcpSession({
           setChoices((previous) => applyCurrentMode(previous, now));
           onModeMoved(openedMode, now);
         } else void holdAskingMode();
+        // The setting may have gone on since the program was told.
+        if (!asksEveryWrite) void endForKeptAllowRef.current?.();
       }
       // The list is filled after the session stands, so it does not hold up the frame the screen appears in.
       void client.listSessions(vaultRoot).then(
@@ -904,6 +931,7 @@ export function useAcpSession({
     // A locale switch must reach a session started after it, not only the next remount.
     locale,
     mcpServers,
+    noteGoesUnasked,
     noteModeMoved,
     onModeMoved,
     push,
@@ -1065,14 +1093,32 @@ export function useAcpSession({
     setStatusTracked,
     setApprovedOntologyWriteTracked,
   }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, isAskingNow, keepDiagnostic, markEndedEarly, modeFailure, noteTurnUpdate, onPrompted, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, vaultRoot]);
+  /** Whether every write is to ask and the running program would not. A setting switched on after an allow, and a file that another program wrote, both leave one so. */
+  const isAllowKept = useCallback(async () => {
+    const acpSessionId = acpSessionRef.current;
+    if (acpSessionId === null || !readAskBeforeEveryWrite()) return false;
+    if (!goesUnaskedRef.current) {
+      const isKept = await goesByAKeptAllow(acpSessionId) ?? !wasToldToAskRef.current;
+      if (!isKept || acpSessionRef.current !== acpSessionId) return false;
+      noteGoesUnasked(true);
+    }
+    return readAskBeforeEveryWrite();
+  }, [noteGoesUnasked]);
   const sendInternal = useCallback(
-    (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => {
+    async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => {
+      const statusNow = () => statusRef.current;
       // The conversation may be open and its mode not yet settled.
-      if (statusRef.current === 'starting') return Promise.resolve(false);
+      if (statusNow() === 'starting') return false;
       isSetBackRef.current = false;
+      if (readAskBeforeEveryWrite() && !activeTurnRef.current && await isAllowKept()) {
+        if (statusNow() === 'starting') return false;
+        // The next program is told what to ask about.
+        await reopenRef.current?.();
+        if (statusNow() !== 'ready') return false;
+      }
       return sendTurn(text, guard, turnSession, shown, author);
     },
-    [turnSession],
+    [isAllowKept, turnSession],
   );
   const hearOfWork = useCallback((told: ToldWork) => {
     if ('background' in told) {
@@ -1180,10 +1226,36 @@ export function useAcpSession({
       // Read before the agent ends, for what it started ends with it.
       const endedWork = await running;
       await stopAcpSession(acpSessionId);
+      noteGoesUnasked(false);
       if (endedWork !== false) onWorkEndedRef.current?.(endedWork === true);
     }
     setStatusTracked('idle');
-  }, [agentRests, closeOpenReceipts, finishTurn, leftRunning, push, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
+  }, [agentRests, closeOpenReceipts, finishTurn, leftRunning, noteGoesUnasked, push, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
+
+  /**
+   * Ends a program that would write unasked while every write is to ask, and lets the conversation rest:
+   * the next request opens it again with a program that is told to ask. False where none was ended.
+   */
+  const endForKeptAllow = useCallback(async () => {
+    if (!(await isAllowKept())) return false;
+    const [acpSessionId, session] = [acpSessionRef.current, sessionIdRef.current];
+    if (acpSessionId === null) return false;
+    if (eventsRef.current.some((event) => event.kind !== 'notice')) resumeIdRef.current = session ?? resumeIdRef.current;
+    const ended = stop();
+    push({ kind: 'notice', id: nextEventId(), text: 'allow-taken-back' });
+    setResting({ session });
+    const ending = ended.catch((error: unknown) => {
+      // It may still write, so the next start or stop ends it first.
+      acpSessionRef.current = acpSessionId;
+      setResting(null);
+      setError(error instanceof Error ? error.message : String(error));
+      setStatusTracked('error');
+    });
+    endingRef.current = ending;
+    await ending;
+    if (endingRef.current === ending) endingRef.current = null;
+    return true;
+  }, [isAllowKept, push, setResting, setStatusTracked, stop]);
 
   const stopIdleChain = useCallback(async (running: boolean | null) => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';
@@ -1218,10 +1290,11 @@ export function useAcpSession({
     stopRef.current = stop;
     stopTurnRef.current = stopTurn;
     holdAskingModeRef.current = holdAskingMode;
+    endForKeptAllowRef.current = endForKeptAllow;
     reopenRef.current = reopen;
     onWorkEndedRef.current = onWorkEnded;
     toldWorkRef.current = hearOfWork;
-  }, [start, stop, stopTurn, holdAskingMode, reopen, hearOfWork, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix, onWorkEnded]);
+  }, [start, stop, stopTurn, holdAskingMode, endForKeptAllow, reopen, hearOfWork, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix, onWorkEnded]);
 
   useEffect(() => {
     disposedRef.current = false;
@@ -1259,7 +1332,7 @@ export function useAcpSession({
     reportedPlan,
     // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.
     // Asking holds only once the agent is in a mode that asks too.
-    writesWithoutCard: rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices)),
+    writesWithoutCard: rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices) && !goesUnasked),
     chooseModel,
     chooseMode,
     start,

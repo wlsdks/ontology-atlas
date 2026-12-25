@@ -8,6 +8,7 @@ use super::cards::{
     Ruling, Subject, ToldTool, allow_once, kind_of,
 };
 use super::effect::{Effect, LogNote};
+use super::modes::LastingAllow;
 use super::remark::{Refusal, Remark};
 use super::view::Change;
 use crate::limits::OPEN_QUESTIONS;
@@ -125,7 +126,7 @@ impl Conversation {
             request: question.request.whole.clone(),
             arguments: stated.and_then(|stated| Json::written(&stated.arguments)),
             files: stated.map_or_default(|stated| stated.listed.clone()),
-            allowing: allowing(&question),
+            allowing: self.allowing(&question),
             told_tool: stated.and_then(|stated| ToldTool::of(stated.tool.as_ref()?)),
             subject,
             does,
@@ -160,10 +161,13 @@ impl Conversation {
             return Answered::Taken;
         };
         match kind_of(&question, option) {
-            None => return Answered::NotOffered,
-            Some(OptionKind::AllowOnce | OptionKind::AllowAlways) => {
+            Some(kind) if self.lets_go(kind) => {
+                if *kind == OptionKind::AllowAlways {
+                    self.modes.lasting_allow = LastingAllow::Given;
+                }
                 self.allow(id, &question, option.clone(), &card.subject, card.does);
             }
+            None | Some(OptionKind::AllowAlways) => return Answered::NotOffered,
             Some(_) => {
                 self.client.answer(&question.id, Some(option.clone()));
                 self.write_steps();
@@ -179,8 +183,25 @@ impl Conversation {
         let Some(AskState::Open { question, .. }) = self.asks.state(id) else {
             return false;
         };
-        let kind = kind_of(question, option);
-        matches!(kind, Some(OptionKind::AllowOnce | OptionKind::AllowAlways))
+        kind_of(question, option).is_some_and(|kind| self.lets_go(kind))
+    }
+
+    /// Whether an answer of this kind lets a call go. A lasting one would answer the next question too, so
+    /// there is none while every write asks.
+    fn lets_go(&self, kind: &OptionKind) -> bool {
+        match kind {
+            OptionKind::AllowOnce => true,
+            OptionKind::AllowAlways => self.modes.asking == Asking::ByTheRule,
+            _ => false,
+        }
+    }
+
+    fn allowing(&self, question: &Question) -> Vec<OptionId> {
+        let options = question.request.options.iter().flatten();
+        options
+            .filter(|option| self.lets_go(&option.kind))
+            .map(|option| option.option_id.clone())
+            .collect()
     }
 
     fn allow(
@@ -221,12 +242,4 @@ impl Conversation {
             });
         }
     }
-}
-
-fn allowing(question: &Question) -> Vec<OptionId> {
-    let options = question.request.options.iter().flatten();
-    options
-        .filter(|option| matches!(option.kind, OptionKind::AllowOnce | OptionKind::AllowAlways))
-        .map(|option| option.option_id.clone())
-        .collect()
 }

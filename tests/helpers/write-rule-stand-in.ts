@@ -1,4 +1,4 @@
-import type { AgentRequestVerdictInput, HostedVerdict } from '@/shared/contract/acp';
+import type { AgentRequestVerdictInput, HostedVerdict, KeptAllow } from '@/shared/contract/acp';
 
 import { atlasToolMode } from '../../src/features/acp-session/model/permissions/atlas-tool-policy';
 import { invokeOf, type OperationFakes } from './fake-operations';
@@ -44,19 +44,23 @@ export const writeRule = {
   /** Null is a query that fails: a folder no longer listed, a request Rust could not read, no answer in time. */
   answer: letsOrdinaryRequestsThrough as (asked: AgentRequestVerdictInput) => HostedVerdict | null | Promise<HostedVerdict | null>,
   asked: [] as AgentRequestVerdictInput[],
+  /** What Rust finds in the files where a program keeps an allow given for good; null is a query that fails. */
+  keptAllow: 'none' as KeptAllow | null,
   reset() {
     this.placed = 'in-vault';
     this.answer = letsOrdinaryRequestsThrough;
     this.asked = [];
+    this.keptAllow = 'none';
   },
 };
 
-/** The query as Rust answers it, for `invokeOf` or `fakeOperations`. */
+/** The queries as Rust answers them, for `invokeOf` or `fakeOperations`. */
 export const writeRuleFakes: OperationFakes = {
   agent_request_verdict: async (asked) => {
     writeRule.asked.push(asked);
     return (await writeRule.answer(asked)) ?? { refused: { code: 'vault-root-not-granted', class: 'not-allowed', retry: { kind: 'never' } } };
   },
+  agent_kept_allow: async () => writeRule.keptAllow ?? { refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'ask' } } },
 };
 
 /** The app's bridge where a test asks nothing else: `vi.mock('@tauri-apps/api/core', async (original) => ({ ...await original(), invoke: invokeWriteRule }))`. */

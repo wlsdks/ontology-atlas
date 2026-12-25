@@ -446,6 +446,7 @@
     "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
     "modeMovedAsking": "The agent moved this conversation from {from} to {mode}.",
     "modeMovedUnchecked": "The agent moved this conversation from {from} to {mode}. Atlas has not checked whether that mode asks before the agent writes.",
+    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which had been allowed to go on without asking. Your next message starts it again, and it asks first.",
     "modeSettingBack": "“Ask before every write” is on, so Atlas is asking the agent to leave {from}.",
     "modeSetBack": "“Ask before every write” is on, so Atlas moved the agent from {from} to {mode}, where it asks first.",
     "modeStopped": "“Ask before every write” is on, but the agent did not leave {from}, so Atlas stopped it. Files may have been written without asking you.",

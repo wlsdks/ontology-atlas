@@ -10,7 +10,7 @@ use std::time::Instant;
 use agent_protocol::AgentLine;
 use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncRead, BufReader};
-use turn_engine::{FromProgram, ProgramEnd, ProgramLines};
+use turn_engine::{Asking, FromProgram, ProgramEnd, ProgramLines};
 
 use super::agent_process::{terminate_tree, wait_tree};
 use super::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
@@ -33,6 +33,7 @@ pub(crate) struct ProgramAsked {
     pub(crate) cwd: String,
     pub(crate) fix_id: Option<String>,
     pub(crate) vault_server: VaultServer,
+    pub(crate) asking: Asking,
 }
 
 /// A program that runs, and that nobody listens to yet.
@@ -63,6 +64,8 @@ pub(crate) trait Programs: Send + Sync {
     fn start(&self, asked: ProgramAsked) -> Result<HeldProgram, String>;
     /// The line is written whole, behind those before it.
     fn send(&self, session: &str, line: String) -> Sent;
+    /// Whether it may write without a question by an allow it keeps in a file. Blocks: it reads the file.
+    fn keeps_an_allow(&self, session: &str) -> bool;
     /// Blocks until its whole process group is gone.
     fn end(&self, session: &str) -> Result<(), String>;
 }
@@ -76,6 +79,7 @@ impl Programs for AppHandle {
             cwd: asked.cwd,
             fix_id: asked.fix_id,
             vault_server: asked.vault_server,
+            asking: asked.asking,
             held_by: HeldBy::App,
         };
         let started = start::start(self, &sessions, page, asked)?;
@@ -97,6 +101,10 @@ impl Programs for AppHandle {
             let sessions = app.state::<AcpSessions>();
             sessions.send_line(&session, line, SEND_DEADLINE).await
         })
+    }
+
+    fn keeps_an_allow(&self, session: &str) -> bool {
+        self.state::<AcpSessions>().keeps_an_allow(session)
     }
 
     fn end(&self, session: &str) -> Result<(), String> {

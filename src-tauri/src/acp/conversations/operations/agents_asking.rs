@@ -33,6 +33,7 @@ impl Gives<AgentsAsking> for Conversations {
         } else {
             Asking::ByTheRule
         });
+        self.end_each_that_keeps_an_allow();
         Ok(())
     }
 }

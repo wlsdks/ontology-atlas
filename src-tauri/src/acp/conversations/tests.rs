@@ -12,7 +12,7 @@ use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::{Value, json};
 use tauri::async_runtime::block_on;
 use tokio::runtime::Builder;
-use turn_engine::{FromProgram, ProgramEnd, RefusedBecause, Standing};
+use turn_engine::{Asking, FromProgram, ProgramEnd, RefusedBecause, Standing};
 
 use super::facts::CheckDocument;
 use super::held::locked;
@@ -48,6 +48,9 @@ struct StandIn {
     agents: Arc<Agents>,
     started: Arc<AtomicU32>,
     refuses_to_start: Arc<AtomicBool>,
+    /// A file keeps an allow that it was not told to ask about.
+    keeps_an_allow: Arc<AtomicBool>,
+    asking: Arc<Mutex<Vec<Asking>>>,
     written: mpsc::Sender<Value>,
     listeners: mpsc::Sender<(String, Listener)>,
     ended: Arc<Mutex<Vec<String>>>,
@@ -93,6 +96,7 @@ impl Programs for StandIn {
         if self.refuses_to_start.load(Ordering::Relaxed) {
             return Err("acp-not-installed".to_string());
         }
+        locked(&self.asking).push(asked.asking);
         let number = self.started.fetch_add(1, Ordering::Relaxed) + 1;
         let session = format!("program-{number}");
         let folder = Path::new(&asked.cwd);
@@ -114,6 +118,10 @@ impl Programs for StandIn {
             itself.reached(Reach::Line);
             written.map_err(|_| "acp-gone".to_string())
         })
+    }
+
+    fn keeps_an_allow(&self, _: &str) -> bool {
+        self.keeps_an_allow.load(Ordering::Relaxed)
     }
 
     fn end(&self, session: &str) -> Result<(), String> {
@@ -155,6 +163,8 @@ impl App {
             agents: Arc::default(),
             started: Arc::default(),
             refuses_to_start: Arc::default(),
+            keeps_an_allow: Arc::default(),
+            asking: Arc::default(),
             written: says,
             listeners: listens,
             ended: Arc::default(),
@@ -507,6 +517,40 @@ fn every_write_asks_from_the_moment_the_person_says_so_in_what_begins_later_too(
     let card = app.card(&talk);
     app.presses(&talk, card, "reject").unwrap();
     assert_eq!(app.answered(7), "reject");
+}
+
+#[test]
+fn a_program_that_a_file_lets_write_is_ended_once_every_write_asks() {
+    let mut app = App::new("kept-allow");
+    app.programs.keeps_an_allow.store(true, Ordering::Relaxed);
+    let talk = app.opens(&app.start_asked());
+    app.asks(&talk, "Go.").unwrap();
+    assert!(locked(&app.programs.ended).is_empty());
+
+    app.cue("agents_asking", &json!({ "everyWrite": true }));
+    app.stands(&talk, Standing::NoProgram);
+    until("[R-TURN-14] the program is ended", || {
+        *locked(&app.programs.ended) == ["program-1"]
+    });
+    assert_eq!(app.asks(&talk, "Go on."), refused("prompt-not-open"));
+
+    // The next one is told, so it asks about what the file keeps.
+    app.programs.keeps_an_allow.store(false, Ordering::Relaxed);
+    let mut again = app.start_asked();
+    again["conversation"] = json!(talk);
+    assert_eq!(app.opens(&again), talk);
+    assert_eq!(
+        *locked(&app.programs.asking),
+        [Asking::ByTheRule, Asking::EveryWrite]
+    );
+    app.asks(&talk, "Go on.").unwrap();
+
+    // Another program may add one to the file at any time.
+    let prompt = app.prompted();
+    app.turn_ends(&talk, &prompt);
+    app.programs.keeps_an_allow.store(true, Ordering::Relaxed);
+    assert_eq!(app.asks(&talk, "And on."), refused("prompt-not-open"));
+    app.stands(&talk, Standing::NoProgram);
 }
 
 #[test]

@@ -14,6 +14,8 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 const bridge = vi.hoisted(() => ({
   starts: 0,
   vaultServerAsks: undefined as boolean | undefined,
+  /** Whether each program was told, as it began, that every write is to ask. */
+  asksEveryWrite: [] as Array<boolean | undefined>,
   /** A handle to hold process startup — this is what creates "while starting". */
   release: null as (() => void) | null,
   listener: null as ((line: string) => void) | null,
@@ -32,6 +34,8 @@ const bridge = vi.hoisted(() => ({
   stopped: [] as string[],
   /** Holds the end of the old agent; null ends it at once. */
   stopping: null as Promise<void> | null,
+  /** What ending an agent fails with; null ends it. */
+  failStop: null as string | null,
   /** The requests we sent — the only window onto "what did we put on the wire". */
   sent: [] as Array<{ id?: number; method?: string; params?: unknown }>,
   holdPrompt: false,
@@ -68,8 +72,9 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     });
     return 'fetched';
   },
-  startAcpSession: async (runtimeId: string, _cwd: string, options?: { vaultServerAsks?: boolean }) => {
+  startAcpSession: async (runtimeId: string, _cwd: string, options?: { vaultServerAsks?: boolean; asksEveryWrite?: boolean }) => {
     bridge.starts += 1;
+    bridge.asksEveryWrite.push(options?.asksEveryWrite);
     bridge.vaultServerAsks = options?.vaultServerAsks;
     bridge.tellsModeChanges = runtimeId === 'claude-acp';
     // The first call is held — meanwhile a second one gets its chance to enter.
@@ -148,6 +153,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
   stopAcpSession: async (id: string) => {
     bridge.stopped.push(id);
+    if (bridge.failStop !== null) throw new Error(bridge.failStop);
     await bridge.stopping;
   },
   acpFixAgentStart: async () => bridge.fixAgentStart,
@@ -229,6 +235,7 @@ afterEach(async () => {
   cleanup();
   await agentsEnded();
   bridge.starts = 0;
+  bridge.asksEveryWrite = [];
   bridge.release = null;
   bridge.listener = null;
   bridge.stderr = null;
@@ -242,6 +249,7 @@ afterEach(async () => {
   writeRule.placed = 'elsewhere';
   bridge.stopped = [];
   bridge.stopping = null;
+  bridge.failStop = null;
   bridge.sent = [];
   bridge.holdPrompt = false;
   bridge.pendingPrompt = null;
@@ -2939,5 +2947,150 @@ describe('an answer the person stopped, seen again', () => {
     const again = await open(2);
     expect(again.result.current.events.map((event) => 'text' in event && event.text)).toEqual(['Explain the refund flow', 'A refund st', 'turn-stopped']);
     await act(async () => { await again.result.current.stop(); });
+  });
+});
+
+describe('Ask before every write and an allow given for good', () => {
+  const OPTIONS = [
+    { kind: 'allow_always', name: "Yes, and don't ask again for git add", optionId: 'allow-always' },
+    { kind: 'allow_once', name: 'Yes', optionId: 'allow' },
+    { kind: 'reject_once', name: 'No', optionId: 'reject' },
+  ];
+  const command = (id: number) => JSON.stringify({
+    jsonrpc: '2.0', id, method: 'session/request_permission',
+    params: { sessionId: 's-1', options: OPTIONS, toolCall: { toolCallId: `run-${id}`, title: 'git add notes.md', kind: 'execute', rawInput: { command: 'git add notes.md' } } },
+  });
+  const answerOf = (id: number) =>
+    (bridge.sent.find((message) => message.id === id && 'result' in message) as { result: { outcome: { optionId?: string } } } | undefined)?.result.outcome.optionId;
+  const notices = (result: { current: ReturnType<typeof useAcpSession> }) =>
+    result.current.events.flatMap((event) => (event.kind === 'notice' ? [event.text] : []));
+  const prompts = () => bridge.sent.filter((message) => message.method === 'session/prompt').length;
+
+  /** Lets the start that `going` waits for through, as the `at`th program. */
+  async function begins(at: number, going: Promise<unknown>) {
+    await waitFor(() => expect(bridge.starts).toBe(at));
+    await act(async () => { bridge.release?.(); await going; });
+  }
+
+  async function opened() {
+    const { result } = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', rememberChoices: true }));
+    await begins(1, result.current.start());
+    return result;
+  }
+
+  async function asksToRun(result: { current: ReturnType<typeof useAcpSession> }, id: number) {
+    bridge.holdPrompt = true;
+    void result.current.send('Stage the notes.');
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+    await act(async () => { bridge.listener?.(command(id)); });
+    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(id));
+  }
+
+  it('ends the program that was given one, and the next request goes to one that is told to ask', async () => {
+    const result = await opened();
+    await asksToRun(result, 701);
+    await act(async () => { result.current.pending?.resolve('allow-always'); });
+    await waitFor(() => expect(answerOf(701)).toBe('allow-always'));
+
+    let gone!: () => void;
+    bridge.stopping = new Promise((resolve) => { gone = resolve; });
+    await act(async () => writeAskBeforeEveryWrite(true));
+    expect(bridge.stopped).toEqual(['acp-1']);
+    expect(notices(result)).toEqual(['stopped-after-allow', 'allow-taken-back']);
+    expect(result.current.writesWithoutCard, 'it said that every write asks while the program still ran').toBe(true);
+
+    let going!: Promise<unknown>;
+    await act(async () => { going = result.current.reopen(); });
+    expect(bridge.starts, 'a program was started beside the one that is ending').toBe(1);
+    await act(async () => gone());
+    await begins(2, going);
+    expect(bridge.asksEveryWrite).toEqual([false, true]);
+    expect(bridge.sent.filter((message) => message.method === 'session/load')).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ sessionId: 's-1' }) }),
+    ]);
+    expect(result.current).toMatchObject({ status: 'ready', resting: false, writesWithoutCard: false, sessionId: 's-1' });
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('rests until the next request where nothing was under way', async () => {
+    const result = await opened();
+    await asksToRun(result, 702);
+    await act(async () => { result.current.pending?.resolve('allow-always'); });
+    await act(async () => { bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, result: { stopReason: 'end_turn' } })); });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'idle', resting: true, sessionId: 's-1', error: null, writesWithoutCard: false }));
+    expect(notices(result)).toEqual(['allow-taken-back']);
+    await act(async () => { await result.current.start(); });
+    expect(bridge.starts, 'a start nobody asked for').toBe(1);
+  });
+
+  it('allows only this once where the lasting allow is pressed as the setting goes on', async () => {
+    const result = await opened();
+    await asksToRun(result, 703);
+    const late = result.current.pending;
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await act(async () => { late?.resolve('allow-always'); });
+    await waitFor(() => expect(answerOf(703)).toBe('allow'));
+    expect(bridge.stopped).toEqual([]);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('ends a program that began before the setting and goes by an allow a file keeps', async () => {
+    const result = await opened();
+    writeRule.keptAllow = 'goes-unasked';
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(result.current.resting).toBe(true));
+    expect(bridge.stopped).toEqual(['acp-1']);
+    expect(notices(result)).toEqual(['allow-taken-back']);
+  });
+
+  it('ends it too where the setting went on while it started, or where Rust did not say', async () => {
+    writeRule.keptAllow = null;
+    const { result } = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', rememberChoices: true }));
+    const going = result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+    act(() => writeAskBeforeEveryWrite(true));
+    await begins(1, going);
+    await waitFor(() => expect(result.current.resting).toBe(true));
+    expect(bridge.stopped).toEqual(['acp-1']);
+
+    // The next one was told as it began, so it goes on whatever Rust cannot say.
+    await begins(2, result.current.reopen());
+    await act(async () => { await result.current.send('Go on.'); });
+    expect(bridge.starts).toBe(2);
+    expect(prompts()).toBe(1);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('begins again before a request where another program left an allow in the file', async () => {
+    writeAskBeforeEveryWrite(true);
+    const result = await opened();
+    writeRule.keptAllow = 'goes-unasked';
+    let going!: Promise<boolean>;
+    act(() => { going = result.current.send('Stage the notes.'); });
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(bridge.stopped).toEqual(['acp-1']);
+    expect(prompts(), 'a request went to a program that writes unasked').toBe(0);
+    await begins(2, going);
+    expect(await going).toBe(true);
+    expect(prompts()).toBe(1);
+    expect(notices(result)).toEqual([]);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('says so and starts none where the program could not be ended', async () => {
+    const result = await opened();
+    writeRule.keptAllow = 'goes-unasked';
+    bridge.failStop = 'failed to end 7';
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'error', error: 'failed to end 7', resting: false, writesWithoutCard: true }));
+
+    bridge.failStop = null;
+    await begins(2, result.current.retry());
+    expect(bridge.stopped, 'the next start did not end it first').toEqual(['acp-1', 'acp-1']);
+    expect(result.current).toMatchObject({ status: 'ready', writesWithoutCard: false });
+    await act(async () => { await result.current.stop(); });
   });
 });
