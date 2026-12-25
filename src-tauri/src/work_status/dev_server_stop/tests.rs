@@ -11,13 +11,12 @@ use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
 
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END};
-use crate::acp::session::HostedAgent;
-use crate::act_crash_tests::Scene;
 use crate::work_status::acts_in_tests::{Acts, Told};
+use crate::work_status::atlas_in_tests::{Conversations, app_with};
 use crate::work_status::load::fake_mac::{FakeMac, MIB, started_at};
 use crate::work_status::operations::ServerStop;
 use crate::work_status::process_signal::{SignalSender, Stops};
-use crate::work_status::running::{AtlasAgents, Running};
+use crate::work_status::running::{HostedAgent, Running};
 
 const NAME: &str = "server_stop";
 const SESSION: u32 = 20;
@@ -28,72 +27,18 @@ const PORT: u16 = 5173;
 const HMR_PORT: u16 = 24_678;
 const PLANTED: &str = "atlas-planted-7f3c";
 
-impl AtlasAgents for Mutex<Vec<HostedAgent>> {
-    fn hosted_agents(&self) -> Vec<HostedAgent> {
-        self.lock().unwrap().clone()
-    }
-
-    fn ended_lately(&self) -> Vec<ProcessKey> {
-        vec![]
-    }
-
-    fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
-        vec![]
-    }
-}
-
-/// One dev server, whose end is a file, since the machine is a scripted one.
-pub(crate) fn stop_scene(door: Door) -> Scene {
-    struct Marks(PathBuf);
-
-    impl SignalSender for Marks {
-        fn terminate(&self, _: ProcessKey) -> bool {
-            std::fs::write(&self.0, "").is_ok()
-        }
-
-        fn pause(&self) {}
-    }
-
-    let stage = Stage::new();
-    let ended = stage.folder.path().join("ended");
-    let (mut mac, mark) = (stage.mac(), ended.clone());
-    let computer: ScriptedProcesses = mac.computer();
-    computer.before_each_listing(move |computer, _| {
-        if mark.exists() {
-            mac.end(SERVER);
-        }
-        mac.tell(computer);
-    });
-    let stops = Stops {
-        computer: Arc::new(computer),
-        sender: Arc::new(Marks(ended.clone())),
-    };
-    let app = tauri::test::mock_app();
-    let nobody: Arc<dyn AtlasAgents> = Arc::new(Mutex::new(Vec::new()));
-    let domain = Running::of(app.handle()).stopping_on(nobody, stops);
-    let mut catalogue = CatalogueBuilder::with_door(door);
-    catalogue.act::<ServerStop>(domain);
-    Scene {
-        catalogue,
-        input: stage.row(),
-        flips: ended,
-        keeps: Box::new((stage, app)),
-    }
-}
-
 struct Atlas {
     acts: Acts,
     door: Door,
-    hosted: Arc<Mutex<Vec<HostedAgent>>>,
+    hosted: Conversations,
     _app: tauri::App<MockRuntime>,
 }
 
 impl Atlas {
     fn over(data: &Path, stops: Stops) -> Self {
-        let app = tauri::test::mock_app();
-        let hosted: Arc<Mutex<Vec<HostedAgent>>> = Arc::default();
-        let agents: Arc<dyn AtlasAgents> = Arc::<Mutex<_>>::clone(&hosted);
-        let domain = Running::of(app.handle()).stopping_on(agents, stops);
+        let hosted = Conversations::default();
+        let app = app_with(&hosted);
+        let domain = Running::of(app.handle()).stopping_on(stops);
         let door = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
         let mut catalogue = CatalogueBuilder::with_door(door.clone());
         catalogue.act::<ServerStop>(domain);
@@ -569,7 +514,7 @@ fn a_server_under_a_conversation_of_atlas_is_never_stopped() {
     let stage = Stage::new();
     let (atlas, told) = stage.atlas(&stage.data(), |_, _, _| ());
     let offer = atlas.acts.offer(NAME, &stage.row()).unwrap();
-    atlas.hosted.lock().unwrap().push(HostedAgent {
+    atlas.hosted.begin(HostedAgent {
         key: started_at(SESSION, u64::from(SESSION)),
         runtime_id: "claude-code".into(),
         folder: stage.root.clone(),

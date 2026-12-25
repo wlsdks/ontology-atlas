@@ -13,7 +13,10 @@ mod find;
 mod measuring;
 mod rule;
 #[cfg(test)]
-pub(crate) mod tests;
+#[cfg(target_os = "macos")]
+pub(crate) mod stand_in;
+#[cfg(test)]
+mod tests;
 mod told;
 mod watch;
 
@@ -201,8 +204,8 @@ impl BuildOutput {
 
     #[cfg(test)]
     #[cfg(target_os = "macos")]
-    fn rule_file(&self) -> PathBuf {
-        self.0.rules.file().unwrap()
+    pub(crate) fn rule_file(&self) -> PathBuf {
+        self.0.rules.file().expect("a folder of its own")
     }
 
     /// Whether `amount` is one of the amounts offered for the disk of `root`.

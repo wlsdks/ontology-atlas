@@ -12,7 +12,6 @@ use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
 use started_work::StartedWork;
 
-use crate::acp::session::{AcpSessions, HostedAgent};
 use crate::git::{PageIndexes, worktree_folders};
 
 use super::agent_processes::agents_told;
@@ -25,8 +24,16 @@ use super::load::{Asked, LoadAnswer, LoadRead, joined, source_reading};
 use super::pids_of;
 use super::process_signal::Stops;
 
+/// An agent program Atlas runs for one conversation, and the folder it works in.
+#[derive(Debug, Clone)]
+pub(crate) struct HostedAgent {
+    pub(crate) key: ProcessKey,
+    pub(crate) runtime_id: String,
+    pub(crate) folder: PathBuf,
+}
+
 /// The agent sessions Atlas itself started.
-pub(super) trait AtlasAgents: Send + Sync {
+pub(crate) trait AtlasAgents: Send + Sync {
     /// Each one running now.
     fn hosted_agents(&self) -> Vec<HostedAgent>;
     /// Each one that ended so lately that a table of processes may still name it.
@@ -35,27 +42,23 @@ pub(super) trait AtlasAgents: Send + Sync {
     fn open_task_folders(&self) -> Vec<(PathBuf, String)>;
 }
 
-impl<R: Runtime> AtlasAgents for AppHandle<R> {
-    fn hosted_agents(&self) -> Vec<HostedAgent> {
-        self.state::<AcpSessions>().hosted_agents()
-    }
+/// What the app hands over before the first ask, as managed state.
+pub(crate) struct NeedsOfRunning {
+    pub(crate) agents: Arc<dyn AtlasAgents>,
+    /// For what an offer has to change before it can show anything: only Cleanup's fetch.
+    #[cfg(not(windows))]
+    pub(crate) turns_of_an_offer: Turns,
+}
 
-    fn ended_lately(&self) -> Vec<ProcessKey> {
-        self.state::<AcpSessions>().ended_lately()
-    }
-
-    fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
-        // A system without terminals lists no task.
-        let started = self.try_state::<StartedWork>();
-        let tasks = started
-            .and_then(|work| work.list().ok())
-            .unwrap_or_default();
-        folders_of_open(tasks.into_iter().map(|task| TaskHeld {
-            terminals_run: task.terminals.iter().map(|one| one.is_running).collect(),
-            folder: task.folder,
-            id: task.id.to_string(),
-        }))
-    }
+/// For [`AtlasAgents::open_task_folders`].
+pub(crate) fn folders_of_open_tasks(started: &StartedWork) -> Vec<(PathBuf, String)> {
+    // A system without terminals lists no task.
+    let tasks = started.list().unwrap_or_default();
+    folders_of_open(tasks.into_iter().map(|task| TaskHeld {
+        terminals_run: task.terminals.iter().map(|one| one.is_running).collect(),
+        folder: task.folder,
+        id: task.id.to_string(),
+    }))
 }
 
 /// What decides whether a started task's folder is looked at for sessions.
@@ -91,8 +94,9 @@ pub(crate) struct Running {
 
 impl Running {
     pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
+        let needs = app.state::<NeedsOfRunning>();
         Self {
-            agents: Arc::new(app.clone()),
+            agents: Arc::clone(&needs.agents),
             machine: machine_of(app),
             stops: Stops::on_this_computer(),
             build_output: BuildOutput::of(app),
@@ -101,7 +105,7 @@ impl Running {
             #[cfg(not(windows))]
             last_removal: last_removal_of(app),
             #[cfg(not(windows))]
-            turns: crate::app_shell::act_door::turns_of_an_offer(),
+            turns: needs.turns_of_an_offer.clone(),
         }
     }
 
@@ -238,13 +242,9 @@ pub(super) async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
 
 #[cfg(all(test, unix))]
 impl Running {
-    /// With the conversations of `agents` and what a stop works on.
-    pub(super) fn stopping_on(self, agents: Arc<dyn AtlasAgents>, stops: Stops) -> Self {
-        Self {
-            agents,
-            stops,
-            ..self
-        }
+    /// With what a stop works on.
+    pub(crate) fn stopping_on(self, stops: Stops) -> Self {
+        Self { stops, ..self }
     }
 }
 

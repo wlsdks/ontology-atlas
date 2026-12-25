@@ -21,9 +21,9 @@ use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
 use super::register;
-use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
+use crate::work_status::atlas_in_tests::{Conversations, app_with};
 use crate::work_status::running::Running;
 use crate::work_status::start_no_program;
 use crate::work_status::{
@@ -39,8 +39,8 @@ const SWITCHES: [fn(bool); 4] = [
     work_status_set_file_pulse,
 ];
 
-fn app_on(computer: ScriptedProcesses) -> tauri::App<MockRuntime> {
-    let app = tauri::test::mock_app();
+fn app_on(computer: ScriptedProcesses, conversations: &Conversations) -> tauri::App<MockRuntime> {
+    let app = app_with(conversations);
     let runtime = tauri::async_runtime::handle();
     app.manage(MachineFacts::of(runtime.inner(), computer, |_, _| None));
     app
@@ -54,19 +54,28 @@ struct Reads {
 
 impl Reads {
     fn open() -> Self {
-        Self::reading_on(Builder::new_multi_thread(), tauri::test::mock_app())
+        Self::beside(&Conversations::default())
+    }
+
+    /// On this computer, with the conversations of a test.
+    fn beside(conversations: &Conversations) -> Self {
+        Self::reading_on(Builder::new_multi_thread(), app_with(conversations))
     }
 
     /// The processes are those `computer` tells of, not those of the computer the test runs on.
     fn open_on(computer: ScriptedProcesses) -> Self {
-        Self::reading_on(Builder::new_multi_thread(), app_on(computer))
+        Self::open_on_beside(computer, &Conversations::default())
+    }
+
+    fn open_on_beside(computer: ScriptedProcesses, conversations: &Conversations) -> Self {
+        Self::reading_on(Builder::new_multi_thread(), app_on(computer, conversations))
     }
 
     /// No folder is granted on any thread a fetch reads on.
     fn open_with_nothing_granted() -> Self {
         let mut pool = Builder::new_multi_thread();
         pool.on_thread_start(|| std::mem::forget(EnforcedScope::granting(&[])));
-        Self::reading_on(pool, tauri::test::mock_app())
+        Self::reading_on(pool, app_with(&Conversations::default()))
     }
 
     fn reading_on(pool: Builder, app: tauri::App<MockRuntime>) -> Self {
@@ -84,7 +93,6 @@ impl Reads {
     }
 
     fn with_no_switch_sent(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
-        app.manage(AcpSessions::default());
         let mut catalogue = CatalogueBuilder::default();
         register(&mut catalogue, &Running::of(app.handle()));
         let catalogue = catalogue.build().expect("no name twice");
@@ -170,7 +178,8 @@ fn unread(status: &str) -> Value {
 #[test]
 fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     let folder = repository();
-    let reads = Reads::open();
+    let conversations = Conversations::default();
+    let reads = Reads::beside(&conversations);
     let ask = |root: &Path| reads.about(root, "work_status_read", &json!({}));
     let read = ask(folder.path());
     assert_eq!(read["status"], "ready");
@@ -180,11 +189,7 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     assert_eq!(read["worktrees"][0]["acpAgents"], json!([]));
 
     let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
-    reads
-        .app
-        .state::<AcpSessions>()
-        .insert("acp-1".into(), 4242, root, std::io::sink())
-        .expect("registers");
+    conversations.begin_claude(4242, root);
     assert_eq!(
         ask(folder.path())["worktrees"][0]["acpAgents"],
         json!([{ "pid": 4242, "tool": "claudeCode" }])
@@ -213,35 +218,6 @@ fn process(pid: u32, parent: u32, name: &str, folder: &Path) -> Scripted {
         executable: Some(format!("/opt/{name}").into()),
         working_folder: Some(folder.to_path_buf()),
     }
-}
-
-/// Its table is still shared when the next ask comes, with the agent and what it ran in it.
-#[test]
-fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
-    let folder = repository();
-    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
-    let tree = vec![
-        process(77, 30, "node", &root),
-        process(78, 77, "claude", &root),
-    ];
-    let computer = ScriptedProcesses::running(PERSON, tree);
-    let reads = Reads::open_on(computer.clone());
-    let sessions = reads.app.state::<AcpSessions>();
-    sessions
-        .insert("acp-1".into(), 77, root, std::io::sink())
-        .expect("registers");
-    let row = || {
-        let board = reads.about(folder.path(), "work_status_read", &json!({}));
-        let row = &board["worktrees"][0];
-        (row["acpAgents"].clone(), row["agentProcesses"].clone())
-    };
-    assert_eq!(
-        row(),
-        (json!([{ "pid": 77, "tool": "claudeCode" }]), json!([]))
-    );
-    sessions.end_stand_in("acp-1").expect("ends");
-    assert_eq!(row(), (json!([]), json!([])));
-    assert_eq!(computer.listings(), 1, "the second ask shared the table");
 }
 
 /// The trees Claude Code and Codex make under Atlas, as `ps` shows them: a command leads a session
@@ -277,11 +253,9 @@ fn an_agent_left_something_running_only_while_a_command_it_started_runs() {
         computer
     };
     let left = |computer: ScriptedProcesses, agent_pid: u32| {
-        let reads = Reads::open_on(computer);
-        let sessions = reads.app.state::<AcpSessions>();
-        sessions
-            .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
-            .expect("registers");
+        let conversations = Conversations::default();
+        conversations.begin_claude(77, work.to_path_buf());
+        let reads = Reads::open_on_beside(computer, &conversations);
         let input = json!({ "agentPid": agent_pid });
         reads.answer("work_status_left_running", &input)
     };
@@ -310,11 +284,9 @@ fn a_computer_that_hangs_holds_the_end_of_an_agent_for_about_a_second() {
     computer.before_each_listing(move |_, _| {
         let _ended = held.recv();
     });
-    let reads = Reads::open_on(computer);
-    let sessions = reads.app.state::<AcpSessions>();
-    sessions
-        .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
-        .expect("registers");
+    let conversations = Conversations::default();
+    conversations.begin_claude(77, work.to_path_buf());
+    let reads = Reads::open_on_beside(computer, &conversations);
     let asked_at = Instant::now();
     let asked = reads.catalogue.dispatch(
         &MINT.caller(),
@@ -386,7 +358,10 @@ fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
 fn git_lists_no_process_until_the_list_is_switched_on_and_shares_the_table_then() {
     let folder = repository();
     let computer = computer_with_codex_in(folder.path());
-    let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app_on(computer.clone()));
+    let reads = Reads::with_no_switch_sent(
+        Builder::new_multi_thread(),
+        app_on(computer.clone(), &Conversations::default()),
+    );
     let running = Running::of(reads.app.handle());
     let path = folder.path().to_string_lossy();
     let ask = || agents_for_git(&running, &path, None).map(|answer| json!(answer));
@@ -425,7 +400,7 @@ fn git_is_told_nothing_while_the_running_processes_are_unknown() {
 fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
     let folder = repository();
     let computer = computer_with_codex_in(folder.path());
-    let app = app_on(computer.clone());
+    let app = app_on(computer.clone(), &Conversations::default());
     let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app);
     let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
     let nothing_is_read = |choice: &str| {

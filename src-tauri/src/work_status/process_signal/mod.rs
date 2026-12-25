@@ -135,8 +135,8 @@ impl SignalSender for KernelSignals {
 /// Where a stop looks, and what sends its signal.
 #[derive(Clone)]
 pub(crate) struct Stops {
-    pub(super) computer: Arc<dyn Computer>,
-    pub(super) sender: Arc<dyn SignalSender>,
+    pub(crate) computer: Arc<dyn Computer>,
+    pub(crate) sender: Arc<dyn SignalSender>,
 }
 
 impl Stops {

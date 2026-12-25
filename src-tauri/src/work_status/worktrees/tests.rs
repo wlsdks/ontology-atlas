@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 
-use crate::acp::session::HostedAgent;
 #[cfg(unix)]
 use crate::test_git::PlantedPipe;
+use crate::work_status::running::HostedAgent;
 use machine_calls::process_key::ProcessKey;
 
 use super::Unread;

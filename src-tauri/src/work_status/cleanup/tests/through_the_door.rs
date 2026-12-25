@@ -2,20 +2,14 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use act_door::{CatalogueBuilder, Claim, Door, Performs, Turns};
-use atlas_contract::{Budget, Fetches};
 use serde_json::{Value, json};
-use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
 
 use super::*;
-use crate::acp::session::AcpSessions;
-use crate::act_crash_tests::Scene;
-use crate::compositions::cut_off_acts::operations::ActsCutOff;
-use crate::compositions::cut_off_acts::reads::Reads;
 use crate::git::{Part, claims_of};
 use crate::vault::EnforcedScope;
 use crate::work_status::acts_in_tests::{Acts, Told};
@@ -28,7 +22,6 @@ const PUT_BACK: &str = "work_status_cleanup_put_back";
 
 pub(super) struct Atlas {
     acts: Acts,
-    door: Door,
     turns: Turns,
     domain: Domain,
     _app: tauri::App<MockRuntime>,
@@ -40,17 +33,15 @@ impl Atlas {
     }
 
     fn working_on(pool: Builder, data: &Path) -> Self {
-        let app = tauri::test::mock_app();
-        app.manage(AcpSessions::default());
+        let app = crate::work_status::atlas_in_tests::app();
         let domain = Domain::of(app.handle());
         let turns = Turns::shared_with_nobody();
         let door = Door::with_log_in(data.to_path_buf(), turns.clone());
-        let mut catalogue = CatalogueBuilder::with_door(door.clone());
+        let mut catalogue = CatalogueBuilder::with_door(door);
         catalogue.act::<WorkStatusCleanup>(domain.clone());
         catalogue.act::<WorkStatusCleanupPutBack>(domain.clone());
         Self {
             acts: Acts::of(catalogue, pool),
-            door,
             turns,
             domain,
             _app: app,
@@ -73,38 +64,6 @@ impl Atlas {
     pub(super) fn ends(&self, offer: &Value) -> Vec<String> {
         let all = self.pressed(offer).unwrap();
         all.as_array().unwrap().iter().map(end_of).collect()
-    }
-}
-
-/// A merged worktree.
-pub(crate) fn removal_scene(door: Door) -> Scene {
-    let repo = Repo::new("crash-removal");
-    let path = repo.merged_worktree("feat/one");
-    let atlas = Atlas::over(&data_of(&repo));
-    let mut catalogue = CatalogueBuilder::with_door(door);
-    catalogue.act::<WorkStatusCleanup>(atlas.domain.clone());
-    Scene {
-        catalogue,
-        input: json!({ "repositoryPath": repo.main }),
-        flips: path,
-        keeps: Box::new((repo, atlas)),
-    }
-}
-
-/// A worktree that this Atlas removed, by a door of its own.
-pub(crate) fn put_back_scene(door: Door) -> Scene {
-    let repo = Repo::new("crash-put-back");
-    let path = repo.merged_worktree("feat/one");
-    let atlas = Atlas::over(&data_of(&repo));
-    let removal = atlas.removal_of(&repo);
-    assert_eq!(atlas.ends(&removal), ["nothing"]);
-    let mut catalogue = CatalogueBuilder::with_door(door);
-    catalogue.act::<WorkStatusCleanupPutBack>(atlas.domain.clone());
-    Scene {
-        catalogue,
-        input: json!({ "removal": removal["id"] }),
-        flips: path,
-        keeps: Box::new((repo, atlas)),
     }
 }
 
@@ -598,94 +557,4 @@ fn a_folder_git_could_not_delete_whole_is_not_told_as_kept() {
     let put_back = atlas.put_back_of(&removal).unwrap();
     assert_eq!(atlas.ends(&put_back), ["whole"]);
     assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
-}
-
-/// What Needs you is told.
-fn cut_off(door: &Door, repo: &Repo) -> Value {
-    let reads = Reads::through(door.clone(), |folder| Some(PathBuf::from(folder)));
-    let budget = Budget::of(Duration::from_secs(5));
-    let project = json!({ "openFolder": *repo.dir, "codeFolder": repo.main });
-    let input = serde_json::from_value(project).unwrap();
-    let Ok(told) = Fetches::<ActsCutOff>::fetch(&reads, input, &budget) else {
-        panic!("the log was not read");
-    };
-    serde_json::to_value(told).unwrap()
-}
-
-const PLANTED: &str = "ATLAS_TEST_CLEANUP_STOPS_IN";
-
-/// What another process of these tests does until it is killed; nothing in an ordinary run.
-#[test]
-fn removes_until_it_is_killed() {
-    let Some(repository) = std::env::var_os(PLANTED).map(PathBuf::from) else {
-        return;
-    };
-    let atlas = Atlas::over(&repository.join("atlas"));
-    let input = json!({ "repositoryPath": repository.join("main") });
-    let removal = atlas.offer(REMOVAL, &input).unwrap();
-    let _ = atlas.pressed(&removal);
-}
-
-#[test]
-fn an_atlas_that_stops_before_git_changed_anything_leaves_a_line_without_an_ending() {
-    let repo = Repo::new("door-stop");
-    let path = repo.merged_worktree("feat/one");
-    let stand_ins = repo.dir.join("stand-ins");
-    fs::create_dir(&stand_ins).unwrap();
-    let (arrived, hold) = (repo.dir.join("arrived"), repo.dir.join("hold"));
-    fs::write(&hold, "").unwrap();
-    let search_path = std::env::var("PATH").unwrap();
-    crate::test_program::write_stand_in(
-        &stand_ins.join("git"),
-        &format!(
-            "for argument in \"$@\"; do if [ \"$argument\" = remove ]; then\n\
-             : > '{}'; i=0; while [ -e '{}' ] && [ $i -lt 1200 ]; do i=$((i+1)); sleep 0.05; done; exit 1\n\
-             fi; done\n\
-             PATH='{search_path}' exec git \"$@\"",
-            arg(&arrived),
-            arg(&hold),
-        ),
-    );
-    let test = "work_status::cleanup::tests::through_the_door::removes_until_it_is_killed";
-    let mut atlas = Command::new(std::env::current_exe().unwrap())
-        .args([test, "--exact", "--nocapture"])
-        .env(PLANTED, &*repo.dir)
-        .env("PATH", format!("{}:{search_path}", arg(&stand_ins)))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let late = Instant::now() + Duration::from_secs(60);
-    while !arrived.exists() && Instant::now() < late {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let has_arrived = arrived.exists();
-    atlas.kill().unwrap();
-    atlas.wait().unwrap();
-    fs::remove_file(&hold).unwrap();
-
-    assert!(has_arrived, "Git was never asked to remove");
-    let next = Atlas::over(&data_of(&repo));
-    let told = cut_off(&next.door, &repo);
-    let [one] = told.as_array().unwrap().as_slice() else {
-        panic!("one change without an ending: {told}");
-    };
-    assert_eq!(
-        (&one["act"], &one["on"]),
-        (&json!(REMOVAL), &json!("feat/one"))
-    );
-    assert_eq!(
-        (&one["inOpenFolder"], &one["inCodeFolder"]),
-        (&json!(false), &json!(true))
-    );
-    assert_eq!(line_words(&repo), ["will"]);
-    next.door.seen(one["id"].as_str().unwrap(), 0).unwrap();
-    assert_eq!(cut_off(&next.door, &repo), json!([]));
-    drop(next);
-    assert_eq!(
-        cut_off(&Atlas::over(&data_of(&repo)).door, &repo),
-        json!([])
-    );
-    assert_eq!(line_words(&repo), ["will", "seen"]);
-    assert!(path.join("feat-one.md").exists() && repo.head_of("feat/one").is_some());
 }

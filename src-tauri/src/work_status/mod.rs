@@ -18,6 +18,8 @@ mod agent_processes;
 mod agent_roll;
 mod agent_sessions;
 pub(crate) mod asked_repository;
+#[cfg(test)]
+pub(crate) mod atlas_in_tests;
 pub(crate) mod build_output;
 pub(crate) mod cleanup;
 mod command_line;
@@ -31,7 +33,7 @@ mod git_read;
 mod lease;
 mod load;
 pub(crate) mod operations;
-mod process_signal;
+pub(crate) mod process_signal;
 pub(crate) mod running;
 #[cfg(test)]
 mod seeded_random;
@@ -46,12 +48,12 @@ use std::path::PathBuf;
 use atlas_contract::{Budget, Fetch};
 use tauri::{AppHandle, Runtime};
 
-use crate::acp::session::HostedAgent;
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::{begun_among, holds_conversation};
 #[cfg(target_os = "macos")]
 pub(crate) use agent_sessions::{config_homes, every_home, may_ask, when_switched};
+use running::HostedAgent;
 
 fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
     agents.iter().map(|agent| agent.key.pid()).collect()

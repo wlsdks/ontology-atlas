@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
-use crate::acp::session::HostedAgent;
+use super::running::HostedAgent;
 use crate::git::{
     LocalReadFailure, Refusal, admin_ids_by_worktree, modified, normalize, points_back,
 };

@@ -5,14 +5,12 @@ use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::{Budget, Fetch, Fetches};
 use serde_json::json;
-use tauri::Manager;
 use worktree_conflicts::{ConflictFileKind, Conflicts};
 
 use super::agents::{AgentsAtWork, Seen, WorktreeAtWork, agents_of, worktrees_in};
 use super::answer::Answer;
 use super::trial_folder::TrialFolder;
 use super::{Opened, Remembered, holds_secrets, locked};
-use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::vault::{EnforcedScope, grant_source_root};
 use crate::work_status::operations::{WorkStatusRead, WorkStatusReadInput};
@@ -373,8 +371,7 @@ fn a_read_behind_one_that_does_not_end_gives_up() {
 fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     let fixture = Fixture::new();
     grant_source_root(&fixture.repository);
-    let app = tauri::test::mock_app();
-    app.manage(AcpSessions::default());
+    let app = crate::work_status::atlas_in_tests::app();
     let input = WorkStatusReadInput {
         repository_path: fixture.repository.to_string_lossy().into_owned().into(),
     };

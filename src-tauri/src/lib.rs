@@ -82,6 +82,8 @@ mod update_install;
 mod update_offer;
 mod vault_agent_tools;
 mod webview_verify;
+#[cfg(test)]
+mod work_screen_tests;
 mod work_status;
 mod workarounds;
 
@@ -200,6 +202,40 @@ fn register_operations<R: tauri::Runtime>(
             app.state::<started_work::StartedWork>().inner().clone(),
         ),
     );
+}
+
+/// The conversations with agents, as Work status asks after them.
+struct HostedByAtlas<R: tauri::Runtime>(tauri::AppHandle<R>);
+
+impl<R: tauri::Runtime> work_status::running::AtlasAgents for HostedByAtlas<R> {
+    fn hosted_agents(&self) -> Vec<work_status::running::HostedAgent> {
+        let hosted = self.0.state::<AcpSessions>().hosted_agents().into_iter();
+        let as_told = hosted.map(|agent| work_status::running::HostedAgent {
+            key: agent.key,
+            runtime_id: agent.runtime_id,
+            folder: agent.folder,
+        });
+        as_told.collect()
+    }
+
+    fn ended_lately(&self) -> Vec<machine_calls::process_key::ProcessKey> {
+        self.0.state::<AcpSessions>().ended_lately()
+    }
+
+    fn open_task_folders(&self) -> Vec<(std::path::PathBuf, String)> {
+        let started = self.0.try_state::<started_work::StartedWork>();
+        started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
+    }
+}
+
+fn needs_of_running<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> work_status::running::NeedsOfRunning {
+    work_status::running::NeedsOfRunning {
+        agents: Arc::new(HostedByAtlas(app.clone())),
+        #[cfg(not(windows))]
+        turns_of_an_offer: app_shell::act_door::turns_of_an_offer(),
+    }
 }
 
 fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
@@ -985,6 +1021,7 @@ pub fn run() {
         .expect("error while building ontology-atlas desktop app");
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
+    app.manage(needs_of_running(app.handle()));
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
