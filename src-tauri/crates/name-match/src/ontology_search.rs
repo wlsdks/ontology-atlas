@@ -270,58 +270,13 @@ impl OntologyIndex {
         query: &str,
         limit: usize,
         filter: &SearchFilter,
-        mut is_cancelled: impl FnMut() -> bool,
+        is_cancelled: impl FnMut() -> bool,
     ) -> Option<SearchPage> {
-        let query = NameQuery::new(query);
-        let empty = query.normalized().is_empty();
-        let allowed_kinds = self.allowed_kinds(filter);
-        let mut matches: Vec<(usize, u8, Carrier)> = Vec::new();
-        let mut per_kind = vec![0usize; self.kinds.len()];
-        for (position, node) in self.nodes.iter().enumerate() {
-            if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
-                return None;
-            }
-            if !Self::passes(node, allowed_kinds.as_deref(), filter) {
-                continue;
-            }
-            let found = if empty {
-                Some((0, Carrier::Unmatched))
-            } else {
-                Self::carrier(node, &query)
-            };
-            if let Some((score, carrier)) = found {
-                matches.push((position, score, carrier));
-                if let Some(count) = per_kind.get_mut(node.kind) {
-                    *count += 1;
-                }
-            }
-        }
-        let colon = query.normalized().contains(':');
-        matches.sort_by_key(|&(_, score, _)| std::cmp::Reverse(score));
-        let hits = matches
-            .iter()
-            .take(limit)
-            .filter_map(|&(position, score, carrier)| {
-                let node = self.nodes.get(position)?;
-                Some(SearchHit {
-                    node: position,
-                    score,
-                    matched: Self::evidence(node, carrier, colon),
-                })
-            })
-            .collect();
-        let total_by_kind = self
-            .kinds
-            .iter()
-            .zip(per_kind)
-            .filter(|(_, count)| *count > 0)
-            .map(|(kind, count)| (kind.clone(), count))
-            .collect();
-        Some(SearchPage {
-            hits,
-            total: matches.len(),
-            total_by_kind,
-        })
+        let every_match = Visit {
+            listed: true,
+            counted: false,
+        };
+        self.scan_until(query, limit, filter, |_| every_match, |_| {}, is_cancelled)
     }
 }
 

@@ -8,7 +8,9 @@ use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
 use vault_document::frontmatter::{Frontmatter, LineFault, ReadEntry, Value};
 use vault_document::schema::kind_absent_by_contract;
-use vault_document::{DuplicateClaims, Issue, ReferenceIndex, Severity, VaultIssues, VaultNote};
+use vault_document::{
+    DuplicateClaims, Issue, ReferenceIndex, Severity, VaultIssues, VaultNote, tail_of,
+};
 use vault_validation::contained_slugs;
 
 use super::problem_counts::{
@@ -338,7 +340,7 @@ fn documents_named<'n>(
     for note in notes {
         let slug = &*note.slug;
         let declared = note.frontmatter.text("slug").map_or_default(trim);
-        let tail = slug.rsplit('/').next().unwrap_or(slug);
+        let tail = tail_of(slug);
         for (rank, name) in [(0, slug), (1, declared), (2, tail)] {
             if named.contains(name) && found.get(name).is_none_or(|(best, _)| rank < *best) {
                 found.insert(name, (rank, note));

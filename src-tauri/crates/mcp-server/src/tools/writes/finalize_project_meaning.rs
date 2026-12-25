@@ -578,7 +578,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     };
     let graph = call
         .compiled_graph()
-        .read(call)
+        .of(view.documents())
         .map_err(|error| ToolError::failed(error.to_string()))?;
     let validation = ValidationCounts {
         error_files: report.list.summary.error_files,

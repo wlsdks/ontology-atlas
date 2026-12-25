@@ -4,13 +4,7 @@
 use answer_format::whitespace::trim;
 
 use crate::compiled_graph::CompiledGraph;
-
-fn last_segment(slug: &str) -> &str {
-    match slug.rsplit('/').next() {
-        Some(tail) if !tail.is_empty() => tail,
-        _ => slug,
-    }
-}
+use crate::query::node_resolution::last_segment;
 
 /// The one node a dangling reference most likely meant: a slug whose last segment is the
 /// reference, else a slug whose last segment starts with it or that it starts with. Two

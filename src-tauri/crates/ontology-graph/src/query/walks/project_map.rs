@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::row_page::NodePage;
 use crate::compiled_graph::{CompiledGraph, NodeId};
+use crate::query::hub_ranking::{DegreeRow, top_hub_ids_among};
 use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::{PROJECT_MAP_ITEM_LIMIT, PROJECT_MAP_LIMIT};
 use crate::query::project_root::project_root;
@@ -19,37 +20,11 @@ use crate::query::scope::{EdgeCounts, Scope, ScopeEdges};
 const MAP_TEXT_CHARS: usize = 36_000;
 const DOMAIN_HOTSPOTS_MAX: usize = 5;
 
-/// A node with its total degree, as the most connected nodes of a scope are listed.
-#[derive(Serialize)]
-struct Hotspot<'a> {
-    #[serde(flatten)]
-    summary: NodeSummary<'a>,
-    degree: u32,
-}
-
-/// The most connected `count` of `nodes`: by total degree, then incoming degree, then the order of
-/// the graph.
-fn most_connected(graph: &CompiledGraph, nodes: &[NodeId], count: usize) -> Vec<NodeId> {
-    let mut ranked = nodes.to_vec();
-    ranked.sort_by(|&left, &right| {
-        let (a, b) = (graph.node(left), graph.node(right));
-        b.degree()
-            .cmp(&a.degree())
-            .then_with(|| b.in_degree.cmp(&a.in_degree))
-            .then_with(|| left.cmp(&right))
-    });
-    ranked.truncate(count);
-    ranked
-}
-
-fn hotspots<'a>(graph: &'a CompiledGraph, nodes: &[NodeId], count: usize) -> Vec<Hotspot<'a>> {
+fn hotspots<'a>(graph: &'a CompiledGraph, nodes: &[NodeId], count: usize) -> Vec<DegreeRow<'a>> {
     nodes
         .iter()
         .take(count)
-        .map(|&node| Hotspot {
-            summary: NodeSummary::of(graph, node),
-            degree: graph.node(node).degree(),
-        })
+        .map(|&node| DegreeRow::of(graph, node))
         .collect()
 }
 
@@ -83,7 +58,7 @@ pub struct DomainRow<'a> {
     pub(in crate::query) summary: DomainSummary,
     capabilities: NodePage<NodeSummary<'a>>,
     elements: NodePage<NodeSummary<'a>>,
-    hotspots: Vec<Hotspot<'a>>,
+    hotspots: Vec<DegreeRow<'a>>,
 }
 
 #[derive(Serialize)]
@@ -104,7 +79,7 @@ pub struct ProjectMapAnswer<'a> {
     limited: bool,
     pub(in crate::query) domains: Vec<DomainRow<'a>>,
     pub(in crate::query) unassigned: NodePage<NodeSummary<'a>>,
-    hotspots: Vec<Hotspot<'a>>,
+    hotspots: Vec<DegreeRow<'a>>,
     #[serde(rename = "narrowedToFit", skip_serializing_if = "Option::is_none")]
     narrowed_to_fit: Option<NarrowedToFit>,
 }
@@ -186,7 +161,11 @@ impl MapFacts {
                     edges: EdgeCounts::of(&ScopeEdges::of(graph, &held)),
                     capabilities: Listed::of(among("capability"), item_limit),
                     elements: Listed::of(among("element"), item_limit),
-                    hotspots: most_connected(graph, &held.nodes, DOMAIN_HOTSPOTS_MAX),
+                    hotspots: top_hub_ids_among(
+                        graph,
+                        held.nodes.iter().copied(),
+                        DOMAIN_HOTSPOTS_MAX,
+                    ),
                 }
             })
             .collect();
@@ -199,7 +178,7 @@ impl MapFacts {
             domains_total: domains.len(),
             domains: domain_facts,
             unassigned: Listed::of(unassigned, item_limit),
-            hotspots: most_connected(graph, &scope.nodes, item_limit),
+            hotspots: top_hub_ids_among(graph, scope.nodes.iter().copied(), item_limit),
         }
     }
 

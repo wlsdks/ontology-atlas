@@ -11,7 +11,7 @@ use answer_format::whitespace::trim;
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use rayon::slice::ParallelSliceMut;
 use vault_document::frontmatter::Frontmatter;
-use vault_document::{VaultNote, neighbor_refs};
+use vault_document::{VaultNote, neighbor_refs, tail_of};
 
 use crate::adjacency::Adjacency;
 use crate::compiled_graph::{EdgeId, NodeId};
@@ -60,7 +60,7 @@ fn names_of<'a>(nodes: &[NoteNode<'a>]) -> HashMap<&'a str, Named> {
     for (index, node) in nodes.iter().enumerate() {
         let id = NodeId::from_index(index);
         let slug = node.slug;
-        let last = slug.rsplit('/').next().unwrap_or(slug);
+        let last = tail_of(slug);
         let declared = text_of(node.frontmatter, "slug").unwrap_or_default();
         for name in [slug, last, declared] {
             let key = trim(name);

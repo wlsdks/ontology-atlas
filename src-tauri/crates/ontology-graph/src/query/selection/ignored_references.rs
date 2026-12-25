@@ -129,15 +129,28 @@ fn matches_pieces(pieces: &[Piece], reference: &[char]) -> bool {
     false
 }
 
-/// Whether any pattern covers `reference`.
-pub fn is_ignored(patterns: &[String], reference: &str) -> bool {
-    if patterns.is_empty() {
-        return false;
+/// The patterns of a vault, ready to test references with.
+pub struct IgnoredReferences {
+    patterns: Vec<Vec<Piece>>,
+}
+
+impl IgnoredReferences {
+    pub fn of(patterns: &[String]) -> Self {
+        Self {
+            patterns: patterns.iter().map(|pattern| pieces_of(pattern)).collect(),
+        }
     }
-    let characters: Vec<char> = reference.chars().collect();
-    patterns
-        .iter()
-        .any(|pattern| matches_pieces(&pieces_of(pattern), &characters))
+
+    /// Whether any pattern covers `reference`.
+    pub fn cover(&self, reference: &str) -> bool {
+        if self.patterns.is_empty() {
+            return false;
+        }
+        let characters: Vec<char> = reference.chars().collect();
+        self.patterns
+            .iter()
+            .any(|pieces| matches_pieces(pieces, &characters))
+    }
 }
 
 #[cfg(test)]
@@ -145,7 +158,7 @@ mod tests {
     use super::*;
 
     fn covers(pattern: &str, reference: &str) -> bool {
-        is_ignored(&[pattern.to_string()], reference)
+        IgnoredReferences::of(&[pattern.to_string()]).cover(reference)
     }
 
     #[test]

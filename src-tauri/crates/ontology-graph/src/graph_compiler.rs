@@ -15,7 +15,7 @@ use vault_document::frontmatter::{DiagnosticCode, Frontmatter, Value};
 use vault_document::schema::{GRAPH_ARRAY_KEYS, is_node_uid};
 use vault_document::{
     LoadedDocument, Names, ReferenceIndex, Resolution, SlugList, neighbor_refs, normalized_refs,
-    relation_note_for,
+    relation_note_for, tail_of,
 };
 
 use crate::adjacency::Adjacency;
@@ -177,7 +177,7 @@ fn listed_aliases(
     let mut seen: HashSet<&str> = HashSet::with_capacity(node_documents.len() * 2);
     for document in node_documents {
         let slug = document.slug();
-        let tail = slug.rsplit('/').next().unwrap_or(slug);
+        let tail = tail_of(slug);
         let declared = document.frontmatter().text("slug").unwrap_or("");
         for name in [slug, tail, declared] {
             let name = trim(name);

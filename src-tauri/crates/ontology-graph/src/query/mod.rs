@@ -8,8 +8,10 @@
 
 mod containment_steps;
 mod domain_lookup;
+mod edge_patterns;
 mod edge_rows;
 pub(crate) mod graph_shape;
+mod hub_ranking;
 mod name_counts;
 mod node_mask;
 mod node_resolution;

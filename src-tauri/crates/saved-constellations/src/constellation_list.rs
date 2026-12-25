@@ -75,13 +75,7 @@ pub fn list_constellations(collections: &Collections) -> Vec<Constellation> {
             counts.1 += usize::from(item.ontology);
         }
     }
-    let mut folders: Vec<&Folder> = collections
-        .folders
-        .iter()
-        .filter(|folder| folder.constellation.is_some())
-        .collect();
-    folders.sort_by(|left, right| arranged(left, right));
-    folders
+    constellation_folders(collections)
         .into_iter()
         .filter_map(|folder| {
             let facts = folder.constellation.as_ref()?;

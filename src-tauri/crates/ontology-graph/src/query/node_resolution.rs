@@ -2,7 +2,7 @@
 
 use answer_format::whitespace::trim;
 
-use vault_document::Resolution;
+use vault_document::{Resolution, tail_of};
 
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::query_error::QueryError;
@@ -10,8 +10,9 @@ use crate::query::query_error::QueryError;
 /// The most slugs a not-found sentence offers.
 const SUGGESTION_LIMIT: usize = 3;
 
-fn last_segment(slug: &str) -> &str {
-    let tail = slug.rsplit('/').next().unwrap_or(slug);
+/// The last segment of a slug, or the slug itself when it ends with `/`.
+pub fn last_segment(slug: &str) -> &str {
+    let tail = tail_of(slug);
     if tail.is_empty() { slug } else { tail }
 }
 

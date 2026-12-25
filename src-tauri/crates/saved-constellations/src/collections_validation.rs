@@ -222,17 +222,13 @@ fn folder_of(value: &Value) -> Result<Folder, String> {
 }
 
 /// A folder that is its own parent, or whose chain of parents comes back to it or loops.
-fn check_acyclic(folders: &[Folder], folder: &Folder) -> Result<(), String> {
+fn check_acyclic(by_id: &HashMap<&str, &Folder>, folder: &Folder) -> Result<(), String> {
     let Some(parent) = &folder.parent_id else {
         return Ok(());
     };
     if *parent == folder.id {
         return Err("A collection folder cannot contain itself.".to_string());
     }
-    let by_id: HashMap<&str, &Folder> = folders
-        .iter()
-        .map(|each| (each.id.as_str(), each))
-        .collect();
     let mut visited: HashSet<&str> = HashSet::new();
     let mut cursor = Some(parent.as_str());
     while let Some(current) = cursor {
@@ -360,8 +356,12 @@ pub fn validate(document: &Map<String, Value>) -> Result<Collections, String> {
             return Err("A collection folder has a missing parent.".to_string());
         }
     }
+    let by_id: HashMap<&str, &Folder> = folders
+        .iter()
+        .map(|folder| (folder.id.as_str(), folder))
+        .collect();
     for folder in &folders {
-        check_acyclic(&folders, folder)?;
+        check_acyclic(&by_id, folder)?;
     }
     let mut items: Vec<Item> = Vec::with_capacity(item_values.len());
     let mut item_ids: HashSet<String> = HashSet::new();
