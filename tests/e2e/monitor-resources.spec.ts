@@ -425,7 +425,7 @@ test("an amount is picked, kept and switched off again, and Clear is there witho
 test("a disk that runs out is said on every tab, and a press opens Resources", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.ruleRunsOut });
   const short = page.locator('[data-vital="disk"]');
-  for (const tab of ["worktrees", "sessions"]) {
+  for (const tab of ["worktrees", "timeline"]) {
     await page.getByTestId(`monitor-tab-${tab}`).click();
     await expect(short).toHaveText("Disk 61 GB left");
   }
