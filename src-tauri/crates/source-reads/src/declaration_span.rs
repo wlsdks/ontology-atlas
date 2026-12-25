@@ -1,11 +1,11 @@
-//! Where a declaration ends and which declaration a symbol names, read from the outline and the
-//! indentation of the lines: a declaration runs to the line before the next one at its own indent
+//! Where a declaration ends and which declaration a symbol names. A syntax tree says where; for a
+//! language read line by line, a declaration runs to the line before the next one at its own indent
 //! or shallower, trailing blank lines left off.
 
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
 use crate::source_lines::{Lines, indent_at};
 
-/// Which neighbours end a declaration.
+/// Which neighbours end a declaration whose own end is not known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ends {
     /// Any listed declaration, a re-export or a heading too.
@@ -21,6 +21,9 @@ pub fn declaration_end(
     declaration: &OutlineDeclaration,
     ends: Ends,
 ) -> usize {
+    if let Some(last_line) = declaration.last_line {
+        return last_line.min(lines.len());
+    }
     let indent = indent_at(lines, declaration.line);
     let next = declarations.iter().find(|candidate| {
         candidate.line > declaration.line
@@ -48,8 +51,19 @@ pub fn declares(declaration: &OutlineDeclaration, name: &str) -> bool {
             .is_some_and(|before| before.ends_with('.'))
 }
 
+/// The type a declaration is a body of: `Cart` for `Cart`, for the Rust blocks `Cart<T>` and
+/// `fmt::Display for shop::Cart<T>`.
+fn owner_named_by(name: &str) -> &str {
+    let subject = name
+        .rsplit_once(" for ")
+        .map_or(name, |(_, subject)| subject);
+    let path = subject.split(['<', ' ']).next().unwrap_or(subject);
+    path.rsplit("::").next().unwrap_or(path)
+}
+
 /// The declaration a symbol names. An exact name wins (Go outlines `Node.Subscribe`); `Owner.member`
-/// otherwise finds the member inside its owner (Python, TypeScript); a bare name also finds a Go
+/// otherwise finds the member inside its owner (Python, TypeScript) or in any block that adds to it
+/// (a Rust `impl`, a part of a C# class); a bare name also finds a Go
 /// method declared on any receiver. Among several (typing overloads before the implementation),
 /// the one with the longest body.
 pub fn find_declaration<'a>(
@@ -83,25 +97,22 @@ pub fn find_declaration<'a>(
         return longest(exact);
     }
     if let Some((owner, member)) = symbol.split_once('.') {
-        let owner_declaration = longest(
-            code.iter()
-                .copied()
-                .filter(|declaration| declaration.name == owner)
-                .collect(),
-        )?;
-        let owner_end = declaration_end(
-            lines,
-            declarations,
-            owner_declaration,
-            Ends::AtAnyDeclaration,
-        );
+        let bodies: Vec<(usize, usize)> = code
+            .iter()
+            .filter(|declaration| owner_named_by(&declaration.name) == owner)
+            .map(|body| {
+                let end = declaration_end(lines, declarations, body, Ends::AtAnyDeclaration);
+                (body.line, end)
+            })
+            .collect();
         return longest(
             code.iter()
                 .copied()
                 .filter(|declaration| {
                     declaration.name == member
-                        && declaration.line > owner_declaration.line
-                        && declaration.line <= owner_end
+                        && bodies.iter().any(|(first, last)| {
+                            declaration.line > *first && declaration.line <= *last
+                        })
                 })
                 .collect(),
         );
@@ -183,5 +194,45 @@ mod tests {
         );
         let member = find_declaration(lines, &outline.declarations, "InventoryService.RemoveItem");
         assert_eq!(member.map(|found| found.line), Some(9));
+    }
+
+    #[test]
+    fn a_body_holds_nothing_that_stands_between_it_and_the_next_declaration() {
+        for (path, text, last) in [
+            (
+                "a.js",
+                "function run() {\n  go();\n}\nregister(other());\nfunction next() {}\n",
+                3,
+            ),
+            (
+                "a.py",
+                "def run():\n    go()\n\nif __name__ == \"__main__\":\n    other()\n",
+                2,
+            ),
+            (
+                "a.rs",
+                "fn run() {\n    go();\n}\n\n/// Of the next.\n#[test]\nfn next() {}\n",
+                3,
+            ),
+        ] {
+            let cut = SourceLines::new(text);
+            let outline = outline_file(text, path);
+            let run = find_declaration(cut.lines(), &outline.declarations, "run").expect("run");
+            let end = declaration_end(cut.lines(), &outline.declarations, run, Ends::AtCode);
+            assert_eq!(end, last, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_member_is_found_in_every_block_of_its_owner() {
+        let text = "struct Cart<T>(T);\nimpl<T> Cart<T> {\n    fn add() {}\n    fn total() {}\n}\nimpl<T> fmt::Display for Cart<T> {\n    fn fmt() {}\n}\nimpl Other {\n    fn gone() {}\n}\n";
+        let cut = SourceLines::new(text);
+        let outline = outline_file(text, "cart.rs");
+        let line_of = |symbol| {
+            find_declaration(cut.lines(), &outline.declarations, symbol).map(|found| found.line)
+        };
+        assert_eq!(line_of("Cart.total"), Some(4));
+        assert_eq!(line_of("Cart.fmt"), Some(7));
+        assert_eq!(line_of("Cart.gone"), None);
     }
 }

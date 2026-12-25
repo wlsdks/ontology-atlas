@@ -472,7 +472,14 @@ fn read_js(path: &str, lines: &[&str], imports: &mut Imports) {
     }
 }
 
-fn read_python(path: &str, lines: &[&str], imports: &mut Imports) {
+/// Reads the imports of `source_lines`. A `#` starts a comment wherever it stands: no import
+/// statement holds a text it could be part of.
+fn read_python(path: &str, source_lines: &[&str], imports: &mut Imports) {
+    let lines: Vec<&str> = source_lines
+        .iter()
+        .map(|line| line.split('#').next().unwrap_or(line))
+        .collect();
+    let lines = lines.as_slice();
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         if utf16::len(line) > LINE_CHARS {
@@ -710,5 +717,16 @@ mod tests {
         let rust = SourceLines::new("use crate::ledger::{balance, total as sum};\n");
         let imports = read_imports("src/lib.rs", rust.lines());
         assert!(imports.names.contains_key("balance") && imports.names.contains_key("sum"));
+    }
+
+    #[test]
+    fn a_comment_beside_a_python_import_is_no_part_of_the_name() {
+        let python = SourceLines::new(
+            "from .a import one  # noqa: F401\nfrom .b import (  # (ours)\n    two,  # old, kept\n    three as four,\n)\n",
+        );
+        let imports = read_imports("pkg/mod.py", python.lines());
+        let mut names: Vec<&str> = imports.names.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["four", "one", "two"]);
     }
 }

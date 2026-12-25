@@ -44,12 +44,8 @@ fn declarations_of(file: &SurveyedFile, root: &SourceRoot) -> Vec<DeclarationRow
         file.reading
             .iter()
             .flat_map(|read| &read.declarations)
-            .map(|declaration| OutlineDeclaration {
-                line: declaration.line,
-                kind: declaration.kind.into(),
-                name: declaration.name.clone(),
-                signature: declaration.signature.clone(),
-            })
+            .cloned()
+            .map(OutlineDeclaration::from)
             .collect()
     };
     declared

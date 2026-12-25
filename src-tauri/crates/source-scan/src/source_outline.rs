@@ -58,6 +58,8 @@ impl DeclarationKind {
 pub struct Declaration {
     /// 1-based.
     pub line: usize,
+    /// The line its text ends on.
+    pub last_line: usize,
     pub kind: DeclarationKind,
     pub name: String,
     pub signature: String,
@@ -112,6 +114,7 @@ pub fn outline_parsed(parsed: &ParsedSource<'_>) -> Outline {
             let line = at.start_position().row;
             outline.declarations.push(Declaration {
                 line: line + 1,
+                last_line: last_row(at) + 1,
                 kind,
                 name,
                 signature: outline_signature(lines.get(line).copied().unwrap_or("")),
@@ -121,6 +124,13 @@ pub fn outline_parsed(parsed: &ParsedSource<'_>) -> Outline {
         stack.extend(next.into_iter().rev());
     }
     finish(outline)
+}
+
+/// The last row that holds text of `node`: one that ends with a line break ends on the row before.
+fn last_row(node: Node<'_>) -> usize {
+    let end = node.end_position();
+    let ends_with_break = end.column == 0 && end.row > node.start_position().row;
+    end.row - usize::from(ends_with_break)
 }
 
 fn finish(mut outline: Outline) -> Outline {

@@ -12,7 +12,8 @@ use repository_survey::{is_js_space, js_regex};
 use crate::posix_path::extname;
 use crate::source_lines::SourceLines;
 use source_scan::{
-    DeclarationKind, OUTLINE_DECLARATION_LIMIT, SourceLanguage, outline_signature, outline_text,
+    Declaration, DeclarationKind, OUTLINE_DECLARATION_LIMIT, SourceLanguage, outline_signature,
+    outline_text,
 };
 
 const LINE_CHARACTERS: usize = 1000;
@@ -74,9 +75,23 @@ impl From<DeclarationKind> for OutlineKind {
 pub struct OutlineDeclaration {
     /// 1-based.
     pub line: usize,
+    /// The line its text ends on; `None` from a line scanner, which does not see it.
+    pub last_line: Option<usize>,
     pub kind: OutlineKind,
     pub name: String,
     pub signature: String,
+}
+
+impl From<Declaration> for OutlineDeclaration {
+    fn from(declaration: Declaration) -> Self {
+        Self {
+            line: declaration.line,
+            last_line: Some(declaration.last_line),
+            kind: declaration.kind.into(),
+            name: declaration.name,
+            signature: declaration.signature,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,12 +168,7 @@ pub fn outline_file(text: &str, path: &str) -> FileOutline {
                     declarations: outline
                         .declarations
                         .into_iter()
-                        .map(|declaration| OutlineDeclaration {
-                            line: declaration.line,
-                            kind: declaration.kind.into(),
-                            name: declaration.name,
-                            signature: declaration.signature,
-                        })
+                        .map(OutlineDeclaration::from)
                         .collect(),
                     truncated: outline.truncated,
                 },
@@ -173,7 +183,7 @@ pub fn outline_file(text: &str, path: &str) -> FileOutline {
         }
         Scanner::Markdown => scan_lines(text, language, markdown_sections),
         Scanner::Ruby => scan_lines(text, language, ruby_declarations),
-        Scanner::CSharp => scan_lines(text, language, curly_brace_declarations),
+        Scanner::CSharp => scan_lines(text, language, csharp_declarations),
         Scanner::Php => scan_lines(text, language, php_declarations),
     }
 }
@@ -225,6 +235,7 @@ impl Collector {
         }
         self.declarations.push(OutlineDeclaration {
             line: index + 1,
+            last_line: None,
             kind,
             name: name.to_string(),
             signature: outline_signature(line),
@@ -358,39 +369,77 @@ const NOT_A_DECLARATION: [&str; 20] = [
 ];
 
 static CSHARP_TYPE: LazyLock<Regex> = LazyLock::new(|| {
-    js_regex(r"(?:^|\s)(class|interface|enum\s+class|enum|object|struct|record)\s+([A-Za-z_]\w*)")
-});
-/// No C# line starts with `fun`; the branch stays because the script server's scanner for C# also
-/// reads the keyword, and an outline must list what that one lists.
-static CSHARP_FUN_KEYWORD: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
-        r"^(?:(?:public|private|protected|internal|open|override|abstract|final|inline|suspend|operator|infix|tailrec|external|expect|actual|companion)\s+)*fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?([A-Za-z_]\w*)\s*\(",
+        r"^(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|ref|file|unsafe|new)\s+)*(class|interface|enum|struct|record(?:\s+(?:class|struct))?)\s+([A-Za-z_]\w*)",
     )
 });
+static CSHARP_ATTRIBUTES: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^(?:\[[^\[\]]*\]\s*)+"));
 static CSHARP_MEMBER_NAME: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r"\b([A-Za-z_]\w*)\s*(?:<[^<>]*>\s*)?\("));
-static CSHARP_MEMBER_TAIL: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^[\w\s,.<>\[\]:?]*$"));
+/// A name after at least one modifier or type, which no call has.
+static CSHARP_TYPED_MEMBER: LazyLock<Regex> = LazyLock::new(|| {
+    js_regex(
+        r"^((?:[\w.?]+(?:<[^()]*>)?(?:\[[\s,]*\])*\??\s+)+)(?:[\w.]+\.)?([A-Za-z_]\w*)\s*(?:<[^<>()]*>\s*)?\(",
+    )
+});
+static CSHARP_MEMBER_TAIL: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^[\w\s,.<>\[\]:?()]*$"));
+/// Words that open a statement and stand before a call in it.
+const CSHARP_STATEMENT_WORDS: [&str; 8] = [
+    "await", "case", "else", "goto", "new", "return", "throw", "yield",
+];
+/// The most lines the parameters of one member are followed over.
+const CSHARP_HEADER_LINES: usize = 40;
 
-fn csharp_member_name(trimmed: &str) -> Option<String> {
-    let close = trimmed.rfind(')')?;
-    if !trimmed.ends_with('{') {
+/// The member a line declares. Its header may run over several lines, and its body open on the
+/// header's last line, on the next one, or be one expression.
+fn csharp_member_name(lines: &[&str], index: usize) -> Option<String> {
+    let first = trim_js(lines.get(index)?);
+    let mut header = CSHARP_ATTRIBUTES.replace(first, "").into_owned();
+    if !header.contains('(') {
         return None;
     }
-    let tail = trimmed.get(close + 1..trimmed.len() - 1)?;
-    if !CSHARP_MEMBER_TAIL.is_match(tail) {
+    let mut last = index;
+    while header.matches('(').count() > header.matches(')').count() {
+        last += 1;
+        if last - index >= CSHARP_HEADER_LINES {
+            return None;
+        }
+        header.push(' ');
+        header.push_str(trim_js(lines.get(last)?));
+    }
+    let typed_member = CSHARP_TYPED_MEMBER.captures(&header).and_then(|found| {
+        let before = found.get(1)?.as_str().split_whitespace().next()?;
+        let is_statement = CSHARP_STATEMENT_WORDS.contains(&before);
+        (!is_statement).then(|| found.get(2).map(|name| name.as_str().to_string()))?
+    });
+    if typed_member.is_some() {
+        return typed_member;
+    }
+    let opened = if let Some(opened) = header.strip_suffix('{') {
+        opened
+    } else {
+        let next = lines.get(last + 1..)?.iter().map(|line| trim_js(line));
+        next.into_iter()
+            .find(|line| !line.is_empty())
+            .filter(|line| *line == "{")?;
+        &header
+    };
+    // Without a type before it only a constructor or a member after `;` on the line is left.
+    let close = opened.rfind(')')?;
+    if !CSHARP_MEMBER_TAIL.is_match(opened.get(close + 1..)?) {
         return None;
     }
-    let from = trimmed
+    let from = opened
         .get(..close)
         .and_then(|before| before.rfind(';'))
         .map_or(0, |at| at + 1);
     CSHARP_MEMBER_NAME
-        .captures(trimmed.get(from..close)?)
+        .captures(opened.get(from..close)?)
         .and_then(|found| found.get(1))
         .map(|name| name.as_str().to_string())
 }
 
-fn curly_brace_declarations(lines: &[&str], out: &mut Collector) {
+fn csharp_declarations(lines: &[&str], out: &mut Collector) {
     for (index, line) in lines.iter().enumerate() {
         let trimmed = trim_js(line);
         if trimmed.is_empty()
@@ -400,18 +449,13 @@ fn curly_brace_declarations(lines: &[&str], out: &mut Collector) {
         {
             continue;
         }
-        let indent = indent_of(line);
-        if let Some(found) = CSHARP_TYPE.captures(trimmed) {
+        let declared = CSHARP_ATTRIBUTES.replace(trimmed, "");
+        if let Some(found) = CSHARP_TYPE.captures(&declared) {
             let word = found.get(1).map_or("", |word| word.as_str());
-            let kind = match word
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .as_str()
-            {
-                "enum" | "enum class" => OutlineKind::Enum,
-                "interface" => OutlineKind::Interface,
-                "struct" => OutlineKind::Struct,
+            let kind = match word.split_whitespace().last() {
+                Some("enum") => OutlineKind::Enum,
+                Some("interface") => OutlineKind::Interface,
+                Some("struct") => OutlineKind::Struct,
                 _ => OutlineKind::Class,
             };
             if let Some(name) = found.get(2) {
@@ -419,19 +463,7 @@ fn curly_brace_declarations(lines: &[&str], out: &mut Collector) {
             }
             continue;
         }
-        if let Some(name) = CSHARP_FUN_KEYWORD
-            .captures(trimmed)
-            .and_then(|found| found.get(1))
-        {
-            let kind = if indent == 0 {
-                OutlineKind::Function
-            } else {
-                OutlineKind::Method
-            };
-            out.add(index, kind, name.as_str(), line);
-            continue;
-        }
-        if let Some(member) = csharp_member_name(trimmed)
+        if let Some(member) = csharp_member_name(lines, index)
             && !NOT_A_DECLARATION.contains(&member.as_str())
         {
             out.add(index, OutlineKind::Method, &member, line);
@@ -500,5 +532,65 @@ mod tests {
             ]
         );
         assert!(is_line_scanned("services/InventoryService.php"));
+    }
+
+    #[test]
+    fn a_csharp_member_is_listed_however_its_body_is_written_and_a_statement_never_is() {
+        let text = "\
+[ApiController]
+public partial class Cart : ICart
+{
+    private readonly List<int> rows = new();
+    public Cart(
+        ILogger<Cart> logger,
+        object sender)
+    {
+        logger.Log(\"class Fake \");
+    }
+    [HttpGet(\"/total\")] public async Task<int> Total(int a, object sender)
+    {
+        foreach (Record record in rows)
+        {
+            Use(record);
+        }
+        var sum = Sum(rows);
+        if (sum > 0)
+        {
+            return Sum(rows);
+        }
+        await Save(sum);
+        return rows.Select(row => Twice(row)).Sum();
+    }
+    int Twice(int a) => a * 2;
+    public bool IsOpen() {
+        return true;
+    }
+}
+public record struct Money(int Cents);
+public interface ICart
+{
+    Task<int> Total(int a, object sender);
+}
+";
+        let listed: Vec<(usize, String)> = outline_file(text, "Cart.cs")
+            .declarations
+            .into_iter()
+            .map(|declaration| (declaration.line, declaration.name))
+            .collect();
+        let expected = [
+            (2, "Cart"),
+            (5, "Cart"),
+            (11, "Total"),
+            (25, "Twice"),
+            (26, "IsOpen"),
+            (30, "Money"),
+            (31, "ICart"),
+            (33, "Total"),
+        ];
+        let expected: Vec<(usize, String)> = expected
+            .iter()
+            .map(|(line, name)| (*line, (*name).to_string()))
+            .collect();
+        assert_eq!(listed, expected);
     }
 }
