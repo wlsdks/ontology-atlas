@@ -94,10 +94,10 @@ impl Asked {
 
     #[track_caller]
     fn answers_like_git(&self, after: &str) {
-        for args in [&STATUS[..], &COUNT] {
+        for (question, args) in [("status", &STATUS[..]), ("count", &COUNT)] {
             let shown = |answer: Vec<u8>| String::from_utf8_lossy(&answer).replace('\0', "\n");
             let (kept, plain) = (shown(self.ask(args)), shown(self.plain(args)));
-            assert_eq!(kept, plain, "`git {}` after {after}", args[0]);
+            assert_eq!(kept, plain, "the {question} after {after}");
         }
     }
 
@@ -378,7 +378,7 @@ impl Drawn {
     }
 
     fn one_of<'a, T>(&mut self, all: &'a [T]) -> &'a T {
-        &all[self.below(all.len())]
+        all.get(self.below(all.len())).expect("one of them")
     }
 }
 
@@ -441,9 +441,12 @@ fn step_by_chance(repo: &Path, drawn: &mut Drawn) -> String {
             let rule = *drawn.one_of(&["* text\n", "*.txt ident\n", "#\n", "* -text\n"]);
             write(repo, &inside(".gitattributes"), rule);
         }
-        10 => write(repo, ".git/info/exclude", ["*.log\n", "m*\n"][number % 2]),
+        10 => {
+            let rule = *drawn.one_of(&["*.log\n", "m*\n"]);
+            write(repo, ".git/info/exclude", rule);
+        }
         11 => {
-            let line_ends = ["input", "true", "false"][number % 3];
+            let line_ends = *drawn.one_of(&["input", "true", "false"]);
             git(&["config", "core.autocrlf", line_ends]);
         }
         12 => git(&["add", "-A"]),
@@ -580,7 +583,7 @@ mod kept {
         assert_eq!(fs::read(&own).expect("an index"), before);
 
         asked.answers_like_git("nothing");
-        assert_eq!(asked.kept_files(), [index.clone()], "the same one");
+        assert_eq!(asked.kept_files(), std::slice::from_ref(&index), "the same");
         plain_git(&asked.repo, &["commit", "-q", "--allow-empty", "-m", "two"]);
         write(&asked.repo, "a.txt", "two\n");
         plain_git(&asked.repo, &["add", "a.txt"]);
@@ -647,9 +650,12 @@ mod kept {
             ask(tree);
         }
         assert_eq!(asked.kept_files().len(), 32);
-        fs::remove_dir_all(&trees[33]).expect("removed");
+        let [.., stays, _, deleted] = trees.as_slice() else {
+            panic!("three of them");
+        };
+        fs::remove_dir_all(deleted).expect("removed");
         plain_git(&asked.repo, &["worktree", "remove", "tree32"]);
-        ask(&trees[31]);
+        ask(stays);
         assert_eq!(asked.kept_files().len(), 30);
     }
 

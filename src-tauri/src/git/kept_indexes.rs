@@ -21,7 +21,7 @@ impl PageIndexes {
 
     pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         let held = app.try_state::<Self>();
-        held.map(|held| held.inner().clone()).unwrap_or_default()
+        held.map_or_default(|held| held.inner().clone())
     }
 
     pub(super) fn kept(&self) -> Option<&KeptIndexes> {
@@ -31,7 +31,7 @@ impl PageIndexes {
 
 /// Removes all of them. An index names the files of its repository, so it goes with a folder taken
 /// off the list; those of the others are made anew at their next question.
-pub(crate) fn forget_kept_indexes(app: &AppHandle) {
+pub(crate) fn clear_kept_indexes(app: &AppHandle) {
     if let Some(kept) = PageIndexes::of(app).kept() {
         kept.clear();
     }
@@ -64,17 +64,18 @@ mod tests {
         let rows = shown(&none);
         assert_eq!(rows.as_array().map(Vec::len), Some(2));
         assert_eq!(changed_file_count(&scratch.vault(), &none), Some(2));
-        for asks in [
-            |vault: &str, indexes: &PageIndexes| drop(repository_changes(vault, indexes)),
-            |vault: &str, indexes: &PageIndexes| drop(changed_file_count(vault, indexes)),
-        ] {
+        let asks: [fn(&str, &PageIndexes) -> bool; 2] = [
+            |vault, indexes| repository_changes(vault, indexes).is_ok(),
+            |vault, indexes| changed_file_count(vault, indexes).is_some(),
+        ];
+        for ask in asks {
             let indexes = PageIndexes::inside(&cache);
             assert_eq!(
                 Listing::read(&scratch.work).expect("a listing").files.len(),
                 2
             );
             assert!(!of_this_process.exists(), "a step that changes files");
-            asks(&scratch.vault(), &indexes);
+            assert!(ask(&scratch.vault(), &indexes));
             let kept = fs::read_dir(&of_this_process).expect("the folder");
             assert_eq!(kept.count(), 1);
             assert_eq!(shown(&indexes), rows);

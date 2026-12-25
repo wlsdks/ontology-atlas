@@ -109,7 +109,7 @@ fn per_briefed_path(
 
 /// Name, old name and stamp of each changed file of the repository at `vault`.
 fn changed_files(vault: &str) -> Vec<(String, Option<String>, String)> {
-    let changes = json!(repository_changes(&vault, &PageIndexes::default()).unwrap_or_default());
+    let changes = json!(repository_changes(vault, &PageIndexes::default()).unwrap_or_default());
     let rows = changes["rows"].as_array().cloned().unwrap_or_default();
     rows.iter()
         .map(|row| {

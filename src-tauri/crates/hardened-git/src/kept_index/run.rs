@@ -99,7 +99,7 @@ impl KeptRun {
             return Verdict::AskAgain;
         }
         if let (Some(read), Some(Some((folders, _)))) = (read, found)
-            && self.is_past(&read, &folders)
+            && is_past(&self.worktree.root, self.began, &read, &folders)
         {
             self.change_kept_index(|index| {
                 if fs::rename(&file, &index.file.0).is_ok() {
@@ -128,40 +128,39 @@ impl KeptRun {
             change(&mut kept);
         }
     }
+}
 
-    /// Whether everything `git` wrote down had last changed before the second this run began in, and
-    /// lies on the file system of the working tree.
-    #[cfg(unix)]
-    fn is_past(&self, read: &IndexRead<'_>, folders: &[Vec<u8>]) -> bool {
-        use std::os::unix::fs::MetadataExt;
-        let is_past = |changed: i64| u64::try_from(changed).is_ok_and(|at| at < self.began);
-        let root = &self.worktree.root;
-        let Ok(device) = fs::symlink_metadata(root).map(|root| root.dev()) else {
-            return false;
-        };
-        let is_folder_past = |folder: &Path| {
-            fs::symlink_metadata(folder)
-                .is_ok_and(|found| found.dev() == device && is_past(found.ctime()))
-                && fs::symlink_metadata(folder.join(".gitignore"))
-                    .map_or(true, |found| is_past(found.ctime()))
-        };
-        let is_elsewhere = |folder: &Vec<u8>| {
-            let folder = printed_path(folder).map(|folder| fs::symlink_metadata(root.join(folder)));
-            folder.is_none_or(|found| found.is_ok_and(|found| found.dev() != device))
-        };
-        read.last_change < self.began
-            && !read.folders.iter().any(is_elsewhere)
-            && is_folder_past(root)
-            && folders.iter().all(|folder| {
-                printed_path(folder).is_some_and(|folder| is_folder_past(&root.join(folder)))
-            })
-    }
+/// Whether everything `git` wrote down of the working tree `root` had last changed before the second
+/// `began`, and lies on the disk of that folder.
+#[cfg(unix)]
+fn is_past(root: &Path, began: u64, read: &IndexRead<'_>, folders: &[Vec<u8>]) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let is_past = |changed: i64| u64::try_from(changed).is_ok_and(|at| at < began);
+    let Ok(device) = fs::symlink_metadata(root).map(|root| root.dev()) else {
+        return false;
+    };
+    let is_folder_past = |folder: &Path| {
+        fs::symlink_metadata(folder)
+            .is_ok_and(|found| found.dev() == device && is_past(found.ctime()))
+            && fs::symlink_metadata(folder.join(".gitignore"))
+                .map_or(true, |found| is_past(found.ctime()))
+    };
+    let is_elsewhere = |folder: &Vec<u8>| {
+        let folder = printed_path(folder).map(|folder| fs::symlink_metadata(root.join(folder)));
+        folder.is_none_or(|found| found.is_ok_and(|found| found.dev() != device))
+    };
+    read.last_change < began
+        && !read.folders.iter().any(is_elsewhere)
+        && is_folder_past(root)
+        && folders.iter().all(|folder| {
+            printed_path(folder).is_some_and(|folder| is_folder_past(&root.join(folder)))
+        })
+}
 
-    /// Nothing is kept there (`super::rules::keeps_every_change`).
-    #[cfg(not(unix))]
-    fn is_past(&self, _: &IndexRead<'_>, _: &[Vec<u8>]) -> bool {
-        false
-    }
+/// Nothing is kept there (`super::rules::keeps_every_change`).
+#[cfg(not(unix))]
+fn is_past(_: &Path, _: u64, _: &IndexRead<'_>, _: &[Vec<u8>]) -> bool {
+    false
 }
 
 /// `None` where one of `folders` holds a repository.

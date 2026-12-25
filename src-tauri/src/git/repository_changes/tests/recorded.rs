@@ -241,7 +241,7 @@ fn recorded() -> [(&'static str, Vec<Value>); 2] {
     let mut record = |state: &str, planted: &Planted, vault: &str| {
         let answer = steady(planted, changes_of(vault));
         changes.push(call(state, answer));
-        let count = changed_file_count(&vault, &PageIndexes::default());
+        let count = changed_file_count(vault, &PageIndexes::default());
         counts.push(call(state, json!(count)));
     };
     let every = every_kind();

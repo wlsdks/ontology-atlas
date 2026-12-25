@@ -11,7 +11,7 @@ mod lines;
 mod recorded;
 
 fn changes_of(vault: &str) -> Value {
-    let answer = repository_changes(&vault, &PageIndexes::default()).expect("the read goes well");
+    let answer = repository_changes(vault, &PageIndexes::default()).expect("the read goes well");
     serde_json::to_value(answer).unwrap()
 }
 
