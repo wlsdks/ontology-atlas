@@ -1,27 +1,10 @@
-//! A Windows GUI app's console children open a console window of their own,
-//! one flash per curl, git or node call. Every spawn goes through
-//! `hide_console`; elsewhere it does nothing.
+//! The app's own spawns each go through `hide_console`, which the tests here hold.
 
-use std::process::Command;
-
-/// `CREATE_NO_WINDOW`: the child runs without a console window.
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-pub(crate) fn hide_console(command: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    command
-}
+pub(crate) use machine_calls::no_console::hide_console;
 
 #[cfg(test)]
 mod tests {
-    use super::hide_console;
     use std::path::Path;
-    use std::process::Command;
 
     /// Programs that never start on Windows (macOS or Linux only) or that are
     /// GUI programs with no console to hide.
@@ -153,24 +136,5 @@ mod tests {
             found.is_empty(),
             "call no_console::hide_console on these commands: {found:?}"
         );
-    }
-
-    #[test]
-    fn a_hidden_child_still_runs_and_reports_its_output() {
-        #[cfg(windows)]
-        let mut command = {
-            let mut c = Command::new("cmd");
-            c.args(["/C", "echo hidden"]);
-            c
-        };
-        #[cfg(not(windows))]
-        let mut command = {
-            let mut c = Command::new("sh");
-            c.args(["-c", "echo hidden"]);
-            c
-        };
-        let output = hide_console(&mut command).output().unwrap();
-        assert!(output.status.success());
-        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "hidden");
     }
 }
