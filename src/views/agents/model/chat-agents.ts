@@ -10,7 +10,7 @@ import { chatLaneOf, FEATURED_RUNTIME_IDS, RUNTIME_OF_CLIENT, type AgentClient, 
 export interface ChatAgentEntry {
   /** The registry id: the key the chat, the doctor and the test ids share. */
   id: string;
-  /** The product's name: an MCP target's name for its adapter, so one product wears one name. */
+  /** The name in this list of chats. Claude Code is the program; its maker lets a product call the agent in a menu "Claude". */
   label: string;
   runtime: AcpRuntimeStatus;
   client: AgentClient | null;
@@ -66,7 +66,7 @@ export function chatAgentListOf(
       const chats = isGuardedRuntime(runtime.id, runtime.isolated);
       return {
         id: runtime.id,
-        label: client?.name ?? runtime.label,
+        label: runtime.id === 'claude-acp' ? 'Claude' : client?.name ?? runtime.label,
         runtime,
         client,
         // Installing or signing in brings no chat here, so neither is offered as its next step.

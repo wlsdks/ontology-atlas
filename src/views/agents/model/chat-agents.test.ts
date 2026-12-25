@@ -35,7 +35,7 @@ describe('chat agent list', () => {
     );
     expect(ids(list.here)).toEqual(['claude-acp', 'codex-acp', 'zeta']);
     expect(ids(list.available)).toEqual(['cursor', 'gemini', 'alpha']);
-    expect(list.here[0]!.label).toBe('Claude Code');
+    expect(list.here[0]!.label).toBe('Claude');
     expect(list.here[2]!.client).toBeNull();
   });
 

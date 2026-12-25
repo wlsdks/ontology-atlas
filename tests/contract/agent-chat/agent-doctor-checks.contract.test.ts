@@ -26,7 +26,7 @@ const DOCTOR_RS = readFileSync(join(process.cwd(), 'src-tauri', 'src', 'acp', 'd
 
 /** Pulls just the strings out of `pub(crate) const <NAME>: &[&str] = &[ "a", "b" ];`. */
 function constList(name: string): string[] {
-  const block = new RegExp(`const ${name}: &\\[&str\\] = &\\[([^\\]]*)\\]`).exec(DOCTOR_RS);
+  const block = new RegExp(`const ${name}: &\\[&str\\] =\\s*&\\[([^\\]]*)\\]`).exec(DOCTOR_RS);
   if (!block) throw new Error(`could not find ${name} in acp/doctor.rs`);
   return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }

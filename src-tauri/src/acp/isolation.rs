@@ -1,44 +1,46 @@
-mod credential_mirror;
+mod copied_sign_in;
 mod current_login;
 mod keychain;
 mod login_lock;
 mod removal;
 mod sign_in;
+mod sign_in_question;
 
-pub(crate) use current_login::{ClaudeFolder, CurrentLogin, holds_app_login};
+#[cfg(target_os = "macos")]
+pub(crate) use copied_sign_in::end_copy_at_start;
+pub(crate) use current_login::{ClaudeFolder, CurrentLogin};
 #[cfg(all(target_os = "macos", test))]
 pub(crate) use keychain::test_support as test_keychain;
-pub(crate) use login_lock::{hold_login, hold_questions};
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn test_sign_in_item(config_dir: &Path) -> String {
+    keychain::sign_in_items(config_dir).remove(0)
+}
+pub(crate) use login_lock::hold_login;
 pub(crate) use removal::{
-    KeptSignIn, NotRemoved, PASSWORD_DIALOG_TIME, clear_app_folder, gone, kept_for,
-    remove_app_login, remove_tree,
+    KeptSignIn, NotRemoved, PASSWORD_DIALOG_TIME, chatted_before, clear_app_folder, gone, kept_for,
+    remove_tree,
 };
 pub(crate) use sign_in::{
-    SIGN_IN_FOLDER_ENV, SignInPress, StillRunning, is_under_way as sign_in_is_under_way,
+    SIGN_IN_FOLDER_ENV, SignInPress, SignInWay, StillRunning, is_under_way as sign_in_is_under_way,
     sign_in_command, signed_in_here, stop_sign_in, stop_sign_in_for,
 };
 #[cfg(all(unix, test))]
 pub(crate) use sign_in::{
     TEST_ATTEMPTS, is_running as sign_in_is_running, tests::sign_in_isolated,
 };
+pub(crate) use sign_in_question::{ANSWER_WAIT, About, StillAsked, ask, hold_questions};
 
 use std::path::{Path, PathBuf};
 
-use super::bounded_command::{LOGIN_PROBE_TIMEOUT, bounded_output};
 use super::registry::chat_eligible;
-#[cfg(target_os = "macos")]
-use credential_mirror::claude_credentials_service;
-use credential_mirror::{Mirrored, mirror_terminal_login};
-use current_login::{CopyOutcome, note_copy};
-#[cfg(target_os = "macos")]
-use keychain::{Lookup, look_up, tidy_away};
 
 /// Only measured executors: guessed env vars or credential files silently break login.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct IsolationSpec {
     pub id: &'static str,
     pub config_env: &'static str,
-    /// Linked, not copied, so isolation keeps the login working.
+    /// Where the tool keeps the folder's sign-in when no keychain does. Codex's is a link to the
+    /// terminal's; Claude's is Claude's own.
     pub credentials_file: &'static str,
     pub user_config_dir: &'static str,
     /// The settings file `prepare_isolated_config` writes, whose presence says the folder is prepared.
@@ -51,6 +53,11 @@ pub(crate) struct IsolationSpec {
 impl IsolationSpec {
     pub(crate) fn dir(&self, app_data_dir: &Path) -> PathBuf {
         app_data_dir.join("agent-config").join(self.id)
+    }
+
+    /// Codex's own terms for a sign-in per folder are unread, so its folder links the terminal's file.
+    pub(crate) fn links_terminal_login(&self) -> bool {
+        self.id == "codex-acp"
     }
 
     /// Claude Code on macOS keeps a login in a keychain item named after the folder; Codex keeps
@@ -254,40 +261,61 @@ args = []
 OATLAS_WRITE_CONSENT = "on"
 "#;
 
-/// Rewrites our settings every time so the gate cannot be left open by an edit, and
-/// links credentials instead of copying secrets. No original credentials means no link.
+/// Rewrites our settings every time so the gate cannot be left open by an edit. A Codex folder links
+/// the terminal's login file instead of copying it; none there means no link. Claude signs in for its
+/// folder itself, and what an earlier version copied or linked there ends first.
 pub(crate) fn prepare_isolated_config(
     runtime_id: &str,
     app_data_dir: &Path,
     home: Option<&Path>,
-    cli: Option<&Path>,
-    path_env: &str,
 ) -> Result<PathBuf, String> {
-    let (spec, dir) = prepare_folder(runtime_id, app_data_dir)?;
-    if let Some(home) = home {
-        bring_terminal_login(spec, &dir, home, cli, path_env)?;
+    let (spec, dir) = prepare_folder(
+        runtime_id,
+        app_data_dir,
+        #[cfg(target_os = "macos")]
+        super::bounded_command::KEYCHAIN_PROBE_TIMEOUT,
+    )?;
+    if let Some(home) = home.filter(|_| spec.links_terminal_login()) {
+        let source = home.join(spec.user_config_dir).join(spec.credentials_file);
+        if source.exists() {
+            link_credentials(&source, &dir.join(spec.credentials_file))?;
+        }
     }
     Ok(dir)
 }
 
-/// The folder for a sign-in the person is about to make in it: the gate is in place, the terminal's
-/// login is not copied, and a link to the terminal's file is taken down so the new sign-in is not
-/// written through it.
+/// The folder for a sign-in the person is about to make in it. They are at the keyboard, so macOS may
+/// ask for the password before a sign-in they did not make here goes. `Err` when it stays, and then no
+/// sign-in may start over it.
 pub(crate) fn prepare_for_sign_in(
     runtime_id: &str,
     app_data_dir: &Path,
 ) -> Result<PathBuf, String> {
-    let (spec, dir) = prepare_folder(runtime_id, app_data_dir)?;
-    let file = dir.join(spec.credentials_file);
-    if file.is_symlink() {
-        std::fs::remove_file(&file).map_err(|err| format!("credentials-link-failed:{err}"))?;
+    let (spec, dir) = prepare_folder(
+        runtime_id,
+        app_data_dir,
+        #[cfg(target_os = "macos")]
+        PASSWORD_DIALOG_TIME,
+    )?;
+    if !spec.links_terminal_login() {
+        copied_sign_in::end_unmarked(
+            &dir,
+            #[cfg(target_os = "macos")]
+            PASSWORD_DIALOG_TIME,
+        )
+        .map_err(|kept| kept.to_string())?;
     }
     Ok(dir)
 }
 
+/// What a start answers while a copy that must not be used is still in the keychain; the chat then
+/// shows its sign-in card, whose press waits for the person's password.
+const SIGN_IN_NEEDED: &str = "sign-in-needed";
+
 fn prepare_folder(
     runtime_id: &str,
     app_data_dir: &Path,
+    #[cfg(target_os = "macos")] keychain_limit: std::time::Duration,
 ) -> Result<(&'static IsolationSpec, PathBuf), String> {
     // Unmeasured executors report not isolated: a guessed env var silently breaks login.
     let spec =
@@ -295,6 +323,17 @@ fn prepare_folder(
 
     let dir = spec.dir(app_data_dir);
     std::fs::create_dir_all(&dir).map_err(|err| format!("config-dir-failed:{err}"))?;
+
+    if !spec.links_terminal_login() {
+        // Before the settings, whose presence says that an earlier version prepared the folder.
+        #[cfg(target_os = "macos")]
+        copied_sign_in::end_copy(&dir, keychain_limit)
+            .map_err(|kept| format!("{SIGN_IN_NEEDED}:{kept}"))?;
+        let file = dir.join(spec.credentials_file);
+        if file.is_symlink() {
+            std::fs::remove_file(&file).map_err(|err| format!("credentials-link-failed:{err}"))?;
+        }
+    }
 
     let settings = if spec.id == "codex-acp" {
         ISOLATED_CODEX_CONFIG.to_owned()
@@ -307,150 +346,6 @@ fn prepare_folder(
     Ok((spec, dir))
 }
 
-/// Copies the terminal's login into the folder, or links its file. Not while a sign-in started
-/// here runs for the folder: the person is replacing that login.
-fn bring_terminal_login(
-    spec: &IsolationSpec,
-    dir: &Path,
-    home: &Path,
-    cli: Option<&Path>,
-    path_env: &str,
-) -> Result<(), String> {
-    if sign_in::is_running(dir) {
-        return Ok(());
-    }
-    let mirrored = if spec.id == "claude-acp" {
-        mirror_terminal_login(dir, home)
-    } else {
-        Mirrored::Nothing
-    };
-    let source = home.join(spec.user_config_dir).join(spec.credentials_file);
-    let link = dir.join(spec.credentials_file);
-    match mirrored {
-        Mirrored::InKeychain => {
-            // Once the keychain carries the login, the symlink comes down, or Claude Code
-            // migrates the linked file over the mirror. Only a symlink is removed, never a real file.
-            if link.is_symlink() {
-                let _ = std::fs::remove_file(&link);
-            }
-            note_copy(dir, CopyOutcome::Worked);
-        }
-        _ if source.exists() => {
-            let linked = link_credentials(&source, &link);
-            note_copy(
-                dir,
-                match linked {
-                    Ok(()) => CopyOutcome::Worked,
-                    Err(_) => CopyOutcome::NotLinked,
-                },
-            );
-            linked?;
-            // Clear the shadow only once the link exists; otherwise the app-side entry may be
-            // the only working login.
-            clear_shadowing_credentials(dir, cli, path_env);
-        }
-        #[cfg(target_os = "macos")]
-        Mirrored::WriteFailed => {
-            note_copy(dir, CopyOutcome::KeychainRefused(std::time::Instant::now()));
-        }
-        Mirrored::Nothing => {}
-    }
-    Ok(())
-}
-
-/// Claude Code reads the keychain before the linked file, so an app-folder item
-/// shadows the link. Failure is silent so a blocked keychain never stops the app.
-fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: &str) {
-    #[cfg(target_os = "macos")]
-    {
-        let service = claude_credentials_service(config_dir);
-        // Check first: deleting a missing item can raise a macOS approval dialog.
-        if look_up(&service) != Lookup::Present {
-            return;
-        }
-
-        // Never delete an item that still works; ask the CLI rather than trust timestamps,
-        // which a failed refresh re-stamps. Without the CLI, do nothing.
-        let Some(cli) = cli else {
-            return;
-        };
-        let probe = isolated_status_command(cli, config_dir, path_env);
-        let Some(stdout) = bounded_output(probe, LOGIN_PROBE_TIMEOUT) else {
-            return;
-        };
-        if !claude_status_is_logged_out(&stdout) {
-            return;
-        }
-
-        tidy_away(&["-s", &service]);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (config_dir, cli, path_env);
-    }
-}
-
-/// `claude auth status` for the app's folder, in the session's cleared environment: an
-/// inherited `ANTHROPIC_API_KEY` answers "logged in" for a folder the session cannot use.
-fn isolated_status_command(cli: &Path, config_dir: &Path, path_env: &str) -> std::process::Command {
-    let mut command = std::process::Command::new(cli);
-    crate::child_process::no_console::hide_console(&mut command);
-    crate::child_process::working_dir::run_from_temp_dir(&mut command);
-    super::launch::runtime_environment::apply_runtime_environment(
-        &mut command,
-        "claude-acp",
-        path_env,
-    );
-    command
-        .args(["auth", "status"])
-        .env("CLAUDE_CONFIG_DIR", config_dir);
-    command
-}
-
-/// Measures the folder the app uses, not the user's. `None` when it cannot ask.
-pub(crate) fn probe_isolated_logged_out(
-    cli: &Path,
-    config_dir: &Path,
-    path_env: &str,
-) -> Option<bool> {
-    let stdout = bounded_output(
-        isolated_status_command(cli, config_dir, path_env),
-        LOGIN_PROBE_TIMEOUT,
-    )?;
-    // Unparseable is neither logged in nor out.
-    serde_json::from_str::<serde_json::Value>(stdout.trim())
-        .ok()?
-        .get("loggedIn")?
-        .as_bool()
-        .map(|logged_in| !logged_in)
-}
-
-/// `None` outside macOS.
-pub(crate) fn shadow_credentials_present(config_dir: &Path) -> Option<bool> {
-    #[cfg(target_os = "macos")]
-    {
-        match look_up(&claude_credentials_service(config_dir)) {
-            Lookup::Present => Some(true),
-            Lookup::Absent => Some(false),
-            Lookup::Unanswered => None,
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = config_dir;
-        None
-    }
-}
-
-/// True only for an explicit `loggedIn: false`; a wrong "dead" would delete a working login.
-#[cfg(any(target_os = "macos", test))]
-fn claude_status_is_logged_out(stdout: &str) -> bool {
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(stdout.trim()) else {
-        return false;
-    };
-    value.get("loggedIn") == Some(&serde_json::Value::Bool(false))
-}
-
 pub(crate) fn config_env_for(runtime_id: &str) -> Option<&'static str> {
     isolation_for(runtime_id).map(|s| s.config_env)
 }
@@ -461,8 +356,6 @@ pub(crate) fn prepare_runtime_isolation(
     runtime_id: &str,
     app_data_dir: &Path,
     home: Option<&Path>,
-    cli: Option<&Path>,
-    path_env: &str,
 ) -> Result<(&'static str, PathBuf), String> {
     // Eligibility first: an unmeasured gate must never reach a conversation, even if
     // the app could isolate its config (decision (111)).
@@ -472,7 +365,7 @@ pub(crate) fn prepare_runtime_isolation(
     let env = config_env_for(runtime_id)
         .ok_or_else(|| format!("permission-gate-unsupported:{runtime_id}"))?;
     let _login = hold_login(runtime_id);
-    let dir = prepare_isolated_config(runtime_id, app_data_dir, home, cli, path_env)
+    let dir = prepare_isolated_config(runtime_id, app_data_dir, home)
         .map_err(|reason| format!("isolation-failed:{reason}"))?;
     Ok((env, dir))
 }
