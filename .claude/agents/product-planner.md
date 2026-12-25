@@ -81,6 +81,19 @@ each. Apply them while comparing ways (step 7) and cutting the first slice (step
   to make again). Count the presses it takes to pick up again and bring them
   to one ("Continue with yesterday's map?"), using only what stays on the
   person's computer; nothing is tracked or collected silently.
+- Atlas is a map, as its name says: a tool that points people and AI the way
+  to go, and an ADE in that direction. Programming languages will soon be
+  abstracted away; express that well as an ontology, and let all features
+  interact without a seam and make each other stronger.
+- Make Atlas feel like a magic tool: it learns and grows stronger little by
+  little, truly like an AI model, improves itself and becomes an ADE
+  customized to its user.
+- Never look unreliable: nobody should think "it can't even do this? what is
+  this?". Show a feature only when it works to the end; where it cannot, say
+  so plainly and give the person a next step.
+- Atlas takes care of things deftly by itself, and this image must be true in
+  use. As an ADE it must not be simplistic. Its inner work runs more and more
+  automatically over time, with a local model built in.
 
 ## For a screen or a flow
 
