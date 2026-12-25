@@ -39,6 +39,9 @@ All 7,600 Rust tests ran once with the look, and none left a program. A test pla
 made the run red. Five tests failed for the new folder alone: they filled two files with the first 90 letters of their
 path, and with a longer folder name both files were the same. They now use the end of the path.
 
+The look found a real case before it was merged. A test of our command guards uses a stand-in that never answers, and left
+nine programs for up to 30 seconds after each run. The stand-in now ends with the test.
+
 Stopping a run by Ctrl-C was one way such programs came to be. We did it twice in the middle of five tests, with the tests
 as they were before their repair: 12 programs stayed each time, and the look found and ended all of them.
 
