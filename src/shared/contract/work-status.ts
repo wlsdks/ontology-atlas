@@ -1,5 +1,5 @@
 // Generated from the Rust types; do not edit. Regenerate with
-// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p work-screen --lib generated_types`.
 
 import type { Reading } from './reading';
 

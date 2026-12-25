@@ -1,7 +1,6 @@
 //! What each act of Work status can change in a test, for the crash at each step.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 #[cfg(target_os = "macos")]
 use std::time::Duration;
@@ -15,26 +14,19 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
 
-use super::{PERSON, app, process, repository_in};
+use super::{PERSON, app, git, process, repository_in};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::pressed::Acts;
 #[cfg(target_os = "macos")]
 use crate::work_status::build_output::stand_in::{built, on_a_made_up_disk};
 use crate::work_status::operations;
-use crate::work_status::process_signal::{SignalSender, Stops};
 use crate::work_status::running::Running;
+use crate::work_status::{SignalSender, Stops};
 
 pub(super) const REMOVAL: &str = "work_status_cleanup";
 #[cfg(target_os = "macos")]
 const HOUR: Duration = Duration::from_hours(1);
-
-pub(super) fn git(folder: &Path, args: &[&str]) {
-    let ran = Command::new("git").args(args).current_dir(folder).output();
-    let ran = ran.unwrap();
-    let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(ran.status.success(), "git {args:?}: {said}");
-}
 
 /// A repository whose branch `feat/one` is merged and pushed, and still stands in a worktree.
 pub(super) struct Merged {

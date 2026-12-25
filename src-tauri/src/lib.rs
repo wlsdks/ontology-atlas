@@ -42,6 +42,7 @@ use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
+use work_screen::{harness_conflicts, work_status};
 // The stand-in programs of the tests, under the name they had here.
 #[cfg(all(test, unix))]
 use test_git_settings as test_program;
@@ -59,7 +60,6 @@ mod connectors;
 mod features;
 mod git;
 mod gray_area;
-mod harness_conflicts;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -81,7 +81,6 @@ mod update_offer;
 mod webview_verify;
 #[cfg(test)]
 mod work_screen_tests;
-mod work_status;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
