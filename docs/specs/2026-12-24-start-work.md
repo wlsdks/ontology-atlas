@@ -388,4 +388,3 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   narrow window becomes one panel in the other's place. A waiting row shows its whole command and is itself the button, so
   **Answer in its terminal** and **See commits** leave it. Plain terminals moved from tabs over the agent to the result panel.
   Counting, the order held while a folder is read, largest first, and files as plain text until slice 4b stand.
-||||||| be3e15d2c0
