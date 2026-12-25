@@ -10,7 +10,7 @@ export type ValidationAnswerTo<Type extends ValidationQuestion['type']> = Extrac
 
 /**
  * What is wrong with, or unsaid in, the folder held at `at`, and the only caller of
- * `open_vault_validation` (`src-tauri/src/open_vault/validation.rs`). Rejects with an
+ * `open_vault_validation` (`src-tauri/crates/vault-screens/src/open_vault/validation.rs`). Rejects with an
  * `OpenVaultError` code, `note-unknown`, `note-unread` or `too-many-notes`, or `no-runtime` outside
  * the app. A question that names notes goes through `askInParts`.
  */

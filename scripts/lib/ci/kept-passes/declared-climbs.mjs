@@ -19,9 +19,20 @@ const boundary = 'src-tauri/crates/confined-files';
 
 export const DECLARED_CLIMBS = {
   'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
-    why: 'looks for the ids of agent programs in the shipped source of the app crate and of the page',
+    why: 'looks for the ids of agent programs in the shipped source of the app crate, of `agent-hosting` and of the page',
     climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
-    reads: ['src', 'src-tauri/src'],
+    reads: [
+      'src',
+      'src-tauri/src',
+      'src-tauri/crates/agents-at-work/src',
+      'src-tauri/crates/build-output-clearing/src',
+      'src-tauri/crates/computer-load/src',
+      'src-tauri/crates/session-reading/src',
+      'src-tauri/crates/agent-hosting/src',
+      'src-tauri/crates/work-screen/src',
+      'src-tauri/crates/worktree-cleanup/src',
+      'src-tauri/crates/worktree-files/src',
+    ],
     notRead: ['tests'],
   },
   [`${boundary}/src/absorbed_file.rs`]: {
@@ -144,17 +155,27 @@ export const DECLARED_CLIMBS = {
     notRead: ['src/features'],
     holds: 'format!("src/features/{folder}/contract.ts")',
   },
-  'src-tauri/src/git/identity/test_support.rs': {
+  'src-tauri/crates/shown-changes/src/test_support/of_a_person.rs': {
     why: 'holds the recorded Git answers to Rust; its `git` runs in a temporary folder',
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
-  'src-tauri/src/git/snapshot/tests.rs': {
+  'src-tauri/crates/session-reading/src/agent_sessions/tests.rs': {
+    why: 'holds the recorded answer to Rust; its `git` runs in a temporary folder, where it plants `.claude`',
+    climbs: [],
+    reads: ['tests/fixtures/git-screen'],
+    notRead: ['.claude'],
+  },
+  'src-tauri/crates/work-screen/src/work_status/worktrees/tests.rs': {
+    why: 'its `git` runs in a temporary folder, where it plants a worktree\'s record',
+    climbs: [],
+  },
+  'src-tauri/crates/git-review/src/snapshot/tests.rs': {
     why: 'holds one recorded Git answer to Rust; its `git` runs in a temporary folder',
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
-  'src-tauri/src/git/tests/screen_answers.rs': {
+  'src-tauri/crates/git-review/src/tests/screen_answers.rs': {
     why: 'holds the recorded Git answers to Rust; its `git` runs in a temporary folder',
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
@@ -165,7 +186,7 @@ export const DECLARED_CLIMBS = {
     reads: ['docs/experiments', 'tests/fixtures/experiment-records'],
     notRead: ['README.md', 'docs', 'samples'],
   },
-  'src-tauri/src/library/note_vault/tests.rs': {
+  'src-tauri/crates/source-library/src/library/note_vault/tests.rs': {
     why: 'walks a temporary vault, looks above it for a Git folder, and lists the records set aside there',
     climbs: [
       'if !temp.ancestors().any(|folder| folder.join(".git").exists())',
@@ -174,13 +195,13 @@ export const DECLARED_CLIMBS = {
       'while let Some((current, within)) = folders.pop()',
     ],
   },
-  'src-tauri/src/llm/agent_turn/tests/door_scan.rs': {
+  'src-tauri/crates/vault-agent/src/llm/agent_turn/tests/door_scan.rs': {
     why: 'resolves a module name',
     climbs: ['resolved.pop()'],
   },
-  'src-tauri/src/open_vault/search/filters_tests.rs': {
+  'src-tauri/crates/vault-screens/src/open_vault/search/filters_tests.rs': {
     why: 'opens two vaults of the repository',
-    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(path)'],
+    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")) .join("../../..") .join(path)'],
     reads: ['docs/ontology', 'samples/storefront'],
   },
   'src-tauri/src/transports/page/tests.rs': {
@@ -190,11 +211,14 @@ export const DECLARED_CLIMBS = {
     reads: ['src/features/*/contract.ts', 'src/shared/contract'],
     notRead: ['src'],
   },
-  'src-tauri/crates/granted-vault/src/index.rs': {
+  'src-tauri/crates/vault-search/src/index.rs': {
+    why: 'climbs only from one temporary folder to the other beside it',
+    climbs: ['let climbed = granted.join("..").join(other.file_name().unwrap())'],
+  },
+  'src-tauri/crates/granted-vault/src/taking_off.rs': {
     why: 'climbs only in temporary folders: between granted ones, and to where a record is kept',
     climbs: [
       '"path": folder.parent().unwrap()',
-      'let climbed = granted.join("..").join(other.file_name().unwrap())',
       'let relative = PathBuf::from("../".repeat(up)).join(vault.strip_prefix("/").unwrap())',
       'let undo = agent_undo::UndoStore::new(place.parent().unwrap(), &map)',
       'let undo = agent_undo::UndoStore::new(place.parent().unwrap(), root)',
@@ -202,17 +226,20 @@ export const DECLARED_CLIMBS = {
       'let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &map)',
     ],
   },
-  'src-tauri/src/work_status/load/tests.rs': {
+  'src-tauri/crates/computer-load/src/load/tests.rs': {
     why: 'searches the Rust sources of the app and of every crate',
-    climbs: ['while let Some(path) = unread.pop()'],
-    reads: ['src-tauri/crates'],
+    climbs: [
+      'let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")',
+      'while let Some(path) = unread.pop()',
+    ],
+    reads: ['src-tauri/src', 'src-tauri/crates'],
     notRead: ['src', 'tests'],
   },
-  'src-tauri/src/workarounds/count/tests.rs': {
+  'src-tauri/crates/workarounds/src/count/tests.rs': {
     why: 'only its ignored timing counts the repository; the others count one they make',
     root: 'this_repository',
     climbs: [
-      'Path::new(env!("CARGO_MANIFEST_DIR")) .parent() .expect("src-tauri sits in the repository") .to_path_buf()',
+      'Path::new(env!("CARGO_MANIFEST_DIR")) .ancestors() .nth(3) .expect("the crate sits in src-tauri/crates of the repository") .to_path_buf()',
       'let root = this_repository()',
     ],
     reads: [],

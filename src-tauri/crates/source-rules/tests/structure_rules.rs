@@ -1,14 +1,13 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4, T6, T8 and I3 of every operation, T16 to T18, T20 and T23 to T25 of the app crate, R-LIFE-6 of every
-//! shipped crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
+//! T1 to T4, T6, T8 and I3 of every operation, T16 to T18, T20, T24, T25 and R11 of the app crate, R-LIFE-6 of every
+//! shipped crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1 and R4,
 //! whose lists are `src-tauri/shrinking-lists.toml`. And over every crate, its tests included, the
 //! rules on names, lints, features and variables (`tree_names.rs`, `tree_switches.rs`).
 //!
 //! It does not see:
 //! - an operation's name in a test: a wrong one fails that test;
-//! - an edge that only a test makes, or one through a `*` the root passes on;
-//! - a command behind a front door named through `use crate::git as other` or `use crate::git::*`;
+//! - an edge that only a test makes, or anything the root lends by a `*`;
 //! - an edge spelled by a macro another module defines;
 //! - `Child::kill`: the standard library sends nothing once the child is collected.
 
@@ -37,8 +36,6 @@ mod linked_crates;
 mod machine_reads;
 #[path = "structure_rules/marks.rs"]
 mod marks;
-#[path = "structure_rules/module_cycles.rs"]
-mod module_cycles;
 #[path = "app_files_inventory/names_in_use.rs"]
 mod names_in_use;
 #[path = "structure_rules/operations.rs"]
@@ -107,12 +104,16 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     let files = tree_names::files(&workspace());
     let mut misnamed = tree_names::type_name_offences(&files);
     misnamed.extend(tree_names::test_name_offences(&files));
-    misnamed.extend(front_doors::offences(&files));
+    let areas = service_crates::folders(&workspace(), "area").into_iter();
+    let areas = areas.map(|(name, _)| name.replace('-', "_")).collect();
+    let root = std::fs::read_to_string(workspace().join(front_doors::ROOT)).expect("the root");
+    let lent = front_doors::lent(&root, &areas);
+    assert!(lent.contains("vault"), "the root lends {lent:?}");
+    misnamed.extend(front_doors::offences(&files, &lent));
     misnamed.extend(front_doors::second_clients(&files));
-    misnamed.extend(front_doors::past_the_lenders(&files));
     misnamed.extend(front_doors::past_its_line(&files));
     misnamed.extend(front_doors::past_the_vault(&files));
-    misnamed.extend(front_doors::past_who_lends(&files));
+    misnamed.extend(front_doors::past_the_root(&files, &areas));
     let linked = shipped_source::linked_by(&shipped_source::manifest(&workspace()));
     misnamed.extend(linked_crates::offences(&linked, &files));
     let mut offenders = tree_names::offenders(&files);
@@ -156,7 +157,6 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     app.now.spelled_before_the_rules = before_the_rules;
     offences.extend(unread);
     offences.extend(app.misplaced);
-    offences.extend(module_cycles::offence(&app.now.edges));
     offences.extend(machine_reads::offences(&source.modules));
     offences.extend(turns::offences(&source.modules));
     offences.extend(turns::second_rights(&source.modules));

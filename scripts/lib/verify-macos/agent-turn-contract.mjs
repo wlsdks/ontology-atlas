@@ -1,7 +1,7 @@
 /**
  * What one agent turn and one Stop in the built app must leave behind, read from three places
  * that do not trust each other: the probe's record of the panel and the turn's channel
- * (`src-tauri/src/webview_verify/agent_turn_verify.js`), the scripted runner's request log
+ * (`src-tauri/src/app_shell/webview_verify/agent_turn_verify.js`), the scripted runner's request log
  * (`agent-turn-provider.mjs`), and the vault's audit file. Every check returns problems as
  * sentences; an absent value is a problem, never a pass.
  */

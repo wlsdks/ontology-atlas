@@ -71,9 +71,9 @@ const EVERY_CRATE = [
 
 /** Files whose change may be version fields alone. */
 export const VERSION_FILES =
-  /^(?:package\.json|mcp\/package\.json|src-tauri\/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|src\/acp-registry\.json|crates\/[^/]+\/Cargo\.toml|crates\/mcp-server\/surface\/registry\.json))$/;
+  /^(?:package\.json|mcp\/package\.json|src-tauri\/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|crates\/agent-hosting\/src\/acp-registry\.json|crates\/[^/]+\/Cargo\.toml|crates\/mcp-server\/surface\/registry\.json))$/;
 
-const ACP_REGISTRY = 'src-tauri/src/acp-registry.json';
+const ACP_REGISTRY = 'src-tauri/crates/agent-hosting/src/acp-registry.json';
 const TOML_VERSION = /^version\s*=\s*"[^"]*"\s*$/;
 const JSON_VERSION = /^\s*"(?:version|serverVersion)"\s*:\s*"[^"]*",?\s*$/;
 const REGISTRY_CUTOFF = /^\s*"npmDependencyCutoff"\s*:\s*"[^"]*",?\s*$/;
@@ -305,19 +305,19 @@ export function withoutComments(text) {
 }
 
 /**
- * Each package with the members whose folder (`crates/<name>/`) its Rust names added to its `deps`, or
+ * Each package with the members whose folder (`crates/<name>/`, or `../<name>/` from a crate beside it) its Rust names added to its `deps`, or
  * to its `testDeps` when only its tests name it, the repository paths its sources read as `reads` and
  * those only its tests read as `testReads`. `filesOf` gives a package's Rust as `[{ file, text }]`.
  */
 export function withSourceReads(graph, filesOf) {
   const folders = graph.packages
     .filter((pkg) => pkg.name !== APP_PACKAGE)
-    .map((pkg) => ({ name: pkg.name, marker: `crates/${path.posix.basename(pkg.dir)}/` }));
+    .map((pkg) => ({ name: pkg.name, marker: new RegExp(`crates/${path.posix.basename(pkg.dir)}/|"(?:\\.\\./)+${path.posix.basename(pkg.dir)}/`) }));
   return {
     packages: graph.packages.map((pkg) => {
       const files = filesOf(pkg).map(({ file, text }) => ({ isTest: TEST_FILE.test(file), text: withoutComments(text) }));
       const foldersIn = (isTest) => folders
-        .filter(({ name, marker }) => name !== pkg.name && files.some((each) => each.isTest === isTest && each.text.includes(marker)))
+        .filter(({ name, marker }) => name !== pkg.name && files.some((each) => each.isTest === isTest && marker.test(each.text)))
         .map(({ name }) => name);
       const deps = new Set([...pkg.deps, ...foldersIn(false)]);
       const testDeps = new Set([...(pkg.testDeps ?? []), ...foldersIn(true)].filter((name) => !deps.has(name)));

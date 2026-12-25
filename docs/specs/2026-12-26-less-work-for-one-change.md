@@ -81,6 +81,31 @@ The sum that would make it: 118 s become about 14 (H2 leaves about 10, H4 2, H3 
 | H11 | tests whose answer changes with no change: a clock, a race | count work (names asked, programs started) in place of seconds | — | the red runs it caused, each run again in full | a slowdown lands that only the clock would show |
 | H10 | waiting for our own heavy work | one heavy job for one session | — | waiting, not work | — |
 
+**What the first day showed** (2026-12-26). No change has been checked for a tenth yet, and nothing below is shipped but what says so.
+
+| | Seen | State |
+|---|---|---|
+| H1 | 1,325 s became 1,109 s of processor time | on `main` |
+| H2 | on 15 small crates a fault picked 427 to 508 of 1,972 tests, but they hold half of the time: the same 402 tests are picked for every change, since what they read is known only by crate. Without them it picked 0.1 to 1.4 % | 3 of 13 named faults tried, none missed, but only one of them made a test fail: no proof. Next: write down once which files each test really opens |
+| H6 | asking for one crate alone compiles a median of 54 units again that `--workspace` has; over 61 crates 1,783 units against 1,021 | to do: one selection for every command |
+| H6 | `site-data`, a program only tests use, was built as one that ships: 307 s in a new worktree, 68 s as the tests are built | in the areas' branch |
+| H7 | one discard starts Git 99 times over six kinds of changed file. The first reader gave up each time and saved none | the likely cause is corrected, no run has shown it |
+| H10 | with one slot, the step in it was given twice the workers; a stopped step's compilers ran on without a slot | the first on `main`, the second in the areas' branch |
+| H12 | 2,040 tests of the app reach the same code of ours as another test, 711 less than another. With other input that is often a real test, so this is where to look and no verdict | list only |
+| H12 | the other way round: with `#` taken from the marks that force quotes, 463 tests passed. Atlas reads the text back whole all the same; another YAML reader would drop what follows ` #` | one line in a test holds it |
+
+**The bench** (B1), our own idea for H6 and H8. Worktrees hold text and never compile. One warm checkout at one path
+compiles and tests for all, one request after another; the answer is kept by content, and the slice, the push and the
+landing only ask for it. What went wrong in our test of 2026-12-19 cannot, since a changed file is always written anew at one
+path. In three toy worktrees 192 turns gave no stale answer, and the control, which kept old file times, gave 2 in 12. Not
+tried on this repository. Before it may answer for one, it needs: a lock without a time limit, a refusal when a build
+reads an ignored file, the end of the whole process group, no answer kept after a retry, the release of macOS in the
+key, and a full run from nothing in CI, which also builds each crate alone.
+
+Where nine tenths can be expected, once H2 knows the files of each test: a leaf crate, and a change to tests alone. Not in the
+app crate, whose test program alone takes 20 of 118 s to build, nor below the MCP server, 230 of whose 328 tests
+start a program we build. So S40 is a condition of this plan and not a rival.
+
 The order: whether a test is needed (H12), what it costs when it runs (H7, H1, H11), when it runs (H2), and then
 the building (H3 to H6). H2 is tried first where it can fail: planted faults through a direct call, a trait object, a table, a file read at
 run time and a child program. One miss narrows or ends it.
@@ -141,6 +166,7 @@ The owner's terms of 2026-12-26: neither today's design nor one that others made
 
 ## Revisions
 
+- 2026-12-26: first results and the bench added. H2 alone halves the time; the order stays.
 - 2026-12-26: H6 no longer shares one build folder. Cargo compares file times, so a worktree that takes its turn can
   build nothing and run another one's code; our own test of 2026-12-19 met it too.
 - 2026-12-26: H2 ships in the shadow first. It runs everything and writes down what it would have left out; it leaves

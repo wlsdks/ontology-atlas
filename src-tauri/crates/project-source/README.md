@@ -10,7 +10,7 @@ files `git status` reports as changed, and the filtered status. A folder without
 of names, sizes and times. Names are composed (NFC) and ordered by code point; no file-count cut
 applies. The vault folder inside the source is left out of both.
 
-The app's screens ask this crate too (`src-tauri/src/project_source/screen.rs`), so a receipt is
+The app's screens ask this crate too (`src-tauri/crates/source-library/src/project_source/screen.rs`), so a receipt is
 judged by one rule whoever wrote it. The project graph hash orders slugs and relation lists by
 UTF-16 code unit, never by a collator, because receipts written before the app asked here are still
 compared with it (`tests/fixtures/project-graph-hash-cases.json`).

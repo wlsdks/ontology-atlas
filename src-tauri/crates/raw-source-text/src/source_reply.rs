@@ -1,5 +1,5 @@
 //! What a screen is told of one source: what was read and the facts of the bytes it was read from,
-//! or the coded reason nothing was. The app's commands (`src-tauri/src/source_text.rs`) and the
+//! or the coded reason nothing was. The app's commands (`src-tauri/crates/vault-screens/src/source_text.rs`) and the
 //! `site-data` program the browser tests ask both answer with these, so the shape and the codes are
 //! written once.
 

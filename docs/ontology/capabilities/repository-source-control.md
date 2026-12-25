@@ -13,13 +13,13 @@ created_by: "agent:ontology-atlas-scripts"
 
 Shows every changed file of the whole Git repository around the open folder, and commits the files a person ticked.
 
-A commit takes each file as it was shown or none: a file that changed since then stops it (`src-tauri/src/git/repository_commit.rs:L297-L300`), and what else is staged stays staged (`src-tauri/src/git/repository_commit.rs:L312-L320`).
+A commit takes each file as it was shown or none: a file that changed since then stops it (`src-tauri/crates/git-review/src/repository_commit.rs:L297-L300`), and what else is staged stays staged (`src-tauri/crates/git-review/src/repository_commit.rs:L312-L320`).
 
 ## Includes
 - Changed files, their lines, and the commit history of the current branch.
 - Fetch, Pull and Push for that branch.
 - Discarding one file's change, with a way to put it back.
-- Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/src/git/merge_stop/finish.rs:L25-L34`).
+- Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Excludes
 - Reading the changes by concept: `capabilities/vault-git-history`.
@@ -27,4 +27,4 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Rebasing, and creating or switching branches.
 
 ## Uncertainty
-- Read from `src/views/git/`, `src/widgets/git-repository/` and the `src-tauri/src/git/` modules for changes, commit, discard, push and pull. Of a stopped merge only the check before finishing was read here.
+- Read from `src/views/git/`, `src/widgets/git-repository/` and the `src-tauri/crates/git-review/src/` modules for changes, commit, discard, push and pull. Of a stopped merge only the check before finishing was read here.

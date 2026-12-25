@@ -25,7 +25,7 @@ A folder inside a Git repository needs no choice, whether it is the repository's
 below it: once the bound read answers that no source is recorded, the page asks for the Git work tree
 the folder lies in and reads it as a chosen one is, through the grant opening the folder gave
 (decision 304ae050 already reads that repository on Git). The native side decides which work tree that
-is (`git_enclosing_repository`, `src-tauri/src/git/enclosing.rs`); `historySource` in
+is (`git_enclosing_repository`, `src-tauri/crates/git-history/src/enclosing.rs`); `historySource` in
 `src/shared/lib/project-source/history-source.ts` orders it after a pick and the binding. A recorded
 or unreadable binding, an ungranted repository, a home folder kept in Git and the `~/Ontology Atlas`
 container keep the answers below. The title bar names the repository after the page, and when it has
@@ -51,7 +51,7 @@ here: the same offer names the old path, and its press replaces it. Cancelling t
 ## Last work
 
 The last section of Merged is the last work that changed code (`src/views/change-briefing/ui/last-work/`, read by
-`last_work` in `src-tauri/src/git/briefing/last_work.rs`). On a branch ahead of the integration branch
+`last_work` in `src-tauri/crates/git-history/src/briefing/last_work.rs`). On a branch ahead of the integration branch
 it is every commit the branch adds; on the integration branch, the newest first-parent commit or merge
 that changed a code file. Works of documents, tests, generated files or data alone are passed over and
 counted in the sentence under the title. A branch of several commits is titled by its name, with the
@@ -112,7 +112,7 @@ the questions that can be told are still asked.
 - On the right: the place in the heap with Previous and Next, the two answers, each with what it does, and
   **Not sure, next question**, which writes nothing.
 - Under both: the cited lines as they were when the document was last checked beside what they are now
-  (`cited_code`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
+  (`cited_code`, `src-tauri/crates/document-recheck/src/recheck/cited.rs`), the most changed place first, changed words
   marked. Lines that stayed the same open and close under one line that says so, and stand open when none of
   the cited lines changed. This box keeps at least 20rem however much stands above it, the Git name's
   fields or a long list of commits, and the page scrolls. A place that is withheld or unread says so in one line; one whose file or lines are
@@ -137,7 +137,7 @@ A concept is asked about for one of these reasons:
   is not followed. A part that cites a missing file stands under **File gone**,
   whatever else it cites changed. A part stands under **Tidy-up commits only**,
   where one press answers all of them, only when every commit since its document was last checked,
-  on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git
+  on every file it cites, says it only tidied code (`src-tauri/crates/document-recheck/src/recheck/since.rs`); when Git
   cannot say, it stands by how much of its cited code changed.
 - **Could not be checked**: a cited file that could not be read.
 - **Names a file that is gone**: a concept whose text names a file Git no longer has, with the date it
@@ -197,7 +197,7 @@ answer stands under the buttons with its Undo. A settled row stays
 away only for the reason and the change it was settled for: a later change of its code, or a decision
 raised on it, lists the part again, and so does a branch without the mark: while a reading still names a
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
-commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
+commit the row was listed at (`src-tauri/crates/document-recheck/src/recheck/listed.rs`): when the document or a file the
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
 the list is read again. A document with an edit nobody has committed is said to be that, before any
 press: its question offers **See this document in Git** in the place of **Still right**, and the one press for
@@ -344,7 +344,7 @@ that was on screen at their last look, whatever their dates, and the Merged tab 
 are not counted, and zero and unknown both show the plain tab, because this computer cannot know that the remote is quiet.
 
 - **Where the list starts.** Rust keeps the bookmark and finds the list (`merged_since`,
-  `src-tauri/src/git/briefing/since_look.rs`; [`ARCHITECTURE.md`](../ARCHITECTURE.md) says where the bookmark lies). The page
+  `src-tauri/crates/git-history/src/briefing/since_look.rs`; [`ARCHITECTURE.md`](../ARCHITECTURE.md) says where the bookmark lies). The page
   tells it the newest commit of the list drawn, ten seconds after the first pointer move, key press or scroll in the window in
   use (`src/views/change-briefing/model/use-look-kept.ts`), and again every ten minutes while somebody stays on any part of
   Merged. The start does not move during a visit, so merges fetched meanwhile join the list, but not while one of its commits

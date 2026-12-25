@@ -3,7 +3,7 @@
 The text of a raw vault source (a file below `sources/`) cut into the units a wiki citation anchor
 names: `[[src:sources/plan.docx#h:scope]]`, `#s1r4`, `#r3`, `#l7`. It is given bytes, never a path:
 the disk is `confined-files`' (`VaultRoot::read_raw_source` for the MCP server, the app's
-`src-tauri/src/source_text.rs` for a screen), and this crate names neither `std::fs` nor
+`src-tauri/crates/vault-screens/src/source_text.rs` for a screen), and this crate names neither `std::fs` nor
 `std::process`. Start at `read_units`, the window an agent asks for, or at `read_whole_source`, every
 unit for a screen.
 

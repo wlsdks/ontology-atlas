@@ -37,7 +37,7 @@ Each line is VERIFIED at commit `7cfd84fb46` unless marked.
 | # | Then | Where |
 |---|---|---|
 | 1 | The page calls Rust from 270 places in 69 files, and declares 348 types by hand in 61 bridge files (N4, N5). A bridge says so itself: "Mirrors `src-tauri/src/work_status/`, which owns the contract." | `src/shared/lib/work-status/tauri-work-status.ts:3` |
-| 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:39-40`, `:65`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:132-134` |
+| 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs:39-40`, `:65`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:132-134` |
 | 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-18`; `src/shared/lib/desktop-shell/native-error.ts:14`, `:30-35` |
 | 4 | Seven helpers turn a failure into text, used from 5 to 40 files each (pj-1). One sentence table exists: `failures`, with 122 sentences (pj-2). | `src/shared/lib/failures/`, `native-error.ts`; `messages/en.json` |
 | 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:50-72`, `:133-141` |

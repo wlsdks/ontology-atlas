@@ -316,7 +316,7 @@ fn missing_roots(persisted: &[String]) -> Vec<PathBuf> {
 }
 
 /// Whether `path`, as spelled, is a recorded root missing at launch or below one. Reads no disk.
-pub(crate) fn is_recorded_missing(path: &Path) -> bool {
+pub fn is_recorded_missing(path: &Path) -> bool {
     with_registry(|registry| within(&registry.missing, path))
 }
 
@@ -658,7 +658,7 @@ impl EnforcedScope {
 
     /// As a launch restores from `store`: the recorded roots still there granted, the missing
     /// ones remembered.
-    pub(crate) fn restoring(store: &Path, source_store: &Path) -> Self {
+    pub fn restoring(store: &Path, source_store: &Path) -> Self {
         let mut reg = Registry::default();
         let restored = read_restorable(store, source_store, None);
         reg.restore(store.to_path_buf(), source_store.to_path_buf(), restored);

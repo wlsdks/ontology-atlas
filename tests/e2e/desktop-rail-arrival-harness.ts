@@ -34,7 +34,7 @@ import { pickedFolderOpens } from "./picked-folder-opens";
 const recordedByRust = (command: string) =>
   JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
 
-/** Git's answers as Rust recorded them (`src-tauri/src/git/tests/`). */
+/** Git's answers as Rust recorded them (`src-tauri/crates/git-review/src/tests/`). */
 const GIT_RECORDED = {
   incoming: recordedByRust("git_incoming")[0].answer as Record<string, unknown>,
   repositoryChanges: recordedByRust("git_repository_changes") as { state: string; answer: { total: number } | null }[],
@@ -792,7 +792,7 @@ export async function installDesktopRailRuntime(
       const echoAppWrite = (folderRoot: string, changes: FolderChange[], rescan = false) => {
         setTimeout(() => reportChange(folderRoot, changes, rescan), WATCH_DEBOUNCE_MS);
       };
-      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/open_vault/edit.rs`). */
+      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/crates/vault-screens/src/open_vault/edit.rs`). */
       const tellOwnSave = (folderRoot: string, changes: FolderChange[]): Promise<void> => {
         echoAppWrite(folderRoot, changes);
         return tellHeldFolder(folderRoot, changes, false, true);

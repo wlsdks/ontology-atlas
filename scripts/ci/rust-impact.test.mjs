@@ -91,10 +91,10 @@ index 8f734d53b1..cb61b2c42f 100644
    "readTools": [
      "connection_info",
      "list_concepts",
-diff --git a/src-tauri/src/acp-registry.json b/src-tauri/src/acp-registry.json
+diff --git a/src-tauri/crates/agent-hosting/src/acp-registry.json b/src-tauri/crates/agent-hosting/src/acp-registry.json
 index 41f5d84f2b..79471a1828 100644
---- a/src-tauri/src/acp-registry.json
-+++ b/src-tauri/src/acp-registry.json
+--- a/src-tauri/crates/agent-hosting/src/acp-registry.json
++++ b/src-tauri/crates/agent-hosting/src/acp-registry.json
 @@ -1,7 +1,7 @@
  {
    "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
@@ -196,8 +196,8 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
     'package.json',
     'src-tauri/Cargo.lock',
     'src-tauri/Cargo.toml',
+    'src-tauri/crates/agent-hosting/src/acp-registry.json',
     'src-tauri/crates/mcp-server/surface/registry.json',
-    'src-tauri/src/acp-registry.json',
     'src-tauri/tauri.conf.json',
   ]);
   const own = new Set([APP_PACKAGE, 'mcp-server']);
@@ -229,7 +229,7 @@ test('a version-shaped line outside a version field is a change', () => {
   assert.equal(judge('src-tauri/Cargo.toml', diff('src-tauri/Cargo.toml', '@@ -9,2 +9,2 @@\n-version = "1"\n+version = "2"\n')), false, 'no header in reach');
   assert.equal(judge('src-tauri/Cargo.lock', diff('src-tauri/Cargo.lock', '@@ -1,4 +1,4 @@\n [[package]]\n name = "serde"\n-version = "1.0.1"\n+version = "1.0.2"\n')), false);
   assert.equal(judge('src-tauri/tauri.conf.json', diff('src-tauri/tauri.conf.json', '@@ -1,2 +1,2 @@\n-  "identifier": "a",\n+  "identifier": "b",\n')), false);
-  assert.equal(judge('src-tauri/src/acp-registry.json', diff('src-tauri/src/acp-registry.json', '@@ -1,2 +1,1 @@\n-        "package": "droid@1.30.0",\n-        "package": "gone@1.0.0",\n+        "package": "droid@1.31.0",\n')), false, 'an agent left the registry');
+  assert.equal(judge('src-tauri/crates/agent-hosting/src/acp-registry.json', diff('src-tauri/crates/agent-hosting/src/acp-registry.json', '@@ -1,2 +1,1 @@\n-        "package": "droid@1.30.0",\n-        "package": "gone@1.0.0",\n+        "package": "droid@1.31.0",\n')), false, 'an agent left the registry');
   assert.equal(judge('src-tauri/crates/x/Cargo.toml', 'diff --git a/src-tauri/crates/x/Cargo.toml b/src-tauri/crates/x/Cargo.toml\n--- /dev/null\n+++ b/src-tauri/crates/x/Cargo.toml\n@@ -0,0 +1,2 @@\n+[package]\n+version = "1"\n'), false, 'a new file');
   assert.equal(judge('src-tauri/src/lib.rs', diff('src-tauri/src/lib.rs', '@@ -1 +1 @@\n-  "version": "1",\n+  "version": "2",\n')), false, 'not a version file');
 });
@@ -368,14 +368,22 @@ test('this workspace: every file that selects a portable crate starts the Rust w
   for (const globs of filters) assert.deepEqual(selecting.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to the `paths:` list of windows-beta-check.yml');
 });
 
+test('a crate that reads a file of the crate beside it is selected with it', () => {
+  const packages = [pkg('tools', 'src-tauri/crates/tools'), pkg('agent', 'src-tauri/crates/agent'), pkg('hand-tools', 'src-tauri/crates/hand-tools')];
+  const texts = { agent: 'const LIST: &str = include_str!("../../tools/surface/registry.json");' };
+  const graph = withSourceReads(workspaceGraph({ workspace_members: packages.map(({ id }) => id), packages }, '/repo'), ({ name }) => [{ file: 'src/lib.rs', text: texts[name] ?? '' }]);
+  assert.deepEqual(planChanges([{ path: 'src-tauri/crates/tools/surface/registry.json' }], graph).crates.sort(), ['agent', 'tools']);
+  assert.deepEqual(planChanges([{ path: 'src-tauri/crates/hand-tools/src/lib.rs' }], graph).crates, ['hand-tools']);
+});
+
 test('this workspace: literals and member folders the crates read are found', () => {
   const root = process.cwd();
   const read = rustReadGraph();
   const of = (name) => read.packages.find((entry) => entry.name === name);
   assert.ok(of('automation-flow').testReads.includes('templates/organization'));
   assert.ok(of(APP_PACKAGE).reads.includes('app/styles/tokens.css'));
-  assert.ok(of(APP_PACKAGE).deps.includes('mcp-server'), 'the app includes the MCP surface registry');
-  assert.ok(of(APP_PACKAGE).deps.includes('organization-documents'), 'the app reads its fixture folder');
+  assert.ok(of('vault-agent').deps.includes('mcp-server'), 'it includes the MCP surface registry');
+  assert.ok(of('vault-screens').deps.includes('organization-documents'), 'it reads its fixture folder');
   assert.equal(withDependents(['organization-documents'], read).has('map-layout'), false, 'a comment in the layout tests names its folder');
   assert.deepEqual(new Set(read.packages.map((entry) => entry.name)), new Set(Object.values(rustTestCrates(path.join(root, 'src-tauri'))).flat()));
 });

@@ -456,7 +456,7 @@ fn note_helpers<R: Runtime>(app: &AppHandle<R>) {
     };
     let app = app.clone();
     let _ = window.with_webview(move |webview| {
-        let named = crate::system_calls::macos::webview::processes_of(&webview);
+        let named = super::system_calls::macos::webview::processes_of(&webview);
         let helpers = machine_calls::macos::processes::webkit_among(&named);
         app.state::<ClosedWindow<R>>().standing().helpers = helpers;
     });

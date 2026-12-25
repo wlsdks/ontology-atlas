@@ -22,7 +22,7 @@ A folder that holds more wanted notes than one question takes is asked for by it
 answer is read once for all of them (`date_crowded_folders` in
 `src-tauri/crates/source-scan/src/path_dating.rs`). The nightly map check already had this rule; the
 app now uses the same one. The map also no longer waits for the date of a note that cites no code
-(`src-tauri/src/open_vault/evidence.rs`).
+(`src-tauri/crates/vault-screens/src/open_vault/evidence.rs`).
 
 ## What it saved
 

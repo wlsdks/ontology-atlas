@@ -15,6 +15,9 @@
     )
 )]
 
+#[cfg(test)]
+use ::test_folder;
+
 mod address;
 pub mod chat;
 pub mod cloud_model;
@@ -35,7 +38,5 @@ pub mod secrets;
 mod system_calls;
 pub mod verify;
 
-#[cfg(test)]
-mod test_folder;
 #[cfg(test)]
 mod tests;

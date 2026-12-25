@@ -6,7 +6,7 @@
 //! `RelationRow::listed_only`); one hop of relations follows the map's (`map-model`): a
 //! capability or element lists the concepts its `depends_on` and `describes` lines join, a domain
 //! the domains its concepts' `depends_on` lines reach. Both are checked against `map-model` on
-//! real folders (`src-tauri/src/open_vault/search_tests.rs`).
+//! real folders (`src-tauri/crates/vault-screens/src/open_vault/search_tests.rs`).
 
 use std::collections::HashMap;
 

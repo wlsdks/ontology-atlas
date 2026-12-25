@@ -6,7 +6,7 @@
  *
  * - `src-tauri/Cargo.toml` is the app's own manifest too. Its version, dependencies and features
  *   build the app alone; the workspace, profile and patch tables build every program, but for the
- *   profiles of a development build and its tests: every cached program is a release or a `local` build.
+ *   profiles of a development build and its tests, which count only for a program built with `dev`.
  * - `src-tauri/Cargo.lock` locks the whole workspace. A program links the packages its own crate
  *   reaches there.
  *
@@ -32,17 +32,17 @@ const TABLE = /^\s*\[/;
 const APP_TABLE = /^\s*\[\[?\s*(?:package|lib|bin|example|test|bench|features|lints|badges|target|dependencies|dev-dependencies|build-dependencies)\s*[.\]]/;
 /** `[package]` keys that choose how Cargo resolves features for the whole workspace. */
 const WORKSPACE_WIDE_KEY = /^\s*(?:edition|resolver)\b/;
-/** The profiles no cached program is built with. */
+/** The profiles only a program built with `dev` reads. */
 const DEVELOPMENT_PROFILE = /^\s*\[\s*profile\s*\.\s*(?:dev|test)\s*[.\]]/;
 /** Every way TOML can write it; a match that is none only costs a build. */
 const INHERITS_DEVELOPMENT = /\binherits["']?\s*=\s*["'](?:dev|test)["']/;
 
 /**
- * The workspace manifest without the app's own tables and the development profiles, which stay while
- * a profile inherits one. O(length).
+ * The workspace manifest without the app's own tables and the development profiles, which stay for a
+ * program built with `dev` and while a profile inherits one. O(length).
  */
-export function workspaceManifest(text) {
-  const inherited = INHERITS_DEVELOPMENT.test(text);
+export function workspaceManifest(text, { profile } = {}) {
+  const inherited = profile === 'dev' || INHERITS_DEVELOPMENT.test(text);
   let own = false;
   return text.split('\n').filter((line) => {
     if (TABLE.test(line)) own = APP_TABLE.test(line) || (!inherited && DEVELOPMENT_PROFILE.test(line));
@@ -79,9 +79,9 @@ export function lockedPackages(text, crate) {
 /** The files that hold more than one program, so an edit may leave a program as it was. */
 export const SHARED_INPUTS = Object.freeze([MANIFEST, LOCK]);
 
-/** What of an input file reaches `crate`, given as the file's content: all of it, but of the two shared files. */
-export function programPart(name, content, crate) {
-  if (name === MANIFEST) return workspaceManifest(content.toString('utf8'));
+/** What of an input file reaches `crate` built with `profile`, given as the file's content: all of it, but of the two shared files. */
+export function programPart(name, content, crate, profile) {
+  if (name === MANIFEST) return workspaceManifest(content.toString('utf8'), { profile });
   if (name === LOCK) return lockedPackages(content.toString('utf8'), crate);
   return content;
 }
@@ -92,15 +92,18 @@ const inCheckout = (root, file) => path.relative(root, file).split(path.sep).joi
  * One SHA-256 over what builds `crate`: `files` (absolute paths, the manifest and the lock among
  * them) and `scripts`, each by path and content, with the compiler, the Cargo settings and the Rust
  * flags `env` sets. Every step that names, records or checks one program must see the same flags.
+ * A program built with one profile here and another there gives its `profile`, so neither build has
+ * the other's name.
  */
-export function programDigest(root, { crate, files, scripts = [], env = process.env }) {
+export function programDigest(root, { crate, files, scripts = [], profile, env = process.env }) {
   const digest = createHash('sha256');
   const settings = TOOLCHAIN.map((name) => path.join(root, name)).filter((file) => existsSync(file));
   const named = [...files, ...settings, ...scripts].map((file) => [inCheckout(root, file), file]);
   for (const [name, file] of named.sort(([left], [right]) => (left < right ? -1 : 1))) {
-    const content = programPart(name, readFileSync(file), crate);
+    const content = programPart(name, readFileSync(file), crate, profile);
     digest.update(`${name}\0${createHash('sha256').update(content).digest('hex')}\n`);
   }
+  if (profile !== undefined) digest.update(`profile\0${profile}\n`);
   for (const [name, value] of rustFlags(env)) digest.update(`env ${name}\0${value}\n`);
   return digest.digest('hex');
 }

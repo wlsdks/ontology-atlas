@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/folder-answers/src/tree_facts.rs` by ts-rs; do not edit.
-// Regenerate with `TREE_FACTS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml tree_facts::bindings`.
+// Regenerate with `TREE_FACTS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas tree_facts_bindings`.
 import type { FolderContents } from './open-vault-protocol';
 
 /**

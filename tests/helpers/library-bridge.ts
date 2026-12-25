@@ -312,7 +312,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   /* Source copies. */
   const externalFiles = new Map(Object.entries(options.externalFiles ?? {}));
   /** One copy as the native command answers it: bytes already in the folder are left out, and a taken name gets a number. */
-  /** What `undo_source_import` may take back; `src-tauri/src/library/import_undo.rs` owns the rules. */
+  /** What `undo_source_import` may take back; `src-tauri/crates/source-library/src/library/import_undo.rs` owns the rules. */
   let lastImport: { id: string; copies: { path: string; content: string }[] } | null = null;
   const importSource = (absolute: string, folder: string) => {
     const pickedName = absolute.split('/').pop() ?? absolute;

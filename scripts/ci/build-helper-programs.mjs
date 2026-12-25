@@ -20,9 +20,10 @@ import { chmodSync, copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { MCP_BINARY_OUTPUT_DIR } from '../lib/packaging/mcp-binary.mjs';
+import { SITE_DATA_PROFILES, siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { CARGO_PACKAGE, cargoProgramPath, hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
 
-const PROFILE = 'local';
+const PROFILE = SITE_DATA_PROFILES.besideMcp;
 const LAYOUT_PACKAGE = 'site-data';
 /**
  * Without its package: with the app's manifest named, Cargo 1.100 drops `mcp-server/differential-inputs`
@@ -34,6 +35,9 @@ const PINNED_CLOCK = 'ATLAS_DIFF_CLOCK_MS';
 
 /** Where Cargo leaves the MCP program, with its dependency list beside it. */
 export const builtMcpProgram = (root) => cargoProgramPath(root, hostProgramTriple(), hostProgramTriple(), PROFILE);
+
+/** Where Cargo leaves `site-data` here, with its dependency list beside it; its callers look elsewhere. */
+export const builtLayoutProgram = (root) => path.join(root, 'src-tauri', 'target', PROFILE, path.basename(siteDataProgramPath(root)));
 
 /**
  * Where the goldens' program is placed: under a name no client looks for, and outside Cargo's folder,
@@ -64,6 +68,14 @@ export function unknownFeatures(alone, together) {
   return [...featuresOf(alone)].flatMap(([library, features]) =>
     [...(joined.get(library) ?? [])].filter((feature) => !features.has(feature)).map((feature) => `${library.split(' ')[0]}/${feature}`))
     .filter((feature) => !ADDED_BY_SITE_DATA.includes(feature));
+}
+
+/** Places `site-data` where its callers look for it. */
+export function placeLayoutProgram(root) {
+  const placed = siteDataProgramPath(root);
+  mkdirSync(path.dirname(placed), { recursive: true });
+  copyFileSync(builtLayoutProgram(root), placed);
+  chmodSync(placed, 0o755);
 }
 
 /** Throws when `site-data` gives the MCP program a library feature that may make it answer as the shipped one does not. */
@@ -123,6 +135,7 @@ function main(argv) {
     if (error || status !== 0) throw new Error(error ? `cargo could not start: ${error.message}` : `cargo ${args[0]} failed with exit ${status}`);
     if (then) placeProgram(root, then);
   }
+  if (argv.includes('--layout')) placeLayoutProgram(root);
 }
 
 if (import.meta.main) {

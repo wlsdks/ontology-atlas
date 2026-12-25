@@ -1,0 +1,71 @@
+[package]
+name = "workarounds"
+version = "0.1.0"
+description = "The workarounds lens: the count of a repository and its last weeks, and the fixes an agent makes in worktrees of their own"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "connected-source"
+
+[lib]
+doctest = false
+
+[features]
+# Fixes without a running app, for tests of what stands on this crate. No build that ships asks for it.
+test-hooks = []
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+act-door = { path = "../act-door" }
+atlas-contract = { path = "../atlas-contract" }
+command-pool = { path = "../command-pool" }
+confined-files = { path = "../confined-files" }
+git-calls = { path = "../git-calls" }
+hardened-git = { path = "../hardened-git" }
+repository-survey = { path = "../repository-survey" }
+vault-document = { path = "../vault-document" }
+vault-index = { path = "../vault-index" }
+workaround-count = { path = "../workaround-count" }
+# Real paths for the fix worktrees that Git also reads: on Windows `fs::canonicalize` answers with a
+# `\\?\` verbatim path Git cannot use.
+dunce = "1.0"
+log = "0.4"
+rayon = "1"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+# The commands stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+time = { version = "0.3.47", default-features = false, features = ["std"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+source-scan = { path = "../source-scan" }
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "time"] }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

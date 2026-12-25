@@ -17,19 +17,40 @@ for (const ending of ['pointerup', 'pointercancel'] as const) window.addEventLis
 Object.defineProperty(MouseEvent.prototype, 'buttons', { get: () => walkHeldButtons });
 `;
 
-/** The vault's crate cannot name the driver, which is the app's, so the app hands its panel over as it starts. */
-const PANEL_OF_THE_VAULT = `pub mod hidden_walk {
+/** A crate cut from the app cannot name the driver, which is the app's, so the app hands its panel over as it starts. */
+const PANEL_OF_A_CRATE = `pub mod hidden_walk {
     use std::path::PathBuf;
     use std::sync::OnceLock;
 
-    static PICK: OnceLock<fn(&str) -> Option<PathBuf>> = OnceLock::new();
+    static PICK: OnceLock<fn(&str) -> Option<Vec<PathBuf>>> = OnceLock::new();
 
-    pub fn pick_with(pick: fn(&str) -> Option<PathBuf>) {
+    pub fn pick_with(pick: fn(&str) -> Option<Vec<PathBuf>>) {
         let _ = PICK.set(pick);
     }
 
-    pub(crate) fn picked(panel: &str) -> Option<PathBuf> {
+    pub fn picked(panel: &str) -> Option<PathBuf> {
+        picked_many(panel)?.into_iter().next()
+    }
+
+    pub fn picked_many(panel: &str) -> Option<Vec<PathBuf>> {
         PICK.get()?(panel)
+    }
+}
+`;
+
+/** The same for the Trash of `git-review`. */
+const TRASH_OF_A_CRATE = `pub mod hidden_walk {
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+
+    static TRASH: OnceLock<fn(&Path) -> Result<PathBuf, String>> = OnceLock::new();
+
+    pub fn trash_with(trash: fn(&Path) -> Result<PathBuf, String>) {
+        let _ = TRASH.set(trash);
+    }
+
+    pub fn to_trash(file: &Path) -> Result<PathBuf, String> {
+        TRASH.get().ok_or("the walk named no Trash")?(file)
     }
 }
 `;
@@ -42,7 +63,7 @@ const PANEL_OF_THE_VAULT = `pub mod hidden_walk {
 export const HARNESS_EDITS = [
   edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
   edit("src-tauri/Cargo.toml", 'objc2 = "0.6"\n', 'objc2 = "0.6"\nblock2 = "0.6"\n'),
-  edit("src-tauri/src/lib.rs", "mod webview_verify;\n", "mod webview_verify;\npub(crate) mod hidden_walk;\n"),
+  edit("src-tauri/src/lib.rs", "mod transports;\n", "mod transports;\npub(crate) mod hidden_walk;\n"),
   // One computer runs several walks beside the person's own app, so none may hand over to another.
   edit(
     "src-tauri/src/lib.rs",
@@ -55,10 +76,10 @@ export const HARNESS_EDITS = [
   edit(
     "src-tauri/src/lib.rs",
     "            show_main_window(app.handle());\n            apply_verify_window_size",
-    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked);\n            show_main_window(app.handle());\n            apply_verify_window_size",
+    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked_many);\n            source_library::hidden_walk::pick_with(hidden_walk::picked_many);\n            agent_harness::hidden_walk::pick_with(hidden_walk::picked_many);\n            git_review::hidden_walk::trash_with(hidden_walk::to_trash);\n            show_main_window(app.handle());\n            apply_verify_window_size",
   ),
   edit(
-    "src-tauri/src/webview_verify/mod.rs",
+    "src-tauri/src/app_shell/webview_verify.rs",
     `    cfg!(target_os = "macos")
         && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
         && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()
@@ -98,8 +119,9 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   // Still a move, so that a walk can discard a file and find it again.
+  edit("src-tauri/crates/git-review/src/lib.rs", "mod trash;\n", `mod trash;\n${TRASH_OF_A_CRATE}`),
   edit(
-    "src-tauri/src/app_shell/trash.rs",
+    "src-tauri/crates/git-review/src/trash.rs",
     `        NSFileManager::defaultManager()
             .trashItemAtURL_resultingItemURL_error(&url, Some(&mut place))
             .map_err(|error| error.localizedDescription().to_string())?;
@@ -114,10 +136,12 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/projects_folder.rs", "rfd::FileDialog::new().set_title(title).pick_folder()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/src/app_shell/save_text_file.rs", "panel.save_file()", 'crate::hidden_walk::picked("save")'),
   edit("src-tauri/src/app_shell/concept_code_file.rs", "panel.pick_file()", 'crate::hidden_walk::picked("code file")'),
-  edit("src-tauri/src/harness_scopes/mod.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
-  edit("src-tauri/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),
-  edit("src-tauri/src/library/source_picker.rs", "rfd::FileDialog::new().set_title(title).pick_files()", "crate::hidden_walk::picked_many(title)"),
-  edit("src-tauri/crates/granted-vault/src/lib.rs", "mod grants;\n", `mod grants;\n${PANEL_OF_THE_VAULT}`),
+  edit("src-tauri/crates/agent-harness/src/lib.rs", "pub mod harness_scopes;\n", `pub mod harness_scopes;\n${PANEL_OF_A_CRATE}`),
+  edit("src-tauri/crates/agent-harness/src/harness_scopes.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
+  edit("src-tauri/crates/source-library/src/lib.rs", "pub mod library;\n", `pub mod library;\n${PANEL_OF_A_CRATE}`),
+  edit("src-tauri/crates/source-library/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),
+  edit("src-tauri/crates/source-library/src/library/source_picker.rs", "rfd::FileDialog::new().set_title(title).pick_files()", "crate::hidden_walk::picked_many(title)"),
+  edit("src-tauri/crates/granted-vault/src/lib.rs", "mod grants;\n", `mod grants;\n${PANEL_OF_A_CRATE}`),
   edit(
     "src-tauri/crates/granted-vault/src/location.rs",
     "rfd::FileDialog::new()\n            .set_title(title)\n            .pick_folder()",

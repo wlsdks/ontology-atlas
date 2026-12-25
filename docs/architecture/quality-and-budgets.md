@@ -76,7 +76,7 @@ kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
 | **N5** | page timers, event listeners, `invoke` call sites | 18; 13; 270 in 69 files | `setInterval(`, `listen(`, `invoke(` or `invoke<` under `src`, outside tests |
 | **N6** | Running's page timers | 1 to 4 s (worktrees), 1 to 4 s (stamps), 2 s (file notices), 2 s (sessions), 5 s (load) | `src/views/work-status/model/use-*.ts`, `src/shared/lib/work-status/use-agent-sessions.ts:13` |
 | **N7** | conversation code in the page | 6,644 lines outside tests (audit: 6,753), 1,345 of them deciding permissions | `src/features/acp-session/model/` |
-| **N8** | conversation code in Rust | `acp/session.rs` 1,346 lines; the API runner's loop 14,878 lines with tests; the verdict 252 lines | `src-tauri/src/acp/`, `src-tauri/src/llm/agent_turn/` |
+| **N8** | conversation code in Rust | `acp/session.rs` 1,346 lines; the API runner's loop 14,878 lines with tests; the verdict 252 lines | `src-tauri/src/acp/`, `src-tauri/crates/vault-agent/src/llm/agent_turn/` |
 | **N9** | threads per conversation | 4: output, errors, input, exit | `acp/session.rs:74`, `:494`, `:602` |
 | **N10** | concurrency sites in the app crate | 132 `in_place`, 81 blocking-pool calls, 49 thread spawns outside tests, 78 static locks, 18 `try_lock`, 31 unbounded channels, 11 bounded | `grep` over `src-tauri/src` |
 | **N11** | sites that start a program, and that signal one | 50, 61 | `Command::new(`, signal and terminate calls, outside tests |
@@ -93,10 +93,10 @@ kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
 | **N29** | time work in flight gets when the person quits | 3 s | `EXIT_DRAIN_LIMIT` in `blocking.rs`, shared by acts and saves |
 | **N30** | page files of the conversation code that name an agent program | 21 outside tests: 5 in `permissions/`, 3 in `tool-calls/`, 3 in `trouble/`, 3 in `runtime-wiring/`, 2 in `session-updates/`, the rest at the folder's top | `src/features/acp-session/model/` |
 | **N31** | deadline of one line sent to an agent | 45 s | `acp/session.rs:24` |
-| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work_status/agent_sessions.rs:131-139`) | |
+| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `session-reading/src/agent_sessions.rs:131-139`) | |
 | **N33** | how long exit waits for work in flight today | 3 s (VERIFIED `blocking.rs:12`) | |
-| **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:33-48`, `work_status/agent_processes.rs:31-34`, `harness_scopes/paths.rs:35-38` |
-| **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:23`, `llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:16,23` |
+| **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:33-48`, `agents-at-work/src/agent_processes.rs:31-34`, `harness_scopes/paths.rs:35-38` |
+| **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:23`, `vault-agent/src/llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:16,23` |
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
@@ -133,7 +133,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q21** | admission of a task agent | refused while the computer's verdict is overloaded, or free memory is under 1.5 GB (*proposed*; one agent program held 922 MB, PRIOR) | S22 |
 | **Q22** | ending a program or an agent | settle waits at most 2 s after the signal, then answers how many ended and how many still run (core spec 7.7, unchanged) | S11 |
 | **Q23** | cost of all tower reads in real use | under 1 % of one core over 10 minutes, with lanes pacing themselves and no beat actor (record `a4745bcf`). **Evidence in the walk, not a gate** | S08's walk, refused for now |
-| **Q24** | written by hand to add one (today: N15) | the best case, which [detail/attack-answers.md](detail/attack-answers.md), section 1.2, bounds with "true when": a query, a fetch, a cue or a stream of a domain in the catalogue: 2 new files, and 1 line in 1 file (its line in the domain's list). As the first of a feature: 4 new files, and 1 line in 1 file. As the first of a new domain: 8 new files, and 7 lines in 4 files, because a new domain is a crate. As the first of the first composition: 7 new files, and 4 lines in 2 files. An act: 2 new files, and 1 line in 1 file. A change under a repository's turn: 2 new files, and 3 lines in 3 files, one of them the list of commands that otherwise only shrinks. A checked save: 2 new files, and 0 lines in 0 files. An agent tool: 1 name in a playbook. A vault tool for outside agents: 2 new files and 2 lines. An agent program: 2 new files and 1 line. A model provider: 1 variant with its row and 2 golden files. A playbook: 1 Markdown file. A screen: about 11 files, all written by its scaffold. The scaffold's dry run must list exactly these (test T15). Policy files a one-way change needs are outside the count | S04, then each first addition |
+| **Q24** | written by hand to add one (today: N15) | the best case, which [detail/attack-answers.md](detail/attack-answers.md), section 1.2, bounds with "true when": a query, a fetch, a cue or a stream of a domain in the catalogue: 2 new files, and 1 line in 1 file (its line in the domain's list). As the first of a feature: 4 new files, and 1 line in 1 file. As the first of a new domain: 8 new files, and 7 lines in 4 files, because a new domain is a crate. As the first of the first composition: 7 new files, and 4 lines in 2 files. An act: 2 new files, and 1 line in 1 file. A change under a repository's turn: 2 new files, and 4 lines in 4 files: its crate's modules and its `commands.rs`, the root's handler list, and the list of commands that otherwise only shrinks. A checked save: 2 new files, and 0 lines in 0 files. An agent tool: 1 name in a playbook. A vault tool for outside agents: 2 new files and 2 lines. An agent program: 2 new files and 1 line. A model provider: 1 variant with its row and 2 golden files. A playbook: 1 Markdown file. A screen: about 11 files, all written by its scaffold. The scaffold's dry run must list exactly these (test T15). Policy files a one-way change needs are outside the count | S04, then each first addition |
 | **Q26** | a lane | at most one read in flight; a due read that finds its lane busy is skipped and counted | S05c |
 | **Q27** | a stream to the page | at most 256 KiB not yet acknowledged per attachment; then it stops (core spec budget 5, widened from terminals to every stream). An item over the cap is sent as a marker (its id, kind and size), and the page reads its body by a fetch, in parts. After a stop the stream resumes from the last acknowledged position while the owner still holds it, and from a snapshot only when it does not. A window holds at most 32 streams open | S15 |
 | **Q28** | notes of unrecorded stops held in memory while the log cannot be written | at most 64 (record D7). *Proposed*: the inbox size, so one burst fits | the first stop that is an act (S16, S17) |
@@ -173,7 +173,7 @@ slice measures it first and may lower the number, never raise it without a line 
 
 Each starts in the slice that first lowers it. A count nobody has moved is not a gate, and one that is no
 gate yet is a plan. Those that are one compare a committed list of names with the code. What the lists hold
-now is not repeated here; the numbers are those at the start. `commands`, `modules`, `edges` and `area_edges` take no new
+now is not repeated here; the numbers are those at the start. `commands` and `area_edges` take no new
 line (`pnpm architecture:check`, against the merge base), but for a command that takes a repository's turn.
 
 | Id | Count | At the start | Target | First lowered by |
@@ -188,7 +188,7 @@ line (`pnpm architecture:check`, against the merge base), but for a command that
 | **R8** | static locks, thread starts and queues without a bound in the app crate, by name in `src-tauri/shrinking-lists.toml` | 72; 36; 11 on 2026-12-24, in shipped code (N10 counted tests too). The first count said 52 and missed 19 statics whose own struct holds the lock; the twentieth came with `main`. `in_place` left this count: only a command calls it, and R1 refuses a new one | each falls; a new one needs its line in the list, which a reviewer sees | S05c |
 | **R9** | withdrawn: a count of files over 800 lines asks for a split by length, which `architecture.md` forbids; whether a long file is one job is a reading (R-SIZE-1) | | | |
 | **R10** | withdrawn: the app's own logs of acts became one, that of the door; `llm-audit.jsonl` and `activity.jsonl` are public vault contracts and stay | | | |
-| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports, the compositions and the features; the edges between its modules | 45 modules; 221 edges, 196 of them left by S31 | each falls, the first to 0; a new module outside the named places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
+| **R11** | the app crate's module graph: its top-level modules outside the shell, the transports, the compositions and the features; the edges between its modules | 45 modules; 221 edges, 196 of them left by S31 | reached on 2026-12-26: 0 and 0, so the two lists are gone and one edge fails at once; a module outside the named places fails by T20 | S04 |
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
@@ -260,12 +260,12 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
-| **T17** | a transport calls only the dispatcher | a file under `transports/` names a domain crate or a legacy module | "a transport calls `dispatch`: put the logic in an operation" |
+| **T17** | a transport calls only the dispatcher | a file under `transports/` names a domain crate or another module of the app | "a transport calls `dispatch`: put the logic in an operation" |
 | **T18** | a composition has no window, and a feature stands alone | a file under `compositions/` names `tauri`, or one under `features/` names another feature, or a module or crate of Atlas that is not on `MAY_USE` | "pass what you need in as a port"; "move what both need down"; "what changes something is an act" |
 | **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
-| **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
-| **T23** | the app crate's modules stand in one order | a module of the app crate reaches itself through the modules it names | "N modules of the app crate stand in a cycle, the shortest `a -> b -> a`: move what one of them borrows down to where its meaning is, or let the root pass it in" |
-| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names the `commands`, `launch`, `operations` or `reads` of a module on the list `DOORS`, unless the file is that module's own; any file, `lib.rs` too, takes such a module under another name or whole; a file outside `llm` names `reqwest` for anything but `reqwest::header`; a crate takes more of `model-calls` than its line of `TAKEN_BY_CRATES` names | "`<file>` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" |
+| **T20** | a new domain is a crate | a shipped top-level module of the app crate is not one of the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
+| **T23** | withdrawn: no module of the app crate names another (R11), so none can reach itself | | |
+| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names a crate with `kind = "area"`, or the `commands`, `launch`, `operations` or `reads` of anything a `use` line of `lib.rs` lends of one; any file, `lib.rs` too, takes what is lent under another name or whole; a file outside `model-calls` names `reqwest` for anything but `reqwest::header`, the updater's check of its client apart; a crate takes more of `model-calls` than its line of `TAKEN_BY_CRATES` names, or of `granted-vault` what is there for the root | "`<file>` names `git_review`: the root of the app alone names a crate cut from it: ask through what a `use` line of `src/lib.rs` lends, or have the root pass it in" |
 | **T25** | a crate the app links is used | no file under `src-tauri/src/` names a dependency of `src-tauri/Cargo.toml`, as when a feature left | "take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" |
 
 One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:
@@ -405,7 +405,7 @@ Provisional ids; the integrator assigns final ones.
 | Id | What | Value | Source |
 |---|---|---|---|
 | vc-1 | one page call's input | 1 MiB unless the operation names its own | *proposed*; none today |
-| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault_agent_tools.rs:50` |
+| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault-agent/src/vault_agent_tools.rs:50` |
 | vc-3 | one keeper frame | the agent line's ceiling plus a header | *proposed*; only with a keeper |
 | vc-4 | a `Name` | 200 characters | today, two places |
 | vc-5 | a search text | 4,096 bytes | today |

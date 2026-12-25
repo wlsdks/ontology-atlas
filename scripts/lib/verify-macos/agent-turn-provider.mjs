@@ -5,7 +5,7 @@ import path from "node:path";
 
 /**
  * A scripted model runner on 127.0.0.1 for the agent-turn check of the built app. It speaks the
- * OpenAI grammar the app's local branch sends (`src-tauri/src/llm/agent_turn/provider/local.rs`):
+ * OpenAI grammar the app's local branch sends (`src-tauri/crates/vault-agent/src/llm/agent_turn/provider/local.rs`):
  * the model list a connection check reads, a 404 for Ollama's `/api/show` (a runner that is not
  * Ollama has no cloud models), and chat completions that answer one turn: the read the request
  * pins with `tool_choice`, then a cited answer. Every chat request after that answer is held open

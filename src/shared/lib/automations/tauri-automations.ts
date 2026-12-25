@@ -3,7 +3,7 @@ import { getTauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vau
 import type { AutomationListing, FolderKind, ListedAutomation } from './automation-listing';
 
 /**
- * The automation commands (`src-tauri/src/automations.rs`). Outside the installed app there is no
+ * The automation commands (`src-tauri/crates/automations/src/commands.rs`). Outside the installed app there is no
  * folder to read: each read answers `null` and the add refuses.
  */
 

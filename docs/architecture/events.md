@@ -38,7 +38,7 @@ is the plan beyond that.
 
 | Fault | Evidence |
 |---|---|
-| There is no stated rule for what travels. Seven event names and eleven kinds of channel were each added by one feature | N20. VERIFIED: the names are constants at `acp/runtime.rs:114`, `app_shell/deep_link.rs:20`, `harness_improve/contract.rs:14`, `library/dropped.rs:19`, `granted-vault/src/index.rs:140`, `granted-vault/src/vectors.rs:30`, and `vault-changed` at `granted-vault/src/watch.rs:284` |
+| There is no stated rule for what travels. Seven event names and eleven kinds of channel were each added by one feature | N20. VERIFIED: the names are constants at `acp/runtime.rs:114`, `app_shell/deep_link.rs:20`, `agent-harness/src/harness_improve/contract.rs:14`, `source-library/src/library/dropped.rs:21`, `vault-search/src/index.rs:138`, `vault-search/src/vectors.rs:30`, and `vault-changed` at `granted-vault/src/watch.rs:284` |
 | Facts are pulled by page timers instead of announced | N6, N17 |
 | A stream to the page has no bound. A message over 8,192 bytes waits in a map with no size limit until the page fetches it, and `send` does not wait | VERIFIED `tauri-2.11.6/src/ipc/channel.rs:37,48,71,326` (the same code at `tauri-2.13.1`: `:36,47,87,458`) |
 | A conversation pumps every line of the agent into that map, unasked, and a line may be 16 MiB | VERIFIED `acp/session.rs:595-631` (the send is `:617`); N21 |
@@ -390,7 +390,7 @@ tells a lie.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: 31 unbounded channels (N10), one global flag, a transport map with no bound | −− memory grows with a stuck page; one stuck read blocks a kind of read for the app's life (`work_status/activity.rs:47,137,170`) | − | ++ | − | − each author chooses |
+| **A. Keep today's**: 31 unbounded channels (N10), one global flag, a transport map with no bound | −− memory grows with a stuck page; one stuck read blocks a kind of read for the app's life (`worktree-files/src/activity.rs:47,137,170`) | − | ++ | − | − each author chooses |
 | **B. Bounded, and the sender waits** | − one slow actor stalls its senders, and a cycle of two is a deadlock | + | 0 | 0 | 0 |
 | **C. Bounded, and the oldest is dropped silently** | −− a dropped edge is a wrong status with no trace | + | 0 | − nothing to assert | + |
 | **D. Bounded, with one of three declared rules: coalesce, gap, refuse** (chosen) | ++ a drop is visible as unknown; an act is never queued behind a stall | + | 0 the constructor replaces channel calls as code moves (R8) | ++ fill each inbox in a test and assert its rule | ++ the rule is an argument the author cannot leave out |

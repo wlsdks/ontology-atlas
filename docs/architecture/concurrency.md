@@ -36,7 +36,7 @@ The app crate had several patterns side by side, and nothing chose between them 
 | static locks | 78 | process-wide state keyed by nothing; see [facts.md](facts.md), section 1 |
 | `try_lock` | 18 | "busy" is answered as "nothing", which a caller can read as a fact |
 | unbounded channels, against 11 bounded | 31 | a slow consumer grows memory without limit |
-| a flag used as a lock | `work_status/activity.rs` | no guard: a panic left it set for the life of the app. Since S01 it is cleared however the read ends |
+| a flag used as a lock | `worktree-files/src/activity.rs` | no guard: a panic left it set for the life of the app. Since S01 it is cleared however the read ends |
 
 The installed app held 72 threads in one reading (M3).
 
@@ -164,7 +164,7 @@ the cost shows up as hung commands, unbounded memory and state nobody owns.
 dependencies: `tokio` with `rt-multi-thread`, `sync`, `time`, `process` (VERIFIED
 `src-tauri/Cargo.toml`), so C adds no dependency; an actor is a task, a bounded channel and a
 watch. The repository already holds a rule by lint in exactly this way: `src-tauri/clippy.toml`
-refuses named types and methods outside their one allowed place, and `llm/agent_turn.rs` denies
+refuses named types and methods outside their one allowed place, and `vault-agent/src/llm/agent_turn.rs` denies
 them for its whole module.
 
 Outside evidence for the pattern and for its two sharpest rules:

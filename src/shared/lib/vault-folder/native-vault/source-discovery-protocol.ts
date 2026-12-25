@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/library/` by ts-rs; do not edit. Regenerate with
-// `SOURCE_DISCOVERY_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml source_discovery`.
+// Generated from `src-tauri/crates/source-library/src/library/` by ts-rs; do not edit. Regenerate with
+// `SOURCE_DISCOVERY_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-library source_discovery`.
 
 /**
  * Why a walk passes a file over, in the words the skipped line uses.

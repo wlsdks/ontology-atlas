@@ -66,13 +66,11 @@ describe('the Rust tests of a local run', () => {
     assert.deepEqual(rustCommands(['src-tauri/crates/both-calls/src/far.rs']), ['pnpm rust:test -p both-calls', 'pnpm rust:test -p ontology-atlas walks::'], 'a crate whose modules the app names one by one');
   });
 
-  it('are also the module a changed crate was cut from, whose tests hold what the crate does', () => {
+  it('are also the module of the app with a changed crate\'s name, whose tests hold what the crate does', () => {
     assert.deepEqual(rustCommands(['src-tauri/crates/pay-calls/src/purse.rs']), ['pnpm rust:test -p pay-calls', 'pnpm rust:test -p ontology-atlas pay::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/pay-calls/src/lock.rs']), ['pnpm rust:test -p pay-calls', 'pnpm rust:test -p ontology-atlas pay:: till::'], 'its macOS code also brings who uses that module');
     const real = (path) => localRustRows([path]).map((row) => row.command);
-    for (const file of ['turn', 'runner', 'running', 'kept_indexes', 'repo']) {
-      assert.match(real(`src-tauri/crates/git-calls/src/${file}.rs`).join('\n'), /-p ontology-atlas (?:\S+ )*git::(?: |$)/, file);
-    }
+    assert.match(real('src-tauri/crates/work-screen/src/work_status.rs').join('\n'), /-p ontology-atlas (?:\S+ )*work_screen_tests::(?: |$)/);
   });
 
   it('are the modules that compile in a data file of a crate, with their direct users', () => {
@@ -103,7 +101,7 @@ describe('narrowToLocalRun', () => {
   });
 
   it('runs no crate a change of the native bridge is not in, and keeps the page\'s side of it', () => {
-    const bridge = ['src-tauri/src/lib.rs', 'src-tauri/src/open_vault/edit.rs', 'src-tauri/crates/vault-index/src/lib.rs'];
+    const bridge = ['src-tauri/src/lib.rs', 'src-tauri/src/app_shell/window.rs', 'src-tauri/crates/vault-index/src/lib.rs'];
     const whole = suggestFocusedChecks(bridge).commands.map((row) => row.command);
     assert.equal(whole.filter((command) => /^pnpm (?:rust:test|test:desktop:bridge)/.test(command)).length, 1, 'one row, which the local run replaces');
     const narrowed = narrowToLocalRun(suggestFocusedChecks(bridge));
@@ -111,7 +109,7 @@ describe('narrowToLocalRun', () => {
     const local = narrowed.commands.map((row) => row.command);
     assert.ok(!local.some((command) => command.includes('test:desktop:bridge') || command.includes('rust-test.mjs')));
     assert.ok(local.includes('pnpm rust:test -p vault-index'));
-    assert.ok(local.some((command) => /^pnpm rust:test -p ontology-atlas .*\bopen_vault::/.test(command)));
+    assert.ok(local.some((command) => /^pnpm rust:test -p ontology-atlas .*\bapp_shell::/.test(command)));
     assert.ok(local.some((command) => command.startsWith('pnpm exec vitest run src/shared/lib/vault-folder/native-vault')));
   });
 

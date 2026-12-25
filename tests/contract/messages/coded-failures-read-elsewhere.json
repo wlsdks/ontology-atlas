@@ -137,7 +137,7 @@
     "reader": "model",
     "read": [
       {
-        "file": "src-tauri/src/llm/agent_turn/tool_branches.rs"
+        "file": "src-tauri/crates/vault-agent/src/llm/agent_turn/tool_branches.rs"
       }
     ],
     "why": "Held writes passed the same static allow-list, so Apply cannot meet it; inside a turn the model reads it as the tool's result."
@@ -306,7 +306,7 @@
         "file": "src/features/vault-vectors/model/vector-store.ts"
       },
       {
-        "file": "src-tauri/crates/granted-vault/src/vectors/failure.rs"
+        "file": "src-tauri/crates/vault-search/src/vectors/failure.rs"
       }
     ],
     "why": "EmbedError::code() is the family. A vectors command refused with it is matched by its prefix (vector-store.ts:94) and only returns the choice to not set up; an error during a build or a question reaches the person as the status's own failure (failure.rs, failure_of), never as this code."
@@ -394,7 +394,7 @@
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/work_status/build_output.rs"
+        "file": "src-tauri/crates/build-output-clearing/src/build_output.rs"
       }
     ],
     "why": "One folder that stays or fails ends no press. Rust makes one ending of all of them, which build_output_read tells the page; the page draws that ending and none of these codes."
@@ -530,7 +530,7 @@
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/host.rs"
+        "file": "src-tauri/crates/agent-hosting/src/acp/conversations/host.rs"
       }
     ],
     "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."
@@ -557,7 +557,7 @@
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/host.rs"
+        "file": "src-tauri/crates/agent-hosting/src/acp/conversations/host.rs"
       }
     ],
     "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."

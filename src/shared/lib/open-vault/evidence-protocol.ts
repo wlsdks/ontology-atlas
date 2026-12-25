@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/folder-answers/src/evidence.rs` by ts-rs; do not edit.
-// Regenerate with `EVIDENCE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::evidence::bindings`.
+// Regenerate with `EVIDENCE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens open_vault::evidence::bindings`.
 
 /**
  * What a screen asks about evidence.

@@ -32,7 +32,7 @@ pub const CAN_WAIT: [&str; 12] = [
     "confined_files",
     "machine_calls",
     "hardened_git",
-    "child_process",
+    "command_pool",
 ];
 /// What the templates hold where a query, a cue or a stream says why it never waits.
 pub const UNSAID: &str = "say why it never waits";

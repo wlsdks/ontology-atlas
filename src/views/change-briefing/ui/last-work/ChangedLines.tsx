@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import type { FinishedWork } from '@/shared/contract/git';
+import type { FinishedWork } from '@/shared/contract/git-history';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';

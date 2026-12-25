@@ -162,7 +162,7 @@ suffix (`-rc.1`, `-beta.0`, `-beta.1.2`, build metadata). Version files say
 the beta's bytes unchanged as `vX.Y.Z` and the updater compares versions.
 A stable `latest.json` therefore says `X.Y.Z+<12-hex Git tree>`: a release build
 embeds its source tree (`ATLAS_BUILD_TREE`), and the app offers an equal version
-only when the trees differ (`src-tauri/src/update_offer.rs`), so someone on
+only when the trees differ (`src-tauri/src/app_shell/update_offer.rs`), so someone on
 an earlier beta of that version is offered the stable. The update card shows
 `X.Y.Z` alone.
 
@@ -173,7 +173,7 @@ oldest macOS its build opens on. Both stable paths copy it from
 without one; nobody types it. The updater plugin ignores fields it does not
 know, so the app reads the field from the feed's raw JSON and compares it with
 the macOS version it reads from the system, never from the WebView's user agent
-(`update_required_system_version` in `src-tauri/src/update_offer.rs`). A Mac
+(`update_required_system_version` in `src-tauri/src/app_shell/update_offer.rs`). A Mac
 below the floor downloads nothing: the update card and the Settings result line
 say that the version needs macOS N or later and that the installed version keeps
 working, and Later holds that notice as it holds an offer. An entry without the
@@ -673,7 +673,7 @@ three keys, and one without them, as every release before Linux, keeps
 signatures over byte for byte and adds the three keys.
 
 On Linux the app reads how it was installed from the bundler's mark
-(`src-tauri/src/update_install.rs`). An AppImage updates in place; in a folder
+(`src-tauri/src/app_shell/update_install.rs`). An AppImage updates in place; in a folder
 it cannot write, asked again at each install, it downloads nothing and names
 the folder. A `.deb` or `.rpm` is never installed by the app, which asks for no
 password and runs nothing elevated: `capabilities/default.json` lets the page

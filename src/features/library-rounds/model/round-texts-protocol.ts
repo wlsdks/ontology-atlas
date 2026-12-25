@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/wiki-pages/src/round_draft.rs` by ts-rs; do not edit. Regenerate with
-// `ROUND_TEXTS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml round_texts::bindings`.
+// `ROUND_TEXTS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-library round_texts::bindings`.
 
 export type RoundDraftFault = "no-frontmatter" | "duplicate-key" | "forbidden-key" | "not-draft";
 

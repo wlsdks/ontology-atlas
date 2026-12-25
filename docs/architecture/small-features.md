@@ -138,7 +138,7 @@ pnpm operation:new -- --domain=desk-lamp --feature --kind=act --name=lamp_reset 
 | It changes | `--changes=` | What is written |
 |---|---|---|
 | what nothing keeps: a folder, a process, a message sent | `no-way-back` | an act: `offer` shows exactly what goes, the press looks again, and the log holds a line before the change |
-| a repository, where Git or the change itself keeps what was there | `repository` | a command that holds the repository's turn. It belongs to the module that owns the repository's part, as `--domain=git` without `--feature`, and stays there when the feature leaves |
+| a repository, where Git or the change itself keeps what was there | `repository` | a command that holds the repository's turn. It belongs to the crate that owns the repository's part, as `--domain=git-review` without `--feature`, and stays there when the feature leaves |
 | a file of the person's own in the open folder | `file` | a checked save, in `model/`: `write` replaces the text that was shown, or throws `ChangedOnDiskError` |
 
 For an act:

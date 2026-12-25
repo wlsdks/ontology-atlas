@@ -1,0 +1,87 @@
+[package]
+name = "vault-agent"
+version = "0.1.0"
+description = "The agent that works on a vault with the person's own model: the turn, the bundled server's tools it may call, the Jev check, and where that server lies for an agent program"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "conversations"
+
+[lib]
+doctest = false
+
+[features]
+# What this conversation's server can read declares its TypeScript shape, for the app's file of them.
+typescript = ["dep:ts-rs"]
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+actor-kit = { path = "../actor-kit" }
+# What an agent turn changed, kept so the person can put it back without Git.
+agent-undo = { path = "../agent-undo" }
+answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
+# Where the commands of a key wait for the system's key store.
+command-pool = { path = "../command-pool" }
+confined-files = { path = "../confined-files" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+machine-calls = { path = "../machine-calls" }
+model-calls = { path = "../model-calls" }
+# When a map was last finalized (`src/vault_agent_tools/code_reach.rs`), read by the rules the MCP
+# server writes the receipt with.
+project-meaning = { path = "../project-meaning" }
+project-source = { path = "../project-source" }
+raw-source-text = { path = "../raw-source-text" }
+# Whether what an agent asks for goes without the person.
+turn-judge = { path = "../turn-judge" }
+vault-document = { path = "../vault-document" }
+# The Compile turn's template check, as the MCP server answers it.
+wiki-pages = { path = "../wiki-pages" }
+# The commands stand beside what they call, and a turn tells the page of itself over a channel.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+uuid = { version = "1", features = ["v4"] }
+log = "0.4"
+futures-util = "0.3"
+tokio = { version = "1.53.3", features = ["sync"] }
+# What the key store answers when it has no key (`src/jev.rs`).
+keyring-core = "1.1"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# A test dependency only: no build that ships asks for `typescript`. MIT.
+ts-rs = { version = "12.0.1", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+# The version of the server's stable copy (`src/agent_setup/stable_copy.rs`), which only an AppImage
+# makes.
+semver = "1"
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+
+[dev-dependencies]
+# The headers of a planted answer; the copy `model-calls` sends with.
+reqwest = { version = "0.13.3", default-features = false }
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

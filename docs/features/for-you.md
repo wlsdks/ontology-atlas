@@ -262,7 +262,7 @@ Needs input), and the waiting count stays on its tile.
   they moved on; the document opened at the line written, and still while an answer is typed; the conversation opened from its link.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
   as Improve offers it.
-- `src-tauri/src/harness_improve/memory/tests.rs`
+- `src-tauri/crates/agent-harness/src/harness_improve/memory/tests.rs`
   (`the_note_your_turn_quotes_is_the_note_keep_writes`): the note the stage
   quotes is the note Keep writes, in every kind and language.
 - `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never

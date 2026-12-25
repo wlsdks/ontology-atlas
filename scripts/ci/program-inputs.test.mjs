@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -76,7 +76,7 @@ function edit(relative, from, to) {
 function plantBuild(reads = ['src-tauri/crates/site-data/src/main.rs']) {
   const program = siteDataProgramPath(root);
   plant(path.relative(root, program), 'built program');
-  plant('src-tauri/target/local/site-data.d', `${program}: ${reads.map((read) => file(read).replaceAll(' ', '\\ ')).join(' ')}\n`);
+  plant('src-tauri/target/debug/site-data.d', `${program}: ${reads.map((read) => file(read).replaceAll(' ', '\\ ')).join(' ')}\n`);
 }
 
 beforeEach(() => {
@@ -170,6 +170,35 @@ test('a development profile is left out while no profile inherits it, and every 
   }
 });
 
+test('a changed development profile renames the program built with it, and neither one built with `local`', () => {
+  plant('src-tauri/crates/mcp-server/Cargo.toml', '[package]\nname = "mcp-server"\n');
+  for (const script of ['scripts/packaging/rust-mcp-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs']) plant(script, '');
+  const digests = () => ['site-data', 'site-data-beside-mcp', 'mcp-server'].map((program) => PROGRAMS[program].digest(root));
+  for (const table of ['[profile.dev]\ndebug = 1\n', '[profile.dev.package.serde]\nopt-level = 3\n', '[profile.test]\ndebug = 1\n']) {
+    const before = digests();
+    plant('src-tauri/Cargo.toml', `${readFileSync(file('src-tauri/Cargo.toml'), 'utf8')}\n${table}`);
+    assert.deepEqual(digests().map((digest, at) => digest !== before[at]), [true, false, false], table);
+  }
+  const before = digests();
+  edit('src-tauri/Cargo.toml', 'lto = false', 'lto = true');
+  assert.deepEqual(digests().map((digest, at) => digest !== before[at]), [true, true, true]);
+});
+
+test('a program built beside the MCP program is never taken for the usual one, nor the other way round', () => {
+  const names = ['site-data', 'site-data-beside-mcp'];
+  assert.equal(PROGRAMS[names[0]].placed(root), PROGRAMS[names[1]].placed(root));
+  assert.equal(new Set(names.map((name) => PROGRAMS[name].digest(root))).size, 2);
+  assert.notEqual(siteDataInputsDigest(root, [], 'dev'), siteDataInputsDigest(root, [], 'local'), 'the profile alone tells them apart');
+  plantBuild();
+  mkdirSync(file('src-tauri/target/local'), { recursive: true });
+  for (const suffix of ['', '.d']) copyFileSync(file(`src-tauri/target/debug/site-data${suffix}`), file(`src-tauri/target/local/site-data${suffix}`));
+  for (const [name, other] of [names, names.toReversed()]) {
+    recordInputs(root, name);
+    assert.equal(inputsRefusal(root, name), null);
+    assert.match(inputsRefusal(root, other), /was built from other sources/);
+  }
+});
+
 test('what Cargo read and the digest leaves out is named, and nothing else is', () => {
   const dependencyList = `prog: ${[
     file('src-tauri/crates/site-data/src/main.rs'),
@@ -242,14 +271,15 @@ test('the command ends a job with the reason, and prints the digest the job keys
   const digest = run('digest', '--program=site-data');
   assert.equal(digest.status, 0, digest.stderr);
   assert.equal(digest.stdout.trim(), PROGRAMS['site-data'].digest(root));
-  assert.notEqual(digest.stdout.trim(), siteDataInputsDigest(root), 'the script that builds it in CI is an input there');
+  const besideMcp = run('digest', '--program=site-data-beside-mcp').stdout.trim();
+  assert.notEqual(besideMcp, siteDataInputsDigest(root, [], 'local'), 'the script that builds it in CI is an input there');
   const missing = run('check', '--program=site-data');
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /^::error::.*site-data is missing$/m);
   plantBuild();
   assert.equal(run('record', '--program=site-data').status, 0);
   assert.equal(run('check', '--program=site-data').status, 0);
-  plant('src-tauri/target/local/site-data.inputs', `${'0'.repeat(64)}\n`);
+  plant('src-tauri/target/debug/site-data.inputs', `${'0'.repeat(64)}\n`);
   assert.equal(run('check', '--program=site-data').status, 1);
   assert.equal(run('check', '--program=other').status, 1);
   assert.equal(run('digest').status, 1);
@@ -259,7 +289,8 @@ test("each program's inputs hold the workspace manifest, the lock and its own cr
   const checkout = path.resolve(path.dirname(CLI), '..', '..');
   for (const [name, program] of Object.entries(PROGRAMS)) {
     const files = program.files(checkout).map((each) => path.relative(checkout, each).split(path.sep).join('/'));
-    for (const input of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', `src-tauri/crates/${name}/Cargo.toml`]) assert.ok(files.includes(input), `${name}: ${input}`);
+    const crate = name.replace(/-beside-mcp$/, '');
+    for (const input of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', `src-tauri/crates/${crate}/Cargo.toml`]) assert.ok(files.includes(input), `${name}: ${input}`);
     assert.match(program.digest(checkout), /^[0-9a-f]{64}$/);
   }
 });

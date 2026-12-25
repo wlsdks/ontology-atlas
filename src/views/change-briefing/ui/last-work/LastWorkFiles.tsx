@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { FinishedWork } from '@/shared/contract/git';
+import type { FinishedWork } from '@/shared/contract/git-history';
 import { cn } from '@/shared/lib/cn';
 import { pathName } from '@/shared/lib/path-name';
 import { RowButton } from '@/shared/ui';

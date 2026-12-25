@@ -1,0 +1,62 @@
+[package]
+name = "source-library"
+version = "0.1.0"
+description = "The documents a person gathers into a vault, and the code folder its project describes: how each is found, brought in, measured and shown"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "library"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+actor-kit = { path = "../actor-kit" }
+answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+folder-answers = { path = "../folder-answers" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+machine-calls = { path = "../machine-calls" }
+name-match = { path = "../name-match" }
+project-source = { path = "../project-source" }
+vault-document = { path = "../vault-document" }
+wiki-pages = { path = "../wiki-pages" }
+# The commands stand beside what they call, and a drop on the window is told to the page.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+log = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[dev-dependencies]
+# The folder an imported copy is read back in, as the app opens one.
+open-folder = { path = "../open-folder" }
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

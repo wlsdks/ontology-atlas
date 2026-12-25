@@ -17,7 +17,7 @@ doctest = false
 [features]
 # The TypeScript copy of the answers; only the app's test build asks for it, so nothing that ships
 # links `ts-rs`.
-typescript = ["dep:ts-rs"]
+typescript = ["dep:ts-rs", "open-folder/typescript"]
 
 [dependencies]
 answer-format = { path = "../answer-format" }

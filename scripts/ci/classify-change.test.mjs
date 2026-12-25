@@ -420,7 +420,7 @@ test('dedicated static and web jobs own their exact specs without suite duplicat
  */
 test('the Rust lint is suggested for Rust changes, left out of every Linux lane, and run by the Windows beta job', () => {
   const changes = [
-    'src-tauri/src/open_vault/edit.rs',
+    'src-tauri/crates/vault-screens/src/open_vault/edit.rs',
     'src-tauri/crates/granted-vault/src/write.rs',
     'src-tauri/crates/vault-index/src/lib.rs',
     'src-tauri/Cargo.toml',

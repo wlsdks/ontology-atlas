@@ -9,8 +9,7 @@ use super::{file_browser, last_place, merged_looks, undo_store};
 
 pub use super::file_browser::FileBrowser;
 pub use super::grants::{GRANTS_STAND_IN, grant_launch_vault_root};
-pub use super::index::KeptOfFolders;
-pub use super::vectors::stop_all_on_exit;
+pub use super::taking_off::KeptOfFolders;
 
 /// Reads the person's grants from `app_data` and grants the app's own folder of vaults. Every launch
 /// calls it: one that cannot name its data folder grants nothing, and says so to each ask.

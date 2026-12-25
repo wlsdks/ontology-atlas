@@ -62,7 +62,7 @@ pub(crate) fn projects_folder_pick(
     folder: State<'_, ProjectsFolder>,
     dialog_title: String,
 ) -> Result<Option<String>, String> {
-    crate::blocking::in_place(|| {
+    actor_kit::blocking::in_place(|| {
         picked(&dialog_title)
             .map(|picked| folder.enter(&picked))
             .transpose()
@@ -76,7 +76,7 @@ pub(crate) fn projects_folder_add(
     folder: State<'_, ProjectsFolder>,
     dialog_title: String,
 ) -> Result<Option<String>, String> {
-    crate::blocking::in_place(|| {
+    actor_kit::blocking::in_place(|| {
         picked(&dialog_title)
             .map(|picked| folder.add(&picked))
             .transpose()
@@ -91,7 +91,7 @@ pub(crate) fn projects_folder_find(
     path: String,
     dialog_title: String,
 ) -> Result<bool, String> {
-    crate::blocking::in_place(|| {
+    actor_kit::blocking::in_place(|| {
         let Some(picked) = picked(&dialog_title) else {
             return Ok(false);
         };
@@ -103,7 +103,7 @@ pub(crate) fn projects_folder_find(
 #[tauri::command(async)]
 pub(crate) fn projects_folder_show_settings() -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    return crate::blocking::in_place(super::show_folder_settings);
+    return actor_kit::blocking::in_place(super::show_folder_settings);
     #[cfg(not(target_os = "macos"))]
     Err("projects-no-folder-settings".to_string())
 }

@@ -160,8 +160,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            src-tauri/target/local/site-data
-            src-tauri/target/local/site-data.inputs
+            src-tauri/target/debug/site-data
+            src-tauri/target/debug/site-data.inputs
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
 
       - name: Install the pinned Rust toolchain
@@ -182,7 +182,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: site-data-macos
-          path: src-tauri/target/local/site-data
+          path: src-tauri/target/debug/site-data
           if-no-files-found: error
           retention-days: 1
 
@@ -239,12 +239,12 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: site-data-macos
-          path: src-tauri/target/local
+          path: src-tauri/target/debug
 
       # An artifact keeps no file mode, and the fake refuses a program older than its sources.
       - name: Make the source text program runnable after the checkout
         if: env.STATIC == 'true'
-        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
+        run: chmod +x src-tauri/target/debug/site-data && touch src-tauri/target/debug/site-data
 
       - name: Setup Playwright
         if: env.ACTIVE == 'true'
@@ -334,12 +334,12 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: site-data-macos
-          path: src-tauri/target/local
+          path: src-tauri/target/debug
 
       # An artifact keeps no file mode, and the fake refuses a program older than its sources.
       - name: Make the source text program runnable after the checkout
         if: env.ACTIVE == 'true'
-        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
+        run: chmod +x src-tauri/target/debug/site-data && touch src-tauri/target/debug/site-data
 
       - name: Setup Playwright
         if: env.ACTIVE == 'true'
@@ -407,11 +407,11 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: site-data-macos
-          path: src-tauri/target/local
+          path: src-tauri/target/debug
 
       # An artifact keeps no file mode, and the fake refuses a program older than its sources.
       - name: Make the source text program runnable after the checkout
-        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
+        run: chmod +x src-tauri/target/debug/site-data && touch src-tauri/target/debug/site-data
 
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright

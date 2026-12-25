@@ -1,0 +1,28 @@
+[package]
+name = "rfc3339-time"
+version = "0.1.0"
+description = "A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The calendar arithmetic. Already in the graph through tauri (cookie, plist); it replaces chrono, which
+# RustSec marks unmaintained (RUSTSEC-2026-0543). The text formats are written by hand so they stay byte
+# for byte what chrono printed.
+time = { version = "0.3.47", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+# The log of what was sent writes its times with it, in the same bytes.
+iso-time = { path = "../iso-time" }
+
+[lints]
+workspace = true

@@ -8,7 +8,7 @@ const RETURN_MS = 100;
 
 /**
  * How often this page had Git read again. Every question about Git carries it
- * (`src-tauri/src/open_vault/evidence.rs`): asks with one number share one read, and a higher one
+ * (`src-tauri/crates/vault-screens/src/open_vault/evidence.rs`): asks with one number share one read, and a higher one
  * reads again, since a commit, a checkout or an edit outside the folder moves no revision of it.
  */
 let look = 0;

@@ -65,13 +65,16 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 55] = [
+const FAMILY: [(&str, &[&str]); 59] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
     ),
     ("build-output", &[]),
     ("iso-time", &[]),
+    ("rfc3339-time", &["time"]),
+    // Tauri started the runtime, and only it can name that one.
+    ("command-pool", &["actor-kit", "tauri"]),
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
@@ -592,6 +595,21 @@ const FAMILY: [(&str, &[&str]); 55] = [
             "tree-sitter-typescript",
         ],
     ),
+    // A test's folders and the index of the vaults in them; no shipped program links it.
+    (
+        "test-folder",
+        &[
+            "confined-files",
+            "dunce",
+            "machine-calls",
+            "rustix",
+            "tempfile",
+            "tokio",
+            "vault-index",
+        ],
+    ),
+    // Presses what a test registers; no shipped program links it.
+    ("test-acts", &["act-door", "serde_json", "tokio"]),
     // Changes the environment of a test program, and no shipped program links it.
     ("test-git-settings", &["ctor", "rustix", "tempfile"]),
     // Holds the rules of this file; no program links it.
@@ -2052,6 +2070,23 @@ fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_n
         [
             "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
         ]
+    );
+    let part = |name: &str, dependencies: &[(&str, Option<&str>)]| {
+        let atlas = json!({ "kind": "area", "domain": "shared", "cut_from": "git-review" });
+        placed_package(name, &atlas, dependencies)
+    };
+    assert_eq!(
+        offences(
+            &[
+                part("git-history", &[("shown-changes", None)]),
+                part("shown-changes", &[]),
+            ],
+            &[]
+        ),
+        [
+            "[R17] area crate git-history depends on area crate shown-changes, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
+        ],
+        "an edge between two parts of one area is listed too"
     );
     assert_eq!(
         offences(

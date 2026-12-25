@@ -16,3 +16,9 @@ export function shippedRust(): Map<string, string> {
       .map((file) => [file, readFileSync(path.join(process.cwd(), 'src-tauri', file), 'utf8')] as const),
   );
 }
+
+/** Where a module of tests starts inside a file: an item for tests alone, as an import at the head, ends nothing. */
+const INLINE_TESTS = /#\[cfg\((?:all\()?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*mod \w+ \{/;
+
+/** The text of a Rust file before the module of tests it keeps at its end. */
+export const beforeInlineTests = (source: string): string => source.split(INLINE_TESTS)[0] ?? '';

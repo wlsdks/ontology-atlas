@@ -1,0 +1,64 @@
+[package]
+name = "document-recheck"
+version = "0.1.0"
+description = "Whether a document still holds: when it and the code it cites last changed, and the recheck that says so"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "repository"
+cut_from = "git-review"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+act-door = { path = "../act-door" }
+actor-kit = { path = "../actor-kit" }
+atlas-contract = { path = "../atlas-contract" }
+# The lines a document cites, read by the rule `validate_vault` reads them by (`recheck/cited.rs`).
+build-depth = { path = "../build-depth" }
+confined-files = { path = "../confined-files" }
+connected-code = { path = "../connected-code" }
+folder-answers = { path = "../folder-answers" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+secret-text = { path = "../secret-text" }
+shown-changes = { path = "../shown-changes" }
+source-scan = { path = "../source-scan" }
+vault-document = { path = "../vault-document" }
+# The map's summary-freshness verdicts (`summary_freshness.rs`): the rule `validate_vault` answers with,
+# so the map and an agent judge a summary alike.
+vault-validation = { path = "../vault-validation" }
+# The commands stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+log = "0.4"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { MESSAGE_PART } from '../import-graph/test-reach.mjs';
+import { SITE_DATA_PROFILES } from '../../packaging/build-site-data.mjs';
 import { programPart, SHARED_INPUTS } from '../packaging/program-inputs.mjs';
 
 /** The crate of the program most map and folder tests ask (`scripts/packaging/build-site-data.mjs`). */
@@ -38,8 +39,8 @@ export function knownAgainst(base, paths, { root = process.cwd() } = {}) {
     try {
       // Counting the lines fetches every text the clone lacks in one request; `show` would ask for each.
       git('diff', '--numstat', base, '--', ...shared);
-      known.sameProgram = shared.filter((path) =>
-        programPart(path, git('show', `${base}:${path}`), PROGRAM_CRATE) === programPart(path, readFileSync(join(root, path), 'utf8'), PROGRAM_CRATE));
+      const part = (path, text) => programPart(path, text, PROGRAM_CRATE, SITE_DATA_PROFILES.usual);
+      known.sameProgram = shared.filter((path) => part(path, git('show', `${base}:${path}`)) === part(path, readFileSync(join(root, path), 'utf8')));
     } catch { /* Unread, so the program may be another. */ }
   }
   return known;

@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/library/page_write_judgement.rs` by ts-rs; do not edit. Regenerate with
-// `WIKI_JUDGEMENT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml page_write_judgement::bindings`.
+// Generated from `src-tauri/crates/source-library/src/library/page_write_judgement.rs` by ts-rs; do not edit. Regenerate with
+// `WIKI_JUDGEMENT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-library page_write_judgement::bindings`.
 
 /**
  * What a permission request asks to write, and where.

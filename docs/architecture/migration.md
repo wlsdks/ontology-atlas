@@ -123,9 +123,9 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39 | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
 | built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S18, S40, S41 | |
+| not started | S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -140,8 +140,8 @@ entry names; *refused* and *dropped* say there what would bring them back.
 
 | | **S01. A Git read cannot hang, and one stuck read cannot silence the rest** |
 |---|---|
-| Does | `work_status/git_read.rs` uses the runner with a deadline (Q5); the `READING` flag gets a guard that clears it on every exit path |
-| Owns | `src-tauri/src/work_status/git_read.rs`, `activity.rs` |
+| Does | `agents-at-work/src/git_read.rs` uses the runner with a deadline (Q5); the `READING` flag gets a guard that clears it on every exit path |
+| Owns | `src-tauri/crates/agents-at-work/src/git_read.rs`, `activity.rs` |
 | Keeps | every Running fact; a read past its deadline answers unknown, where today it never answers |
 | Fails today | a test with a stand-in `git` that never exits: `git_read` must return within the deadline, and the next activity read must still answer. Today the first call does not return (`git_read.rs:23-28`) |
 | Rollback | revert |
@@ -165,7 +165,7 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S03. No process is signalled by its number alone; a worktree can hold more than one agent** |
 |---|---|
 | Does | `signal_process` takes a process key and verifies the start time before the signal; the session registry holds a process key per session instead of one process id per worktree |
-| Owns | `src-tauri/src/child_process/signal.rs` and its callers, which include `work_status/mod.rs`, two test files and three page files (the process id reaches `src/views/work-status/model/running-board.ts`); `work_status/worktrees.rs` (`attach_acp_sessions`); `src-tauri/src/acp/session.rs`, then S02 |
+| Owns | `src-tauri/src/child_process/signal.rs` and its callers, which include `work-screen/src/work_status.rs`, two test files and three page files (the process id reaches `src/views/work-status/model/running-board.ts`); `work-screen/src/work_status/worktrees.rs` (`attach_acp_sessions`); `src-tauri/src/acp/session.rs`, then S02 |
 | Keeps | every stop and every row |
 | Fails today | a test that asks to signal a key whose start time differs from the live process: refused. Today the function takes a bare `u32` (`signal.rs:20-22`) and signals. A fixture with two conversations in one worktree shows two; today the second overwrites the first (`worktrees.rs:498-507`) |
 | Rollback | revert |
@@ -176,9 +176,9 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S25. A newer file is never overwritten or deleted, and two builds keep their own derived files** |
 |---|---|
 | Does | each file of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table gets its kind's behaviour: a record of a larger format number is read as "written by a newer Atlas" and left as it is; a derived file lives under a folder named by its format number, pruned after Q53; a log line of a larger number is kept and counted by its Rust reader, and the page shows the count; the two vault logs the page still parses itself get this in S28, which moves their readers behind Rust, so no TypeScript is added here. The harness settings' default for the feature becomes off (R-CFG-3). Adds the older-build suite T22 |
-| Owns | `src-tauri/src/harness_improve/runtime/store.rs`; `src-tauri/src/git/recheck.rs`; `src-tauri/crates/agent-undo/src/undo_store.rs`; `src-tauri/crates/granted-vault/src/last_place.rs`; `src-tauri/crates/project-meaning/src/meaning_receipt.rs`; `src-tauri/crates/project-source/src/source_bindings.rs`; `src-tauri/crates/vault-index/src/lifecycle.rs`, `location.rs`. T22 names its files itself until S04's `app-files.toml` exists; S04 then keys it on that list |
+| Owns | `src-tauri/crates/agent-harness/src/harness_improve/runtime/store.rs`; `src-tauri/crates/document-recheck/src/recheck.rs`; `src-tauri/crates/agent-undo/src/undo_store.rs`; `src-tauri/crates/granted-vault/src/last_place.rs`; `src-tauri/crates/project-meaning/src/meaning_receipt.rs`; `src-tauri/crates/project-source/src/source_bindings.rs`; `src-tauri/crates/vault-index/src/lifecycle.rs`, `location.rs`. T22 names its files itself until S04's `app-files.toml` exists; S04 then keys it on that list |
 | Keeps | every file's current format; a file this build wrote reads as before |
-| Fails today | T22 over the committed files of format +1: (1) the harness settings file is rewritten with a new salt (`harness_improve/runtime/store.rs:186-203`); (2) a recheck journal that does not parse is deleted (`git/recheck.rs:802-807`); (3) a newer undo record's copies are swept (`agent-undo/src/undo_store.rs:926-941,996-1004`); (4) a newer `last-places.json` is replaced from an empty read (`granted-vault/src/last_place.rs:183-206`); (5) `repair` of a newer `project-sources.json` drops every binding (`source_bindings.rs:253-258`); (6) a second build's index discards the first's (`vault-index/src/lifecycle.rs:412-414`). Each fails today and passes after; and, as the harness settings file is the first settings file this plan touches, a default that sends or starts is off, a newer build's keys are kept on rewrite, and a higher format number reads defaults and writes nothing (R-CFG-3, R-CFG-6, R-CFG-7) |
+| Fails today | T22 over the committed files of format +1: (1) the harness settings file is rewritten with a new salt (`agent-harness/src/harness_improve/runtime/store.rs:186-203`); (2) a recheck journal that does not parse is deleted (`document-recheck/src/recheck.rs:802-807`); (3) a newer undo record's copies are swept (`agent-undo/src/undo_store.rs:926-941,996-1004`); (4) a newer `last-places.json` is replaced from an empty read (`granted-vault/src/last_place.rs:183-206`); (5) `repair` of a newer `project-sources.json` drops every binding (`source_bindings.rs:253-258`); (6) a second build's index discards the first's (`vault-index/src/lifecycle.rs:412-414`). Each fails today and passes after; and, as the harness settings file is the first settings file this plan touches, a default that sends or starts is off, a newer build's keys are kept on rewrite, and a higher format number reads defaults and writes nothing (R-CFG-3, R-CFG-6, R-CFG-7) |
 | Rollback | revert; no file changes format |
 | Deletes | the code paths that delete or overwrite a file they could not read |
 | On Linux, Windows | the same on all three; the suite runs on each runner |
@@ -187,12 +187,12 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S26. Running says what it cannot see on Windows** |
 |---|---|
 | Does | defines the reason `Unknown(NoSource)` in `work_status` (S04 later moves the type into `atlas-contract` unchanged); the agent-process reader returns it on a system it has no source for, in place of an empty list, and Running says once "Atlas does not read running programs on Windows" (R-STATE-6) |
-| Owns | `src-tauri/src/work_status/agent_processes.rs`, `load.rs`, `mod.rs`, `fingerprint.rs`; the Running page files that draw an unknown reason, and its sentence |
+| Owns | `src-tauri/crates/agents-at-work/src/agent_processes.rs`, `load.rs`, `mod.rs`, `fingerprint.rs`; the Running page files that draw an unknown reason, and its sentence |
 | Keeps | every row on macOS and Linux |
-| Fails today | on the Windows runner, the read answers an empty list (`work_status/agent_processes.rs:541-545`), which the page draws as "no agents". After: the reply is unknown with its reason |
+| Fails today | on the Windows runner, the read answers an empty list (`agents-at-work/src/agent_processes.rs:541-545`), which the page draws as "no agents". After: the reply is unknown with its reason |
 | Rollback | revert |
 | Deletes | the empty-list fallback |
-| On Linux, Windows | this slice is the Windows row; on Linux the same rule applies to load (`work_status/load.rs:401-404`), which answers `None` today and `Unknown(NoSource)` after |
+| On Linux, Windows | this slice is the Windows row; on Linux the same rule applies to load (`computer-load/src/load.rs:401-404`), which answers `None` today and `Unknown(NoSource)` after |
 | Size | S |
 
 | | **S27. On Windows a timeout ends what it started, and a vault write is checked on its handle** |
@@ -231,7 +231,7 @@ read alone would leave two copies of its rule.
 | | **S28a. One wire spelling** |
 |---|---|
 | Does | the macro crate `wire-shape`: an author writes `#[wire(input)]` or `#[wire(output)]` and no serde or `ts` word, and a wrong shape does not compile. `WireInput`, `WireOutput`, `Count`, `ByteSize`, `Millis`, `Moment` and an opaque `Subject` in `atlas-contract`. Running's fetch types, which predate the rules, stand on one list that only shrinks |
-| Owns | `src-tauri/crates/wire-shape/` (new); `src-tauri/crates/atlas-contract/`; `src-tauri/crates/act-door/tests/`; `subject` in `src-tauri/src/work_status/operations/` |
+| Owns | `src-tauri/crates/wire-shape/` (new); `src-tauri/crates/atlas-contract/`; `src-tauri/crates/act-door/tests/`; `subject` in `src-tauri/crates/work-screen/src/work_status/operations/` |
 | Needs | S05a |
 | Keeps | every wire name; `src/shared/contract/work-status.ts` regenerates without a difference |
 | Fails today | fourteen wrong shapes compile: a skipped `Option`, an untagged enum, a raw `u64`, a text id, a quantity without its unit, an input text with no limit, and eight more (R-SER-1 to R-SER-10, R-NAME-9, R-NAME-12, R-VAL-2). After, none does, and the control beside them does |
@@ -316,7 +316,7 @@ read alone would leave two copies of its rule.
 | | **S29. A newer file is kept: the owners S25 left** |
 |---|---|
 | Does | S25 gave the files of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table their kind's behaviour. S04's list found 29 more lines of `app-files.toml` with no case of T22. This slice gives each the behaviour of its kind and its `a_newer_<file>_is_kept_as_it_is` test, in the order of the table below: the consent files and the undo store first, because they lose something a person cannot get back |
-| Owns | `src-tauri/crates/granted-vault/src/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/src/git/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/src/harness_improve/`; `src-tauri/src/git/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/acp-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
+| Owns | `src-tauri/crates/granted-vault/src/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/crates/document-recheck/src/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/crates/agent-harness/src/harness_improve/`; `src-tauri/crates/git-history/src/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/acp-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
 | Needs | S04 (`app-files.toml` and its inventory test), S25 (T22), S28 (it changes `llm_audit.rs`, and its pattern moves the page's readers of the last group) |
 | Keeps | every file this build wrote reads as before, one with no format field as format 1; every grant, every undo |
 | Fails today | T22 over a committed file of format +1 of each line: (1) a newer `granted-vault-roots.json` reads as empty, and the next grant writes a list without the person's folders; (2) an `index.txt` line of a shape this build does not know is dropped, and the next sweep that drops a copy deletes every older pack, the copies those lines named with them (`agent-undo/src/content_store.rs:67-77,303-316`); (3) a newer `open-turn.json` reads as no mark and is overwritten (`cut_short_turn.rs:46-48`); (4) a map analysis line of `v: 2` is skipped with no count (`map-analysis-record/src/line.rs:81`). Each passes after |
@@ -331,7 +331,7 @@ read alone would leave two copies of its rule.
 | `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index whose first line is `format N` with a larger N, the rule for every later format of it, is not swept: no line and no pack goes; nor is one that could not be read. A line a crash cut short is passed over |
 | `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived, and a later format lives under its number |
 | `.ontology-atlas/undone/<run>`, `undone/<round>`, `removed/<time>` | kept: only new files are made | the same, with a test |
-| `harness-improve/…/ledger.json`, `dismissed.json`, `findings.json`, `state.json`, `versions/…` | a newer one reads as absent and is kept, since a write over it is refused (`harness_improve/runtime/store.rs:604-634`); versions go by the age in their name | the screen says "written by a newer Atlas" in place of an empty list; a version whose name this build does not know stays |
+| `harness-improve/…/ledger.json`, `dismissed.json`, `findings.json`, `state.json`, `versions/…` | a newer one reads as absent and is kept, since a write over it is refused (`agent-harness/src/harness_improve/runtime/store.rs:604-634`); versions go by the age in their name | the screen says "written by a newer Atlas" in place of an empty list; a version whose name this build does not know stays |
 | `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: a later format's pair lives under its number |
 | `models/bge-m3/manifest.json`, `download/open-run.json` | another manifest reads as a mismatch and the next prepare replaces the model (`llm/embed/builtin.rs:288-293`); a run marker that does not parse is deleted, and its transfer line is never closed (`builtin/download.rs:246-257`) | the model's folder is named by its format, so two builds keep two; an unread marker stays, and its transfer reads as not closed |
 | `bin/<program>`, `<program>.version` | a newer copy is kept; one whose version does not parse is replaced (`agent_setup/stable_copy.rs:28-39`) | a version this build cannot read is kept too |
@@ -385,7 +385,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S05d. Load has one owner** |
 |---|---|
 | Does | load is a second lane of `machine-facts`, which reads the process table from its owner. `work_status_load` stays a fetch: the app crate joins the owner's present with the granted worktrees |
-| Owns | `work_status/load.rs`, `work_status/load/`; the load operation |
+| Owns | `computer-load/src/load.rs`, `computer-load/src/load/`; the load operation |
 | Needs | S05c |
 | Keeps | every figure Running shows |
 | Fails today | (1) two asks at once are both answered; the second gets nothing today; (2) after an ask for another repository the first figure still has a rate; (3) a graphics read that hangs leaves the process rows fresh; (4) one board ask with load lists once |
@@ -421,7 +421,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S06. A worktree is read when something in it changed, and the page has one loop** |
 |---|---|
 | Does | reads a worktree again on a file-change notice or a moved stamp and else once a minute, on Monitor and on the Git screen, by one rule (`readDue`); the stamp covers what a push, a moved base and packed refs write; Rust says since when a worktree is watched, so a read from before that, and a watcher that reported an error or missed a change (`watch-trust.ts`), keep ten seconds; asks Git for the base once for all worktrees; gives the page `useLiveFact(fact, read)`, one loop for the window in which each fact has its own pace, back-off and "from before". Leases, topics and signals are not built: see S07 and S08 |
-| Owns | `src/shared/lib/work-status/read-when-changed.ts`, `src/shared/lib/live-fact/`; `work_status/activity/stamps.rs`, `file_pulse.rs`, `operations/work_status_open_worktree.rs` |
+| Owns | `src/shared/lib/work-status/read-when-changed.ts`, `src/shared/lib/live-fact/`; `worktree-files/src/activity/stamps.rs`, `file_pulse.rs`, `operations/work_status_open_worktree.rs` |
 | Needs | S05 |
 | Keeps | "nothing is read while hidden"; the retry of a failed read; ten seconds where nobody watches |
 | Fails today | ten idle minutes of a watched worktree with an agent: 60 reads, 10 after. A push made in a terminal moves the stamp; a watcher error returns the pace to ten seconds; one fact that hangs stops no other; hidden, changed and shown is one read at once; an answer of one repository is never drawn for another |
@@ -453,7 +453,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S09. A read that failed ends no agent and loses no wait** |
 |---|---|
 | Does | keeps two facts Rust threw away. What a session last said of itself stands over a list that was not read, until the session uses a tool or ten minutes pass; and Atlas tells who left a worktree, when it was last seen there and whether its program runs on or ended. The page decides nothing from an absence. No new crate and no resolver in Rust (Revisions, 2026-12-24) |
-| Owns | `work_status/agent_sessions/held_list.rs`, `work_status/agent_roll.rs`; `leftAgents` of a worktree's row; the departed rule of `src/shared/lib/work-status/signals/running-board.ts` |
+| Owns | `session-reading/src/agent_sessions/held_list.rs`, `agents-at-work/src/agent_roll.rs`; `leftAgents` of a worktree's row; the departed rule of `src/shared/lib/work-status/signals/running-board.ts` |
 | Keeps | with every read good the same board as before, except that an end is the last time the agent was seen at work; the thresholds of the Running spec |
 | Fails today | the property test of I4: random scripts with single reads removed, no agent that runs drawn as ended and no wait lost, in Rust for the list and the roll and on the page for the board. Only a listing of programs from now moves the roll |
 | Rides on it | Running's slice 7 (programs no agent started; a second agent program's records), as an adapter |
@@ -469,13 +469,13 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page** (built): the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
 | Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S16, S17 or S19); a stop without a line (Q28), to the first stop that is an act (S16, S17); waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
 | Cut | authority classes with their ports, `OneCall`, the input hash, a task and an inbox for the log's writer, a cut of the log while acts run, and reading `workshop-cleanup.log` into the act log: nothing ever read it |
-| Owns | `act-door`; `work_status/cleanup/` |
+| Owns | `act-door`; `worktree-cleanup/src/cleanup/` |
 | Keeps | Cleanup exactly: the same dialog, the same Put back, the same ten-minute offer (Q14) |
 | Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step (C6); (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
 | Record | D1, D6 |
 | Rollback | revert; the old log file is left in place and is on the app-data inventory until the slice after |
-| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file stays on disk, untouched and unread, so a rollback of this slice still finds it |
-| On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work_status/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
+| Deletes | Cleanup's own log writer (`worktree-cleanup/src/cleanup/act_log.rs`). The old log file stays on disk, untouched and unread, so a rollback of this slice still finds it |
+| On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`worktree-cleanup/src/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
 | Size | M |
 
 | | **S30. Connected sources are read and changed in Rust** |
@@ -494,7 +494,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S11. Process acts** |
 |---|---|
 | Does | one act, `server_stop`: a dev server is ended by its process key and start time. One `SIGTERM`, then the two looks of today, and `unknown` when the system refuses every look (Q22). Its own table of who is stopping, its offers and its log go. Stopping leftovers is dropped: decided once, never built, and nobody asks for it |
-| Owns | `work_status/dev_server_stop*`; the ports of `src/views/work-status/ui/resources/` |
+| Owns | `computer-load/src/dev_server_stop*`; the ports of `src/views/work-status/ui/resources/` |
 | Built | `server_stop`. The page names the row (pid, second of its start, ports, session) and the offer refuses a server that is no longer so; the look after the act's line compares the whole target again. `load/offers*`, the command, its own table of who is stopping and `server-stop.log` are gone |
 | Needs | S05, S10, turns |
 | Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `still-running`, not "stopped"; `unknown` only when every look is refused. Ratchet R5 falls |
@@ -699,9 +699,9 @@ start at once. S32 was dropped.
 | `verbatim`, `directory_handles`, the app's `confined_files` | `confined-files` | the first crate that needs one |
 | `lower_hex` | `hex_digest` of `confined-files`, widened to any length | with the row above |
 | `home` | `machine-calls` | S07, or S09's resolver if it is reopened |
-| `rfc3339` | `iso-time` | S09's resolver, if it is reopened |
+| `rfc3339` | `rfc3339-time`: it needs a library, and `iso-time` takes none | the first area that needs it (S40) |
 | `child_process` | `machine-calls` | S07, with the Git runner |
-| `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
+| `blocking` | `actor-kit`, as `run_blocking` of C4, and `command-pool` on Tauri's runtime | the first slice that needs it outside the app crate |
 | `terminal_profiles` | `machine-calls`, beside `home` | S40, before the areas that read it leave |
 | `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
 | `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
@@ -782,7 +782,7 @@ start at once. S32 was dropped.
 |---|---|
 | Does | one crate a pull request, by the table and the order of [layers.md](layers.md) 4.4: `granted-vault`; the thin edges go down; `git-calls` and `connected-code`; the areas on them. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it. A rule that lets the edges between areas only shrink comes with the thin edges; what an area may name of `model-calls` is held (T24) before the first area that uses it leaves |
 | Needs | S39 passed; the owner's word was given on 2026-12-25 |
-| Fails today | the list of modules is not empty |
+| Stands today | all eleven areas have left the app crate, and the lists `modules` and `edges` are gone |
 | Rollback | last in, first out |
 | Deletes | the lists `modules` and `edges`, with their rule |
 | On Linux, Windows | the same on all three |
@@ -790,9 +790,10 @@ start at once. S32 was dropped.
 
 | | **S41. The largest are cut inside** |
 |---|---|
-| Does | the grant goes under its search index; *Git review* and *work screen* part into about five crates |
+| Does | the grant goes under its search index; *Git review* and *work screen* part into about five crates. Each part states what it was `cut_from`, and by that opens no edge its area did not have (R17, [layers.md](layers.md) 4.4) |
 | Needs | the crate has left (S39, S40) |
-| Fails today | one line changed in *Git review* compiles 58,565 lines with tests |
+| Failed before | one line changed in *Git review* compiled 58,565 lines with tests |
+| Stands today | *Git review* is five crates, *work screen* seven, `granted-vault` two. The largest crate left is `agent-hosting`, which this slice did not name |
 | Rollback | last in, first out |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -990,7 +991,7 @@ pass the door (S10).
 - 2026-12-24: two faults older than S29 go to its part 2, as they need their own tests. A folder
   chosen in this launch stays in `granted-vault-roots.json` when it is taken off the list, so the
   next launch grants it again; the removal must reach the file while the grant of the running
-  launch stays (`granted-vault/src/index.rs`, `forget_folder`). A folder taken off the list and chosen again
+  launch stays (`granted-vault/src/taking_off.rs`, `forget_folder`). A folder taken off the list and chosen again
   during one agent turn loses that turn's undo when the turn ends (`agent-undo`,
   `forget_when_closed`).
 - 2026-12-24: S05c, as built.
@@ -1559,7 +1560,7 @@ pass the door (S10).
   - The judge's allow goes through the door as `request_answer` by a proof: a line says that the judge began
     it and by which rule, and never which file. The proof is made by the conversation and spent by one change.
   - What an agent would leave of a document in `organization/` or `deliverables/` is judged in Rust now
-    (`organization/agent_write.rs`), by the same rules as the page's.
+    (`vault-screens/src/organization/agent_write.rs`), by the same rules as the page's.
   - A reload of the page ends the undo of the page's own turns, and not of a conversation the app holds.
   - The tests press the acts as the page does, with a stand-in program and the app's own judge, undo and log.
     They found that a stop of a turn there never was hid every later stop.
@@ -1648,3 +1649,21 @@ pass the door (S10).
     shape and made it better: `workarounds` goes low whole, and *work screen* needs nothing of *Git review*.
   - The same check found what it does not buy: with every crate counted the median change compiles as much as before.
   - Two errors of the old text: `rfc3339` cannot stay in the app, and the crate of what is kept beside a vault was a bag.
+- 2026-12-26: S40 is built in part. All eleven areas have left the app crate on one integration branch, not yet on `main`; `automations`
+  was the last.
+  - The lists `modules` and `edges` do not empty by this alone: what they still name is no area. It is the doors `git` and `llm`,
+    `secrets`, the leaves `blocking`, `child_process` and `system_calls`, the updater's two modules and the window's checks.
+- 2026-12-26: the lists `modules` and `edges` are gone, with T23 and the table of who may lend what.
+  - `git`, `llm`, `blocking` and `child_process` only passed names on: the root or the caller names the crate itself. The commands of
+    `secrets` went to `vault-agent`, beside the other commands of a model's key.
+  - `system_calls`, the window's checks and the updater went into `app_shell`. The updater is no crate: it takes one GET of
+    `model-calls`, and R17 takes no new edge between areas.
+  - The rule reads better without exceptions: a module beside the named places fails, one place that names another fails, and
+    the root alone names a crate cut from the app.
+- 2026-12-26: S40 and S41 are built, landed together. The areas came as slices of one integration branch, with only conflicts settled
+  between them and every check run once at the end.
+  - The first run of every Rust test then failed 23 of 8,243, and none for what the app does. Seventeen started their own program
+    again by a module path that had changed; the rest read the source by shapes the app had.
+  - The checks found two gaps that no test of the app would show: a release of version fields alone would have run every Rust job, and a
+    crate that reads a file of the crate beside it was not tested when that file changed.
+  - `agent-hosting` stands just over the size at which a crate takes no new file (layers.md 4.4). It is cut next, and the rule comes with that cut.

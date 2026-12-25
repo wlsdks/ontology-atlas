@@ -7,7 +7,7 @@
  *                              places this clone's stored build of the same sources, if there is one,
  *                              and builds nothing; the `post-checkout` hook runs it for a new worktree
  *
- * The program is Cargo's own output, `src-tauri/target/local/site-data`. Its callers
+ * The program is Cargo's own output, `src-tauri/target/debug/site-data`. Its callers
  * refuse it when it is older than a file it is built from (`siteDataRefusal`), so after a
  * successful build its time is set to now: Cargo leaves a program it did not need to relink with
  * its old time, and an edit to a file Cargo does not read (a manifest comment) would otherwise be
@@ -29,20 +29,43 @@ import { programDigest } from '../lib/packaging/program-inputs.mjs';
 export const SITE_DATA_BUILD_COMMAND = 'node scripts/packaging/build-site-data.mjs';
 
 const PROGRAM_CRATE = 'site-data';
+/**
+ * Which Cargo profile builds the program where; nothing else says it.
+ *
+ * - `usual`: this script, on a computer and in `e2e.yml`. `dev` shares its compiled libraries with the
+ *   tests, and a new worktree is given them (`scripts/worktrees/seed-rust-crates.mjs`).
+ * - `besideMcp`: the plan job of `checks.yml` (`scripts/ci/build-helper-programs.mjs`). One Cargo call
+ *   there compiles the crates this program shares with the MCP program, which is built with `local`;
+ *   with `dev` they would be compiled twice. The program is placed where the usual one is.
+ *
+ * The profile is part of the digest CI caches the program under, so neither is taken for the other.
+ */
+export const SITE_DATA_PROFILES = Object.freeze({ usual: 'dev', besideMcp: 'local' });
 /** The Cargo command that builds the program, without the manifest path; part of its store key. */
-export const SITE_DATA_CARGO_BUILD = Object.freeze(['build', '--profile', 'local', '--locked', '-p', PROGRAM_CRATE]);
+export const SITE_DATA_CARGO_BUILD = Object.freeze(['build', '--profile', SITE_DATA_PROFILES.usual, '--locked', '-p', PROGRAM_CRATE]);
 
 /** Where the built program is in the checkout at `root`. */
 export function siteDataProgramPath(root, platform = process.platform) {
-  return path.join(root, 'src-tauri', 'target', 'local', `site-data${platform === 'win32' ? '.exe' : ''}`);
+  return path.join(root, 'src-tauri', 'target', 'debug', `site-data${platform === 'win32' ? '.exe' : ''}`);
 }
 
-/** The crate folders `crate` is built from: itself and every crate its manifests name by `path`. */
+const TEST_DEPENDENCIES = /^\s*\[\s*(?:target\s*\.\s*(?:'[^']*'|"[^"]*"|[\w-]+)\s*\.\s*)?dev-dependencies\s*[.\]]/;
+
+/** A manifest without what only its crate's own tests are built from. */
+function builtPart(manifest) {
+  let tests = false;
+  return manifest.split('\n').filter((line) => {
+    if (/^\s*\[/.test(line)) tests = TEST_DEPENDENCIES.test(line);
+    return !tests;
+  }).join('\n');
+}
+
+/** The crate folders `crate` is built from: itself and every crate its manifests name by `path`, but for their tests. */
 function crateFolders(workspace, crate, found = new Set()) {
   const folder = path.join(workspace, 'crates', crate);
   if (found.has(folder) || !existsSync(path.join(folder, 'Cargo.toml'))) return found;
   found.add(folder);
-  const manifest = readFileSync(path.join(folder, 'Cargo.toml'), 'utf8');
+  const manifest = builtPart(readFileSync(path.join(folder, 'Cargo.toml'), 'utf8'));
   for (const [, dependency] of manifest.matchAll(/\bpath\s*=\s*"\.\.\/([^"/]+)"/g)) {
     crateFolders(workspace, dependency, found);
   }
@@ -68,9 +91,9 @@ export function siteDataBuildInputs(root) {
   return files.filter((file) => existsSync(file));
 }
 
-/** The digest of everything the program is built from (`programDigest`), this script and `scripts` among it. */
-export function siteDataInputsDigest(root, scripts = []) {
-  return programDigest(root, { crate: PROGRAM_CRATE, files: siteDataBuildInputs(root), scripts: [fileURLToPath(import.meta.url), ...scripts] });
+/** The digest of everything the program is built from (`programDigest`), this script, `scripts` and the profile among it. */
+export function siteDataInputsDigest(root, scripts = [], profile = SITE_DATA_PROFILES.usual) {
+  return programDigest(root, { crate: PROGRAM_CRATE, files: siteDataBuildInputs(root), profile, scripts: [fileURLToPath(import.meta.url), ...scripts] });
 }
 
 /**

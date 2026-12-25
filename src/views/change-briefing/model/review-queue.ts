@@ -1,4 +1,4 @@
-import type { CitedCode } from '@/shared/contract/git';
+import type { CitedCode } from '@/shared/contract/document-recheck';
 import type { RecheckRow } from './recheck';
 import { rowKey, type RecheckTriage } from './recheck-triage';
 
