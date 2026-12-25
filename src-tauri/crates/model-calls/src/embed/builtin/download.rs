@@ -395,11 +395,13 @@ impl Downloader<'_> {
                         &DOWNLOAD_SOURCE,
                         &download_line(&run, self.files, None, None),
                     )?;
-                    mark_open(log.marker.as_deref(), &run, &report.hosts)?;
-                    log.opened = Some(Opened {
+                    // Open from its start line on: a marker that cannot be written ends the run,
+                    // and the run still owes the log its close line.
+                    let open = log.opened.insert(Opened {
                         run,
                         started: Instant::now(),
                     });
+                    mark_open(log.marker.as_deref(), &open.run, &report.hosts)?;
                 }
                 Some(open) if new_host => {
                     mark_open(log.marker.as_deref(), &open.run, &report.hosts)?;

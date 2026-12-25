@@ -65,6 +65,8 @@ pub enum InventoryUnavailable {
     InvalidGraphHash,
     IncompleteProjectScope,
     InvalidProjectScope,
+    /// The project's file changed or could not be opened since it was listed.
+    ProjectBodyUnavailable,
     SourceReceiptUnavailable,
 }
 
@@ -75,6 +77,7 @@ impl InventoryUnavailable {
             Self::InvalidGraphHash => "invalid_graph_hash",
             Self::IncompleteProjectScope => "incomplete_project_scope",
             Self::InvalidProjectScope => "invalid_project_scope",
+            Self::ProjectBodyUnavailable => "project_body_unavailable",
             Self::SourceReceiptUnavailable => "source_receipt_unavailable",
         }
     }
@@ -225,15 +228,15 @@ pub fn build_meaning_inventory(
             continue;
         }
         let body = match input.project_body.filter(|_| slug == input.project_slug) {
-            Some(body) => Some(std::borrow::Cow::Borrowed(body)),
-            None => document.body().ok(),
+            Some(body) => std::borrow::Cow::Borrowed(body),
+            None => document
+                .body()
+                .map_err(|_| InventoryUnavailable::ProjectBodyUnavailable)?,
         };
-        if let Some(body) = body {
-            for path in competency_evidence_paths(&body) {
-                claims.insert((slug.to_string(), path));
-            }
-            citations.extend(competency_evidence_citations(&body));
+        for path in competency_evidence_paths(&body) {
+            claims.insert((slug.to_string(), path));
         }
+        citations.extend(competency_evidence_citations(&body));
     }
 
     let mut evidence: HashSet<String> = HashSet::new();

@@ -38,22 +38,55 @@ static PHP_USE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static C_INCLUDE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r#"(?m)^[ \t]*#\s*include\s*[<"]([^>"\n]+)[>"]"#));
-static PYTHON_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"(?m)^[ \t]*(?:from\s+([A-Za-z0-9_.]+)\s+import(?-u:\b)|import\s+([A-Za-z0-9_.]+))")
+/// Python `import a.b as c, d` and Java `import a.b.C` and `import static a.b.C.x`.
+static DOTTED_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(
+        r"(?m)^[ \t]*import\s+(?:static\s+)?([A-Za-z0-9_.]+(?:[ \t]+as[ \t]+\w+)?(?:[ \t]*,[ \t]*[A-Za-z0-9_.]+(?:[ \t]+as[ \t]+\w+)?)*)",
+    )
+});
+static PYTHON_FROM: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"(?m)^[ \t]*from\s+([A-Za-z0-9_.]+)\s+import(?-u:\b)[ \t]*(\([^)]*\)|[^\n]*)")
 });
 static GO_IMPORT_BLOCK: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"(?m)^[ \t]*import\s*\(([^)]*)\)"));
 static GO_NEXT_IMPORT: LazyLock<Regex> = LazyLock::new(|| pattern(r"\n[ \t]*import(?-u:\b)"));
 static GO_QUOTED: LazyLock<Regex> = LazyLock::new(|| pattern(r#""([^"\n]+)""#));
 
+/// Whether the line that holds `at` is a comment from its start. A `#` line is one too: a C
+/// `#include` has a pattern of its own.
+fn is_on_a_comment_line(text: &str, at: usize) -> bool {
+    let before = text.get(..at).unwrap_or_default();
+    let line = before.rsplit('\n').next().unwrap_or_default().trim_start();
+    ["//", "/*", "*", "#"]
+        .iter()
+        .any(|mark| line.starts_with(mark))
+}
+
+/// The names of a Python import list, without `as` and what follows it, comments and brackets.
+fn imported_names(list: &str) -> impl Iterator<Item = &str> {
+    list.lines()
+        .map(|line| line.split('#').next().unwrap_or_default())
+        .flat_map(|line| line.split(','))
+        .filter_map(|part| {
+            part.trim_matches(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | ';'))
+                .split_whitespace()
+                .next()
+        })
+        .filter(|name| *name != "*")
+}
+
 /// Every specifier `text` names, in the order the patterns find them.
 pub fn module_specifiers(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for pattern in QUOTED_PATTERNS.iter() {
         for captures in pattern.captures_iter(text) {
+            let is_code = captures
+                .get(0)
+                .is_some_and(|statement| !is_on_a_comment_line(text, statement.start()));
             found.extend(
                 captures
                     .get(1)
+                    .filter(|_| is_code)
                     .map(|specifier| specifier.as_str().to_string()),
             );
         }
@@ -74,10 +107,17 @@ pub fn module_specifiers(text: &str) -> Vec<String> {
     for captures in C_INCLUDE.captures_iter(text) {
         found.extend(captures.get(1).map(|header| header.as_str().to_string()));
     }
-    for captures in PYTHON_IMPORT.captures_iter(text) {
-        for dotted in captures.iter().skip(1).flatten() {
-            found.push(dotted.as_str().replace('.', "/"));
-        }
+    for captures in DOTTED_IMPORT.captures_iter(text) {
+        let modules = captures.get(1).map_or("", |modules| modules.as_str());
+        found.extend(imported_names(modules).map(|module| module.replace('.', "/")));
+    }
+    for captures in PYTHON_FROM.captures_iter(text) {
+        let module = captures.get(1).map_or("", |module| module.as_str());
+        let module = module.replace('.', "/");
+        let names = captures.get(2).map_or("", |names| names.as_str());
+        // What `from a import b` brings in is a name of `a` or the module `a/b`.
+        found.extend(imported_names(names).map(|name| format!("{module}/{name}")));
+        found.push(module);
     }
     for block in GO_IMPORT_BLOCK.captures_iter(text) {
         let Some(body) = block.get(1).map(|body| body.as_str()) else {
@@ -119,6 +159,37 @@ mod tests {
             !found.iter().any(|name| name.contains("other")),
             "{found:?}"
         );
+    }
+
+    #[test]
+    fn an_import_that_was_commented_out_brings_nothing_in() {
+        let text = "// import { a } from './order'\n/* import b from './cart' */\n * import c from './seat'\n  # require 'gone'\nimport d from './kept'; // was './order'\n";
+        let found = module_specifiers(text);
+        assert!(found.iter().any(|name| name == "./kept"), "{found:?}");
+        for gone in ["order", "cart", "seat", "gone"] {
+            assert!(!found.iter().any(|name| name.contains(gone)), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn every_module_of_a_python_import_is_found_with_what_from_brings_in() {
+        let found = module_specifiers(
+            "import os, app.billing as b\nfrom app.services import (\n    refunds,  # money back\n    seats as s,\n)\nfrom . import ledger\nimport static org.shop.Order.place;\n",
+        );
+        for expected in [
+            "os",
+            "app/billing",
+            "app/services",
+            "app/services/refunds",
+            "app/services/seats",
+            "//ledger",
+            "org/shop/Order/place",
+        ] {
+            assert!(
+                found.iter().any(|name| name == expected),
+                "{expected} in {found:?}"
+            );
+        }
     }
 
     #[test]

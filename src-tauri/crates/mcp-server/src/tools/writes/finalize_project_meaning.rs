@@ -586,7 +586,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         path_drifts: report.frame.path_drift.drifts.len(),
     };
     let structure = structure_readiness(&graph, validation);
-    let context = project_meaning_context(call, &graph, &documents, &slug, Some(&project_body));
+    let context = project_meaning_context(call, &graph, &documents, &slug, Some(&project_body))?;
     let inventory = match (&context.graph_hash, &context.inventory) {
         (Some(_), Ok(inventory)) => inventory,
         (_, Err(unavailable)) => {
@@ -767,7 +767,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let after = after
             .as_ref()
             .map_or(documents.as_slice(), VaultView::documents);
-        let fresh = project_meaning_context(call, &graph, after, &slug, Some(&stored_body));
+        let fresh = project_meaning_context(call, &graph, after, &slug, Some(&stored_body))?;
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
         read_meaning_assessment(

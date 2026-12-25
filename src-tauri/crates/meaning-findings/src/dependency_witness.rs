@@ -169,10 +169,12 @@ fn file_stem(path: &str) -> &str {
 }
 
 /// The names an import of `path` carries: `src/shared/nav.ts` is `nav`; a module root answers to
-/// its folder too (`src/export/mod.rs` is `use crate::export`, `pkg/__init__.py` is `import pkg`).
+/// its folder too (`src/export/mod.rs` is `use crate::export`, `pkg/__init__.py` is `import pkg`),
+/// and so does any Go file, since a Go import names the folder.
 fn witness_names_for(path: &str) -> Vec<String> {
     let stem = file_stem(path);
-    if !MODULE_ROOT_NAMES.contains(&stem) {
+    let is_named_by_folder = MODULE_ROOT_NAMES.contains(&stem) || path.ends_with(".go");
+    if !is_named_by_folder {
         return vec![stem.to_string()];
     }
     let folder = path
@@ -423,6 +425,10 @@ mod tests {
     fn a_module_root_is_witnessed_by_its_folder_and_an_import_word_by_its_stem() {
         assert_eq!(witness_names_for("src/export/mod.rs"), ["mod", "export"]);
         assert_eq!(witness_names_for("src/shared/nav.ts"), ["nav"]);
+        assert_eq!(
+            witness_names_for("internal/order/service.go"),
+            ["service", "order"]
+        );
         assert_eq!(
             words_of_specifier("./order/placement.ts"),
             ["", "", "order", "placement"]

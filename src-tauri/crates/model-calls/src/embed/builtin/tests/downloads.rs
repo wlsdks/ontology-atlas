@@ -311,6 +311,28 @@ fn a_run_left_without_its_close_line_is_closed_before_anything_is_asked() {
 
 #[cfg(unix)]
 #[test]
+fn a_run_whose_marker_cannot_be_written_still_closes_its_start_line() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (vault, dir) = (temp_dir("marker-vault"), temp_dir("marker-model"));
+    let f = files();
+    fs::write(part_path(&dir, &f.tokenizer.0), b"").unwrap();
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+    let (result, _) = download(&PanicFetch, &f.pins(), &dir, &vault, &never());
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(result.is_err());
+    let phases: Vec<_> = audit_lines(&vault)
+        .iter()
+        .map(|line| line["download"]["phase"].to_string())
+        .collect();
+    assert_eq!(phases, ["\"start\"", "\"close\""]);
+    fs::remove_dir_all(&vault).ok();
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[cfg(unix)]
+#[test]
 fn a_link_planted_as_the_partial_file_is_replaced_not_followed() {
     let (vault, dir) = (temp_dir("link-vault"), temp_dir("link-model"));
     let outside_folder = temp_dir("link-outside");
