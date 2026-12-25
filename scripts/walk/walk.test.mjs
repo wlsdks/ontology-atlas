@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 
-import { lost, parseKey, parseWalkStep } from "./drive.mjs";
+import { STEPS, lost, parseKey, parseWalkStep } from "./drive.mjs";
 import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
 import { buildInTurn, bundleEnvironment, parseWalkArgs, systemLocale, walkConfig } from "./walk.mjs";
@@ -25,6 +25,10 @@ test("a return reports only what it lost", () => {
   const left = { place: "/ko/git", typed: ["half a mess"], scrolled: ["steps:300"] };
   assert.deepEqual(lost(left, { ...left, scrolled: [] }), { scrolled: { was: ["steps:300"], is: [] } });
   assert.deepEqual(lost(left, structuredClone(left)), {});
+});
+
+test("a window goes only where the driver can put it", async () => {
+  await assert.rejects(async () => STEPS.window(null, "gone"), /window:gone: use shown, covered, minimised/);
 });
 
 test("every question to the page is a function body that parses", () => {
