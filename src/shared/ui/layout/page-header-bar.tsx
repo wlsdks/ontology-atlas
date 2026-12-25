@@ -45,6 +45,7 @@ const BAR_TITLE =
 export function PageHeaderBar({
   frame,
   title,
+  parent,
   tabs,
   meta,
   actions,
@@ -57,6 +58,8 @@ export function PageHeaderBar({
 }: {
   frame: PageHeaderFrame;
   title: string;
+  /** The page this one was opened from, before its name; a press goes back to it. */
+  parent?: { label: string; testId: string; onOpen: () => void };
   /** The page's views; they and the actions then stand in the toolbar row under the title bar. */
   tabs?: ReactNode;
   /** A live fact on the title's baseline, styled by the caller; it fades in when it arrives. */
@@ -98,6 +101,19 @@ export function PageHeaderBar({
               <>
                 <FolderCrumbSeat crumb={crumb} />
                 <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)] max-lg:hidden">/</span>
+              </>
+            ) : null}
+            {parent ? (
+              <>
+                <button
+                  type="button"
+                  data-testid={parent.testId}
+                  onClick={parent.onOpen}
+                  className="-mx-1.5 shrink-0 whitespace-nowrap rounded-chip px-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+                >
+                  {parent.label}
+                </button>
+                <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
               </>
             ) : null}
             <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap', titleClassName)}>{title}</Title>

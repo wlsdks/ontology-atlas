@@ -50,7 +50,11 @@ test.describe("Monitor's tabs", () => {
 
   test("opens Work in place of Sessions on a Mac, and leads from there to the computer", async ({ page }) => {
     await openMonitorFour(page, { view: "timeline" });
-    await tab(page, "sessions").click();
+    await expect(tab(page, "timeline")).toBeVisible();
+    await expect(tab(page, "sessions"), "no tab promises what is on Work").toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This computer");
+    await expect(page.getByTestId("monitor-to-work")).toHaveText("Work");
+    await page.getByTestId("monitor-to-work").click();
     await expect(page.getByTestId("work-list")).toBeVisible();
     await expect(page.getByTestId("work-elsewhere")).toContainText("3");
     await expect(page.getByTestId("monitor-row")).toHaveCount(0);
@@ -227,7 +231,8 @@ test.describe("Monitor's toolbar", () => {
     });
   }
 
-  // How much room is left over differs with the figures: the wide one fills the bar at 1040.
+  // How much room is left over differs with the figures. The three tabs of a Mac leave the name room even at the
+  // window's least width, 1040, so a narrower page is what shows it go.
   for (const cpuCores of [5.6, 10.9]) {
     test(`gives up the pill's age, then its name, and leaves no hole where they stood (${cpuCores} cores)`, async ({ page }) => {
       const four = await openMonitorFour(page, { view: "worktrees" });
@@ -237,12 +242,12 @@ test.describe("Monitor's toolbar", () => {
       const pill = page.getByTestId("monitor-waiting-pill");
       await expect(pill).toBeVisible();
       const name = pill.getByText("Date format");
-      for (const width of [1040, 1100, 1199, 1200, 1300, 1399, 1400, 1440, 1512, 1800, 1040]) {
+      for (const width of [1040, 1100, 1199, 1200, 1300, 1399, 1400, 1440, 1512, 1800, 940]) {
         await page.setViewportSize({ width, height: 800 });
         await expect.poll(() => pillGaps(page), { message: `at ${width}` }).toEqual([]);
         // A frame may still be owed between the new size and the pill's own measure.
         await expect.poll(() => toolbarProblems(page), { message: `at ${width}` }).toEqual([]);
-        if (width === 1040) await expect(name, "no room for the name at the floor").toBeHidden();
+        if (width === 940) await expect(name, "no room for the name").toBeHidden();
         if (width !== 1800) continue;
         await expect(name, "room again, and both return").toBeVisible();
         await expect(pill.getByText("4 min")).toBeVisible();

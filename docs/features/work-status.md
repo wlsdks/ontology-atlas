@@ -86,6 +86,10 @@ Sessions tab below.
 | **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
 | **Worktrees** | what is unfinished, and what is merged and can go |
 
+On a Mac the sessions are on [Work](#tasks-handed-to-an-agent), under **Other
+terminals** with their count, so the row holds the other three tabs, headed
+**Work / This computer**: a press on **Work** goes back.
+
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
 tab. A figure that was not read, or whose read is off, is a word, never a zero;
 after a hide the last figures stay dim with their age until the next read. A
@@ -114,8 +118,11 @@ Work reads the code folder connected to the open folder's project, the one
 the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
 reads the repository the open folder lives in. When the connected folder is not
 on the disk any more, that repository is offered instead of read
-([the rule](map/node-datasheet.md)). **Choose another folder** in the
-header grants a read of another repository for this launch and records nothing.
+([the rule](map/node-datasheet.md)). **Choose another code folder** in the
+header (**Choose the code folder** while none is chosen) grants a read of
+another repository for this launch and records nothing. With no ontology folder
+open, **Open an ontology folder** stands before the page name on every screen
+and leads to the start screen.
 Nothing in the repository is written. With no code folder connected and no
 repository around the open folder, and when the recorded one is not granted, the
 page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plate

@@ -40,6 +40,7 @@
     "unknown": "无法确认这个文件夹是否可访问。"
   },
   "choose": {
+    "openOntology": "打开本体文件夹",
     "openAction": "浏览…",
     "eyebrow": "哪个文件夹",
     "title": "选择要使用的文件夹",

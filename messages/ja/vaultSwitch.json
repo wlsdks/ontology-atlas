@@ -40,6 +40,7 @@
     "unknown": "このフォルダに到達できるか確認できませんでした。"
   },
   "choose": {
+    "openOntology": "オントロジーフォルダを開く",
     "openAction": "参照…",
     "eyebrow": "どのフォルダ？",
     "title": "作業するフォルダを選択",
