@@ -149,8 +149,12 @@ pub fn folder_signals(folder: &FolderRead, today: &Day) -> Signals {
 }
 
 /// The files under `sources/` that no claim cites and no read entry of the log names, in name
-/// order, every name compared composed ([`composed_path`]). Linear in the claims and the files.
+/// order, every name compared composed ([`composed_path`]). None when the log could not be read,
+/// since any of them may be in it. Linear in the claims and the files.
 pub(crate) fn sources_unread(folder: &FolderRead) -> Vec<String> {
+    if folder.log_unreadable.is_some() {
+        return Vec::new();
+    }
     let known: BTreeSet<String> = folder
         .documents
         .iter()
@@ -193,6 +197,7 @@ pub fn overview(folder: &FolderRead, today: &Day) -> Overview {
         .collect();
     let sources_unread = sources_unread(folder);
     let mut problems = folder.unreadable.clone();
+    problems.extend(folder.log_unreadable.clone());
     problems.extend(
         folder
             .documents
