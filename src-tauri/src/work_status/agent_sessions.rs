@@ -24,6 +24,8 @@ mod for_tower;
 mod held_list;
 #[cfg(unix)]
 mod homes;
+#[cfg(target_os = "macos")]
+mod list_choice;
 mod pace;
 pub(super) mod parse;
 pub(crate) mod plain_text;
@@ -60,6 +62,8 @@ use held_list::{HeldList, ListRead};
 pub(crate) use homes::config_homes;
 #[cfg(unix)]
 pub(crate) use homes::holds_conversation;
+#[cfg(target_os = "macos")]
+pub(crate) use list_choice::ListChoice;
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
@@ -592,12 +596,23 @@ pub(super) fn list_is_on() -> bool {
     LIST_IS_ON.load(Ordering::SeqCst)
 }
 
-/// Whether the page said yet how the person has it.
+/// Whether it is known yet how the person has it: from the last run, or from the page.
 static LIST_IS_TOLD: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "macos")]
 fn switch_is_told() -> bool {
     LIST_IS_TOLD.load(Ordering::SeqCst)
+}
+
+/// Takes the choice from the last run, so that the menu bar need not wait for a page to say it. The
+/// answer keeps it in `app_data` from now on.
+#[cfg(target_os = "macos")]
+pub(crate) fn list_choice_in(app_data: &Path) -> ListChoice {
+    let choice = ListChoice::inside(app_data);
+    if let Some(on) = choice.kept() {
+        set_reading(on);
+    }
+    choice
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,

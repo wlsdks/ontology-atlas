@@ -170,6 +170,8 @@ async function measureAtRest(vault) {
   const reader = ensureReader();
   console.log(`\n## At rest: no window, ${files.toLocaleString('en-US')} files granted · ${REST_SETTLE_S} s to settle, ${REST_S} s read`);
   grant([vault.dir]);
+  // As the page would have left it: the person lets the session list be read.
+  writeFileSync(join(GRANTS, '..', 'session-list.json'), JSON.stringify({ format: 1, isRead: true }));
   child = await openApp({ ...app, env: { HOME, ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1', [OUT_OF_SIGHT_ENV]: '1', [AT_REST_ENV]: '1' } });
   const rest = await readAtRest({ reader, child, restS: REST_SETTLE_S, measureS: REST_S });
   await quit();
