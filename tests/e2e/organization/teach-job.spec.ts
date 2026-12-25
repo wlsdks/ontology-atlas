@@ -306,8 +306,14 @@ test("a job at rest is corrected, looked into and handed its first text on one p
   });
 
   await test.step("a rule is added", async () => {
+    const words = page.getByTestId("teach-panel").getByRole("textbox").first();
     await page.getByTestId("teach-add-rule").click();
-    await page.getByTestId("teach-panel").getByRole("textbox").first().fill("Delivery is $3.");
+    await expect(words).toBeFocused();
+    // Opened again while it still closes: the panel is the same one, and typing must go into it.
+    await words.press("Escape");
+    await page.getByTestId("teach-add-rule").click();
+    await expect(words).toBeFocused();
+    await words.fill("Delivery is $3.");
     await page.getByTestId("teach-keep").click();
     await expect(page.getByTestId("teach-rule")).toHaveText(/Delivery is \$3\./);
     await expect(page.getByTestId("teach-find")).toHaveCount(0);

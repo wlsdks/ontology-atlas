@@ -106,13 +106,14 @@ export function Rules({ work, signing, change, rules, look, leads, focus }: Rule
   // The key presses the Undo that stands on this page, never an act of another screen.
   useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire: undoLast, disabled: last === null }]);
   const notRead = work.rules?.notRead ?? [];
+  const isAdding = canAdd(work) && work.panel?.kind === 'add';
   const told = failure !== null && (!isKept || work.file !== 'there') ? <div className="pt-2"><KeepFailure why={failure} /></div> : null;
   return (
     <>
-      <RowDisclosure open={canAdd(work) && work.panel?.kind === 'add'} id="teach-add" className={cn('pt-2 pb-3.25', FIELD_GROUND)}>
+      <RowDisclosure open={isAdding} id="teach-add" className={cn('pt-2 pb-3.25', FIELD_GROUND)}>
         <AnswerPanel
           subject={ADD_KEY}
-          takesFocus
+          takesFocus={isAdding}
           leads={leads}
           isTitled={false}
           title={t('rules.add')}
@@ -204,7 +205,7 @@ function CorrectRule({ rule, work, signing, change, keep, leads, focus, isOpen, 
     <RowDisclosure open={isOpen} id={`teach-correct-${rule.number}`} className={cn(className, FIELD_GROUND)}>
       <AnswerPanel
         subject={key}
-        takesFocus
+        takesFocus={isOpen}
         leads={leads}
         isTitled={false}
         title={rule.question ?? t('wrong.question')}
