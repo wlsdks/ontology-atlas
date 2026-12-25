@@ -27,7 +27,7 @@ pub use code_sources::{AROUND, SourceChoice};
 pub use concept_states::{CitingNotes, UnchangedPairs};
 pub use file_concepts::{
     CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark,
-    FileReason, NotLookedAt,
+    FileReason, NotLookedAt, Placing,
 };
 pub use note_dates::doc_dates;
 

@@ -15,7 +15,7 @@ const NEWER: &str = "2026-09-12T00:00:00Z";
 const NEWEST: &str = "2026-09-15T00:00:00Z";
 const COMMIT: &str = "aaaa";
 
-fn rows(files: &[(&str, &str)]) -> EvidenceRows {
+pub(super) fn rows(files: &[(&str, &str)]) -> EvidenceRows {
     EvidenceRows::of(&held(files).0)
 }
 
@@ -53,7 +53,7 @@ fn code(root: &str, connected: bool, cited: &[(&str, PathChange)]) -> CodeFacts 
     }
 }
 
-fn around() -> SourceChoice {
+pub(super) fn around() -> SourceChoice {
     SourceChoice::default()
 }
 
@@ -527,7 +527,7 @@ fn a_note_is_dated_by_its_last_commit_unless_it_changed_since_or_git_is_not_ther
     assert!(dates(Some(&facts)).is_empty());
 }
 
-const SHOP: [(&str, &str); 6] = [
+pub(super) const SHOP: [(&str, &str); 6] = [
     (
         "capabilities/refund.md",
         "---\nkind: capability\ntitle: Refund\npath: src/features/refund/refund.ts\n---\n",
@@ -555,7 +555,7 @@ const SHOP: [(&str, &str); 6] = [
 ];
 
 /// The code is in `/work/shop` and its worktree `/trees/a`, and the notes in its `docs/map`.
-fn shop_folders() -> CodeFolders {
+pub(super) fn shop_folders() -> CodeFolders {
     let mut folders = CodeFolders::default();
     folders.add("/work/shop", AROUND);
     folders.add("/trees/a", AROUND);
