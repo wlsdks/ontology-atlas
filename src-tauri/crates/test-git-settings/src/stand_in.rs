@@ -41,6 +41,46 @@ pub fn write_stand_in(path: &Path, body: &str) {
     }
 }
 
+/// Places `bash` at `path` under that file's name. The kernel names a script after its shell, so a test
+/// about a process's name needs a program that is none. It has run once, to its end, when this
+/// returns: `syspolicyd`, which checks it, has crashed in the second a new program was killed. One that
+/// crashes within 20 minutes of its start stays away for the rest of them, and no program starts.
+///
+/// `-c 'read -r _'` with a piped input stays until the test ends it and leaves nothing behind.
+///
+/// # Panics
+///
+/// When the program cannot be placed, or the system never lets it begin.
+pub fn place_program(path: &Path) {
+    fs::copy(small_program(), path).expect("the program is placed");
+    first_run(path, FIRST_RUN_LIMIT);
+}
+
+fn small_program() -> PathBuf {
+    let folder = ready::of_this_program();
+    let shared = folder.join("program");
+    if !shared.exists() {
+        fs::create_dir_all(folder).expect("a folder for the shared program");
+        let own = folder.join(format!("program-{}", std::process::id()));
+        fs::copy("/bin/bash", &own).expect("the system's bash");
+        // macOS kills a copy of its own programs that still has its signature.
+        #[cfg(target_os = "macos")]
+        {
+            let signed = Command::new("/usr/bin/codesign")
+                .args(["--force", "--sign", "-"])
+                .arg(&own)
+                .output()
+                .expect("codesign runs");
+            let said = String::from_utf8_lossy(&signed.stderr);
+            assert!(signed.status.success(), "codesign: {said}");
+        }
+        // Refused where another process was first; its file is as good.
+        let _ = fs::hard_link(&own, &shared);
+        let _ = fs::remove_file(&own);
+    }
+    shared
+}
+
 /// Read-only, since a write through any of its links would change them all.
 fn shared_program() -> PathBuf {
     let folder = ready::of_this_program();
@@ -122,6 +162,29 @@ mod tests {
         write_stand_in(&real, "echo real");
         std::os::unix::fs::symlink(&real, &link).expect("a link");
         assert_eq!(said(&link, &[]), "real\n");
+    }
+
+    #[test]
+    fn a_placed_program_runs_under_its_own_name() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let program = folder.path().join("codex");
+        place_program(&program);
+        let mut runs = Command::new(&program)
+            .args(["-c", "echo; read -r _"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("it starts");
+        let says = runs.stdout.as_mut().expect("its output");
+        std::io::Read::read_exact(says, &mut [0]).expect("it runs");
+        let named = Command::new("/bin/ps")
+            .args(["-o", "comm=", "-p", &runs.id().to_string()])
+            .output()
+            .expect("ps runs");
+        runs.kill().expect("it ends");
+        runs.wait().expect("it is collected");
+        let named = String::from_utf8_lossy(&named.stdout);
+        assert!(named.trim().ends_with("codex"), "{named}");
     }
 
     #[test]
