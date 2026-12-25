@@ -47,7 +47,7 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onCopy, onO
   isAdding: boolean;
   first: FirstScreen;
   strip: RefObject<HTMLDivElement | null>;
-  acts: Pick<JobActs, 'rename' | 'lookAt' | 'remove'>;
+  acts: Pick<JobActs, 'rename' | 'link' | 'lookAt' | 'remove'>;
   onCopy: (jobPath: string) => void;
   onOpen: (id: string) => void;
   onOpenNew: () => void;

@@ -19,6 +19,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
     name: null,
     branch: sample.branch,
     folder: `${REPO_ROOT}/.claude/worktrees/${id}`,
+    account: null,
     commit: "a".repeat(40),
     startedAt: nowMs - 3_600_000 + sample.pid * 1_000,
     phase: { is: "ready" },

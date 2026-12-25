@@ -156,7 +156,7 @@ fn register_operations<R: tauri::Runtime>(
                 }
             }),
             harness_conflicts::holds_secrets,
-            git::environment_before_hardening,
+            STARTED_WORK.environment,
         ),
     );
 }
@@ -293,6 +293,7 @@ pub fn run() {
     }
 
     let terminals = terminal_host::Terminals::default();
+    let sign_ins = terminal_host::SignIns::default();
     let mut builder = tauri::Builder::default();
 
     // First plugin, as it requires: a second launch focuses the existing window, or two
@@ -374,7 +375,14 @@ pub fn run() {
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(CONCEPT_CODE)
         .manage(terminals.clone())
-        .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
+        // One for both, as two questions at once could renew one sign-in and lose it.
+        .manage(sign_ins.clone())
+        .manage(started_work::StartedWork::new(
+            STARTED_WORK,
+            terminals,
+            agent_accounts::Accounts::of_the_app(),
+            sign_ins,
+        ))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
@@ -432,6 +440,12 @@ pub fn run() {
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {
+                let accounts = agent_accounts::Accounts::of_the_app();
+                accounts.keep_in(&store.join("agent-accounts"));
+                #[cfg(target_os = "macos")]
+                if let Some(home) = crate::home::home_folder() {
+                    accounts.look_in(home, terminal_profiles::terminal_profile_homes);
+                }
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
@@ -443,6 +457,7 @@ pub fn run() {
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
+                    terminal_host::Terminals::clear_what_a_crash_left();
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -575,6 +590,20 @@ pub fn run() {
             app_shell::started_work::started_work_take_off,
             app_shell::started_work::started_work_lost,
             app_shell::started_work::started_work_rename,
+            app_shell::agent_accounts::agent_sign_in,
+            app_shell::agent_accounts::agent_accounts_list,
+            app_shell::agent_accounts::agent_accounts_find,
+            app_shell::agent_accounts::agent_accounts_choose_folder,
+            app_shell::agent_accounts::agent_accounts_add,
+            app_shell::agent_accounts::agent_accounts_rename,
+            app_shell::agent_accounts::agent_accounts_accept,
+            app_shell::agent_accounts::agent_accounts_open_new_tasks_on,
+            app_shell::agent_accounts::agent_accounts_use_in_project,
+            app_shell::agent_accounts::agent_accounts_take_off,
+            app_shell::agent_accounts::agent_accounts_put_back,
+            app_shell::agent_accounts::agent_accounts_repick,
+            app_shell::agent_accounts::agent_accounts_show_folder,
+            app_shell::agent_accounts::started_work_repick_account,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -929,6 +958,8 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
         })
     },
     have_begun: work_status::begun_among,
+    holds_conversation: work_status::holds_conversation,
+    own_status_line: harness_scopes::own_status_line,
 };
 
 const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =

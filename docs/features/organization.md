@@ -4,7 +4,7 @@ doc_type: feature
 status: current
 area: product
 routes: [/organization]
-decisions: [4a783c06]
+decisions: [4a783c06, c116ef7f]
 ---
 
 # Organization
@@ -691,6 +691,14 @@ known answer, with "the document still says" and the old words beside it. A valu
 among the records with that relation marked; a source's name opens the source
 in place. A document that several works use names the others.
 
+**Teach the AI this work.** Under who does the work, an open band of a work has
+one press. It opens [Teach the AI](teach-ai.md#teaching-a-job) with what the band
+says is settled already in the field. When a taught job's own file names the work,
+the press says **Open what you taught** instead and opens that job; of several,
+the one used last on this computer, else the first by name. The page reads only that one line of a job's
+file (`workBands[].jobs`), never its rules, and no name is compared. Closed lines
+and documents outside every work have no such press.
+
 **Not linked to any work.** After the works come the documents with a finding
 that no work claims, each with a band of its own, and one last line for the
 questions of the rest. A document without a finding is under By type.
@@ -760,7 +768,8 @@ offers Undo, which returns it to the comparison. `organization_rule` answers whi
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. When one of them is no longer as the ruling left it,
-nothing is restored and a toast says so. Open questions name the role to ask. When the person
+nothing is restored and a toast says so. **Put back** beside an answer ruled out takes its newest
+ruling back the same way, whenever that was: Undo leaves with its toast. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. An open promise has Record the
 outcome beside its title, which stays in view ("Recording how a promise

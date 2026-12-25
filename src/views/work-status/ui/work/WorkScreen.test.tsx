@@ -3,7 +3,8 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
-import type { LostLine, StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
@@ -32,6 +33,7 @@ const focusOf = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('@/widgets/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: ({ name }: { name: string }) => <textarea aria-label="terminal" data-name={name} /> }));
 const disk = vi.hoisted(() => ({ read: null as unknown }));
 vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ...(await original<object>()), readBuildOutput: async () => ({ kind: 'ok', value: disk.read }) }));
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
@@ -533,4 +535,80 @@ it('says under a terminal that still runs that its folder is not in place, and o
   await drawKept({ terminals: [live], canContinue: false, place: { is: 'gone', branchIsThere: true } });
   expect(screen.getByTestId('work-place')).toHaveTextContent(words.place.gone);
   expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
+});
+
+const told = en.workStatus.taskAccount;
+// A task of its own each time: why an earlier test's press did nothing is still held of the others.
+let drawn = 0;
+const drawAnew = (task: Partial<StartedTask>) => drawKept({ ...task, id: `account-${(drawn += 1)}` });
+const work = { id: 'a-1', name: 'Work', folder: '/sample/.claude-work', folderIsThere: true, conversation: 'notSeen', check: null } as const;
+const refused = (why: AccountRefusal): Partial<StartedTask> => ({ account: { ...work, check: { is: 'refused', why } }, fromEarlierRun: null, holdsMessage: true });
+
+it.each<[AccountRefusal, string]>([
+  [{ is: 'otherAccount', listed: 'sam@work.example', now: 'kim@home.example' }, 'kim@home.example is signed in instead of sam@work.example'],
+  [{ is: 'otherAccount', listed: null, now: null }, 'Another account is signed in instead of this account'],
+  [{ is: 'keyUsed', name: 'ANTHROPIC_API_KEY' }, 'uses ANTHROPIC_API_KEY before'],
+  [{ is: 'keyUsed', name: null }, 'uses another key before'],
+  [{ is: 'tooOld' }, told.tooOld],
+  [{ is: 'notKnown' }, told.notChecked],
+  [{ is: 'noProgram' }, told.noProgram],
+  [{ is: 'shellDecides' }, told.scriptDecides],
+  [{ is: 'folderGone' }, told.folderGone],
+  [{ is: 'notListed' }, told.notListed],
+  [{ is: 'listLost', why: 'damaged' }, told.notChecked],
+])('says why the account let nothing start, that the text is kept, and what to do (%o)', async (why, says) => {
+  await drawAnew(refused(why));
+  const stage = screen.getByTestId('work-resting');
+  expect(stage).toHaveTextContent(says);
+  expect(stage).toHaveTextContent('nothing was started');
+  expect(stage).toHaveTextContent(told.textKept);
+  expect(screen.getByTestId('work-continue')).toHaveTextContent(told.tryAgain);
+  expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.notStarted);
+});
+
+it('says of a refused Continue, under its last terminal, only why: no text of the person waits', async () => {
+  await drawAnew({ ...refused({ is: 'tooOld' }), holdsMessage: false, terminals: [{ ...startedTask.terminals[0]!, id: 't-last', isRunning: false }] });
+  const strip = screen.getByTestId('work-agent-ended');
+  expect(strip).toHaveTextContent(told.tooOld);
+  expect(strip).not.toHaveTextContent(told.textKept);
+  expect(screen.getByTestId('work-continue')).toHaveTextContent(told.tryAgain);
+  expect(screen.queryByText(words.fail.other)).toBeNull();
+});
+
+it('says that the account is being checked, and not that Claude Code ended', async () => {
+  await drawAnew({ account: { ...work, check: { is: 'running' } }, fromEarlierRun: null, holdsMessage: true, canContinue: false });
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(told.checking);
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(told.checking);
+  expect(screen.getByTestId('work-row').querySelector('[data-glyph]'), 'the row does not look stopped').toHaveAttribute('data-glyph', 'works');
+  expect(screen.queryByTestId('work-continue')).toBeNull();
+  fireEvent.click(screen.getByTestId('work-name'));
+  expect(await screen.findByTestId('work-end'), 'it can be stopped').toBeVisible();
+  expect(screen.queryByTestId('work-take-off')).toBeNull();
+});
+
+it('says after a stopped check that nothing was started', async () => {
+  await drawAnew({ account: work, fromEarlierRun: null, holdsMessage: true });
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(told.notStarted);
+});
+
+it.each<[Partial<TaskAccount>, string]>([
+  [{ folderIsThere: false }, 'the folder of the Work account is not there'],
+  [{ conversation: 'otherFolder' }, told.noConversation],
+])('names what the account lacks and leads to Agents, without a Continue that is not there (%o)', async (lacks, says) => {
+  await drawAnew({ account: { ...work, ...lacks }, canContinue: false });
+  const stage = screen.getByTestId('work-resting');
+  expect(stage).toHaveTextContent(says);
+  expect(stage).toHaveTextContent(told.goneKept);
+  expect(stage).not.toHaveTextContent(words.resting);
+  expect([...stage.querySelectorAll('a, button')].map((one) => (one as HTMLElement).dataset.testid)).toEqual(['work-accounts']);
+});
+
+it('blames no closing of Atlas for a task that never began, and asks for the text again', async () => {
+  await drawAnew({ fromEarlierRun: 'noAgentOpened' });
+  const said = screen.getByTestId('work-agent-ended').textContent!;
+  expect(said).not.toMatch(/Atlas closed/);
+  expect(said).toMatch(/type .* again/i);
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.notStarted);
+  for (const line of [words.place.notBegun, words.place.notBegunNothingLeft]) expect(line).not.toMatch(/Atlas closed/);
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { BlankQuestion, CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
+import type { BlankQuestion, CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules, LinkedWork } from '@/shared/contract/organization';
 import { clearKeptWords, holdsKeptWords } from '@/shared/lib/navigation/kept-words';
 import { askForJob, takeJobRequest } from '@/shared/lib/organization/job-request';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
@@ -37,6 +37,8 @@ type Ask = Extract<JobAsk, { kind: 'cases' }>['cases'] | { kind: 'first' };
 function stage(files: Record<string, string[]> = {}) {
   const turns: Turn[] = [];
   const kept: JobAnswerToKeep[] = [];
+  /** The work each file names, by the file's path. */
+  const works: Record<string, LinkedWork> = {};
   const asks: Ask[] = [];
   /** The blanks each request of cases was told of. */
   const told: BlankQuestion[][] = [];
@@ -47,7 +49,7 @@ function stage(files: Record<string, string[]> = {}) {
   const prompt = (cases: JobPrompt['cases'], rest = ''): JobPrompt => ({ prompt: String(asks.length - 1), run: 'r', cases, rest });
   const calls: TeachCalls = {
     now: () => 0,
-    jobs: () => ok({ jobs: Object.keys(files).map((jobPath) => ({ jobPath, name: jobPath, lastDay: '2026-12-24' })), notRead: [] }),
+    jobs: () => ok({ jobs: Object.keys(files).map((jobPath) => ({ jobPath, name: jobPath, lastDay: '2026-12-24', work: works[jobPath] ?? null })), notRead: [] }),
     job: (_, jobPath) => ok(rulesOf(jobPath)),
     first: () => { asks.push({ kind: 'first' }); return ok(prompt([])); },
     cases: (_, __, cases, named) => {
@@ -72,6 +74,7 @@ function stage(files: Record<string, string[]> = {}) {
       if (files[path].length === 1) delete files[path];
     },
     renamed: (_, jobPath, name) => ok({ name, before: jobPath, after: name }),
+    linked: (_, jobPath, work) => ok({ before: jobPath, after: `${jobPath} ${work}` }),
     turn: (request, reports, signal) => new Promise<void>((resolve) => {
       const over = (end: Parameters<typeof reports.onEnd>[0]) => { reports.onEnd(end); resolve(); };
       signal.addEventListener('abort', () => over({ outcome: 'stopped' }));
@@ -92,7 +95,7 @@ function stage(files: Record<string, string[]> = {}) {
     return turns[at]!;
   };
   const work = () => folder.work(folder.get().open!)!;
-  return { folder, calls, turns, turn, told, kept, files, work };
+  return { folder, calls, turns, turn, told, kept, files, works, work };
 }
 
 const result = (number: number, text: string, decide: string[] = [], fill: string[] = []): CaseResult => ({
@@ -355,7 +358,7 @@ describe('an answer', () => {
     await folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, OWNER);
 
     expect(kept).toEqual([{
-      job: { kind: 'new', name: 'Quotes', sentence: 'Write quotes', answer: { about: 'Tax', question: 'Tax?', words: 'It is included.' } },
+      job: { kind: 'new', name: 'Quotes', sentence: 'Write quotes', answer: { about: 'Tax', question: 'Tax?', words: 'It is included.' }, work: null },
       decidedBy: 'Owner', typedBy: 'Owner',
     }]);
     expect(preference.signs).toBe('Owner');
@@ -841,7 +844,7 @@ describe('a job nothing is kept of', () => {
     const { folder, work, kept, files } = await begun();
     const rule = { number: 1, about: 'Quotes', question: null, words: 'Write quotes', decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null };
     const write = await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' }, typed: 'Write short quotes' }, OWNER);
-    expect(kept).toEqual([{ job: { kind: 'new', name: 'Quotes', sentence: 'Write short quotes', answer: null }, decidedBy: 'Owner', typedBy: 'Owner' }]);
+    expect(kept).toEqual([{ job: { kind: 'new', name: 'Quotes', sentence: 'Write short quotes', answer: null, work: null }, decidedBy: 'Owner', typedBy: 'Owner' }]);
     expect(Object.keys(files)).toEqual(['Quotes']);
     expect(work()).toMatchObject({ jobPath: 'Quotes', sentence: 'Write short quotes' });
     await folder.undo(write!);
@@ -1207,7 +1210,7 @@ describe('a job in use', () => {
     expect([run.signal.aborted, first.signal.aborted]).toEqual([true, true]);
     run.say({ cases: [result(1, 'late')] });
     await folder.arrive();
-    expect(folder.get().first).toEqual({ text: 'Write letters', run: null, trouble: null });
+    expect(folder.get().first).toMatchObject({ text: 'Write letters', run: null, trouble: null });
     expect(work()).toMatchObject({ run: null, failed: false, left: [1], cases: [{ text: 'a', result: null }] });
     void folder.goOn(work().id);
     expect(work().run).toBeNull();
@@ -1429,5 +1432,103 @@ describe('a job itself', () => {
     answer();
     await reading;
     expect(names()).toEqual(['B', 'C']);
+  });
+});
+
+describe('a job started from a work of the folder', () => {
+  const ORDER = { path: 'organization/work/order', title: 'Bean order', text: 'Bean order\nArrival: Friday\n', leftOut: 'order day (Monday, Tuesday)' };
+  const CLOSING = { path: 'organization/work/closing', title: 'Closing', text: 'Closing', leftOut: null };
+  beforeEach(() => clearKeptWords());
+
+  it('fills the field, sends nothing, and gives the job its work once an answer is kept', async () => {
+    const { folder, turns, turn, kept, work } = stage();
+    await folder.arrive();
+    folder.bringWork('visit', ORDER);
+    expect(folder.get()).toMatchObject({ adding: true, first: { text: ORDER.text, work: ORDER, offered: null } });
+    expect(holdsKeptWords()).toBe(false);
+    expect(turns).toHaveLength(0);
+
+    // Taking its empty line away is no word of the person's own.
+    folder.typeFirst(ORDER.text.trim());
+    expect(holdsKeptWords()).toBe(false);
+    folder.typeFirst(`${ORDER.text}order day: Monday`);
+    expect(holdsKeptWords()).toBe(true);
+    void folder.begin();
+    const first = await turn(0);
+    first.say({ job: JOB, cases: [result(1, 'x')], questions: [] });
+    await waitFor(() => expect(folder.get().works).toHaveLength(1));
+    first.end();
+    expect(work().work).toEqual({ path: ORDER.path, title: ORDER.title });
+    await folder.keep(work().id, { kind: 'sentence' }, OWNER);
+    expect(kept[0]!.job).toMatchObject({ kind: 'new', work: ORDER.path });
+    expect(folder.get().first).toMatchObject({ text: '', work: null });
+  });
+
+  it('brings a work once a visit, and never over words a person typed', async () => {
+    const { folder } = stage({ Quotes: ['Write quotes'] });
+    await folder.arrive();
+    folder.addJob();
+    folder.typeFirst('Half a sen');
+    folder.leaveAdding();
+    folder.bringWork('visit', ORDER);
+    expect(folder.get()).toMatchObject({ adding: true, first: { text: 'Half a sen', work: null, offered: ORDER } });
+    folder.fillWithOffered();
+    expect(folder.get().first).toMatchObject({ text: ORDER.text, work: ORDER, offered: null });
+
+    // Coming back to the same visit fills nothing again; a new one changes what nobody touched.
+    folder.typeFirst(' ');
+    expect(folder.get().first).toMatchObject({ work: null, offered: null });
+    folder.bringWork('visit', ORDER);
+    expect(folder.get().first.work).toBeNull();
+    folder.bringWork('another', ORDER);
+    folder.bringWork('third', CLOSING);
+    expect(folder.get().first).toMatchObject({ text: 'Closing', work: CLOSING });
+  });
+
+  it('is offered beside a run that goes on, which it does not change', async () => {
+    const { folder, turn } = stage();
+    await folder.arrive();
+    folder.typeFirst('Write letters');
+    void folder.begin();
+    await turn(0);
+    folder.bringWork('visit', ORDER);
+    folder.fillWithOffered();
+    expect(folder.get().first).toMatchObject({ text: 'Write letters', offered: ORDER, work: null });
+    expect(folder.get().first.run).not.toBeNull();
+  });
+
+  it('leaves nothing after Cancel but words a person typed', async () => {
+    const { folder } = stage({ Quotes: ['Write quotes'] });
+    // The work is brought before the first list came.
+    const arriving = folder.arrive();
+    folder.bringWork('visit', ORDER);
+    await arriving;
+    expect(folder.get()).toMatchObject({ adding: true, first: { work: ORDER } });
+    expect(folder.work(folder.get().open!)!.name).toBe('Quotes');
+    folder.leaveAdding();
+    expect(folder.get()).toMatchObject({ adding: false, first: { text: '', work: null } });
+    folder.bringWork('another', ORDER);
+    folder.typeFirst(`${ORDER.text}!`);
+    folder.leaveAdding();
+    expect(folder.get().first).toMatchObject({ text: `${ORDER.text}!`, work: ORDER });
+    // A job that was there already is chosen for the work: the words stay, about no work.
+    folder.letWorkGo();
+    expect(folder.get().first).toMatchObject({ text: `${ORDER.text}!`, work: null });
+  });
+
+  it('is the work its file names: another list gives it, and takes it away', async () => {
+    const { folder, works, work, kept, files } = stage({ Quotes: ['Write quotes'] });
+    const named = { path: ORDER.path, title: ORDER.title };
+    works.Quotes = named;
+    await folder.arrive();
+    expect(work().work).toEqual(named);
+    // Written again after its file went, it still says so.
+    delete files.Quotes;
+    await folder.reread();
+    await folder.keep(work().id, { kind: 'add', about: 'Tax', words: 'Included' }, OWNER);
+    expect(kept[0]!.job).toMatchObject({ kind: 'new', work: ORDER.path });
+    delete works.Quotes;
+    await folder.reread();
+    expect(work().work).toBeNull();
   });
 });

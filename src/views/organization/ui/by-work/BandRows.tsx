@@ -7,7 +7,9 @@ import { Button, controlClass } from '@/shared/ui';
 import { ClaimSource, StepMark } from '@/widgets/organization-claim';
 
 import type { Band, DifferRow, KnownRow, QuestionRow } from '../../model/work-bands';
+import type { BandJob } from '../../model/work-to-teach';
 import { AnswersCompared } from './AnswersCompared';
+import { knownWords } from './known-words';
 import type { BandWords } from './use-band-words';
 
 /** Closed rows of one kind drawn before the rest fold, and what is known. */
@@ -32,6 +34,9 @@ export interface BandActs {
   onRecordOutcome: (slug: string) => void;
   /** Opens a document among the records, at one of its relations or at its questions. */
   onOpen: (slug: string, says?: string) => void;
+  /** Starts a job from the work of a band. */
+  onTeach: (band: Band) => void;
+  onOpenTaught: (jobs: readonly BandJob[]) => void;
 }
 
 export const comparePart = (key: string) => `compare:${key}`;
@@ -99,16 +104,16 @@ export function BandRows({ band, words, acts }: { band: Band; words: BandWords; 
     return [...(acts.isOpen(part) ? rows : rows.slice(0, shown)).map(draw), moreRow(part, kind === 'known' ? t('band.moreKnown', { count: rest }) : t('band.more', { count: rest }))];
   };
 
-  const known = ({ key, slug, says, onPaper }: KnownRow) => {
-    const isDecision = band.isWork && slug !== own && (says === 'outcome' || (says === 'threshold' && !words.standing(slug, 'outcome')));
-    const decider = isDecision ? words.standing(slug, 'decided_by') : '';
+  const known = (row: KnownRow) => {
+    const { key, slug, says, onPaper } = row;
+    const { label, value, decider } = knownWords(band, row, words);
     return (
       <Row
         key={key}
         kind="known"
         id={key}
-        label={isDecision ? words.titleOf(slug) : words.subject(slug, says, own)}
-        value={words.standing(slug, says)}
+        label={label}
+        value={value}
         beside={beside(slug, onPaper.length > 0 ? t('band.paperStill', { paper: words.list(onPaper.map((paper) => words.named(says, paper))) }) : null, decider ? t('band.decidedBy', { who: decider }) : null)}
         onOpen={() => acts.onOpen(slug, says)}
         source={words.newest(slug, says)}

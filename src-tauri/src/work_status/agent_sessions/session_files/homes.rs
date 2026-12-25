@@ -4,6 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
+use agent_accounts::Accounts;
+use uuid::Uuid;
+
 use crate::terminal_profiles::terminal_profile_homes;
 
 /// Claude Code cuts a longer folder name and adds a hash of the whole.
@@ -11,8 +14,9 @@ const FOLDER_NAME_MAX: usize = 200;
 /// Entries of `projects/` looked at for one cut name.
 const PROJECT_LISTING_CAP: usize = 4096;
 
-/// `~/.claude`, `CLAUDE_CONFIG_DIR` when this app's environment names an absolute one, and each
-/// terminal profile's `home`, in that order, each once.
+/// `~/.claude`, `CLAUDE_CONFIG_DIR` when this app's environment names an absolute one, the folders of
+/// the person's accounts and of the tasks' ones, and each terminal profile's `home`, in that order,
+/// each once.
 pub(crate) fn config_homes() -> Vec<PathBuf> {
     let Some(home) = crate::home::home_folder() else {
         return vec![];
@@ -23,6 +27,7 @@ pub(crate) fn config_homes() -> Vec<PathBuf> {
     {
         homes.push(configured);
     }
+    homes.extend(Accounts::of_the_app().folders());
     homes.extend(terminal_profile_homes(&home));
     let mut seen = std::collections::HashSet::new();
     homes.retain(|path| seen.insert(path.clone()));
@@ -77,7 +82,43 @@ pub(crate) fn project_folders(homes: &[PathBuf], cwd: &str) -> Vec<PathBuf> {
     folders
 }
 
+/// Whether the config home `home` holds one of these conversations of a working folder. Its file is not
+/// opened.
+pub(crate) fn holds_conversation(home: &Path, cwd: &Path, sessions: &[Uuid]) -> bool {
+    let folders = project_folders(&[home.to_path_buf()], &cwd.to_string_lossy());
+    folders.iter().any(|folder| {
+        let mut files = sessions.iter().map(|id| folder.join(format!("{id}.jsonl")));
+        files.any(|file| std::fs::symlink_metadata(file).is_ok_and(|file| file.is_file()))
+    })
+}
+
 /// A folder that is itself no link.
 pub(crate) fn is_real_folder(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_holds_the_conversation_of_its_own_working_folder_and_no_other() {
+        let home = crate::test_folder::TestFolder::new("account-conversation");
+        let (one, other) = (Uuid::new_v4(), Uuid::new_v4());
+        let cwd = Path::new("/code/shop-worktrees/fix");
+        let project = home.join("projects/-code-shop-worktrees-fix");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join(format!("{one}.jsonl")), "").unwrap();
+        assert!(holds_conversation(&home, cwd, &[other, one]));
+        assert!(!holds_conversation(&home, cwd, &[other]));
+        let elsewhere = Path::new("/code/shop-worktrees/other");
+        assert!(!holds_conversation(&home, elsewhere, &[one]));
+    }
+
+    #[test]
+    fn the_folders_of_tasks_accounts_are_homes_too() {
+        let folder = "/of/an/account/that/left/the/list";
+        Accounts::of_the_app().is_of_a_task(folder);
+        assert!(config_homes().contains(&PathBuf::from(folder)));
+    }
 }

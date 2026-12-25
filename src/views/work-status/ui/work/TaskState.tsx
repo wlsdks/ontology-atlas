@@ -72,6 +72,9 @@ export function TaskState({ task, session, chosen, isStopping, stayedListed, end
     if (task && hasEnded(task)) {
       // Its program runs on, so one that rests has not finished.
       if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} ink={ink} nowMs={nowMs} /> : t('startWork.runs');
+      const check = task.account?.check;
+      if (check?.is === 'running') return t('taskAccount.checking');
+      if ((check?.is === 'refused' && task.holdsMessage) || task.fromEarlierRun === 'noAgentOpened') return <Red>{t('startWork.notStarted')}</Red>;
       return endedAtMs === null ? t('startWork.stopped') : <Sentence text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
     if (task && spell.doing === 'starts') return t('startWork.starting');

@@ -22,10 +22,11 @@ use std::collections::BTreeSet;
 use confined_files::{VaultRoot, composed_name};
 use organization_documents::{
     CurrentFile, Day, Deliverables, FolderRead, MeetingBrief, OrganizationChart,
-    OrganizationReport, Overview, READ_LOG_PATH, READ_LOG_SLUG, RuleOutAsk, Ruled, RulingRefusal,
-    Unreadable, WriteJudgement, append_read_entry, ask_rule_out, deliverables, is_read_time,
-    judge_write, meeting_brief, overview, read_folder, read_sources, reads_back_as_written,
-    refuse_outside_organization, restore_ruled_out, rule_answer_out, rule_out,
+    OrganizationReport, Overview, READ_LOG_PATH, READ_LOG_SLUG, RuleOutAsk, Ruled, RulesFolder,
+    RulingRefusal, Unreadable, WriteJudgement, append_read_entry, ask_rule_out, deliverables,
+    is_read_time, judge_write, meeting_brief, overview, read_folder, read_sources,
+    reads_back_as_written, refuse_outside_organization, restore_ruled_out, rule_answer_out,
+    rule_out, tell_taught_jobs,
 };
 use serde::Serialize;
 
@@ -177,7 +178,10 @@ pub(crate) async fn organization_overview(
     let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
-        Ok(overview(&read_folder(&vault), &today))
+        let mut answer = overview(&read_folder(&vault), &today);
+        // Jobs that cannot be listed leave every work unmarked: the folder is still answered.
+        tell_taught_jobs(&mut answer, &RulesFolder::read(&vault).unwrap_or_default());
+        Ok(answer)
     })
     .await?)
 }

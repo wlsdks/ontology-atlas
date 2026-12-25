@@ -82,6 +82,7 @@ pub(crate) fn carry(
     listener: &Listener,
     atlas_side: Arc<AtlasSide>,
     program: Child,
+    before_the_end: impl Fn(),
 ) {
     let mut terminal = Some(atlas_side);
     let mut program = Some(program);
@@ -109,6 +110,7 @@ pub(crate) fn carry(
         {
             let _ = ended.wait();
             buffer = Vec::new();
+            before_the_end();
             carried.changed_life(Flow::has_ended);
             continue;
         }
@@ -285,7 +287,7 @@ mod tests {
             unread(line, |carried, listener, side, program| {
                 carried.flow().close();
                 carried.flow().dismiss();
-                carry(carried, listener, Arc::new(side), program);
+                carry(carried, listener, Arc::new(side), program, || {});
             })
         };
         assert_eq!(closed(AgentMarks::runs), Some(Agent::Running));

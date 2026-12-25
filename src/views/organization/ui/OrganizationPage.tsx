@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { Building2, Copy, FilePlus2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -21,9 +22,11 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { JobList } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
 import { compareText } from '@/shared/lib/locale-text/text-order';
+import { askForJob } from '@/shared/lib/organization/job-request';
 import { taughtJobs } from '@/shared/lib/organization/taught-jobs';
 import { useFolderRead } from '@/shared/lib/organization/use-folder-read';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
+import { readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -37,6 +40,7 @@ import {
   nativeOrganizationRule,
   organizationErrorCode,
   type OrganizationOverview,
+  type OrganizationRuling,
   type OverviewAnswer,
   type OverviewDocument,
   type OverviewRelation,
@@ -110,10 +114,12 @@ import { comparePart, type BandActs } from './by-work/BandRows';
 import { OrganizationFoot } from './by-work/OrganizationFoot';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationRecords } from './by-work/OrganizationRecords';
 import { isPressed, OrganizationStrip, useOrganizationChips } from './by-work/OrganizationStrip';
+import { knownWords } from './by-work/known-words';
 import { useBandWords } from './by-work/use-band-words';
 import { WorkBands } from './by-work/WorkBands';
 import { useHeldBands } from '../model/use-held-bands';
 import { differKey, knownKey } from '../model/work-bands';
+import { jobToOpen, workToTeach } from '../model/work-to-teach';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -364,6 +370,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   // The address keeps the view the person switched to and, with Before a meeting, its room;
   // leaving that view keeps the room here to reopen with.
+  const navigate = useNavigate({ from: '/$locale' });
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
   // The menu opens Organization by its plain address: it lands on the view this folder was left on.
   const [leftOn, setLeftOn] = useArrivalMemory<OrganizationView | null>(rootPath && `${rootPath}:organization-view`, null);
@@ -695,6 +702,26 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     }
   };
 
+  /** Takes back a ruling the document still holds, long after its message left; refused when its claims changed since. */
+  const putBack = async (slug: string, says: string, made: OrganizationRuling, from: 'list' | 'chart') => {
+    if (!rootPath || rulingBlockedReason || ruling) return;
+    if (from === 'list') {
+      setPicked(selection);
+      setHeldDetail({ slug, relation: says });
+    }
+    setRuling(true);
+    try {
+      await withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, made), slug);
+      await readNow();
+      focusIntent.focus(() => compareTitle(slug, says) ?? detailTitle(), { preventScroll: true });
+      toast.show(t('putBackToast'), 'success', undefined, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
+    } catch (error) {
+      await commandFailed(error);
+    } finally {
+      setRuling(false);
+    }
+  };
+
   // The folder is kept with the promise: one switched under the form closes it.
   const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise; from: 'band' | 'list' | 'chart' } | null>(null);
   const roles = useMemo(() => [...documents.values()].filter(({ type }) => type === 'role').map(({ slug, title }) => ({ slug, title: title || slug })), [documents]);
@@ -806,6 +833,25 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       if (promise) askOutcome(promise, 'band');
     },
     onOpen: openRecord,
+    onTeach: (band) => {
+      if (!rootPath) return;
+      const { path, ...handed } = workToTeach(band, {
+        title: titleOf(band.slug),
+        known: (row) => knownWords(band, row, bandWords),
+        subject: ({ slug, says }) => bandWords.subject(slug, says, band.slug),
+        answers: ({ slug, says }) => bandWords.standing(slug, says),
+        list: bandWords.list,
+        subjectWithAnswers: (subject, answers) => t('band.subjectAnswers', { subject, answers }),
+        andMore: (subjects, count) => t('band.subjectsMore', { subjects, count }),
+      });
+      void navigate({ to: '/$locale/teach/', search: { work: path }, state: { workToTeach: { rootPath, ...handed } } });
+    },
+    onOpenTaught: (jobs) => {
+      const job = rootPath && jobToOpen(jobs, readTaughtJobPreference(rootPath).used);
+      if (!job) return;
+      askForJob(rootPath, job.path);
+      void navigate({ to: '/$locale/teach/' });
+    },
   };
   /** The marked relation as its answers side by side, when they differ. */
   const marked = detailMarks.relation;
@@ -980,6 +1026,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(document.slug, relation, answer, 'chart')}
+                      onPutBack={(relation, made) => void putBack(document.slug, relation.says, made, 'chart')}
                       onRecordOutcome={() => askOutcome(document, 'chart')}
                       onShowDocument={onShowDocument}
                     />
@@ -1043,6 +1090,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, 'list')}
+                      onPutBack={(relation, made) => void putBack(selectedDocument.slug, relation.says, made, 'list')}
                       onRecordOutcome={() => askOutcome(selectedDocument, 'list')}
                       onShowDocument={showDocument}
                       back={fromView ? { to: 'brief', onBack: goBack } : undefined}

@@ -549,7 +549,6 @@
     "jsdom:src/views/agents/model/use-agents-landing.test.tsx": 1.192,
     "jsdom:src/views/agents/model/use-folder-mcp.test.tsx": 1.579,
     "jsdom:src/views/agents/ui/AgentsPage.test.tsx": 3.168,
-    "jsdom:src/views/agents/ui/chat/ChatAgentDetail.test.tsx": 3.243,
     "jsdom:src/views/architecture/model/use-harness-fix-draft.test.ts": 1.239,
     "jsdom:src/views/architecture/ui/conflicts/HarnessConflictsView.pairs.test.tsx": 1.999,
     "jsdom:src/views/architecture/ui/conflicts/HarnessConflictsView.test.tsx": 1.715,

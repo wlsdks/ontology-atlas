@@ -21,29 +21,49 @@ use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
 mod coming_back;
 mod folders;
+mod on_an_account;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
 
 /// `--resume` knows the sessions that began. A file `refuse` stands for a No to "Trust this folder?",
-/// a file `refused-<session>` for a conversation out of reach, and Enter ends it. It keeps its sessions where
-/// `CLAUDE_CONFIG_DIR` says.
-const STAND_IN: &str = r#"#!/bin/sh
+/// a file `asks` for that question left open, a file
+/// `refused-<session>` for a conversation out of reach, and Enter ends it. It keeps its sessions where
+/// `CLAUDE_CONFIG_DIR` says. Its first line is that of the package for Node.js: another script would be taken
+/// for the person's own.
+const STAND_IN: &str = r#"#!/usr/bin/env node
+. "$HOME/bin/says-who"
 cd "$HOME/said" || exit 9
 echo "$OLDPWD" >> folders
 kept="${CLAUDE_CONFIG_DIR:-.}"
 case "$1" in
+auth)
+  echo "$3 on ${CLAUDE_CONFIG_DIR:-the terminal account}" >> accounts
+  exit 0 ;;
 --resume)
   echo "resume $2" >> calls
   [ -e "$kept/began-$2" ] && [ ! -e "refused-$2" ] || exit 1 ;;
 --session-id)
   echo "begin $2" >> calls
   [ ! -e refuse ] && [ ! -e "$kept/began-$2" ] || exit 1
+  if [ -e asks ]; then read -r typed; exit 0; fi
   if [ "$3" = -- ]; then printf '%s' "$4" > "message-$2"; fi
   touch "$kept/began-$2" ;;
 esac
 read -r typed
 exit 0
+"#;
+
+/// What each stand-in says when it is asked who is signed in: the address in the file `who` of the
+/// account's folder. It notes the folder it was asked in.
+const SAYS_WHO: &str = r#"
+[ "$1" = --version ] && { echo "2.1.358 (Claude Code)"; exit 0; }
+if [ "$1 $2 $3" = "auth status " ]; then
+  echo "$PWD" >> "$HOME/said/asked"
+  if who=$(cat "$CLAUDE_CONFIG_DIR/who"); then is=true; else is=false; fi
+  echo '{"loggedIn": '"$is"', "email": "'"$who"'", "configDirectory": "'"$CLAUDE_CONFIG_DIR"'"}'
+  "$is"; exit
+fi
 "#;
 
 fn base_line(read: &dyn Fn(&[&str]) -> Option<String>) -> Option<crate::git::BaseLine> {
@@ -61,7 +81,16 @@ const SETTINGS: Settings = Settings {
     environment: || std::env::vars_os().collect(),
     base_line,
     have_begun: |_| Vec::new(),
+    holds_conversation: |folder, _, conversations| {
+        let mut began = conversations.iter().map(|one| format!("began-{one}"));
+        began.any(|one| folder.join(one).exists())
+    },
+    own_status_line: |_, _| OwnStatusLine::Unknown,
 };
+fn sign_ins(home: &Path) -> SignIns {
+    SignIns::for_account("tester", home, Path::new("/bin/zsh"))
+}
+
 const TOKEN: &str = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
 
 /// A repository `shop` with one commit, a home with the stand-in, and the work started in it.
@@ -83,15 +112,19 @@ impl Desk {
         let root = folder.path().canonicalize().unwrap();
         let home = root.join("home");
         fs::create_dir_all(home.join("bin")).unwrap();
+        std::os::unix::fs::symlink("/bin/sh", home.join("bin/node")).unwrap();
         fs::create_dir(home.join("said")).unwrap();
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
+        let accounts = Accounts::default();
+        accounts.keep_in(&root.join("home/accounts"));
         let desk = Self {
             _folder: folder,
             root,
-            work: StartedWork::new(SETTINGS, host),
+            work: StartedWork::new(SETTINGS, host, accounts, sign_ins(&home)),
         };
         desk.work.keep_in(&desk.at("home/kept"));
+        fs::write(desk.at("home/bin/says-who"), SAYS_WHO).unwrap();
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
         desk
@@ -111,7 +144,9 @@ impl Desk {
     fn another_atlas(&self) -> StartedWork {
         let home = self.at("home");
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
-        let work = StartedWork::new(self.work.settings, host);
+        let accounts = Accounts::default();
+        accounts.keep_in(&self.at("home/accounts"));
+        let work = StartedWork::new(self.work.settings, host, accounts, sign_ins(&home));
         work.keep_in(&self.at("home/kept"));
         work
     }
@@ -170,6 +205,7 @@ impl Desk {
             repository: self.at("shop"),
             message: message.into(),
             branch: None,
+            account: AccountId::Terminal,
             size: SIZE,
         }
     }
@@ -766,7 +802,12 @@ fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
         is_granted: |folder| !folder.ends_with("shop"),
         ..SETTINGS
     };
-    let work = StartedWork::new(settings, desk.work.host.clone());
+    let work = StartedWork::new(
+        settings,
+        desk.work.host.clone(),
+        Accounts::default(),
+        SignIns::default(),
+    );
     fs::create_dir(desk.at("shop/below")).unwrap();
     for folder in ["shop", "shop/below"] {
         let ask = Ask {
@@ -1040,7 +1081,11 @@ fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() 
     let start = desk.start_as_far_as_began("late");
     let most = terminal_host::MOST_TERMINALS;
     let others: Vec<String> = (0..most)
-        .map(|_| terminals::open_shell(&desk.work.host, &desk.root, SIZE).unwrap())
+        .map(|_| {
+            let folder = &desk.root;
+            let account = None;
+            terminals::open_shell(&desk.work.host, At { folder, account }, SIZE).unwrap()
+        })
         .collect();
     let before = desk.all_there_is();
     let why = Refusal::TooManyTerminals { most };
@@ -1140,7 +1185,12 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
     desk.ignore_here(".env\n");
     fs::write(shop.join(".env"), "x").unwrap();
     let fetched = fs::metadata(shop.join(".git/worktrees/linked/FETCH_HEAD")).unwrap();
-    let now = StartedWork::new(SETTINGS, desk.work.host.clone());
+    let now = StartedWork::new(
+        SETTINGS,
+        desk.work.host.clone(),
+        Accounts::default(),
+        SignIns::default(),
+    );
     let (_, _, from, left_out, _) = preview(&now, "fix login", None);
     assert_eq!((from.name.as_str(), from.is_remote), ("origin/main", true));
     assert_eq!(
@@ -1217,13 +1267,13 @@ fn an_agent_on_its_way_is_ended_by_end_and_not_forgotten_by_take_off() {
     let task = desk.started("on its way");
     desk.wait_for_begin(task.id);
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
-    let way = desk.work.claim_agent(task.id).unwrap();
+    desk.work.claim_agent(task.id).unwrap();
     assert_eq!(desk.work.take_off(task.id), Err(Refusal::Busy));
     assert_eq!(
         desk.work.end(&Turns::of_the_app(), task.id),
         Ok(EndAnswer::Stopping)
     );
-    let opened = desk.work.open_agent(task.id, SIZE, way);
+    let opened = desk.work.open_agent(task.id, SIZE);
     assert_eq!(opened, Err(UnopenedAgent::Ended));
     assert_eq!((desk.running(), desk.calls().len()), (0, 1));
 
@@ -1319,7 +1369,12 @@ fn a_folder_that_only_names_a_repository_starts_nothing_in_it() {
         is_granted: |folder| folder.to_string_lossy().contains("/bait"),
         ..SETTINGS
     };
-    let work = StartedWork::new(settings, desk.work.host.clone());
+    let work = StartedWork::new(
+        settings,
+        desk.work.host.clone(),
+        Accounts::default(),
+        SignIns::default(),
+    );
     let before = desk.all_there_is();
     let mut told = Vec::new();
     for name in [

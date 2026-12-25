@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import type {
+  OrganizationRuling,
   OverviewAnswer,
   OverviewDocument,
   OverviewRelation,
@@ -69,6 +70,7 @@ export function OrganizationDetail({
   certainty,
   rulingBlockedReason,
   onRule,
+  onPutBack,
   onRecordOutcome,
   onShowDocument,
   back,
@@ -84,6 +86,7 @@ export function OrganizationDetail({
   certainty: CertaintyIndex;
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
+  onPutBack: (relation: OverviewRelation, ruling: OrganizationRuling) => void;
   /** Asks how this promise ended; the page holds the form, so a new read of the folder never takes it away. */
   onRecordOutcome: () => void;
   onShowDocument: (slug: string) => void;
@@ -190,6 +193,7 @@ export function OrganizationDetail({
             titleOf={titleOf}
             rulingBlockedReason={rulingBlockedReason}
             onRule={(answer) => onRule(relation, answer)}
+            onPutBack={(ruling) => onPutBack(relation, ruling)}
             onShowDocument={onShowDocument}
           />
         ))}
@@ -229,6 +233,7 @@ function RelationBlock({
   titleOf,
   rulingBlockedReason,
   onRule,
+  onPutBack,
   onShowDocument,
 }: {
   slug: string;
@@ -241,6 +246,7 @@ function RelationBlock({
   titleOf: (slug: string) => string;
   rulingBlockedReason: string | null;
   onRule: (answer: OverviewAnswer) => void;
+  onPutBack: (ruling: OrganizationRuling) => void;
   onShowDocument: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
@@ -310,6 +316,19 @@ function RelationBlock({
                 </span>
               )}
               {words ? <span data-testid="organization-answer-retired" className="text-label text-[color:var(--color-text-tertiary)]">{words}</span> : null}
+              {answer.ruling ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="organization-put-back"
+                  waiting={rulingBlockedReason !== null}
+                  title={rulingBlockedReason ?? undefined}
+                  onClick={() => onPutBack(answer.ruling!)}
+                  className="ml-auto"
+                >
+                  {t('putBack')}
+                </Button>
+              ) : null}
               {differs && answer.standing ? (
                 <Button
                   size="sm"

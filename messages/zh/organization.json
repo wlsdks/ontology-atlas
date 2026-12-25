@@ -31,6 +31,8 @@
   "settle": "这个是对的",
   "ruledOutToast": "已排除其他 {count} 个答案",
   "undo": "撤销",
+  "putBack": "取消排除",
+  "putBackToast": "已取消排除",
   "ruledOut": "{date} 已排除",
   "replaced": "已变更",
   "ended": "已不存在",
@@ -951,7 +953,12 @@
     "alsoIn": "{title} 也在用",
     "moreQuestions": "查看要问的 {count} 项",
     "moreKnown": "再看 {count} 条记录",
-    "more": "再看 {count} 项"
+    "more": "再看 {count} 项",
+    "teach": "教 AI 做这项工作",
+    "taught": "打开教过的内容",
+    "teachScope": "AI 只写草稿，不会发给别人，也不会下单。",
+    "subjectAnswers": "{subject}（{answers}）",
+    "subjectsMore": "{subjects} 等，另有 {count} 项"
   },
   "pairs": {
     "label": "哪些说法不同",

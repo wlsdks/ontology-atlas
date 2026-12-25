@@ -15,6 +15,8 @@ domain = "hosted-sessions"
 doctest = false
 
 [dependencies]
+# The account a task runs on for good.
+agent-accounts = { path = "../agent-accounts" }
 # Making a folder and a branch waits for its turn, as every change of a repository does.
 act-door = { path = "../act-door" }
 atlas-contract = { path = "../atlas-contract" }

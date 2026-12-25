@@ -10,7 +10,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::history::HELD;
-use crate::{Agent, ClaudeStart};
+use crate::{Agent, ClaudeStart, StatusLine, Usage};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -18,6 +18,9 @@ const PATIENCE: Duration = Duration::from_secs(20);
 struct Desk {
     folder: TempDir,
     account: Account,
+    /// The folder of the account of Claude Code's that a terminal is opened on.
+    chosen: Option<PathBuf>,
+    status_line: Option<StatusLine>,
     terminals: Terminals,
 }
 
@@ -45,6 +48,8 @@ impl Desk {
         Self {
             folder,
             account,
+            chosen: None,
+            status_line: None,
             terminals: Terminals::default(),
         }
     }
@@ -69,6 +74,8 @@ impl Desk {
             folder: self.work(),
             size: Size { cols: 80, rows: 24 },
             program,
+            account: self.chosen.clone(),
+            status_line: self.status_line.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -423,11 +430,26 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
             &desk,
             "sleep 60 & precmd() { sleep 0.05; }; PROMPT_COMMAND='sleep 0.05'",
         );
-        desk.program("asks", "#!/bin/bash\necho ask''ing\nread -n 1\n");
+        // Each says itself that it runs: before that a key goes to the shell, and what runs may be the
+        // helper of the last prompt.
+        desk.program("asks", "#!/bin/bash\necho it runs\nread -n 1\n");
+        desk.program(
+            "long",
+            "#!/bin/sh\necho it runs > /dev/tty\nexec sleep 61\n",
+        );
         let (id, screen) = desk.shell();
         let runs = || desk.terminals.runs_a_program(&id).unwrap();
         assert_eq!(runs(), Some(false), "{shell}, nothing typed yet");
-        let begun = |line: &str| {
+        let said = || screen.text().matches("it runs").count();
+        let run_until_begun = |line: &str| {
+            let before = said();
+            desk.run(&id, line);
+            let says_so = line.contains("long") || line == "asks";
+            until(
+                &format!("word of {line} in {shell}"),
+                || !says_so || said() > before,
+                || screen.text(),
+            );
             until(
                 &format!("{line} in {shell}"),
                 || runs() == Some(true),
@@ -449,21 +471,21 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
         };
         at_a_prompt("the start");
         for (line, stop) in [
-            ("sleep 61", "\u{3}"),
-            ("sleep 61 &", "kill %%\r"),
-            ("x=$(sleep 61)", "\u{3}"),
-            ("rm -f stop; while [ ! -e stop ]; do sleep 0.01; done", ""),
+            ("long", "\u{3}"),
+            ("long &", "kill %%\r"),
+            ("x=$(long)", "\u{3}"),
+            ("while [ ! -e stop ]; do sleep 0.01; done", ""),
             ("asks", "k"),
             ("/bin/bash", "exit\r"),
         ] {
-            desk.run(&id, line);
-            begun(line);
+            // Here and not in the line: a slow removal there took the file of this turn with it.
+            let _ = fs::remove_file(desk.work().join("stop"));
+            run_until_begun(line);
             fs::write(desk.work().join("stop"), "").unwrap();
             desk.terminals.write(&id, stop).unwrap();
             at_a_prompt(line);
         }
-        desk.run(&id, "sleep 61");
-        begun("sleep 61");
+        run_until_begun("long");
         desk.terminals.write(&id, "\u{1a}").unwrap();
         until(
             "word that it is paused",
@@ -629,6 +651,8 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             folder,
             size,
             program,
+            account: None,
+            status_line: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -646,6 +670,8 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         folder: folder.into(),
         size: Size { cols: 80, rows: 24 },
         program: Program::Shell,
+        account: None,
+        status_line: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -716,6 +742,117 @@ fn claude_code_gets_the_first_message_as_one_argument_and_the_person_keeps_a_she
         }
         desk.run(&id, "exit");
         screen.wait_for_the_end();
+    }
+}
+
+#[test]
+fn claude_code_opens_on_the_chosen_account_and_so_do_the_shells_of_the_task() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let mut desk = Desk::with(shell);
+        desk.program(
+            "claude",
+            "#!/bin/sh\necho \"on <$CLAUDE_CONFIG_DIR> left <$ATLAS_ACCOUNT>\"\n",
+        );
+        // Letter for letter, as another spelling is another sign-in.
+        let chosen = "/no such/it's \"$HOME\"//";
+        desk.chosen = Some(chosen.into());
+        let first = || ClaudeStart::First {
+            session: Uuid::new_v4(),
+            message: String::new(),
+        };
+        let agent = desk.open(Program::Claude(first()));
+        let screen = desk.watch(&agent);
+        desk.run(&agent, "claude; echo do''ne");
+        let text = screen.wait_for("done");
+        let named = format!("on <{chosen}> left <>");
+        assert_eq!(text.matches(&named).count(), 2, "{shell}: {text}");
+        let (plain, screen) = desk.shell();
+        desk.run(&plain, "claude");
+        screen.wait_for(&named);
+
+        for file in [".zshrc", ".bash_profile"] {
+            let file = desk.account.home.join(file);
+            let own = fs::read_to_string(&file).unwrap();
+            let own = format!("{own}export CLAUDE_CONFIG_DIR=/of/the/file\n");
+            fs::write(file, own).unwrap();
+        }
+        let agent = desk.open(Program::Claude(first()));
+        desk.watch(&agent).wait_for(&named);
+        desk.chosen = None;
+        let agent = desk.open(Program::Claude(first()));
+        desk.watch(&agent).wait_for("on </of/the/file> left <>");
+    }
+}
+
+#[test]
+fn a_chosen_account_opens_past_every_alias_and_function_and_the_terminal_s_own_through_them() {
+    let ways = [
+        (
+            "alias claude='CLAUDE_CONFIG_DIR=/private claude --mine'",
+            true,
+        ),
+        (
+            "alias mine='CLAUDE_CONFIG_DIR=/private command claude --mine'\nalias claude=mine",
+            true,
+        ),
+        ("alias claude='$HOME/bin/mine'", true),
+        (
+            "use_private() { export CLAUDE_CONFIG_DIR=/private; }\nclaude() { use_private; command claude --mine \"$@\"; }",
+            true,
+        ),
+        ("fpath=($HOME/functions $fpath); autoload -Uz claude", false),
+        (
+            "alias -g claude='claude --mine'; export CLAUDE_CONFIG_DIR=/private",
+            false,
+        ),
+    ];
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (way, is_for_both) in ways {
+            if !is_for_both && shell != "/bin/zsh" {
+                continue;
+            }
+            let mut desk = Desk::with(shell);
+            desk.program(
+                "claude",
+                "#!/bin/sh\necho \"on <$CLAUDE_CONFIG_DIR> with <$1>\"\n",
+            );
+            desk.program(
+                "mine",
+                "#!/bin/sh\nCLAUDE_CONFIG_DIR=/private exec claude --mine \"$@\"\n",
+            );
+            let functions = desk.account.home.join("functions");
+            fs::create_dir(&functions).unwrap();
+            let function = "CLAUDE_CONFIG_DIR=/private command claude --mine \"$@\"\n";
+            fs::write(functions.join("claude"), function).unwrap();
+            desk.starts_with(way);
+            let own = desk.open(Program::Claude(a_start()));
+            desk.watch(&own).wait_for("on </private> with <--mine>");
+            desk.chosen = Some("/of/work".into());
+            let session = Uuid::new_v4();
+            for (start, option) in [
+                (a_start(), "--session-id"),
+                (continued(session, ""), "--resume"),
+                (spare_of_none(), "--resume"),
+            ] {
+                let id = desk.open(Program::Claude(start));
+                let text = desk.watch(&id).wait_for("ready> ");
+                let on_it = format!("on </of/work> with <{option}>");
+                assert!(text.contains(&on_it), "{shell} {way}: {text}");
+                assert!(!text.contains("on </private>"), "{shell} {way}: {text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_chosen_account_whose_claude_is_only_an_alias_leaves_with_127() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let mut desk = Desk::with(shell);
+        desk.starts_with("alias claude='echo mine'");
+        desk.chosen = Some("/of/work".into());
+        let id = desk.open(Program::Claude(a_start()));
+        let left = || desk.listed(&id).agent == Some(Agent::Left(127));
+        until("its status", left, || format!("{:?}", desk.listed(&id)));
     }
 }
 
@@ -1453,4 +1590,186 @@ mod one_at_a_time_tests {
         );
         assert!(nanos < 5_000_000, "{nanos} ns");
     }
+}
+
+/// Claude Code as far as its status line goes: it runs the one of the settings it was handed. Its first line
+/// is that of the package for Node.js, as another script would be taken for the person's own.
+const DRAWS_A_LINE: &str = r#"#!/usr/bin/env node
+use strict;
+my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
+print "atlas=", join(",", grep { /^ATLAS/ } keys %ENV), "\r\n";
+print "options=", scalar(@ARGV), " last=$ARGV[-1]\r\n";
+if (!defined $settings) { print "not handed over\r\n"; exit 0 }
+open(my $file, "<", $settings) or die;
+my $text = join "", <$file>;
+my ($line) = $text =~ /"command":"((?:[^"\\]|\\.)*)"/s;
+$line =~ s/\\(.)/$1 eq "n" ? "\n" : $1/ge;
+my $talk = ($ENV{CLAUDE_CONFIG_DIR} || "$ENV{HOME}/.claude") . "/projects/-work/a.jsonl";
+open(my $shell, "|-", "/bin/sh", "-c", $line);
+print $shell '{"transcript_path":"' . $talk . '","cost":{"total_api_duration_ms":4,"x":0},"rate_limits":{"five_hour":{"used_percentage":43,"resets_at":1798172547}}}';
+close $shell;
+print "at=$settings=\r\n";
+"#;
+
+impl Desk {
+    /// Puts [`DRAWS_A_LINE`] on the person's `PATH` as `name`.
+    fn draws_as(&self, name: &str) {
+        let node = self.account.home.join("bin/node");
+        if !node.exists() {
+            std::os::unix::fs::symlink("/usr/bin/perl", node).unwrap();
+        }
+        self.program(name, DRAWS_A_LINE);
+    }
+
+    /// Adds `lines` to what the person's shells read as they start.
+    fn starts_with(&self, lines: &str) {
+        for file in [".zshrc", ".bash_profile"] {
+            let file = self.account.home.join(file);
+            let text = fs::read_to_string(&file).unwrap();
+            fs::write(&file, format!("{text}{lines}\n")).unwrap();
+        }
+    }
+}
+
+/// Opens Claude Code with a status line of the person's, and returns what it drew and what was told.
+fn draws(desk: &mut Desk, start: ClaudeStart) -> (String, Vec<Usage>) {
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let hears = Arc::clone(&told);
+    desk.status_line = Some(StatusLine {
+        own: Some("/usr/bin/wc -c | /usr/bin/tr -d ' '; echo \"it's\" mine".into()),
+        tell: Arc::new(move |usage| hears.lock().unwrap().push(usage)),
+    });
+    let id = desk.open(Program::Claude(start));
+    let screen = desk.watch(&id);
+    screen.wait_for("ready> ");
+    desk.terminals.hear_usage();
+    let before = told.lock().unwrap().len();
+    desk.terminals.end(&id).unwrap();
+    let text = screen.text();
+    let told = told.lock().unwrap().clone();
+    assert_eq!(told.len(), before * 2, "{told:?} {text}");
+    (text, told)
+}
+
+fn a_start() -> ClaudeStart {
+    ClaudeStart::First {
+        session: Uuid::new_v4(),
+        message: "hello".into(),
+    }
+}
+
+#[test]
+fn claude_code_is_handed_a_line_that_tells_the_figures_and_runs_the_person_s_own() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let mut desk = Desk::with(shell);
+        desk.draws_as("claude");
+        let session = Uuid::new_v4();
+        let spare = Uuid::new_v4();
+        for (start, options, last) in [
+            (a_start(), 5, "hello".to_owned()),
+            (
+                ClaudeStart::ContinueOrSpare { session, spare },
+                3,
+                "--settings=".into(),
+            ),
+        ] {
+            let (text, told) = draws(&mut desk, start);
+            let end = format!("options={options} last={last}");
+            assert!(text.contains(&end), "{shell}: {text}");
+            assert!(text.contains("atlas=\r"), "{shell}: {text}");
+            assert!(text.contains("it's mine"), "{shell}: {text}");
+            let [Usage::Figures { five_hour, .. }, _] = told[..] else {
+                panic!("{shell}: {told:?} {text}")
+            };
+            assert_eq!(five_hour.unwrap().percent.to_bits(), 43_f64.to_bits());
+            let file = text.split("at=").nth(1).unwrap().split('=').next().unwrap();
+            let folder = Path::new(file.strip_suffix("/settings.json").unwrap());
+            assert!(folder.is_absolute() && !folder.exists(), "{file}");
+        }
+    }
+}
+
+#[test]
+fn a_claude_that_is_more_than_claude_code_or_opens_another_folder_is_handed_nothing() {
+    let cases = [
+        ("alias claude='claude --settings /mine.json'", false),
+        ("claude() { $HOME/bin/real \"$@\"; }", false),
+        ("export CLAUDE_CONFIG_DIR=$HOME/another", false),
+        ("alias claude='claude --verbose'", true),
+        ("claude() { command claude --verbose \"$@\"; }", true),
+    ];
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (startup, is_handed) in cases {
+            let mut desk = Desk::with(shell);
+            desk.draws_as("real");
+            desk.draws_as("claude");
+            desk.starts_with(startup);
+            let (text, told) = draws(&mut desk, a_start());
+            let is_as_said = text.contains("not handed over") != is_handed;
+            assert!(is_as_said, "{shell} {startup}: {text}");
+            assert_eq!(told.is_empty(), !is_handed, "{shell} {startup}");
+        }
+    }
+}
+
+#[test]
+fn a_chosen_account_is_handed_the_line_whatever_a_startup_file_says_and_a_script_is_not() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for startup in [
+            "export CLAUDE_CONFIG_DIR=/other",
+            "alias claude='claude --settings /mine.json'",
+        ] {
+            let mut desk = Desk::with(shell);
+            desk.draws_as("claude");
+            desk.chosen = Some(desk.account.home.join("of work"));
+            desk.starts_with(startup);
+            let (text, told) = draws(&mut desk, a_start());
+            assert!(!told.is_empty(), "{shell} {startup}: {text}");
+            desk.draws_as("real");
+            desk.program("claude", "#!/bin/sh\nexec real \"$@\"\n");
+            let (text, told) = draws(&mut desk, a_start());
+            assert!(told.is_empty(), "{shell} {startup}: {text}");
+        }
+    }
+}
+
+#[test]
+fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will_not_end() {
+    let mut desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    let stays = format!(
+        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"pid=$$=\\r\\n\";\nsleep 60;\n"
+    );
+    desk.program("claude", &stays);
+    desk.starts_with("trap '' HUP TERM");
+    let told = Arc::new(Mutex::new(0));
+    let hears = Arc::clone(&told);
+    desk.status_line = Some(StatusLine {
+        own: None,
+        tell: Arc::new(move |_| *hears.lock().unwrap() += 1),
+    });
+    let id = desk.open(Program::Claude(a_start()));
+    let screen = desk.watch(&id);
+    let value = |name: &str| {
+        let text = screen.text();
+        let value = text
+            .split(name)
+            .nth(1)
+            .and_then(|rest| rest.split_once('='));
+        value.map(|(value, _)| value.to_owned())
+    };
+    until("it runs", || value("pid=").is_some(), || screen.text());
+    let file = value("at=").unwrap();
+    let folder = Path::new(file.strip_suffix("/settings.json").unwrap());
+    assert!(folder.exists());
+    let still_run = desk.terminals.end_all();
+    let is_left = folder.exists();
+    let pid = value("pid=").unwrap();
+    std::process::Command::new("/bin/kill")
+        .args(["-9", &pid])
+        .status()
+        .unwrap();
+    assert!(still_run.is_some_and(|count| count > 0), "it ended");
+    assert!(!is_left);
+    assert!(*told.lock().unwrap() > 0);
 }

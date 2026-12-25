@@ -515,9 +515,26 @@
     "signedOut": "시작하면 {agent}에서 로그인부터 해요.",
     "startSwitched": "바뀐 계정으로 시작",
     "pickOne": "이 프로젝트에서 쓰던 계정이 목록에 없어요.",
-    "gone": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 폴더가 없어서 이어갈 수 없어요",
+    "gone": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 폴더가 없어서 이어갈 수 없어요.",
+    "noConversation": "이 계정 폴더에 이 대화가 없어서 이어갈 수 없어요.",
+    "checking": "계정을 확인하는 중",
+    "notStarted": "아직 시작하지 않았어요. 적은 내용은 그대로 있어요.",
+    "notChecked": "계정을 확인하지 못해서 시작하지 않았어요.",
+    "otherAccount": "{listed, select, none {이 계정} other {{listed}}} 대신 {now, select, none {다른 계정} other {{now}}}에 로그인되어 있어서 시작하지 않았어요.",
+    "keyUsed": "Claude Code가 이 로그인보다 {name, select, none {다른 키} apiKeyHelper {설정의 apiKeyHelper} other {{name}}}를 먼저 써서 시작하지 않았어요.",
+    "noProgram": "claude 프로그램을 찾지 못해서 시작하지 않았어요.",
+    "tooOld": "Claude Code가 2.1.317보다 오래되어 계정을 확인할 수 없어서 시작하지 않았어요. 업데이트한 뒤 다시 시도해 주세요.",
+    "scriptDecides": "claude가 다른 폴더를 여는 스크립트라서 시작하지 않았어요.",
+    "removed": "이 대화가 Claude Code에 더는 없어요. 이어가면 새 대화를 시작해요.",
+    "tryAgain": "다시 시도",
     "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
-    "manage": "계정 관리"
+    "manage": "계정 관리",
+    "usageFiveHour": "5시간 {percent, number}%",
+    "usageWeekly": "주간 {percent, number}%",
+    "folderGone": "계정의 폴더가 없어서 시작하지 않았어요.",
+    "notListed": "고른 계정이 목록에 없어서 시작하지 않았어요.",
+    "textKept": "적은 내용은 그대로 있어요.",
+    "both": "{first} {then}"
   },
   "startWork": {
     "screen": "작업",
@@ -678,8 +695,8 @@
       "unknown": "이 일의 폴더가 어디에 있는지 지금은 확인하지 못했어요. 없어졌다는 뜻은 아니에요. Atlas가 계속 확인하고, 찾으면 다시 이어서 할 수 있어요.",
       "repositoryNotFound": "이 일의 저장소를 찾지 못했어요. 옮겼거나 디스크가 연결되지 않았을 수 있어요. 아래 자리에 돌아오면 이어서 할 수 있어요.",
       "notGranted": "Atlas가 이 저장소를 더는 열 수 없어요. 폴더를 다시 고르면 이어서 할 수 있어요.",
-      "notBegun": "Atlas가 꺼져서 이 일은 시작되지 못했어요. 폴더는 없고 아래 브랜치만 남아 있어요. 목록에서 빼고 새 일로 시작해 주세요.",
-      "notBegunNothingLeft": "Atlas가 꺼져서 이 일은 시작되지 못했고, 남은 것도 없어요. 목록에서 빼고 새 일로 시작해 주세요."
+      "notBegun": "이 일은 시작되지 않았어요. 폴더는 없고 아래 브랜치만 남아 있어요. 목록에서 빼고 새 일로 시작해 주세요.",
+      "notBegunNothingLeft": "이 일은 시작되지 않았고, 남은 것도 없어요. 목록에서 빼고 새 일로 시작해 주세요."
     },
     "placeWord": {
       "gone": "폴더가 제자리에 없음",
@@ -701,7 +718,7 @@
     "notKept": "Atlas를 다시 켜면 이 일은 목록에 없어요. 폴더와 브랜치는 남아요.",
     "agentEndedUnknown": "Claude Code가 끝났어요. 이어서를 누르면 이 폴더에서 다시 열려요. 아직 나눈 대화가 없었다면 할 일을 거기에 다시 적어 주세요.",
     "runsElsewhere": "다른 터미널이나 앱에서 연 Claude Code가 이 폴더에서 돌고 있어요. 거기서 끝내면 여기서 이어서 할 수 있어요.",
-    "neverBegan": "Claude Code를 시작하기 전에 Atlas가 꺼졌어요. 폴더 준비가 덜 끝났을 수 있고, 쓴 글은 전달되지 않았어요. 이어서를 누르면 이 폴더에서 Claude Code를 시작해요.",
+    "neverBegan": "이 일에서는 아직 Claude Code가 시작되지 않았어요. 쓴 글은 남아 있지 않고, 폴더 준비가 덜 끝났을 수 있어요. 이어서를 누르면 이 폴더에서 Claude Code가 시작돼요. 할 일은 거기에 다시 적어 주세요.",
     "panels": {
       "foldList": "작업 목록 접기",
       "openList": "작업 목록 펼치기",

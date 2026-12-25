@@ -8,6 +8,8 @@ export interface OrganizationOperations {
   organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
   /** The standing rules of a taught job as text to paste, with who decided each. */
   organization_job_copy: { kind: 'fetch'; input: OrganizationJobCopyInput; output: CopiedJob; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The file of a taught job as it would read tied to a work of the folder, or to none; it writes nothing. */
+  organization_job_linked: { kind: 'fetch'; input: OrganizationJobLinkedInput; output: JobLinked; code: 'job-head-shape' | 'job-missing' | 'job-unreadable' | 'job-work-missing' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The file of a taught job as it would read under another name; it writes nothing. */
   organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-title-shape' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What to send to an agent program to try or do a job, with every case masked. */
@@ -184,6 +186,11 @@ isJobSentence: boolean, };
 export type JobFileProblem = "unreadable" | "not-rules" | "no-title";
 
 /**
+ * The page saves `after` over `before`, and to undo that, `before` over `after`.
+ */
+export type JobLinked = { before: string, after: string, };
+
+/**
  * The jobs of one folder, by file name.
  */
 export type JobList = { jobs: Array<ListedJob>, notRead: Array<JobNotRead>, };
@@ -254,11 +261,24 @@ instead: string | null, };
  */
 export type LineRefusal = "shape" | "not-asked" | "already-answered" | "out-of-place" | "rule-not-given" | "blank";
 
+/**
+ * The work of the folder a job was taught for.
+ */
+export type LinkedWork = {
+/**
+ * Its document's path, without `.md`.
+ */
+path: string, title: string, };
+
 export type ListedJob = { jobPath: string, name: string,
 /**
  * The day of its last answer, `YYYY-MM-DD`; `null` with no entry.
  */
-lastDay: string | null, };
+lastDay: string | null,
+/**
+ * The work of the folder its file says it is; `null` too when that document is gone.
+ */
+work: LinkedWork | null, };
 
 /**
  * A part of a job's file that is kept in it and counts as no rule.
@@ -291,6 +311,12 @@ lines: Array<string>, };
 export type OrganizationJobCopyInput = { vaultPath: AskedVault, jobPath: string, labels: CopyLabels, };
 
 export type OrganizationJobInput = { vaultPath: AskedVault, jobPath: string, };
+
+export type OrganizationJobLinkedInput = { vaultPath: AskedVault, jobPath: string,
+/**
+ * The work of the folder the job is; `null` for none.
+ */
+work?: string | null, };
 
 export type OrganizationJobRenamedInput = { vaultPath: AskedVault, jobPath: string,
 /**

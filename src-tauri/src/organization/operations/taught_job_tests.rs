@@ -138,7 +138,7 @@ fn a_job_is_taught_corrected_used_and_undone() {
     let listed = page.ask("organization_jobs", json!({})).unwrap();
     assert_eq!(
         listed["jobs"],
-        json!([{ "jobPath": PATH, "name": "Quotes", "lastDay": "2026-12-24" }])
+        json!([{ "jobPath": PATH, "name": "Quotes", "lastDay": "2026-12-24", "work": null }])
     );
     let job = page
         .ask("organization_job", json!({ "jobPath": PATH }))
@@ -362,4 +362,66 @@ fn another_name_is_answered_as_a_whole_file_and_writes_nothing() {
     assert_eq!(ask(PATH, "Any"), Err(json!("job-title-shape")));
     std::fs::write(page.vault.join(PATH), "no job").unwrap();
     assert_eq!(ask(PATH, "Any"), Err(json!("job-unreadable")));
+}
+
+#[test]
+fn a_job_is_tied_to_a_work_of_the_folder_by_its_own_file_and_nothing_is_written() {
+    let page = Page::new("taught-job-linked");
+    let work = "organization/work/bean-order";
+    std::fs::create_dir_all(page.vault.join("organization/work")).unwrap();
+    let text = "---\ntype: work\ntitle: Bean order\nsummary: S.\nclaims: []\n---\n";
+    std::fs::write(page.vault.join(format!("{work}.md")), text).unwrap();
+    let named = json!({ "path": work, "title": "Bean order" });
+    let job = |name: &str, work: &Value| json!({ "kind": "new", "name": name, "sentence": "It.", "answer": null, "work": work });
+    page.keep(&job("Quotes", &Value::Null)).unwrap();
+    page.keep(&job("Orders", &json!(work))).unwrap();
+    let works = || {
+        let list = page.ask("organization_jobs", json!({})).unwrap();
+        let jobs = list["jobs"].as_array().unwrap().clone();
+        jobs.iter()
+            .map(|job| job["work"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(works(), [named.clone(), Value::Null], "by file name");
+
+    let ask = |path: &str, work: &Value| {
+        page.ask(
+            "organization_job_linked",
+            json!({ "jobPath": path, "work": work }),
+        )
+    };
+    let before = std::fs::read_to_string(page.vault.join(PATH)).unwrap();
+    let linked = ask(PATH, &json!(work)).unwrap();
+    assert_eq!(linked["before"], json!(before));
+    assert_eq!(
+        std::fs::read_to_string(page.vault.join(PATH)).unwrap(),
+        before,
+        "an ask writes nothing"
+    );
+    std::fs::write(page.vault.join(PATH), linked["after"].as_str().unwrap()).unwrap();
+    assert_eq!(works(), [named.clone(), named]);
+    assert_eq!(ask(PATH, &Value::Null).unwrap()["after"], json!(before));
+
+    for path in [
+        "organization/work/gone",
+        "organization/roles/lead",
+        "../../etc",
+        "",
+    ] {
+        assert_eq!(
+            ask(PATH, &json!(path)),
+            Err(json!("job-work-missing")),
+            "{path}"
+        );
+    }
+    assert_eq!(
+        ask("organization/rules/gone.md", &json!(work)),
+        Err(json!("job-missing"))
+    );
+    std::fs::remove_file(page.vault.join(format!("{work}.md"))).unwrap();
+    assert_eq!(
+        works(),
+        [Value::Null, Value::Null],
+        "a document that is gone names no work"
+    );
 }

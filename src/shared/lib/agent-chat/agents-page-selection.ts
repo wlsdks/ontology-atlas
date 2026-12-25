@@ -1,6 +1,6 @@
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 
-/** Which agent the Agents page's chat tab holds open; kept in this window so a return lands on it. */
+/** Which agent the Agents page brings into view when it opens next. */
 export const AGENTS_PAGE_SELECTION_KEY = 'agents:selected';
 const SIGN_IN_KEY = 'agents:signs-in';
 
@@ -13,6 +13,15 @@ export function selectOnAgentsPage(runtimeId: string): void {
 export function signInOnAgentsPage(runtimeId: string): void {
   selectOnAgentsPage(runtimeId);
   writeArrivalMemory<string | null>(SIGN_IN_KEY, runtimeId);
+}
+
+export function selectedOnAgentsPage(): string | null {
+  return readArrivalMemory<string | null>(AGENTS_PAGE_SELECTION_KEY) ?? null;
+}
+
+/** It is in view; a later visit starts where the person left the page. */
+export function forgetAgentsPageSelection(): void {
+  writeArrivalMemory<string | null>(AGENTS_PAGE_SELECTION_KEY, null);
 }
 
 export function cameToSignIn(runtimeId: string): boolean {

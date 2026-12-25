@@ -151,6 +151,8 @@ impl NextAtlas {
         app.manage(started_work::StartedWork::new(
             crate::STARTED_WORK,
             terminal_host::Terminals::default(),
+            agent_accounts::Accounts::default(),
+            terminal_host::SignIns::default(),
         ));
         app.manage(door.clone());
         let mut catalogue = CatalogueBuilder::with_door(door);

@@ -6,11 +6,14 @@ import { cn } from '@/shared/lib/cn';
 import { useWindowedRows } from '@/shared/lib/list-rows/use-windowed-rows';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import type { OrganizationOverview } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { controlClass, Tooltip } from '@/shared/ui';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { StepMark } from '@/widgets/organization-claim';
 
 import type { HeldBands } from '../../model/held-bands';
 import { bandOf, findingsByDocument, standsAlone, type Band, type QuestionRow } from '../../model/work-bands';
+import type { BandJob } from '../../model/work-to-teach';
 import { BandRows, PastDueDot, QuestionRows, type BandActs } from './BandRows';
 import type { BandWords } from './use-band-words';
 
@@ -21,10 +24,14 @@ const BAND_PX = 260;
 const BAND_GRID = '@min-[60rem]/bands:grid @min-[60rem]/bands:grid-cols-[14.5rem_minmax(0,1fr)]';
 /** Beside its rows the name stays while they pass; in a narrow page it is a row over them that stays. */
 const NAME_CELL = 'sticky top-0 z-10 flex min-h-12 min-w-0 items-center border-b border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] bg-linear-to-b from-[color:var(--color-overlay-2)] to-[color:var(--color-overlay-2)] px-6 py-2 @min-[60rem]/bands:static @min-[60rem]/bands:block @min-[60rem]/bands:border-r @min-[60rem]/bands:border-b-0 @min-[60rem]/bands:border-[color:var(--color-divider)] @min-[60rem]/bands:bg-none @min-[60rem]/bands:pt-0 @min-[60rem]/bands:pr-5 @min-[60rem]/bands:pb-3.5';
-const NAME_STAYS = 'flex min-w-0 flex-wrap items-baseline gap-x-4 @min-[60rem]/bands:sticky @min-[60rem]/bands:top-0 @min-[60rem]/bands:block @min-[60rem]/bands:pt-3.5';
+const NAME_STAYS = 'flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 @min-[60rem]/bands:sticky @min-[60rem]/bands:top-0 @min-[60rem]/bands:block @min-[60rem]/bands:pt-3.5';
 const NAME = 'min-w-0 text-title leading-title font-[var(--font-weight-emphasis)] break-keep wrap-anywhere text-balance text-[color:var(--color-text-primary)]';
 const WHO = 'min-w-0 text-body leading-body wrap-anywhere text-[color:var(--color-text-tertiary)] @min-[60rem]/bands:mt-0.5';
+/** Beside its rows the icon stands on the name's left edge; the ground reaches past it. */
+const TEACH = controlClass({ shape: 'row', size: 'sm', tone: 'strong', hoverSurface: 'lift', className: '-my-0.5 ml-auto w-auto flex-none gap-2 self-center whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @min-[60rem]/bands:mt-2.5 @min-[60rem]/bands:mb-0 @min-[60rem]/bands:-ml-2' });
 const FOCUS = 'rounded-chip focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+
+const NO_JOBS: readonly BandJob[] = [];
 
 type Item = { key: string; band: Band } | { key: 'unattached' } | { key: 'questions'; questions: QuestionRow[] };
 
@@ -67,6 +74,7 @@ export function WorkBands({ overview, held, words, acts, placeKey, onSettled }: 
       ...(questions.length > 0 ? [{ key: 'questions' as const, questions }] : []),
     ];
   }, [held, overview]);
+  const jobsOf = useMemo(() => new Map(overview.workBands.map(({ work, jobs }) => [work, jobs])), [overview]);
   const documents = useMemo(() => new Map(overview.documents.map((document) => [document.slug, document])), [overview]);
   const [range, listRef] = useWindowedRows<HTMLDivElement>({
     count: items.length,
@@ -86,6 +94,7 @@ export function WorkBands({ overview, held, words, acts, placeKey, onSettled }: 
               index={index}
               band={item.band}
               type={documents.get(item.key)?.type}
+              jobs={jobsOf.get(item.key) ?? NO_JOBS}
               who={words.who(documents.get(item.key)!)}
               words={words}
               acts={acts}
@@ -104,10 +113,11 @@ export function WorkBands({ overview, held, words, acts, placeKey, onSettled }: 
   );
 }
 
-function WorkBand({ index, band, type, who, words, acts, isOpen, folds, isNew, onSettled }: {
+function WorkBand({ index, band, type, jobs, who, words, acts, isOpen, folds, isNew, onSettled }: {
   index: number;
   band: Band;
   type: string | undefined;
+  jobs: readonly BandJob[];
   who: string;
   words: BandWords;
   acts: BandActs;
@@ -159,6 +169,7 @@ function WorkBand({ index, band, type, who, words, acts, isOpen, folds, isNew, o
                 ) : title}
               </Heading>
               <p className={WHO}>{whose}</p>
+              {isWork ? <TeachPress title={title} isTaught={jobs.length > 0} words={words} onPress={() => (jobs.length > 0 ? acts.onOpenTaught(jobs) : acts.onTeach(band))} /> : null}
             </div>
           </div>
           <div className="min-w-0"><BandRows band={band} words={words} acts={own} /></div>
@@ -182,6 +193,20 @@ function WorkBand({ index, band, type, who, words, acts, isOpen, folds, isNew, o
         </Heading>
       )}
     </section>
+  );
+}
+
+/** Starts a job from this work, or opens the one a person taught for it. */
+function TeachPress({ title, isTaught, words, onPress }: { title: string; isTaught: boolean; words: BandWords; onPress: () => void }) {
+  const t = useTranslations('organization.band');
+  const label = t(isTaught ? 'taught' : 'teach');
+  return (
+    <Tooltip content={t('teachScope')} side="bottom" align="start">
+      <button type="button" data-testid="organization-band-teach" data-taught={isTaught} aria-label={words.list([title, label])} onClick={onPress} className={TEACH}>
+        <AtlasIcon name="teach" size={ICON_SIZE.md} className="flex-none text-[color:var(--color-text-tertiary)]" />
+        {label}
+      </button>
+    </Tooltip>
   );
 }
 

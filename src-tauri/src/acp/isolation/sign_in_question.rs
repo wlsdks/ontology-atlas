@@ -3,14 +3,18 @@
 //! the program finishes, a thread reaps it, and until then nobody asks the same thing again.
 //!
 //! The program writes to nowhere and leads its own process group, so neither a quit of Atlas nor a
-//! Ctrl-C in a developer's terminal reaches it. Only its exit code is read: what it prints names the
-//! person's email.
+//! Ctrl-C in a developer's terminal reaches it. Its exit code says whether someone is signed in. Of
+//! what it prints, only the address of Atlas's own folder is read, to show whose the chats are; it is
+//! never logged or stored, and nothing else is kept.
 
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
+
+use crate::child_process::no_console::hide_console;
 
 /// How long a caller waits for the answer. A multiple of the measured times (claude 300 ms, codex
 /// 45 ms).
@@ -30,8 +34,24 @@ pub(crate) enum About {
     Computer(PathBuf),
 }
 
+/// What the program said. `address` only for a folder, and only where it named one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Said {
+    pub signed_in: bool,
+    pub address: Option<String>,
+}
+
+impl Said {
+    pub(crate) fn bare(signed_in: bool) -> Self {
+        Self {
+            signed_in,
+            address: None,
+        }
+    }
+}
+
 /// Empty while the program runs.
-type Answer = Arc<OnceLock<Option<bool>>>;
+type Answer = Arc<OnceLock<Option<Said>>>;
 
 #[derive(Default)]
 struct Questions {
@@ -47,16 +67,26 @@ fn questions() -> MutexGuard<'static, Questions> {
     QUESTIONS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether the tool is signed in; `None` when it gives no answer within `wait`, or its folder is
-/// being cleared. `command` is built anew for the second try: "signed out" is asked twice, since a
-/// load spike rarely repeats and would send a signed-in person to the browser. `keep` lives until the
-/// program is done.
+/// As [`who`], for whether alone.
 pub(crate) fn ask(
     about: About,
     command: impl Fn() -> Command + Send + 'static,
     keep: impl Send + 'static,
     wait: Duration,
 ) -> Option<bool> {
+    who(about, command, keep, wait).map(|said| said.signed_in)
+}
+
+/// Whether the tool is signed in, and as whom; `None` when it gives no answer within `wait`, or its folder is
+/// being cleared. `command` is built anew for the second try: "signed out" is asked twice, since a
+/// load spike rarely repeats and would send a signed-in person to the browser. `keep` lives until the
+/// program is done.
+pub(crate) fn who(
+    about: About,
+    command: impl Fn() -> Command + Send + 'static,
+    keep: impl Send + 'static,
+    wait: Duration,
+) -> Option<Said> {
     let until = Instant::now() + wait;
     let mut all = questions();
     if matches!(&about, About::Folder(folder) if all.closed.contains(folder)) {
@@ -70,7 +100,11 @@ pub(crate) fn ask(
         std::thread::Builder::new()
             .name("sign-in-question".into())
             .spawn(move || {
-                let said = answer_of(&command);
+                let reads = match &asked {
+                    About::Folder(folder) => Some(folder.as_path()),
+                    About::Terminal(_) | About::Computer(_) => None,
+                };
+                let said = answer_of(&command, reads);
                 drop(keep);
                 let mut all = questions();
                 let _ = told.set(said);
@@ -88,33 +122,72 @@ pub(crate) fn ask(
     if answer.get().is_none() {
         log::info!("sign-in question: no answer yet; it goes on by itself");
     }
-    answer.get().copied().flatten()
+    answer.get().cloned().flatten()
 }
 
-fn answer_of(command: &impl Fn() -> Command) -> Option<bool> {
-    let first = run_to_its_end(command());
-    if first != Some(false) {
-        return first;
+/// `reads`: the folder whose address is wanted.
+fn answer_of(command: &impl Fn() -> Command, reads: Option<&Path>) -> Option<Said> {
+    let first = run_to_its_end(command(), reads)?;
+    if first.signed_in {
+        return Some(first);
     }
-    run_to_its_end(command()).filter(|signed_in| !signed_in)
+    run_to_its_end(command(), reads).filter(|said| !said.signed_in)
 }
 
-fn run_to_its_end(mut command: Command) -> Option<bool> {
+/// `claude` itself, with no console window of its own on Windows.
+pub(super) fn by_itself(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    hide_console(&mut command);
+    command
+}
+
+/// `claude` as a child of a shell that holds what it prints until it is done: with the app gone, only
+/// the shell finds nobody reading, and `claude` finishes what it may be renewing.
+#[cfg(unix)]
+pub(super) fn held_by_a_shell(program: &Path) -> Command {
+    let mut command = Command::new("/bin/sh");
+    hide_console(&mut command)
+        .arg("-c")
+        .arg(r#"trap "" HUP PIPE; told=$("$0" "$@"); left=$?; printf %s "$told"; exit $left"#)
+        .arg(program);
+    command
+}
+
+/// Windows has no such shell, so there `claude` prints to nowhere and no address is known.
+#[cfg(not(unix))]
+pub(super) fn held_by_a_shell(program: &Path) -> Command {
+    by_itself(program)
+}
+
+fn run_to_its_end(mut command: Command, reads: Option<&Path>) -> Option<Said> {
     let started = Instant::now();
     command
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(if reads.is_some() && cfg!(unix) {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::null());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    let ended = command.spawn().and_then(|mut child| child.wait());
+    let ended = command.spawn().and_then(|mut child| {
+        let mut told = Vec::new();
+        // It closes what it writes to as it ends, so this waits no longer than `wait`.
+        if let Some(mut stdout) = child.stdout.take()
+            && stdout.read_to_end(&mut told).is_err()
+        {
+            told.clear();
+        }
+        child.wait().map(|status| (status, told))
+    });
     let answer = ended
         .as_ref()
         .ok()
-        .and_then(|status| answer_in(status.code()));
+        .and_then(|(status, _)| answer_in(status.code()));
     log::info!(
         "sign-in question: {} after {} ms ({})",
         match answer {
@@ -123,9 +196,18 @@ fn run_to_its_end(mut command: Command) -> Option<bool> {
             None => "no answer",
         },
         started.elapsed().as_millis(),
-        ended.map_or_else(|err| err.to_string(), |status| status.to_string())
+        ended
+            .as_ref()
+            .map_or_else(std::string::ToString::to_string, |(status, _)| status
+                .to_string())
     );
-    answer
+    let signed_in = answer?;
+    Some(Said {
+        signed_in,
+        address: ended.ok().filter(|_| signed_in).and_then(|(_, told)| {
+            terminal_host::address_in_folder(&String::from_utf8_lossy(&told), reads?)
+        }),
+    })
 }
 
 fn answer_in(exit: Option<i32>) -> Option<bool> {
