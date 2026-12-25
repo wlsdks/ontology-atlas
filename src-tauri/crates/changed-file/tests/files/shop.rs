@@ -37,7 +37,7 @@ impl Shop {
     /// `main` holds `files`, and the task began there.
     pub fn with(files: &[(&str, &[u8])]) -> Self {
         let folder = tempfile::tempdir().expect("a folder");
-        let root = folder.path().canonicalize().expect("its real path");
+        let root = confined_files::real_path(folder.path()).expect("its real path");
         let main = root.join("shop");
         test_git_settings::repository(&main, &test_git_settings::TESTER);
         git(&main, &["symbolic-ref", "HEAD", "refs/heads/main"]);

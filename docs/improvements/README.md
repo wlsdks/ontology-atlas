@@ -171,6 +171,10 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 57. [An agent program is one file of facts](architecture/an-agent-program-is-one-file-of-recorded-facts.md): Codex, tried in 31 cases.
 58. [A new path stands beside the old](architecture/one-path-replaces-another-behind-a-switch.md): one switch for each program.
 
+**The app crate is cut:**
+
+59. [The first crate left](architecture/what-asks-a-model-stands-outside-the-app-crate.md): the one that saves least, and a trap in the tests.
+
 The next slice adds its part in its own pull request, once it is built and reviewed:
 
 - If it finishes something a file above tells, it updates that file, its figures and its last heading.

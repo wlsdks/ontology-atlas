@@ -398,7 +398,8 @@ End jump, Escape lets go. **Show as table** gives the same values a minute a row
 
 Two bars, cores and memory, each session's part by number and what is free; each
 adds up to the computer's own figure. When the computer is busy or overloaded the
-bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**).
+bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**). The work waiting
+for the cores is named as the last minute's average, since cores can be free now beside it.
 
 Then the disk: its size, what is free, a bar of what is used, and how much of it is
 **build cache**, what Cargo leaves behind and makes again, for all worktrees of the repository. The free figure is

@@ -109,6 +109,7 @@ export const rules = [
       /^scripts\/desktop\/desktop-smoke\.(?:mjs|test\.mjs)$/,
       /^scripts\/desktop\/check-app-folder\.(?:mjs|test\.mjs)$/,
       /^scripts\/verify-windows\/[^/]+\.mjs$/,
+      /^scripts\/release\/appimage\/[^/]+\.(?:sh|mjs)$/,
       /^scripts\/lib\/web\/(?:built-folders|website-only-files)\.mjs$/,
       /^scripts\/verify-macos\/verify-macos-app-launch(?:\.[^/]+)?\.mjs$/,
       /^scripts\/lib\/verify-macos\/[^/]+\.mjs$/,

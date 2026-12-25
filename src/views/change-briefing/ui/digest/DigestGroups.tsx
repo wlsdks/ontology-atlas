@@ -76,7 +76,7 @@ export function DigestGroups({ digest, selection, onSelection, conceptTitle, for
       <h3 id={headingId} className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('all.title')}</h3>
       <p className="text-body text-[color:var(--color-text-secondary)]">{digest.grouping === 'label' ? t('all.byScope') : t('all.byDirectory')}</p>
     </div>
-    <div className="min-w-0 pb-4 col-span-3">{timeline}</div>
+    <div className="min-w-0 pb-4 col-span-3 empty:hidden">{timeline}</div>
     <div role="listbox" aria-labelledby={headingId} onKeyDown={move} className="min-w-0 space-y-1 self-start">
       {digest.groups.map(entry => <GroupOption key={entry.key} group={entry} selected={entry === group}
         optionRef={element => { if (element) options.current.set(entry.key, element); else options.current.delete(entry.key); }} onPress={() => press(entry.key)} />)}

@@ -1,24 +1,27 @@
 /*
- * The app's fonts as plain `@font-face` rules. The three variables are the ones `tokens.css` reads.
+ * The app's fonts as plain `@font-face` rules. The variables are the ones `tokens.css` reads.
  *
  * `Pretendard Latin` is Pretendard's Latin, digits and symbols as the upstream dynamic subsets ship
- * them (SIL OFL 1.1), each face limited to the Latin range, so a Latin page never fetches Hangul. The
- * whole file sits behind them as `Pretendard Whole`, fetched only for a character no subset carries.
+ * them (SIL OFL 1.1), each face limited to the Latin range, so a Latin page never fetches Hangul. Behind
+ * them stand the upstream subsets themselves, then `Atlas Rare Letters`: the letters of Pretendard no
+ * subset carries, made by `scripts/design/build-rare-letters-font.py`.
  * `fonts.test.ts` checks the list against the package; JetBrains Mono (SIL OFL 1.1,
  * `NOTICE.md`) is the Latin file of `@fontsource-variable/jetbrains-mono`.
  */
 :root {
   --font-pretendard-latin: 'Pretendard Latin';
-  --font-pretendard: 'Pretendard Whole';
+  --font-pretendard: 'Pretendard Variable';
+  --font-rare-letters: 'Atlas Rare Letters';
   --font-jetbrains: 'JetBrains Mono Variable';
 }
 
 @font-face {
-  font-family: 'Pretendard Whole';
+  font-family: 'Atlas Rare Letters';
   font-style: normal;
   font-display: swap;
   font-weight: 45 920;
-  src: url(../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations');
+  src: url(./fonts/atlas-rare-letters.woff2) format('woff2-variations');
+  unicode-range: U+00A6, U+00AF, U+00B5, U+00C1, U+00C3-00C5, U+00CC-00CD, U+00D1-00D3, U+00D5-00D6, U+00DA, U+00DD, U+00E1, U+00E3-00E5, U+00EC-00ED, U+00F1-00F3, U+00F5-00F6, U+00FA, U+00FD, U+0100-0110, U+0112-0125, U+0128-0130, U+0134-0137, U+0139-013E, U+0143-0148, U+014C-0151, U+0154-0165, U+0168-01C3, U+01C5-02BB, U+02BD-02C6, U+02C8-02CF, U+02D1-02D7, U+02DE-031E, U+0321-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-0390, U+03AA-03B0, U+03C2, U+03CA-03E1, U+03F0-049D, U+04A0-04FF, U+052F, U+0E3F, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-1DF5, U+1DFC-1F15, U+1F18-1F1D, U+1F20-1F45, U+1F48-1F4D, U+1F50-1F57, U+1F59, U+1F5B, U+1F5D, U+1F5F-1F7D, U+1F80-1FB4, U+1FB6-1FC4, U+1FC6-1FD3, U+1FD6-1FDB, U+1FDD-1FEF, U+1FF2-1FF4, U+1FF6-1FFE, U+2000-200D, U+2011-2012, U+2017, U+201A, U+201E, U+2023-2024, U+2027, U+202F, U+2031, U+2037-2038, U+203D, U+203F-2041, U+2043-2060, U+2070-2071, U+2075-2079, U+2080, U+2085-208E, U+2090-209C, U+20A0-20A8, U+20AA-20AB, U+20AD-20BF, U+20DB-20DE, U+20E8, U+20F0, U+2100-2101, U+2105-2106, U+2117, U+211E-2120, U+2123, U+212A, U+212E, U+2132, U+213B, U+214D, U+214F, U+215A, U+215F, U+216A-216F, U+217A-2188, U+21A9-21AA, U+21B5, U+21BA-21BB, U+21DE-21DF, U+21E4-21E5, U+21EA, U+2205, U+2212, U+2303, U+2305, U+2318, U+2325-2327, U+2329-232B, U+2380, U+2387, U+238B, U+23CE-23CF, U+2423, U+24EA, U+24FF, U+25A2, U+25AA, U+25BA-25BB, U+25C4-25C5, U+2600, U+263C, U+26A0, U+2713, U+2717, U+2780-2789, U+27EF, U+27F5-27FA, U+2985-2986, U+2B06, U+2B12-2B13, U+2B1C, U+2C7C, U+2C7F, U+2DFF, U+2E18, U+301A-301B, U+301D, U+3094, U+3099-309E, U+30F7-30FA, U+30FD-30FE, U+A69F, U+A7FF, U+A92E, U+E000, U+E002-E05E, U+E06A-E080, U+E093-E096, U+E0A5-E0E6, U+E0F3-E11C, U+E11E-E12A, U+E131-E147, U+E14E-E164, U+EE01-EE05, U+F000-F057, U+F6C3, U+FE20-FE2D, U+FEFF, U+FF5F-FF60, U+FFA1-FFBE, U+FFC2-FFC7, U+FFCA-FFCF, U+FFD2-FFD7, U+FFDA-FFDC, U+1F10B, U+1F12F-1F149, U+1F150-1F16B, U+1F170-1F189, U+1F850, U+1F852, U+F0000-F0002;
 }
 
 @font-face {
