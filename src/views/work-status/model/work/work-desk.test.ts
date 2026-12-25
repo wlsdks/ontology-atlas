@@ -348,3 +348,14 @@ it('leaves Continue to the stage only where that shows it: not beside a plain te
   expect(stageContinues({ ...ended, terminals: [] }, {})).toBe(true);
   expect(stageContinues({ ...ended, canContinue: false }, {})).toBe(false);
 });
+
+it('hands on the colour of each listed task as it changes, and starts from those a reload left', async () => {
+  const keepHues = vi.fn();
+  const desk = createWorkDesk({ link: scriptedStartedWork(), open: () => ({ focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 } }), end: vi.fn(), runsProgram: async () => null, hues: { gone: 2, [startedTask.id]: 3 }, keepHues, now: () => 0, newId: () => 'box' });
+  await desk.refresh();
+  expect(desk.hueOf(startedTask.id)).toBe(3);
+  desk.keepHue(startedTask.id, 3);
+  expect(keepHues).not.toHaveBeenCalled();
+  desk.keepHue(startedTask.id, 4);
+  expect(keepHues).toHaveBeenCalledExactlyOnceWith({ [startedTask.id]: 4 });
+});

@@ -22,11 +22,22 @@ export interface RegisteredSession {
   endedAtMs: number | null;
 }
 
+/** What a reload of the page keeps of a session: which program it is, and nothing it is called or works in. */
+export interface ReservedNumber {
+  /** `RunningAgent.key`. */
+  agent: string;
+  startedAtMs: number | null;
+  key: string;
+  number: number;
+}
+
 export interface SessionRegistry {
   /** The next key's counter: it only rises, so a key is never given twice in an app run. */
   readonly next: number;
   /** By number. */
   readonly sessions: readonly RegisteredSession[];
+  /** Numbers given before a reload, each until its session is read again or `untilMs`. */
+  readonly reserved?: { readonly numbers: readonly ReservedNumber[]; readonly untilMs: number };
 }
 
 export const EMPTY_SESSION_REGISTRY: SessionRegistry = { next: 1, sessions: [] };
@@ -64,9 +75,31 @@ export function withoutSessionNames(registry: SessionRegistry): SessionRegistry 
 
 /** What outlives the page: each session's number, colour, key and times. */
 export const numbersOnly = (registry: SessionRegistry): SessionRegistry => ({
-  next: registry.next,
+  ...registry,
   sessions: registry.sessions.map(session => withoutName(withoutSteps(session))),
 });
+
+/** What a reload keeps. A session that ended still holds its number, so nobody takes the colour its task shows. */
+export const reservedOf = ({ next, sessions, reserved }: SessionRegistry): { next: number; numbers: ReservedNumber[] } => ({
+  next,
+  numbers: [
+    ...sessions.map(({ key, number, agent }) => ({ agent: agent.key, startedAtMs: agent.startedAtMs, key, number })),
+    ...(reserved?.numbers ?? []),
+  ],
+});
+
+const isReserved = (value: unknown): value is ReservedNumber => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { agent, startedAtMs, key, number } = value as Record<string, unknown>;
+  return typeof agent === 'string' && typeof key === 'string' && Number.isInteger(number) && (startedAtMs === null || typeof startedAtMs === 'number');
+};
+
+/** The registry a reloaded page starts with, from what {@link reservedOf} gave. */
+export function registryAfterReload(stored: unknown, nowMs: number): SessionRegistry {
+  const { next, numbers } = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<string, unknown>;
+  if (!Number.isInteger(next) || !Array.isArray(numbers) || !numbers.every(isReserved)) return EMPTY_SESSION_REGISTRY;
+  return { next: next as number, sessions: [], reserved: { numbers, untilMs: nowMs + NUMBER_KEPT_MS } };
+}
 
 const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? (agent.folder ? folderName(agent.folder) : agent.key);
 
@@ -90,6 +123,8 @@ const NOBODY_LEFT: ReadonlyMap<string, LastLeft> = new Map();
 
 const byStart = (a: RunningAgent, b: RunningAgent) =>
   (a.startedAtMs ?? Number.POSITIVE_INFINITY) - (b.startedAtMs ?? Number.POSITIVE_INFINITY) || compareText(a.key, b.key);
+
+const hueOfNumber = (number: number): RegisteredSession['hue'] => (number <= COLOURED_SESSIONS ? (number as 1 | 2 | 3 | 4 | 5) : null);
 
 function lowestFree(taken: ReadonlySet<number>): number {
   let number = 1;
@@ -117,15 +152,21 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
     if (nowMs - endedAtMs >= NUMBER_KEPT_MS) continue;
     kept.push(endedAtMs === held.endedAtMs ? held : { ...held, agent: withoutWords(held.agent, { kind: 'ended', endedAtMs, files: null, sinceMs: null }), endedAtMs });
   }
-  if (waiting.size === 0 && kept.length === registry.sessions.length && kept.every((session, at) => session === registry.sessions[at])) return registry;
+  const isDue = registry.reserved !== undefined && (registry.reserved.numbers.length === 0 || nowMs >= registry.reserved.untilMs);
+  if (waiting.size === 0 && !isDue && kept.length === registry.sessions.length && kept.every((session, at) => session === registry.sessions[at])) return registry;
 
-  const taken = new Set(kept.map(session => session.number));
+  const held = isDue ? [] : (registry.reserved?.numbers ?? []);
+  const free = new Set(held);
+  const taken = new Set([...kept, ...held].map(({ number }) => number));
   let { next } = registry;
   for (const agent of [...waiting].sort(byStart)) {
-    const number = lowestFree(taken);
+    const before = held.find(one => free.has(one) && one.agent === agent.key && (one.startedAtMs === null || agent.startedAtMs === null || one.startedAtMs === agent.startedAtMs));
+    if (before) free.delete(before);
+    const number = before?.number ?? lowestFree(taken);
     taken.add(number);
-    kept.push({ key: `k${next}`, number, hue: number <= COLOURED_SESSIONS ? (number as 1 | 2 | 3 | 4 | 5) : null, agent, name: nameOf(agent), endedAtMs: endOf(agent) });
-    next += 1;
+    kept.push({ key: before?.key ?? `k${next}`, number, hue: hueOfNumber(number), agent, name: nameOf(agent), endedAtMs: endOf(agent) });
+    if (!before) next += 1;
   }
-  return { next, sessions: kept.sort((a, b) => a.number - b.number) };
+  const sessions = kept.sort((a, b) => a.number - b.number);
+  return free.size > 0 ? { next, sessions, reserved: { numbers: [...free], untilMs: registry.reserved!.untilMs } } : { next, sessions };
 }

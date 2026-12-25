@@ -17,6 +17,9 @@ export interface DeskParts<Shown extends DeskTerminal> {
   end: (terminal: string) => Promise<void>;
   /** Whether a program runs in the terminal beside the shell itself; `null` where the system does not say. */
   runsProgram: (terminal: string) => Promise<boolean | null>;
+  /** The colours a reload of the page left, by task. */
+  hues?: Readonly<Record<string, SessionHue>>;
+  keepHues?: (hues: Readonly<Record<string, SessionHue>>) => void;
   now: () => number;
   newId: () => string;
 }
@@ -152,11 +155,11 @@ export function stageContinues(task: StartedTask, shown: DeskState['shown']): bo
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, hues: huesBefore = {}, keepHues, now, newId }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
-  const hues = new Map<string, SessionHue>();
+  const hues = new Map<string, SessionHue>(Object.entries(huesBefore));
   let lastLook: ListLook | null = null;
   /** The terminal the person last typed in, until something else on the screen has the focus. */
   let focused: string | null = null;
@@ -238,8 +241,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   /** One press after another, so a task put back at once does not lose its line to the press before. */
   let moving: Promise<unknown> = Promise.resolve();
   async function move(id: string, ask: (task: string) => Promise<Told<null>>) {
-    const turn = moving.then(() => ask(id));
-    moving = turn.catch(() => null);
+    const press = () => ask(id);
+    // One that failed holds up none after it; its own caller hears of it.
+    const turn = moving.then(press, press);
+    moving = turn;
     const told = await turn;
     if (told.is === 'refused') {
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
@@ -502,7 +507,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** A task keeps its colour after its session has left Monitor's list. */
     hueOf: (task: string): SessionHue => hues.get(task) ?? null,
     keepHue(task: string, hue: SessionHue) {
+      if (hues.get(task) === hue) return;
       hues.set(task, hue);
+      const listed = [...hues].filter(([id]) => taskOf(id) !== undefined);
+      keepHues?.(Object.fromEntries(listed));
     },
   };
 }
