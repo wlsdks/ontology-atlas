@@ -21,5 +21,6 @@ export const startedWorkLink: StartedWorkLink = {
   continueTask: (task, { cols, rows }) => call('started_work_continue', { task, cols, rows }),
   openTerminal: (task, { cols, rows }) => call('started_work_open_terminal', { task, cols, rows }),
   end: (task) => call('started_work_end', { task }),
+  rename: (task, name) => call('started_work_rename', { task, name }),
   takeOff: (task) => call('started_work_take_off', { task }),
 };

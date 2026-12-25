@@ -80,8 +80,7 @@ pub(crate) struct FixAgentStart {
 ///   `default` mode, since a new session starts in `auto`, where nothing is allowed unasked.
 /// - Codex: `workspace-write`, which runs what its sandbox allows without asking and keeps every
 ///   `.git` read-only; no other writable folder and no network, whatever a settings file says.
-///   Off until a run proves its approvals (`CODEX_RUNS_WITHOUT_ASKING`): until then a Codex fix
-///   starts read-only and each command asks.
+///   Off (`CODEX_RUNS_WITHOUT_ASKING`): a Codex fix starts read-only and each command asks.
 ///
 /// Only where a run proved the sandbox holds (`SANDBOX_PROVEN_HERE`): Claude's sandbox does not run
 /// on Windows and needs bubblewrap on Linux, where `failIfUnavailable` would refuse the session, so
@@ -158,8 +157,9 @@ fn codex_start() -> FixAgentStart {
     }
 }
 
-/// Whether a Codex fix runs its commands in Codex's own sandbox without a card. Its sandbox was run
-/// and held, but its approvals over ACP were not; an unproven path asks.
+/// Whether a Codex fix runs its commands in Codex's own sandbox without a card. Its sandbox and its
+/// approvals held when they were run, but a turn in that mode cannot be narrowed to ask for its next
+/// write: Codex takes a change of mode only from the next turn, so Atlas could only stop it.
 const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
 /// One fix's folders and the checked-out folder it was made from, spelled as every session's paths

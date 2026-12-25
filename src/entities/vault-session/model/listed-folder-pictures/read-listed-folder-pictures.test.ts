@@ -62,7 +62,7 @@ describe('readListedFolderPictures', () => {
 
   it('reads again a pictured customer folder whose own documents were never counted', async () => {
     const mapSummary = await mapSummaryOf([{ slug: 'p', frontmatter: { kind: 'project' } }]);
-    const counted = folder('/counted', 1, { mapSummary, folderKind: 'fde', organizationDocumentCount: 0, sourceCount: 0 });
+    const counted = folder('/counted', 1, { mapSummary, folderKind: 'fde', organizationDocumentCount: 0, taughtJobCount: 0, sourceCount: 0 });
     const { run, read } = runOver([folder('/older', 2, { mapSummary, folderKind: 'fde' }), counted]);
 
     await readListedFolderPictures(run);

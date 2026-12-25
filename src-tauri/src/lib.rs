@@ -365,7 +365,9 @@ pub fn run() {
             vault::launch::initialize(app_data.as_deref(), |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
+            work_status::build_output::watch_from_now_on(app.handle());
             if let Some(store) = app_data {
+                app.state::<started_work::StartedWork>().keep_in(&store);
                 let launched = webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
@@ -504,6 +506,7 @@ pub fn run() {
             app_shell::started_work::started_work_open_terminal,
             app_shell::started_work::started_work_end,
             app_shell::started_work::started_work_take_off,
+            app_shell::started_work::started_work_rename,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -848,6 +851,7 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
         })
     },
     have_begun: work_status::begun_among,
+    is_not_kept: |why| log::warn!("started work is not kept for the next launch: {why}"),
 };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {

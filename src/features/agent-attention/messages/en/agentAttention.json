@@ -24,6 +24,14 @@
     "test": {
       "title": "Atlas can reach you",
       "body": "This is how Atlas tells you an agent needs you."
+    },
+    "diskShort": {
+      "title": "Disk {free} GB left",
+      "body": "Atlas can clear no more. Builds may stop soon."
+    },
+    "diskCleared": {
+      "message": "Build cache auto-cleared: {size} GB more free",
+      "open": "Show"
     }
   },
   "settings": {

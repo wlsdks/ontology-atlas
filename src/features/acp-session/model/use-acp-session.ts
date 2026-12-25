@@ -14,7 +14,7 @@ import {
 import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 import { agentLeftRunning } from '@/shared/lib/work-status/agent-left-running';
 
-import { askingModeOf, isPermissionProfileMode, modeKeepsGate, tellsModeChanges } from './session-choices/mode-safety';
+import { askingModeOf, isPermissionProfileMode, modeKeepsGate, narrowsRunningTurn, tellsModeChanges } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
 import { rememberModel, rememberSeenMode } from './session-choices/remembered-choices';
 import type { ReportedPlan } from './investigation/reported-plan';
@@ -401,9 +401,10 @@ export function useAcpSession({
     activeTurnRef.current = null;
     lastTurnRef.current = { start: active.start, investigation: active.investigation, readOnly: active.readOnly };
     const cutShort = active.cancelRequested || stopReason === 'session_closed';
-    if (cutShort || outcome === 'failed') {
-      noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, cutShort ? 'stopped' : 'failed');
-    }
+    const endedEarly = cutShort ? 'stopped' : outcome === 'failed' ? 'failed' : stopReason === 'cancelled' ? 'refused' : null;
+    if (endedEarly) noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
+    // The panel tells of a stop the person pressed; of this one nothing else does.
+    if (endedEarly === 'refused') markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
     if (!cutShort) forgetEndedCalls(allowedCallsRef.current);
     finishTurnUndo(active.start.sessionId, active.undoTurnId, keepDiagnostic);
@@ -441,7 +442,7 @@ export function useAcpSession({
     } catch (error) {
       keepDiagnostic(`analysis-archive: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [keepDiagnostic, updateEvents]);
+  }, [keepDiagnostic, markEndedEarly, updateEvents]);
 
   // Stops the screen claiming a gate it no longer has; the checkpoint reassurance is attached only when `vaultWriteConsentOn`.
   const noteModeMoved = useCallback(
@@ -487,9 +488,10 @@ export function useAcpSession({
 
   /** Says how a set-back ended, in place of the line that said it was under way, and stops a running turn it failed in. */
   const settleSetBack = useCallback((left: string, line: string | null, asking: string | null) => {
-    const isHeld = isAskingNow();
     const turn = activeTurnRef.current;
-    const isStopping = !isHeld && turn?.isPrompted === true && !turn.cancelRequested;
+    const isRunning = turn?.isPrompted === true && !turn.cancelRequested;
+    const isHeld = isAskingNow() && (!isRunning || narrowsRunningTurn(runtimeId));
+    const isStopping = !isHeld && isRunning;
     const event: AcpEvent = {
       kind: 'notice',
       id: line ?? nextEventId(),
@@ -503,7 +505,7 @@ export function useAcpSession({
     if (!isHeld) keepDiagnostic(`gate-off:mode-not-set-back:${left}`);
     if (isStopping) stopTurnRef.current?.();
     return isHeld;
-  }, [isAskingNow, keepDiagnostic, updateEvents]);
+  }, [isAskingNow, keepDiagnostic, runtimeId, updateEvents]);
 
   /**
    * Ask before every write is a promise about the agent's own mode too: Atlas judges only what it is

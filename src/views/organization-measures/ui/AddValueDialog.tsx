@@ -11,7 +11,7 @@ import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
-import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-map';
+import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-hand-form';
 
 import { valueDraftMissing, type ValueDraft, type ValueField, type ValueRefusal } from '../model/value-form';
 

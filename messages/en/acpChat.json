@@ -10,6 +10,7 @@
   "stop": "Stop",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
   "stoppedMidway": "Stopped. What you see is everything that arrived.",
+  "endedOnRefusal": "This agent stops when a request is refused. Tell it what to do instead.",
   "unanswered": "No answer is kept for this. Send it again if you still need it.",
   "turnSilent": "The agent has not responded for {minutes, plural, one {# minute} other {# minutes}}",
   "turnSilentHint": "It may still be working, or it may have finished without saying so. Press Stop to type again.",

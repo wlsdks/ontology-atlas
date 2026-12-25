@@ -16,6 +16,8 @@ pub struct FolderContents {
     pub concept_count: u32,
     /// The organization documents with one of the seven types.
     pub organization_document_count: u32,
+    /// The jobs a person taught the AI, `organization/rules/<job>.md`.
+    pub taught_job_count: u32,
     /// The files under `sources/`.
     pub source_count: u32,
     /// `None` for an empty folder.
