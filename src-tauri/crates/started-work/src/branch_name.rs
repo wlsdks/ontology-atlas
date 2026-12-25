@@ -142,7 +142,7 @@ fn refused_by_git(name: &str) -> bool {
 }
 
 /// The start of the message without pictures, greetings and a leading `/` or `-`, composed.
-fn beginning_of(message: &str) -> String {
+pub(crate) fn beginning_of(message: &str) -> String {
     let message = message.trim_start();
     let mut start = message;
     if let Some((end, _)) = message.char_indices().nth(READ_CHARACTERS) {
@@ -190,7 +190,7 @@ fn after_greeting(text: &str) -> Option<&str> {
 }
 
 /// A full stop inside a word, as in `README.md`, ends no sentence.
-fn sentences(text: &str) -> Vec<&str> {
+pub(crate) fn sentences(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut from = 0;
     let mut characters = text.char_indices().peekable();
@@ -209,7 +209,7 @@ fn sentences(text: &str) -> Vec<&str> {
 
 /// The words a branch's name can hold: letters, digits and their marks, `_`, and inside a word `-`
 /// and a `.` between two of them.
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     let mut kept = String::with_capacity(text.len());
     let mut characters = text.chars().peekable();
     let mut follows_kept = false;

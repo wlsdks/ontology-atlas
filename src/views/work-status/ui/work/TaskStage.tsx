@@ -6,12 +6,12 @@ import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
-import { Button, IconButton, TabBar } from '@/shared/ui';
+import { Button, IconButton, InlineEditable, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import type { SessionHue } from '../../model/monitor-view';
-import { agentTerminalOf, hasEnded, isOpen, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, isLeftFromBefore, isOpen, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { homeShort, WholePath } from '../ask/FolderPath';
 import { HeadQuestion } from './HeadQuestion';
 import { StageStrip } from './StageStrip';
@@ -73,7 +73,18 @@ export function TaskStage({ task, name, hue, desk, state, isListed, nowMs, onLea
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
       <header className="relative flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 bg-[color:var(--color-frame)] pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
         <TaskMark hue={hue} />
-        <h2 title={task.title || name} className="min-w-24 max-w-1/2 shrink-[2] truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
+        <span title={task.title || name} className="flex min-w-24 max-w-1/2 shrink-[2] items-center">
+          <InlineEditable
+            as="h2"
+            value={name}
+            editable={task.phase.is === 'ready'}
+            allowEmpty
+            ariaLabel={t('rename')}
+            dataTestId="work-name"
+            onSave={(next) => desk.rename(task.id, next)}
+            className="min-w-0 truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+          />
+        </span>
         {task.terminals.length > 0 ? (
           // A press goes on into the terminal; the arrow keys only look through the tabs.
           <div
@@ -151,7 +162,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, no
       <>
       {leftBefore}
       <div className="grid flex-1 place-content-center justify-items-center gap-3 p-5 text-center text-body leading-body text-[color:var(--color-text-secondary)]">
-        <p>{refused ?? t('ended')}</p>
+        <p>{refused ?? t(isLeftFromBefore(task) ? 'stoppedHere' : 'ended')}</p>
         {again(t('continue'))}
       </div>
       </>

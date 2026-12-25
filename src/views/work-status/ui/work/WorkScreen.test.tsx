@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -15,11 +15,12 @@ import WorkScreen from './WorkScreen';
 const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [] })) as [StartedTask, StartedTask];
 
 let listed = [first, second];
+const renamed = vi.hoisted(() => vi.fn(async () => ({ is: 'done' as const, value: null })));
 
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
-  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }) });
+  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }), rename: renamed });
   return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
 });
 
@@ -122,4 +123,25 @@ it('keeps the typing in the box as New is pressed on a screen without a task', a
   fireEvent.click(screen.getByTestId('work-new'));
   expect(box).toHaveFocus();
   listed = [first, second];
+});
+
+it('says that a task of an earlier run is stopped, and calls it by the name a person gave it', async () => {
+  const before = { ...first };
+  Object.assign(first, { name: 'Pay page', canContinue: true });
+  await workDesk.refresh();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
+    </IntlProvider>,
+  );
+  fireEvent.click(screen.getAllByTitle('Pay page')[0]!);
+  const stage = await screen.findByTestId('work-task');
+  expect(stage).toHaveTextContent(en.workStatus.startWork.stoppedHere);
+  expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(en.workStatus.startWork.stopped);
+  fireEvent.click(within(screen.getByTestId('work-name')).getByRole('button', { name: 'Pay page' }));
+  const field = screen.getByRole('textbox', { name: en.workStatus.startWork.rename });
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(renamed).toHaveBeenCalledWith('first', '');
+  Object.assign(first, before);
 });

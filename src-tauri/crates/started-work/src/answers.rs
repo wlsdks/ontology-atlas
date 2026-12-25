@@ -176,12 +176,14 @@ pub struct StartedTask {
     pub session: Uuid,
     /// The top of the repository it was started in.
     pub repository: PathBuf,
-    /// The first line of what was typed.
+    /// The first line of what was typed; of a task that came back, the few words that were kept of it.
     pub title: String,
+    /// The name the person gave it.
+    pub name: Option<String>,
     pub branch: String,
     pub folder: PathBuf,
-    /// The commit the branch began at.
-    pub commit: String,
+    /// The commit the branch began at, unless Git no longer says so.
+    pub commit: Option<String>,
     pub started_at: i64,
     pub phase: Phase,
     /// What earlier failed tries of the same box made and could not take away.
@@ -270,9 +272,10 @@ mod tests {
             session: Uuid::max(),
             repository: "/shop".into(),
             title: "fix".into(),
+            name: Some("mine".into()),
             branch: "fix".into(),
             folder: "/shop-worktrees/fix".into(),
-            commit: "c".into(),
+            commit: Some("c".into()),
             started_at: 1,
             phase: Phase::Failed {
                 ended: SetUpEnd::Stopped,
@@ -312,6 +315,7 @@ mod tests {
                 "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
                 "repository": "/shop",
                 "title": "fix",
+                "name": "mine",
                 "branch": "fix",
                 "folder": "/shop-worktrees/fix",
                 "commit": "c",

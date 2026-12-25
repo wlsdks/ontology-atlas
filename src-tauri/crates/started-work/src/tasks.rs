@@ -15,9 +15,12 @@ use crate::answers::{
 };
 use crate::branch_name::{proposed, typed};
 use crate::git::FindBase;
+use crate::kept_words::{given_name, what_it_was};
 use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Checkout, Project, left_out};
 use crate::terminals::{self, Conversation};
+
+mod kept;
 
 /// The most a first message holds, in characters.
 const LONGEST_MESSAGE: usize = 100_000;
@@ -41,6 +44,8 @@ pub struct Settings {
     /// Which of these sessions are known to have begun their conversation, out of what the app has
     /// read anyway. One it does not name may have begun as well.
     pub have_begun: fn(&[Uuid]) -> Vec<Uuid>,
+    /// Told once when the tasks of this run will not outlive it, and why. It names no task.
+    pub is_not_kept: fn(&str),
 }
 
 /// What a person typed and pressed Start on.
@@ -57,13 +62,15 @@ pub struct Ask {
     pub size: Size,
 }
 
-/// The tasks of this run of Atlas. A clone is the same tasks.
+/// The tasks of this run of Atlas, and those of earlier ones once [`StartedWork::keep_in`] says where
+/// they are kept. A clone is the same tasks.
 #[derive(Clone)]
 pub struct StartedWork {
     settings: Settings,
     host: Terminals,
     most_time: Duration,
     held: Arc<Shared>,
+    record: Arc<kept::Record>,
 }
 
 #[derive(Default)]
@@ -99,11 +106,16 @@ struct Task {
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
     title: String,
+    /// What stays of the message once Atlas is closed.
+    what: String,
+    /// The name the person gave it.
+    name: Option<String>,
     /// Held until its conversation is known to have begun.
     message: Option<String>,
     branch: String,
     folder: PathBuf,
-    commit: String,
+    /// Where the branch began; `None` when Git no longer says so of a task that came back.
+    commit: Option<String>,
     started_at: i64,
     phase: Phase,
     left_before: Vec<Left>,
@@ -150,6 +162,7 @@ impl StartedWork {
             host,
             most_time: MOST_TIME,
             held: Arc::default(),
+            record: Arc::default(),
         }
     }
 
@@ -211,6 +224,7 @@ impl StartedWork {
     /// there with the message, once nobody else in `turns` changes the repository. It takes as long as
     /// they do; meanwhile the list holds a row.
     pub fn start(&self, turns: &Turns, ask: &Ask) -> StartAnswer {
+        self.bring_back();
         let begun = self.begin(ask);
         let (project, making) = match begun {
             Ok(begun) => begun,
@@ -220,6 +234,8 @@ impl StartedWork {
             }
         };
         let id = making.id;
+        // Before Git makes anything, so that an Atlas that dies in the middle can name what it left.
+        self.keep();
         let is_broken_off = || self.held().is_broken_off(id);
         let turn = turns.wait_unless(claims(&project, &making.branch), &is_broken_off);
         let made = match turn {
@@ -239,10 +255,12 @@ impl StartedWork {
             Made::Ready { folder, set_up } => (folder, set_up),
             Made::NotMade { ended, said, left } => {
                 making.fail(Phase::Failed { ended, said, left });
+                self.keep();
                 return self.answer(id, |task| StartAnswer::Failed { task });
             }
         };
         making.succeed(folder, set_up);
+        self.keep();
         let way = Way {
             conversation: Conversation::First,
             sends_message: true,
@@ -303,10 +321,12 @@ impl StartedWork {
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
+            what: what_it_was(&message),
+            name: None,
             message: Some(message),
             folder: project.folder_of(&branch),
             branch: branch.clone(),
-            commit: project.from.commit.clone(),
+            commit: Some(project.from.commit.clone()),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
             left_before,
@@ -486,13 +506,25 @@ impl StartedWork {
             held.taken_off.push(id);
         }
         held.tasks.retain(|task| task.id != id);
+        drop(held);
+        self.keep();
         Ok(())
     }
 
-    /// The tasks of this run, the first started first. `Err` where Atlas runs no terminals.
+    /// Calls the task what the person typed, or by its own words again where that is nothing.
+    pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
+        self.held().find(id).ok_or(Refusal::Unknown)?.name = given_name(name);
+        self.keep();
+        Ok(())
+    }
+
+    /// The tasks, the first started first. `Err` where Atlas runs no terminals.
     pub fn list(&self) -> Result<Vec<StartedTask>, Refusal> {
-        self.forget_sent_messages();
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        self.bring_back();
+        self.forget_sent_messages();
+        // Claude Code may have gone over to the task's second conversation since.
+        self.keep();
         let held = self.held();
         Ok(held.tasks.iter().map(|task| task.row(&terminals)).collect())
     }
@@ -737,6 +769,7 @@ impl Task {
             session: self.live_conversation(all),
             repository: self.repository.clone(),
             title: self.title.clone(),
+            name: self.name.clone(),
             branch: self.branch.clone(),
             folder: self.folder.clone(),
             commit: self.commit.clone(),
@@ -771,6 +804,7 @@ mod elsewhere_tests {
             environment: Vec::new,
             base_line: |_| None,
             have_begun: |_| Vec::new(),
+            is_not_kept: |_| {},
         };
         let work = StartedWork::new(settings, Terminals::default());
         let why = Refusal::NotSupportedHere;

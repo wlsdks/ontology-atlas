@@ -128,6 +128,9 @@ export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number;
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
 
+/** No terminal of it was opened since Atlas started, so when it stopped is not known. */
+export const isLeftFromBefore = (task: StartedTask): boolean => task.phase.is === 'ready' && task.terminals.length === 0;
+
 /** Whether the task's own stage offers Continue: under what its agent last showed, or where no terminal is left. */
 export function stageContinues(task: StartedTask, shown: DeskState['shown']): boolean {
   return hasEnded(task) && task.canContinue && shownTerminalOf(task, shown)?.kind !== 'shell';
@@ -317,6 +320,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
       else if (told.value.is === 'stopping') set({ stopping: new Set(state.stopping).add(id), refusal: null });
       else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
+      await refresh();
+    },
+    async rename(id: string, name: string) {
+      const told = await link.rename(id, name);
+      if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
       await refresh();
     },
     /** The row makes room for the way back; `forget` follows once that is gone. */

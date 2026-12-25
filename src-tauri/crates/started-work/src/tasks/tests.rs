@@ -18,6 +18,8 @@ use tempfile::TempDir;
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
+mod kept;
+
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
 
@@ -57,6 +59,7 @@ const SETTINGS: Settings = Settings {
     environment: || std::env::vars_os().collect(),
     base_line,
     have_begun: |_| Vec::new(),
+    is_not_kept: |why| panic!("{why}"),
 };
 
 /// A repository `shop` with one commit, a home with the stand-in, and the work started in it.
@@ -81,10 +84,12 @@ impl Desk {
         fs::create_dir(home.join("said")).unwrap();
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
+        let work = StartedWork::new(SETTINGS, host);
+        work.keep_in(&root.join("home/data"));
         let desk = Self {
             _folder: folder,
             root,
-            work: StartedWork::new(SETTINGS, host),
+            work,
         };
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
@@ -343,7 +348,7 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
     assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
     assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
     assert_eq!(task.title, "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME");
-    assert_eq!(task.commit, fetched);
+    assert_eq!(task.commit.as_deref(), Some(fetched.as_str()));
 
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id).unwrap(), message);
@@ -675,7 +680,7 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
         commit.starts_with(&from.name) && !from.is_remote,
         "{from:?}"
     );
-    assert_eq!(desk.start_in(&shop, "detached").commit, commit);
+    assert_eq!(desk.start_in(&shop, "detached").commit, Some(commit));
 }
 
 #[test]

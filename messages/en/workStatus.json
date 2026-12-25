@@ -525,7 +525,8 @@
     "end": "End, keep the folder and branch",
     "endAsk": "Something is still running here. End the session? The folder, the branch and saved files stay.",
     "ended": "Ended. The folder and the branch are still here.",
-    "stopped": "Stopped with Atlas {age} ago",
+    "stopped": "Stopped",
+    "stoppedHere": "This is not running now. Continue goes on with the conversation.",
     "continue": "Continue",
     "rename": "Rename",
     "takeOff": "Take off the list",
@@ -551,6 +552,8 @@
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
+      "notGranted": "Atlas has not opened this repository since it started. Choose its folder at the top, then try again.",
+      "noRepository": "The repository was not found. If it is on another disk, connect the disk, then try again.",
       "noCommit": "This repository has no commit yet. Make the first one, then start.",
       "folder": "The folder could not be made, and nothing was left behind. Git's reason is below.",
       "leftover": "The work did not start, and part of it could not be cleared away. What is left is below.",

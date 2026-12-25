@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { hasEnded, type AgentDoing } from '../../model/work/work-desk';
+import { hasEnded, isLeftFromBefore, type AgentDoing } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import { RunningBar } from '../sessions/StateWord';
 import { useAge } from '../sessions/use-age';
@@ -103,7 +103,7 @@ export function TaskState({ task, session, isStopping, endedAtMs, spell, nowMs }
     if (session !== null && waitsForPerson(session)) return <SessionState session={session} workingSinceMs={null} nowMs={nowMs} />;
     if (hasEnded(task)) {
       return endedAtMs === null
-        ? <><Square /><span className="truncate">{t('startWork.ended')}</span></>
+        ? <><Square /><span className="truncate">{t(isLeftFromBefore(task) ? 'startWork.stopped' : 'startWork.ended')}</span></>
         : <Sentence mark={<Square />} text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
     if (spell.doing === 'starts') return <Starting sinceMs={spell.sinceMs} nowMs={nowMs} />;

@@ -54,7 +54,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
     return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
   };
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
-  const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.title || row.session?.name || branchWords(row.task.branch));
+  const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
 
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
   const isKnown = state.tasks !== null && !reading;
