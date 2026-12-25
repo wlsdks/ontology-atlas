@@ -19,6 +19,7 @@ use tempfile::TempDir;
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
+mod folders;
 mod kept;
 
 const PATIENCE: Duration = Duration::from_secs(30);

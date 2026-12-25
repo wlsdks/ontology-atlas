@@ -25,5 +25,5 @@ pub use answers::{
     StartAnswer, StartedTask, StartingPoint, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 pub use git::{BaseLine, FindBase};
-pub use tasks::{Ask, Settings, StartedWork};
+pub use tasks::{Ask, Settings, Standing, StartedWork, TaskFolder, TaskFolders};
 pub use terminal_host::Size;
