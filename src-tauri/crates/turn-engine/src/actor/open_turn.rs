@@ -45,6 +45,7 @@ pub(super) fn mandate_of(
         work,
         within,
         tools,
+        wants_large_answers: _,
     } = terms;
     Mandate::new(TurnStart {
         turn: MandateOf {

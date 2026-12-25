@@ -24,6 +24,8 @@ pub(crate) struct AgentPromptInput {
     reads_only: bool,
     /// It may change the vault's `organization/` folder alone.
     is_on_the_organization: bool,
+    /// Each answer of a tool that is too large for its row comes whole, once.
+    wants_large_answers: bool,
 }
 
 #[wire(input)]
@@ -122,6 +124,7 @@ impl Performs<AgentPrompt> for Conversations {
                 },
                 within,
                 tools: TurnTools::default(),
+                wants_large_answers: input.wants_large_answers,
             },
         };
         Ok(Offered {

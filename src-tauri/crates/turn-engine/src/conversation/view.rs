@@ -9,7 +9,7 @@ use super::rows::{RowChange, Rows};
 use super::told::{Command, PlanProgress, Usage, WaitsFor};
 use super::trouble::Trouble;
 use super::turn::{TurnId, TurnOutcome, TurnStage};
-use agent_protocol::{ModeId, ModelId, SessionId};
+use agent_protocol::{Json, ModeId, ModelId, SessionId, ToolCallId};
 use atlas_contract::{Moment, wire};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +27,12 @@ pub enum Change {
     },
     Row {
         change: RowChange,
+    },
+    /// The whole of an answer whose row keeps no more than a preview, once and kept by nobody, for whoever
+    /// watches a turn that said it wants them.
+    LargeAnswer {
+        call: ToolCallId,
+        output: Json,
     },
     CardOpened {
         card: Arc<Card>,
@@ -131,6 +137,7 @@ impl View {
             Change::Phase { phase } => self.phase.clone_from(phase),
             Change::LastTurn { outcome } => self.last_turn = Some(outcome.clone()),
             Change::Row { change } => self.rows.take(change),
+            Change::LargeAnswer { .. } => {}
             Change::CardOpened { card } => self.cards.push(Arc::clone(card)),
             Change::CardClosed { card, .. } => self.cards.retain(|open| open.id != *card),
             Change::Plan { plan } => self.plan = *plan,

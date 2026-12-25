@@ -56,7 +56,7 @@ export function PermissionSlot({
         </div>
       ) : pendingHeld ? (
         <AcpPermissionCard
-          key={`${pendingHeld.request.toolCallId ?? ''}:${String(pendingHeld.request.requestId)}`}
+          key={`${pendingHeld.request.toolCallId ?? ''}:${String(pendingHeld.request.requestId)}:${pendingHeld.lostAnswers ?? 0}`}
           vaultPath={vaultRoot}
           pending={pendingForCard ?? pendingHeld}
           taskReview={taskReview}

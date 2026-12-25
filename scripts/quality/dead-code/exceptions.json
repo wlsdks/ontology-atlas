@@ -564,30 +564,6 @@
       "reason": "macOS supplies xattr; the seeding script marks a cloned crate folder as left out of Time Machine, on a Mac only.",
       "consumer": "scripts/worktrees/seed-rust-crates.mjs",
       "witness": "xattr"
-    },
-    {
-      "key": "frontend:runtime:files:src/shared/lib/atlas-client/open-stream.ts:src/shared/lib/atlas-client/open-stream.ts",
-      "reason": "The page side of streams, held by its tests until the conversation screen reads the first one (S16), which takes this entry out.",
-      "consumer": "src-tauri/crates/actor-kit/src/stream/tests/page.rs",
-      "witness": "src/shared/lib/atlas-client/open-stream.ts"
-    },
-    {
-      "key": "frontend:runtime:types:src/shared/lib/atlas-client/call.ts:Streams",
-      "reason": "The map each domain adds its streams to; only open-stream.ts reads it until the conversation screen reads the first one (S16), which takes this entry out.",
-      "consumer": "src/shared/lib/atlas-client/open-stream.ts",
-      "witness": "Streams"
-    },
-    {
-      "key": "frontend:runtime:types:src/shared/contract/conversations.ts:ConversationsActs",
-      "reason": "Generated from the acts of a conversation, which the conversation screen presses first (S16) and takes this entry out.",
-      "consumer": "src-tauri/src/acp/conversations/operations/generated_types_tests.rs",
-      "witness": "src/shared/contract/conversations.ts"
-    },
-    {
-      "key": "frontend:runtime:types:src/shared/contract/conversations.ts:ConversationsStreams",
-      "reason": "Generated from the stream of a conversation, which the conversation screen opens first (S16) and takes this entry out.",
-      "consumer": "src-tauri/src/acp/conversations/operations/generated_types_tests.rs",
-      "witness": "src/shared/contract/conversations.ts"
     }
   ]
 }

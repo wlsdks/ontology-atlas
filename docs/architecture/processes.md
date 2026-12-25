@@ -151,7 +151,8 @@ Two mechanisms make that rule true:
   answer or the writer is stuck on a full pipe, is ended by the signal, and the conversation opens
   again from the agent's own session, as the app does today (`use-acp-session.ts`, `stopTurn`). So a
   stuck agent, a full inbox or a busy actor cannot hold either: an actor blocked writing to a full
-  pipe stays in that write until the signal breaks the pipe. Shown with a real child that never reads and a writer stuck on a full pipe: gone within Q22
+  pipe stays in that write until the signal breaks the pipe. A stop is the cue `agent_turn_stop`: it writes one cell in memory and leaves no line. Shown with a
+  real child that never reads and a writer stuck on a full pipe: gone within Q22
   in every round, where a stop sent through the inbox never arrived in time
   ([detail/joints.md](detail/joints.md), J6). A protocol used by many notebook front ends puts stop and interrupt on
   a channel of their own for the same reason (SOURCE systems S15).

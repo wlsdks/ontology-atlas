@@ -11,6 +11,7 @@ use super::history::{History, Loading, words_of};
 use super::remark::Remark;
 use super::rows::{RowBody, RowChange};
 use super::told::{PlanProgress, WaitsFor, commands};
+use super::tool_output::CallOutput;
 use super::view::Change;
 use super::{Conversation, Waiting};
 use crate::protocol::client::{CallFailure, Heard, Reply};
@@ -158,9 +159,21 @@ impl Conversation {
     fn call_told(&mut self, call: &ToolCall) {
         let name = (self.adapter.tool_name)(call);
         let row = CallRow::read(Told::Live, call, name.as_deref());
+        let is_cut = matches!(row.output, Some(CallOutput::Preview { .. }));
         self.add_row(RowBody::Call {
             call: Box::new(row),
         });
+        self.tell_large_answer(call, is_cut);
+    }
+
+    fn tell_large_answer(&mut self, call: &ToolCall, is_cut: bool) {
+        if is_cut
+            && self.wants_large_answers
+            && self.turn.is_some()
+            && let Some((call, output)) = call.tool_call_id.clone().zip(call.raw_output.clone())
+        {
+            self.publish(Change::LargeAnswer { call, output });
+        }
     }
 
     fn call_updated(&mut self, call: &ToolCall) {
@@ -181,12 +194,14 @@ impl Conversation {
             patch.state = Some(CallState::Cancelled);
         }
         let is_over = patch.state.as_ref().is_some_and(CallState::is_over);
+        let is_cut = matches!(patch.output, Some(CallOutput::Preview { .. }));
         if !patch.is_empty() {
             let patch = Box::new(patch);
             self.publish(Change::Row {
                 change: RowChange::Call { row, patch },
             });
         }
+        self.tell_large_answer(call, is_cut);
         if is_over {
             self.allowed.take(id);
         }

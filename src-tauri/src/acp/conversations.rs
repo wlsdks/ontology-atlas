@@ -6,6 +6,7 @@ mod held;
 mod host;
 pub(crate) mod operations;
 mod start;
+mod switch;
 #[cfg(test)]
 #[cfg(unix)]
 pub(crate) mod tests;

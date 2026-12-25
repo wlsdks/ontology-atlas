@@ -162,6 +162,15 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 51. [One rule says which requests wait](architecture/one-rule-says-which-writes-wait.md): recorded as data first, then compared at random.
 52. [A scheduled run is paid for once](reliability/a-round-is-paid-for-once.md): one write in the right order, not two new crates.
 
+**The conversation in Rust**, off by default:
+
+53. [A conversation can live in the app](architecture/a-conversation-with-an-agent-can-live-in-the-app.md): what a reload no longer ends.
+54. [A stop passes everything that waits](architecture/a-stop-passes-everything-that-waits.md): 12 faults, and then 6.
+55. [An Allow is spent once](architecture/an-allow-is-spent-once.md): a "yes" that knows what it was for.
+56. [Done means the agent has it](architecture/done-means-the-agent-has-its-line.md): what the crash test found.
+57. [An agent program is one file of facts](architecture/an-agent-program-is-one-file-of-recorded-facts.md): Codex, tried in 31 cases.
+58. [A new path stands beside the old](architecture/one-path-replaces-another-behind-a-switch.md): one switch for each program.
+
 The next slice adds its part in its own pull request, once it is built and reviewed:
 
 - If it finishes something a file above tells, it updates that file, its figures and its last heading.

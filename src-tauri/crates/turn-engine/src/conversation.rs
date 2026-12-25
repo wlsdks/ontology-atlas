@@ -36,7 +36,8 @@ use std::time::Instant;
 
 pub use calls::{CallPatch, CallRow, CallState, Told};
 pub use cards::{
-    AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Closing, Judged, Ruling, Subject,
+    AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Closing, Judged, Ruling,
+    Subject, ToldTool,
 };
 pub use choices::{OfferedMode, OfferedModel, Offers};
 pub use effect::{Effect, EndBecause, LogNote, Memory, Remembered, Standing};
@@ -87,6 +88,7 @@ pub struct Conversation {
     works: Works,
     asks: Asks,
     allowed: AllowedCalls,
+    wants_large_answers: bool,
     modes: Modes,
     /// Every mode the program listed, hidden ones too.
     listed_modes: Vec<ModeChoice>,
@@ -125,6 +127,7 @@ impl Conversation {
             works: Works::No,
             asks: Asks::default(),
             allowed: AllowedCalls::default(),
+            wants_large_answers: false,
             modes: Modes::new(),
             listed_modes: Vec::new(),
             seen_mode: None,
@@ -133,6 +136,11 @@ impl Conversation {
             heard: VecDeque::new(),
             effects: VecDeque::new(),
         }
+    }
+
+    /// Whether the turns from here on tell [`Change::LargeAnswer`].
+    pub const fn want_large_answers(&mut self, wants: bool) {
+        self.wants_large_answers = wants;
     }
 
     pub fn next_effect(&mut self) -> Option<Effect> {
