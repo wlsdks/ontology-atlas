@@ -93,9 +93,9 @@ kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
 | **N29** | time work in flight gets when the person quits | 3 s | `EXIT_DRAIN_LIMIT` in `blocking.rs`, shared by acts and saves |
 | **N30** | page files of the conversation code that name an agent program | 21 outside tests: 5 in `permissions/`, 3 in `tool-calls/`, 3 in `trouble/`, 3 in `runtime-wiring/`, 2 in `session-updates/`, the rest at the folder's top | `src/features/acp-session/model/` |
 | **N31** | deadline of one line sent to an agent | 45 s | `acp/session.rs:24` |
-| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work-screen/src/work_status/agent_sessions.rs:131-139`) | |
+| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `session-reading/src/agent_sessions.rs:131-139`) | |
 | **N33** | how long exit waits for work in flight today | 3 s (VERIFIED `blocking.rs:12`) | |
-| **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:33-48`, `work-screen/src/work_status/agent_processes.rs:31-34`, `harness_scopes/paths.rs:35-38` |
+| **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:33-48`, `agents-at-work/src/agent_processes.rs:31-34`, `harness_scopes/paths.rs:35-38` |
 | **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:23`, `vault-agent/src/llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:16,23` |
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |

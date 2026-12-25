@@ -119,7 +119,7 @@ export const rules = [
       /^src-tauri\/crates\/source-rules\/tests\/family_(?:boundary\.rs|clippy\.toml)$/,
       /^src-tauri\/(?:Cargo|shrinking-lists)\.toml$/,
       /^src-tauri\/src\/(?:lib|connectors)\.rs$/,
-      /^src-tauri\/crates\/work-screen\/src\/work_status\/operations(?:\/.+)?\.rs$/,
+      /^src-tauri\/crates\/(?:build-output-clearing|computer-load|session-reading|work-screen|worktree-cleanup|worktree-files)\/src\/(?:work_status\/)?operations(?:\/.+)?\.rs$/,
       /^src\/shared\/(?:contract\/|lib\/atlas-client\/call\.ts$)/,
     ],
   },

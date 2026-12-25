@@ -390,7 +390,7 @@ tells a lie.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: 31 unbounded channels (N10), one global flag, a transport map with no bound | −− memory grows with a stuck page; one stuck read blocks a kind of read for the app's life (`work-screen/src/work_status/activity.rs:47,137,170`) | − | ++ | − | − each author chooses |
+| **A. Keep today's**: 31 unbounded channels (N10), one global flag, a transport map with no bound | −− memory grows with a stuck page; one stuck read blocks a kind of read for the app's life (`worktree-files/src/activity.rs:47,137,170`) | − | ++ | − | − each author chooses |
 | **B. Bounded, and the sender waits** | − one slow actor stalls its senders, and a cycle of two is a deadlock | + | 0 | 0 | 0 |
 | **C. Bounded, and the oldest is dropped silently** | −− a dropped edge is a wrong status with no trace | + | 0 | − nothing to assert | + |
 | **D. Bounded, with one of three declared rules: coalesce, gap, refuse** (chosen) | ++ a drop is visible as unknown; an act is never queued behind a stall | + | 0 the constructor replaces channel calls as code moves (R8) | ++ fill each inbox in a test and assert its rule | ++ the rule is an argument the author cannot leave out |

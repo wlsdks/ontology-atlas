@@ -79,7 +79,7 @@ Where the crash falls inside one act:
 |---|---|---|---|
 | before the log line | nothing | nothing to do | unchanged |
 | after the log line, before the effect | "will do" | the target's owner is asked: still there, and nothing can still be doing it. Closed as "not done" | unchanged |
-| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it is a child the app started with no deadline and no group of its own, VERIFIED at `abd83933b4` `work-screen/src/work_status/cleanup/act.rs:66-79,213`). While it lives: `Unsettled(TimedOut)` (its settle bound passed with the app), shown as "still being removed"; its exit proof and the owner's next read close it. Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
+| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it is a child the app started with no deadline and no group of its own, VERIFIED at `abd83933b4` `worktree-cleanup/src/cleanup/act.rs:66-79,213`). While it lives: `Unsettled(TimedOut)` (its settle bound passed with the app), shown as "still being removed"; its exit proof and the owner's next read close it. Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
 | after a program was started, before its step line | "will do", for an act whose effect port starts a program | the door cannot name the program, so it cannot prove it gone: `Unsettled` unless the target reads "gone as intended" | cannot tell yet |
 | after the effect, before the result line | "will do" | the target's owner is asked: gone as intended. Closed as "done, seen after the restart" | changed |
 | after a signal, the target still alive | "will do" | `Unsettled(TimedOut)`: "signalled; still running", until an exit proof | cannot tell yet |
@@ -246,7 +246,7 @@ negative step.
 
 Today every local Git run has a deadline (`LocalRun` and `local_git_read` in `git/runner.rs`), and
 the flag that lets one activity read run at a time is cleared when that read is dropped
-(`work-screen/src/work_status/activity.rs`). A part of a fetch that is late is unknown in that row and read again at the
+(`worktree-files/src/activity.rs`). A part of a fetch that is late is unknown in that row and read again at the
 next ask, and the other rows are answered ([concurrency.md](concurrency.md), 2.3). A Git lane, which
 would rest after a miss, is not built (S07).
 
@@ -406,7 +406,7 @@ and the next step must not make it worse.
 - The fault exists today: `send_line` answers `write-timeout` while the writer may be inside
   `write_all` for that line (VERIFIED `acp/session.rs:63-70,216-218`).
 - Cleanup already keeps what ran so that it can be put back, and offers Put back as a separate press
-  rather than an automatic undo (VERIFIED `work-screen/src/work_status/cleanup.rs:115-116`). D keeps that: undo is
+  rather than an automatic undo (VERIFIED `worktree-cleanup/src/cleanup.rs:115-116`). D keeps that: undo is
   another act the first one names.
 - SOURCE runtime S2, S25, S34: a stop or a delivery counts only once it can be shown, and a send
   that is not settled is not sent again.

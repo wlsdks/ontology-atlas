@@ -78,7 +78,7 @@ fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
 
 /// What still asks "is it this program?" of an id, instead of asking the program's file.
 const STILL_NAMES_ONE: &[&str] = &[
-    "src-tauri/crates/work-screen/src/work_status/worktrees.rs",
+    "src-tauri/crates/agents-at-work/src/agent_tool.rs",
     "src-tauri/src/acp/detection.rs",
     "src-tauri/src/acp/detection/login_probe.rs",
     "src-tauri/src/acp/install/answers.rs",
@@ -122,7 +122,13 @@ fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     let mut found = Vec::new();
     for (folder, endings) in [
         ("src-tauri/src", &["rs"][..]),
+        ("src-tauri/crates/agents-at-work/src", &["rs"]),
+        ("src-tauri/crates/build-output-clearing/src", &["rs"]),
+        ("src-tauri/crates/computer-load/src", &["rs"]),
+        ("src-tauri/crates/session-reading/src", &["rs"]),
         ("src-tauri/crates/work-screen/src", &["rs"]),
+        ("src-tauri/crates/worktree-cleanup/src", &["rs"]),
+        ("src-tauri/crates/worktree-files/src", &["rs"]),
         ("src", &["ts", "tsx"]),
     ] {
         for file in sources(&root.join(folder), endings) {
