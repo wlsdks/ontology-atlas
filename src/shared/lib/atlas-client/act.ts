@@ -43,6 +43,12 @@ const pressed = new Map<string, Promise<unknown>>();
 export const offer = <Name extends keyof Acts>(name: Name, input: Sent<Acts[Name]['input']>) =>
   ask<Offer<Name>, Acts[Name]['code']>(name, { ask: 'offer', input });
 
+/** Offers and presses at once, where the person's press already said it all and nothing is shown before. */
+export async function offerAndPress<Name extends keyof Acts>(name: Name, input: Sent<Acts[Name]['input']>): Promise<Pressed<Name> | { kind: 'failed'; failure: Failed<Codes<Name>> }> {
+  const offered = await offer(name, input);
+  return offered.kind === 'ok' ? press(offered.value) : offered;
+}
+
 /**
  * Makes the changes offered. Pressed again, the same offer has the same answer and changes nothing;
  * while it runs, that is this very promise, and only the first press hears the steps. No step is

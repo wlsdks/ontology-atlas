@@ -14,6 +14,8 @@ pub(crate) struct AgentConversationsInput {}
 #[wire(output)]
 pub(crate) struct ConversationHeld {
     conversation: String,
+    /// The agent's own name for it, once told.
+    session: Option<String>,
     /// The window it was begun in.
     window: String,
     runtime: String,
@@ -60,13 +62,17 @@ impl Query for AgentConversations {
 
 impl Answers<AgentConversations> for Conversations {
     fn answer(&self, _: AgentConversationsInput) -> Result<Vec<ConversationHeld>, Infallible> {
-        let held = self.all().into_iter().map(|held| ConversationHeld {
-            conversation: held.id.clone(),
-            window: held.window.clone(),
-            runtime: held.runtime_id.clone(),
-            vault_path: held.vault.clone(),
-            fix: held.fix_id.clone(),
-            stands: locked(&held.known).standing.into(),
+        let held = self.all().into_iter().map(|held| {
+            let known = locked(&held.known);
+            ConversationHeld {
+                conversation: held.id.clone(),
+                session: known.session.clone(),
+                window: held.window.clone(),
+                runtime: held.runtime_id.clone(),
+                vault_path: held.vault.clone(),
+                fix: held.fix_id.clone(),
+                stands: known.standing.into(),
+            }
         });
         Ok(held.collect())
     }

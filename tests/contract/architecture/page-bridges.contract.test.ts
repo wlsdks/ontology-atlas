@@ -28,7 +28,7 @@ const shippedPage = new Map(
 );
 
 /** The functions whose first argument the compiler holds to the names of the operations. */
-const HOLDS_THE_NAME = new Set(['call', 'offer', 'openStream', 'toldRecord']);
+const HOLDS_THE_NAME = new Set(['call', 'offer', 'offerAndPress', 'openStream', 'toldRecord']);
 
 /** A name is typed only where the compiler holds it. */
 function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
@@ -40,7 +40,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
       if (ts.isStringLiteralLike(node) && names.has(node.text)) {
         const { parent } = node;
         const isTyped = ts.isCallExpression(parent) && parent.arguments[0] === node && ts.isIdentifier(parent.expression) && HOLDS_THE_NAME.has(parent.expression.text);
-        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, for an act \`offer\` or for a stream \`openStream\`, of @/shared/lib/atlas-client`);
+        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, for an act \`offer\` or \`offerAndPress\`, or for a stream \`openStream\`, of @/shared/lib/atlas-client`);
       }
       ts.forEachChild(node, visit);
     };

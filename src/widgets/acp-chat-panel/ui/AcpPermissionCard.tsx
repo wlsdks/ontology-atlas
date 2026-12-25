@@ -57,9 +57,10 @@ export function AcpPermissionCard({
   const tChange = useTranslations('ontologyChangeReview');
   const relationName = useRelationVocabulary();
   const { request, resolve } = pending;
-  const reviewStateKey = `${typeof request.requestId}:${String(request.requestId)}:${request.toolCallId ?? ''}`;
+  const { lostAnswers = 0 } = pending;
+  const reviewStateKey = `${lostAnswers}:${typeof request.requestId}:${String(request.requestId)}:${request.toolCallId ?? ''}`;
   const review = useTaskReviewState(reviewStateKey);
-  const answer = usePermissionAnswer(reviewStateKey);
+  const answer = usePermissionAnswer(reviewStateKey, lostAnswers > 0);
   const { answered, failed, settled } = answer;
   const legendId = useId();
   const taskOrigin = pending.origin?.turn && pending.origin.task

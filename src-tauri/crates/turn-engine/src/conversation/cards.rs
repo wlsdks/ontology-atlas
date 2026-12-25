@@ -1,6 +1,7 @@
 //! The agent's questions: each is judged first, and one the judge leaves to a person is a card that
 //! stays until it is answered, taken back, or its turn ends.
 
+use agent_programs::Tool;
 use atlas_contract::wire;
 use std::sync::Arc;
 
@@ -101,6 +102,8 @@ pub struct Card {
     pub files: Vec<String>,
     /// The answers that let it go.
     pub allowing: Vec<OptionId>,
+    /// The tool of a tool server, where the program told of the call before it asked.
+    pub told_tool: Option<ToldTool>,
     pub subject: Subject,
     pub does: CallDoes,
     pub because: AskBecause,
@@ -110,6 +113,27 @@ impl Card {
     /// Whether `option` would let the call go, as the program states its options.
     pub fn allows_by(&self, option: &OptionId) -> bool {
         self.allowing.contains(option)
+    }
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToldTool {
+    pub server: String,
+    pub tool: String,
+}
+
+impl ToldTool {
+    pub(super) fn of(tool: &Tool) -> Option<Self> {
+        let server = tool
+            .server
+            .clone()
+            .filter(|_| tool.named_in.is_verified())?;
+        let own = tool.name.strip_prefix(&format!("mcp__{server}__"))?;
+        Some(Self {
+            tool: own.to_string(),
+            server,
+        })
     }
 }
 

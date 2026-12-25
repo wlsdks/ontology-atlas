@@ -110,6 +110,12 @@ export function rememberSeenMode(sessionId: string, modeId: string): void {
   });
 }
 
+/** Every conversation whose mode is kept with that mode, the latest last. */
+export const seenModes = (): ReadonlyArray<[sessionId: string, modeId: string]> => [...read().modes];
+
+/** The conversations about one matter of their own, the latest last. */
+export const standingApart = (): string[] => [...read().apart];
+
 /** Whether a conversation is about one matter of its own, so no other panel opens it as the folder's latest. */
 export function doesStandApart(sessionId: string): boolean {
   return read().apart.has(sessionId);

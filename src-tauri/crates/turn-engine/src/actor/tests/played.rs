@@ -126,6 +126,7 @@ pub(super) fn terms() -> TurnTerms {
         work: Work::Changes,
         within: None,
         tools: TurnTools::default(),
+        wants_large_answers: false,
     }
 }
 
@@ -363,7 +364,7 @@ impl Played {
         let card = self.shown.cards.first().expect("a card").id;
         let answer = PersonAnswer {
             ask: card,
-            option: OptionId::new(option),
+            option: Some(OptionId::new(option)),
             rest,
         };
         let answered = self.handle.answer(answer).await.unwrap().answer;
