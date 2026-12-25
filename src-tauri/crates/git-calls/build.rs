@@ -6,6 +6,6 @@ use std::path::Path;
 mod app_manifest;
 
 fn main() {
-    let app = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2);
-    app_manifest::embed_in_every_target(app.expect("the crate lies in `src-tauri/crates`"));
+    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    app_manifest::embed_in_every_target(&crate_folder.join("../../windows-app-manifest.xml"));
 }

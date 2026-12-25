@@ -15,8 +15,9 @@ pub fn targets_windows_msvc() -> bool {
 }
 
 /// `manifest` is `src-tauri/windows-app-manifest.xml`, as the crate reaches it. The linker is given it
-/// without the `..` between.
+/// without the `..` between. A wrong path stops the build on every system, not the linker on Windows alone.
 pub fn embed_in_every_target(manifest: &Path) {
+    assert!(manifest.is_file(), "no manifest at {}", manifest.display());
     if !targets_windows_msvc() {
         return;
     }
