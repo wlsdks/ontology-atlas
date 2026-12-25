@@ -964,7 +964,7 @@
     "seen-seen": "見たことどうし"
   },
   "foot": {
-    "unread": "未読の資料 <n>{count}</n>",
+    "unread": "未読の資料<n>{count}</n>",
     "limit": "一度に{count}件まで読みます。",
     "comma": "、"
   }

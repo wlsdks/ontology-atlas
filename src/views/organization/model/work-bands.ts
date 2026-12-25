@@ -1,6 +1,5 @@
 import { standingAnswers } from '@/widgets/organization-claim';
 import type {
-  HeldDocument,
   OrganizationOverview,
   OrganizationType,
   OverviewDocument,
@@ -9,6 +8,9 @@ import type {
 import { selectionGroups, type ListRow } from './organization-lists';
 
 const SEP = '\u0000';
+
+/** A document of a band; `alsoIn` names the other works it is linked with. */
+type HeldDocument = OrganizationOverview['workBands'][number]['holds'][number];
 
 type RowOf<Kind extends ListRow['kind']> = Extract<ListRow, { kind: Kind }>;
 

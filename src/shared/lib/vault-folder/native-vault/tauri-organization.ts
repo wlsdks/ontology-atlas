@@ -110,18 +110,6 @@ export interface OrganizationProblem {
   detail: string;
 }
 
-/** A document that belongs to a work; `alsoIn` names the other works it is linked with, by slug. */
-export interface HeldDocument {
-  slug: string;
-  alsoIn: string[];
-}
-
-/** A work that is part of no other, with what belongs to it: itself, its steps, then the rest. */
-export interface WorkBand {
-  work: string;
-  holds: HeldDocument[];
-}
-
 export interface OrganizationOverview {
   documents: OverviewDocument[];
   accountsDiffer: AccountsDiffer[];
@@ -129,8 +117,12 @@ export interface OrganizationOverview {
   secondhand: Secondhand[];
   notKnown: NotKnown[];
   pastDue: PastDue[];
-  /** The folder by its work, the most pressing first. */
-  workBands: WorkBand[];
+  /**
+   * The folder by its work, the most pressing first: each work that is part of no other, with what
+   * belongs to it (itself, its steps, then the rest). `alsoIn` names the other works a document is
+   * linked with, by slug.
+   */
+  workBands: { work: string; holds: { slug: string; alsoIn: string[] }[] }[];
   /** The documents with a finding that belong to no work, ordered the same way. */
   unattached: string[];
   /** Source files no claim cites and the read log does not name, in name order. */

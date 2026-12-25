@@ -936,7 +936,7 @@
     "noDate": "没有日期"
   },
   "band": {
-    "subject": "{title} 的{label}",
+    "subject": "{title} 的 {label}",
     "unattached": "未关联业务的内容",
     "unattachedWhy": "来源中没有写明属于哪项业务",
     "nobodyDoes": "还不知道由谁来做",

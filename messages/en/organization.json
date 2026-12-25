@@ -964,7 +964,7 @@
     "seen-seen": "Two things seen"
   },
   "foot": {
-    "unread": "{count, plural, one {<n>#</n> unread source} other {<n>#</n> unread sources}}",
+    "unread": "<n>{count}</n> unread {count, plural, one {source} other {sources}}",
     "limit": "Reads up to {count} at a time.",
     "comma": ", "
   }
