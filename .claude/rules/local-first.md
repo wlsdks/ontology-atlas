@@ -20,9 +20,8 @@
      an unlisted folder's state;
    - a started work's worktree, beside its repository, and its branch, until
      the person removes them;
-   - a line per started work (where it runs, what it was in at most 80
-     characters, its name, tool, conversation id and start time) until the
-     person takes it off the list or Git no longer lists its worktree;
+   - one line per started work (`hosted-agent-terminal` names its parts) until
+     it is taken off the list or Git no longer lists its worktree;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.
@@ -38,7 +37,6 @@
   and logs each transfer locally.
 - ACP, external MCP and agents in terminals talk to their own provider; never claim
   `.ontology-atlas/llm-audit.jsonl` covers that traffic.
-- Never send vault data without the user knowing.
 
 ## While writing code
 
@@ -49,7 +47,6 @@
   folder records (path, counts, kind, map picture), preferences live in
   localStorage, the derived index only what files recompute: no user
   state, edits, approvals or drafts. The files on disk win.
-- Pre-install no authentication for a future cloud mode.
 
 ## Security
 

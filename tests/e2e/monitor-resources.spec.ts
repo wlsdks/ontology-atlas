@@ -279,40 +279,53 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
     const lines = {
       measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
       endedWithMore: "resultShort", endedWithNothingMore: "result", freeSpaceDidNotGrow: "noGain", failed: "failed", nothingToClear: "nothing",
+      ruleChecked: "ruleChecked", ruleCleared: "ruleResult", ruleClearing: "clearing", ruleMissed: "ruleMissed", ruleRunsOut: "nothing", ruleFailed: "failed", ruleGainedNothing: "noGain",
     } satisfies Record<keyof typeof offered, string>;
     const cut = () => disk(page).evaluate((block) => {
       const room = block.getBoundingClientRect();
-      const act = block.querySelector("button")?.getBoundingClientRect();
+      const act = block.querySelector('[data-testid="monitor-disk-act"]')?.getBoundingClientRect();
+      const [ruleWords, choice] = [...block.querySelector('[data-testid="monitor-disk-rule"]')!.children].map((part) => part.getBoundingClientRect());
       const line = block.querySelector('[data-testid="monitor-disk-line"]')!.getBoundingClientRect();
       const note = block.querySelector('[data-testid="monitor-disk-note"]');
       const words = document.createRange();
       if (note) words.selectNodeContents(note);
-      return [line.right > (act ? act.left - 16 : room.right) + 0.5 && "line", note && words.getBoundingClientRect().right > room.right + 0.5 && "note", act && Math.abs(act.right - room.right) > 0.5 && "button"].filter(Boolean);
+      return [line.right > (act ? act.left - 16 : room.right) + 0.5 && "line", note && words.getBoundingClientRect().right > room.right + 0.5 && "note", act && Math.abs(act.right - room.right) > 0.5 && "button", ruleWords.right > choice.left - 8 && "rule"].filter(Boolean);
     });
     for (const [state, line] of Object.entries(lines) as [keyof typeof lines, string][]) {
       await show(offered[state], line);
-      expect({ state, y: await place(), height: (await disk(page).boundingBox())!.height, cut: await cut() }).toEqual({ state, y: stands, height: 129, cut: [] });
+      expect({ state, y: await place(), height: (await disk(page).boundingBox())!.height, cut: await cut() }).toEqual({ state, y: stands, height: 165, cut: [] });
     }
     await show(noOutput, "none");
     await expect(page.getByTestId("monitor-disk-note")).toHaveCount(0);
-    expect(await place()).toBe(stands - 20);
+    await expect(page.getByTestId("monitor-disk-rule")).toHaveCount(0);
+    expect(await place()).toBe(stands - 56);
   });
 }
 
+test("the ports take the room the disk's block leaves when it goes", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.measuring });
+  await expect(disk(page)).toBeVisible();
+  const height = async () => (await places(page))[0]!.height;
+  await expect.poll(height).toBeLessThan(60);
+  await setBuildOutput(page, DISK.onAnotherSystem);
+  await expect(disk(page)).toHaveCount(0);
+  await expect.poll(height).toBeGreaterThan(60);
+});
+
 test("a clear pressed twice is one, goes on while another tab is open, and its result is told once", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
-  await expect(diskLine(page)).toHaveText("About 80 GB of build output to clear");
+  await expect(diskLine(page)).toHaveText("About 80 GB of build cache to clear");
   await guardOver(page);
   await diskAct(page).dblclick();
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
   await page.getByTestId("monitor-tab-worktrees").click();
   await page.getByTestId("monitor-tab-resources").click();
-  await expect(diskLine(page)).toHaveText("Clearing build output");
+  await expect(diskLine(page)).toHaveText("Clearing build cache");
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
   await expect(disk(page).getByRole("status")).toHaveText("");
 
   // The minutes grow while the file's other tests run.
-  const told = /^\d+ min ago · Cleared build output, 78 GB more free$/;
+  const told = /^\d+ min ago · Cleared build cache, 78 GB more free$/;
   await setBuildOutput(page, DISK.endedAndMeasuring);
   await expect(diskLine(page)).toHaveText(told);
   await expect(disk(page).getByRole("status")).toHaveText(told);
@@ -353,6 +366,46 @@ test("the keyboard alone clears and stops, and is never lost", async ({ page }) 
   await expect(diskAct(page)).toHaveAttribute("data-act", "clearMore");
   await page.keyboard.press("Tab");
   await expect(diskAct(page)).toBeFocused();
+});
+
+test("an amount is picked, kept and switched off again, and Clear is there without it", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
+  const rule = page.getByTestId("monitor-disk-rule");
+  const choice = page.getByTestId("monitor-disk-rule-select");
+  await expect(rule).toContainText("Auto-clear build cache when space is low");
+  await choice.click();
+  const list = page.getByTestId("monitor-disk-rule-select-listbox");
+  await expect(list).toContainText("without asking");
+  await list.getByRole("option", { name: "Below 200 GB" }).click();
+  await expect(choice).toHaveText("Below 200 GB");
+  await expect(diskLine(page)).toHaveText("Auto-clear on");
+  await expect(diskAct(page)).toHaveCount(0);
+  await page.getByTestId("monitor-tab-worktrees").click();
+  await page.getByTestId("monitor-tab-resources").click();
+  await expect(rule).toHaveAttribute("data-keeps-free", "gb200");
+  await choice.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(rule).toHaveAttribute("data-keeps-free", "off");
+  await expect(diskAct(page)).toHaveText(/^Clear/);
+  await expect(choice).toBeFocused();
+  const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
+  expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
+});
+
+test("a disk that runs out is said on every tab, and a press opens Resources", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.ruleRunsOut });
+  const short = page.locator('[data-vital="disk"]');
+  for (const tab of ["worktrees", "sessions"]) {
+    await page.getByTestId(`monitor-tab-${tab}`).click();
+    await expect(short).toHaveText("Disk 61 GB left");
+  }
+  await short.click();
+  await expect(page.getByTestId("monitor-disk-free")).toHaveAttribute("data-tone", "low");
+  await setBuildOutput(page, DISK.ruleChecked);
+  await page.getByTestId("monitor-tab-worktrees").click();
+  await expect(short).toHaveCount(0);
 });
 
 test("a hidden page does not ask for the disk, and asks again once it is shown", async ({ page }) => {

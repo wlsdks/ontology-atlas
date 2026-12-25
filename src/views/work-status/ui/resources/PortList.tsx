@@ -125,8 +125,8 @@ function useRoomForRows(list: RefObject<HTMLElement | null>): number {
       setRoom(Math.floor(page.clientHeight - top - AROUND_ROWS));
     });
     resized.observe(page);
-    // What stands above the panel, in its own column too, moves its top.
-    for (const part of [...page.children, list.current?.parentElement]) if (part) resized.observe(part);
+    // What stands above the panel moves its top. Its column does not tell: the programs beside it hold its height.
+    for (const part of [...page.children, list.current?.previousElementSibling]) if (part) resized.observe(part);
     return () => resized.disconnect();
   }, [list]);
   return room;

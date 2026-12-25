@@ -8,7 +8,7 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 import { waitFor } from '@/tests/helpers/wait-for';
 
 /**
- * What a person sees when the pinned Claude adapter does what it did when it was recorded
+ * What a person sees when a pinned adapter does what it did when it was recorded
  * (`turn-engine/tests/goldens/README.md`, "Real programs").
  */
 
@@ -89,11 +89,13 @@ import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-p
 
 import { useAcpSession, type UseAcpSessionOptions } from './use-acp-session';
 
-const RECORDINGS = 'src-tauri/crates/turn-engine/tests/goldens/programs/claude-agent-acp-0.119.2';
+const PROGRAMS = 'src-tauri/crates/turn-engine/tests/goldens/programs';
+const RECORDINGS = `${PROGRAMS}/claude-agent-acp-0.119.2`;
+const CODEX_RECORDINGS = `${PROGRAMS}/codex-acp-2.18.0`;
 const ROOT = '/work/lamps';
 
-const recorded = (recording: string, line: number) =>
-  readFileSync(path.join(process.cwd(), RECORDINGS, `${recording}.trace`), 'utf8').split('\n')[line - 1]!.slice(2);
+const recorded = (recording: string, line: number, recordings = RECORDINGS) =>
+  readFileSync(path.join(process.cwd(), recordings, `${recording}.trace`), 'utf8').split('\n')[line - 1]!.slice(2);
 
 /** The recorded answer to a load, its modes included, with another one as the current. */
 function openedAs(modeId: string | null) {
@@ -106,8 +108,8 @@ function openedAs(modeId: string | null) {
 const movedTo = (modeId: string) => recorded('mode-narrowed-in-the-turn', 2).replaceAll('"currentValue":"acceptEdits"', `"currentValue":"${modeId}"`);
 
 /** The lines `from` to `to` of a recording, by its line numbers; those Atlas sent there are left out. */
-async function told(recording: string, from: number, to = from) {
-  const lines = readFileSync(path.join(process.cwd(), RECORDINGS, `${recording}.trace`), 'utf8').split('\n').slice(from - 1, to);
+async function told(recording: string, from: number, to = from, recordings = RECORDINGS) {
+  const lines = readFileSync(path.join(process.cwd(), recordings, `${recording}.trace`), 'utf8').split('\n').slice(from - 1, to);
   await act(async () => {
     for (const line of lines.filter((sent) => sent.startsWith('< '))) {
       const message = JSON.parse(line.slice(2)) as Message;
@@ -479,6 +481,26 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     expect(methods().filter((said) => said.startsWith('session/set_mode'))).toHaveLength(1);
   });
 
+  it('stops a running Codex turn, which takes the change and goes on writing unasked', async () => {
+    writeAskBeforeEveryWrite(true);
+    program.openResult = () => (JSON.parse(recorded('start', 4, CODEX_RECORDINGS)) as { result: unknown }).result;
+    const { chat, ask, notices } = await opened({ runtimeId: 'codex-acp' });
+    await ask();
+    program.onSetMode = (id) => {
+      queueMicrotask(() => { program.hear?.(recorded('mode-narrowed-in-the-turn', 19, CODEX_RECORDINGS)); program.hear?.(taken(id)); });
+    };
+    await hear(recorded('mode-narrowed-in-the-turn', 9, CODEX_RECORDINGS));
+    await waitFor(() => expect(notices()).toEqual(['mode-stopped']));
+    expect(cancels()).toBe(1);
+
+    await told('refused', 19, 19, CODEX_RECORDINGS);
+    await waitFor(() => expect(chat.current.status).toBe('ready'));
+    program.prompt = null;
+    await ask('Go on.');
+    expect(prompts()).toBe(2);
+    expect(notices()).toEqual(['mode-stopped', 'turn-stopped-before-answer']);
+  });
+
   it('stops the program that left the asking mode at rest and then goes on by itself', async () => {
     const { chat, notices } = await asking();
     await hear(movedTo('acceptEdits'));
@@ -633,5 +655,24 @@ describe('with the setting off, every move the person did not make is said', () 
     await hear(movedTo(modeId), movedTo(modeId));
     expect(notices()).toHaveLength(1);
     expect(chat.current.events.at(-1)).toMatchObject({ text, from: 'default', mode: modeId });
+  });
+});
+
+describe('Codex ends its turn over a refusal', () => {
+  it('says so under the refused write, and takes the next request', async () => {
+    program.openResult = () => (JSON.parse(recorded('start', 4, CODEX_RECORDINGS)) as { result: unknown }).result;
+    const { chat, ask, notices } = await opened({ runtimeId: 'codex-acp' });
+    await ask('Create one.txt.');
+    await told('refused', 11, 14, CODEX_RECORDINGS);
+    await waitFor(() => expect(chat.current.pending).not.toBeNull());
+    await act(async () => { chat.current.pending?.resolve('reject-once'); });
+    await waitFor(() => expect(answersTo(0)).toHaveLength(1));
+    await told('refused', 16, 19, CODEX_RECORDINGS);
+    await waitFor(() => expect(chat.current.status).toBe('ready'));
+    expect(notices()).toEqual(['turn-ended-on-refusal']);
+
+    program.prompt = null;
+    await ask('Write it elsewhere.');
+    expect(prompts()).toBe(2);
   });
 });

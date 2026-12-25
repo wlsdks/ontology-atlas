@@ -34,7 +34,7 @@ const GOLDENS: [(&str, &str); 15] = goldens![
 ];
 
 /// Lines of a real program, which the page never read here: they hold the types and no reading.
-const PROGRAMS: [(&str, &str); 21] = goldens![
+const PROGRAMS: [(&str, &str); 38] = goldens![
     "programs/claude-agent-acp-0.119.2/allow-sent-after-cancel",
     "programs/claude-agent-acp-0.119.2/background-agent-asks-inside-the-turn",
     "programs/claude-agent-acp-0.119.2/background-agent-behind-a-card-then-speech-after-the-turn",
@@ -56,6 +56,23 @@ const PROGRAMS: [(&str, &str); 21] = goldens![
     "programs/claude-agent-acp-0.119.2/start",
     "programs/claude-agent-acp-0.119.2/tool-server-calls",
     "programs/claude-agent-acp-0.119.2/two-writes-in-one-message",
+    "programs/codex-acp-2.18.0/allow-sent-after-cancel",
+    "programs/codex-acp-2.18.0/cancel-after-a-full-pipe",
+    "programs/codex-acp-2.18.0/cancel-and-card-answered-cancelled",
+    "programs/codex-acp-2.18.0/cancel-and-card-not-answered",
+    "programs/codex-acp-2.18.0/cancel-on-the-heels-of-allow",
+    "programs/codex-acp-2.18.0/cancel-while-atlas-does-not-read",
+    "programs/codex-acp-2.18.0/cancelled-answer-without-a-cancel",
+    "programs/codex-acp-2.18.0/killed-while-text-streams",
+    "programs/codex-acp-2.18.0/killed-with-a-card-open",
+    "programs/codex-acp-2.18.0/loaded-after-text-was-cut",
+    "programs/codex-acp-2.18.0/loaded-after-the-kill",
+    "programs/codex-acp-2.18.0/mode-narrowed-in-the-turn",
+    "programs/codex-acp-2.18.0/refused",
+    "programs/codex-acp-2.18.0/start",
+    "programs/codex-acp-2.18.0/tool-server-calls",
+    "programs/codex-acp-2.18.0/two-writes-in-one-message",
+    "programs/codex-acp-2.18.0/work-after-the-turn",
 ];
 
 /// A cancel Atlas would have written behind half a line: broken on purpose, so no line of Atlas.
@@ -67,7 +84,7 @@ fn all_goldens() -> impl Iterator<Item = (&'static str, &'static str)> {
 
 /// The members with a value that these types leave in the line, because nothing of the page reads
 /// them, and the shapes the page drops too.
-const LEFT_IN_THE_LINE: [&str; 33] = [
+const LEFT_IN_THE_LINE: [&str; 37] = [
     // An option whose kind is no word, and a plan of lists: the page reads neither.
     "permission.options.{kind,optionId}",
     "permission.options.{name}",
@@ -89,6 +106,8 @@ const LEFT_IN_THE_LINE: [&str; 33] = [
     "result.agentCapabilities.auth",
     "result.agentCapabilities.mcpCapabilities",
     "result.agentCapabilities.providers",
+    "result.agentCapabilities.quota",
+    "result.agentCapabilities.sessionCapabilities._meta",
     "result.agentCapabilities.sessionCapabilities.additionalDirectories",
     "result.agentCapabilities.sessionCapabilities.close",
     "result.agentCapabilities.sessionCapabilities.delete",
@@ -99,7 +118,9 @@ const LEFT_IN_THE_LINE: [&str; 33] = [
     "result.agentCapabilities.sessionCapabilities.title",
     "result.configOptions.type",
     "result.usage",
+    "update._meta",
     "update.configOptions.type",
+    "update.content._meta",
     // `Value` refuses their number or depth; what the types read of them is held to the page.
     "the line of request 13",
     "the line of request 14",

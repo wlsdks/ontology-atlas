@@ -12,7 +12,7 @@ import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
-import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-map';
+import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-hand-form';
 
 import { targetDraftMissing, type TargetBound, type TargetDraft, type TargetField, type TargetRefusal } from '../model/target-form';
 

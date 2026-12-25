@@ -53,6 +53,16 @@ macro_rules! listed {
     };
 }
 
+/// A rule that begins the act with nobody there to press.
+macro_rules! ruled {
+    () => {
+        "# fn made_again(cleared: Cleared<'_, Place, Text, act_door::LineFollows>) -> Became<(), Infallible> { let _ = cleared; Became::Done(()) }
+# fn rule(door: &act_door::Door, notes: &std::sync::Arc<Notes>, budget: &Budget, on_step: &act_door::OnStep) { let _ = door.by_rule::<NoteSave, Notes>(notes, NoteSaveInput {}, budget, on_step); }
+# fn main() { let _ = rule as fn(&act_door::Door, &std::sync::Arc<Notes>, &Budget, &act_door::OnStep); }
+"
+    };
+}
+
 macro_rules! misuse {
     ($name:ident is $error:literal after $($setup:ident)+: $wrong:literal, not $right:literal) => {
         #[doc = concat!(
@@ -109,6 +119,12 @@ misuse!(
     LookThatHandsBackItsArgument is "E0308" after an_act text performer_but_look:
     "fn look(&self, place: &Place) -> Result<Text, Infallible> { Ok(place.clone()) } }",
     not "fn look(&self, place: &Place) -> Result<Text, Infallible> { Ok(Text(place.0.clone())) } }"
+);
+
+misuse!(
+    RuleForAnActWhoseWorkIsLost is "E0080" after an_act text ruled performer_but_look:
+    "const REMOVES_REMADE: Option<act_door::EffectOf<NoteSave, Self, act_door::LineFollows>> = None; fn look(&self, _: &Place) -> Result<Text, Infallible> { Ok(now()) } }",
+    not "const REMOVES_REMADE: Option<act_door::EffectOf<NoteSave, Self, act_door::LineFollows>> = Some(|_, cleared| made_again(cleared)); fn look(&self, _: &Place) -> Result<Text, Infallible> { Ok(now()) } }"
 );
 
 misuse!(

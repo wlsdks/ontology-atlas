@@ -1,11 +1,11 @@
 import type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from '@/features/acp-session';
 import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList, JobStop } from '@/shared/contract/organization';
 import type {
-  firstJobRequest, jobCasesRequest, JobAnswerToKeep, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
+  firstJobRequest, jobCasesRequest, JobAnswerToKeep, jobRenamed, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
-import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
+import { composedPath, forgetJob, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
@@ -41,6 +41,7 @@ export interface TeachCalls {
   /** `day` is when it was said; today, unless a file is written again. */
   keep: (rootPath: string, answer: JobAnswerToKeep, day?: string) => Promise<KeptJobAnswer | null>;
   undo: (rootPath: string, receipt: HandReceipt) => Promise<void>;
+  renamed: typeof jobRenamed;
   turn: (request: QuietTurnRequest, reports: QuietTurnReports, signal: AbortSignal) => Promise<void>;
   now: () => number;
 }
@@ -88,6 +89,25 @@ export interface KeptWrite {
   typed: { key: string; words: string; decider: string | null } | null;
 }
 
+/** A job's new name, for its Undo. */
+export interface JobRename {
+  workId: string;
+  from: string;
+  to: string;
+  /** Its file's text before and after; `null` for a job with no file. */
+  file: { path: string; before: string; after: string } | null;
+}
+
+/** A job taken out of the list, as it stood, for its Undo. */
+export interface JobRemoval {
+  work: JobWork;
+  /** Its place in the list. */
+  at: number;
+}
+
+/** Another job of the list has the name. */
+export class JobNameTaken extends Error {}
+
 /** What a person keeps, and what it is said about. */
 export type ToKeep =
   | { kind: 'answer'; words: string; settled: Settled; typed: string }
@@ -116,6 +136,8 @@ export class TeachFolder {
   private readonly listeners = new Set<() => void>();
   /** The controller of each job's run; the first screen's under `null`. */
   private readonly running = new Map<string | null, AbortController>();
+  /** What a person said that is on its way into a job's file. */
+  private readonly keeping = new Map<string, Promise<unknown>>();
   /** What was kept of each job since the page began, for a result that was on its way then. */
   private readonly touches = new Map<string, Touch[]>();
   private ids = 0;
@@ -289,6 +311,72 @@ export class TeachFolder {
     this.set({ who });
   };
 
+  /* ---------- its name, and taking it away ---------- */
+
+  /**
+   * What a new name changes: the job's name, and the text its file gets. Nothing is changed yet, and
+   * `null` when it has that name. Throws `JobNameTaken`, or Rust's refusal of the name.
+   */
+  async askRename(id: string, typed: string): Promise<JobRename | null> {
+    const work = this.work(id);
+    const name = typed.trim();
+    if (!work || !name || name === work.name) return null;
+    // Rust knows the jobs with a file; the others are the page's.
+    if ((this.state.works ?? []).some((other) => other.id !== id && folded(other.name) === folded(name))) throw new JobNameTaken();
+    if (!hasFile(work)) return { workId: id, from: work.name, to: name, file: null };
+    const reply = await this.calls.renamed(this.rootPath, work.jobPath, name);
+    if (reply.kind === 'failed') throw reply.failure.code === 'job-name-taken' ? new JobNameTaken() : reply.failure;
+    const { before, after } = reply.value;
+    return before === after ? null : { workId: id, from: work.name, to: reply.value.name, file: { path: work.jobPath, before, after } };
+  }
+
+  /** The job is called `name` now, in its file too when it has one. */
+  callIt(id: string, name: string): void {
+    this.listing += 1;
+    this.update(id, (work) => ({ ...work, name }));
+  }
+
+  /** The job and its place in the list, as they stand. */
+  standing(id: string): JobRemoval | null {
+    const works = this.state.works ?? [];
+    const at = works.findIndex((work) => work.id === id);
+    return works[at] ? { work: works[at], at } : null;
+  }
+
+  /**
+   * Takes the job out of the list, once its file is gone, and opens the one after it, else the one
+   * before; with none left the first screen stands. What it was doing stops and waits with it.
+   */
+  takeOut(id: string): JobRemoval | null {
+    this.stop(id);
+    const taken = this.standing(id);
+    if (!taken) return null;
+    const { work, at } = taken;
+    // A list on its way was read while the file stood.
+    this.listing += 1;
+    const others = this.state.works!.filter((other) => other.id !== id);
+    const next = others[at] ?? others[at - 1] ?? null;
+    const isOpen = this.state.open === id;
+    this.set({ works: others, open: isOpen ? next?.id ?? null : this.state.open });
+    if (work.jobPath) forgetJob(this.rootPath, work.jobPath);
+    if (isOpen && next) void this.open(next.id);
+    return taken;
+  }
+
+  /** Puts a job back as it stood, once its file stands again, and opens it. What it was doing waits for a press. */
+  async putBack({ work, at }: JobRemoval): Promise<void> {
+    // A list read since the file came back made another job of it.
+    const path = work.jobPath && composedPath(work.jobPath);
+    const works = (this.state.works ?? []).filter((other) => other.id !== work.id && (!path || !other.jobPath || composedPath(other.jobPath) !== path));
+    works.splice(at, 0, work);
+    this.set({ works, open: work.id, adding: false });
+    if (work.jobPath) {
+      noteJobUsed(this.rootPath, work.jobPath);
+      if (work.split) noteJobSplit(this.rootPath, work.jobPath, true);
+    }
+    await this.reread(true);
+  }
+
   /* ---------- the first screen ---------- */
 
   typeFirst(text: string): void {
@@ -339,7 +427,6 @@ export class TeachFolder {
 
   /** `name`, numbered as Rust numbers a second job of one name when it is kept. */
   private freeName(name: string): string {
-    const folded = (text: string) => text.normalize('NFKC').trim().toLowerCase();
     const used = new Set((this.state.works ?? []).map((work) => folded(work.name)));
     let free = name;
     for (let number = 2; used.has(folded(free)); number += 1) free = `${name} ${number}`;
@@ -580,7 +667,22 @@ export class TeachFolder {
    * Keeps what a person said in the job's file and does the cases it touches again. A file that went
    * is written again first. `null` when there was nothing to keep; rejects when nothing was kept.
    */
-  async keep(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
+  keep(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
+    const kept = this.keepNow(id, asSaid, by);
+    this.keeping.set(id, kept);
+    const over = () => {
+      if (this.keeping.get(id) === kept) this.keeping.delete(id);
+    };
+    void kept.then(over, over);
+    return kept;
+  }
+
+  /** Waits for what is being kept in the job's file: a removal beside it would leave the file, or lose its Undo. */
+  async settled(id: string): Promise<void> {
+    await Promise.allSettled([this.keeping.get(id)]);
+  }
+
+  private async keepNow(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
     const numbers = await this.writeAgain(id);
     const work = this.work(id);
     if (!work || (asSaid.kind === 'sentence' && work.jobPath !== null)) return null;
@@ -723,6 +825,12 @@ export class TeachFolder {
     void this.redo(work.id, again.map((one) => one.id));
   }
 }
+
+/** As Rust compares two names of jobs. */
+const folded = (text: string) => text.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+
+/** Whether a change of the job is a change of a file. */
+export const hasFile = (work: JobWork): work is JobWork & { jobPath: string } => work.jobPath !== null && work.file === 'there';
 
 const joined = (ids: readonly number[], more: readonly number[]) => [...new Set([...ids, ...more])].sort((a, b) => a - b);
 

@@ -1206,7 +1206,8 @@ export async function nativeOrganizationRelationChoices(
 
 /**
  * States that `from` `says` `to`, `said` by the role `by` or `seen`, on `when`, in one `sentence`:
- * the note, the claim quoting it and the read log entry are written together. `null` outside the app.
+ * the note, the claim quoting it and the read log entry are written together. A promise closes the same way:
+ * it says `state`, and `to` is `done` or `dropped`. `null` outside the app.
  */
 export async function nativeOrganizationAddRelation(
   rootPath: string,

@@ -377,8 +377,8 @@ describe('For you', () => {
     ['some are shown', { ...waiting.sessions, isLate: true, refused: true }, 5],
   ])('says why the sessions were not read while the system refuses its processes and %s', (_, sessions, rows) => {
     renderView({ ...waiting, sessions: sessions as ForYouSourceReads['sessions'] });
-    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now, because Atlas could not read which programs run. Open Monitor.');
-    expect(screen.getByRole('link', { name: 'Open Monitor' })).toHaveAttribute('href', '/work-status/');
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now, because Atlas could not read which programs run. Open Work.');
+    expect(screen.getByRole('link', { name: 'Open Work' })).toHaveAttribute('href', '/work-status/');
     expect(shownRows()).toHaveLength(rows);
   });
 
@@ -1629,6 +1629,7 @@ describe('a change without an ending', () => {
     ['work_status_cleanup_put_back', { view: 'worktrees' }],
     ['server_stop', { view: 'resources' }],
     ['build_output_clear', { view: 'resources' }],
+    ['build_output_rule_set', { view: 'resources' }],
     ['fix_worktree_delete', { lens: 'workarounds' }],
   ])('leads a cut-off %s to the tab that shows it', (act, search) => {
     expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });

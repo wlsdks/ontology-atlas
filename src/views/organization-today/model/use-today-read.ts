@@ -25,8 +25,8 @@ export interface TodayRead {
   /** The read failed with nothing read before it. */
   failed: boolean;
   retry: () => void;
-  /** Reads now, as after the app's own write. */
-  reread: () => void;
+  /** Reads now, as after the app's own write; ends once the answer is held. */
+  reread: () => Promise<void>;
 }
 
 /**
@@ -47,7 +47,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
   const readNow = useCallback((path: string, wanted: string, sitting: string | null) => {
     const serial = ++serialRef.current;
     const today = todayStamp();
-    void nativeOrganizationToday(path, today, daysBefore(today, NEW_WINDOW_DAYS), sitting).then(
+    return nativeOrganizationToday(path, today, daysBefore(today, NEW_WINDOW_DAYS), sitting).then(
       (answer) => {
         if (serial !== serialRef.current) return;
         setRead({ key: wanted, value: answer, failure: answer ? null : 'outside the app' });
@@ -74,7 +74,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
       readKeyRef.current = key;
       stampRef.current = folderStamp;
       clear();
-      readNow(rootPath, key, seat);
+      void readNow(rootPath, key, seat);
       return undefined;
     }
     if (stampRef.current === folderStamp) return undefined;
@@ -82,7 +82,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
     clear();
     timerRef.current = afterRest(() => {
       timerRef.current = null;
-      readNow(rootPath, key, seat);
+      void readNow(rootPath, key, seat);
     }, SETTLE_MS);
     return undefined;
   }, [rootPath, key, seat, folderStamp, readNow]);
@@ -91,15 +91,16 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
     timerRef.current?.();
   }, []);
 
-  const retry = useCallback(() => {
-    if (rootPath && key) readNow(rootPath, key, seat);
+  const reread = useCallback(async () => {
+    // An Undo pressed after another folder opened would read the folder it was offered in.
+    if (rootPath && key && readKeyRef.current === key) await readNow(rootPath, key, seat);
   }, [readNow, rootPath, key, seat]);
   const shown = read && read.key === key ? read : null;
   return {
     value: shown?.value ?? null,
     reading: key !== null && shown === null,
     failed: shown !== null && shown.value === null && shown.failure !== null,
-    retry,
-    reread: retry,
+    retry: () => void reread(),
+    reread,
   };
 }

@@ -120,6 +120,16 @@ newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "build-output-rule.json"
+owner = "ontology_atlas::work_status::build_output::rule"
+written_by = ["RuleStore::set"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_rule_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "harness-improve/settings.json"
 owner = "ontology_atlas::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]
@@ -412,6 +422,15 @@ owner = "ontology_atlas"
 written_by = ["run"]
 kind = "derived"
 format_of = "tauri-plugin-window-state"
+
+[[file]]
+place = "app-data"
+path = "started-work.json"
+owner = "started_work::tasks::kept"
+written_by = ["StartedWork::save"]
+kind = "record"
+format = 1
+newer_case = "a_newer_list_of_started_work_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
