@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::grants::find_repositories_with;
 use crate::grants::{EnforcedScope, is_source_granted, is_vault_granted};
-use crate::index::{Known, Staying, forget_every_grant, forget_folder};
+use crate::taking_off::{forget_every_grant, take_row_off};
 use crate::test_folder::TestFolder;
 
 /// A person's folders, and beside them the two records of what they granted.
@@ -108,14 +108,7 @@ fn take_off(folder: &Path, staying: &[&Path]) {
         .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect();
-    let staying = Staying::of_rows(&rows);
-    forget_folder(
-        &folder.to_string_lossy(),
-        &staying,
-        Known::ByItsGrant,
-        |_| Ok(()),
-    )
-    .unwrap();
+    take_row_off(&folder.to_string_lossy(), &rows, |_| Ok(())).unwrap();
 }
 
 #[test]
@@ -531,7 +524,7 @@ fn a_removal_that_cannot_be_saved_keeps_the_code_folder_too() {
         let _launch = desk.launch();
         let refused = FaultRun::under(&desk.record("granted-vault-roots.json"), 0, Fault::Fails);
         let row = map.to_string_lossy();
-        forget_folder(&row, &Staying::of_rows(&[]), Known::ByItsGrant, |_| Ok(())).unwrap_err();
+        take_row_off(&row, &[], |_| Ok(())).unwrap_err();
         drop(refused);
     }
     let _next = desk.launch();

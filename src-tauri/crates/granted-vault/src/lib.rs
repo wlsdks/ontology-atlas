@@ -30,7 +30,6 @@ mod file_browser;
 mod grant_doors_tests;
 mod granted;
 mod grants;
-mod index;
 mod last_place;
 pub mod launch;
 mod library_collections;
@@ -48,17 +47,9 @@ mod removal;
 mod remove_entry;
 mod save_over;
 mod scope;
-#[cfg_attr(
-    any(target_os = "macos", windows),
-    expect(
-        unsafe_code,
-        reason = "the one module that makes system calls with no safe wrapper"
-    )
-)]
-mod system_calls;
+mod taking_off;
 mod temporary_files;
 mod undo_store;
-mod vectors;
 mod walk;
 mod watch;
 mod write;
@@ -142,7 +133,9 @@ pub use undo_store::{begin_turn, copied_files, copies_of, store_of, stores_root}
 
 /// The person opened this folder: its pick is kept.
 pub use location::opened;
-pub use watch::{VaultChangeBatch, VaultWatcherState, watch_folder};
+/// What changed at one path of a folder, as the watcher and a listing of the folder say it.
+pub use watch::{VaultChangeBatch, VaultPathChange, VaultPathKind};
+pub use watch::{VaultWatcherState, WatchListeners, watch_folder};
 
 // What a test of another module sets up.
 
@@ -153,12 +146,15 @@ pub use connectors_change::vault_connectors_change;
 #[cfg(any(test, feature = "test-hooks"))]
 pub use grants::{
     EnforcedScope, find_repositories_with, grant_launch_vault_root, grant_source_root,
+    is_recorded_missing,
 };
 #[cfg(any(test, feature = "test-hooks"))]
 pub use library_collections::write_library_collections;
 /// A command of the app for the handler a test of the page's door builds.
 #[cfg(any(test, feature = "test-hooks"))]
 pub use read::read_vault_binary_file;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use taking_off::take_row_off;
 #[cfg(any(test, feature = "test-hooks"))]
 pub use temporary_files::sweep::{STALE_AFTER, sweep_stale_temporaries};
 #[cfg(any(test, feature = "test-hooks"))]

@@ -144,7 +144,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-NAME-1 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns" | enforced (`source-rules/tests/family_boundary.rs`) | all |
-| R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `granted-vault/src/vectors/types.rs` is named for a kind: name it for what its types describe" | enforced (`source-rules/tests/structure_rules/tree_names.rs`); offenders on `kind_names` of `shrinking-lists.toml` | all |
+| R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `vault-search/src/vectors/types.rs` is named for a kind: name it for what its types describe" | enforced (`source-rules/tests/structure_rules/tree_names.rs`); offenders on `kind_names` of `shrinking-lists.toml` | all |
 | R-NAME-3 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-3] new `mod.rs`: write `name.rs` beside the folder" | enforced (`source-rules/tests/structure_rules/tree_names.rs`); offenders on `mod_files` of `shrinking-lists.toml` | new |
 | R-NAME-4 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-4] `get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" | enforced (`source-rules/tests/structure_rules.rs`); a moved command keeps its name, on `kept_names` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-5 | [conventions.md 1.2](conventions.md) | withdrawn | withdrawn | withdrawn: the four acts that exist are named by verbs outside its list, and none is unclear for it; what a name says is R-NAME-4 | none |

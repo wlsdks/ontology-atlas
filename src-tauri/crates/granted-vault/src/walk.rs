@@ -131,35 +131,6 @@ pub(super) fn vault_change_is_visible(root: &Path, path: &Path) -> bool {
         || !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file())
 }
 
-/// How many `stat` calls the walks of this thread made; a test counts a pass's file system work.
-#[cfg(test)]
-pub(super) mod stat_count {
-    use std::cell::Cell;
-
-    thread_local! {
-        static STATS: Cell<usize> = const { Cell::new(0) };
-    }
-
-    pub(crate) fn add() {
-        STATS.with(|stats| stats.set(stats.get() + 1));
-    }
-
-    pub(crate) fn take() -> usize {
-        STATS.with(|stats| stats.replace(0))
-    }
-}
-
-/// One `lstat` of a listed file, relative to its open folder on Unix and free on Windows; `None`
-/// for a file held in memory, which this walk of a granted folder never meets.
-pub(super) fn listed_metadata(file: &confined_files::WalkedFile<'_>) -> Option<fs::Metadata> {
-    #[cfg(test)]
-    stat_count::add();
-    match &file.entry {
-        confined_files::WalkedEntry::Disk(entry) => entry.metadata().ok(),
-        confined_files::WalkedEntry::Held(_) => None,
-    }
-}
-
 /// The file's number on its volume, which a rename carries along: it tells two files apart that share
 /// a time and a size and swapped names. Only where the volume vouches for the file (`Stamp`), since a
 /// FAT or network volume may renumber a file between two looks; never on Windows, which needs an open.
@@ -336,27 +307,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(listed[0].last_modified, Some(-315_619_200_001));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_file_gone_between_the_listing_and_its_stamp_is_left_out() {
-        let root_temp = tempfile::tempdir().expect("a temporary folder");
-        let root = root_temp.path().join("atlas-walk-gone");
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("a.md"), "# A").unwrap();
-        std::fs::write(root.join("b.md"), "# B").unwrap();
-        let mut entries = Vec::new();
-        confined_files::walk_vault_files(&root, &mut |file| {
-            if file.relative == "a.md" {
-                std::fs::remove_file(root.join("b.md")).unwrap();
-            }
-            if let Some(metadata) = super::listed_metadata(&file) {
-                entries.push((file.relative.to_string(), metadata.len()));
-            }
-        })
-        .unwrap();
-        assert_eq!(entries, [("a.md".to_string(), 3)]);
     }
 
     #[test]

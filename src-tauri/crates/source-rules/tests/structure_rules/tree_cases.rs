@@ -24,8 +24,8 @@ fn of_places(places: &[&str]) -> Vec<String> {
 #[test]
 fn a_file_or_folder_named_for_a_kind_is_named() {
     only(
-        &of_places(&["crates/granted-vault/src/vectors/types.rs"]),
-        "[R-NAME-2] `crates/granted-vault/src/vectors/types.rs` is named for a kind: name it for what its types \
+        &of_places(&["crates/vault-search/src/vectors/types.rs"]),
+        "[R-NAME-2] `crates/vault-search/src/vectors/types.rs` is named for a kind: name it for what its types \
          describe",
     );
     for place in [
@@ -371,7 +371,7 @@ fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
 fn a_crate_takes_of_the_model_calls_what_its_line_names() {
     let of = |place: &str, text: &str| front_doors::past_its_line(&[planted_file(place, text)]);
     let (vault, review) = (
-        "crates/granted-vault/src/grants.rs",
+        "crates/vault-search/src/vectors.rs",
         "crates/git-history/src/briefing.rs",
     );
     let whole = "model_calls under another name or whole";
@@ -581,6 +581,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "src/app_shell/deep_link.rs",
             "use automations::map_check::run_map_check;",
             "automations",
+        ),
+        (
+            "src/app_shell/app_log.rs",
+            "use vault_search::launch::delete_index;",
+            "vault_search",
         ),
     ] {
         only(

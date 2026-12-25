@@ -16,7 +16,7 @@
 //! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness`,
 //! `agent-hosting`, `work-screen` and `vault-screens` too, `workarounds` whole, and those of
 //! `vault-agent`, whose turn of a model `src/llm.rs` lends.
-//! `gray-area` and `automations` it lends to none: the root alone wires them.
+//! `gray-area`, `automations` and `vault-search` it lends to none: the root alone wires them.
 
 use std::collections::BTreeSet;
 
@@ -37,13 +37,13 @@ const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it. A crate that leaves the
 /// app adds its line, with what `src/llm.rs` lent it.
-const TAKEN_BY_CRATES: [(&str, &[&str]); 4] = [
+const TAKEN_BY_CRATES: [(&str, &[&str]); 5] = [
     ("agent-hosting", &["fetch", "http", "secrets"]),
     (
         "git-history",
         &["chat", "fetch", "http", "llm_audit", "requests", "verify"],
     ),
-    ("granted-vault", &["llm_audit", "meaning"]),
+    ("granted-vault", &["llm_audit"]),
     (
         "vault-agent",
         &[
@@ -59,13 +59,14 @@ const TAKEN_BY_CRATES: [(&str, &[&str]); 4] = [
             "verify",
         ],
     ),
+    ("vault-search", &["meaning"]),
 ];
 /// The library that keeps the opened folders, which the root lends as `vault`.
 const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 17] = [
+const LENT: [(&str, Option<&str>, &str); 18] = [
     ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
     ("git_calls", Some("git"), "`crate::git`"),
     ("git_review", Some("git"), "`crate::git`"),
@@ -102,6 +103,7 @@ const LENT: [(&str, Option<&str>, &str); 17] = [
     ("workarounds", None, "`crate::workarounds`"),
     ("gray_area", None, "for nothing of `gray-area`"),
     ("automations", None, "for nothing of `automations`"),
+    ("vault_search", None, "for nothing of `vault-search`"),
     (
         "vault_screens",
         None,

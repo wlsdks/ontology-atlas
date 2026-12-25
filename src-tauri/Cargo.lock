@@ -2878,7 +2878,6 @@ dependencies = [
  "agent-file-scan",
  "agent-undo",
  "analysis-archive-format",
- "answer-format",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -4779,6 +4778,7 @@ dependencies = [
  "vault-archives",
  "vault-index",
  "vault-screens",
+ "vault-search",
  "windows-sys 0.101.0",
  "work-screen",
  "workarounds",
@@ -8096,6 +8096,27 @@ dependencies = [
  "uuid",
  "vault-document",
  "vault-edit",
+ "vault-index",
+]
+
+[[package]]
+name = "vault-search"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-folder",
  "vault-index",
 ]
 

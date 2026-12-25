@@ -30,7 +30,7 @@ const VAULT_CHANGE_MAX_PATHS: usize = 10_000;
 /// through a link, so a link or anything under a linked folder is `Other` and is not walked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub(crate) enum VaultPathKind {
+pub enum VaultPathKind {
     File,
     Directory,
     Missing,
@@ -44,14 +44,14 @@ pub(crate) enum VaultPathKind {
 pub struct VaultPathChange {
     /// Relative to the canonical vault root, `/`-separated on every platform, valid UTF-8.
     pub path: String,
-    pub(crate) kind: VaultPathKind,
+    pub kind: VaultPathKind,
     /// Files only: milliseconds since the Unix epoch, bytes and `file_id`, as a stamped folder listing reports.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) last_modified: Option<u64>,
+    pub last_modified: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) size: Option<u64>,
+    pub size: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) file_id: Option<u64>,
+    pub file_id: Option<u64>,
 }
 
 /// The payload of `vault-changed` and the one shape a vault change takes in this app; a second
@@ -251,21 +251,29 @@ fn batch_of(
     VaultChangeBatch::from_result(root, result)
 }
 
-/// Hands a batch of the folder at the path to the windows that hold it.
-type TellHeld = fn(&AppHandle, &Path, &VaultChangeBatch);
+/// Who hears of the watched folder. The root names them: their modules stand above the vault.
+#[derive(Clone, Copy)]
+pub struct WatchListeners {
+    /// The search index is told that the watcher started on the folder, or failed there (`true`), or
+    /// left it (`false`): what happened before is its next pass's to find.
+    pub note_watching: fn(&Path, bool),
+    /// The search index takes what changed, before a window or the page hears of it and asks for a pass.
+    pub note_changes: fn(&Path, &VaultChangeBatch),
+    /// The windows that hold the folder.
+    pub tell_held: fn(&AppHandle, &Path, &VaultChangeBatch),
+}
 
 /// Keeps the watcher alive for the app's lifetime.
 pub struct VaultWatcherState {
     watch: Mutex<Option<VaultWatch>>,
-    tell_held: TellHeld,
+    listeners: WatchListeners,
 }
 
 impl VaultWatcherState {
-    /// The root names who holds the open folders: they stand above the vault and start this watcher.
-    pub const fn telling(tell_held: TellHeld) -> Self {
+    pub const fn telling(listeners: WatchListeners) -> Self {
         Self {
             watch: Mutex::new(None),
-            tell_held,
+            listeners,
         }
     }
 }
@@ -311,14 +319,18 @@ pub fn watch_folder(
         return Ok(watched);
     }
     let app_handle = app.clone();
-    let tell_held = state.tell_held;
+    let WatchListeners {
+        note_watching,
+        note_changes,
+        tell_held,
+    } = state.listeners;
     let watched_root = canonical.clone();
     let failed = Arc::new(AtomicBool::new(false));
     let has_failed = Arc::clone(&failed);
     let running = run_watcher(&canonical, move |result: DebounceEventResult| {
         if let Err(errors) = &result {
             // What the failure hid is the next index pass's to find.
-            super::index::note_watching(&watched_root, true);
+            note_watching(&watched_root, true);
             for error in errors {
                 // `error.kind` only: the full error embeds note file names, which are meaning.
                 log::warn!("vault watcher error: {:?}", error.kind);
@@ -326,7 +338,7 @@ pub fn watch_folder(
         }
         if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
             // Before the event, so the pass the page asks for finds these paths.
-            super::index::note_changes(&watched_root, &batch);
+            note_changes(&watched_root, &batch);
             tell_held(&app_handle, &watched_root, &batch);
             let _ = app_handle.emit("vault-changed", batch);
         }
@@ -344,7 +356,7 @@ pub fn watch_folder(
             log::info!("removed {removed} stale temporary file(s) from the vault");
         }
     });
-    super::index::note_watching(&canonical, true);
+    note_watching(&canonical, true);
     let watched_now = canonical.clone();
     let previous = watch.replace(VaultWatch {
         root: canonical,
@@ -355,7 +367,7 @@ pub fn watch_folder(
     if let Some(previous) = previous {
         // Restarting on the same folder keeps it watched; only a folder left behind is not.
         if previous.root != watched_now {
-            super::index::note_watching(&previous.root, false);
+            note_watching(&previous.root, false);
         }
         // Dropping joins the watcher thread at an unbounded cost the UI thread cannot pay.
         std::thread::spawn(move || drop(previous));

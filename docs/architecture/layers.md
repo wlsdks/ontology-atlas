@@ -320,7 +320,7 @@ a function defined in `lib.rs` and called as `crate::name()`, so define none the
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 `secrets` and `app_shell`; `llm`; `git`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
-hears of a changed folder, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
+hears of a changed folder, what deletes the search index of one taken off the list, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
 lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
@@ -329,7 +329,8 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
 |---|---|---|---|---|
 | `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 10,136 | foundations | 85 % |
-| `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
+| `granted-vault` (left, then cut inside) | of `vault`, the grants, every read and write of a file, the watcher and the taking of a folder off the list; the row below was in it when it left, at 15,507 lines | 7,853 | foundations | 79 % before the cut |
+| `vault-search` (cut from `granted-vault`) | the search index of a folder and its vectors: `index`, `vectors` | 3,782 | `granted-vault`, `model-calls` | not measured |
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
 | `vault-archives` (left) | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
@@ -414,7 +415,7 @@ review* and *work screen*, reach a tenth only once they are cut inside (S41). Th
 this does not better: a change to what everything stands on compiles all of it again, today and after.
 
 *Weighed and left.* The crates in a line (above). `git` cut inside before it leaves: once `git-calls` stands only two crates need the
-rest. The grant under its search index: worth 8 % on average, and taken after the areas have left. About 50 to 120 crates
+rest. About 50 to 120 crates
 with ports (90 % fewer lines at the median, for 85 names behind ports and a grant cut in two); many thin rule crates under glue (45 % of later changes stay inside one, against 64 % for today's
 modules); no cut and fewer compiles only.
 
