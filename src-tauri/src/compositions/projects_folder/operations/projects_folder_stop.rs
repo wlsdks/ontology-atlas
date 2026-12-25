@@ -14,7 +14,8 @@ impl Operation for ProjectsFolderStop {
 }
 
 impl Cue for ProjectsFolderStop {
-    const NEVER_WAITS: &'static str = "it sets one mark in memory, which the look reads before each folder";
+    const NEVER_WAITS: &'static str =
+        "it sets one mark in memory, which the look reads before each folder";
     type Input = ProjectsFolderStopInput;
     type Failure = Infallible;
 }

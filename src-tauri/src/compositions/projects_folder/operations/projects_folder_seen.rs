@@ -19,7 +19,8 @@ impl Operation for ProjectsFolderSeen {
 }
 
 impl Query for ProjectsFolderSeen {
-    const NEVER_WAITS: &'static str = "it copies the last answer of the look, which another thread keeps in memory";
+    const NEVER_WAITS: &'static str =
+        "it copies the last answer of the look, which another thread keeps in memory";
     type Input = ProjectsFolderSeenInput;
     type Output = Seen;
     type Failure = Infallible;
