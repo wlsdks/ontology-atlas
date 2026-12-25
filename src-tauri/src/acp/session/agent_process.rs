@@ -7,9 +7,10 @@ use std::time::Duration;
 #[cfg(any(unix, windows))]
 const GRACEFUL_EXIT_WAIT: Duration = Duration::from_millis(1_000);
 
-/// How long [`end_tree`] leaves a tree to end by itself. Twice the wait of [`terminate_tree`], so
-/// where a Stop is what ended the program, its `KILL` comes first and finds something to end: with
-/// only exited processes left macOS answers `EPERM`, which it reports as a failed Stop.
+/// How long [`end_tree`] leaves a tree to end by itself, from when it is no longer [`spared`]. Twice the
+/// wait of [`terminate_tree`], so where a Stop is what ended the program, its `KILL` comes first and
+/// finds something to end: with only exited processes left macOS answers `EPERM`, which it reports as
+/// a failed Stop.
 #[cfg(unix)]
 const OWNED_TREE_WAIT: Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
 
@@ -80,6 +81,16 @@ fn ask_to_end(target: ProcessKey) -> Result<(), String> {
         asked.push(target);
     }
     Ok(())
+}
+
+/// The trees whose end is a person's to force: [`end_tree`] leaves alone what one of them left running,
+/// however long it takes, until [`kill_tree`] or [`terminate_tree`] says otherwise.
+#[cfg(unix)]
+fn spared() -> std::sync::MutexGuard<'static, std::collections::HashSet<ProcessKey>> {
+    use std::collections::HashSet;
+    use std::sync::{LazyLock, Mutex, PoisonError};
+    static SPARED: LazyLock<Mutex<HashSet<ProcessKey>>> = LazyLock::new(Mutex::default);
+    SPARED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Why [`start`] gave no process.
@@ -212,13 +223,19 @@ fn kill_at(deadline: std::time::Instant, target: ProcessKey) -> Result<(), Strin
     }
 }
 
-/// SIGTERM unless it had one, up to two seconds, and nothing more: what still runs is told. Windows has no
+/// SIGTERM unless it had one, up to two seconds, and nothing more: what still runs is told, and nothing
+/// of it is ended by force until [`kill_tree`] or [`terminate_tree`] is called for it. Windows has no
 /// such request for a program without a window, so there it is [`terminate_tree`].
 pub(crate) fn ask_tree(target: ProcessKey) -> Result<Tree, String> {
     #[cfg(unix)]
     {
+        spared().insert(target);
         ask_to_end(target)?;
-        wait_until_gone(std::time::Instant::now() + ASKED_EXIT_WAIT, target)
+        let became = wait_until_gone(std::time::Instant::now() + ASKED_EXIT_WAIT, target)?;
+        if became == Tree::Gone {
+            spared().remove(&target);
+        }
+        Ok(became)
     }
     #[cfg(not(unix))]
     {
@@ -230,6 +247,7 @@ pub(crate) fn ask_tree(target: ProcessKey) -> Result<Tree, String> {
 pub(crate) fn kill_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
+        spared().remove(&target);
         kill_at(std::time::Instant::now(), target)
     }
     #[cfg(not(unix))]
@@ -243,6 +261,7 @@ pub(crate) fn kill_tree(target: ProcessKey) -> Result<(), String> {
 pub(crate) fn terminate_trees(targets: &[ProcessKey]) {
     #[cfg(unix)]
     let ends = {
+        spared().retain(|target| !targets.contains(target));
         let asked: Vec<_> = targets.iter().map(|target| ask_to_end(*target)).collect();
         let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
         let targets = targets.iter().zip(asked);
@@ -260,6 +279,7 @@ pub(crate) fn terminate_trees(targets: &[ProcessKey]) {
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
+        spared().remove(&target);
         ask_to_end(target)?;
         kill_at(std::time::Instant::now() + GRACEFUL_EXIT_WAIT, target)
     }
@@ -285,7 +305,7 @@ pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<Ex
     {
         // An error leaves nothing to ask: the exited process alone answers `EPERM` on macOS.
         let _ = ask_to_end(key);
-        machine_calls::signal::outwait_group(child, OWNED_TREE_WAIT);
+        machine_calls::signal::outwait_group(child, OWNED_TREE_WAIT, || spared().contains(&key));
     }
     #[cfg(not(unix))]
     if let Err(err) = terminate_tree(key) {
