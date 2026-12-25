@@ -34,8 +34,20 @@ pub fn signed_in(answer: Option<&Answered>) -> SignedIn {
     }
 }
 
+/// Which sign-in an agent opens with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OpensWith {
+    TheAccount,
+    /// Nobody was signed in. Whoever signs in in the terminal may be someone else, so nothing that is told
+    /// there is the account's.
+    ASignInToCome,
+}
+
 /// Whether what the tool said lets a task on the account with the address `listed` start.
-fn may_start(listed: Option<&String>, answer: Option<&Answered>) -> Result<(), AccountRefusal> {
+fn may_start(
+    listed: Option<&String>,
+    answer: Option<&Answered>,
+) -> Result<OpensWith, AccountRefusal> {
     let (version, sign_in) = match answer {
         None | Some(Answered::NotSupportedHere | Answered::NoShell) => {
             return Err(AccountRefusal::NotKnown);
@@ -51,9 +63,9 @@ fn may_start(listed: Option<&String>, answer: Option<&Answered>) -> Result<(), A
     };
     Err(match sign_in {
         // The person signs in there, and the list hears of it.
-        SignIn::SignedOut => return Ok(()),
+        SignIn::SignedOut => return Ok(OpensWith::ASignInToCome),
         SignIn::SignedIn { address } if listed.is_none() || address.as_ref() == listed => {
-            return Ok(());
+            return Ok(OpensWith::TheAccount);
         }
         SignIn::SignedIn { address } => other(address.as_ref()),
         SignIn::ShellDecides { address: Some(now) } if Some(now) != listed => other(Some(now)),
@@ -67,7 +79,7 @@ fn may_start(listed: Option<&String>, answer: Option<&Answered>) -> Result<(), A
 impl StartedWork {
     /// Its caller is opening the task's agent. The terminal's own account is whichever the shell opens, so
     /// nothing is asked about it.
-    pub(super) fn check_who_is_signed_in(&self, id: Uuid) -> Result<(), UnopenedAgent> {
+    pub(super) fn check_who_is_signed_in(&self, id: Uuid) -> Result<OpensWith, UnopenedAgent> {
         let asked = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
@@ -76,7 +88,7 @@ impl StartedWork {
             asked
         };
         let Some((account, folder)) = asked else {
-            return Ok(());
+            return Ok(OpensWith::TheAccount);
         };
         let checked = self.is_on_its_account(id, &account, folder);
         if let Some(task) = self.held().find(id) {
@@ -95,7 +107,7 @@ impl StartedWork {
         id: Uuid,
         account: &Account,
         folder: PathBuf,
-    ) -> Result<(), UnopenedAgent> {
+    ) -> Result<OpensWith, UnopenedAgent> {
         let question = Question {
             tool: Tool::Claude,
             account: Some(OsString::from(&account.folder)),
@@ -188,7 +200,12 @@ mod tests {
             let told = may_start(listed.as_ref(), answer.as_ref());
             assert_eq!(told.err(), refused, "{answer:?}");
         }
+        let nobody = may_start(listed.as_ref(), says(SignIn::SignedOut).as_ref());
+        assert_eq!(nobody, Ok(OpensWith::ASignInToCome));
         // The first address an account without one gets is its own.
-        assert_eq!(may_start(None, says(as_sam()).as_ref()), Ok(()));
+        assert_eq!(
+            may_start(None, says(as_sam()).as_ref()),
+            Ok(OpensWith::TheAccount)
+        );
     }
 }

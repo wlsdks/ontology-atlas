@@ -79,6 +79,10 @@ again and sends the message. The question adds one start of
 the person's shell and about 0.1 s for the tool, 0.4 s the first time (Claude Code 2.1.358, signed out and without a network; a
 signed-in answer was not measured).
 
+Where nobody was signed in, the person may sign in as anyone in that terminal. So it is handed no status line and gives no
+figures; the next Continue asks who it is. **What remains:** someone who changes the sign-in inside a running task. Its figures
+count for the listed account until Atlas asks again, in Agents or before the next start, and are dropped then.
+
 **What it cannot see.** `claude auth status` does not name a key that a project's own `.claude/settings.json` sets under `env`
 (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`), before or after the folder is
 trusted; it does name `apiKeyHelper` and a provider switch there. Measured with 2.1.358, planted values and no network. Not
@@ -109,7 +113,9 @@ Settings can hold a key that outranks the account, so they stay apart.
    with the radio. With one account, no Codex and nothing wrong, the tool alone. A pick is for this task (`once`) unless
    `keep` is pressed.
 5. When they press Start, the folder is made, a listed account is checked (`taskAccount.checking`, and End stops it), and the
-   agent opens on it, as the task's plain terminals do. With two or more accounts the agent's tab names it. Continue uses the same one for good; changing the project's account touches new tasks only.
+   agent opens on it. With two or more accounts the agent's tab names it. The task's plain terminals, and the shell after the
+   agent, start on it too, but they are the person's own shell: a startup file that exports `CLAUDE_CONFIG_DIR` has the last
+   word there. Continue uses the same account for good; changing the project's account touches new tasks only.
 6. When the agent has answered, the account's row in Agents shows both limits, when each starts anew and as of when. In Work
    one line above "This computer" shows them for the open task's account, or the box's: its name, `usageFiveHour`,
    `usageWeekly`. After an hour it is grey. Its time shows on hover, and a press opens Agents.
@@ -221,11 +227,12 @@ two Console sign-ins apart. A permission mode, start arguments and a trial messa
 - **The wrong account opens**, because a shell file or a script names a folder. So the program is started past the shell, and
   asked first.
 - **Nothing opens although all is well**, because `claude` is known to an alias only, as an older installer left it, or a shell
-  takes over 30 s. The row says so, and the terminal's own account stays offered.
+  takes over 25 s. The row says so, and the terminal's own account stays offered.
 - **The address shown is not the account used**, because the tool reports a cached copy and another app can swap the sign-in.
   `add.elsewhereWhat` says it can lag, and nothing on screen says who is billed.
 - **A sign-in is lost and Atlas is blamed.** So questions are rare and never ended; before Claude Code 2.1.317 Atlas does not
-  ask.
+  ask. A tool that hangs therefore holds the next question back, a minute at most, and a start pressed meanwhile may answer that
+  the account could not be checked. A shell that hangs before the tool does not: it is ended first.
 
 ## Forecast and later
 
@@ -275,3 +282,5 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
   since another would pay than the account shown. The terminal's own still starts.
 - 2026-12-25: Continue was refused wherever the conversation's file was gone, so also after Claude Code's own 30 days. Now only
   where the account's folder was made anew. Plan figures wait for no lock, and those from before the first known address are dropped.
+- 2026-12-25: a third review signed in as someone else inside a task that had started signed out, and their figures stood at the
+  listed account. Such a terminal gives no figures now.

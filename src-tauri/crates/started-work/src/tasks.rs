@@ -26,6 +26,7 @@ mod coming_back;
 mod on_an_account;
 mod who_is_signed_in;
 use coming_back::Looked;
+use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
 /// The most a first message holds, in characters.
@@ -180,6 +181,7 @@ struct LastAgent {
     terminal: String,
     opened_at: i64,
     way: Way,
+    with: OpensWith,
 }
 
 /// How an agent is opened.
@@ -486,7 +488,7 @@ impl StartedWork {
     /// Its caller claimed the place of the task's agent.
     fn open_agent(&self, id: Uuid, size: Size) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
-        self.check_who_is_signed_in(id)?;
+        let with = self.check_who_is_signed_in(id)?;
         let way = self.choose_way(id)?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
@@ -507,6 +509,10 @@ impl StartedWork {
             folder: &folder,
             account: account.as_ref(),
         };
+        let status_line = match with {
+            OpensWith::TheAccount => self.status_line(at, opened_at),
+            OpensWith::ASignInToCome => None,
+        };
         let terminal = terminals::open_agent(
             &self.host,
             at,
@@ -514,7 +520,7 @@ impl StartedWork {
             session,
             message,
             way.conversation,
-            self.status_line(at, opened_at),
+            status_line,
         )?;
         let mut held = self.held();
         held.own(id, &terminal);
@@ -524,6 +530,7 @@ impl StartedWork {
                 terminal,
                 opened_at,
                 way,
+                with,
             });
         }
         if held.is_broken_off(id) {

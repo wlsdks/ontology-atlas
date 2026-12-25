@@ -39,6 +39,9 @@ struct Limits {
     shared: Duration,
     /// How long the startup files may take. Past it their shell is ended, as no tool runs yet.
     startup: Duration,
+    /// The same for a question in a folder, before a start: shorter than the start waits, so that the next
+    /// press does not wait for a shell this one gave up.
+    startup_before_a_start: Duration,
     /// How long a question holds back the next. It runs on, as none is ever ended.
     turn: Duration,
 }
@@ -48,6 +51,7 @@ impl Default for Limits {
         Self {
             shared: Duration::from_mins(1),
             startup: Duration::from_mins(1),
+            startup_before_a_start: Duration::from_secs(25),
             turn: Duration::from_mins(1),
         }
     }
@@ -168,11 +172,15 @@ impl SignIns {
         let began = thread.spawn(move || {
             let turn = shared.take_turn();
             let answered = |answer| shared.answered(&asked, number, Some(turn), answer);
+            let startup = match asked.folder {
+                Some(_) => shared.limits.startup_before_a_start,
+                None => shared.limits.startup,
+            };
             let is_forgotten = shared.held().asked_by(&asked, number).is_none();
             match shared.account() {
                 // Dropped: this only gives the turn on.
                 _ if is_forgotten => answered(Answered::NoShell),
-                Some(account) => put(&account, &asked, shared.limits.startup, answered),
+                Some(account) => put(&account, &asked, startup, answered),
                 None => answered(Answered::NoShell),
             }
         });
