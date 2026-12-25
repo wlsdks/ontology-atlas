@@ -596,8 +596,8 @@ tool that made it. For such an act alone:
   the line (`Door::drain`).
 
 It is safe because the worst a missing record hides is output that was made again: no source, no setting and no
-work of a person or an agent. The types keep every other act out, but they cannot check the declaration
-itself: a review of an act that sets `REMOVES_REMADE` asks whether each thing it removes is made again. Decided in
+work of a person or an agent. The types keep every other act out, a structure rule lists who may declare it
+(`lines_afterwards.rs`), but neither can check the declaration itself: a review of an act that sets `REMOVES_REMADE` asks whether each thing it removes is made again. Decided in
 [the build output spec](../specs/2026-12-25-build-output.md) and its first decision
 record, `031362b2`. `build_output_clear` is the one act that declares it. It is apart from the unrecorded stop of record D7 below, which still deletes nothing.
 

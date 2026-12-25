@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::app_crate::{self, Lists};
 use crate::inputs;
+use crate::lines_afterwards;
 use crate::machine_reads;
 use crate::module_cycles;
 use crate::operations::{self, OperationFile};
@@ -661,6 +662,19 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }
     }
+}
+
+#[test]
+fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
+    let of = |path: &str| {
+        let declares = "impl Performs<NoteAdd> for Notes { const REMOVES_REMADE: Option<Effect> = Some(add); }";
+        lines_afterwards::offences(&planted(path, declares)).len()
+    };
+    assert_eq!(
+        of("ontology_atlas::work_status::operations::build_output_clear"),
+        0
+    );
+    assert_eq!(of("ontology_atlas::notes::operations::note_add"), 1);
 }
 
 #[test]
