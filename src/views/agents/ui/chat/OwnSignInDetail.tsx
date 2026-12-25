@@ -42,6 +42,8 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
   const [removed, setRemoved] = useState<RemovedSetup | null>(null);
   /** Which press the last answer below belongs to; null for one left over from an earlier visit. */
   const [cleared, setCleared] = useState<'signOut' | 'remove' | null>(null);
+  /** The person went on to a sign-in, so what Sign out said is behind them. */
+  const [wentOn, setWentOn] = useState(false);
   const [asking, setAsking] = useState<'signOut' | 'remove' | null>(null);
   const [detailsChosen, setDetailsOpen] = useState<boolean | null>(null);
   /** The machine's own words under a failed install. */
@@ -102,7 +104,8 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
   const chat = useRef<HTMLDivElement>(null);
   const keepFocus = () => chat.current?.focus({ preventScroll: true });
   const choose = (open: boolean) => {
-    if (!open) setPutAway(phase);
+    if (open) setWentOn(true);
+    else setPutAway(phase);
     setChoosing(open);
     keepFocus();
   };
@@ -110,6 +113,7 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
     setAsking(null);
     setChoosing(false);
     setCleared(what);
+    setWentOn(false);
     setup[what]();
   };
   const removing = phase.kind === 'removing';
@@ -235,14 +239,15 @@ export function OwnSignInDetail({ entry, above, onOpenChat, onRuntimesChanged, o
     }
   };
 
+  const told = wentOn ? null : removed;
   const answer = (
     <>
       {setup.waitsForKeychain ? <KeychainWaitLine /> : null}
       {setup.removeError ? <RemoveErrorLine error={setup.removeError} /> : null}
-      {removed ? <RemovedLine plan={plan} removed={removed} removing={removing} /> : null}
+      {told ? <RemovedLine plan={plan} removed={told} removing={removing} /> : null}
     </>
   );
-  const hasAnswer = setup.waitsForKeychain || setup.removeError || removed;
+  const hasAnswer = setup.waitsForKeychain || setup.removeError || told;
   /* It stays while a sign-in or an install runs, so nothing on the page moves under the eye. */
   const needsAccount = state !== 'signedIn' && state !== 'unconfirmed' && state !== 'asking' && state !== 'unsupported';
   return (

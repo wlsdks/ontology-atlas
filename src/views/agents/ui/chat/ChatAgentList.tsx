@@ -96,10 +96,13 @@ export function ChatAgentList({ list, detecting, finding, selectedId, onSelect }
         <button
           type="button"
           data-testid="agents-find-again"
-          disabled={finding}
+          // Not `disabled`: WebKit would take the focus from it.
+          aria-disabled={finding || undefined}
           // The agent's page reads the computer for itself, so it hears the press as the list does.
-          onClick={() => announceAcpRuntimesChanged()}
-          className={cn('flex h-8 w-full items-center rounded-card px-3 text-label leading-label text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] disabled:pointer-events-none disabled:text-[color:var(--color-text-tertiary)]', HOVER, FOCUS)}
+          onClick={() => {
+            if (!finding) announceAcpRuntimesChanged();
+          }}
+          className={cn('flex h-8 w-full items-center rounded-card px-3 text-label leading-label text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] aria-disabled:pointer-events-none aria-disabled:text-[color:var(--color-text-tertiary)]', HOVER, FOCUS)}
         >
           {finding ? t('board.finding') : t('board.findAgain')}
         </button>

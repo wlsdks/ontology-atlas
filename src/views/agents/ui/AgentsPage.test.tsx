@@ -376,6 +376,8 @@ describe('chat agents tab', () => {
     const chat = screen.getByTestId('agents-chat-state');
     await waitFor(() => expect(within(chat).getByTestId('agent-setup-removed')).toHaveTextContent(ko.agentSetup.signOut.done));
     await waitFor(() => expect(chat).toHaveAttribute('data-chat-state', 'signedOut'));
+    fireEvent.click(screen.getByTestId('agents-chat-sign-in'));
+    expect(within(chat).queryByTestId('agent-setup-removed'), 'said beside the sign-in that follows').toBeNull();
   });
 
   it('says why Remove was refused where it was pressed, and no longer why an install once failed', async () => {

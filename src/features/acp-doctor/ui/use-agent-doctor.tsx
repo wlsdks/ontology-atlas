@@ -253,11 +253,11 @@ export function useAgentDoctor(
 
   const scanButton = asText ? (
     <>
-      <TextPress data-testid="agent-doctor-scan" disabled={busy !== null} onClick={() => void run()}>
+      <TextPress data-testid="agent-doctor-scan" busy={busy === 'scan'} disabled={busy !== null} onClick={() => void run()}>
         {busy === 'scan' ? t('scanning') : t('scan')}
       </TextPress>
       {reconnectOffered ? (
-        <TextPress data-testid="agent-doctor-reset" disabled={busy !== null} onClick={() => void reset()}>
+        <TextPress data-testid="agent-doctor-reset" busy={busy === 'reset'} disabled={busy !== null} onClick={() => void reset()}>
           {busy === 'reset' ? t('resetting') : t('reset')}
         </TextPress>
       ) : null}

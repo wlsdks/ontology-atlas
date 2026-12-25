@@ -61,7 +61,7 @@ function OwnGuideDetail({ entry, hasMcp, above, onOpenChat, onOpenMcp }: ChatAge
                 lane.action === 'chat' ? (
                   <OpenChatPress entry={entry} onOpenChat={onOpenChat} />
                 ) : lane.action === 'check' ? (
-                  <Button size="xs" className="-my-1" data-primary-action disabled={doctor.scanning} data-testid={`app-settings-runtime-check-${runtime.id}`} onClick={check}>
+                  <Button size="xs" className="-my-1" data-primary-action busy={doctor.scanning} data-testid={`app-settings-runtime-check-${runtime.id}`} onClick={check}>
                     {t(doctor.scanning ? 'board.server.checking' : 'board.chatAction.check')}
                   </Button>
                 ) : guide && runtime.website ? (

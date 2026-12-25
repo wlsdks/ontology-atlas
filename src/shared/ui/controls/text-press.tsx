@@ -18,6 +18,21 @@ export function textPressClass({ lead = false, className = '' }: { lead?: boolea
   });
 }
 
-export function TextPress({ lead, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { lead?: boolean }) {
-  return <button type="button" {...props} className={textPressClass({ lead, className })} />;
+export interface TextPressProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  lead?: boolean;
+  /** Doing what it was asked, as `Button`'s: it keeps the focus, which WebKit takes from a disabled button, and ignores presses. */
+  busy?: boolean;
+}
+
+export function TextPress({ lead, busy = false, className = '', disabled, onClick, ...props }: TextPressProps) {
+  return (
+    <button
+      type="button"
+      {...props}
+      {...(busy ? { 'aria-busy': true, 'aria-disabled': true } : null)}
+      disabled={disabled && !busy}
+      onClick={busy ? undefined : onClick}
+      className={textPressClass({ lead, className: busy ? `${className} cursor-progress` : className })}
+    />
+  );
 }
