@@ -337,8 +337,10 @@ export function createHeldSession(first: HeldSessionOptions) {
     if (isStale()) return;
     fetched = null;
     const [left] = await Promise.all([takeLeftBehind(windowLabel(), wantsLeft(vaultRoot)), tellAsking(), ending]);
-    if (isStale()) return void (left && endConversation(left));
-    if (left !== null) return attach(left);
+    // One that still runs may be there: a second beside it would be nobody's to end.
+    if (left.kind === 'refused') return fail(left.code);
+    if (isStale()) return void (left.conversation !== null && endConversation(left.conversation));
+    if (left.conversation !== null) return attach(left.conversation);
     const offered = await offerStart(startInput({ ...wishes, vaultRoot }, { conversation, opens, hasLostItsMode }));
     if (offered.kind === 'refused') return fail(offered.code);
     if (isStale()) return;
