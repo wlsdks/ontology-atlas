@@ -68,7 +68,7 @@ request to end and kills none, so that a program can save its work.
 ## What it can miss, and when to go back
 
 A new test can still write a loop without an end. The endless startup file belongs to a test on a branch that was not
-on `main` that day. The sign-in stand-in came to `main` later with a repair of its own. Look for programs whose folder is gone:
+on `main` that day. The sign-in stand-in came to `main` that day and was repaired there 40 minutes later. Look for programs whose folder is gone:
 `ps -axo pid,etime,time,command | grep '/T/\.tmp'`.
 
 ## Where the idea came from
