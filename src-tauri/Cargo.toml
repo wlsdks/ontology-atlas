@@ -84,6 +84,7 @@ members = [
   "crates/granted-vault",
   "crates/connected-code",
   "crates/git-calls",
+  "crates/git-review",
   "crates/source-library",
   "crates/work-screen",
   "crates/vault-archives",
@@ -171,6 +172,8 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# A path as Git takes it, for a test's fix (`src/acp/session/fix_scope/fixture.rs`).
+dunce = "1.0"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder" }
@@ -325,6 +328,8 @@ granted-vault = { path = "crates/granted-vault" }
 connected-code = { path = "crates/connected-code" }
 # Every run of Git, which repository a folder is in and whose turn it is; `src/git.rs` lends it.
 git-calls = { path = "crates/git-calls" }
+# What the Git screens and Changes show, and what a press does to a repository; `src/git.rs` lends it.
+git-review = { path = "crates/git-review" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
 work-screen = { path = "crates/work-screen" }
@@ -345,14 +350,11 @@ changed-file = { path = "crates/changed-file" }
 rayon = "1"
 # What an agent turn changed, kept so the person can put it back without Git.
 agent-undo = { path = "crates/agent-undo" }
-# The one implementation of what the MCP server also answers: git reads and the dating of cited
-# paths and files (`src/git/evidence/`). Neither depends on tauri or an async runtime.
+# The one implementation of what the MCP server also answers: git reads and where a cited
+# path is placed (`src/automations/map_check.rs`). Neither depends on tauri or an async runtime.
 hardened-git = { path = "crates/hardened-git" }
 source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
-# A path as Git takes it: on Windows `fs::canonicalize` answers with a `\\?\` verbatim path Git cannot
-# use (`src/git/identity/settings.rs`); already linked through `confined-files`, so no new crate.
-dunce = "1.0"
 # The Unknowns screen's reader (`open_vault/recorded_unknowns.rs`); already linked through
 # `project-source`, so no new crate.
 vault-document = { path = "crates/vault-document" }
@@ -374,13 +376,9 @@ project-source = { path = "crates/project-source" }
 answer-format = { path = "crates/answer-format" }
 # The palette's name search over the open folder (`open_vault/search.rs`).
 name-match = { path = "crates/name-match" }
-# The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
-# answers with, so the map and an agent judge a summary alike.
+# The rules of a map check (`src/automations/map_check.rs`), which `validate_vault` answers with too.
 vault-validation = { path = "crates/vault-validation" }
-# The lines a document cites, read by the rule `validate_vault` reads them by (`git/recheck/cited.rs`).
-build-depth = { path = "crates/build-depth" }
-# The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
-# restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
+# Whether a map's documents compile, before Gray area keeps one (`src/gray_area/left_out.rs`).
 ontology-graph = { path = "crates/ontology-graph" }
 # The rows of each open folder and the messages that carry them (`open_vault/session.rs`).
 open-folder = { path = "crates/open-folder" }
@@ -390,8 +388,6 @@ folder-answers = { path = "crates/folder-answers" }
 # What a picked folder holds before anything of it is opened (`src/app_shell/projects_folder.rs`): a
 # workspace crate, whose dependencies are linked here.
 folder-projects = { path = "crates/folder-projects" }
-# Which changed files are code, by the survey's own classes.
-repository-survey = { path = "crates/repository-survey" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
@@ -400,9 +396,6 @@ secret-text = { path = "crates/secret-text" }
 # The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
 # server writes with. A workspace crate whose dependencies are all linked above; no new crate.
 vault-edit = { path = "crates/vault-edit" }
-# The copies of regex and the normalizer the crates above link already.
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's
 # `app_data_dir` uses; the same dirs 7 tauri already resolves.
@@ -444,9 +437,8 @@ tauri-plugin-notification = "2.8.1"
 # Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's
 # floor is compared with (`NSProcessInfo`, which tao and wry already enable), the person's languages
 # for the menu-bar item (`NSLocale`, one more feature of the same crate) and the window buttons on
-# the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). A discarded
-# file goes to the Trash through `NSFileManager`, one more feature again, and the system's rewriting of
-# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
+# the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). The
+# system's rewriting of typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
 # menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
 # `NSDateFormatter`, which tray-icon and tao link already. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
@@ -459,7 +451,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }

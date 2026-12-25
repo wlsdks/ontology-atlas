@@ -330,7 +330,7 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
     assert_eq!(of("src/llm.rs", builder), NONE);
     for (place, text) in [
         ("src/llm.rs", "use reqwest::Client;"),
-        ("src/llm/source.rs", builder),
+        ("src/llm/commands.rs", builder),
         ("crates/turn-engine/src/lib.rs", "use reqwest::Client;"),
     ] {
         only(
@@ -354,30 +354,15 @@ fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
         );
         for lender in [
             "src/llm.rs",
-            "src/llm/source.rs",
+            "src/llm/commands.rs",
             "src/secrets.rs",
             "src/lib.rs",
         ] {
             assert_eq!(of(lender, text), NONE);
         }
         only(
-            &of("src/git/briefing/prs.rs", text),
-            "[T24] `src/git/briefing/prs.rs` names `model_calls`",
-        );
-    }
-    let on_its_line = "use model_calls::{fetch::Get, http::Stop};";
-    assert_eq!(of("src/git/briefing/prs.rs", on_its_line), NONE);
-    for (place, text) in [
-        ("src/git/recheck.rs", on_its_line),
-        ("src/git/briefing/prs.rs", "use model_calls::http::send;"),
-        (
-            "src/git/briefing/prs.rs",
-            "use model_calls::{fetch, http::Stop};",
-        ),
-    ] {
-        only(
-            &of(place, text),
-            &format!("[T24] `{place}` names `model_calls`"),
+            &of("src/git.rs", text),
+            "[T24] `src/git.rs` names `model_calls`",
         );
     }
 }
@@ -516,7 +501,12 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
         ("src/connectors.rs", "use git_calls as calls;", "git_calls"),
         ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
         (
-            "src/git/recheck.rs",
+            "src/gray_area.rs",
+            "use git_review::code_dates;",
+            "git_review",
+        ),
+        (
+            "src/connectors.rs",
             "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
             "connected_code",
         ),
@@ -556,8 +546,8 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             &format!("[T24] `{place}` names `{library}`"),
         );
     }
-    let lent = "use git_calls::{repo, runner};";
-    for place in ["src/git.rs", "src/git/recheck.rs", "src/lib.rs"] {
+    let lent = "use git_calls::{repo, runner}; use git_review::code_dates;";
+    for place in ["src/git.rs", "src/lib.rs"] {
         assert_eq!(of(place, lent), NONE);
     }
     assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);

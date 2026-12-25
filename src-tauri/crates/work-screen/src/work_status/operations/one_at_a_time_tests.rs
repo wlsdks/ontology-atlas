@@ -21,18 +21,19 @@ use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
 use super::register;
+use crate::work_status::agent_sessions::set_reading;
 use crate::work_status::atlas_in_tests::{Conversations, MINT, app_with};
 use crate::work_status::running::Running;
 use crate::work_status::start_no_program;
 use crate::work_status::{
-    agents_for_git, work_status_set_agent_sessions_read, work_status_set_file_pulse,
-    work_status_set_load, work_status_set_session_names, work_status_set_steps_read,
+    agents_for_git, work_status_set_file_pulse, work_status_set_load,
+    work_status_set_session_names, work_status_set_steps_read,
 };
 use granted_vault::EnforcedScope;
 
 /// The person's privacy switches, as the page sends them; load's needs the app and waits.
 const SWITCHES: [fn(bool); 4] = [
-    work_status_set_agent_sessions_read,
+    set_reading,
     work_status_set_session_names,
     work_status_set_steps_read,
     work_status_set_file_pulse,
@@ -367,7 +368,7 @@ fn git_lists_no_process_until_the_list_is_switched_on_and_shares_the_table_then(
     let path = folder.path().to_string_lossy();
     let ask = || agents_for_git(&running, &path, None).map(|answer| json!(answer));
     assert_eq!(ask(), None, "the switch is unread");
-    work_status_set_agent_sessions_read(false);
+    set_reading(false);
     assert_eq!(ask(), None, "the switch is off");
     assert_eq!(
         computer.listings(),
@@ -376,7 +377,7 @@ fn git_lists_no_process_until_the_list_is_switched_on_and_shares_the_table_then(
     );
 
     start_no_program();
-    work_status_set_agent_sessions_read(true);
+    set_reading(true);
     assert_eq!(ask().expect("an answer")["sessions"], json!([]));
     reads.about(
         folder.path(),
@@ -430,7 +431,7 @@ fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
     nothing_is_read("off");
 
     start_no_program();
-    work_status_set_agent_sessions_read(true);
+    set_reading(true);
     let read = ask("work_status_agent_sessions", json!({ "steps": true }));
     assert!(read.is_object());
     assert_eq!(computer.listings(), 1);

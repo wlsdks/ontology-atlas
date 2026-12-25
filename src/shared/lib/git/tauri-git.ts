@@ -6,7 +6,7 @@ import { failureCodeOf, type FailureLookup } from '../failures/failure-code';
 import { inTurn } from './repository/turn-wait';
 
 /**
- * Typed wrappers over the Tauri commands in `src-tauri/src/git/`, which owns the contract. The
+ * Typed wrappers over the Tauri commands in `src-tauri/crates/git-review/src/`, which owns the contract. The
  * trust invariants of `git.rs` hold here too: push and pull only on explicit opt-in, no automatic
  * `git init`, and every call follows a user click. Without Tauri every wrapper returns `null`.
  * Expected failures reject with a string that `gitErrorMessage` turns into one line.
@@ -377,7 +377,7 @@ export interface EnclosingRepository {
 
 /**
  * Asked for a project that records no code folder (`''` with no project node). The native side
- * decides it (`src-tauri/src/git/enclosing.rs`).
+ * decides it (`src-tauri/crates/git-review/src/enclosing.rs`).
  */
 export async function gitEnclosingRepository(vaultPath: string, projectSlug: string): Promise<EnclosingRepository | null> {
   const invoke = nativeInvoke();

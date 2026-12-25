@@ -25,7 +25,7 @@ const fsHandleMocks = vi.hoisted(() => ({
   putLocalFsHandle: vi.fn(),
   deleteLocalFsHandle: vi.fn(),
   forgetRecentLocalFsHandle: vi.fn(),
-  listRecentLocalFsHandles: vi.fn(),
+  listRecentLocalFsHandles: vi.fn(async () => []),
   touchLocalFsHandle: vi.fn(),
   verifyHandlePermission: vi.fn(),
 }));

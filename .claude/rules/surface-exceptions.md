@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-validation,work-screen,workarounds,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,git-review,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-validation,work-screen,workarounds,worktree-conflicts}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -166,11 +166,11 @@ The seventeenth, built:
 
 | | |
 |---|---|
-| Run | `git init`, nothing else, through `runner.rs` in the folder `enclosing` (`src-tauri/src/git/enclosing.rs`) names untracked: the granted project above an Atlas-made `<project>/atlas` whose project records no binding, not the `~/Ontology Atlas` container, with no `.git` entry in it or above it and inside no work tree; the page sends only the open folder, and Rust takes its parent |
+| Run | `git init`, nothing else, through `runner.rs` in the folder `enclosing` (`src-tauri/crates/git-review/src/enclosing.rs`) names untracked: the granted project above an Atlas-made `<project>/atlas` whose project records no binding, not the `~/Ontology Atlas` container, with no `.git` entry in it or above it and inside no work tree; the page sends only the open folder, and Rust takes its parent |
 | When | only on the person's press of Start Git on Merged's stage; never on mount, focus or refresh |
 | Write | the `.git` folder Git creates in that project |
 | Never | a project path from the page; an add, commit, configuration, remote or push; an ungranted, already tracked or nested folder |
-| Gate | `a_press_starts_git_in_the_untracked_project_and_adds_nothing_else`, `a_press_starts_nothing_where_the_page_would_not_offer_it` and `the_just_start_container_is_never_taken_for_a_project` in `src-tauri/src/git/enclosing/tests.rs` |
+| Gate | `a_press_starts_git_in_the_untracked_project_and_adds_nothing_else`, `a_press_starts_nothing_where_the_page_would_not_offer_it` and `the_just_start_container_is_never_taken_for_a_project` in `src-tauri/crates/git-review/src/enclosing/tests.rs` |
 | Record | `ecf008f2` |
 
 Another folder or Git command needs a record.
@@ -190,7 +190,7 @@ A file's text, or another folder, needs a record.
 
 ## A picked folder before anything of it is opened
 
-The twenty-second, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`:
+The twenty-second:
 
 | | |
 |---|---|
@@ -206,7 +206,7 @@ Another file, or a folder nobody picked, needs a record.
 
 ## The projects chosen in a picked folder
 
-The twenty-third, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`:
+The twenty-third:
 
 | | |
 |---|---|
@@ -215,7 +215,7 @@ The twenty-third, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`:
 | Granted | what this record says was opened, also what was closed since, for one run at a time: each project alone, never the picked folder, one above it or the repository around it; one that moved, when it is gone from its place and the one place with its hash was not there at the look before, both looks having seen everything and read every log |
 | Gone | with the folder's row in the app's list; what it held is granted no more at the next launch, but for a row at a project or in one |
 | Never | a path the page names that no look, panel or earlier choice gave; an address, a name or a line of a log |
-| Gate | `crates/folder-projects/tests/planted/chosen.rs` and `chosen_safely.rs`; `src-tauri/src/vault/chosen_projects.rs`; `only_the_chosen_projects_are_granted_and_nothing_beside_or_above_them` |
+| Gate | `crates/folder-projects/tests/planted/chosen.rs` and `chosen_safely.rs`; `crates/granted-vault/src/chosen_projects.rs`; `only_the_chosen_projects_are_granted_and_nothing_beside_or_above_them` |
 | Record | `4bc6e789` |
 
 ## Other programs' windows: whether they hide Atlas

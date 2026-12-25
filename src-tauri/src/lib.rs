@@ -123,12 +123,14 @@ const _: () = assert!(!git_calls::GIT_STANDS_IN);
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::open_folder_in_finder,
     select: app_shell::select_in_finder,
+    open_as_text: app_shell::open_in_editor::open_as_text,
 };
 /// Explorer and Linux file managers open the parent with the folder selected.
 #[cfg(not(target_os = "macos"))]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::reveal_in_file_manager,
     select: app_shell::reveal_in_file_manager,
+    open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
@@ -485,6 +487,7 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
+        .manage(git::ToolReplies(vault_agent_tools::replies_sent_in))
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
@@ -540,6 +543,8 @@ pub fn run() {
                         machine_calls::terminal_profiles::terminal_profile_homes,
                     );
                 }
+                #[cfg(target_os = "macos")]
+                app.manage(work_status::list_choice_in(&store));
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
                     .keep_in(&store);
@@ -577,35 +582,31 @@ pub fn run() {
                 install_native_tray(app)?;
             }
             #[cfg(target_os = "macos")]
-            if !stays_out_of_sight() || starts_without_a_window() {
-                if let Ok(data_folder) = app.path().app_data_dir() {
-                    app_shell::control_tower::watch_from_now_on(
-                        app.handle(),
-                        app_shell::control_tower::Sources {
-                            settings: work_status::config_homes,
-                            may_ask: work_status::may_ask,
-                            lists: work_status::every_home,
-                            chosen: vault::chosen_folders,
-                            worktrees_of: |folder| {
-                                let worktrees = git::worktree_folders(folder).into_iter();
-                                worktrees.map(|(folder, _)| folder).collect()
-                            },
-                            when_switched: work_status::when_switched,
-                            open_folder: |app| {
-                                app.state::<open_vault::HeldFolders>()
-                                    .folder_of(MAIN_WINDOW_LABEL)
-                            },
-                            when_opened: |app, tell| {
-                                app.state::<open_vault::HeldFolders>().when_changed(tell);
-                            },
-                            data_folder,
+            if (!stays_out_of_sight() || starts_without_a_window())
+                && let Ok(data_folder) = app.path().app_data_dir()
+            {
+                app_shell::control_tower::watch_from_now_on(
+                    app.handle(),
+                    app_shell::control_tower::Sources {
+                        settings: work_status::config_homes,
+                        may_ask: work_status::may_ask,
+                        lists: work_status::every_home,
+                        chosen: vault::chosen_folders,
+                        worktrees_of: |folder| {
+                            let worktrees = git::worktree_folders(folder).into_iter();
+                            worktrees.map(|(folder, _)| folder).collect()
                         },
-                    );
-                }
-                // Only the page knows how the person has this, and here is none to say it.
-                if starts_without_a_window() {
-                    work_status::work_status_set_agent_sessions_read(true);
-                }
+                        when_switched: work_status::when_switched,
+                        open_folder: |app| {
+                            app.state::<open_vault::HeldFolders>()
+                                .folder_of(MAIN_WINDOW_LABEL)
+                        },
+                        when_opened: |app, tell| {
+                            app.state::<open_vault::HeldFolders>().when_changed(tell);
+                        },
+                        data_folder,
+                    },
+                );
             }
 
             #[cfg(desktop)]
@@ -925,8 +926,8 @@ pub fn run() {
             jev::jev_secret_clear,
             jev::jev_judge,
             llm::commands::secret_verify,
-            llm::commands::source_model_verify,
-            llm::commands::source_model_capacity,
+            git::commands::source_model_verify,
+            git::commands::source_model_capacity,
             git::commands::source_briefing_chat,
             llm::commands::agent_turn,
             llm::commands::agent_turn_gate,
@@ -1086,7 +1087,7 @@ impl From<&compositions::work_changes::operations::AskedMap> for open_vault::Hel
 /// and the disk together.
 pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_file::SecretRules {
     of_the_list: &harness_conflicts::holds_secrets,
-    of_name: &|name| PrivateName::of(name).map(Withheld::from),
+    of_name: &|name| PrivateName::of(name).map(withheld_for),
     of_origin: &|changed| {
         let text = git::TextOfTask {
             worktree: changed.folder,
@@ -1103,13 +1104,11 @@ pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_fi
     },
 };
 
-impl From<PrivateName> for Withheld {
-    fn from(name: PrivateName) -> Self {
-        match name {
-            PrivateName::Secret => Self::SecretName,
-            PrivateName::LoginFile => Self::LoginFile,
-            PrivateName::Unclear => Self::UnclearName,
-        }
+fn withheld_for(name: PrivateName) -> Withheld {
+    match name {
+        PrivateName::Secret => Withheld::SecretName,
+        PrivateName::LoginFile => Withheld::LoginFile,
+        PrivateName::Unclear => Withheld::UnclearName,
     }
 }
 
@@ -1412,8 +1411,11 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
-            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,};",
-            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,};",
+            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
+             open_as_text:app_shell::open_in_editor::open_as_text,};",
+            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,\
+             open_as_text:app_shell::open_in_editor::open_as_text,};",
+            "manage(git::ToolReplies(vault_agent_tools::replies_sent_in))",
             "letlaunched=webview_verify::launch_folders();",
             "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",
@@ -1464,5 +1466,92 @@ mod startup_tests {
         crate::vault::launch::initialize(None, crate::FILE_BROWSER, |_| None);
         let shown = crate::library::reveal::reveal_vault_file(vault, "docs\\note.md".into());
         tauri::async_runtime::block_on(shown).unwrap();
+    }
+}
+
+/// The root alone names a command, so a quit in the middle of a commit is told here.
+#[cfg(all(test, unix))]
+mod quit_tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+    use std::process::Command;
+    use std::task::{Context, Poll, Waker};
+    use std::time::{Duration, Instant};
+
+    use serde_json::json;
+    use tauri::async_runtime::block_on;
+
+    use super::*;
+
+    const HUNG: Duration = Duration::from_secs(25);
+
+    fn git(folder: &Path, args: &[&str]) -> String {
+        let out = Command::new("git").args(args).current_dir(folder).output();
+        String::from_utf8(out.unwrap().stdout)
+            .unwrap()
+            .trim()
+            .into()
+    }
+
+    /// The limit of a quit is over while the hook still runs.
+    #[test]
+    fn a_quit_ends_the_commit_it_cannot_wait_for_and_leaves_the_repository_as_it_was() {
+        let folder = crate::test_folder::TestFolder::new("quit-ends-a-commit");
+        test_git_settings::repository(&folder, &test_git_settings::TESTER);
+        fs::write(folder.join("one.md"), "one\n").unwrap();
+        git(&folder, &["add", "one.md"]);
+        git(&folder, &["commit", "-qm", "one"]);
+        fs::write(folder.join("one.md"), "mine\n").unwrap();
+        let hooks = folder.join(".git/test-hooks");
+        fs::create_dir_all(&hooks).unwrap();
+        let body = "echo $$ > .git/hook-pid.new; mv .git/hook-pid.new .git/hook-pid; exec sleep 60";
+        let hook = hooks.join("pre-commit");
+        fs::write(&hook, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        git(
+            &folder,
+            &["config", "core.hooksPath", &hooks.to_string_lossy()],
+        );
+        let before = git(&folder, &["rev-parse", "HEAD"]);
+
+        let vault = folder.to_string_lossy().into_owned();
+        let one = serde_json::from_value(json!([{ "path": "one.md" }])).unwrap();
+        let shown = git::commands::git_file_lines(vault.clone(), None, one, Vec::new());
+        let shown = json!(shown.unwrap());
+        let stamp = shown[0]["stamp"].as_str().expect("its stamp");
+        let chosen = json!([{ "path": "one.md", "oldPath": null, "stamp": stamp }]);
+        let chosen = serde_json::from_value(chosen).unwrap();
+        let branch = Some("main".to_string());
+        // Asked on this thread, whose own count of what runs the quit below reads.
+        let mut committing = Box::pin(git::commands::git_commit_chosen(
+            vault,
+            "Mine".into(),
+            None,
+            branch,
+            chosen,
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(matches!(
+            committing.as_mut().poll(&mut context),
+            Poll::Pending
+        ));
+        let pid = folder.join(".git/hook-pid");
+        let until = Instant::now() + HUNG;
+        while !pid.exists() {
+            assert!(Instant::now() < until, "the hook never ran");
+            std::thread::yield_now();
+        }
+
+        let door = act_door::Door::without_a_log(act_door::Turns::of_the_app());
+        let cut_short = finish_work(&door, Duration::from_millis(10), git::end_runs());
+        assert_eq!(cut_short, CutShort::NOTHING);
+        assert_eq!(json!(block_on(committing).unwrap())["state"], "stopped");
+        let hook = fs::read_to_string(&pid).unwrap();
+        let runs = Command::new("kill").args(["-0", hook.trim()]).output();
+        assert!(!runs.unwrap().status.success(), "the hook goes on");
+        assert_eq!(git(&folder, &["rev-parse", "HEAD"]), before);
+        assert_eq!(git(&folder, &["status", "--porcelain"]), "M one.md");
+        assert!(!folder.join(".git/index.lock").exists());
     }
 }

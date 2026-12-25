@@ -91,6 +91,8 @@ pub use scope::vault_root_rejection;
 
 // Shown to a person.
 
+/// Opens what a caller's own check passed as text, and never runs it.
+pub use file_browser::open_as_text;
 /// Shows what a caller's own check passed, selected in the folder that holds it.
 pub use file_browser::select as select_in_file_manager;
 

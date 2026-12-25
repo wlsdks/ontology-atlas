@@ -3,7 +3,7 @@ import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 import type { GitOperation } from "../tauri-git";
 
 /**
- * Typed wrappers over `src-tauri/src/git/repository_changes.rs`, which owns the contract; its real
+ * Typed wrappers over `src-tauri/crates/git-review/src/repository_changes.rs`, which owns the contract; its real
  * answers stand in `tests/fixtures/git-screen/`. Without the app every wrapper returns `null`.
  */
 

@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { DAY_ONE_BINARY_BASE64, DAY_ONE_TEXT, dayOneRuntimes } from "./library-day-one-fixture";
 import { waitForAnimationsDone, waitForDomQuiet, waitFrames } from "../settle";
+import { pickedFolderOpens } from "../picked-folder-opens";
 
 /**
  * The desktop bridge is stubbed, not the picker: the app's source read is `read_vault_binary_file`,
@@ -124,6 +125,7 @@ async function installDesktopBridge(page: Page) {
     },
     { text: { ...DAY_ONE_TEXT }, binary: { ...DAY_ONE_BINARY_BASE64 }, rootPath: VAULT_ROOT, runtimes: NO_RUNTIMES },
   );
+  await pickedFolderOpens(page);
   await answerSourceText(page);
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);

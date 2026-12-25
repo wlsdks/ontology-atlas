@@ -2545,6 +2545,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-review"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "build-depth",
+ "confined-files",
+ "connected-code",
+ "dunce",
+ "folder-answers",
+ "futures-util",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "icu_normalizer",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "objc2",
+ "objc2-foundation",
+ "ontology-graph",
+ "project-source",
+ "regex",
+ "repository-survey",
+ "reqwest",
+ "rfc3339-time",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "unicode-segmentation",
+ "uuid",
+ "vault-document",
+ "vault-index",
+ "vault-validation",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4407,7 +4455,6 @@ dependencies = [
  "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
- "build-depth",
  "changed-file",
  "command-pool",
  "confined-files",
@@ -4420,10 +4467,10 @@ dependencies = [
  "folder-projects",
  "futures-util",
  "git-calls",
+ "git-review",
  "granted-vault",
  "hardened-git",
  "icu_collator",
- "icu_normalizer",
  "icu_provider",
  "keyring-core",
  "libc",
@@ -4448,8 +4495,6 @@ dependencies = [
  "project-source",
  "raw-source-text",
  "rayon",
- "regex",
- "repository-survey",
  "reqwest",
  "rfc3339-time",
  "rfd",

@@ -144,17 +144,17 @@ export const DECLARED_CLIMBS = {
     notRead: ['src/features'],
     holds: 'format!("src/features/{folder}/contract.ts")',
   },
-  'src-tauri/src/git/identity/test_support.rs': {
+  'src-tauri/crates/git-review/src/identity/test_support.rs': {
     why: 'holds the recorded Git answers to Rust; its `git` runs in a temporary folder',
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
-  'src-tauri/src/git/snapshot/tests.rs': {
+  'src-tauri/crates/git-review/src/snapshot/tests.rs': {
     why: 'holds one recorded Git answer to Rust; its `git` runs in a temporary folder',
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
-  'src-tauri/src/git/tests/screen_answers.rs': {
+  'src-tauri/crates/git-review/src/tests/screen_answers.rs': {
     why: 'holds the recorded Git answers to Rust; its `git` runs in a temporary folder',
     climbs: [],
     reads: ['tests/fixtures/git-screen'],

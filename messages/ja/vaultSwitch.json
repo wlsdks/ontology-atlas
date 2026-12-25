@@ -20,6 +20,7 @@
   "projects": "プロジェクト{count, number}件",
   "organizationContents": "組織の文書{documents}件・資料{sources}件",
   "taughtContents": "教えた仕事{jobs}件{documents, plural, =0 {} other {・組織の文書#件}}・資料{sources}件",
+  "projectUnit": "プロジェクト",
   "organizationUnit": "文書",
   "jobUnit": "仕事",
   "conceptUnit": "概念",
