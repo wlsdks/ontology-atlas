@@ -70,12 +70,12 @@ pub(crate) fn system_trash() -> Box<dyn Trash> {
 /// an error.
 #[cfg(target_os = "macos")]
 pub(crate) fn show(place: &Path) -> Result<(), String> {
-    super::select_in_finder(place).map_err(super::reveal_failure)
+    crate::vault::select_in_file_manager(place).map_err(crate::coded_error::reveal_failure)
 }
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn show(place: &Path) -> Result<(), String> {
-    super::reveal_in_file_manager(place)
+    crate::vault::select_in_file_manager(place)
 }
 
 /// A Trash that a test controls, for its own thread.

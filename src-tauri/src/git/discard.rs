@@ -19,7 +19,7 @@ use serde::Serialize;
 use super::repo::find_repo_root;
 use super::repository_commit::running::Doing;
 use super::turn::{at_once, in_turn};
-use crate::app_shell::trash::{show, system_trash};
+use crate::git::trash::{show, system_trash};
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
 

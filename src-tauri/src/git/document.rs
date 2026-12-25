@@ -16,7 +16,7 @@ use super::repo::{require_repo_root, unfinished, vault_pathspec};
 use super::repository_commit::running::Doing;
 use super::runner::{filtered_files, refuse_filtered, run_git};
 use super::turn::in_turn;
-use crate::app_shell::trash::system_trash;
+use crate::git::trash::system_trash;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
 use replacing::{Replaced, Replacing, Staged, Unheld};

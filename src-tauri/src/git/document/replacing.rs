@@ -8,7 +8,7 @@ use act_door::Turn;
 use serde::{Deserialize, Serialize};
 
 use super::RestoreOver;
-use crate::app_shell::trash::Trash;
+use crate::git::trash::Trash;
 use crate::coded_error::coded;
 use crate::git::discard::unstage;
 use crate::git::held_text::{

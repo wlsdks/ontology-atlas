@@ -2,7 +2,7 @@ use std::fs;
 
 use super::super::GitRestoreResult;
 use super::*;
-use crate::app_shell::trash::stand_in::{StandIn, install};
+use crate::git::trash::stand_in::{StandIn, install};
 use crate::git::changes::file_time;
 use crate::git::held_text::{BACK, GitPutBackAnswer, MOST_HELD};
 use crate::git::repository_files::test_support::Planted;

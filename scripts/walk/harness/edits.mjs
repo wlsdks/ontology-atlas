@@ -91,7 +91,7 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   // Still a move, so that a walk can discard a file and find it again.
   edit(
-    "src-tauri/src/app_shell/trash.rs",
+    "src-tauri/src/git/trash.rs",
     `        NSFileManager::defaultManager()
             .trashItemAtURL_resultingItemURL_error(&url, Some(&mut place))
             .map_err(|error| error.localizedDescription().to_string())?;

@@ -123,12 +123,14 @@ const _: () = assert!(!git_calls::GIT_STANDS_IN);
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::open_folder_in_finder,
     select: app_shell::select_in_finder,
+    open_as_text: app_shell::open_in_editor::open_as_text,
 };
 /// Explorer and Linux file managers open the parent with the folder selected.
 #[cfg(not(target_os = "macos"))]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::reveal_in_file_manager,
     select: app_shell::reveal_in_file_manager,
+    open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
@@ -1377,8 +1379,10 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
-            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,};",
-            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,};",
+            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
+             open_as_text:app_shell::open_in_editor::open_as_text,};",
+            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,\
+             open_as_text:app_shell::open_in_editor::open_as_text,};",
             "letlaunched=webview_verify::launch_folders();",
             "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",

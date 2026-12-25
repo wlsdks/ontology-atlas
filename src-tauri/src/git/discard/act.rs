@@ -7,7 +7,7 @@ use act_door::Turn;
 use super::case::{Goes, Open, Replaced};
 use super::last_commit::{index_lock, take_away, unstage, write};
 use super::{GitDiscardAnswer, note_trashed};
-use crate::app_shell::trash::Trash;
+use crate::git::trash::Trash;
 use crate::coded_error::coded;
 use crate::git::held_text::{
     Act, Aside, Left, Standing, Taking, is_free, move_exclusively, on_another_disk,

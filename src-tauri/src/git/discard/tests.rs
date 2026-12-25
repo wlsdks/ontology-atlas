@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 use super::case::{Open, Reason, Refusal};
 use super::*;
-use crate::app_shell::trash::Trash;
-use crate::app_shell::trash::stand_in::{StandIn, install};
+use crate::git::trash::Trash;
+use crate::git::trash::stand_in::{StandIn, install};
 use crate::git::PageIndexes;
 use crate::git::held_text::{Act, Aside, MOST_HELD, Standing, Taking};
 use crate::git::repository_changes::repository_changes;

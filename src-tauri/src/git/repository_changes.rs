@@ -17,8 +17,8 @@ use super::document::withheld::is_reached_without_links;
 use super::kept_indexes::PageIndexes;
 use super::repo::{find_repo_root, require_repo_root, unfinished};
 use super::repository_files::{Listing, joined};
-use crate::app_shell::open_in_editor::open_as_text;
-use crate::app_shell::reveal_failure;
+use crate::coded_error::reveal_failure;
+use crate::vault::open_as_text;
 use crate::vault::GrantedVault;
 
 mod drawn;

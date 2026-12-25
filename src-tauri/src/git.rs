@@ -43,6 +43,7 @@ mod test_support;
 mod tests;
 #[cfg(test)]
 mod turn_tests;
+mod trash;
 mod unseen_edits;
 
 use git_calls::{
