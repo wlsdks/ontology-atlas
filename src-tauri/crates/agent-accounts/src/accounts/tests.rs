@@ -246,6 +246,21 @@ fn a_moved_folder_is_gone_until_it_is_picked_again_with_the_same_account_or_nobo
 }
 
 #[test]
+fn an_account_added_in_this_run_is_asked_about_in_the_folder_it_was_moved_to() {
+    let desk = Desk::new();
+    let id = desk.add("work", "sam@x");
+    let moved = desk.at("moved");
+    fs::rename(desk.at("work"), &moved).unwrap();
+    let ask = || desk.accounts.folder_to_ask_in(AccountId::Own(id));
+    assert_eq!(ask(), Err(Refusal::FolderGone));
+    let moved = moved.to_str().unwrap().to_owned();
+    desk.accounts
+        .repick(id, &moved, &signed_in("sam@x"))
+        .unwrap();
+    assert_eq!(ask(), Ok(Some(moved)));
+}
+
+#[test]
 fn an_account_s_folder_is_the_same_after_all_that_is_done_with_it() {
     let desk = Desk::new();
     let accounts = &desk.accounts;

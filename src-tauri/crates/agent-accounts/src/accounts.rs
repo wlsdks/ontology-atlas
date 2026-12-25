@@ -506,14 +506,14 @@ impl Accounts {
             let found = found.find(|one| one.id == id);
             found.map(|one| one.folder.clone())
         };
-        let folder = match found {
-            Some(folder) => folder,
-            None => self
-                .load()?
-                .find(id)
-                .ok_or(Refusal::NotListed)?
-                .folder
-                .clone(),
+        // The list first: an account keeps the id it was found with, and its folder may have moved since.
+        let listed = self
+            .load()
+            .map(|mut list| list.find(id).map(|account| account.folder.clone()));
+        let folder = match (listed, found) {
+            (Ok(Some(folder)), _) | (_, Some(folder)) => folder,
+            (Ok(None), None) => return Err(Refusal::NotListed),
+            (Err(why), None) => return Err(why),
         };
         if !is_there(&folder) {
             return Err(Refusal::FolderGone);
