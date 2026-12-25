@@ -215,6 +215,19 @@ describe('running a heavy command', () => {
     }
   });
 
+  it('ends every program of a stopped step before it gives the slot back', needsLockf, () => inScratch(async ({ directory }) => {
+    const started = path.join(directory, 'started');
+    // The grandchild takes a moment to end, as a compiler does; its shell is gone long before.
+    const step = `(trap 'sleep 0.5; exit 0' TERM; echo > '${started}'; while :; do sleep 0.1; done) & wait`;
+    const run = spawn(process.execPath, [SELF, 'run', '--name', 'probe', '--', step], { env: leasing(directory), stdio: 'ignore' });
+    const ended = new Promise((resolve) => { run.on('exit', resolve); });
+    while (!readdirSync(directory).includes('started')) await new Promise((resolve) => { setTimeout(resolve, 20); });
+    run.kill('SIGTERM');
+    await ended;
+    const left = spawnSync('pgrep', ['-f', started], { encoding: 'utf8' }).stdout.trim();
+    assert.equal(left, '', 'a program of the stopped step still runs');
+  }));
+
   it('runs one text as a shell command, and several words as a program with its arguments', () => {
     const said = (...words) => spawnSync(process.execPath, [SELF, 'run', '--', ...words], { env: { ...process.env, CI: '1' }, encoding: 'utf8' }).stdout;
     assert.equal(said('echo one; echo two'), 'one\ntwo\n');
