@@ -14,6 +14,7 @@
     "eyebrow": "最近一次改动代码的工作",
     "today": "今天 {time}",
     "commits": "{count, number} 个提交",
+    "newestCommit": "最新提交：{title}",
     "someCited": "改动了 {total, number} 个代码文件。{cited, number} 个写在地图的概念里，{uncited, number} 个没有写。",
     "allCited": "{total, plural, =1 {改动了 1 个代码文件，它写在地图的概念里。} other {改动了 # 个代码文件，全部写在地图的概念里。}}",
     "noneCited": "{total, plural, =1 {改动了 1 个代码文件，它没有写在地图的概念里。} other {改动了 # 个代码文件，都没有写在地图的概念里。}}",

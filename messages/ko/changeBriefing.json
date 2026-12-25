@@ -14,6 +14,7 @@
     "eyebrow": "코드를 바꾼 마지막 작업",
     "today": "오늘 {time}",
     "commits": "커밋 {count, number}개",
+    "newestCommit": "마지막 커밋: {title}",
     "someCited": "코드 파일 {total, number}개가 바뀌었어요. {cited, number}개는 지도의 개념에 적혀 있고, {uncited, number}개는 적혀 있지 않아요.",
     "allCited": "{total, plural, =1 {코드 파일 1개가 바뀌었어요. 지도의 개념에 적혀 있어요.} other {코드 파일 #개가 바뀌었어요. 모두 지도의 개념에 적혀 있어요.}}",
     "noneCited": "{total, plural, =1 {코드 파일 1개가 바뀌었어요. 지도의 개념에는 적혀 있지 않아요.} other {코드 파일 #개가 바뀌었어요. 모두 지도의 개념에는 적혀 있지 않아요.}}",
