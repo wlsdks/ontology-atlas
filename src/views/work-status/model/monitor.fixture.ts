@@ -72,6 +72,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } },
     waits: [],
     sessions: [session],
+    inTasks: { board: { groups: [], counts: { agents: 0, subagents: 0, worktrees: 0 } }, sessions: [] },
     address: { tab: 'sessions', session: null, unit: 'cpu', span: null, at: null },
     selected: null,
     focusPort: null,

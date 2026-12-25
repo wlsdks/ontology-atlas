@@ -21,6 +21,10 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
+    pub fn size(&self, _id: &str) -> Result<Size, Refusal> {
+        Err(Refusal::NotSupportedHere)
+    }
+
     pub fn detach(&self, _id: &str, _attach: u32) -> Result<(), Refusal> {
         Err(Refusal::NotSupportedHere)
     }

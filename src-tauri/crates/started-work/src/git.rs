@@ -77,24 +77,10 @@ impl Git {
         (!line.is_empty()).then_some(line)
     }
 
-    /// Any answer but a plain "no such branch" leaves it open, and what may be there is named.
-    pub(crate) fn has_branch(&self, branch: &str) -> bool {
-        const ABSENT: i32 = 1;
-        let reference = format!("refs/heads/{branch}");
-        let answer = self.run(&["show-ref", "--verify", "--quiet", &reference]);
-        answer.is_none_or(|answer| answer.code != Some(ABSENT))
-    }
-
     /// The commit a start of Atlas made the branch at, as long as Git keeps the branch's history.
     pub(crate) fn first_commit_of(&self, branch: &str) -> Option<String> {
-        let history = [
-            "log",
-            "-g",
-            "--format=%H %gs",
-            &format!("refs/heads/{branch}"),
-            "--",
-        ];
-        let history = self.text(&history)?;
+        let branch = format!("refs/heads/{branch}");
+        let history = self.text(&["log", "-g", "--format=%H %gs", &branch, "--"])?;
         let (commit, why) = history.lines().next_back()?.split_once(' ')?;
         why.starts_with(CREATED).then(|| commit.to_string())
     }
