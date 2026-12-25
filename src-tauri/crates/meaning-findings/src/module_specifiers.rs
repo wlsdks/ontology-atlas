@@ -57,13 +57,21 @@ fn is_open_block_comment(line: &str) -> bool {
     (line.starts_with("/*") || line.starts_with('*')) && !line.contains("*/")
 }
 
-/// Whether a comment opens the line that holds `at` and still runs there. A `#` line is one too: a C
-/// `#include` has a pattern of its own, and `#name` is a private field.
+/// Whether `after_hash`, what a line holds between its `#` and a statement, declares a private member
+/// of a JavaScript class. No other line that starts with `#` is code here: a C `#include` has a
+/// pattern of its own.
+fn is_private_member(after_hash: &str) -> bool {
+    let is_in_name = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let after_name = after_hash.trim_start_matches(is_in_name);
+    after_name.len() < after_hash.len() && after_name.trim_start().starts_with(['=', '(', ';'])
+}
+
+/// Whether a comment opens the line that holds `at` and still runs there.
 fn is_on_a_comment_line(text: &str, at: usize) -> bool {
     let before = text.get(..at).unwrap_or_default();
     let line = before.rsplit('\n').next().unwrap_or_default().trim_start();
     if let Some(after) = line.strip_prefix('#') {
-        return after.is_empty() || after.starts_with([' ', '\t', '!', '#']);
+        return !is_private_member(after);
     }
     line.starts_with("//") || is_open_block_comment(line)
 }
@@ -169,7 +177,7 @@ mod tests {
 
     #[test]
     fn an_import_that_was_commented_out_brings_nothing_in() {
-        let text = "// import { a } from './order'\n/* import b from './cart' */\n * import c from './seat'\n  # require 'gone'\nimport d from './kept'; // was './order'\n";
+        let text = "// import { a } from './order'\n/* import b from './cart' */\n * import c from './seat'\n  # require 'gone'\n#require('gone-too')\n#$x = require 'gone.php';\n#old: import 'gone'\nimport d from './kept'; // was './order'\n";
         let found = module_specifiers(text);
         assert!(found.iter().any(|name| name == "./kept"), "{found:?}");
         for gone in ["order", "cart", "seat", "gone"] {
@@ -183,6 +191,7 @@ mod tests {
             "/* eslint-disable import/first */ import { place } from './order'",
             " */ import { place } from './order'",
             "  #lazy = () => import('./order');",
+            "  #open() { return import('./order'); }",
         ] {
             assert!(
                 module_specifiers(text).iter().any(|name| name == "./order"),

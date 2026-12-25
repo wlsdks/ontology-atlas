@@ -257,19 +257,25 @@ pub struct CheckedOutBranch {
 }
 
 impl CheckedOutBranch {
-    /// `None` when `branch`, a full ref, has no commit.
+    /// `None` when Git lists no branch spelled as `branch`, a full ref: it has no commit, or a disk
+    /// that ignores case checked it out by another spelling. Git also lists `feat/x` for `feat`.
     pub fn read(repo_root: &Path, branch: &str) -> Result<Option<Self>, String> {
-        let row = "--format=%(objectname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)";
+        let row = "--format=%(refname)%00%(objectname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)";
         let listed = run_git(repo_root, &["for-each-ref", row, branch])?;
         if !listed.success {
             let said = first_nonempty_line(&listed.stderr);
             return Err(coded("git-command-failed", said.unwrap_or_default()));
         }
-        Ok(listed.stdout.lines().next().and_then(Self::of_row))
+        Ok(listed
+            .stdout
+            .lines()
+            .filter_map(|row| row.split_once('\0'))
+            .find(|(listed_ref, _)| *listed_ref == branch)
+            .and_then(|(_, facts)| Self::of_facts(facts)))
     }
 
-    fn of_row(row: &str) -> Option<Self> {
-        let [head, short_head, upstream, track] = row.split('\0').collect::<Vec<_>>()[..] else {
+    fn of_facts(facts: &str) -> Option<Self> {
+        let [head, short_head, upstream, track] = facts.split('\0').collect::<Vec<_>>()[..] else {
             return None;
         };
         let follows = !upstream.is_empty() && track != "gone";

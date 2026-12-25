@@ -471,11 +471,13 @@ impl Store {
     /// megabytes, and the look asks about every repository each minute. A known version is opened
     /// all the same, as nothing is written beside a file that another program holds.
     fn is_newer(&self, path: &Path) -> io::Result<bool> {
-        let file = match perform_read(path, || fs::File::open(path)) {
+        // Taken before the file is opened, so what is read is never kept for a later version.
+        let opened = FileStamp::of_name(path)
+            .and_then(|version| Ok((version, perform_read(path, || fs::File::open(path))?)));
+        let (version, file) = match opened {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            file => file?,
+            opened => opened?,
         };
-        let version = FileStamp::of_name(path)?;
         let known = self.asked_if_newer().get(path).copied();
         if let Some((_, answer)) = known.filter(|(asked, _)| *asked == version) {
             return Ok(answer);

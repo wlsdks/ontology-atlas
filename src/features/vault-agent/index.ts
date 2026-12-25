@@ -25,7 +25,7 @@ export { PARSER_SOURCE_FORMATS } from './model/compile/compile-turn-protocol';
 export { AGENT_ROUND_CAP } from '@/shared/lib/llm-connection/agent-turn-protocol';
 export type { CitedParagraph } from '@/shared/lib/llm-connection/agent-turn-protocol';
 export { CONSTRUCTION_ROUND_CAP, startTurn } from './model/turn-view';
-export { wikiLinksOutsideCode } from './model/wiki-links';
+export { type OpenFence, wikiLinksOutsideCode } from './model/wiki-links';
 export type {
   AgentEvent,
   AgentToolApproval,

@@ -663,7 +663,8 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     if declared.is_none_or(|held| answer_format::whitespace::trim(held) == canonical_old) {
         changes.push(KeyChange::set("slug", Setting::text(&canonical_new)));
     }
-    let mut next_text = edit_frontmatter(&source.raw, &changes).map_err(edit_refusal)?;
+    let kept_links = keep_links_of_moved_note(&source.raw, &canonical_old, &canonical_new);
+    let mut next_text = edit_frontmatter(&kept_links, &changes).map_err(edit_refusal)?;
     next_text = edit_text(&next_text, "domain", next_domain.next)
         .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;
     if let Some(body) = next_body.text() {

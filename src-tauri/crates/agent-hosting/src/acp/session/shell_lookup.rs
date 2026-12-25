@@ -695,16 +695,14 @@ fn every_expansion_stays_inside(roots: &[PathBuf], root: &Path, names: &[String]
     true
 }
 
-/// Whether a shell may expand `pattern` to `name`. Shells read `[…]` in their own ways, so a pattern
-/// that holds one may match anything. A letter outside ASCII is compared in every way one reads it: as
+/// Whether a shell may expand `pattern` to `name`, whatever its options say of case and of names that
+/// start with a dot. Shells read `[…]` in their own ways, so a pattern that holds one may match anything. A letter outside ASCII is compared in every way one reads it: as
 /// it is written, composed (zsh on a Mac), and by its bytes (any shell in the C locale).
 fn may_match(pattern: &str, name: &str) -> bool {
-    if name.starts_with('.') {
-        return false;
-    }
     if pattern.contains('[') {
         return true;
     }
+    let (pattern, name) = (&*pattern.to_lowercase(), &*name.to_lowercase());
     if pattern.is_ascii() && name.is_ascii() {
         return matches_letters(pattern.chars(), name.chars());
     }

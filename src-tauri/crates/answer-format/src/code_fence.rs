@@ -2,6 +2,8 @@
 //! a fence: only a bare run of the same mark, at least as long as the opening one, closes it. So an
 //! example that itself shows a fence stays code to its own end.
 
+use std::ops::Range;
+
 use crate::whitespace::trim;
 
 /// What one line of a Markdown text is.
@@ -72,6 +74,41 @@ impl Fence {
     }
 }
 
+/// The byte ranges of one line that lie outside its code spans. A run of backticks opens a span that
+/// the next run of the same length closes; one that nothing closes is text.
+pub fn outside_code_spans(line: &str) -> Vec<Range<usize>> {
+    let runs = backtick_runs(line);
+    let mut outside = Vec::new();
+    let mut text_start = 0;
+    let mut from = 0;
+    while let Some(opening) = runs.get(from) {
+        let closing = runs
+            .iter()
+            .enumerate()
+            .skip(from + 1)
+            .find(|(_, run)| run.len() == opening.len());
+        from += 1;
+        if let Some((at, closing)) = closing {
+            outside.push(text_start..opening.start);
+            text_start = closing.end;
+            from = at + 1;
+        }
+    }
+    outside.push(text_start..line.len());
+    outside
+}
+
+fn backtick_runs(line: &str) -> Vec<Range<usize>> {
+    let mut runs: Vec<Range<usize>> = Vec::new();
+    for (at, _) in line.match_indices('`') {
+        match runs.last_mut() {
+            Some(run) if run.end == at => run.end = at + 1,
+            _ => runs.push(at..at + 1),
+        }
+    }
+    runs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,5 +145,16 @@ mod tests {
             read("```one line```\nafter\n    ```\ncode"),
             [Outside, Outside, Mark, Code]
         );
+    }
+
+    #[test]
+    fn a_code_span_ends_at_the_next_run_of_its_length() {
+        let outside = |line: &str| -> Vec<String> {
+            let ranges = outside_code_spans(line).into_iter();
+            ranges.map(|text| line[text].to_string()).collect()
+        };
+        assert_eq!(outside("a `b` ``c ` d`` e"), ["a ", " ", " e"]);
+        assert_eq!(outside("a ` b"), ["a ` b"]);
+        assert_eq!(outside("한 `글` 끝"), ["한 ", " 끝"]);
     }
 }

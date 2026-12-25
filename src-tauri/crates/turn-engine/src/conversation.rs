@@ -199,8 +199,13 @@ impl Conversation {
     /// The program did not read what it was to be told, and nothing tells how much of it.
     fn end_unreached_program(&mut self) {
         let trouble = Trouble::NotWritten;
-        let phase = Phase::Broken {
-            trouble: trouble.clone(),
+        // The person who stops a turn is told that it stopped, not that it failed.
+        let phase = if self.turn.as_ref().is_some_and(Turn::is_stopping) {
+            Phase::AtRest
+        } else {
+            Phase::Broken {
+                trouble: trouble.clone(),
+            }
         };
         // Before the turn ends, which forgets the calls that still run.
         self.cut_off_allowed_calls();

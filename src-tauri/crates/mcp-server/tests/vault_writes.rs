@@ -254,6 +254,20 @@ fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder
         pay.contains("[Cart](../elements/basket.md) and [again](../elements/basket.md)"),
         "{pay}"
     );
+    let answer = vault.call(
+        "rename_concept",
+        r#"{"oldSlug":"elements/basket","newSlug":"domains/basket","newKind":"domain","confirm":true}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let basket = vault.file("domains/basket.md").expect("the moved note");
+    assert!(basket.contains("[Pay](../capabilities/pay.md)"), "{basket}");
+    let answer = vault.call(
+        "rename_concept",
+        r#"{"oldSlug":"domains/basket","newSlug":"basket","newKind":"element","domain":"domains/shop","confirm":true}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let basket = vault.file("basket.md").expect("the moved note");
+    assert!(basket.contains("[Pay](capabilities/pay.md)"), "{basket}");
 }
 
 /// A file already named like a Windows device is a file to look after, not one to refuse: a rename

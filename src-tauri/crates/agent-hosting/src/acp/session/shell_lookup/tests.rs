@@ -226,8 +226,16 @@ fn a_wildcard_that_may_match_a_link_out_of_the_project_asks() {
         project.code.join("src/deep/e\u{301}t"),
     )
     .unwrap();
+    std::os::unix::fs::symlink(
+        project.base.join("outside"),
+        project.code.join("src/deep/er/.hidden"),
+    )
+    .unwrap();
     for command in [
         "ls <P>/src/deep/\u{e9}*",
+        // An option of the shell makes a pattern ignore case, or reach names that start with a dot.
+        "ls <P>/src/O*",
+        "ls <P>/src/deep/er/*en",
         "ls <P>/src/o*",
         "ls <P>/src/ou?",
         "ls <P>/src/[o]ut",

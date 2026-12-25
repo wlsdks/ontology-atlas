@@ -4,7 +4,7 @@
 //! `src/features/vault-agent/model/wiki-links.ts` finds the same marks to draw them; `citations.json`
 //! holds both.
 
-use answer_format::code_fence::{CodeFences, FencedLine};
+use answer_format::code_fence::{CodeFences, FencedLine, outside_code_spans};
 
 use super::js_text::{split_blank_line_runs, trim};
 use super::protocol::{CitedParagraph, Grounding};
@@ -123,58 +123,10 @@ pub(crate) fn wiki_links_outside_code<'a>(
     let mut links = Vec::new();
     for line in paragraph.split('\n') {
         if fences.read(line) == FencedLine::Outside {
-            for (from, to) in segments_outside_spans(line) {
-                links.extend(wiki_links(line.get(from..to).unwrap_or_default()));
+            for text in outside_code_spans(line) {
+                links.extend(wiki_links(line.get(text).unwrap_or_default()));
             }
         }
     }
     links
-}
-
-fn backtick_run_at(bytes: &[u8], at: usize) -> usize {
-    bytes
-        .get(at..)
-        .unwrap_or_default()
-        .iter()
-        .take_while(|byte| **byte == b'`')
-        .count()
-}
-
-/// The byte ranges of one line that lie outside backtick code spans.
-fn segments_outside_spans(line: &str) -> Vec<(usize, usize)> {
-    let bytes = line.as_bytes();
-    let mut segments = Vec::new();
-    let mut segment_start = 0;
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes.get(at) != Some(&b'`') {
-            at += 1;
-            continue;
-        }
-        let run = backtick_run_at(bytes, at);
-        let mut close = at + run;
-        let mut closed = None;
-        while close < bytes.len() {
-            if bytes.get(close) != Some(&b'`') {
-                close += 1;
-                continue;
-            }
-            let close_run = backtick_run_at(bytes, close);
-            if close_run == run {
-                closed = Some(close + close_run);
-                break;
-            }
-            close += close_run;
-        }
-        match closed {
-            Some(end) => {
-                segments.push((segment_start, at));
-                segment_start = end;
-                at = end;
-            }
-            None => at += run,
-        }
-    }
-    segments.push((segment_start, bytes.len()));
-    segments
 }

@@ -315,3 +315,20 @@ fn a_request_that_was_not_written_ends_the_program_that_may_still_read_it() {
     let end = Effect::EndProgram(EndBecause::NotWritten);
     assert!(chat.effects.contains(&end), "{:?}", chat.effects);
 }
+
+#[test]
+fn a_request_stopped_before_it_was_written_ends_as_stopped() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    let written = chat.effects.iter().rev().find_map(|effect| match effect {
+        Effect::Write(AtlasSaid::Calls { id, .. }) => Some(*id),
+        _ => None,
+    });
+    let call = written.expect("a call");
+    chat.conversation.stop_turn(chat.now);
+    chat.conversation.not_written(call, chat.now);
+    chat.take();
+    assert_eq!(chat.view().phase, Phase::AtRest);
+    let end = Effect::EndProgram(EndBecause::NotWritten);
+    assert!(chat.effects.contains(&end), "{:?}", chat.effects);
+}

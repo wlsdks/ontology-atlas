@@ -10,19 +10,33 @@ interface WikiLink {
   name: string;
 }
 
+/** The marks that opened a code fence; the runner's rule is `answer-format/src/code_fence.rs`. */
+export type OpenFence = string;
+
+const FENCE = /^(`{3,}|~{3,})(.*)$/;
+
+function fenceAfter(line: string, open: OpenFence | null): OpenFence | null {
+  const [, marks = '', after = ''] = FENCE.exec(line.trim()) ?? [];
+  if (open === null) return marks && !(marks[0] === '`' && after.includes('`')) ? marks : null;
+  return marks.startsWith(open) && after === '' ? null : open;
+}
+
 /**
- * Every `[[name]]` (no bracket inside) outside code in one paragraph, in order. A line starting
- * with ``` opens or closes a fence, carried to the next paragraph through `inFence`; a run of n
- * backticks opens a span the next run of exactly n backticks on that line closes.
- * O(length + backtick runs² per line).
+ * Every `[[name]]` (no bracket inside) outside code in one paragraph, in order. `openFence` carries a
+ * fence to the next paragraph; a run of n backticks opens a span the next run of exactly n backticks
+ * on that line closes. O(length + backtick runs² per line).
  */
-export function wikiLinksOutsideCode(paragraph: string, inFence: boolean): { links: WikiLink[]; inFence: boolean } {
+export function wikiLinksOutsideCode(
+  paragraph: string,
+  openFence: OpenFence | null,
+): { links: WikiLink[]; openFence: OpenFence | null } {
   const links: WikiLink[] = [];
-  let fence = inFence;
+  let fence = openFence;
   let lineStart = 0;
   for (const line of paragraph.split('\n')) {
-    if (line.trimStart().startsWith('```')) fence = !fence;
-    else if (!fence) {
+    const wasOpen = fence;
+    fence = fenceAfter(line, wasOpen);
+    if (wasOpen === null && fence === null) {
       for (const [from, to] of segmentsOutsideSpans(line)) {
         for (const link of wikiLinksIn(line.slice(from, to))) {
           links.push({ start: lineStart + from + link.start, end: lineStart + from + link.end, name: link.name });
@@ -31,7 +45,7 @@ export function wikiLinksOutsideCode(paragraph: string, inFence: boolean): { lin
     }
     lineStart += line.length + 1;
   }
-  return { links, inFence: fence };
+  return { links, openFence: fence };
 }
 
 function backtickRunAt(line: string, at: number): number {

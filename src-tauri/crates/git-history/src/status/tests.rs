@@ -373,3 +373,24 @@ fn a_staged_name_with_a_space_inside_the_vault_is_not_warned_about() {
     assert_eq!(status.staged_outside_vault, vec!["out side.md".to_string()]);
     assert_eq!(status.changed_count, 2);
 }
+
+#[test]
+fn a_branch_without_a_commit_is_not_given_the_commit_of_one_below_its_name() {
+    let scratch = Scratch::new("branch-below-a-name");
+    scratch.git(&["branch", "feat/x"]);
+    scratch.git(&["symbolic-ref", "HEAD", "refs/heads/feat"]);
+    let status = git_status(scratch.vault()).unwrap();
+    assert_eq!((status.branch, status.head_hash), (None, None));
+}
+
+/// A Mac's disk ignores case, so Git checks the branch out and keeps the spelling that was asked for.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_branch_checked_out_in_other_letters_keeps_its_name() {
+    let scratch = Scratch::new("branch-in-other-letters");
+    scratch.git(&["branch", "topic"]);
+    scratch.git(&["checkout", "-q", "Topic"]);
+    let status = git_status(scratch.vault()).unwrap();
+    assert_eq!(status.branch.as_deref(), Some("Topic"));
+    assert!(status.head_hash.is_some());
+}

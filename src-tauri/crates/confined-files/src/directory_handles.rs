@@ -337,20 +337,17 @@ fn is_not_offered(error: rustix::io::Errno) -> bool {
 }
 
 /// Takes the name `to` with an empty file, which fails when anything holds it, and renames `from`
-/// over that file of our own. A program that wrote into it meanwhile keeps the name. One that
-/// writes between that look and the rename is not seen, and a stop there leaves the empty file:
+/// over that file of our own. A program that wrote into it, or put its own file there, meanwhile
+/// keeps the name. One that does so between that look and the rename is not seen, and a stop there leaves the empty file:
 /// such a disk has no step that does both at once.
 fn claim_then_rename_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
-    rename_over_claimed_at(parent, from, to, &create_new_file_at(parent, to, 0o600)?)
+    create_new_file_at(parent, to, 0o600)?;
+    rename_over_claimed_at(parent, from, to)
 }
 
-fn rename_over_claimed_at(
-    parent: &impl AsFd,
-    from: &CStr,
-    to: &CStr,
-    claimed: &File,
-) -> io::Result<()> {
-    if claimed.metadata()?.len() > 0 {
+fn rename_over_claimed_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
+    let held = entry_facts_at(parent, to)?;
+    if held.kind != FileType::RegularFile || held.size > 0 {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
     rustix::fs::renameat(parent, from, parent, to).map_err(|error| {
@@ -444,15 +441,23 @@ mod tests {
         let folder = scratch("claimed");
         let parent = File::open(folder.as_path()).unwrap();
         std::fs::write(folder.join("first"), "one").unwrap();
-        let claimed = create_new_file_at(&parent, c"second", 0o600).unwrap();
-        std::fs::write(folder.join("second"), "theirs").unwrap();
-        let taken = rename_over_claimed_at(&parent, c"first", c"second", &claimed).unwrap_err();
-        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
-        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
-        assert_eq!(
-            (read("first"), read("second")),
-            ("one".into(), "theirs".into())
-        );
+        let write_into_it = || std::fs::write(folder.join("second"), "theirs").unwrap();
+        let replace_it = || {
+            std::fs::write(folder.join("theirs"), "theirs").unwrap();
+            std::fs::rename(folder.join("theirs"), folder.join("second")).unwrap();
+        };
+        for take_the_name in [&write_into_it as &dyn Fn(), &replace_it] {
+            create_new_file_at(&parent, c"second", 0o600).unwrap();
+            take_the_name();
+            let taken = rename_over_claimed_at(&parent, c"first", c"second").unwrap_err();
+            assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+            let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+            assert_eq!(
+                (read("first"), read("second")),
+                ("one".into(), "theirs".into())
+            );
+            std::fs::remove_file(folder.join("second")).unwrap();
+        }
     }
 
     #[test]

@@ -8,8 +8,8 @@ use hardened_git::OperationInProgress;
 use serde::Serialize;
 
 use super::repo::{
-    CheckedOutBranch, checked_out_ref, find_repo_root, get_head_short_hash, get_remote_url,
-    get_upstream_ref, holds_git_data, read_head, unfinished, vault_pathspec,
+    CheckedOutBranch, checked_out_ref, find_repo_root, get_current_branch, get_head_short_hash,
+    get_remote_url, get_upstream_ref, holds_git_data, read_head, unfinished, vault_pathspec,
 };
 use super::runner::run_git;
 use granted_vault::GrantedVault;
@@ -113,12 +113,12 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             Some(branch) => CheckedOutBranch::read(&repo_root, branch)?,
             None => None,
         };
-        // As `get_current_branch` answers: `HEAD` on a detached head, nothing before the first commit.
+        // As `get_current_branch` answers, which is asked only where one listing did not tell.
         let branch = match (&checked_out, &now) {
             (Some(full), Some(_)) => {
                 Some(full.strip_prefix("refs/heads/").unwrap_or(full).to_string())
             }
-            (Some(_), None) => None,
+            (Some(_), None) => get_current_branch(&repo_root)?,
             (None, _) => Some("HEAD".to_string()),
         };
         let (head_hash, head_short_hash) = match &now {
