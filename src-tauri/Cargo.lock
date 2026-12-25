@@ -5726,6 +5726,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "session-signals"
+version = "0.1.0"
+dependencies = [
+ "notify",
+ "tempfile",
+]
+
+[[package]]
 name = "sha2"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

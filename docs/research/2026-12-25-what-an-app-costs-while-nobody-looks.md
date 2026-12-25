@@ -66,6 +66,11 @@ time of the process, both from `proc_pid_rusage`. No 8 or 16 GB Mac was at hand.
 - **One list costs 0.06 s of CPU and 47 MB** (`claude agents --json`, 7 sessions). Every 10 s that is 0.6% of a core, over the gate of the second row by itself.
 - **A wait leaves a trace: silence.** The request is written to the session's file before the question stands, then nothing until it is answered. A session that waited had last written 30 minutes before; one that
   worked had been quiet for 179 s. So silence is a reason to ask for the list and never a sign of a wait.
+- **Claude Code writes down the wait itself.** Beside its sessions it keeps `sessions/<pid>.json` for each one that runs, with `status` and `waitingFor`. Tried twice with Claude Code 2.1.358 in a virtual terminal: the file read
+  *waiting, permission prompt* 0 and 10 ms before the question was seen on the terminal, and *busy* 10 and 20 ms after *Yes* was pressed. Seven running sessions, three of them at work, wrote none of these files in a minute. A session ended by a signal
+  left its file behind. The form is not documented, so Atlas may take a write only as a reason to ask for the list. Files named `*.key` lie in the same folder and hold a secret; they are not to be opened.
+- **Silence would have cost too much.** The first plan asked for the list 3 s, 30 s and 5 minutes after a session fell quiet. Reckoned over the records of 24 sessions and 42 helper agents of 2026-12-25, with 0.06 s for a list and at least 10 s
+  between two, that is 0.58% of a core with 2 or 3 sessions at work (the median of 8 stretches of 10 minutes): over the gate of 0.5%. Asked only after a tool was called or a turn ended, it is 0.32%.
 - **macOS tells of a write at once:** 84 of 84 were told, the median 11 ms later, the worst 112 ms with a latency of 0.1 s and 1.5 s with one of 3 s.
 
 **Not measured:** the second row (what reads for three agents without a page does not exist yet), the third with the real panel, Activity Monitor's own columns, a start at login, and a home with real folders granted.
