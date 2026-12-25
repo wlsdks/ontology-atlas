@@ -270,6 +270,11 @@ impl Moment {
         Self::YEARS.contains(&at_ms).then_some(Self(at_ms))
     }
 
+    /// The milliseconds from 1970 to it.
+    pub const fn epoch_ms(self) -> i64 {
+        self.0
+    }
+
     /// The moment `later` than this one, or nothing past the last that can be written.
     pub fn after(self, later: Millis) -> Option<Self> {
         self.0

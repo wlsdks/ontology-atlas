@@ -10,7 +10,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use confined_files::VaultRoot;
 use name_match::wire::PreparedSnapshot;
@@ -163,9 +163,31 @@ pub(crate) struct HeldFolders {
     by_window: Mutex<HashMap<String, Arc<Session>>>,
     /// The newest open each window asked for, held or still on its way.
     newest: Mutex<HashMap<String, u32>>,
+    /// Who else has to know when a window holds another folder, or none.
+    on_change: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl HeldFolders {
+    /// Has `tell` called after a window came to hold another folder, or none. The first to ask is the
+    /// only one.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn when_changed(&self, tell: Box<dyn Fn() + Send + Sync>) {
+        self.on_change.set(tell).ok();
+    }
+
+    /// The folder the window holds.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn folder_of(&self, window: &str) -> Option<PathBuf> {
+        let by_window = locked(&self.by_window);
+        by_window.get(window).map(|session| session.root.clone())
+    }
+
+    fn has_changed(&self) {
+        if let Some(tell) = self.on_change.get() {
+            tell();
+        }
+    }
+
     /// `window` asked for `open_id`: every older open of it is refused from now on.
     fn ask_for(&self, window: &str, open_id: u32) {
         let mut newest = locked(&self.newest);
@@ -274,6 +296,7 @@ impl HeldFolders {
         if let Some(replaced) = replaced {
             replaced.cancellation.cancel();
         }
+        self.has_changed();
         session.ask(Job::Open);
         Ok(OpenVaultIdentity {
             open_id,
@@ -388,6 +411,7 @@ impl HeldFolders {
             session.cancellation.cancel();
         }
         locked(&self.newest).remove(window);
+        self.has_changed();
     }
 }
 

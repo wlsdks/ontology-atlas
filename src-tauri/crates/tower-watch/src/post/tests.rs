@@ -24,11 +24,15 @@ impl Desk {
         self.began + Duration::from_millis(milliseconds)
     }
 
-    fn look(&mut self, milliseconds: u64, homes: impl Into<Option<Vec<ToldHome>>>) -> Answer {
+    fn look(&mut self, milliseconds: u64, homes: Vec<ToldHome>) -> Answer {
+        self.asks(milliseconds, Ok(homes))
+    }
+
+    fn asks(&mut self, milliseconds: u64, homes: Result<Vec<ToldHome>, NotAsked>) -> Answer {
         let now = self.at(milliseconds);
         let chosen = ["/code/atlas", "/code/atlas/docs", "/code/shop"].map(PathBuf::from);
         let look = Look {
-            homes: homes.into(),
+            homes,
             projects: Projects::of(&chosen, |folder| match folder.to_str() {
                 Some("/code/atlas") => {
                     vec!["/code/atlas".into(), "/code/atlas-worktrees/fix".into()]
@@ -62,6 +66,7 @@ fn session(process: u32, folder: &str, doing: Doing) -> ToldSession {
         started_at_ms: 1,
         folder: folder.into(),
         doing,
+        is_in_background: false,
     }
 }
 
@@ -102,6 +107,8 @@ fn a_wait_is_told_with_its_project_wherever_in_it_the_session_stands() {
     let one = atlas_contract::Count::of(1);
     assert_eq!(answer.icon, IconState::NeedsYou { waits: one });
     assert_eq!(projects_of(&answer), [("shop", 1), ("atlas", 2)]);
+    let places = answer.projects[1].rows.iter().map(|row| row.place.as_str());
+    assert_eq!(places.collect::<Vec<_>>(), ["atlas", "fix"]);
 }
 
 #[test]
@@ -143,13 +150,51 @@ fn looks_that_never_once_succeed_are_trouble_too() {
 fn reads_switched_off_keep_nothing_and_ask_nothing_until_they_are_on_again() {
     let mut desk = Desk::new();
     desk.look(0, told([session(1, "/code/shop", Doing::Works)]));
-    let answer = desk.look(10_000, None);
+    let answer = desk.asks(10_000, Err(NotAsked::SwitchedOff));
     assert_eq!(answer.sentence, Sentence::NotReadYet);
     assert_eq!(answer.projects, []);
     assert_eq!(desk.post.due_at(), None);
+    desk.changes(30_000, 1);
+    assert_eq!(desk.post.due_at(), None, "a session's change asks nothing");
     let on = desk.at(60_000);
     desk.post.anything_changed(on);
-    assert_eq!(desk.next_after(60_000), Some(SECOND));
+    assert_eq!(desk.next_after(60_000), Some(Duration::ZERO));
+}
+
+#[test]
+fn lists_that_fail_from_the_moment_they_are_switched_on_are_trouble() {
+    let mut desk = Desk::new();
+    desk.asks(0, Err(NotAsked::NotToldYet));
+    let on = desk.at(5_000);
+    desk.post.anything_changed(on);
+    for milliseconds in [5_000, 30_000] {
+        let now = desk.at(milliseconds);
+        desk.post.begins(now);
+        desk.post.failed(moment(milliseconds), now);
+    }
+    assert_eq!(desk.post.answer().icon, IconState::Trouble);
+}
+
+#[test]
+fn a_wait_in_a_folder_that_counts_from_now_on_has_no_time() {
+    let mut desk = Desk::new();
+    let all = || {
+        told([
+            session(1, "/code/shop", WAITS),
+            session(2, "/code/late", WAITS),
+        ])
+    };
+    desk.look(0, all());
+    let chosen = ["/code/shop", "/code/late"].map(PathBuf::from);
+    let now = desk.at(60_000);
+    let look = Look {
+        homes: Ok(all()),
+        projects: Projects::of(&chosen, |_| vec![]),
+    };
+    desk.post.looked(&look, moment(60_000), now, now);
+    let answer = desk.post.answer();
+    let late = answer.projects.iter().find(|it| it.name == "late");
+    assert_eq!(late.expect("the late one").rows[0].since_at, None);
 }
 
 #[test]
@@ -169,6 +214,9 @@ fn sessions_that_change_without_a_notice_twice_are_looked_at_every_minute() {
     desk.look(900_000, does(Doing::Works));
     desk.look(1_200_000, does(Doing::Works));
     assert_eq!(desk.next_after(1_200_000), Some(EVERY_MINUTE), "twice");
+    desk.changes(1_210_000, 1);
+    desk.look(1_215_000, does(Doing::Works));
+    assert_eq!(desk.next_after(1_215_000), Some(NOW_AND_THEN), "told again");
 }
 
 /// Goes through `round` four times, 1,000 s apart, and tells whether the looks still wait for notices.
@@ -234,6 +282,9 @@ fn a_repository_inside_a_chosen_folder_is_a_project_of_its_own() {
     assert_eq!(name("/code/shop/src").as_deref(), Some("shop"));
     assert_eq!(name("/code/notes").as_deref(), Some("code"));
     assert_eq!(name("/elsewhere"), None);
+    let shown = |folder: &str| projects.repository_holding(folder.as_ref()).is_some();
+    assert!(shown("/code/shop/docs"));
+    assert!(!shown("/code/notes"));
 }
 
 #[test]
