@@ -82,6 +82,7 @@ members = [
   "crates/connected-code",
   "crates/git-calls",
   "crates/source-library",
+  "crates/workarounds",
   "crates/changed-file",
 ]
 
@@ -166,6 +167,7 @@ ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder" }
+workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
 # No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
@@ -316,6 +318,8 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
+# The count of a repository's workarounds and the worktrees their fixes are made in.
+workarounds = { path = "crates/workarounds" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -327,9 +331,8 @@ agent-undo = { path = "crates/agent-undo" }
 hardened-git = { path = "crates/hardened-git" }
 source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
-# Real paths for the fix worktrees that Git also reads: on Windows `fs::canonicalize` answers with a
-# `\\?\` verbatim path Git cannot use (`src/workarounds/fix_worktree/`); already linked through
-# `confined-files`, so no new crate.
+# A path as Git takes it: on Windows `fs::canonicalize` answers with a `\\?\` verbatim path Git cannot
+# use (`src/git/identity/settings.rs`); already linked through `confined-files`, so no new crate.
 dunce = "1.0"
 # The Unknowns screen's reader (`open_vault/recorded_unknowns.rs`); already linked through
 # `project-source`, so no new crate.
@@ -347,9 +350,6 @@ map-layout = { path = "crates/map-layout" }
 map-model = { path = "crates/map-model" }
 # Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
 worktree-conflicts = { path = "crates/worktree-conflicts" }
-# Workarounds in the repository's code and whether a fix removed them; pure rules over text the
-# app reads.
-workaround-count = { path = "crates/workaround-count" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # When a map was last finalized (`vault_agent_tools/code_reach.rs`), read by the rules the MCP

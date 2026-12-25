@@ -4448,7 +4448,7 @@ dependencies = [
  "whole-characters",
  "wiki-pages",
  "windows-sys 0.101.0",
- "workaround-count",
+ "workarounds",
  "worktree-conflicts",
  "zeroize",
  "zip",
@@ -8413,6 +8413,42 @@ dependencies = [
  "serde_json",
  "tree-sitter",
  "tree-sitter-typescript",
+]
+
+[[package]]
+name = "workarounds"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "rayon",
+ "regex",
+ "repository-survey",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "time",
+ "tokio",
+ "uuid",
+ "vault-document",
+ "vault-index",
+ "windows-sys 0.101.0",
+ "workaround-count",
 ]
 
 [[package]]
