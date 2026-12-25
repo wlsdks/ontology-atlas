@@ -41,6 +41,7 @@ const isAsBefore = async (page: Page) => {
   await expect(openFolder(page)).toContainText(DESKTOP_VAULT_ROOT.split('/').at(-1)!);
 };
 const opens = (page: Page, name: string) => expect(openFolder(page)).toContainText(name);
+const standTogether = (page: Page, count: number) => expect(page.getByTestId('all-projects-headline')).toHaveText(`${count} projects`);
 
 test.describe('a folder of several projects', () => {
   test('asks which to open: names first, then what sets each apart, and opens what stays ticked', async ({ page }) => {
@@ -55,7 +56,7 @@ test.describe('a folder of several projects', () => {
     await rowOf(page, 'shop-web').getByTestId('project-name').click();
     await rowOf(page, 'blog').getByRole('checkbox').press('Space');
     await openButton(page).click();
-    await opens(page, 'shop-api');
+    await standTogether(page, 4);
     await expect(windowOf(page)).toHaveCount(0);
     expect(presses.changes).toEqual([{ kind: 'only', paths: ['shop-api', 'budget-app', 'clients/bistro-site', 'blog'].map((place) => `${DEV}/${place}`) }]);
     expect(presses.asOne, 'the folder itself is not opened').toBe(0);
@@ -92,7 +93,7 @@ test.describe('a folder of several projects', () => {
     await pickOther(page);
     await expect(openButton(page)).toHaveText('Open 4');
     await page.keyboard.press('Enter');
-    await opens(page, 'shop-api');
+    await standTogether(page, 4);
     expect(presses.changes).toHaveLength(1);
   });
 
@@ -183,7 +184,7 @@ test.describe('a folder of several projects', () => {
     await expect(openButton(page)).toHaveText('Open 4');
     folder.refusesChange = undefined;
     await openButton(page).click();
-    await opens(page, 'shop-api');
+    await standTogether(page, 4);
   });
 
   test('opens nothing once it was closed while it opened', async ({ page }) => {
@@ -195,7 +196,7 @@ test.describe('a folder of several projects', () => {
     resolve();
     await isAsBefore(page);
     await pickOther(page);
-    await opens(page, 'shop-api');
+    await standTogether(page, 4);
   });
 });
 

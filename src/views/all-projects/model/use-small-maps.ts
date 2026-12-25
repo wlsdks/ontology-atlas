@@ -69,6 +69,8 @@ export function useSmallMaps(projects: readonly OpenProject[]): (path: string) =
     let isLeft = false;
     const open = new Set(order.current.map(({ path }) => path));
     keep(new Map([...maps].filter(([path]) => open.has(path))));
+    // One that is cut short is not a whole reading: the next look at the screen goes on with it.
+    readAt = Number.NEGATIVE_INFINITY;
     void (async () => {
       for (const { path, isGone } of order.current) {
         if (isGone) continue;

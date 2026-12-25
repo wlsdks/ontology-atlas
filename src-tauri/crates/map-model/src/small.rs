@@ -10,7 +10,7 @@ use atlas_contract::wire;
 use crate::model::{MapDomain, MapModel};
 
 /// Marks stand between minus this and this on both axes, wholly inside.
-pub const SMALL_MAP_REACH: i32 = 1000;
+const SMALL_MAP_REACH: i32 = 1000;
 
 /// More round one middle would touch; the fullest are drawn then.
 const MOST_DOMAINS: usize = 14;

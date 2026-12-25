@@ -94,7 +94,7 @@ export function PickedProjectsWindow() {
         if (became?.kind !== 'done') return became?.kind === 'not-done' ? failureSentence(became.failure, t('openFailed')).sentence : t('openFailed');
         // One of them may have gone since it was listed; an open folder is not left for a place that is empty.
         const opened = await readOpenChoice();
-        if (standing(opened).length === 0) return t('openFailed');
+        if (!standing(opened).some((path) => paths.includes(path))) return t('openFailed');
         // Text nothing else keeps is asked about there, once nothing here can fail any more.
         await openChosen(last.pick, opened);
         return null;

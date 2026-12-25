@@ -55,6 +55,7 @@ export function PageHeaderBar({
   actions,
   door,
   columns,
+  isOverFolders = false,
   tabsTestId,
   titleClassName,
   titleAs: Title = 'h1',
@@ -77,13 +78,16 @@ export function PageHeaderBar({
    * words that open one stand in its icon's name alone.
    */
   columns?: { from: number; content: ReactNode };
+  /** The page shows several folders at once, so the one in front is not named before its title. */
+  isOverFolders?: boolean;
   tabsTestId?: string;
   titleClassName?: string;
   /** `p` where the pane below already owns the page's one h1. */
   titleAs?: 'h1' | 'p';
   className?: string;
 }) {
-  const crumb = useFolderCrumb('bar');
+  const folder = useFolderCrumb('bar');
+  const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const metaRef = useRef<HTMLDivElement>(null);
   const place = useMetaPlace(rowRef, metaRef, Boolean(meta));

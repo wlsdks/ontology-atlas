@@ -74,3 +74,14 @@ it('records a folder opened as one as picked, and not a project whose permission
   await act(async () => void (await result.current.openAt('/dev/shop', { isOfChoice: true })));
   expect(mocks.opens).toEqual([{ rootPath: '/dev/notes', picked: '/dev/notes' }, { rootPath: '/dev/shop', picked: null }]);
 });
+
+it('asks again about a folder without the panel, as another pick', async () => {
+  const result = hook();
+  act(() => result.current.chooseProjects('/dev'));
+  expect(result.current.pickedProjects).toMatchObject({ folder: '/dev', isOpen: false });
+  const before = result.current.pickedProjects;
+  act(() => result.current.chooseProjects('/dev'));
+  expect(result.current.pickedProjects?.pick).not.toBe(before?.pick);
+  expect(mocks.panels).toBe(0);
+  expect(mocks.opens).toEqual([]);
+});

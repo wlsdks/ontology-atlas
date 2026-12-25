@@ -2,6 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import type { OpenProject } from '@/shared/contract/projects-folder';
 import { cn } from '@/shared/lib/cn';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { shownName, shownPath } from '@/shared/lib/projects-folder/shown-name';
 import { MiddleCutName } from '@/shared/ui/middle-cut-name/middle-cut-name';
 
@@ -46,7 +47,9 @@ export function ProjectCell({ project, doing, map, places, isNamedTwice, nowMs, 
   const said = useSaid({ project, doing, map, places, nowMs });
   const name = shownName(project.name);
   const waits = doing?.kind === 'waits';
-  const above = isNamedTwice && project.above !== '' ? t('inFolder', { folder: shownPath(project.above) }) : null;
+  const line = cn('w-full truncate', places.isDense ? 'text-caption' : 'text-label leading-label');
+  // Among many there is room for one line, and what goes on is the one to act on.
+  const above = !(places.isDense && said) && isNamedTwice && project.above !== '' ? t('inFolder', { folder: shownPath(project.above) }) : null;
   return (
     <button
       type="button"
@@ -54,6 +57,7 @@ export function ProjectCell({ project, doing, map, places, isNamedTwice, nowMs, 
       data-doing={doing?.kind}
       data-gone={project.isGone || undefined}
       aria-disabled={project.isGone || undefined}
+      title={displayFolderPath(project.path)}
       onClick={project.isGone ? undefined : onOpen}
       style={{ height: places.rowHeight }}
       className={cn(
@@ -68,24 +72,22 @@ export function ProjectCell({ project, doing, map, places, isNamedTwice, nowMs, 
         waits={waits}
         className={cn('transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', isOpening && 'scale-110')}
       />
-      <span className="sr-only">{name}</span>
-      <MiddleCutName
-        path={name}
-        keepEnd={6}
-        wholeUpTo={14}
-        isSaidAround
-        testId="all-projects-name"
-        className={cn(
-          'mt-1 w-full justify-center font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
-          places.isDense ? 'text-label leading-label' : 'text-body-lg leading-body-lg',
-        )}
-      />
-      {above ? <span className="w-full truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{above}</span> : null}
-      {said ? (
-        <span className={cn('w-full truncate', places.isDense ? 'text-caption' : 'text-label leading-label', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>
-          {said}
-        </span>
-      ) : null}
+      <span style={{ height: places.wordsHeight }} className="flex w-full min-w-0 flex-none flex-col pt-1">
+        <span className="sr-only">{name}</span>
+        <MiddleCutName
+          path={name}
+          keepEnd={6}
+          wholeUpTo={14}
+          isSaidAround
+          testId="all-projects-name"
+          className={cn(
+            'w-full justify-center font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
+            places.isDense ? 'text-label leading-label' : 'text-body-lg leading-body-lg',
+          )}
+        />
+        {above ? <span className={cn(line, 'text-[color:var(--color-text-tertiary)]')}>{above}</span> : null}
+        {said ? <span className={cn(line, waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{said}</span> : null}
+      </span>
     </button>
   );
 }

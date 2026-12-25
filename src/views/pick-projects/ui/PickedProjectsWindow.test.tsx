@@ -3,17 +3,23 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Look, Opened, OpenProject, Project } from '@/shared/contract/projects-folder';
+import { holdRunning } from '@/shared/lib/navigation/running-things';
 import type { PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { invokeOf, type ActFakes, type OperationFakes } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 import failures from '../../../../messages/en/failures.json';
 import projects from '../../../../messages/en/projects.json';
+import { forgetOpenChoice } from '../../../features/projects-folder/model/open-choice';
 import { PickedProjectsWindow } from './PickedProjectsWindow';
 
 const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke, Channel: class {} }));
-const vault = vi.hoisted(() => ({ pickedProjects: null as unknown, dismissPickedProjects: vi.fn(), open: vi.fn(), openAt: vi.fn() }));
+const vault = vi.hoisted(() => ({ pickedProjects: null as unknown, dismissPickedProjects: vi.fn(), open: vi.fn(), openAt: vi.fn(), handle: null as unknown, status: 'idle' }));
+const screenOn = vi.hoisted(() => ({ pathname: '/en/topology', navigate: vi.fn() }));
+vi.mock('@tanstack/react-router', async (importOriginal) => ({ ...(await importOriginal<object>()), useNavigate: () => screenOn.navigate }));
+vi.mock('@/shared/lib/navigation/use-committed-address', () => ({ useCommittedAddress: () => ({ pathname: screenOn.pathname, searchString: '' }) }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), getTauriVaultRootPath: (handle: { root: string }) => handle.root }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ ...vault }) }));
 
 const planted = (name: string): Project => ({ name, path: `/dev/${name}`, above: '', hasGit: true, worktrees: 0, isHere: true, isTicked: true, facts: { kind: 'not-read' } });
@@ -24,6 +30,8 @@ let opened: Opened | null = null;
 let looks: Look | null = null;
 let asOne: () => Promise<{ path: string }> = async () => ({ path: '/dev/one' });
 let whenOpened: Promise<void> | null = null;
+/** The projects a map is in. */
+let mapped: readonly string[] = [];
 let change: ActFakes['projects_folder_change'];
 let pick = 0;
 
@@ -41,6 +49,7 @@ function show(picked: PickedProjects) {
       return told;
     },
     projects_folder_as_one: () => asOne(),
+    projects_folder_map: ({ path }) => ({ map: mapped.includes(path) ? `${path}/atlas` : null, small: null }),
     projects_folder_stop: () => null,
   };
   runtime.invoke.mockImplementation(invokeOf({ ...fakes, projects_folder_change: change }));
@@ -49,22 +58,67 @@ function show(picked: PickedProjects) {
   return () => rerender(shown());
 }
 
+const goesTo = () => screenOn.navigate.mock.calls.map(([to]) => (to as { to: string }).to);
+const inFront = (root: string) => Object.assign(vault, { handle: { root }, status: 'loaded' });
+
 beforeEach(() => {
+  forgetOpenChoice();
+  holdRunning('chats', 0);
+  mapped = ['/dev/a', '/dev/b'];
+  screenOn.pathname = '/en/topology';
+  Object.assign(vault, { handle: null, status: 'idle' });
   opened = left(openOne('a', false), openOne('b', false));
   looks = null;
   asOne = async () => ({ path: '/dev/one' });
   whenOpened = null;
   change = { offer: () => ({ shown: null }), press: () => [{ kind: 'done', did: null }] };
-  for (const does of [vault.dismissPickedProjects, vault.open, vault.openAt]) does.mockReset();
+  for (const does of [vault.dismissPickedProjects, vault.open, vault.openAt, screenOn.navigate]) does.mockReset();
   vault.open.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
-it('keeps the choice, then opens the first of it as one of a choice', async () => {
+it('keeps the choice, then shows all of it, with the first that has a map in front', async () => {
+  mapped = ['/dev/b'];
+  show({ folder: '/dev', isOpen: false });
+  fireEvent.click(await screen.findByTestId('projects-window-open'));
+  await waitFor(() => expect(vault.openAt).toHaveBeenCalledExactlyOnceWith('/dev/b', { isOfChoice: true }));
+  expect(vault.dismissPickedProjects).toHaveBeenCalledOnce();
+  expect(goesTo()).toEqual(['/$locale/all-projects/']);
+});
+
+it('shows all of it and opens none where no project has a map, which would ask to make one', async () => {
+  mapped = [];
+  show({ folder: '/dev', isOpen: false });
+  fireEvent.click(await screen.findByTestId('projects-window-open'));
+  await waitFor(() => expect(goesTo()).toEqual(['/$locale/all-projects/']));
+  expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+it('leaves the project in front where it is one of the chosen, so its conversation goes on', async () => {
+  inFront('/dev/b/atlas');
+  holdRunning('chats', 1);
+  show({ folder: '/dev', isOpen: false });
+  expect(await screen.findByTestId('projects-window-open')).toBeTruthy();
+  expect(screen.queryByTestId('projects-window-ends-chats')).toBeNull();
+  fireEvent.click(screen.getByTestId('projects-window-open'));
+  await waitFor(() => expect(goesTo()).toEqual(['/$locale/all-projects/']));
+  expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+it('says that a conversation ends where the project in front is not among the chosen', async () => {
+  inFront('/dev/other');
+  holdRunning('chats', 1);
+  show({ folder: '/dev', isOpen: false });
+  expect(await screen.findByTestId('projects-window-ends-chats')).toBeTruthy();
+});
+
+it('opens one chosen project as one always opened, and goes from the screen of all to its map', async () => {
+  opened = left(openOne('a', false));
+  screenOn.pathname = '/en/all-projects';
   show({ folder: '/dev', isOpen: false });
   fireEvent.click(await screen.findByTestId('projects-window-open'));
   await waitFor(() => expect(vault.openAt).toHaveBeenCalledExactlyOnceWith('/dev/a', { isOfChoice: true }));
-  expect(vault.dismissPickedProjects).toHaveBeenCalledOnce();
+  expect(goesTo()).toEqual(['/$locale/topology/']);
 });
 
 it.each([
@@ -112,6 +166,7 @@ it('opens the first of the chosen that is still there, and leaves the open folde
   fireEvent.click(await screen.findByTestId('projects-window-open'));
   await waitFor(() => expect(vault.openAt).toHaveBeenCalledExactlyOnceWith('/dev/b', { isOfChoice: true }));
   cleanup();
+  forgetOpenChoice();
   vault.openAt.mockReset();
   opened = left(openOne('a', true), openOne('b', true));
   show({ folder: '/dev', isOpen: false });

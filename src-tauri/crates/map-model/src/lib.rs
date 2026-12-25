@@ -19,4 +19,4 @@ pub use model::{
     MapDomain, MapGround, MapModel, MapProject, StatedKind, StatedRelation,
 };
 pub use rows::MapRows;
-pub use small::{SMALL_MAP_REACH, SmallLine, SmallMap, SmallMark};
+pub use small::{SmallLine, SmallMap, SmallMark};

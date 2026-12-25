@@ -1,0 +1,131 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { Opened, OpenProject } from '@/shared/contract/projects-folder';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
+import { holdRunning } from '@/shared/lib/navigation/running-things';
+import { waitFor } from '@/tests/helpers/wait-for';
+
+import { forgetOpenChoice } from '../../../features/projects-folder/model/open-choice';
+import projects from '../../../../messages/en/projects.json';
+import { forgetSmallMaps } from '../model/use-small-maps';
+import { AllProjectsPage } from './AllProjectsPage';
+
+const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn() }));
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: vi.fn(), smallMapOf: app.map, lookForChoosing: app.choose }));
+const vault = vi.hoisted(() => ({ handle: null as unknown, status: 'idle', openAt: vi.fn(), open: vi.fn(), chooseProjects: vi.fn() }));
+vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ ...vault }) }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), getTauriVaultRootPath: (handle: { root: string }) => handle.root }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-router', async (importOriginal) => ({ ...(await importOriginal<object>()), useNavigate: () => navigate }));
+
+const project = (path: string, isGone = false): OpenProject => ({ name: path.split('/').at(-1)!, path: `/dev/${path}`, above: path.split('/').slice(0, -1).join('/'), isGone });
+const choice = (...of: OpenProject[]): Opened => ({ folder: '/dev', projects: of, moved: [], new: [], isLooking: false, isKept: true });
+const shown = () => <IntlProvider locale="en" timeZone="UTC" messages={{ projects }}><AllProjectsPage /></IntlProvider>;
+
+async function open(opened: Opened | null) {
+  app.opened.mockResolvedValue({ kind: 'ok', value: { number: 1, opened } });
+  const { rerender } = render(shown());
+  await act(async () => {});
+  return () => rerender(shown());
+}
+const cells = () => screen.getAllByTestId('all-projects-project');
+const cell = (name: string) => cells().find((one) => one.textContent?.includes(name))!;
+const inFront = (root: string) => Object.assign(vault, { handle: { root }, status: 'loaded' });
+
+beforeEach(() => {
+  forgetOpenChoice();
+  forgetSmallMaps();
+  holdRunning('chats', 0);
+  Object.assign(vault, { handle: null, status: 'idle' });
+  for (const does of [vault.openAt, vault.open, vault.chooseProjects, navigate, app.map, app.choose]) does.mockReset();
+  vault.openAt.mockResolvedValue({ opened: true });
+  app.map.mockResolvedValue({ kind: 'ok', value: { map: null, small: null } });
+});
+afterEach(cleanup);
+
+it('names every open project, and the folder of two that are called the same', async () => {
+  await open(choice(project('api'), project('side/api'), project('blog')));
+  expect(cells()).toHaveLength(3);
+  expect(screen.getByTestId('all-projects-headline').textContent).toBe('3 projects');
+  expect(cells()[1]!.textContent).toContain('side');
+  await waitFor(() => expect(cell('blog').textContent).toContain('No map yet'));
+});
+
+it('brings a pressed project to the front, and goes to its map once it stands there', async () => {
+  inFront('/dev/api/atlas');
+  const again = await open(choice(project('api'), project('blog')));
+  fireEvent.click(cell('blog'));
+  await waitFor(() => expect(vault.openAt).toHaveBeenCalledExactlyOnceWith('/dev/blog', { isOfChoice: true }));
+  expect(navigate, 'its map may have to be made first').not.toHaveBeenCalled();
+  inFront('/dev/blog/atlas');
+  again();
+  expect(navigate).toHaveBeenCalledOnce();
+});
+
+it('goes to the map of the project in front without opening it again, and asks nothing', async () => {
+  inFront('/dev/api/atlas');
+  holdRunning('chats', 1);
+  await open(choice(project('api'), project('blog')));
+  fireEvent.click(cell('api'));
+  await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+  expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+it('asks before the conversation an agent works in ends, and leaves it where the person stays', async () => {
+  inFront('/dev/api/atlas');
+  holdRunning('chats', 1);
+  await open(choice(project('api'), project('blog')));
+  fireEvent.click(cell('blog'));
+  const question = await screen.findByTestId('all-projects-ends-chat');
+  expect(vault.openAt).not.toHaveBeenCalled();
+  fireEvent.click(within(question).getByRole('button', { name: projects.all.stay }));
+  expect(vault.openAt).not.toHaveBeenCalled();
+  fireEvent.click(cell('blog'));
+  fireEvent.click(within(await screen.findByTestId('all-projects-ends-chat')).getByRole('button', { name: projects.all.open }));
+  await waitFor(() => expect(vault.openAt).toHaveBeenCalledOnce());
+});
+
+it('does nothing for a project whose folder is gone, and says so', async () => {
+  await open(choice(project('api'), project('blog', true)));
+  expect(cell('blog').getAttribute('aria-disabled')).toBe('true');
+  expect(cell('blog').textContent).toContain(projects.all.gone);
+  fireEvent.click(cell('blog'));
+  expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+it('puts who waits first and in the headline', async () => {
+  await open(choice(project('api'), project('blog')));
+  const wait = { folderRoot: '/dev/blog/atlas', since: Date.now() - 5 * 60_000 };
+  vi.spyOn(chatWaits, 'read').mockReturnValue(new Map([['chat', wait]]) as never);
+  cleanup();
+  render(shown());
+  expect(cells()[0]!.textContent).toContain('blog');
+  expect(cells()[0]!.textContent).toContain('5');
+  expect(screen.getByTestId('all-projects-headline').textContent).toContain('blog');
+  vi.restoreAllMocks();
+});
+
+it('says where a conversation works', async () => {
+  folderHolds.tell('kept-panels', [{ key: 'one', folder: '/dev/blog/atlas', waiting: false, stop: null, yields: true }]);
+  await open(choice(project('api'), project('blog')));
+  expect(cells()[0]!.textContent).toContain('blog');
+  expect(cells()[0]!.textContent).toContain(projects.all.works);
+  folderHolds.tell('kept-panels', []);
+});
+
+it('looks through the folder anew to choose again', async () => {
+  await open(choice(project('api'), project('blog')));
+  fireEvent.click(screen.getByTestId('all-projects-choose'));
+  await waitFor(() => expect(vault.chooseProjects).toHaveBeenCalledExactlyOnceWith('/dev'));
+  expect(app.choose).toHaveBeenCalledOnce();
+});
+
+it('asks for a folder where nothing is open', async () => {
+  await open(null);
+  fireEvent.click(screen.getByTestId('all-projects-choose'));
+  await waitFor(() => expect(vault.open).toHaveBeenCalledOnce());
+  expect(vault.chooseProjects).not.toHaveBeenCalled();
+});

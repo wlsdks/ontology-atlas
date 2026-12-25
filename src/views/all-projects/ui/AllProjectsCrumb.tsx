@@ -22,9 +22,9 @@ export function AllProjectsCrumb({ place }: { place: FolderCrumbPlace }) {
   if (place === 'segment') return <ChromeSegment {...press} icon={<LayoutGrid />}>{t('title')}</ChromeSegment>;
   if (place === 'map') return <ChromeChip {...press} icon={<LayoutGrid />} className={CHROME_CHIP_COMPACT_BELOW_XL}>{t('title')}</ChromeChip>;
   return (
-    <>
+    <span className="flex items-baseline gap-2 self-center pl-2">
       <button {...press} className={TITLE_BAR_CRUMB}>{t('title')}</button>
-      <span aria-hidden className="ml-2 text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
-    </>
+      <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
+    </span>
   );
 }

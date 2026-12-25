@@ -4,6 +4,8 @@ export interface MapPlaces {
   rowHeight: number;
   /** Both sides of the square a map is drawn in. */
   mapSize: number;
+  /** Kept for the words of every map alike, so the names of a row stand on one line. */
+  wordsHeight: number;
   /** So many that a name is small and only what matters is said under it. */
   isDense: boolean;
 }
@@ -15,7 +17,9 @@ const LEAST = { roomy: { row: 168, map: 72 }, dense: { row: 96, map: 40 } };
 /** A map alone in a large window is still a small map. */
 const MOST = { row: 340, map: 220 };
 /** What stands under a map: its name, and what it does. */
-const WORDS = { roomy: 64, dense: 34 };
+const WORDS = { roomy: 60, dense: 34 };
+/** Between a map, its words and the next row. */
+const AIR = 8;
 const NARROWEST = { roomy: 168, dense: 112 };
 
 /** Fills `width` x `height` with `count` maps; more than fit there are scrolled to. O(1). */
@@ -27,6 +31,6 @@ export function placeMaps(count: number, width: number, height: number): MapPlac
   const columns = Math.max(1, Math.min(count, most, balanced));
   const rows = Math.ceil(count / columns);
   const rowHeight = Math.floor(Math.min(MOST.row, Math.max(LEAST[size].row, height / Math.max(1, rows))));
-  const mapSize = Math.floor(Math.min(MOST.map, (width / columns) * 0.8, rowHeight - WORDS[size]));
-  return { columns, rowHeight, mapSize: Math.max(LEAST[size].map, mapSize), isDense };
+  const mapSize = Math.floor(Math.min(MOST.map, (width / columns) * 0.8, rowHeight - WORDS[size] - AIR));
+  return { columns, rowHeight, mapSize: Math.max(LEAST[size].map, mapSize), wordsHeight: WORDS[size], isDense };
 }

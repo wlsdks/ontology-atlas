@@ -203,10 +203,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
 function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
-  const isAll = isAllProjectsRoute(useCommittedAddress().pathname);
   const opening = vault.status === "opening" || vault.status === "loading";
-  // It names every open project itself, so the one in front has no place in its bar.
-  if (isAll) return null;
   if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
   if (!SEVERAL_PROJECTS) return <VaultSwitchChip place={place} onNew={onNew} />;
   return (
