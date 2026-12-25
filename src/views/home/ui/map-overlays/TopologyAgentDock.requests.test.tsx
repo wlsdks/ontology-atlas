@@ -16,10 +16,11 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
-/** The app says that it holds no agent: the page's own chat is what these read. */
+/** The app holds no agent program here, so the chat of the map is the page's own. */
 vi.mock('@tauri-apps/api/core', async (importOriginal) => {
   const real = await importOriginal<typeof import('@tauri-apps/api/core')>();
-  return { ...real, invoke: (async (command, ...rest) => (command === 'agent_programs_in_app' ? { programs: [] } : real.invoke(command, ...rest))) as typeof real.invoke };
+  const { invokeOf } = await import('@/tests/helpers/fake-operations');
+  return { ...real, invoke: invokeOf({ agent_programs_in_app: () => ({ programs: [] }) }, (command, input) => real.invoke(command, input as never)) };
 });
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
 /** The built-in chat by its box alone, which is the dock's own. */

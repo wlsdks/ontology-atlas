@@ -29,6 +29,12 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+/** The app holds no agent program here, so the chat of the map is the page's own. */
+vi.mock('@tauri-apps/api/core', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@tauri-apps/api/core')>();
+  const { invokeOf } = await import('@/tests/helpers/fake-operations');
+  return { ...real, invoke: invokeOf({ agent_programs_in_app: () => ({ programs: [] }) }, (command, input) => real.invoke(command, input as never)) };
+});
 vi.mock('use-intl', () => {
   const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key);
   return { useLocale: () => 'en', useTranslations: () => Object.assign(t, { rich: t }) };
