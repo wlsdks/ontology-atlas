@@ -1,5 +1,10 @@
+import { useEffect } from 'react';
+
 import type { ObservedRunsStore } from '@/shared/lib/agent-runs/observed-runs';
 
+import { setWaitsTold } from '@/shared/lib/navigation/waits-told';
+
+import { attention } from '../model/attention-switches';
 import { useAgentAttentionWatch } from '../model/use-agent-attention';
 import { useDiskNews } from '../model/use-disk-news';
 
@@ -7,5 +12,12 @@ import { useDiskNews } from '../model/use-disk-news';
 export function AgentAttentionWatcher({ runs }: { runs: ObservedRunsStore }) {
   useAgentAttentionWatch(runs);
   useDiskNews();
+  const waiting = attention.waiting.use();
+  const byNotice = attention.systemNotification.use();
+  const told = waiting && byNotice;
+  useEffect(() => {
+    setWaitsTold(told);
+    return () => setWaitsTold(false);
+  }, [told]);
   return null;
 }

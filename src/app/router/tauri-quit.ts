@@ -1,6 +1,8 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import { pageSchedules } from '@/shared/lib/navigation/page-schedules';
+import { pageSchedules, subscribePageSchedules } from '@/shared/lib/navigation/page-schedules';
+import { subscribeWaitsTold, waitsAreTold } from '@/shared/lib/navigation/waits-told';
+import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 
 /** Rust's word that the person asked to quit while there is something to ask about (`src-tauri/src/app_shell/quit.rs`). */
 const QUIT_ASKED_EVENT = 'quit-asked';
@@ -30,14 +32,22 @@ export function followQuitAsks(ask: () => void): () => void {
   };
 }
 
-/** What Rust was last told; a page that loads again starts from nothing held and no schedule, on both sides. */
-let told = { held: false, runs: false, nextAt: null as number | null };
+/** What Rust has to know with nobody looking; `src-tauri/src/app_shell/quit.rs` takes it. */
+const told = (held: boolean) => ({
+  held,
+  runsSchedule: pageSchedules().runs,
+  nextScheduleAt: pageSchedules().nextAt,
+  choices: { endsWithWindow: closingPreference.read() === 'quit', tellsOfWaits: waitsAreTold() },
+});
+
+/** A page that loads again starts from nothing held and no schedule, on both sides. */
+let last = JSON.stringify({ held: false, runsSchedule: false, nextScheduleAt: null, choices: { endsWithWindow: false, tellsOfWaits: false } });
 let telling = false;
 
 /**
- * Tells Rust whether a quit must ask here first, so one with nothing to lose or stop never waits for the page, and what the
- * schedules do, for a closed window. One message at a time, always the newest answer, so two quick changes cannot arrive in
- * the wrong order.
+ * Tells Rust whether a quit must ask here first, so one with nothing to lose or stop never waits for the page, and what it
+ * needs once the window is closed: what the schedules do and what the person chose. One message at a time, always the
+ * newest answer, so two quick changes cannot arrive in the wrong order.
  */
 export async function tellQuitAsks(held: () => boolean): Promise<void> {
   const invoke = nativeInvoke();
@@ -45,14 +55,21 @@ export async function tellQuitAsks(held: () => boolean): Promise<void> {
   telling = true;
   try {
     for (;;) {
-      const now = { held: held(), ...pageSchedules() };
-      if (now.held === told.held && now.runs === told.runs && now.nextAt === told.nextAt) return;
-      await invoke('quit_words_held', { held: now.held, runsSchedule: now.runs, nextScheduleAt: now.nextAt });
-      told = now;
+      const now = told(held());
+      const words = JSON.stringify(now);
+      if (words === last) return;
+      await invoke('quit_words_held', now);
+      last = words;
     }
   } catch (error) {
     reportWebviewError('unhandledrejection', error);
   } finally {
     telling = false;
   }
+}
+
+/** Calls `tell` whenever something of the above changed but the words held. Returns the detach. */
+export function followWhatRustKnows(tell: () => void): () => void {
+  const stops = [subscribePageSchedules(tell), subscribeWaitsTold(tell), closingPreference.subscribe(tell)];
+  return () => stops.forEach((stop) => stop());
 }

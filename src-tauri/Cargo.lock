@@ -4369,6 +4369,7 @@ dependencies = [
  "connected-code",
  "control-tower",
  "dirs",
+ "dispatch2",
  "dunce",
  "flate2",
  "folder-answers",

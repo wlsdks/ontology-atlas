@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { noPageSchedules } from '@/shared/lib/navigation/page-schedules';
@@ -29,8 +30,8 @@ it('says once when a schedule starts, ends and is due next', async () => {
   set({ runs: false, nextAt: 9 });
   await tell();
   expect(said()).toEqual([
-    { held: false, runsSchedule: true, nextScheduleAt: 5 },
-    { held: false, runsSchedule: false, nextScheduleAt: 9 },
+    { held: false, runsSchedule: true, nextScheduleAt: 5, choices: { endsWithWindow: false, tellsOfWaits: false } },
+    { held: false, runsSchedule: false, nextScheduleAt: 9, choices: { endsWithWindow: false, tellsOfWaits: false } },
   ]);
 });
 
@@ -45,4 +46,19 @@ it('says the newest once the message under way has arrived', async () => {
   arrive();
   await first;
   expect(said().map((args) => args?.held)).toEqual([true, false]);
+});
+
+it('says what the person chose for a closed window, whenever it changes', async () => {
+  const { followWhatRustKnows, tellQuitAsks } = await import('./tauri-quit');
+  const { closingPreference } = await import('@/shared/lib/preferences/closing-preference');
+  const { setWaitsTold } = await import('@/shared/lib/navigation/waits-told');
+  const tell = vi.fn(() => void tellQuitAsks(() => false));
+  const stop = followWhatRustKnows(tell);
+  closingPreference.write('quit');
+  await vi.waitFor(() => expect(said().at(-1)).toMatchObject({ choices: { endsWithWindow: true, tellsOfWaits: false } }));
+  setWaitsTold(true);
+  await vi.waitFor(() => expect(said().at(-1)).toMatchObject({ choices: { endsWithWindow: true, tellsOfWaits: true } }));
+  stop();
+  closingPreference.write('stay');
+  expect(tell).toHaveBeenCalledTimes(2);
 });

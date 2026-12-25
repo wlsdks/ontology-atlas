@@ -400,3 +400,31 @@ fn a_name_keeps_both_ends_loses_hidden_signs_and_two_of_one_name_show_the_folder
     let called: Vec<&str> = called.values().map(String::as_str).collect();
     assert_eq!(called, ["one/web", "shop", "two/web"]);
 }
+
+#[test]
+fn a_notice_names_the_project_and_where_to_answer() {
+    let sessions = [
+        (1, "/code/shop", Doing::WaitsForLeave),
+        (2, "/code/atlas", Doing::Works),
+    ];
+    let standing = standing(&tower(&[(1, &[]), (5, &sessions)]));
+    let notice = |project| notice(&standing, project, Language::English, &clock);
+    let shop = notice("/code/shop").expect("a session waits there");
+    assert_eq!(shop.title, "shop: waiting for approval since 5s");
+    assert_eq!(shop.body, "Answer in the terminal or app it runs in");
+    assert_eq!(notice("/code/atlas"), None);
+    assert_eq!(notice("/code/gone"), None);
+}
+
+#[test]
+fn a_notice_of_two_waits_counts_them() {
+    let sessions = [
+        (1, "/code/shop", Doing::WaitsForLeave),
+        (2, "/code/shop", Doing::WaitsForAnswer),
+    ];
+    let standing = standing(&tower(&[(1, &sessions)]));
+    let notice = notice(&standing, "/code/shop", Language::English, &clock);
+    let notice = notice.expect("sessions wait there");
+    assert_eq!(notice.title, "shop: 2 sessions waiting for you");
+    assert_eq!(notice.body, "Answer in the terminals or apps they run in");
+}

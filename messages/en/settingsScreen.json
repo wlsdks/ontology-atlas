@@ -28,5 +28,12 @@
     "several": "Ask if several",
     "last": "Last folder",
     "ask": "Always ask"
+  },
+  "closingLabel": "When you close the window",
+  "closingCaption": "Atlas can stay in the menu bar and show when a session needs you. It gives back most of its memory.",
+  "closingKeywords": "close, window, quit, menu bar, background",
+  "closing": {
+    "stay": "Stay in the menu bar",
+    "quit": "Quit Atlas"
   }
 }

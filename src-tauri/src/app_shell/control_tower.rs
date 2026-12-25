@@ -1,6 +1,8 @@
 //! Keeps the control tower's answer true while Atlas runs, and hands each new one to the menu bar.
 //! `tower-watch` decides when to look; here it gets what it reads.
 
+mod long_waits;
+
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
@@ -8,12 +10,14 @@ use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::Moment;
 use futures_util::future::{Either, select};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Wry};
+use tauri_plugin_notification::Notification;
 use tokio::sync::{Notify, oneshot};
-use tokio::time::timeout;
+use tokio::time::timeout_at;
 use tower_watch::{NotAsked, Surroundings, ToldHome, TowerWatch};
 
-use super::tray::{self, Appearance};
+use self::long_waits::LongWaits;
+use super::tray::{self, Appearance, Notice};
 
 /// How soon a menu that stood open is looked at again, to be drawn anew once it is closed.
 const MENU_IS_LOOKED_AT_AGAIN: Duration = Duration::from_millis(500);
@@ -36,6 +40,8 @@ pub(crate) struct Sources {
     pub(crate) open_folder: fn(&AppHandle) -> Option<PathBuf>,
     /// Has something called after another folder was opened there, or closed.
     pub(crate) when_opened: fn(&AppHandle, Box<dyn Fn() + Send + Sync>),
+    /// Whether the person wants a notice of a session that waits for long, and does not look at Atlas.
+    pub(crate) wants_a_notice: fn(&AppHandle) -> bool,
     pub(crate) data_folder: PathBuf,
 }
 
@@ -74,6 +80,7 @@ impl Surroundings for Sources {
 pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
     let (when_switched, when_opened) = (sources.when_switched, sources.when_opened);
     let open_folder = sources.open_folder;
+    let wants_a_notice = sources.wants_a_notice;
     let runtime = tauri::async_runtime::handle();
     let settings = sources.settings();
     let watch = Arc::new(TowerWatch::start(runtime.inner(), &settings, sources));
@@ -97,8 +104,18 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut shown: Option<Appearance> = None;
+        let mut long_waits = LongWaits::default();
         loop {
             let standing = standings.borrow_and_update().clone();
+            // Counted whether or not one is wanted, so that a switch turned on tells nothing of old.
+            let long = long_waits.follow(&standing.answer, Instant::now());
+            if !long.is_empty() && wants_a_notice(&app) {
+                for project in &long {
+                    if let Some(notice) = tray::notice(&standing, project) {
+                        send(&app, notice);
+                    }
+                }
+            }
             let now = tray::appearance(&standing, open_folder(&app).as_deref());
             let mut waits_for_the_menu = false;
             if shown.as_ref() != Some(&now) {
@@ -121,17 +138,29 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
             let next = pin!(standings.changed());
             let again = pin!(draws_again.notified());
             let news = select(next, again);
-            let ended = if waits_for_the_menu {
-                match timeout(MENU_IS_LOOKED_AT_AGAIN, news).await {
+            let menu = waits_for_the_menu.then(|| Instant::now() + MENU_IS_LOOKED_AT_AGAIN);
+            let due = menu.into_iter().chain(long_waits.due_at(Instant::now()));
+            let ended = match due.min() {
+                Some(due) => match timeout_at(due.into(), news).await {
                     Ok(news) => news,
                     Err(_) => continue,
-                }
-            } else {
-                news.await
+                },
+                None => news.await,
             };
             if let Either::Left((Err(_), _)) = ended {
                 return;
             }
         }
     });
+}
+
+/// Hands the system a notice, which it may still not show. The feature that brings the plugin may be gone.
+fn send(app: &AppHandle, notice: Notice) {
+    let Some(plugin) = app.try_state::<Notification<Wry>>() else {
+        return;
+    };
+    let notice = plugin.builder().title(notice.title).body(notice.body);
+    if let Err(error) = notice.show() {
+        log::warn!("menu bar: a long wait could not be told: {error}");
+    }
 }

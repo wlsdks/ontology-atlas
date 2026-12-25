@@ -5,7 +5,8 @@
 //!
 //! No release does this yet ([`STAYS`]): there closing the window ends Atlas.
 
-use std::path::PathBuf;
+use std::fs::OpenOptions;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -14,10 +15,10 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl};
 use super::quit::QuitQuestion;
 use crate::MAIN_WINDOW_LABEL;
 
-/// Set by `ATLAS_STAYS_AFTER_CLOSING=on` when the app is built, until the first use tells the person
-/// that Atlas stays.
+/// Set by `ATLAS_PUBLIC_STAYS_AFTER_CLOSING=on` when the app is built, for the page as well
+/// (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
 const STAYS: bool = cfg!(target_os = "macos")
-    && matches!(option_env!("ATLAS_STAYS_AFTER_CLOSING"), Some(value) if is_on(value));
+    && matches!(option_env!("ATLAS_PUBLIC_STAYS_AFTER_CLOSING"), Some(value) if is_on(value));
 
 const fn is_on(value: &str) -> bool {
     matches!(value.as_bytes(), b"on")
@@ -57,8 +58,19 @@ pub(crate) struct Schedules {
     pub(crate) next: Option<SystemTime>,
 }
 
+/// What the person chose for the time in which nobody looks, as the page last said it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Choices {
+    /// Closing the window ends Atlas.
+    pub(crate) ends_with_window: bool,
+    /// A session that waits for long is told by a notice.
+    pub(crate) tells_of_waits: bool,
+}
+
 #[derive(Debug, Default)]
 struct Standing {
+    choices: Choices,
     page: Page,
     closings: u64,
     schedules: Schedules,
@@ -116,6 +128,9 @@ pub(crate) struct ClosedWindow<R: Runtime = tauri::Wry> {
     has_folder: HasFolder<R>,
 }
 
+/// The file whose presence says that the person was told that Atlas stays.
+const TOLD: &str = "stays-after-closing-told";
+
 impl<R: Runtime> ClosedWindow<R> {
     pub(crate) fn new(has_folder: HasFolder<R>) -> Self {
         Self {
@@ -135,13 +150,40 @@ impl<R: Runtime> ClosedWindow<R> {
 }
 
 /// Whether closing the window leaves Atlas running.
-pub(crate) const fn stays() -> bool {
-    STAYS
+pub(crate) fn stays(app: &AppHandle) -> bool {
+    let closed = app.state::<ClosedWindow>();
+    STAYS && !closed.standing().choices.ends_with_window
 }
+
+/// Whether a session that waits for long is told by a notice.
+#[cfg(target_os = "macos")]
+pub(crate) fn tells_of_waits(app: &AppHandle) -> bool {
+    let closed = app.state::<ClosedWindow>();
+    STAYS && closed.standing().choices.tells_of_waits
+}
+
+/// Whether nobody was told in this folder yet. It says so once: of a folder that takes no file it says
+/// no, so that nobody is told at every closing.
+fn is_first_time(app_data: &Path) -> bool {
+    let told = app_data.join(TOLD);
+    let file = OpenOptions::new().write(true).create_new(true).open(told);
+    file.is_ok()
+}
+
+#[cfg(target_os = "macos")]
+fn tells_the_first_time(app: &AppHandle) {
+    if app.path().app_data_dir().is_ok_and(|it| is_first_time(&it)) {
+        super::tray::says_that_atlas_stays(app);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn tells_the_first_time(_: &AppHandle) {}
 
 /// The person closed the window. `true` when it must not go, as its page still has something to do.
 pub(crate) fn hides(app: &AppHandle) -> bool {
     keep_place_of_window(app);
+    tells_the_first_time(app);
     let holds = app.state::<QuitQuestion>().holds();
     let closed = app.state::<ClosedWindow>();
     let left = left_by(app, closed.has_folder);
@@ -171,11 +213,12 @@ fn left_by(app: &AppHandle, has_folder: HasFolder<tauri::Wry>) -> Option<Left> {
     })
 }
 
-/// The page said what its schedules do, or that it holds nothing any more.
-pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, schedules: Schedules) {
+/// The page said what its schedules do, what the person chose, or that it holds nothing any more.
+pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, schedules: Schedules, choices: Choices) {
     let closed = app.state::<ClosedWindow<R>>();
     let mut standing = closed.standing();
     standing.schedules = schedules;
+    standing.choices = choices;
     if let Page::Hidden(number) = standing.page {
         drop(standing);
         goes_if_done(app, number);
@@ -346,6 +389,7 @@ pub(crate) fn time_of(epoch_ms: u64) -> SystemTime {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_folder::TestFolder;
 
     const NOON: u64 = 1_798_200_000_000;
 
@@ -361,9 +405,17 @@ mod tests {
 
     #[test]
     fn only_a_build_that_asks_for_it_stays() {
-        let asked = option_env!("ATLAS_STAYS_AFTER_CLOSING") == Some("on");
-        assert_eq!(stays(), cfg!(target_os = "macos") && asked);
+        let asked = option_env!("ATLAS_PUBLIC_STAYS_AFTER_CLOSING") == Some("on");
+        assert_eq!(STAYS, cfg!(target_os = "macos") && asked);
         assert!(is_on("on") && !is_on("off") && !is_on(""));
+    }
+
+    #[test]
+    fn a_person_is_told_once_that_atlas_stays() {
+        let app_data = TestFolder::canonical("stays-told");
+        assert!(is_first_time(&app_data));
+        assert!(!is_first_time(&app_data));
+        assert!(!is_first_time(&app_data.join("gone")), "nor every time");
     }
 
     #[test]
