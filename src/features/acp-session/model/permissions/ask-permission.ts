@@ -32,6 +32,8 @@ export interface PendingPermission {
    * card, then this one. `allowRest` answers allow_once and lets the turn's later removals pass too.
    */
   removals?: { slugs: readonly string[]; allowRest: () => void };
+  /** How many answers to it did not arrive, so that it asks again. */
+  lostAnswers?: number;
   /** Passes the user's choice back to the agent. `null` is a rejection. */
   resolve: (optionId: string | null) => void;
 }

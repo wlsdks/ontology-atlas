@@ -9,6 +9,7 @@ import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart } from '.
 
 /** What the page keeps of a turn beside what the app tells of it. */
 export interface HeldTurn {
+  conversation: string;
   start: AcpTurnStart;
   /** What its row says beside the text, until the app tells of the row. */
   shownAs: Pick<Extract<AcpEvent, { kind: 'user' }>, 'shown' | 'fromPerson'>;
@@ -33,8 +34,8 @@ export interface HeldTurn {
 
 export type TurnTerms = Pick<HeldTurn, 'observer' | 'investigation' | 'readOnly' | 'outlivesScreen'>;
 
-export const newTurn = (start: AcpTurnStart, after: number, terms: TurnTerms): HeldTurn => ({
-  start, after, shownAs: {}, id: null, isHeard: false, isClaimed: false, isStopping: false, taskBaseline: null, writes: null, largeAnswers: new Map(), ...terms,
+export const newTurn = (conversation: string, start: AcpTurnStart, after: number, terms: TurnTerms): HeldTurn => ({
+  conversation, start, after, shownAs: {}, id: null, isHeard: false, isClaimed: false, isStopping: false, taskBaseline: null, writes: null, largeAnswers: new Map(), ...terms,
 });
 
 interface TurnWrites {

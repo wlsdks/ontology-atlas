@@ -10,7 +10,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => t
 vi.mock('./AcpChatPanelBody', () => ({ AcpChatPanelBody: () => <p>held by the page</p>, HeldChatPanelBody: () => <p>held by the app</p> }));
 
 /** One answer of the app holds for a page, so each test loads the page anew. */
-async function draw(props: Pick<AcpChatPanelBodyProps, 'runtimeId' | 'mapsTheRest'>) {
+async function draw(props: Pick<AcpChatPanelBodyProps, 'runtimeId' | 'mapsTheRest' | 'autoDecide' | 'fixId'>) {
   const { PanelBody, usePanelBody } = await import('./panel-body');
   const Panel = () => {
     const load = usePanelBody(true);
@@ -35,6 +35,14 @@ it('leaves another program, and every other screen, with the page', async () => 
   expect(await screen.findByText('held by the page')).toBeTruthy();
   cleanup();
   await draw({ runtimeId: 'claude-acp' });
+  expect(await screen.findByText('held by the page')).toBeTruthy();
+});
+
+it('leaves a conversation that a screen has rules over with the page', async () => {
+  await draw({ runtimeId: 'claude-acp', mapsTheRest: true, autoDecide: () => null });
+  expect(await screen.findByText('held by the page')).toBeTruthy();
+  cleanup();
+  await draw({ runtimeId: 'claude-acp', mapsTheRest: true, fixId: 'fix-1' });
   expect(await screen.findByText('held by the page')).toBeTruthy();
 });
 

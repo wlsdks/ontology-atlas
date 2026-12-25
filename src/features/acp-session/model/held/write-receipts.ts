@@ -9,8 +9,8 @@ const ENDS: Readonly<Record<string, 'completed' | 'failed' | 'cancelled'>> = {
 };
 
 export interface WriteReceipts {
-  /** The person answered the card of a write by the Atlas server. */
-  decided: (card: Pick<PendingPermission, 'request' | 'origin'>, decision: AcpWorkDecision, runtimeId: string) => void;
+  /** The person answered the card of a write by the Atlas server. `isOver`: its conversation is no longer read, so how the write ends will not be told. */
+  decided: (card: Pick<PendingPermission, 'request' | 'origin'>, decision: AcpWorkDecision, runtimeId: string, isOver: boolean) => void;
   /** Ends the record of each allowed write whose call ended. */
   settle: (events: readonly AcpEvent[]) => void;
   /** Ends the rest: whether they were written was never told. */
@@ -24,7 +24,7 @@ export function createWriteReceipts(emit: (receipt: AcpWorkReceipt) => void): Wr
     emit(endedReceipt(receipt, how));
   };
   return {
-    decided({ request, origin }, decision, runtimeId) {
+    decided({ request, origin }, decision, runtimeId, isOver) {
       const receipt = workReceipt({
         request, origin, decision, runtimeId,
         sessionId: origin?.turn?.sessionId ?? null,
@@ -34,7 +34,9 @@ export function createWriteReceipts(emit: (receipt: AcpWorkReceipt) => void): Wr
         appliedWithoutReview: false,
       });
       emit(receipt);
-      if (decision === 'allowed') open.set(receipt.id, { call: request.toolCallId, receipt });
+      if (decision !== 'allowed') return;
+      open.set(receipt.id, { call: request.toolCallId, receipt });
+      if (isOver) end(receipt.id, receipt, 'cancelled');
     },
     settle(events) {
       for (const [id, { call, receipt }] of open) {

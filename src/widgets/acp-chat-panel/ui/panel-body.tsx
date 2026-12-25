@@ -5,7 +5,8 @@ import { askProgramsInApp, useIsInApp } from '@/features/acp-session';
 import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
 
 type ChatPanelBody = typeof import('./AcpChatPanelBody').AcpChatPanelBody;
-type BodyLoad = { body: ChatPanelBody; held: ChatPanelBody } | { failure: unknown };
+type HeldPanelBody = typeof import('./AcpChatPanelBody').HeldChatPanelBody;
+type BodyLoad = { body: ChatPanelBody; held: HeldPanelBody } | { failure: unknown };
 
 /** Kept once the module has arrived, so a panel mounted later draws the body in its first render. */
 let loadedBody: BodyLoad | null = null;
@@ -49,9 +50,10 @@ export function PanelBody({ load, ...props }: { load: BodyLoad } & AcpChatPanelB
   return props.mapsTheRest ? <MapPanelBody {...load} {...props} /> : <load.body {...props} />;
 }
 
-/** The conversation of the map, which the app holds for some programs. No rule of a screen decides its writes. */
-function MapPanelBody({ body: InPage, held: InApp, ...props }: { body: ChatPanelBody; held: ChatPanelBody } & AcpChatPanelBodyProps) {
+/** The conversation of the map, which the app holds for some programs. One that a screen has rules over stays with the page. */
+function MapPanelBody({ body: InPage, held: InApp, ...props }: { body: ChatPanelBody; held: HeldPanelBody } & AcpChatPanelBodyProps) {
   const isInApp = useIsInApp(props.runtimeId);
+  const { autoDecide, fixId, ...ofMap } = props;
   if (isInApp === null) return null;
-  return isInApp ? <InApp {...props} /> : <InPage {...props} />;
+  return isInApp && !autoDecide && !fixId ? <InApp {...ofMap} /> : <InPage {...props} />;
 }

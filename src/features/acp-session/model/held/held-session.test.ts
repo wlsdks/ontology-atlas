@@ -46,7 +46,11 @@ class App {
   startsWith: ConversationShown = { ...present(), program: PROGRAM };
   onPrompt: (text: string) => void = (text) => this.works(text);
   answersWith: 'done' | 'request-not-undoable' = 'done';
+  startEnds: 'done' | 'unknown' = 'done';
   private tell: ((item: ConversationItem) => void) | null = null;
+  /** The app's name for a turn it did not tell of yet. */
+  turnTaken: number | null = null;
+  streamRefused = false;
   private row = 0;
   private turn = 0;
 
@@ -61,6 +65,7 @@ class App {
       agent_start: {
         offer: (input) => (this.started.push(input), { shown: { conversation: input.conversation ?? `talk-${this.started.length}` } }),
         press: () => {
+          if (this.startEnds === 'unknown') return [{ kind: 'unknown' }];
           this.tell?.({ kind: 'program', program: PROGRAM });
           return [{ kind: 'done', did: null }];
         },
@@ -78,7 +83,7 @@ class App {
         press: () => {
           this.prompts.push(text);
           this.onPrompt(text);
-          return [{ kind: 'done', did: { turn: this.turn } }];
+          return [{ kind: 'done', did: { turn: this.turnTaken ?? this.turn } }];
         },
       },
       request_answer: {
@@ -92,6 +97,7 @@ class App {
       },
       agent_conversation: {
         open: (_, { snapshot, item }) => {
+          if (this.streamRefused) throw { code: 'atlas-defect', class: 'defect', retry: { kind: 'never' } };
           snapshot(structuredClone(this.startsWith));
           this.tell = item;
         },
@@ -227,6 +233,69 @@ describe('a conversation the app holds', () => {
     expect(session.read().turnStopping).toBe(true);
   });
 
+  it('stops a turn at the agent once its name is told, by the answer or by the stream', async () => {
+    const session = await opened();
+    app.turnTaken = 1;
+    app.onPrompt = () => {};
+    const sent = session.send('Go.');
+    await vi.waitFor(() => expect(app.prompts).toHaveLength(1));
+    session.stopTurn();
+    await sent;
+    expect(app.stopped).toEqual([1]);
+    app.works('Go.');
+    expect(app.stopped).toEqual([1]);
+    expect(session.read().turnStopping).toBe(true);
+  });
+
+  it('stops the turn at once when the person stops the agent, before it is known what else runs', async () => {
+    const session = await opened();
+    await session.send('Go.');
+    let tell: (running: boolean) => void = () => {};
+    native.leftRunning.mockImplementation(() => new Promise((resolve) => { tell = resolve; }));
+    const stopping = session.stop();
+    await settled();
+    expect([app.stopped, app.ended]).toEqual([[1], []]);
+    tell(false);
+    await stopping;
+    expect(app.ended).toEqual([['talk-1', 'nothing']]);
+  });
+
+  it('ends what it can no longer read or cannot tell the start of, before it starts another', async () => {
+    const session = createHeldSession(wishes());
+    app.streamRefused = true;
+    await session.start();
+    await vi.waitFor(() => expect(app.ended).toEqual([['talk-1', 'nothing']]));
+    expect(session.read()).toMatchObject({ status: 'error', error: 'atlas-defect' });
+    app.streamRefused = false;
+    app.startEnds = 'unknown';
+    await session.retry();
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-start-unknown' });
+    await vi.waitFor(() => expect(app.ended.map(([conversation]) => conversation)).toEqual(['talk-1', 'talk-2']));
+  });
+
+  it('rests on another conversation while the folder is taken', async () => {
+    const options = wishes();
+    const session = createHeldSession(options);
+    await session.start();
+    await settled();
+    app.opens();
+    session.wish({ ...options, folderHeld: true });
+    await session.switchSession('S9');
+    expect([session.read().status, app.started.length]).toEqual(['idle', 1]);
+  });
+
+  it('forgets what an earlier program said of its mode once another runs', async () => {
+    const session = await opened();
+    app.says({ kind: 'remark', remark: { kind: 'holder', says: { kind: 'gate-off' } } } as never);
+    await session.send('Go.');
+    app.rests();
+    app.changed({ kind: 'offers', offers: { models: [], modes: [{ id: 'default', name: 'Default' }], uncheckedModes: [], unnamedModes: 0 } } as never);
+    app.changed({ kind: 'mode', mode: 'default' });
+    await session.reopen();
+    app.opens();
+    expect(await session.sendInvestigation('Look.', { runtimeId: 'claude-acp', revalidate: async () => true } as never)).toBe(true);
+  });
+
   it('shows a card with what was judged, answers it once, and keeps the record of the write', async () => {
     const kept: AcpWorkReceipt[] = [];
     const session = await opened({ onWorkReceipt: (receipt) => kept.push(receipt) });
@@ -253,6 +322,44 @@ describe('a conversation the app holds', () => {
     expect(session.read().pending).toBeNull();
     await settled();
     expect(session.read().pending?.request.requestId).toBe(7);
+  });
+
+  it('asks again and says so when an answer was lost, and records a refusal only once the app took it', async () => {
+    const receipts: AcpWorkReceipt[] = [];
+    const session = await opened({ onWorkReceipt: (receipt) => receipts.push(receipt) });
+    await session.send('Go.');
+    app.changed({ kind: 'card-opened', card: card({ toldTool: { server: 'atlas-vault', tool: 'patch_concept' } }) });
+    app.answersWith = 'request-not-undoable';
+    session.read().pending!.resolve('no');
+    await settled();
+    expect(session.read().pending).toMatchObject({ lostAnswers: 1 });
+    expect(receipts).toEqual([]);
+    app.answersWith = 'done';
+    session.read().pending!.resolve('no');
+    await settled();
+    expect(receipts.map(({ decision }) => decision)).toEqual(['rejected']);
+  });
+
+  it('allows the rest of a turn by the option that allows once', async () => {
+    const session = await opened();
+    await session.send('Go.');
+    const options = [{ optionId: 'always', kind: 'allow_always' }, { optionId: 'allow', kind: 'allow_once' }];
+    app.changed({ kind: 'card-opened', card: card({ because: { kind: 'removals', concepts: ['a', 'b'] }, allowing: ['always', 'allow'], request: { ...card().request as object, options } }) });
+    session.read().pending!.removals!.allowRest();
+    await settled();
+    expect(app.answers).toMatchObject([{ option: 'allow', allowsLaterRemovals: true }]);
+  });
+
+  it('ends the record of a write that was allowed just before the screen went', async () => {
+    const receipts: AcpWorkReceipt[] = [];
+    const session = await opened({ onWorkReceipt: (receipt) => receipts.push(receipt) });
+    await session.send('Go.');
+    app.changed({ kind: 'card-opened', card: card({ toldTool: { server: 'atlas-vault', tool: 'patch_concept' } }) });
+    session.read().pending!.resolve('allow');
+    session.dispose();
+    await settled();
+    expect(app.answers).toHaveLength(1);
+    expect(receipts.map(({ result }) => result)).toEqual(['pending', 'cancelled']);
   });
 
   it('refuses without an option of the program', async () => {

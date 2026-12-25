@@ -35,19 +35,36 @@ export async function offerStart(input: Sent<AgentStartInput>): Promise<StartOff
   return { kind: 'offered', conversation: start.shown.conversation, begin: async () => endedOf(await press(start)) };
 }
 
-/** The conversations this page began since it was loaded. */
-const begunHere = new Set<string>();
-export const noteBegunHere = (conversation: string) => void begunHere.add(conversation);
+/** The conversations this page holds or held since it was loaded. */
+const heldHere = new Set<string>();
+export const noteHeldHere = (conversation: string) => void heldHere.add(conversation);
+
+/** What a screen wants to hold; `session` names the agent's own conversation where the person picked one. */
+interface Wanted {
+  runtimeId: string;
+  vaultRoot: string;
+  session: string | null;
+}
 
 let leftBehind: Promise<void> | null = null;
 
-/** Ends, once, what the page of this window held before it was loaded again: nothing shows it any more. */
-export function endLeftBehind(window: string): Promise<void> {
-  leftBehind ??= (async () => {
+/**
+ * The conversation that this window held before its page was loaded again, where it is the one the
+ * screen wants and its program still runs. The others are ended, once: no screen would show them.
+ */
+export async function takeLeftBehind(window: string, wanted: Wanted | null): Promise<string | null> {
+  if (leftBehind !== null) return leftBehind.then(() => null);
+  let taken: string | null = null;
+  leftBehind = (async () => {
     const held = await call('agent_conversations', {});
     if (held.kind === 'failed') return;
-    const orphans = held.value.filter((one) => one.window === window && !begunHere.has(one.conversation));
-    await Promise.all(orphans.map(({ conversation }) => act('agent_end', { conversation, keeps: 'nothing' })));
+    const left = held.value.filter((one) => one.window === window && !heldHere.has(one.conversation));
+    taken = left.find((one) => wanted !== null && one.stands !== 'no-program' && one.fix === null
+      && one.runtime === wanted.runtimeId && one.vaultPath === wanted.vaultRoot
+      && (wanted.session === null || one.session === wanted.session))?.conversation ?? null;
+    if (taken !== null) heldHere.add(taken);
+    await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => act('agent_end', { conversation, keeps: 'nothing' })));
   })();
-  return leftBehind;
+  await leftBehind;
+  return taken;
 }

@@ -29,6 +29,8 @@ interface AskedIn {
  */
 export function createCardAnswers(now: () => AskedIn | null, receipts: WriteReceipts, changed: () => void) {
   const answered = new Set<number>();
+  /** How often an answer of a card did not reach the app. */
+  const lost = new Map<number, number>();
   let shown: { card: Card; pending: PendingPermission } | null = null;
   let approvedWrite: AcpPermissionRequest | null = null;
   let settling: CancelDelay | null = null;
@@ -45,16 +47,16 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
       settling = null;
       if (isStale()) return;
       const sent = await act('request_answer', { conversation, card: card.id, option, allowsLaterRemovals });
-      if (sent.kind === 'done') {
-        if (isWrite && isAllowed) receipts.decided(asked, 'allowed', runtimeId);
-      } else if (!isStale()) {
+      const isTaken = sent.kind === 'done' || (sent.code === null && isAllowed);
+      if (isWrite && isTaken) receipts.decided(asked, isAllowed ? 'allowed' : 'rejected', runtimeId, isStale());
+      if (sent.kind !== 'done' && !isStale()) {
         answered.delete(card.id);
+        lost.set(card.id, (lost.get(card.id) ?? 0) + 1);
         shown = null;
         approvedWrite = null;
         changed();
       }
     };
-    if (isWrite && !isAllowed) receipts.decided(asked, 'rejected', runtimeId);
     approvedWrite = isWrite && isAllowed ? asked.request : null;
     changed();
     if (approvedWrite !== null && approvalSettleMs > 0) settling = holdFor(() => void send(), approvalSettleMs);
@@ -71,10 +73,11 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
       taskBaseline: turn?.taskBaseline ?? null,
     };
     const given = (option: string | null, allowsLaterRemovals = false) => answer(card, { request, origin }, option, allowsLaterRemovals);
-    const allows = card.allowing[0] ?? null;
+    const once = request.options.find(({ kind, optionId }) => kind === 'allow_once' && card.allowing.includes(optionId))?.optionId ?? null;
     return {
       request, origin,
-      ...(card.because.kind === 'removals' ? { removals: { slugs: card.because.concepts, allowRest: () => given(allows, true) } } : {}),
+      lostAnswers: lost.get(card.id) ?? 0,
+      ...(card.because.kind === 'removals' && once !== null ? { removals: { slugs: card.because.concepts, allowRest: () => given(once, true) } } : {}),
       resolve: (option) => given(option),
     };
   };
@@ -107,6 +110,7 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
     forget() {
       hold();
       answered.clear();
+      lost.clear();
       shown = null;
       approvedWrite = null;
     },

@@ -12,20 +12,22 @@ export interface RowsReader {
   read: (rows: readonly Row[]) => AcpEvent[];
   /** Draws a row not read yet under a name the page gave it before the app told of it. */
   name: (row: RowId, id: string) => void;
+  nameOf: (row: RowId) => string;
 }
 
 /** `serverGate`: the Atlas server asks before a vault write whatever mode the program is in. */
 export function createRowsReader(conversation: string, serverGate: () => boolean): RowsReader {
   const made = new WeakMap<Row, AcpEvent>();
   const names = new Map<RowId, string>();
+  const nameOf = (row: RowId) => names.get(row) ?? `${conversation}/${row}`;
   const eventOf = (row: Row) => {
     const known = made.get(row);
     if (known !== undefined) return known;
-    const event = shownRow(row, names.get(row.id) ?? `${conversation}/${row.id}`, serverGate());
+    const event = shownRow(row, nameOf(row.id), serverGate());
     made.set(row, event);
     return event;
   };
-  return { read: (rows) => rows.map(eventOf), name: (row, id) => void names.set(row, id) };
+  return { read: (rows) => rows.map(eventOf), name: (row, id) => void names.set(row, id), nameOf };
 }
 
 function shownRow({ body }: Row, id: string, serverGate: boolean): AcpEvent {

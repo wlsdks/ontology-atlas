@@ -7,8 +7,8 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
-import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
-import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
+import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
+import type { InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
 import type { PendingPermission } from '../permissions/ask-permission';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
@@ -17,14 +17,12 @@ import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { rememberStandsApart } from '../session-choices/remembered-choices';
 import type { AcpSlashCommand } from '../session-choices/slash-commands';
 import type { AcpSessionSummary } from '../session-summaries';
-import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import { isErrorEcho } from '../trouble/error-echo';
-import type { AcpTurnCompletion, AcpTurnStart } from '../turns/acp-turn';
-import type { RequestAuthor } from '../turns/send-turn';
 import { createCardAnswers } from './card-answers';
-import { act, endLeftBehind, noteBegunHere, offerStart } from './conversation-calls';
+import { act, noteHeldHere, offerStart, takeLeftBehind } from './conversation-calls';
 import { take } from './held-conversation';
-import { endingOf, newTurn, noteLargeAnswer, tellObserver, turnWrites, type HeldTurn, type TurnTerms } from './held-turn';
+import { noteLargeAnswer } from './held-turn';
+import { createTurns, type RequestAuthor, type TurnWishes } from './held-turns';
 import { latest } from './latest';
 import { createLeftRunning } from './left-running';
 import { rememberItem, rememberTold } from './remember-told';
@@ -33,15 +31,11 @@ import { shownChoices, shownCommands, shownDiagnostics, shownDownload, shownErro
 import { startInput, windowLabel, type StartsFrom, type StartWishes } from './start-input';
 import { createWriteReceipts } from './write-receipts';
 
-export interface HeldSessionOptions extends Omit<StartWishes, 'vaultRoot'> {
+export interface HeldSessionOptions extends Omit<StartWishes, 'vaultRoot'>, TurnWishes {
   runtimeLabel: string | null;
   vaultRoot: string | null;
   approvalSettleMs: number;
   onWorkReceipt: ((receipt: AcpWorkReceipt) => void) | undefined;
-  onTurnStarted: ((turn: AcpTurnStart) => ((turn: AcpTurnCompletion) => void | Promise<void>) | null) | undefined;
-  captureTaskBaseline: ((turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>) | undefined;
-  turnReadOnly: ((turn: AcpTurnStart) => boolean) | undefined;
-  turnOutlivesScreen: ((turn: AcpTurnStart) => boolean) | undefined;
   standsApart: boolean;
   putAway: boolean;
   onWorkEnded: ((known: boolean) => void) | undefined;
@@ -109,8 +103,6 @@ export function createHeldSession(first: HeldSessionOptions) {
   let shown = NOTHING_HELD;
   const listeners = new Set<() => void>();
   let held: Held | null = null;
-  let turn: HeldTurn | null = null;
-  let past: HeldTurn | null = null;
   /** Goes up whenever the screen lets go of what it held, so a step begun before it finds itself late. */
   let generation = 0;
   let isStarting = false;
@@ -127,6 +119,8 @@ export function createHeldSession(first: HeldSessionOptions) {
   /** This start brought a conversation that takes a request. */
   let isOpened = false;
   let undrawn: CancelDelay | null = null;
+  /** The last end asked of the app: the next program of this screen starts after it. */
+  let ending: Promise<unknown> = Promise.resolve();
   const receipts = createWriteReceipts((receipt) => {
     try {
       wishes.onWorkReceipt?.(receipt);
@@ -136,7 +130,7 @@ export function createHeldSession(first: HeldSessionOptions) {
   });
 
   const leftRunning = createLeftRunning(() => held?.present ?? null);
-  const cards = createCardAnswers(() => (held?.present ? { conversation: held.conversation, present: held.present, turn, generation, wishes } : null), receipts, () => draw());
+  const cards = createCardAnswers(() => (held?.present ? { conversation: held.conversation, present: held.present, turn: turns.current(), generation, wishes } : null), receipts, () => draw());
   const choicesOf = latest(shownChoices);
   const commandsOf = latest(shownCommands);
   const planOf = latest(shownPlan);
@@ -147,8 +141,6 @@ export function createHeldSession(first: HeldSessionOptions) {
     listeners.forEach((listener) => listener());
   };
 
-  const lastRow = () => held?.present?.view.rows.at(-1)?.id ?? 0;
-
   /** The rows, and the request that is on its way under them. */
   const eventsNow = (): AcpEvent[] => {
     const present = held?.present;
@@ -157,6 +149,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     // An agent tells its history again in one piece: until then the rows of before stand.
     if (rows.length === 0 && (isStarting || phase.kind === 'starting')) return shown.events;
     const events = held!.rows.read(echoes.size === 0 ? rows : rows.filter(({ id }) => !echoes.has(id)));
+    const turn = turns.current();
     if (turn && !turn.isClaimed) events.push({ kind: 'user', id: turn.start.userEventId, text: turn.start.text, ...turn.shownAs });
     return events;
   };
@@ -165,6 +158,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     undrawn = null;
     const present = held?.present ?? null;
     const view = present?.view;
+    const turn = turns.current();
     const opening = isStarting ? 'starting' as const : null;
     const error = opening ? null : refusal ?? (present && shownError(present));
     const events = eventsNow();
@@ -200,137 +194,30 @@ export function createHeldSession(first: HeldSessionOptions) {
 
   // ---- turns
 
-  const finishTurn = (ending: Pick<AcpTurnCompletion, 'outcome' | 'stopReason'>) => {
-    const over = turn;
-    if (!over) return;
-    over.writes?.end();
-    const events = eventsNow();
-    turn = null;
-    past = over;
-    if (ending.outcome === 'completed') publish({ retriedError: null });
-    void tellObserver(over, ending, events).then((failure) => {
-      if (failure !== null) said.push(failure);
-    });
+  const isGateOff = () => {
+    const after = leftRunning.programAfter();
+    const told = held?.present?.view.rows.filter(({ id }) => id > after) ?? [];
+    return (held?.rows.read(told) ?? []).some((event) => event.kind === 'notice' && GATE_IS_OFF.has(event.text));
   };
 
-  /** The agent goes on by itself: a command it had left running ended. It works under the terms of the request before. */
-  const ownTurn = (sessionId: string): HeldTurn => {
-    const before = past?.start.sessionId === sessionId ? past : null;
-    const { runtimeId, vaultRoot } = wishes;
-    const start = { runtimeId, vaultRoot, sessionId, userEventId: before?.start.userEventId ?? '', text: before?.start.text ?? '', startedAt: new Date().toISOString() };
-    const terms = { observer: null, investigation: before?.investigation === true, readOnly: before?.readOnly === true, outlivesScreen: true };
-    return { ...newTurn(start, lastRow(), terms), isClaimed: true };
-  };
+  const turns = createTurns(
+    () => ({ held, generation, isStarting, isChoosing: choosing > 0, choices: shown.choices, isGateOff, wishes }),
+    {
+      events: () => eventsNow(),
+      begins() {
+        publish({ lastTurnUpdateAt: Date.now() });
+        draw();
+      },
+      changed: () => draw(),
+      taken: () => { hasLostItsMode = false; },
+      completed: () => publish({ retriedError: null }),
+      say: (line) => { said.push(line); },
+    },
+  );
 
-  /** The request of this page's turn keeps the name the page gave it once the app tells of it. */
-  const claimRequest = ({ view: { rows } }: ConversationShown) => {
-    if (!turn || turn.isClaimed) return;
-    const { start, after } = turn;
-    const row = rows.findLast(({ id, body }) => id > after && body.kind === 'person' && body.request.text === start.text);
-    if (!row) return;
-    held?.rows.name(row.id, start.userEventId);
-    turn.isClaimed = true;
-  };
-
-  /** Brings the turn of this page to what the app tells of it. `isWhole`: it was told all at once, so what came between is unknown. */
-  const followTurn = (present: ConversationShown, isWhole: boolean) => {
-    const { phase, session, lastTurn } = present.view;
-    claimRequest(present);
-    if (phase.kind !== 'working') {
-      if (turn && (turn.isHeard || (isWhole && turn.isClaimed))) finishTurn(endingOf(lastTurn));
-      return;
-    }
-    if (turn?.isHeard && turn.id !== phase.turn) finishTurn(endingOf(lastTurn));
-    if (session === null) return;
-    turn ??= ownTurn(session);
-    if (turn.id === null) {
-      turn.id = phase.turn;
-      // Pressed before the app had a name for the turn.
-      if (turn.isStopping && held) void call('agent_turn_stop', { conversation: held.conversation, turn: turn.id });
-    }
-    turn.isHeard = true;
-    if (phase.stage === 'stopping') turn.isStopping = true;
-    if (phase.stage !== 'preparing' && turn.writes === null && wishes.vaultRoot) turn.writes = turnWrites(wishes.vaultRoot, session, !isUndoMissing(turn.after));
-  };
-
-  const isUndoMissing = (after: number) => (held?.present?.view.rows ?? []).some(({ id, body }) =>
-    id > after && body.kind === 'remark' && body.remark.kind === 'holder' && body.remark.says.kind === 'undo-unavailable');
-
-  const isGateOff = () => shown.events.slice(-Math.max(0, lastRow() - leftRunning.programAfter())).some((event) => event.kind === 'notice' && GATE_IS_OFF.has(event.text));
-
-  const mayInvestigate = (guard: InvestigationSendGuard) => guard.runtimeId === wishes.runtimeId && choosing === 0
-    && (held?.present?.view.cards.length ?? 0) === 0
-    && investigationPermissionVerified(wishes.runtimeId, shown.choices, vaultWriteConsentOn(wishes.mcpServers), isGateOff());
-
-  const baselineOf = async (start: AcpTurnStart): Promise<TaskBaselineCaptureResult | null> => {
-    if (!wishes.captureTaskBaseline) return null;
-    try {
-      return await wishes.captureTaskBaseline(start);
-    } catch (error) {
-      said.push(`task-baseline: ${error instanceof Error ? error.message : String(error)}`);
-      return unavailableTaskBaseline(start.startedAt, start.vaultRoot ?? '', [], ['capture_failed']);
-    }
-  };
-
-  /** Why the turn must not reach the agent after all, once what it starts from is known. */
-  const heldBack = async (current: HeldTurn, guard: InvestigationSendGuard | undefined, at: number): Promise<string | null> => {
-    const { start } = current;
-    current.taskBaseline = await baselineOf(start);
-    const reasons = current.taskBaseline?.status === 'unavailable' ? current.taskBaseline.reasons : [];
-    if (guard && !(mayInvestigate(guard) && await guard.revalidate().catch(() => false) && mayInvestigate(guard))) return 'investigation_context_changed';
-    if (reasons.some((reason) => reason === 'context_changed' || reason === 'membership_changed')) return 'capture_context_changed';
-    return generation !== at || turn !== current || current.isStopping ? 'capture_cancelled' : null;
-  };
-
-  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person'): Promise<boolean> => {
-    const view = held?.present?.view;
-    if (!held || !view?.session || isStarting || turn || !text.trim()) return false;
-    if (view.phase.kind !== 'ready' && view.phase.kind !== 'failed') return false;
-    if (guard && (view.phase.kind !== 'ready' || !mayInvestigate(guard))) return false;
-    const at = generation;
-    const { conversation } = held;
-    const { runtimeId, vaultRoot } = wishes;
-    const start: AcpTurnStart = { runtimeId, vaultRoot, sessionId: view.session, userEventId: nextEventId(), text, startedAt: new Date().toISOString() };
-    let observer: TurnTerms['observer'] = null;
-    try {
-      observer = wishes.onTurnStarted?.(start) ?? null;
-    } catch (error) {
-      said.push(`analysis-capture: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    const readOnly = wishes.turnReadOnly?.(start) === true;
-    const terms = { observer, readOnly, investigation: guard !== undefined, outlivesScreen: wishes.turnOutlivesScreen?.(start) === true };
-    const current: HeldTurn = { ...newTurn(start, lastRow(), terms), shownAs: { ...(shownAs ? { shown: shownAs } : {}), ...(author === 'person' ? { fromPerson: true } : {}) } };
-    turn = current;
-    publish({ lastTurnUpdateAt: Date.now() });
-    draw();
-    const notSent = async () => {
-      const why = await heldBack(current, guard, at);
-      if (why !== null) return why;
-      const sent = await act('agent_prompt', {
-        conversation, text, shown: shownAs ?? null, author: author === 'person' ? 'person' : 'atlas',
-        readsOnly: readOnly || guard !== undefined, isOnTheOrganization: false, wantsLargeAnswers: observer !== null,
-      });
-      if (sent.kind === 'refused') return sent.code ?? 'prompt-unknown';
-      hasLostItsMode = false;
-      current.id ??= sent.did.turn;
-      return null;
-    };
-    const why = await notSent();
-    // Told meanwhile that its own request was worked on, it went, whatever the answer was.
-    if (why === null || (current.isHeard && current.isClaimed)) return true;
-    if (turn !== current) return false;
-    finishTurn({ outcome: 'cancelled', stopReason: why });
-    if (held?.present) followTurn(held.present, false);
-    draw();
-    return false;
-  };
-
-  /** Rust refuses all it asks from now on, and ends a program that does not stop. */
   const stopTurn = () => {
-    if (!turn || turn.isStopping) return;
-    turn.isStopping = true;
+    if (!turns.stop()) return;
     cards.hold();
-    if (held && turn.id !== null) void call('agent_turn_stop', { conversation: held.conversation, turn: turn.id });
     draw();
   };
 
@@ -350,15 +237,15 @@ export function createHeldSession(first: HeldSessionOptions) {
       const last = rows.at(-1);
       if (last?.body.kind === 'agent' && isErrorEcho(last.body.text, shownError(present))) echoes.add(last.id);
     }
-    followTurn(present, isWhole);
+    turns.follow(isWhole);
   };
 
   const hear = (present: ConversationShown, item: ConversationItem) => {
     if (item.kind === 'program') leftRunning.begins();
-    else if (item.kind === 'changed' && item.change.kind === 'large-answer') noteLargeAnswer(turn, item.change);
+    else if (item.kind === 'changed' && item.change.kind === 'large-answer') noteLargeAnswer(turns.current(), item.change);
     rememberItem(item, present.view.session, wishes);
     if (item.kind === 'not-started' || (item.kind === 'changed' && item.change.kind === 'phase')) hearPhase(present, false);
-    else if (item.kind === 'changed' && item.change.kind === 'row') claimRequest(present);
+    else if (item.kind === 'changed' && item.change.kind === 'row') turns.claimRequest();
   };
 
   const attach = (conversation: string) => {
@@ -371,13 +258,13 @@ export function createHeldSession(first: HeldSessionOptions) {
         mine.present = snapshot;
         rememberTold(snapshot, wishes);
         hearPhase(snapshot, true);
-        if (turn) publish({ lastTurnUpdateAt: Date.now() });
+        if (turns.current()) publish({ lastTurnUpdateAt: Date.now() });
         draw();
       },
       onItem(item) {
         if (held !== mine || !mine.present) return;
         take(mine.present, item);
-        if (turn) shown = { ...shown, lastTurnUpdateAt: Date.now() };
+        if (turns.current()) shown = { ...shown, lastTurnUpdateAt: Date.now() };
         // Text comes in many small pieces, and each drawing goes over the whole conversation.
         if (item.kind === 'changed' && item.change.kind === 'row' && item.change.change.kind === 'joined') return drawSoon();
         hear(mine.present, item);
@@ -385,7 +272,11 @@ export function createHeldSession(first: HeldSessionOptions) {
       },
       onFailed({ code }) {
         if (held !== mine) return;
-        letGo();
+        const session = mine.present?.view.session ?? null;
+        if (code === 'conversation-gone') letGo();
+        else void stop();
+        // The next start goes on with what was said.
+        if (session !== null) opens = { session };
         refusal = code;
         draw();
       },
@@ -398,7 +289,9 @@ export function createHeldSession(first: HeldSessionOptions) {
   const letGo = () => {
     generation += 1;
     cards.hold();
-    finishTurn({ outcome: 'cancelled', stopReason: 'session_closed' });
+    // What it asks while the page looks whether a command still runs is refused.
+    turns.stop();
+    turns.finish({ outcome: 'cancelled', stopReason: 'session_closed' });
     receipts.close();
     const events = eventsNow().map(cutShort);
     held?.close();
@@ -408,6 +301,11 @@ export function createHeldSession(first: HeldSessionOptions) {
     isStarting = false;
     fetched = null;
     publish({ events, approvedOntologyWrite: null, reportedPlan: null });
+  };
+
+  const wantsLeft = (vaultRoot: string) => {
+    if (opens === 'blank') return null;
+    return { runtimeId: wishes.runtimeId, vaultRoot, session: opens === 'as-the-screen-says' ? wishes.resumeFirst : opens.session };
   };
 
   const begin = async (conversation: string | null) => {
@@ -438,27 +336,33 @@ export function createHeldSession(first: HeldSessionOptions) {
     }
     if (isStale()) return;
     fetched = null;
-    await Promise.all([endLeftBehind(windowLabel()), tellAsking()]);
-    if (isStale()) return;
+    const [left] = await Promise.all([takeLeftBehind(windowLabel(), wantsLeft(vaultRoot)), tellAsking(), ending]);
+    if (isStale()) return void (left && act('agent_end', { conversation: left, keeps: 'nothing' }));
+    if (left !== null) return attach(left);
     const offered = await offerStart(startInput({ ...wishes, vaultRoot }, { conversation, opens, hasLostItsMode }));
     if (offered.kind === 'refused') return fail(offered.code);
     if (isStale()) return;
-    noteBegunHere(offered.conversation);
+    noteHeldHere(offered.conversation);
     const began = await offered.begin();
     if (isStale()) return void act('agent_end', { conversation: offered.conversation, keeps: 'nothing' });
     // The app holds the conversation of a program that did not start, and tells why.
-    if (began.kind === 'refused' && began.code !== 'agent-program-failed') return fail(began.code ?? 'agent-start-unknown');
+    if (began.kind === 'refused' && began.code !== 'agent-program-failed') {
+      if (began.code === null) void endAgent(offered.conversation, 'nothing', false);
+      return fail(began.code ?? 'agent-start-unknown');
+    }
     if (held === null) attach(offered.conversation);
   };
 
   const start = async () => {
-    if (!wishes.vaultRoot || isDisposed || wishes.folderHeld || held || isStarting) return;
+    if (!wishes.vaultRoot || isDisposed || wishes.folderHeld || held || isStarting) return draw();
     await begin(null);
   };
 
   /** Every ending of the agent passes here, so one that nobody was `asked` about says what else it ended. */
   const endAgent = async (conversation: string, keeps: 'nothing' | 'what-was-said', running: boolean | null) => {
-    const ended = await act('agent_end', { conversation, keeps });
+    const asked = act('agent_end', { conversation, keeps });
+    ending = asked;
+    const ended = await asked;
     if (ended.kind === 'refused' && ended.code !== 'conversation-gone') reportWebviewError('unhandledrejection', new Error(`agent_end: ${ended.code ?? 'unknown'}`));
     if (running !== false) wishes.onWorkEnded?.(running === true);
   };
@@ -490,7 +394,7 @@ export function createHeldSession(first: HeldSessionOptions) {
   };
 
   const restOn = (session: string): Promise<void> | null => {
-    if (turn || (held?.present?.view.cards.length ?? 0) > 0) return null;
+    if (turns.current() || (held?.present?.view.cards.length ?? 0) > 0) return null;
     const now = held?.present?.view.session ?? (typeof opens === 'object' ? opens.session : null);
     if (now === session) return null;
     return leaveFor(session).then((isMine) => {
@@ -556,13 +460,13 @@ export function createHeldSession(first: HeldSessionOptions) {
     },
     start, stop, reopen, retry, switchSession, restOn, stopTurn, rest,
     leftRunning: leftRunning.ask,
-    send: (text: string, shownAs?: string, author?: RequestAuthor) => send(text, undefined, shownAs, author),
-    sendInvestigation: (text: string, guard: InvestigationSendGuard, shownAs?: string) => send(text, guard, shownAs),
+    send: (text: string, shownAs?: string, author?: RequestAuthor) => turns.send(text, undefined, shownAs, author),
+    sendInvestigation: (text: string, guard: InvestigationSendGuard, shownAs?: string) => turns.send(text, guard, shownAs),
     chooseModel: (model: string) => choose({ kind: 'model', model }),
     chooseMode: (mode: string) => choose({ kind: 'mode', mode }),
     commandRuns: leftRunning.runs,
     wasToldRunning: leftRunning.wasTold,
-    isAtRest: () => !turn && (held?.present?.view.cards.length ?? 0) === 0,
+    isAtRest: () => !turns.current() && (held?.present?.view.cards.length ?? 0) === 0,
   };
 }
 
