@@ -117,8 +117,8 @@
     "hasNews": "有新消息"
   },
   "news": {
-    "moved": "{name}{more, plural, =0 {} other { 等 # 个}}已移到 {folder}，现从新位置打开。",
-    "movedHere": "{name}{more, plural, =0 {} other { 等 # 个}}已移动，现从新位置打开。",
+    "moved": "{name}{more, plural, =0 {} other { 等 # 个}} 已移到 {folder}，现从新位置打开。",
+    "movedHere": "{name}{more, plural, =0 {} other { 等 # 个}} 已移动，现从新位置打开。",
     "new": "有新项目：{name}{more, plural, =0 {} other { 等 # 个}}",
     "lost": "找不到 {name}。可能已删除、移到较远的位置，或磁盘未连接。其余项目仍可使用。",
     "read": "知道了",

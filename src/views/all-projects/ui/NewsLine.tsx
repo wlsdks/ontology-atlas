@@ -53,7 +53,7 @@ function News({ news }: { news: ProjectNews }) {
   const all = (does: 'open' | 'close') => () => change(projects.map(({ path }) => ({ kind: does, path })));
 
   return (
-    <div data-testid="all-projects-news" data-news={kind} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 break-keep rounded-card border border-[color:var(--color-border)] bg-[color:var(--color-panel)] px-3.5 py-2 text-body leading-body text-[color:var(--color-text-primary)]">
+    <div data-testid="all-projects-news" data-news={kind} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 break-keep rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3.5 py-2 text-body leading-body text-[color:var(--color-text-primary)]">
       <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {kind === 'moved' ? t(first.above === '' ? 'movedHere' : 'moved', words) : t(kind, words)}
         {failure === null ? null : <span className="block text-[color:var(--color-status-danger)]">{failure}</span>}
