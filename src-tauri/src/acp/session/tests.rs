@@ -57,7 +57,8 @@ fn a_logged_line_is_trimmed_and_capped() {
 
 use super::ending::PageGone;
 #[cfg(unix)]
-use super::placement::{connected_code_folder, place_in_session};
+use super::placement::connected_code_folder;
+use super::placement::place_in_session;
 use super::registry::{NewSession, Registered, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;

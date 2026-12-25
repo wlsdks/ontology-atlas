@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use crate::acp::operations::register;
 use crate::acp::session::AcpSessions;
+#[cfg(unix)]
 use crate::acp::session::fix_scope::fixture::FixFixture;
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
@@ -13,6 +14,7 @@ use crate::workarounds::fix_worktree::FixStarts;
 
 const ASKED: &str = "agent_request_verdict";
 const IN_THE_VAULT: &str = "in-the-vault";
+#[cfg(unix)]
 const IN_THE_FIX: &str = "in-the-fix";
 
 #[derive(Default)]
