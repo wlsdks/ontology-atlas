@@ -153,7 +153,7 @@ pub(crate) struct RepositoryFiles {
 
 /// A config this long is left to `git`, and so is an index.
 const CONFIG_LIMIT: u64 = 1024 * 1024;
-const INDEX_LIMIT: u64 = 256 * 1024 * 1024;
+pub(crate) const INDEX_LIMIT: u64 = 256 * 1024 * 1024;
 
 /// `.git` files and `commondir` hold one path.
 const POINTER_LIMIT: u64 = 64 * 1024;

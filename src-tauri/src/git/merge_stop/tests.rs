@@ -19,6 +19,7 @@ mod abort_refused;
 mod finish;
 #[cfg(unix)]
 mod half_way;
+mod index_left_alone;
 #[cfg(target_os = "macos")]
 mod korean;
 mod lines;

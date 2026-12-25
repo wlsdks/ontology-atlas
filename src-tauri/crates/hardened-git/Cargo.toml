@@ -21,6 +21,11 @@ thiserror = "2"
 # workspace already links this version through `confined-files`.
 dunce = "1.0"
 
+[target.'cfg(unix)'.dependencies]
+# An `open(2)` that waits for no writer of a pipe, and `getuid(2)`, as safe calls. The app already
+# links this version (through confined-files).
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
 [features]
 # Lets a test start a read from its own environment (`Repository::with_environment`). The
 # released program never enables it; the crate's own tests do, through the dev-dependency below.
