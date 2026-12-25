@@ -340,7 +340,7 @@ fn node_archive(dir: &Path) -> (Vec<u8>, String) {
         .unwrap();
     assert!(status.success());
     let bytes = std::fs::read(&archive).unwrap();
-    let sha = crate::library::file_hashing::hash_path(&archive).unwrap();
+    let sha = ::confined_files::sha256_hex(&bytes);
     (bytes, sha)
 }
 

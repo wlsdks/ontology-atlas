@@ -25,6 +25,7 @@ use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
 use model_calls::llm_audit;
+use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
 
@@ -55,7 +56,6 @@ mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
 mod jev;
-mod library;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -65,7 +65,6 @@ mod area_crates;
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;
-mod project_source;
 mod rfc3339;
 mod secrets;
 mod source_search;
