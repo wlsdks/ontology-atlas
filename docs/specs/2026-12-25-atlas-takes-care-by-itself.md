@@ -71,7 +71,7 @@ Read at `076bc519c7`. Atlas already moves by itself in five places, and each has
 | A small local model as the engine | nearest to the owner's picture | 0.5 to 2.7 GB and up to 7.6 GB of memory while it answers; wrong too often on most of our own decisions; it still needs every rule here to act safely | loses now |
 | A paid judge (Jev) | a label with a confidence, about $0.13 a month for 100 decisions a day of 1,000 tokens | a key for every person, and their text leaves the computer | stays the optional check it is |
 | A bot whose planner is the person's agent ([bot](../architecture/bot.md)) | real work, not only upkeep | the person's paid tokens; a much larger build | later, on top of the same loop |
-| **One loop of plain rules over what exists** | one clock, one gate, one list, one pause; each new kind is small | five movers to bring under one roof | **chosen** |
+| **One loop of plain rules over what exists** | one ear for all signals, one gate, one list, one pause; each new kind is small | five movers to bring under one roof | **chosen** |
 
 **The belief that would sink it:** an agent at work looks at the entry when it is told to, corrects it when it is wrong, and does not wave it through. The owner ruled out
 tests that wait for days, so it was tried at once, on 2026-12-25: agents that did not know what was looked at each got one small change to a cited file
@@ -102,7 +102,7 @@ Each kind has a signal that is a fact, a rule that is code, and a most it may ev
 |---|---|---|---|---|
 | 1. An agent waits for you | its own list says so (read by the menu bar plan) | Needs you; never answered by the loop | nothing to undo | one needless look |
 | 2. Build cache | free space under the person's amount (built) | Did | the next build makes it again | one slow build |
-| 3. The map against the code | once a night, or when a night was missed: the check by fixed rules (built); from the first day in a code folder, no set-up | Did (a look) | nothing changed | seconds of processor time |
+| 3. The map against the code | once a day, at the first signal of the day: the check by fixed rules (built); from the first day in a code folder, no set-up | Did (a look) | nothing changed | seconds of processor time |
 | 4. Entries behind the code | a commit changes a file that an entry cites: a step before the commit names the entry and lets the commit through once the entry is corrected with it or named as still true. Any agent that commits meets it. Atlas's MCP server names the entry in its answers too | Did (stopped the commit once, told the agent). What nobody touches stays in the list | the change is in the person's Git like any other | some of the session's own tokens; a wrong "still true" |
 | 5. Programs left behind | the seven conditions of [the idea](../ideas/end-what-was-left-running.md) | Offers, never by itself | none | a waiting script lost for good |
 | 6. Two branches that will collide | Git tries the merge (built in Harness › Conflicts) | Needs you, with the note for either agent ready to copy | nothing changed | a line to ignore |
@@ -151,11 +151,11 @@ anything new from the network. A kind that needs one of these can only offer it.
 
 ## The loop
 
-1. **Notice.** One clock in Rust, awake while Atlas runs. It listens for what the app is already told (a file changed, `HEAD` moved, a program ended) and
-   looks at each kind at that kind's own pace. A source that cannot be read is said to be unread, never empty.
+1. **Notice.** No clock of its own: the loop sleeps until a signal comes. Signals are what Atlas is told anyway: a hook of a task it started, a file or `HEAD` that changed, a program it
+   started that ended, power plugged in, memory pressure that eased, the Mac waking, and the person opening the window or the panel. Each signal wakes only the kinds it concerns. A source that cannot be read is said to be unread, never empty.
 2. **Decide.** A pure function per kind: the facts in, one of Did, Offers, Needs you or nothing out.
 3. **Hold.** One gate for all: memory pressure normal and both load averages under half the cores, or a kind that needs neither (1 and 2). On battery
-   only those two go on. What is held keeps its place and says since when. After a day neither load nor battery
+   only those two go on. What is held keeps its place, says since when, and is looked at again with the next signal. After a day neither load nor battery
    holds the map check any more; low memory still does.
 4. **Act.** One act at a time, its line written first. Build cache goes through the door by its rule; the map check changes no
    document; telling an agent is an answer it asked for. A person's press goes before the loop's own work.
@@ -167,7 +167,7 @@ anything new from the network. A kind that needs one of these can only offer it.
 same six and the same list.
 
 **It stops itself** for a kind when the same act on the same thing is due a third time within a day and the earlier ones did not help (for build cache: free space did not grow), when the check after an act fails twice in a
-row, or when an act takes over ten times its usual time. The other kinds go on. **It comes back by itself:** one try after an hour, one after four, then one a day. A try that
+row, or when an act takes over ten times its usual time. The other kinds go on. **It comes back by itself:** one try at the first signal after an hour, one after four hours, then one a day. A try that
 works returns the kind to Watching, and the list says so in one line. After three days without one it goes to Needs you, once.
 
 **Nothing else can switch it off unseen.** What it was doing and what it stopped stand on disk, so a crash, a restart or an update goes on from there; an act found half done is checked
@@ -177,11 +177,22 @@ list says since when.
 **At rest it costs next to nothing.** Atlas will open when the Mac starts, so this loop runs on computers where nobody asked for it that day. The budget is the menu bar plan's, for both together: at
 most 0.5% of one core over 10 minutes with three agents, nothing of its own on top. The loop's share of that is 0.1%, and 5 MB of memory. How it stays there:
 
-1. **One clock for both.** The loop never wakes the computer itself. It looks when the session list is asked for anyway (10 s while a session runs, 60 s otherwise) or when the system reports a change.
+1. **No clock.** The loop never wakes the computer or itself; with no signal it does nothing at all, as [Atlas at rest](2026-12-25-atlas-at-rest.md) asks. It never asks for the session list: it takes the answer when that plan has asked for it.
+   The one timer is that plan's shared, loose one, for free disk, and only while the person has set an amount.
 2. **No page.** It lives in Rust. With no window open there is no web page, no timer in one, and nothing drawn.
 3. **Nothing kept in memory** but the state, the numbers and today's rows. A check reads its files, writes its result and lets go of both.
 4. **Heavy looks wait for a good moment:** the map check runs on power and with the gate open; on battery it waits up to a day.
-5. **It watches its own cost.** Over the budget for 10 minutes, it looks only once a minute, says so in one line, and goes back when it is cheap again.
+5. **It watches its own cost.** Over the budget for 10 minutes, it gathers signals and looks at most once a minute, says so in one line, and goes back when it is cheap again.
+
+**What signals alone miss**, said here so that nobody takes it for a fault:
+
+| Missed or late | Why | When it is noticed |
+|---|---|---|
+| Load that falls | the system reports memory pressure, not load | a held act waits for the next signal, on a quiet Mac perhaps until the person comes back |
+| A session started outside Atlas that ends or hangs without writing | it has no hook of Atlas's | when its files change again or the person looks; its row says when it was last heard |
+| A program left behind by something Atlas did not start | nothing tells of it | when the person opens the panel or the window |
+| Changes in a folder that sends no file events, such as some network drives, or lost while the Mac slept | the system does not tell | on opening, `HEAD` and the files' times are compared once |
+| The daily map check, on a day with no signal | nothing changed, so there is nothing to find | the next day with one |
 
 At most 20 acts a day, build cache not counted; past that it offers instead and says so. It sends no notice for what it did; the one toast of the
 build cache stays, since its record asks for it.
@@ -225,7 +236,7 @@ own meaning search with a learned head and the 0.6-billion one answer the same 1
    the person's.
 3. The press downloads with pause and resume, checks the SHA-256 that is compiled in, starts the model in a process of its own and asks it one question
    with a known answer. If any step fails, Atlas says which, and everything goes on as before.
-4. **It never stays in memory.** Questions gather, and the rule answers each at once. When ten wait or the oldest has waited an hour, on power and with the gate open, the model starts, answers all of
+4. **It never stays in memory.** Questions gather, and the rule answers each at once. When ten wait, or at the first signal after the oldest has waited an hour, on power and with the gate open, the model starts, answers all of
    them and ends. Here starting took 1 to 4 s and ending 0.1 s, while a waiting model would hold 1.2 to 5.6 GB. On battery or a busy Mac only the rule answers.
 5. One press removes it.
 
@@ -282,10 +293,10 @@ Keys under `takesCare`. The Korean is drafted beside this spec, outside `docs/`.
 
 ## Acceptance criteria
 
-1. (new) Given a code folder opened for the first time and no schedule, the check has run within 10 minutes of the gate being free, at the latest a day later, and no document of the folder has
+1. (new) Given a code folder opened for the first time and no schedule, the check has run within 10 minutes when the gate is free, and otherwise with the first signal that finds it free, and no document of the folder has
    changed. Given an entry behind its file, the answer of the MCP server about that file or concept names the entry and asks for it once a session; Atlas starts no agent process for it.
-2. (new) Given two kinds that heed the gate due at once, the second starts after the first ended; given a busy gauge, neither starts, and both do when it is free.
-3. (new) Given an act due a third time in a day that did not help twice, nothing is done and the state is Stopped itself, across a restart too; an hour later one try is made, and when it
+2. (new) Given two kinds that heed the gate due at once, the second starts after the first ended; given a busy gauge, neither starts, and both do with the first signal that finds it free. Given an hour without a signal, the loop has not run once.
+3. (new) Given an act due a third time in a day that did not help twice, nothing is done and the state is Stopped itself, across a restart too; at the first signal after an hour one try is made, and when it
    works the state is Watching with no press.
 4. A guard, nothing new: `Door::by_rule` still refuses to compile for an act whose output is not made again. (exists)
 5. (new) Installed app started at login, no window, three agents, 10 minutes: Atlas as a whole stays within the menu bar plan's 0.5% of one core, and with the loop paused it is at most 0.1% and 5 MB less; no web page process exists.
@@ -294,8 +305,8 @@ Keys under `takesCare`. The Korean is drafted beside this spec, outside `docs/`.
 
 ## Where it still falls short of "even when I do not know of it"
 
-1. **Atlas must be running.** With the menu bar plan it goes on after its window closes; until that is built, closing the window ends it. After a restart of the Mac nothing is looked after until
-   Atlas starts, which that plan asks the owner about. A Mac asleep stays unattended.
+1. **Atlas must be running.** With the menu bar plan it goes on after its window closes; until that is built, closing the window ends it. After a restart of the Mac
+   Atlas opens by itself, as the owner decided with that plan; where that is switched off, nothing is looked after until the person opens it. A Mac asleep stays unattended.
 2. **One press for the commit step**, because the repository is the person's. After it nothing is asked.
 3. **Entries nobody works near stay behind.** They are listed, not read, until an agent changes their code. A change that is committed past the step is only listed.
 4. **Entries that are really out of date** are corrected by the agent at work as part of its change, and stand in the same pull request for the person to see.
@@ -312,7 +323,7 @@ Keys under `takesCare`. The Korean is drafted beside this spec, outside `docs/`.
 
 ## Forecast
 
-75% that after the first 100 looks in this repository neither sign has turned the step off. Read from Git by the nightly check.
+75% that after the first 100 looks in this repository neither sign has turned the step off. Read from Git by the daily check.
 
 ## Later
 
@@ -345,3 +356,4 @@ Rules alone and no model in the first version was recommended with this plan; th
 - 2026-12-25, 18:50: the owner asked whether the first way, Atlas having 10 entries a day read on the person's plan, had a policy question. It had one, so it was dropped for kind 4 as it stands.
 - 2026-12-25, 18:47: the owner decided that the agent at work corrects the entry too.
 - 2026-12-25, 19:45: the owner ruled out the five-day trial. Twelve changes by agents took its place the same evening. The line in the agent rules became a step before the commit, with signs read from Git that tighten it or turn it off.
+- 2026-12-25, 20:00: the loop's clock went out, to agree with *Atlas at rest* and the owner's word that the background costs almost nothing. It moves on signals only, and what they miss is listed.
