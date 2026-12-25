@@ -17,11 +17,15 @@ import {
 } from '../model/use-documents-order';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
+import { cn } from '@/shared/lib/cn';
 import { normalizeForMatch } from '@/shared/lib/search-match/normalize-for-match';
 import { RowButton } from '@/shared/ui';
+import { pageRowClass } from '@/shared/ui/page-ground';
 
 const TREE_ROW_INSET_PX = 10;
 const TREE_INDENT_PX = 12;
+/** The press and hover a row that stays in its list answers with; the open one is part of its page. */
+const ROW_LIFT = 'motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]';
 
 /** An answered documents search: the query and the documents Rust matched by slug. */
 export interface DocsTreeSearch {
@@ -61,15 +65,24 @@ function shownDocName(node: VaultTreeNode, docsBySlug: Map<string, VaultDoc> | u
   return resolveLocaleDisplayName(frontmatter, locale, node.title ?? node.name);
 }
 
+/** The kind a folder's name says (`capabilities`), or null for any other folder. */
+function kindOfFolder(name: string): string | null {
+  return CONTAINMENT_LISTS.find(({ list }) => list === name)?.kind ?? null;
+}
+
+/** A document's kind. Its folder says it for the rows inside, so only the open row and one that differs repeat it. */
 function DocKindGlyph({
   slug,
   docsBySlug,
+  saidByFolder,
 }: {
   slug: string;
   docsBySlug?: Map<string, VaultDoc>;
+  saidByFolder: string | null;
 }) {
   const kind = docsBySlug?.get(slug)?.frontmatter?.kind;
   const kindText = typeof kind === 'string' ? kind : '';
+  if (kindText && kindText === saidByFolder) return <span aria-hidden className="size-3 shrink-0" />;
   if (kindText && isOntologyMapRenderableKind(kindText)) {
     return <OntologyMapKindGlyph kind={kindText} size={12} className="shrink-0" />;
   }
@@ -170,6 +183,7 @@ function TreeNode({
   visibleDocSlugs,
   docsBySlug,
   ordered,
+  folderKind,
 }: {
   node: VaultTreeNode;
   depth: number;
@@ -180,6 +194,8 @@ function TreeNode({
   visibleDocSlugs?: Set<string>;
   docsBySlug?: Map<string, VaultDoc>;
   ordered: OrderedDocuments;
+  /** The kind the nearest folder named for one says. */
+  folderKind: string | null;
 }) {
   const locale = useLocale();
   // Filters auto-expand matching paths so a match is never hidden in a collapsed folder.
@@ -206,11 +222,15 @@ function TreeNode({
         aria-current={active ? 'page' : undefined}
         hoverSurface="lift"
         hoverInk="strong"
-        className="group transition-[background-color,color,transform] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+        className={cn(
+          'group transition-[background-color,color,transform] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset',
+          pageRowClass(active, 'pr-5'),
+          !active && ROW_LIFT,
+        )}
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}
       >
         <ChevronRight size={ICON_SIZE.sm} aria-hidden data-tree-slot="" className="invisible flex-none" />
-        <DocKindGlyph slug={node.slug} docsBySlug={docsBySlug} />
+        <DocKindGlyph slug={node.slug} docsBySlug={docsBySlug} saidByFolder={active ? null : folderKind} />
         <span className="min-w-0 flex-1 truncate">
           {shownDocName(node, docsBySlug, locale)}
         </span>
@@ -219,13 +239,23 @@ function TreeNode({
   }
 
   const docCount = countDocs(node, visibleDocSlugs);
+  const showsRows = open || Boolean(activeTagSlugs) || Boolean(search);
+  // Closed over the open document, the folder stands in for its row.
+  const holdsOpen = !showsRows && containsSelectedSlug(node, selectedSlug, visibleDocSlugs);
+  const ownKind = kindOfFolder(node.name);
   return (
     <div>
       <RowButton
         tone="muted"
+        active={holdsOpen}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="font-[var(--font-weight-signature)] transition-[background-color,color,transform] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99] hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-secondary)]"
+        aria-current={holdsOpen ? 'true' : undefined}
+        className={cn(
+          'font-[var(--font-weight-signature)] transition-[background-color,color,transform]',
+          pageRowClass(holdsOpen, 'pr-5'),
+          !holdsOpen && cn(ROW_LIFT, 'hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-secondary)]'),
+        )}
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}
       >
         {open ? (
@@ -233,7 +263,12 @@ function TreeNode({
         ) : (
           <ChevronRight size={ICON_SIZE.sm} aria-hidden />
         )}
-        <Folder size={ICON_SIZE.sm} aria-hidden />
+        {ownKind && isOntologyMapRenderableKind(ownKind) ? (
+          // 15px in the 12px place of the other folders' mark, so the names keep one edge.
+          <OntologyMapKindGlyph kind={ownKind} className="-mx-[1.5px] shrink-0" />
+        ) : (
+          <Folder size={ICON_SIZE.sm} aria-hidden />
+        )}
         <FolderName name={node.name} />
         {docCount > 0 ? (
           <span
@@ -244,7 +279,7 @@ function TreeNode({
           </span>
         ) : null}
       </RowButton>
-      {(open || activeTagSlugs || search) && node.children ? (
+      {showsRows && node.children ? (
         <div>
           {ordered.childrenOf(node).map((child) => (
             <TreeNode
@@ -258,6 +293,7 @@ function TreeNode({
               visibleDocSlugs={visibleDocSlugs}
               docsBySlug={docsBySlug}
               ordered={ordered}
+              folderKind={ownKind ?? folderKind}
             />
           ))}
         </div>
@@ -310,7 +346,7 @@ export function DocsVaultTree({
       data-testid="docs-vault-tree"
       data-answered-query={search?.query}
       aria-busy={searchBehind || ordered === null}
-      className="flex h-full flex-col gap-0.5 overflow-auto px-0.5 py-2"
+      className="flex h-full flex-col gap-0.5 overflow-auto py-2 pl-0.5 [--map-node-hole-fill:var(--map-node-stroke-element)]"
     >
       {ordered?.childrenOf(ordered.tree).map((child) => (
         <TreeNode
@@ -324,6 +360,7 @@ export function DocsVaultTree({
           visibleDocSlugs={visibleDocSlugs}
           docsBySlug={docsBySlug}
           ordered={ordered}
+          folderKind={null}
         />
       ))}
     </nav>

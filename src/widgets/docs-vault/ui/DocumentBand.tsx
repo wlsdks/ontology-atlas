@@ -22,13 +22,13 @@ export function DocumentBand({ mark, dense = false, className, children, ...rest
       {...rest}
       data-mark={mark}
       className={cn(
-        'relative rounded-card bg-[color:var(--color-elevated)] px-10',
+        'relative rounded-card bg-[color:var(--color-overlay-2)] px-10',
         dense ? 'py-3 text-body leading-body text-[color:var(--color-text-secondary)]' : 'pt-4 pb-4.5',
         className,
       )}
     >
       {mark ? (
-        <span aria-hidden className={cn('absolute left-4 flex w-3.5 items-center justify-center', dense ? 'top-3 h-5' : 'top-4 h-6')}>
+        <span aria-hidden className={cn('absolute left-3 flex w-3.5 items-center justify-center', dense ? 'top-3 h-5' : 'top-4 h-6')}>
           <BandMark mark={mark} />
         </span>
       ) : null}

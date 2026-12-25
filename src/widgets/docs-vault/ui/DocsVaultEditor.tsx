@@ -727,7 +727,7 @@ export function DocsVaultEditor({
       />
       {error ? (
         <div
-          className="break-keep border-b border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] px-4 py-1.5 text-label leading-label text-[color:var(--color-danger-text-strong)]"
+          className="mx-4 mb-3 break-keep rounded-card bg-[color:var(--color-danger-a08)] px-4 py-1.5 text-label leading-label text-[color:var(--color-danger-text-strong)]"
           aria-live="polite"
           data-failure-detail={error.detail ?? undefined}
         >
@@ -749,7 +749,7 @@ export function DocsVaultEditor({
         <h2
           data-testid="docs-editor-title"
           title={title}
-          className={cn(DOCUMENT_COLUMN, 'mt-6 line-clamp-2 w-full flex-none text-balance text-display leading-[1.875rem] font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]', note ? null : 'mb-2')}
+          className={cn(DOCUMENT_COLUMN, 'mt-4 line-clamp-2 w-full flex-none text-balance text-display leading-[1.875rem] font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]', note ? null : 'mb-4')}
         >
           {title}
         </h2>
@@ -764,7 +764,7 @@ export function DocsVaultEditor({
       <div className="flex min-h-0 flex-1">
         <div
           className={`relative min-h-0 [container-type:size] ${
-            preview ? 'w-1/2 border-r border-[color:var(--color-overlay-2)]' : 'flex-1'
+            preview ? 'ml-4 mb-4 w-[calc(50%-1rem)]' : 'mx-4 mb-4 flex-1'
           }`}
         >
           <textarea
@@ -841,7 +841,7 @@ export function DocsVaultEditor({
               if (allDocs) followMention(e.currentTarget.value, e.currentTarget.selectionStart);
             }}
             spellCheck={false}
-            className="absolute inset-0 size-full resize-none bg-[color:var(--color-canvas)] px-[calc(max(0px,(100%_-_var(--measure-doc-column))/2)_+_var(--measure-doc-gutter))] pt-3 pb-[max(2.5rem,calc(100cqh_-_3rem))] font-mono text-body leading-body-lg text-[color:var(--color-text-secondary)] outline-none"
+            className="absolute inset-0 size-full resize-none rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-[calc(max(0px,(100%_-_var(--measure-doc-column))/2)_+_var(--measure-doc-gutter)_-_1px)] pt-3 pb-[max(2.5rem,calc(100cqh_-_3rem))] font-mono text-body leading-body-lg text-[color:var(--color-text-secondary)] outline-none"
           />
           {heldAutocomplete ? (
             <MentionTargetMenu

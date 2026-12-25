@@ -43,7 +43,9 @@ import { filterOpenVaultNames, isKeptAt } from "@/shared/lib/open-vault/tauri-op
 import { useHeldAnswer, type HeldAnswerState } from "@/shared/lib/open-vault/use-held-answer";
 import { DOCS_TREE_GROUPS, DOCS_TREE_SORTS } from "@/shared/lib/navigation/screen-searches";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
+import { cn } from "@/shared/lib/cn";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
+import { pageRowClass } from "@/shared/ui/page-ground";
 import { fieldClass } from '@/shared/ui/control-class';
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 
@@ -536,7 +538,7 @@ export function DocsSidebarBody({
         <ReviewQueueSection toReview={toReview} t={t} />
         {/* Drawn before Git has answered and with nothing to list, so the tree below never moves when dates arrive. */}
         {docsBySlug.size > 0 ? (
-          <section className="flex-none border-b border-[color:var(--color-overlay-2)] pb-1">
+          <section className="flex-none border-b border-[color:var(--color-border-soft)] pb-1">
             <button
               type="button"
               onClick={() => setRecentlyChangedOpen((open) => !open)}
@@ -560,7 +562,7 @@ export function DocsSidebarBody({
               <>
                 <ul
                   data-testid="docs-sidebar-recently-changed-list"
-                  className="flex flex-col gap-0.5 px-0.5"
+                  className="flex flex-col gap-0.5 pl-0.5"
                 >
                   {recentlyChangedDocs
                     .slice(0, RECENTLY_CHANGED_STRIP_MAX)
@@ -571,7 +573,7 @@ export function DocsSidebarBody({
                           <RowButton
                             active={active}
                             onClick={() => onSelect(doc.slug)}
-                            className="group relative hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]"
+                            className={cn("group relative", pageRowClass(active, "pr-5"), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                           >
                             <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
                             <span className="min-w-0 flex-1 truncate">
@@ -615,7 +617,7 @@ export function DocsSidebarBody({
                 </span>
               ) : null}
             </div>
-            <ul aria-label={tAgentFiles("listAria")} className="flex flex-col gap-0.5 px-0.5">
+            <ul aria-label={tAgentFiles("listAria")} className="flex flex-col gap-0.5 pl-0.5">
               {agentFiles.records.map((record) => {
                 const active = selectedSlug === record.slug;
                 const driftTitle = record.drift
@@ -628,7 +630,7 @@ export function DocsSidebarBody({
                       onClick={() => onSelect(record.slug)}
                       title={driftTitle || undefined}
                       aria-current={active ? "true" : undefined}
-                      className="group relative hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]"
+                      className={cn("group relative", pageRowClass(active, "pr-5"), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                     >
                       <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{record.path}</span>
@@ -654,18 +656,18 @@ export function DocsSidebarBody({
         {pinnedSlugs.length > 0 ? (
           <section className="flex-none border-b border-[color:var(--color-overlay-2)] pb-1">
             <SectionLabel>{t("pinnedHeader", { count: pinnedSlugs.length })}</SectionLabel>
-            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto px-0.5">
+            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto pl-0.5">
               {pinnedSlugs.map((slug) => {
                 const d = docsBySlug.get(slug);
                 if (!d) return null;
                 const active = selectedSlug === slug;
                 return (
                   <li key={slug} className="group">
-                    <div className="relative flex items-stretch">
+                    <div className={cn("relative flex items-stretch", !active && "pr-2.5")}>
                       <RowButton
                         active={active}
                         onClick={() => onSelect(slug)}
-                        className="min-w-0 flex-1 pr-7 hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]"
+                        className={cn("min-w-0 flex-1 pr-7", active ? pageRowClass(true, "pr-9.5") : "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                       >
                         <Star
                           size={ICON_SIZE.sm}
@@ -686,7 +688,7 @@ export function DocsSidebarBody({
                             e.stopPropagation();
                             onTogglePin(slug);
                           }}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 [@media(hover:hover)]:opacity-0 transition-opacity hover:text-[color:var(--color-text-primary)] focus-visible:opacity-100 group-hover:opacity-100"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 [@media(hover:hover)]:opacity-0 transition-opacity hover:text-[color:var(--color-text-primary)] focus-visible:opacity-100 group-hover:opacity-100"
                         >
                           <PinOff size={ICON_SIZE.sm} aria-hidden />
                         </IconButton>
@@ -718,7 +720,7 @@ export function DocsSidebarBody({
         {recentOthers.length > 0 ? (
           <section className="flex-none border-t border-[color:var(--color-overlay-2)] pb-2">
             <SectionLabel>{t("recentHeader", { count: recentOthers.length })}</SectionLabel>
-            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto px-0.5">
+            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto pl-0.5">
               {recentOthers.map((slug) => {
                 const d = docsBySlug.get(slug);
                 if (!d) return null;
@@ -726,7 +728,7 @@ export function DocsSidebarBody({
                   <li key={slug}>
                     <RowButton
                       onClick={() => onSelect(slug)}
-                      className="group relative hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]"
+                      className={cn("group relative", pageRowClass(false), "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                     >
                       <FileText
                         size={ICON_SIZE.sm}

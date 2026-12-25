@@ -51,7 +51,7 @@ export function DocsVaultSidebar({
         aria-hidden={docListCollapsed}
         inert={docListCollapsed}
         className={cn(
-          'hidden w-[var(--docs-list-width)] flex-none flex-col overflow-hidden border-r border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]',
+          'hidden w-[var(--docs-list-width)] flex-none flex-col overflow-hidden bg-[color:var(--color-canvas)]',
           !docListCollapsed
             ? cn('flex', docListToggled && 'map-overlay-in')
             : docListLeaving && 'map-overlay-out absolute inset-y-0 left-0 flex',

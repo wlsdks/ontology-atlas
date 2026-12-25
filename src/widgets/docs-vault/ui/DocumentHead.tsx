@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
+import { DocumentPath, DocumentPlaceMarks, type DocumentPlace } from './DocumentPlace';
 
 /** The column every part of a document stands in: the text's own width and gutters. */
 export const DOCUMENT_COLUMN = 'mx-auto max-w-[var(--measure-doc-column)] px-[var(--measure-doc-gutter)]';
@@ -10,9 +11,11 @@ export const DOCUMENT_COLUMN = 'mx-auto max-w-[var(--measure-doc-column)] px-[va
 const FACTS_ROW = 'flex min-w-0 items-center gap-4 whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]';
 
 interface Props {
-  /** The document's file, from the folder; null while it is on no disk, which `unsaved` says. */
-  path: string | null;
+  /** What stands over the title: the document's file, null while it is on no disk, which `unsaved` says... */
+  path?: string | null;
   unsaved?: string;
+  /** ...or, for a document of the map, what it belongs to; its file then stands with the facts. */
+  place?: DocumentPlace;
   title: string;
   /** The id of the text's own first heading, which `title` stands for. */
   titleAnchor?: string;
@@ -25,27 +28,36 @@ interface Props {
   /** Where the document came from, on a row of its own right under the facts. */
   origin?: ReactNode;
   className?: string;
-  testIds: { head: string; path: string; title: string; facts?: string };
+  testIds: { head: string; path?: string; title: string; facts?: string };
 }
 
 /** A document's file, its name, and its facts: the head of every document read in the app. */
-export function DocumentHead({ path, unsaved, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
+export function DocumentHead({ path = null, unsaved, place, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
   return (
     <header data-testid={testIds.head} className={cn(DOCUMENT_COLUMN, 'pt-7', className)}>
-      <div className="flex min-h-8 items-center gap-4">
-        {before}
-        <p data-testid={testIds.path} title={path ?? undefined} className={cn('min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]', path !== null && 'font-mono')}>
-          {path ?? unsaved}
-        </p>
-        {actions}
+      <div className="relative">
+        {place?.kind ? <DocumentPlaceMarks kind={place.kind} holder={place.holder?.kind ?? null} /> : null}
+        <div className="flex min-h-8 items-center gap-4">
+          {before}
+          <div className="min-w-0 flex-1 text-body leading-body text-[color:var(--color-text-tertiary)]">
+            {place ? (
+              place.holder ? <p data-testid="doc-holder" title={place.holder.name} className="truncate">{place.holder.name}</p> : null
+            ) : path !== null ? (
+              <DocumentPath path={path} testId={testIds.path ?? 'document-path'} />
+            ) : (
+              <p data-testid={testIds.path} className="truncate">{unsaved}</p>
+            )}
+          </div>
+          {actions}
+        </div>
+        <h1
+          id={titleAnchor}
+          data-testid={testIds.title}
+          className="mt-1.5 text-balance text-display leading-[1.875rem] font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]"
+        >
+          {title}
+        </h1>
       </div>
-      <h1
-        id={titleAnchor}
-        data-testid={testIds.title}
-        className="mt-1.5 text-balance text-display leading-[1.875rem] font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]"
-      >
-        {title}
-      </h1>
       <div
         data-testid={testIds.facts}
         className={cn('mt-2', FACTS_ROW)}

@@ -4,7 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
 import { isReadInWiki, showDocument } from '@/entities/docs-vault';
-import { useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { projectsOfManifest, useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey, useForgetFolders } from '@/features/vault-switch';
 import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
@@ -23,6 +23,8 @@ import {
   controlClass,
   useToast,
 } from '@/shared/ui';
+import { cn } from '@/shared/lib/cn';
+import { PAGE_GROUND } from '@/shared/ui/page-ground';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultUnifiedPalette, StrandedDocumentRows, useFollowMovedDocument, useStrandedDocuments } from '@/widgets/docs-vault';
@@ -42,6 +44,7 @@ import {
   readStoredListCollapsed,
   storeListCollapsed,
 } from '../lib/persistence';
+import { mapKindOf } from '../lib/document-place';
 import { buildSkillParityHandoff } from '../lib/agent-files/skill-parity-handoff';
 import type { SkillParityRow } from '../lib/agent-files/skill-parity';
 import { useAdvancedMenu } from '../lib/use-advanced-menu';
@@ -331,10 +334,68 @@ function DocsVaultContent({
   const headerTreeTools =
     documentScope === 'ontology' && !legacyDocumentMode && !docListCollapsed && !showDesktopWelcome;
 
+  const tabKindOf = (slug: string) => {
+    const doc = docsBySlug.get(slug);
+    return doc ? mapKindOf(doc, projectsOfManifest(manifest)) : null;
+  };
+
   // One neutral frame until the remembered folder and its lists settle, so the empty state never paints as its data.
   if (!folderSettled) return <RouteLoadingFallback />;
 
   const folderBanner = vaultStatusBanner(localVault);
+  // What went wrong stands in the page it is about; with no page, over the folder chooser.
+  const notices = (
+    <>
+      {(localVault.status === 'error' ||
+        localVault.status === 'permission-needed') &&
+      /* The chooser marks a vanished folder itself, so the banner would say it twice. */
+      !(showDesktopWelcome && localVault.errorCode === 'path-missing') ? (
+        <div
+          className="mx-3 mt-3 flex flex-none items-center gap-2 rounded-card bg-[color:var(--color-danger-a08)] px-4 py-2 text-body text-[color:var(--color-danger-text-strong)]"
+          role="status"
+        >
+          <span className="flex-1">
+            {t(folderBanner.key, folderBanner.values)}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              localVault.status === 'permission-needed'
+                ? localVaultActions.requestPermission()
+                : void openLocalVault()
+            }
+            className={controlClass({
+              shape: 'chip',
+              tone: 'danger',
+              className: 'hover:bg-[color:var(--color-danger-a12)]',
+            })}
+          >
+            {t('vaultStatus.openPicker')}
+          </button>
+        </div>
+      ) : null}
+      {missingQuerySlug ? (
+        <div
+          className="mx-3 mt-3 flex flex-none items-center gap-2 rounded-card bg-[color:var(--color-amber-source-a08)] px-4 py-2 text-body text-[color:var(--color-status-warning)]"
+          role="status"
+          data-testid="docs-missing-slug-banner"
+        >
+          <span className="min-w-0 flex-1 truncate">
+            {t('vaultStatus.missingSlugBanner', { slug: missingQuerySlug })}
+          </span>
+          {selectedDoc ? (
+            <Link
+              {...getDocAddress(selectedDoc.slug)}
+              data-testid="docs-missing-slug-fallback"
+              className={controlClass({ shape: 'link', tone: 'secondary', className: 'shrink-0 text-label' })}
+            >
+              {t('vaultStatus.openFallback')}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <div className="flex h-full w-full">
       <div className="topology-ui-scale relative flex h-full min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
@@ -350,6 +411,7 @@ function DocsVaultContent({
         setAdvancedOpen={setAdvancedOpen}
         openContract={openContract}
         openDocTabs={openDocTabs}
+        tabKindOf={tabKindOf}
         selectedSlug={selectedSlug}
         handleSelect={handleSelect}
         handleCloseDocTab={handleCloseDocTab}
@@ -374,55 +436,7 @@ function DocsVaultContent({
         t={t}
       />
 
-      {(localVault.status === 'error' ||
-        localVault.status === 'permission-needed') &&
-      /* The chooser marks a vanished folder itself, so the banner would say it twice. */
-      !(showDesktopWelcome && localVault.errorCode === 'path-missing') ? (
-        <div
-          className="flex flex-none items-center gap-2 border-b border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] px-4 py-2 text-body text-[color:var(--color-status-danger)]"
-          role="status"
-        >
-          <span className="flex-1">
-            {t(folderBanner.key, folderBanner.values)}
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              localVault.status === 'permission-needed'
-                ? localVaultActions.requestPermission()
-                : void openLocalVault()
-            }
-            className={controlClass({
-              shape: 'chip',
-              tone: 'danger',
-              className: 'hover:bg-[color:var(--color-danger-a12)]',
-            })}
-          >
-            {t('vaultStatus.openPicker')}
-          </button>
-        </div>
-      ) : null}
-
-      {missingQuerySlug ? (
-        <div
-          className="flex flex-none items-center gap-2 border-b border-[color:var(--color-amber-source-a34)] bg-[color:var(--color-amber-source-a08)] px-4 py-2 text-body text-[color:var(--color-status-warning)]"
-          role="status"
-          data-testid="docs-missing-slug-banner"
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {t('vaultStatus.missingSlugBanner', { slug: missingQuerySlug })}
-          </span>
-          {selectedDoc ? (
-            <Link
-              {...getDocAddress(selectedDoc.slug)}
-              data-testid="docs-missing-slug-fallback"
-              className={controlClass({ shape: 'link', tone: 'secondary', className: 'shrink-0 text-label' })}
-            >
-              {t('vaultStatus.openFallback')}
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+      {showDesktopWelcome ? notices : null}
 
       {showDesktopWelcome ? (
         <DesktopVaultWelcome
@@ -486,7 +500,7 @@ function DocsVaultContent({
         <main
           id="main"
       tabIndex={-1}
-          className="flex min-w-0 flex-1 flex-col overflow-hidden"
+          className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', !emptyFolder && cn(PAGE_GROUND, 'rounded-tl-card'))}
           /**
            * Measures in the installed app whether dot directories were read, a desktop capability a browser
            * cannot prove (`.claude/rules/surfaces.md`). `-` means no capability
@@ -496,6 +510,7 @@ function DocsVaultContent({
             skillParity ? `${skillParity.rows.length}/${skillParity.disagreeing}` : "-"
           }
         >
+          {notices}
           {selectedDoc ? (
             <DocsVaultDocumentPane
               selectedDoc={selectedDoc}
