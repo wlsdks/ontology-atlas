@@ -5,15 +5,21 @@ use std::path::{Path, PathBuf};
 
 use super::grants::{self, GrantRecords, RepositoryOf};
 use super::location::default_vault_parent_dir;
-use super::{last_place, merged_looks, undo_store};
+use super::{file_manager, last_place, merged_looks, undo_store};
 
+pub(crate) use super::file_manager::FileManager;
 pub(crate) use super::grants::grant_launch_vault_root;
 pub(crate) use super::index::KeptOfFolders;
 pub(crate) use super::vectors::stop_all_on_exit;
 
 /// Reads the person's grants from `app_data` and grants the app's own folder of vaults. Every launch
 /// calls it: one that cannot name its data folder grants nothing, and says so to each ask.
-pub(crate) fn initialize(app_data: Option<&Path>, repository_of: RepositoryOf) {
+pub(crate) fn initialize(
+    app_data: Option<&Path>,
+    repository_of: RepositoryOf,
+    file_manager: FileManager,
+) {
+    file_manager::initialize(file_manager);
     grants::initialize(
         app_data.map(|store| GrantRecords {
             vaults: store.join("granted-vault-roots.json"),

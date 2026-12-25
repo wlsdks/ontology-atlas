@@ -3401,6 +3401,7 @@ dependencies = [
 name = "machine-calls"
 version = "0.1.0"
 dependencies = [
+ "dirs",
  "libc",
  "machine-calls",
  "rustix",
@@ -4235,6 +4236,7 @@ name = "ontology-atlas"
 version = "2.17.13"
 dependencies = [
  "act-door",
+ "actor-kit",
  "agent-accounts",
  "agent-file-scan",
  "agent-programs",

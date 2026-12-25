@@ -318,8 +318,8 @@ pub(crate) async fn vault_vectors_reveal_model() -> Result<(), String> {
         let builtin = app()
             .sources
             .builtin()
-            .map_err(|error| crate::app_shell::reveal_failure(error.code().to_string()))?;
-        reveal_model_dir(&builtin.dir()).map_err(crate::app_shell::reveal_failure)
+            .map_err(|error| crate::coded_error::reveal_failure(error.code().to_string()))?;
+        reveal_model_dir(&builtin.dir()).map_err(crate::coded_error::reveal_failure)
     })
     .await
 }
@@ -331,14 +331,7 @@ fn reveal_model_dir(dir: &Path) -> Result<(), String> {
             "the model folder is not there",
         ));
     }
-    #[cfg(target_os = "macos")]
-    {
-        crate::app_shell::select_in_finder(dir)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        crate::app_shell::reveal_in_file_manager(dir)
-    }
+    crate::vault::file_manager::select(dir)
 }
 
 #[cfg(test)]

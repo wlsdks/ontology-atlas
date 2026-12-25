@@ -117,6 +117,18 @@ use webview_verify::{
     map_entry_diagnostic,
 };
 
+#[cfg(target_os = "macos")]
+const FILE_MANAGER: vault::launch::FileManager = vault::launch::FileManager {
+    open: app_shell::open_folder_in_finder,
+    select: app_shell::select_in_finder,
+};
+/// Explorer and Linux file managers open the parent with the folder selected.
+#[cfg(not(target_os = "macos"))]
+const FILE_MANAGER: vault::launch::FileManager = vault::launch::FileManager {
+    open: app_shell::reveal_in_file_manager,
+    select: app_shell::reveal_in_file_manager,
+};
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -445,9 +457,11 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::launch::initialize(app_data.as_deref(), |folder| {
-                git::find_repo_root(folder).ok().flatten()
-            });
+            vault::launch::initialize(
+                app_data.as_deref(),
+                |folder| git::find_repo_root(folder).ok().flatten(),
+                FILE_MANAGER,
+            );
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {

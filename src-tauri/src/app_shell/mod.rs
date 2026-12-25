@@ -21,6 +21,7 @@ pub(crate) mod trash;
 pub(crate) mod tray;
 pub(crate) mod window;
 
+pub(crate) use atlas_contract::coded_error::reveal_failure;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use tauri::AppHandle;
@@ -75,16 +76,6 @@ pub(crate) fn is_openable_url(url: &str) -> bool {
     let lowered = url.trim().to_ascii_lowercase();
     (lowered.starts_with("https://") || lowered.starts_with("http://"))
         && !url.chars().any(char::is_whitespace)
-}
-
-/// Every Show in Finder fails as `reveal-failed`, whatever stopped it: the screen says the reveal
-/// sentence and the old text rides as the detail, which the page never shows.
-pub(crate) fn reveal_failure(error: String) -> String {
-    if error == "reveal-failed" || error.starts_with("reveal-failed:") {
-        error
-    } else {
-        crate::coded_error::coded("reveal-failed", error)
-    }
 }
 
 /// What `open` may take. It answers once Finder has the request, or after minutes when Finder
@@ -247,18 +238,6 @@ mod tests {
         assert!(
             !capability.contains("opener:"),
             "the WebView was granted the opener plugin"
-        );
-    }
-
-    #[test]
-    fn a_reveal_failure_is_coded_once() {
-        assert_eq!(
-            reveal_failure("open exited with status 1".into()),
-            "reveal-failed: open exited with status 1"
-        );
-        assert_eq!(
-            reveal_failure("reveal-failed: gone".into()),
-            "reveal-failed: gone"
         );
     }
 

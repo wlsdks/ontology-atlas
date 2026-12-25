@@ -246,10 +246,7 @@ mod tests {
 
     #[test]
     fn returns_the_work_result_and_its_error_unchanged() {
-        assert_eq!(
-            waited(run_blocking(|| Ok::<_, String>(7))),
-            Ok(7)
-        );
+        assert_eq!(waited(run_blocking(|| Ok::<_, String>(7))), Ok(7));
         assert_eq!(
             waited(run_blocking(|| Err::<(), _>("vault-gone".into()))),
             Err("vault-gone".to_string())
@@ -259,9 +256,7 @@ mod tests {
     #[test]
     fn runs_off_the_calling_thread() {
         let caller = std::thread::current().id();
-        let worker =
-            waited(run_blocking(move || Ok(std::thread::current().id())))
-                .unwrap();
+        let worker = waited(run_blocking(move || Ok(std::thread::current().id()))).unwrap();
         assert_ne!(worker, caller);
     }
 

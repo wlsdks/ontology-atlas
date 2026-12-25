@@ -11,6 +11,7 @@ pub(crate) mod asked_vault;
 pub(crate) mod commands;
 mod connectors_change;
 mod create;
+mod file_manager;
 #[cfg(test)]
 mod grant_doors_tests;
 mod granted;

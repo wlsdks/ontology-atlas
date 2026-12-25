@@ -87,7 +87,7 @@ pub(crate) async fn open_vault_in_finder(root_path: String) -> Result<(), String
 }
 
 pub(crate) fn open_vault_in_finder_blocking(root_path: &str) -> Result<(), String> {
-    vault_in_finder(root_path).map_err(crate::app_shell::reveal_failure)
+    vault_in_finder(root_path).map_err(crate::coded_error::reveal_failure)
 }
 
 fn vault_in_finder(root_path: &str) -> Result<(), String> {
@@ -99,17 +99,8 @@ fn vault_in_finder(root_path: &str) -> Result<(), String> {
         return Err(format!("refusing to open this path: {reason}"));
     }
 
-    #[cfg(target_os = "macos")]
-    {
-        // `-a Finder` also stops a bundle launching; both guards stay in case one comes loose.
-        crate::app_shell::open_folder_in_finder(&root)
-    }
-
-    // Explorer and Linux file managers open the parent with the vault folder selected.
-    #[cfg(not(target_os = "macos"))]
-    {
-        crate::app_shell::reveal_in_file_manager(&root)
-    }
+    // On macOS `-a Finder` also stops a bundle launching; both guards stay in case one comes loose.
+    super::file_manager::open(&root)
 }
 
 /// The "just start" container under `$HOME`, not Documents, which TCC protects with a
