@@ -2,6 +2,7 @@
 //! the repository, no prompt, and no fetch on a local read.
 
 use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 
 /// Refused beside `--literal-pathspecs`: `git` stops with an error when both are set. An inherited
 /// `GIT_LITERAL_PATHSPECS` goes too: the flag carries it, and `check-ignore`, which refuses it, runs
@@ -142,16 +143,63 @@ pub fn git_env(
 /// This process's environment with `PATH` replaced, so a program a launcher started with a minimal
 /// `PATH` still finds the person's `git`. The hardening is applied on top by [`git_env`].
 pub fn environment_with_search_path(path: OsString) -> Vec<(OsString, OsString)> {
-    let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
-        .filter(|(name, _)| !is_listed(name, "PATH"))
-        .collect();
+    let mounted = std::env::var_os("APPDIR");
+    let inherited = std::env::vars_os().filter(|(name, _)| !is_listed(name, "PATH"));
+    let mut environment = without_the_app_image(inherited, mounted.as_deref().map(Path::new));
     environment.push((OsString::from("PATH"), path));
     environment
+}
+
+/// An AppImage names the libraries and modules it carries before the person's own, for Atlas alone: a
+/// Python that a hook starts would not run with its `PYTHONHOME`. What names nothing else is left out.
+fn without_the_app_image(
+    environment: impl Iterator<Item = (OsString, OsString)>,
+    mounted: Option<&Path>,
+) -> Vec<(OsString, OsString)> {
+    let Some(mounted) = mounted.filter(|folder| folder.is_absolute()) else {
+        return environment.collect();
+    };
+    let outside = |(name, value): (OsString, OsString)| {
+        let parts: Vec<PathBuf> = std::env::split_paths(&value).collect();
+        if !parts.iter().any(|part| part.starts_with(mounted)) {
+            return Some((name, value));
+        }
+        let is_theirs =
+            |part: &&PathBuf| !part.as_os_str().is_empty() && !part.starts_with(mounted);
+        let theirs = std::env::join_paths(parts.iter().filter(is_theirs)).ok()?;
+        (!theirs.is_empty()).then_some((name, theirs))
+    };
+    environment.filter_map(outside).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn what_an_app_image_carries_for_atlas_reaches_no_program_git_starts() {
+        let inherited = pairs(&[
+            ("APPDIR", "/tmp/.mount_Atlas1"),
+            ("PYTHONHOME", "/tmp/.mount_Atlas1/usr/"),
+            (
+                "LD_LIBRARY_PATH",
+                "/tmp/.mount_Atlas1/usr/lib:/opt/theirs/lib:",
+            ),
+            ("XDG_DATA_DIRS", "/usr/share:/usr/local/share"),
+            ("NOTE", "a::b"),
+        ]);
+        let left = |mounted| without_the_app_image(inherited.clone().into_iter(), mounted);
+        assert_eq!(
+            left(Some(Path::new("/tmp/.mount_Atlas1"))),
+            pairs(&[
+                ("LD_LIBRARY_PATH", "/opt/theirs/lib"),
+                ("XDG_DATA_DIRS", "/usr/share:/usr/local/share"),
+                ("NOTE", "a::b"),
+            ])
+        );
+        assert_eq!(left(None), inherited);
+    }
 
     fn pairs(items: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
         items

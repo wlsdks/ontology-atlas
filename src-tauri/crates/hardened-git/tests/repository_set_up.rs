@@ -184,9 +184,16 @@ fn a_hook_that_fails_floods_or_never_ends_leaves_a_worktree_and_is_ended() {
     assert!(matches!(answer, Err(GitRunError::Stopped)), "{answer:?}");
     assert!(planted.lists(&planted.base.join("hangs")));
     let pid = std::fs::read_to_string(pid).expect("the hook began");
-    let runs = std::process::Command::new("kill")
-        .args(["-0", pid.trim()])
-        .output()
-        .expect("kill");
-    assert!(!runs.status.success(), "the hook still runs");
+    let is_there = || {
+        let asked = std::process::Command::new("kill")
+            .args(["-0", pid.trim()])
+            .output();
+        asked.expect("kill").status.success()
+    };
+    // An ended program keeps its number until the one that took it in has waited for it.
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while is_there() {
+        assert!(std::time::Instant::now() < limit, "the hook still runs");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
