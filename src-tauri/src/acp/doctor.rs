@@ -831,6 +831,41 @@ mod tests {
         assert_eq!(login.detail.as_deref(), Some("app"), "made in Atlas");
     }
 
+    /// The keychain keeps an old sign-in, or says nothing about it: `claude` is not started over it, and
+    /// the press learns why.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn no_sign_in_starts_over_one_the_keychain_keeps() {
+        use acp::isolation::test_keychain::{Deletion, KeychainStandIn};
+        let _one = acp::isolation::TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (base, home, app) = fresh_dirs("sign-in-over-kept");
+        let (cli, opened) = (base.join("claude"), base.join("opened"));
+        crate::test_program::write_stand_in(&cli, &format!("/usr/bin/touch {}", opened.display()));
+        let folder = app.join("agent-config").join("claude-acp");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(".atlas-copies-no-sign-in"), b"").unwrap();
+        let item = acp::isolation::test_sign_in_item(&folder);
+        for keychain in [
+            &(|| KeychainStandIn::holding(&item, 1, Deletion::Fails)) as &dyn Fn() -> _,
+            &KeychainStandIn::locked,
+        ] {
+            let _keychain = keychain();
+            let mut c = ctx(&app, Some(&home));
+            c.cli = Some(&cli);
+            let pressed = acp::isolation::SignInPress::now(&folder);
+            let answer = repair(
+                &c,
+                "login",
+                Some((pressed, acp::isolation::SignInWay::Plan)),
+            );
+            let why = answer.expect_err("the old sign-in is still there");
+            assert!(why.starts_with("repair-failed:sign-in-kept:"), "{why}");
+            assert!(!opened.exists(), "`claude` was started");
+        }
+    }
+
     /// Cancel answers at once while the checks still run, so nothing the press would have done may
     /// follow: no page, and no change to the folder a chat signs in with.
     #[cfg(unix)]

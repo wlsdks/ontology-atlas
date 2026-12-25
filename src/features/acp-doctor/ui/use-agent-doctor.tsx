@@ -10,7 +10,7 @@ import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-cha
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
-import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, keptAnOlderSignIn, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
@@ -63,7 +63,7 @@ export function useAgentDoctor(
   const [busy, setBusy] = useState<string | null>(null);
   /** Sign in was pressed on the check, and the person has not said how yet. */
   const [choosingWay, setChoosingWay] = useState(false);
-  const [failed, setFailed] = useState<'check' | InstallFailure | ClearingError | null>(null);
+  const [failed, setFailed] = useState<'check' | 'oldSignIn' | InstallFailure | ClearingError | null>(null);
   /* `null` draws nothing: no 0% bar for work that has not started. */
   const [progress, setProgress] = useState<AcpInstallProgress | null>(null);
 
@@ -136,7 +136,7 @@ export function useAgentDoctor(
         onChanged?.();
         return after;
       } catch (raw) {
-        if (!(busyKey === 'login' && cancelled.current)) setFailed(failureOf(raw));
+        if (!(busyKey === 'login' && cancelled.current)) setFailed(busyKey === 'login' && keptAnOlderSignIn(raw) ? 'oldSignIn' : failureOf(raw));
         // It may have changed something before it stopped.
         onChanged?.();
         return null;
@@ -238,7 +238,7 @@ export function useAgentDoctor(
   );
 
   /** One cut off partway leaves no check to stand on, and its sentence asks for this press again. */
-  const reconnectCutOff = failed !== null && failed !== 'check' && failed.code !== 'install' && beganDeleting(failed);
+  const reconnectCutOff = failed !== null && typeof failed !== 'string' && failed.code !== 'install' && beganDeleting(failed);
   const reconnectOffered = reconnectCutOff || (checks !== null && !prerequisiteBlocked);
 
   const blocked = useMemo(
@@ -316,7 +316,7 @@ export function useAgentDoctor(
       ? formatDownloadProgress(progress.received, progress.total)
       : null;
   const doneNow = progress?.stage === 'done';
-  const installFailure = failed !== null && failed !== 'check' && failed.code === 'install' ? failed : null;
+  const installFailure = failed !== null && typeof failed !== 'string' && failed.code === 'install' ? failed : null;
   // The sentence below says the same end once, with its reason.
   const progressRow = progress && !(installFailure && progress.stage === 'failed') ? (
     <div
@@ -397,12 +397,12 @@ export function useAgentDoctor(
           </p>
         ) : null}
         {/* No `checks` means not measured, not fine: progress alone would render "no problems". */}
-        {failed === 'check' ? (
+        {typeof failed === 'string' ? (
           <p
             data-testid="agent-doctor-failure"
             className="break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
           >
-            {t('failed')}
+            {failed === 'check' ? t('failed') : tSignIn('oldKept')}
           </p>
         ) : failed?.code === 'install' ? (
           <Failure sentence={t('installFailed')} detail={failed.detail} />

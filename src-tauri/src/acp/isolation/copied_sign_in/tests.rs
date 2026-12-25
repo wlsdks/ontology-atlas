@@ -65,7 +65,32 @@ fn the_copy_goes_once_and_no_other_item_is_touched() {
     assert!(may_start(&app_data).is_err());
     start(&app_data).expect("a later start");
     end_copy_at_start(&app_data);
-    prepare_for_sign_in("claude-acp", &app_data).expect("a later sign-in");
+    assert_eq!(deletions(&keychain), 0);
+}
+
+/// `claude` may sign an old sign-in out before it stores the new one, and this one may be the
+/// terminal's, brought back by an older Atlas. The press deletes the one item of Atlas's own folder.
+#[test]
+fn a_press_deletes_an_unmarked_sign_in_first_and_nothing_else() {
+    let (app_data, dir) = prepared_before();
+    std::fs::write(dir.join(NO_COPY_MARK), b"").unwrap();
+    let keychain = holding(&dir, Deletion::Works);
+    prepare_for_sign_in("claude-acp", &app_data).expect("the sign-in may begin");
+    assert_eq!(held_in(&dir), Held::Nothing);
+    assert_eq!(deletions(&keychain), 1);
+    for call in keychain.calls() {
+        assert!([FIND_ITEM, DELETE_ITEM].contains(&call[0].as_str()));
+        assert_eq!(call[1..], ["-s", &sign_in_items(&dir)[0]], "{call:?}");
+    }
+}
+
+/// A person who signs in with another account keeps the one they made until `claude` replaces it.
+#[test]
+fn a_press_leaves_a_sign_in_made_in_atlas() {
+    let (app_data, dir) = prepared_before();
+    std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
+    let keychain = holding(&dir, Deletion::Works);
+    prepare_for_sign_in("claude-acp", &app_data).expect("the sign-in may begin");
     assert_eq!(deletions(&keychain), 0);
 }
 

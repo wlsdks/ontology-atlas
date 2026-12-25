@@ -205,5 +205,6 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
 - 2026-12-25: a security review took Anthropic Console out of the ways to sign in inside Atlas. `claude auth login --console`
   stores its sign-in outside Atlas's folder, so Sign out here did not undo it and it can end the computer's subscription sign-in.
   One made in a terminal still works for chats. Sign out now asks again before it says anything, and is not offered
-  while the computer's own sign-in answers. A sign-in in Atlas's folder without the mark of one made in Atlas is not used. A
+  while the computer's own sign-in answers. A sign-in in Atlas's folder without the mark of one made in Atlas is not used, and stays until
+  the person presses a sign-in: that deletes it first, since `claude` could sign it out and it may be the terminal's, or starts none. A
   waiting chat opens whenever Agents finds Claude signed in, also from a terminal. Slice 3 has to decide on `consoleWarn` again.

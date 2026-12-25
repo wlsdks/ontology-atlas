@@ -61,7 +61,8 @@
     "waiting": "登录完成后，这里会自动继续。",
     "notFinished": "登录没有完成。Claude 已安装，准备好后再登录。",
     "stop": "取消登录",
-    "stopping": "正在取消登录…"
+    "stopping": "正在取消登录…",
+    "oldKept": "未能删除旧的 Claude 登录，因此没有开始登录。请重试，并在 macOS 要求时输入密码。"
   },
   "error": {
     "servers": {

@@ -98,7 +98,7 @@ export function AgentSetupCard({
           disabled: removing || choosing,
           note: phase.kind === 'notFinished' || choosing ? (
             <div className="grid min-w-0 gap-2">
-              {phase.kind === 'notFinished' ? <StatusLine>{t('signIn.notFinished')}</StatusLine> : null}
+              {phase.kind === 'notFinished' ? <StatusLine>{t(phase.oldKept ? 'signIn.oldKept' : 'signIn.notFinished')}</StatusLine> : null}
               {choosing ? (
                 <SignInWays
                   disabled={removing}
@@ -227,7 +227,7 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
     case 'notFinished':
       return (
         <>
-          {line(t(phase.kind === 'signIn' ? 'ownSignIn.why' : 'signIn.notFinished'))}
+          {line(t(phase.kind !== 'notFinished' ? 'ownSignIn.why' : phase.oldKept ? 'signIn.oldKept' : 'signIn.notFinished'))}
           <SignInWays onChoose={setup.signIn} />
         </>
       );
