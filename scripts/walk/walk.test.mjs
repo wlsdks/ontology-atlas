@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { STEPS, lost, parseKey, parseWalkStep } from "./drive.mjs";
 import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
-import { buildInTurn, bundleEnvironment, parseWalkArgs, systemLocale, walkConfig } from "./walk.mjs";
+import { buildInTurn, bundleEnvironment, parseWalkArgs, programPath, systemLocale, walkConfig } from "./walk.mjs";
 
 test("a step keeps every colon after its name, so a selector and a script pass whole", () => {
   assert.deepEqual(parseWalkStep("click:css=nav a:last-child"), { name: "click", argument: "css=nav a:last-child" });
@@ -78,4 +78,9 @@ test("the hidden app starts with the settings macOS gives the app a person opens
 
 test("the app is given a language as macOS names it", () => {
   assert.deepEqual(["ko", "en", "ja", "zh"].map(systemLocale), ["ko_KR.UTF-8", "en_US.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"]);
+});
+
+test("the stand-in is found before an agent the person installed", () => {
+  assert.equal(programPath({ standIn: "/home/bin" }), "/home/bin:/usr/bin:/bin:/usr/sbin:/sbin");
+  assert.equal(programPath({ countGit: "/control/bin", standIn: undefined }), "/control/bin:/usr/bin:/bin:/usr/sbin:/sbin");
 });
