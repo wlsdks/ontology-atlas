@@ -13,7 +13,7 @@ use super::trial_folder::TrialFolder;
 use super::{Opened, Remembered, holds_secrets, locked};
 use crate::test_folder::TestFolder;
 use crate::work_status::operations::{WorkStatusRead, WorkStatusReadInput};
-use crate::work_status::running::Running;
+use agents_at_work::running::Running;
 use granted_vault::{EnforcedScope, grant_source_root};
 
 const SECRET: &str = "TOKEN=planted";
@@ -371,7 +371,7 @@ fn a_read_behind_one_that_does_not_end_gives_up() {
 fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     let fixture = Fixture::new();
     grant_source_root(&fixture.repository);
-    let app = crate::work_status::atlas_in_tests::app();
+    let app = agents_at_work::atlas_in_tests::app();
     let input = WorkStatusReadInput {
         repository_path: fixture.repository.to_string_lossy().into_owned().into(),
     };

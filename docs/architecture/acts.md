@@ -412,7 +412,7 @@ which answers one of three things:
 | cannot tell | anything else, including a program that is still running, and a "will do" of an act whose port starts a program but with no step line | unsettled, shown with what is there now |
 
 "Untouched" alone is not enough. A Git effect runs as a program the app started, with no group of its own (VERIFIED at `abd83933b4`
-`work-screen/src/work_status/cleanup/removal.rs`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
+`worktree-cleanup/src/cleanup/removal.rs`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
 that program is still removing it. The log is never read to answer a fact about the world.
 [failure-modes.md](failure-modes.md), section 2.1, walks each point where the crash can fall, and
 test T21 holds it for every act.
@@ -721,7 +721,7 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | On 2026-12-21 | Becomes | Slice |
 |---|---|---|
 | the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list goes to the shell commands (R1) | S04 onward |
-| `work_status/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10, built |
+| `worktree-cleanup/src/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10, built |
 | `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
 | stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11, built |
 | `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` (`workarounds/fix_worktree/deletion.rs`) | S12, built |

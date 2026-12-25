@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import type { LoadRead, StepTrailRead } from './tauri-work-status';
 import type { FieldLightsRead, FieldRead } from './tauri-work-status-field';
 
-/** The answers `src-tauri/crates/work-screen/src/work_status/contract_samples.rs` compares with its Rust structs. */
-const sample = (name: string): unknown =>
-  JSON.parse(readFileSync(path.join(process.cwd(), 'src-tauri/crates/work-screen/src/work_status/contract_samples', `${name}.json`), 'utf8'));
+/** The answers `contract_samples.rs` of each crate compares with its Rust structs. */
+const sample = (crate: 'computer-load' | 'session-reading' | 'worktree-files', name: string): unknown =>
+  JSON.parse(readFileSync(path.join(process.cwd(), 'src-tauri/crates', crate, 'src/contract_samples', `${name}.json`), 'utf8'));
 
 const NOW_MS = 1_766_400_000_000;
 const MIB = 1024 ** 2;
@@ -152,12 +152,12 @@ const LOAD: LoadRead = {
 
 describe('Monitor reads', () => {
   it.each([
-    ['step-trail', TRAIL],
-    ['field', FIELD],
-    ['field-names', ['src/export/csv.ts']],
-    ['field-lights', LIGHTS],
-    ['load-ports', LOAD],
-  ])('types every field Rust answers in %s', (name, typed) => {
-    expect(sample(name)).toStrictEqual(typed);
+    ['session-reading', 'step-trail', TRAIL],
+    ['worktree-files', 'field', FIELD],
+    ['worktree-files', 'field-names', ['src/export/csv.ts']],
+    ['worktree-files', 'field-lights', LIGHTS],
+    ['computer-load', 'load-ports', LOAD],
+  ] as const)('types every field %s answers in %s', (crate, name, typed) => {
+    expect(sample(crate, name)).toStrictEqual(typed);
   });
 });

@@ -92,7 +92,7 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs",
     "src-tauri/crates/agent-hosting/src/acp/session/registry.rs",
     "src-tauri/crates/agent-hosting/src/acp/session/start.rs",
-    "src-tauri/crates/work-screen/src/work_status/worktrees.rs",
+    "src-tauri/crates/agents-at-work/src/agent_tool.rs",
     "src/features/acp-doctor/ui/use-agent-doctor.tsx",
     "src/features/acp-session/model/quiet-turn/quiet-session.ts",
     "src/features/acp-session/model/turns/told-work.ts",
@@ -123,7 +123,13 @@ fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     for (folder, endings) in [
         ("src-tauri/src", &["rs"][..]),
         ("src-tauri/crates/agent-hosting/src", &["rs"]),
+        ("src-tauri/crates/agents-at-work/src", &["rs"]),
+        ("src-tauri/crates/build-output-clearing/src", &["rs"]),
+        ("src-tauri/crates/computer-load/src", &["rs"]),
+        ("src-tauri/crates/session-reading/src", &["rs"]),
         ("src-tauri/crates/work-screen/src", &["rs"]),
+        ("src-tauri/crates/worktree-cleanup/src", &["rs"]),
+        ("src-tauri/crates/worktree-files/src", &["rs"]),
         ("src", &["ts", "tsx"]),
     ] {
         for file in sources(&root.join(folder), endings) {

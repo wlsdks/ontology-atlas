@@ -20,16 +20,15 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
-use super::register;
-use crate::work_status::agent_sessions::set_reading;
-use crate::work_status::atlas_in_tests::{Conversations, MINT, app_with};
-use crate::work_status::running::Running;
-use crate::work_status::start_no_program;
 use crate::work_status::{
-    agents_for_git, work_status_set_file_pulse, work_status_set_load,
+    Owners, register, work_status_set_file_pulse, work_status_set_load,
     work_status_set_session_names, work_status_set_steps_read,
 };
+use agents_at_work::atlas_in_tests::{Conversations, MINT, app_with};
+use agents_at_work::running::Running;
 use granted_vault::EnforcedScope;
+use session_reading::agent_sessions::for_git::agents_for_git;
+use session_reading::agent_sessions::{set_reading, start_no_program};
 
 /// The person's privacy switches, as the page sends them; load's needs the app and waits.
 const SWITCHES: [fn(bool); 4] = [
@@ -94,7 +93,7 @@ impl Reads {
 
     fn with_no_switch_sent(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
         let mut catalogue = CatalogueBuilder::default();
-        register(&mut catalogue, &Running::of(app.handle()));
+        register(&mut catalogue, &Owners::of(app.handle()));
         let catalogue = catalogue.build().expect("no name twice");
         let pool = pool.enable_time().build().expect("a pool");
         Self {
@@ -902,15 +901,4 @@ fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_refused() {
             assert_eq!(taken(name, &more), is_taken, "{name} {more}");
         }
     }
-}
-
-/// A list the lights cut short leaves the names before it, and nothing tells the page to ask the
-/// field for it.
-#[test]
-fn the_lights_give_git_as_long_for_a_list_as_the_field() {
-    use atlas_contract::Fetch;
-    assert_eq!(
-        super::work_status_field_lights::WorkStatusFieldLights::DEADLINE,
-        super::work_status_field::WorkStatusField::DEADLINE
-    );
 }

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 
-use crate::work_status::git_read::git_read;
+use agents_at_work::git_read::git_read;
 
 const AUTHOR_MAX_CHARS: usize = 200;
 /// How many `git` processes ask about heads at once on a busy Mac.

@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::WorkStatusSnapshot;
-use crate::work_status::unread::Unread;
+use agents_at_work::unread::Unread;
 
 #[test]
 fn a_snapshot_of_nothing_says_why_and_what_this_system_can_read() {

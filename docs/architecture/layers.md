@@ -324,7 +324,7 @@ hears of a changed folder, and the folder and tools of a model's turn (`vault-ag
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
 lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
-built. The names are working names, settled as each leaves.
+built. The names are working names, settled as each leaves. A dash: not measured.
 
 | Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
 |---|---|---|---|---|
@@ -338,7 +338,13 @@ built. The names are working names, settled as each leaves.
 | `workarounds` (left) | `workarounds` | 5,357 | `git-calls` | 18 % |
 | `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
 | `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
-| `work-screen` (left) | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
+| `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 21,532, then 1,928 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |
+| `agents-at-work` (from `work-screen`) | the agents and their processes, the repository a caller names and its worktrees as Git lists them | 1,731 | `git-calls`, `granted-vault` | — |
+| `session-reading` (from `work-screen`) | `agent_sessions`, `step_trail`, `command_line` | 6,611 | `agents-at-work`, `git-calls` | — |
+| `worktree-files` (from `work-screen`) | `activity`, `field`, `tracked_files`, `file_pulse` | 4,395 | `agents-at-work`, `git-calls`, `granted-vault` | — |
+| `build-output-clearing` (from `work-screen`) | `build_output` | 2,473 | `agents-at-work`, `git-calls` | — |
+| `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,238 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
+| `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,093 | `agents-at-work`, `git-calls` | — |
 | `agent-hosting` (left) | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
 | `gray-area` (left) | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |

@@ -394,7 +394,7 @@
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/crates/work-screen/src/work_status/build_output.rs"
+        "file": "src-tauri/crates/build-output-clearing/src/build_output.rs"
       }
     ],
     "why": "One folder that stays or fails ends no press. Rust makes one ending of all of them, which build_output_read tells the page; the page draws that ending and none of these codes."

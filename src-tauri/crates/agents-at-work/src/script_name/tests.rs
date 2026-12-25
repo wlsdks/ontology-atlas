@@ -1,0 +1,250 @@
+use super::{name_in, node_option_takes_next};
+use crate::plain_text::PlainText;
+use machine_facts::Runtime;
+
+const NODE: &str = "/opt/runtime/bin/node";
+const PYTHON: &str = "/opt/runtime/bin/python3.13";
+const ENVIRONMENT: [&str; 2] = ["API_KEY=marker4.mjs", "HOME=/Users/me"];
+
+/// The block as macOS writes it: the count, the path, filling to a multiple of eight, the
+/// arguments and the environment.
+fn block_counting(count: usize, program: &str, arguments: &[&str]) -> Vec<u8> {
+    let mut strings = program.as_bytes().to_vec();
+    strings.resize((program.len() / 8 + 1) * 8, 0);
+    for word in arguments.iter().chain(&ENVIRONMENT) {
+        strings.extend(word.as_bytes());
+        strings.push(0);
+    }
+    let count = i32::try_from(count).expect("a small count");
+    [count.to_ne_bytes().to_vec(), strings].concat()
+}
+
+/// The name read from `written`, in a buffer that is checked to hold only zeros afterwards.
+fn read(runtime: Runtime, written: &[u8]) -> Option<String> {
+    let mut buffer = vec![0xAA; written.len() + 64];
+    let name = name_in(&mut buffer, runtime, |block| {
+        block[..written.len()].copy_from_slice(written);
+        Some(written.len())
+    });
+    assert!(buffer.iter().all(|byte| *byte == 0), "the block stayed");
+    name.as_ref().map(PlainText::text).map(str::to_string)
+}
+
+fn node(arguments: &[&str]) -> Option<String> {
+    let arguments = [&["node"], arguments].concat();
+    read(
+        Runtime::Node,
+        &block_counting(arguments.len(), NODE, &arguments),
+    )
+}
+
+fn python(arguments: &[&str]) -> Option<String> {
+    let arguments = [&["python3"], arguments].concat();
+    read(
+        Runtime::Python,
+        &block_counting(arguments.len(), PYTHON, &arguments),
+    )
+}
+
+#[test]
+fn the_script_is_the_first_word_that_is_no_option_and_no_options_value() {
+    for (arguments, name) in [
+        (
+            &["/work/shop/node_modules/vite/bin/vite.js", "--port", "1"][..],
+            "vite.js",
+        ),
+        (&["server"], "server"),
+        (&["--import", "tsx", "src/dev.ts"], "dev.ts"),
+        (&["-r", "./setup.cjs", "--require=./b.cjs", "a.js"], "a.js"),
+        (&["--env-file", ".env", "--watch", "a.js"], "a.js"),
+        (&["--inspect", "a.js"], "a.js"),
+        (&["--inspect=127.0.0.1:9229", "a.js"], "a.js"),
+        (
+            &["--max_old_space_size=4096", "--no-warnings", "a.js"],
+            "a.js",
+        ),
+        (&["--", "-odd-name.js"], "-odd-name.js"),
+        (&["/work/한글 서버.mjs"], "한글 서버.mjs"),
+    ] {
+        assert_eq!(node(arguments).as_deref(), Some(name), "{arguments:?}");
+    }
+    for (arguments, name) in [
+        (&["manage.py", "runserver"][..], "manage.py"),
+        (&["-u", "/work/serve.py"], "serve.py"),
+        (&["-Bu", "-W", "ignore", "serve.py"], "serve.py"),
+        (&["-Wignore", "-X", "dev", "serve.py"], "serve.py"),
+        (&["-uX", "dev", "serve.py"], "serve.py"),
+        (
+            &["--check-hash-based-pycs", "never", "serve.py"],
+            "serve.py",
+        ),
+    ] {
+        assert_eq!(python(arguments).as_deref(), Some(name), "{arguments:?}");
+    }
+}
+
+#[test]
+fn code_standard_input_and_an_option_that_is_not_listed_have_no_name() {
+    for arguments in [
+        &[][..],
+        &["-e", "marker5"],
+        &["--eval=marker5"],
+        &["-p", "marker5"],
+        &["-"],
+        &["--token", "marker1", "a.js"],
+        &["--token=marker1", "a.js"],
+        // Its value belongs to it only after a `=`, so what comes next is not known to be a script.
+        &["--max-old-space-size", "4096", "a.js"],
+        &["inspect", "a.js"],
+        &["--import"],
+        &["--import", "marker2"],
+        &["", "a.js"],
+        &["."],
+        &["dist/"],
+    ] {
+        assert_eq!(node(arguments), None, "{arguments:?}");
+    }
+    for arguments in [
+        &["-c", "marker5"][..],
+        &["-m", "marker5"],
+        &["-Bm", "marker5"],
+        &["-um", "marker5"],
+        &["-"],
+        &["--token", "marker1", "a.py"],
+        &["-W"],
+    ] {
+        assert_eq!(python(arguments), None, "{arguments:?}");
+    }
+}
+
+#[test]
+fn a_word_that_may_hold_a_secret_has_no_name() {
+    let token = format!("ghp_{}", "a1".repeat(18));
+    let split_token = format!("ghp_\u{202e}{}", "a1".repeat(18));
+    let longer_than_a_path = format!("/{}/a.js", "x".repeat(1_024));
+    for word in [
+        "API_KEY=marker4.mjs",
+        "/work/a=b/server.js",
+        "https://me:marker1@host/server.js",
+        &token,
+        &split_token,
+        &longer_than_a_path,
+    ] {
+        assert_eq!(node(&[word, "a.js"]), None, "{word}");
+        assert_eq!(python(&["-u", word]), None, "{word}");
+    }
+    let mut no_utf8 = block_counting(2, NODE, &["node", "a?.js"]);
+    let at = no_utf8
+        .iter()
+        .position(|byte| *byte == b'?')
+        .expect("the mark");
+    no_utf8[at] = 0xFF;
+    assert_eq!(read(Runtime::Node, &no_utf8), None);
+}
+
+/// A program that renames itself writes any text it likes over its arguments, a value of its
+/// environment too, and whoever starts one may name it anything.
+#[test]
+fn a_program_under_any_other_name_than_the_runtimes_has_none_to_show() {
+    for title in [
+        "",
+        "marker6",
+        "next-server (v15.1.0)",
+        "marker6.js",
+        "/bin/marker6",
+        "node",
+        "node marker6",
+    ] {
+        for rest in [&["", "", ""][..], &["marker3.js"]] {
+            if title == "node" && rest != ["", "", ""] {
+                continue;
+            }
+            let words = [&[title], rest].concat();
+            let written = block_counting(words.len(), NODE, &words);
+            assert_eq!(read(Runtime::Node, &written), None, "{title}");
+        }
+    }
+    // The name filled all the room, so the environment follows at once, though three were counted.
+    let full = block_counting(3, NODE, &["server marker6"]);
+    assert_eq!(read(Runtime::Node, &full), None);
+}
+
+#[test]
+fn nothing_past_the_count_of_arguments_is_a_name() {
+    let odd_environment = ["node", "marker4.mjs"];
+    assert_eq!(
+        read(Runtime::Node, &block_counting(1, NODE, &odd_environment)),
+        None
+    );
+    // `node "" marker3` with an empty name of its own: the count starts at that empty name.
+    let nameless = block_counting(2, NODE, &["", "-", "marker4.mjs"]);
+    assert_eq!(read(Runtime::Node, &nameless), None);
+    // Every length of path, so the filling is counted right.
+    for length in 1..=9 {
+        let program = format!("/{}/node", "x".repeat(length));
+        let written = block_counting(2, &program, &["node", "a.js"]);
+        assert_eq!(read(Runtime::Node, &written).as_deref(), Some("a.js"));
+    }
+}
+
+#[test]
+fn a_block_of_another_program_or_a_broken_one_has_no_name() {
+    let written = block_counting(2, NODE, &["node", "a.js"]);
+    assert_eq!(read(Runtime::Python, &written), None);
+    let other = block_counting(2, "/opt/runtime/bin/claude", &["node", "a.js"]);
+    assert_eq!(read(Runtime::Node, &other), None);
+    let negative = [(-1_i32).to_ne_bytes().to_vec(), written[4..].to_vec()].concat();
+    assert_eq!(read(Runtime::Node, &negative), None);
+    // Cut anywhere, it has no name or the right one.
+    let end_of_script = written
+        .windows(5)
+        .position(|part| part == b"a.js\0")
+        .expect("the script")
+        + 5;
+    for length in 0..written.len() {
+        let expected = (length >= end_of_script).then(|| "a.js".to_string());
+        assert_eq!(
+            read(Runtime::Node, &written[..length]),
+            expected,
+            "{length}"
+        );
+    }
+}
+
+/// The read may have written before it was refused, and may claim more than there is.
+#[test]
+fn the_block_is_erased_when_the_read_fails_too() {
+    for claimed in [None, Some(usize::MAX)] {
+        let mut buffer = [0xAA; 256];
+        let name = name_in(&mut buffer, Runtime::Node, |block| {
+            block.fill(b'm');
+            claimed
+        });
+        assert_eq!(name, None);
+        assert_eq!(buffer, [0; 256]);
+    }
+    let mut buffer = [0xAA; 256];
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        name_in(&mut buffer, Runtime::Node, |_| panic!("a read that breaks"))
+    }));
+    assert!(panicked.is_err());
+    assert_eq!(buffer, [0; 256]);
+}
+
+#[test]
+fn an_option_is_known_in_either_spelling_and_not_by_its_beginning() {
+    assert_eq!(node_option_takes_next("--env_file"), Some(true));
+    assert_eq!(node_option_takes_next("--env-file="), Some(false));
+    assert_eq!(node_option_takes_next("--no-deprecation"), Some(false));
+    for unlisted in [
+        "--env",
+        "--env-file-x",
+        "--no-",
+        "--no-import",
+        "--inspectx",
+        "--",
+        "-x",
+    ] {
+        assert_eq!(node_option_takes_next(unlisted), None, "{unlisted}");
+    }
+}

@@ -672,7 +672,7 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
         for place in [
             "atlas_contract::wire",
             "agent_protocol::ids",
-            "work_screen::work_status::asked_repository",
+            "agents_at_work::asked_repository",
         ] {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }
@@ -689,7 +689,7 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
         );
         lines_afterwards::offences(&planted(path, &declares)).len()
     };
-    let clears = "work_screen::work_status::operations::build_output_clear";
+    let clears = "build_output_clearing::operations::build_output_clear";
     let ends = "agent_hosting::acp::conversations::operations::agent_end";
     let adds = "ontology_atlas::notes::operations::note_add";
     for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (adds, 1, 1)] {
@@ -1020,8 +1020,5 @@ fn a_second_owner_of_this_computer_is_named() {
         &of("ontology_atlas::shelf"),
         "[I1] `ontology_atlas::shelf` starts",
     );
-    assert_eq!(
-        of("work_screen::work_status::running"),
-        Vec::<String>::new()
-    );
+    assert_eq!(of("agents_at_work::running"), Vec::<String>::new());
 }

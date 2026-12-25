@@ -1,0 +1,61 @@
+[package]
+name = "worktree-cleanup"
+version = "0.1.0"
+description = "The one press that removes merged worktrees and branches, and the press that puts them back"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "hosted-sessions"
+cut_from = "work-screen"
+
+[lib]
+doctest = false
+
+[features]
+# The types of what it takes and answers, which `work-screen` writes down for the page.
+typescript = ["agents-at-work/typescript", "atlas-contract/typescript"]
+
+[dependencies]
+act-door = { path = "../act-door" }
+agents-at-work = { path = "../agents-at-work" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+connected-code = { path = "../connected-code" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+machine-calls = { path = "../machine-calls" }
+machine-facts = { path = "../machine-facts" }
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
+[dev-dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
+serde_json = "1.0.157"
+test-acts = { path = "../test-acts" }
+test-folder = { path = "../test-folder" }
+test-git-settings = { path = "../test-git-settings" }
+time = { version = "0.3.47", default-features = false, features = ["std"] }
+tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+agents-at-work = { path = "../agents-at-work", features = ["test-hooks", "typescript"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+machine-facts = { path = "../machine-facts", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

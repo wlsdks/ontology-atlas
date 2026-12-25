@@ -1,9 +1,9 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use super::agent_processes::AgentProcess;
-use super::agent_roll::Agents;
-use super::worktrees::lock::{parse_lock_reason, process_start};
+use agents_at_work::agent_processes::AgentProcess;
+use agents_at_work::agent_roll::Agents;
+use agents_at_work::lock::{parse_lock_reason, process_start};
 use git_calls::worktree_places::{common_dir, modified, read_admin_file};
 
 /// Files whose modified time moves when a worktree commits, switches branch, or is locked.

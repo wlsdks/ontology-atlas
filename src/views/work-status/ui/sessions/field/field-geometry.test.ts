@@ -16,7 +16,7 @@ describe('openGeometry', () => {
   });
 
   it('stands every dot of the sample Rust answers inside its folder, and leaves the hole out', () => {
-    const sample = 'src-tauri/crates/work-screen/src/work_status/contract_samples/field.json';
+    const sample = 'src-tauri/crates/worktree-files/src/contract_samples/field.json';
     const read = JSON.parse(readFileSync(path.join(process.cwd(), sample), 'utf8')) as FieldRead;
     const field = openGeometry(read);
     const holes = [...field.x.keys()].filter((dot) => Number.isNaN(field.x[dot]));

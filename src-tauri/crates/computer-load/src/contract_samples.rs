@@ -1,0 +1,128 @@
+use std::collections::BTreeMap;
+
+use agents_at_work::agent_tool::AgentTool;
+use agents_at_work::plain_text::PlainText;
+use agents_at_work::sampled_answers::{NOW_MS, assert_answers_and_hides_names};
+
+use crate::load::agents_elsewhere::AgentElsewhere;
+use crate::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
+use crate::load::ports::{PortHolder, PortRow};
+use crate::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum};
+use crate::load::{LoadRead, LoadStatus, MacLoad, Pressure};
+
+const GIB: u64 = 1024 * 1024 * 1024;
+const MIB: u64 = 1024 * 1024;
+
+fn text(words: &str) -> PlainText {
+    PlainText::name(words).expect("visible text")
+}
+
+fn agent_elsewhere() -> AgentElsewhere {
+    AgentElsewhere {
+        tool: AgentTool::Codex,
+        folder: vec![text("sample-warehouse")],
+        load: SessionLoad {
+            memory_bytes: 2 * GIB,
+            cpu_cores: Some(1.5),
+            groups: vec![LoadGroup {
+                tool: ToolGroup::Rust,
+                count: 3,
+                memory_bytes: 2 * GIB,
+                cpu_cores: Some(1.5),
+            }],
+            step_cpu_cores: None,
+        },
+    }
+}
+
+#[test]
+fn a_load_sample_answers_ports_and_programs_as_its_sample() {
+    let answer = LoadRead {
+        status: LoadStatus::Read,
+        sessions: BTreeMap::from([(
+            301,
+            SessionLoad {
+                memory_bytes: 3 * GIB,
+                cpu_cores: Some(2.25),
+                groups: vec![LoadGroup {
+                    tool: ToolGroup::Node,
+                    count: 4,
+                    memory_bytes: 3 * GIB,
+                    cpu_cores: Some(2.25),
+                }],
+                step_cpu_cores: Some(Some(1.75)),
+            },
+        )]),
+        mac: Some(MacLoad {
+            memory_used_bytes: 24 * GIB,
+            memory_total_bytes: 32 * GIB,
+            pressure: Pressure::Normal,
+            cpu_cores: Some(4.5),
+            core_count: 12,
+            gpu_percent: Some(12),
+            load_average_1: Some(5.25),
+        }),
+        ports: Some(vec![
+            PortRow {
+                ports: vec![3000],
+                holder: PortHolder::Session { pid: 301 },
+                tool: ToolGroup::Node,
+                name: None,
+                script: Some(text("vite.js")),
+                folder: vec![text("feat-export-csv"), text("web")],
+                started_at: Some(NOW_MS / 1000 - 2_460),
+                memory_bytes: Some(512 * MIB),
+                stop_pid: Some(311),
+            },
+            PortRow {
+                ports: vec![5432, 5433],
+                holder: PortHolder::Outside,
+                tool: ToolGroup::Other,
+                name: Some(text("Sample Database")),
+                script: None,
+                folder: vec![],
+                started_at: None,
+                memory_bytes: None,
+                stop_pid: None,
+            },
+            PortRow {
+                ports: vec![8080, 8081],
+                holder: PortHolder::OutsideAgent,
+                tool: ToolGroup::Node,
+                name: None,
+                script: Some(text("serve-built-folder.mjs")),
+                folder: vec![text("sample-shop")],
+                started_at: Some(NOW_MS / 1000 - 4_080),
+                memory_bytes: Some(128 * MIB),
+                stop_pid: None,
+            },
+        ]),
+        outside_programs: Some(OutsidePrograms {
+            programs: vec![
+                OutsideProgram {
+                    name: text("Sample Browser"),
+                    sum: ProgramSum {
+                        count: 9,
+                        cpu_cores: Some(0.75),
+                        memory_bytes: 4 * GIB,
+                    },
+                },
+                OutsideProgram {
+                    name: text("Sample Database"),
+                    sum: ProgramSum {
+                        count: 1,
+                        cpu_cores: None,
+                        memory_bytes: 256 * MIB,
+                    },
+                },
+            ],
+            rest: Some(ProgramSum {
+                count: 31,
+                cpu_cores: Some(0.25),
+                memory_bytes: GIB,
+            }),
+            agents: vec![agent_elsewhere()],
+        }),
+    };
+    assert_answers_and_hides_names(include_str!("contract_samples/load-ports.json"), &answer);
+}

@@ -8,7 +8,7 @@ use crate::shipped_source::Module;
 const DECIDED: [(&str, &str); 2] = [
     (
         "REMOVES_REMADE",
-        "work_screen::work_status::operations::build_output_clear",
+        "build_output_clearing::operations::build_output_clear",
     ),
     (
         "ONLY_TAKES_AWAY",

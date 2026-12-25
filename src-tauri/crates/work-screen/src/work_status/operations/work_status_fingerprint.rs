@@ -3,10 +3,10 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
-use crate::work_status::agent_processes::to_compare;
-use crate::work_status::asked_repository::AskedRepository;
+use agents_at_work::agent_processes::to_compare;
+use agents_at_work::asked_repository::AskedRepository;
 use crate::work_status::fingerprint::admin_fingerprint;
-use crate::work_status::running::Running;
+use agents_at_work::running::Running;
 
 /// Spawns no process; the page rereads the snapshot only when it differs.
 pub(crate) struct WorkStatusFingerprint;
