@@ -1384,3 +1384,13 @@ pass the door (S10).
   - The documents said, from reading the adapter's source, that Codex may write in `read-only` without a card.
     It did not in any run.
   - `CODEX_RUNS_WITHOUT_ASKING` stays off: a fix that ran in `workspace-write` could be narrowed only by a stop.
+- 2026-12-25: the protocol runner's core is built, and nothing uses it yet: `ProtocolClient` in `turn-engine`, a
+  state machine that reads no pipe and is told the time. It writes and reads in each of the page client's 15
+  recordings what the page did, and over the 38 recordings of real programs every question gets one answer or is
+  taken back.
+  - It differs from the page in three ways. A request too long to read is answered, which the page never could,
+    because the reader ended the program first. An Allow pressed after a cancel is dropped by the client itself
+    and not by its caller. Choosing a program's own setting is there, which Claude needs for its model.
+  - What a program says its own way stands in two places, `question.rs` and the `ModeHabits` its adapter fills.
+    The list of modes that ask is still the page's and moves with the adapters.
+  - Not built: the process it speaks to, the actor above it, and the switch.
