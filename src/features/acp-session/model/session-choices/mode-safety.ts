@@ -104,3 +104,13 @@ const TELLS_MODE_CHANGES = new Set(['claude-acp']);
 export function tellsModeChanges(runtimeId: string): boolean {
   return TELLS_MODE_CHANGES.has(runtimeId);
 }
+
+/**
+ * Adapters recorded to ask for the next write of a turn that was running when the mode changed. Codex
+ * takes the change and says so, and goes on writing unasked until the turn ends.
+ */
+const NARROWS_RUNNING_TURN = new Set(['claude-acp']);
+
+export function narrowsRunningTurn(runtimeId: string): boolean {
+  return NARROWS_RUNNING_TURN.has(runtimeId);
+}
