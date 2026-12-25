@@ -49,6 +49,30 @@ alone. A green run takes as long as before.
 - Taking the two slowest files out of the contract tests: 15.8 and 16.4 s with them, 15.3 and 16.8 s
   without. All their file reads take 1.3 s together, so there is no repeated work to remove.
 
+## Looked at and left: a run that goes on after a failure
+
+`--keep-going` runs the rest after a red step, to name every failure at once. In 206 recorded runs (to
+25 December, 14:05) 32 went on. They took 320 minutes, 202 of them after the first red step, and 19 of the
+32 found another failure there.
+
+The idea was to leave the app's Rust tests for the next run once a Rust check is red, since the repair
+changes Rust and so voids their pass. Replayed in the new order:
+
+| Runs that went on | Until 11:26 on 25 December | After it |
+|---|---|---|
+| Runs | 24 | 8 |
+| With app tests after a red Rust check | 12 | 4 |
+| Their time when they passed | 24.5 min | 4.8 min |
+| Runs where they failed, which would be known a run later | 2 | 2 |
+
+At 11:26 the app's pass [stopped counting every file as its input](a-crate-reruns-for-the-files-it-reads.md),
+so the older column shows a cost that is gone. In the newer one the change would save at most 4.8 minutes
+and cost two more rounds, of 4.2 minutes at the median for a green run. Not built. Eight runs are few: count
+again after 100 newer ones, and build it if the passed time is more than twice what the extra rounds take.
+
+Leaving the browser specs for later was refused too: where the next run is known, 1 of their 8 minutes ran
+again, because each spec file keeps its own pass.
+
 ## What it can miss, and when to go back
 
 Nothing is checked less. The 28 red runs that were told to go on past a failure gain nothing. Go back, or
