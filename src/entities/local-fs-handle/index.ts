@@ -1,4 +1,4 @@
-export type { FolderOfProjects, LocalFsHandleRecord } from './model/local-fs-handle-record';
+export type { LocalFsHandleRecord } from './model/local-fs-handle-record';
 export {
   CURRENT_LOCAL_FS_HANDLE_ID,
   deleteLocalFsHandle,
