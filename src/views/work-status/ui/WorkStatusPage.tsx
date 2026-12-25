@@ -48,6 +48,8 @@ const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHid
 /** In place of the Sessions tab on a Mac. Loaded when it is first shown, since it brings the terminal with it. */
 const WorkScreen = lazy(() => import('./work/WorkScreen'));
 const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
+/** On a Mac the sessions are on Work, which these tabs lead back to. */
+const COMPUTER_TABS = TABS.filter(tab => tab !== 'sessions');
 
 /** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
 export function WorkStatusPage({ search: addressed }: { search: MonitorSearch }) {
@@ -187,7 +189,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
 }
 
-/** The four tabs of one repository under one toolbar. */
+/** One repository: Work on a Mac, and the tabs under one toolbar. */
 function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
@@ -201,7 +203,8 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  if (tab === 'sessions' && monitor.platform === 'macos') {
+  const isOnMac = monitor.platform === 'macos';
+  if (tab === 'sessions' && isOnMac) {
     const notice = isStopped || heldSinceMs !== null ? (
       <div className="px-3 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
@@ -220,7 +223,8 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
     >
       <PageHeaderBar
         frame="panes"
-        title={t('title')}
+        title={isOnMac ? t('startWork.computer') : t('title')}
+        parent={isOnMac ? { label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') } : undefined}
         meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
@@ -234,7 +238,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
                 const next = TABS.find(candidate => candidate === key);
                 if (next) monitor.go.openTab(next);
               }}
-              items={TABS.map(key => ({
+              items={(isOnMac ? COMPUTER_TABS : TABS).map(key => ({
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,

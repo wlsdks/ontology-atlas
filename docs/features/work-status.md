@@ -49,6 +49,10 @@ Mac only.
 | **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
 | **Worktrees** | what is unfinished, and what is merged and can go |
 
+On a Mac the sessions are on [Work](#tasks-handed-to-an-agent), under **Other
+terminals** with their count, so the row holds the other three tabs, headed
+**Work / This computer**: a press on **Work** goes back.
+
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
 tab. A figure that was not read, or whose read is off, is a word, never a zero;
 after a hide the last figures stay dim with their age until the next read. A
