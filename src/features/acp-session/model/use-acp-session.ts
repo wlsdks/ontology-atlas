@@ -652,7 +652,7 @@ export function useAcpSession({
       });
       if (stale()) return;
       setDownload(null);
-      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, fixId);
+      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, { fixId, vaultServerAsks: vaultWriteConsentOn(mcpServers) });
       if (!acpSessionId) throw new Error('bridge-unavailable');
       if (stale()) {
         await stopAcpSession(acpSessionId);

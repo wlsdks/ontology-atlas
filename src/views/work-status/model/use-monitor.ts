@@ -9,6 +9,7 @@ import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
+import { readStoredJson, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import {
   boardAgents,
@@ -24,7 +25,7 @@ import {
   type RunningChoice,
   type RunningWait,
 } from '@/shared/lib/work-status/signals/running-board';
-import { EMPTY_SESSION_REGISTRY, forgetSessions, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
+import { forgetSessions, numbersOnly, registerSessions, registryAfterReload, reservedOf, withoutSessionNames, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
 import { whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { STARTED_TASKS_ALONE, useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
@@ -103,8 +104,17 @@ const focusIsFree = () => {
   return active === null || active === document.body || active.id === 'main';
 };
 
-/** Kept beside the page, so numbers and colours survive leaving it; one repository's at a time. */
-let keptSessions: { root: string | null; registry: SessionRegistry } = { root: null, registry: EMPTY_SESSION_REGISTRY };
+const NUMBERS_KEY = 'ontology-atlas:work-status:session-numbers';
+/** Kept beside the page, so numbers and colours survive leaving it; one repository's at a time. `root` is `null` right after a load: which one the page showed is not stored. */
+let keptSessions: { root: string | null; registry: SessionRegistry } = { root: null, registry: registryAfterReload(readStoredJson(NUMBERS_KEY, 'session'), Date.now()) };
+let keptNumbers = '';
+
+function keepSessions(root: string, registry: SessionRegistry) {
+  keptSessions = { root, registry: numbersOnly(registry) };
+  const numbers = JSON.stringify(reservedOf(registry));
+  if (numbers !== keptNumbers) writeStoredText(NUMBERS_KEY, numbers, 'session');
+  keptNumbers = numbers;
+}
 
 /**
  * Every session of the repository at `root` with the number and colour it keeps; nothing is numbered before a read.
@@ -112,13 +122,13 @@ let keptSessions: { root: string | null; registry: SessionRegistry } = { root: n
  * those that `agents` names are given.
  */
 function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
-  const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
+  const [registry, setRegistry] = useState(() => (keptSessions.root === root || keptSessions.root === null ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
   const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
   const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees)) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
-    keptSessions = { root, registry: numbersOnly(current) };
+    keepSessions(root, current);
   }, [root, current]);
   return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }

@@ -471,9 +471,9 @@ export type FieldLeaf = { firstDot: number, dots: number, pitch: number, };
  */
 export type FieldLight = { dot: number, path: string,
 /**
- * Newest act first, one entry a hand.
+ * Newest change first, one entry a worktree.
  */
-hands: Array<FieldLightHand>, uncommitted: Array<FieldUncommitted>,
+uncommitted: Array<FieldUncommitted>,
 /**
  * Not in Git yet.
  */
@@ -482,8 +482,6 @@ isNew: boolean,
  * A new folder that is a repository of its own, drawn as one dot.
  */
 isFolder: boolean, };
-
-export type FieldLightHand = { readAtMs: number | null, changedAtMs: number | null, pid: number, subagent: number | null, };
 
 export type FieldLightsRead = {
 /**
@@ -689,10 +687,6 @@ name: PlainText | null,
  */
 script: PlainText | null,
 /**
- * How many processes the row stands for; more than one is never a session's and has no Stop.
- */
-processes: number,
-/**
  * The name of its working folder, after the name of one above it when that tells more; empty
  * when there is none to show.
  */
@@ -706,7 +700,8 @@ startedAt: number | null,
  */
 memoryBytes: number | null,
 /**
- * The process a stop names, with the start and the ports of this row; none: no Stop for it.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it, as
+ * for every row of more than one process.
  */
 stopPid: number | null, };
 
@@ -781,20 +776,6 @@ groups: Array<LoadGroup>,
 stepCpuCores?: number | null, };
 
 export type SnapshotStatus = "ready" | Unread;
-
-/**
- * A tracked file a step certainly opened.
- */
-export type StepFile = { worktreeId: string,
-/**
- * Relative to that worktree, in Git's `/` spelling.
- */
-path: string, act: StepFileAct, };
-
-/**
- * What a step did to a file it opened.
- */
-export type StepFileAct = "read" | "change";
 
 /**
  * A step's kind, from its command's words alone and only when certain. The page's `compiling`
@@ -897,11 +878,7 @@ export type TrailStep = {
  * Record order in its hand, stable; an earlier stretch read later takes lower, also negative,
  * numbers.
  */
-seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean,
-/**
- * At most 20; empty when it named none, or none for certain, or it failed.
- */
-files: Array<StepFile>, };
+seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean, };
 
 /**
  * Why nothing was read of a repository.

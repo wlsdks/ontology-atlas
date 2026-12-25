@@ -123,6 +123,24 @@ pub(crate) async fn started_work_end(
 }
 
 #[tauri::command]
+pub(crate) async fn started_work_set_aside(
+    work: State<'_, StartedWork>,
+    task: Uuid,
+) -> Result<Told<()>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.set_aside(task).into())).await
+}
+
+#[tauri::command]
+pub(crate) async fn started_work_put_back(
+    work: State<'_, StartedWork>,
+    task: Uuid,
+) -> Result<Told<()>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.put_back(task).into())).await
+}
+
+#[tauri::command]
 pub(crate) async fn started_work_take_off(
     work: State<'_, StartedWork>,
     task: Uuid,

@@ -20,7 +20,6 @@ const step = (line: string, fromAgoS: number, toAgoS: number | null, patch: Part
   startedAtMs: NOW - fromAgoS * S,
   endedAtMs: toAgoS === null ? null : NOW - toAgoS * S,
   failed: false,
-  files: [],
   ...patch,
 });
 const handsOf = (...all: [session: MonitorSession, steps: TrailStep[], knownAgoS?: number][]) =>

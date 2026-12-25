@@ -181,16 +181,15 @@
       "endedUnchecked": ":{port} 上的服务器已结束。Atlas 未能确认它启动的程序是否仍占用该端口。",
       "sentUnchecked": "已请求停止 :{port} 上的服务器，但 Atlas 未能确认它是否已停止。",
       "memory": "约可收回 {memory}。",
-      "step": "会话 {number} 正在运行：{command}",
+      "step": "会话 {number} 正在运行：<code>{command}</code>",
       "stopping": "正在停止…",
       "again": ":{port} 会话 {number} 又启动了它。",
-      "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。",
-      "bodyShort": "会话 {number} 会继续工作。"
+      "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。"
     },
     "cancel": "取消"
   },
   "live": {
-    "status": "工作页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、它在这个仓库中打开或修改的文件、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
+    "status": "工作页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
     "off": "不读取步骤，所以每一行只显示状态。"
   },
   "preview": {
@@ -352,13 +351,10 @@
     "newSteps": "{count} 个新步骤"
   },
   "field": {
-    "label": "共 {files} 个文件，智能体读过 {read} 个，未提交 {changed} 个",
+    "label": "共 {files} 个文件，智能体工作处未提交 {changed} 个",
     "oneFile": "一个点是一个文件",
     "manyFiles": "一个点是 {count} 个文件",
-    "window": "最近 {minutes} 分钟",
     "knownFrom": "{time} 起的步骤",
-    "recent": "最近 1 分钟",
-    "read": "已读取",
     "changed": "未提交",
     "other": "其他",
     "moreFiles": "另有 {count} 个",
@@ -369,7 +365,6 @@
     "number": "会话编号",
     "twice": "两个工作树都有改动",
     "seeTwice": "查看 {count} 个文件",
-    "stepsOff": "仅显示未提交文件。Atlas 不读取智能体在做什么。",
     "twiceShort": "两个工作树的文件 {count} 个",
     "headingOne": "会话 {number} 正在处理的文件",
     "leftOut": "有 {count} 个工作树未能完整显示：文件名或未提交的文件太多。",
@@ -420,9 +415,10 @@
     "outsideAgentShort": "此仓库之外",
     "macos": "macOS",
     "openFor": "已运行 {age}",
+    "openForShort": "{age}",
     "openDays": "超过 {days} 天",
     "morePorts": "另外 {count} 个",
-    "processes": "{count} 个程序"
+    "apps": "应用和 macOS"
   },
   "disk": {
     "heading": "磁盘 {total} GB",
@@ -647,6 +643,7 @@
     "starting": "正在启动",
     "lookThere": "请看终端",
     "runs": "正在运行",
+    "reopened": "已重新打开",
     "agentEndedUnsent": "Claude Code 已结束，你最初写的消息还没有发送。点“继续”会用那条消息开始。",
     "notFound": "没有找到可以接着的对话，所以打开了新的对话。请在那里重新写下要做的事。",
     "notFoundUnsent": "在这里没有找到之前的对话。你最初写的消息在下面，需要的话请复制后发送。",

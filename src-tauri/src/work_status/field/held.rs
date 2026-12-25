@@ -15,7 +15,6 @@ use super::plan::Plan;
 use super::{FieldLightsRead, FieldRead, FieldStatus};
 use crate::work_status::activity::uncommitted::{self, Change, Uncommitted, UncommittedLists};
 use crate::work_status::lease::Lease;
-use crate::work_status::step_trail::{OpenedFile, opened_files};
 use crate::work_status::tracked_files::{self, Lists, TrackedFiles};
 
 const HELD_AFTER_LAST_ASK: Duration = Duration::from_secs(10);
@@ -105,9 +104,7 @@ pub(in crate::work_status) fn lights(
     let Some(shape) = shape else {
         return Ok(Some(of_another_generation(0)));
     };
-    brought_up_to_date(root, shape, budget, |field| {
-        field.lights(generation, since, &opened_files(root))
-    })
+    brought_up_to_date(root, shape, budget, |field| field.lights(generation, since))
 }
 
 fn of_another_generation(generation: u64) -> FieldLightsRead {
@@ -300,12 +297,7 @@ impl Field {
             .collect()
     }
 
-    pub(super) fn lights(
-        &mut self,
-        generation: u64,
-        since: Option<u64>,
-        opened: &[OpenedFile],
-    ) -> FieldLightsRead {
+    pub(super) fn lights(&mut self, generation: u64, since: Option<u64>) -> FieldLightsRead {
         let current = self.shown_generation();
         if generation != current {
             return of_another_generation(current);
@@ -313,7 +305,6 @@ impl Field {
         let now = lit_files(
             &self.dots,
             self.lists.files(),
-            opened,
             self.lists
                 .worktree_ids()
                 .filter_map(|id| Some((id, self.uncommitted.by_worktree.get(id)?.as_ref()))),

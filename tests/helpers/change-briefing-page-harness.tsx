@@ -55,7 +55,10 @@ const NOTES = {
 /** Native commands outside the briefing fake: the page's other reads answer as an idle folder would. */
 const idleFolder = async (): Promise<unknown> => null;
 
-const IDLE: OperationFakes = { last_work: () => ({ kind: 'unread', why: 'no-history' }) };
+const IDLE: OperationFakes = {
+  last_work: () => ({ kind: 'unread', why: 'no-history' }),
+  merged_since: () => ({ kind: 'unread', why: 'no-history' }),
+};
 
 export interface ChangesPage {
   bridge: BriefingBridge;

@@ -46,8 +46,8 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
   const task = row.kind === 'task' ? row.task : null;
   const waits = waitsForPerson(session);
   const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
-  const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && session?.agent.state === 'finished';
-  const glyph = glyphOf(task, session, spell.doing);
+  const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
+  const glyph = glyphOf(task, session, spell);
   const askedAtMs = waits ? session.agent.ask!.sinceMs : null;
   const line = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {

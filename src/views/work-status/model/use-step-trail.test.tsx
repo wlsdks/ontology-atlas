@@ -14,7 +14,7 @@ const trail = (serial: number, pid = 41): StepTrailRead => ({
   serial, whole: true, gone: [],
   hands: [{ pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{
     seq: 0, tool: 'Bash', line: { words: ['ls'], description: null, scriptLines: null, kind: null },
-    startedAtMs: Date.now(), endedAtMs: null, failed: false, files: [],
+    startedAtMs: Date.now(), endedAtMs: null, failed: false,
   }] }],
 });
 

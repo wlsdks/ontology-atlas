@@ -28,6 +28,8 @@ describe('startedWorkLink', () => {
     await startedWorkLink.continueTask(startedTask.id, size);
     await startedWorkLink.openTerminal(startedTask.id, size);
     await startedWorkLink.end(startedTask.id);
+    await startedWorkLink.setAside(startedTask.id);
+    await startedWorkLink.putBack(startedTask.id);
     await startedWorkLink.takeOff(startedTask.id);
     const task = startedTask.id;
     expect(native.invoke.mock.calls).toEqual([
@@ -39,6 +41,8 @@ describe('startedWorkLink', () => {
       ['started_work_continue', { task, ...size }],
       ['started_work_open_terminal', { task, ...size }],
       ['started_work_end', { task }],
+      ['started_work_set_aside', { task }],
+      ['started_work_put_back', { task }],
       ['started_work_take_off', { task }],
     ]);
   });

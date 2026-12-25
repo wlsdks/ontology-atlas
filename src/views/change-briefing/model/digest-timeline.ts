@@ -8,7 +8,7 @@ const DAY_COLUMN_LIMIT = 62;
 const MINUTES_PER_DAY = 1440;
 const SECONDS_PER_DAY = 86_400;
 
-export function timelineUnit(period: BriefingPeriod, range: BriefingRange): TimelineUnit {
+export function timelineUnit(period: BriefingPeriod | 'since', range: BriefingRange): TimelineUnit {
   const days = Math.round((range.endEpoch - range.startEpoch) / SECONDS_PER_DAY);
   if (days <= 1) return 'minute';
   return period === 'year' || days > DAY_COLUMN_LIMIT ? 'week' : 'day';

@@ -32,6 +32,8 @@ function Making({ startedAt }: { startedAt: number }) {
 export interface TaskSpell {
   doing: AgentDoing;
   sinceMs: number | null;
+  /** Continue opened it, and it was given nothing to do yet. */
+  isReopened: boolean;
 }
 
 const Red = ({ children }: { children: ReactNode }) => <span className="text-[color:var(--workshop-act-text)]">{children}</span>;
@@ -61,6 +63,7 @@ export function TaskState({ task, session, chosen, isStopping, stayedListed, end
   const placeWords = usePlaceWords();
   const ink = chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
   const elsewhere = task && runsElsewhere(task, session) ? session : null;
+  const isAtRest = session?.agent.state === 'finished' || session?.agent.state === 'idle';
   const said = () => {
     if (stayedListed) return t('startWork.stayedListed');
     if (isStopping) return t('startWork.stopping');
@@ -76,6 +79,7 @@ export function TaskState({ task, session, chosen, isStopping, stayedListed, end
     }
     if (task && spell.doing === 'starts') return spell.sinceMs !== null && nowMs - spell.sinceMs >= LOADS_WITHIN_MS ? t('startWork.lookThere') : t('startWork.starting');
     if (task && spell.doing === 'runs') return t('startWork.runs');
+    if (spell.isReopened && isAtRest) return t('startWork.reopened');
     return session ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : <span className="font-terminal text-code">{task?.branch}</span>;
   };
   return <span data-testid="work-task-state" className={cn('block h-4 truncate text-label leading-label tabular-nums', ink)}>{said()}</span>;

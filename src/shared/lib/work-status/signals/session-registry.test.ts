@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LastLeft, RunningAgent } from './running-board';
-import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from './session-registry';
+import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, numbersOnly, registerSessions, registryAfterReload, reservedOf, withoutSessionNames, type SessionRegistry } from './session-registry';
 
 const AT = 1_766_400_000_000;
 /** One session's program by its pid, started `pid` seconds into the day. */
@@ -102,5 +102,43 @@ describe('registerSessions', () => {
     const agents = [agent(1, { tool: 'atlas', name: 'Claude Code' })];
     const registry = withoutSessionNames(registerSessions(EMPTY_SESSION_REGISTRY, agents, AT));
     expect(registerSessions(withoutSessionNames(registry), agents, AT)).toBe(registry);
+  });
+});
+
+describe('a reload of the page', () => {
+  const reload = (registry: SessionRegistry, atMs = AT) => registryAfterReload(JSON.parse(JSON.stringify(reservedOf(registry))), atMs);
+  const before = () => registerSessions(registerSessions(EMPTY_SESSION_REGISTRY, [agent(1), agent(2), agent(3)], AT), [agent(2), agent(3)], AT);
+
+  it('gives each session its number, colour and key back, in whatever order they are read', () => {
+    let registry = registerSessions(reload(before()), [agent(3)], AT);
+    registry = registerSessions(reload(registry), [agent(3), agent(4)], AT);
+    registry = registerSessions(registry, [agent(2), agent(3), agent(4)], AT);
+    expect(marks(registry)).toEqual([
+      { pid: 2, key: 'k2', number: 2, hue: 2 },
+      { pid: 3, key: 'k3', number: 3, hue: 3 },
+      { pid: 4, key: 'k4', number: 4, hue: 4 },
+    ]);
+  });
+
+  it('waits for the repository, which a reloaded page may read only later', () => {
+    const registry = registerSessions(forgetSessions(reload(before())), [agent(3)], AT);
+    expect(marks(registry)).toEqual([{ pid: 3, key: 'k3', number: 3, hue: 3 }]);
+  });
+
+  it('gives a later program under the same pid a number of its own', () => {
+    const later = agent(2, { startedAtMs: AT + 60_000 });
+    expect(marks(registerSessions(reload(before()), [later], AT))).toEqual([{ pid: 2, key: 'k4', number: 4, hue: 4 }]);
+  });
+
+  it('frees a number nobody came back for after 15 minutes', () => {
+    const registry = registerSessions(reload(before()), [agent(3)], AT + NUMBER_KEPT_MS);
+    expect(registry.reserved).toBeUndefined();
+    expect(marks(registerSessions(registry, [agent(3), agent(5), agent(6)], AT + NUMBER_KEPT_MS)).map(({ number }) => number)).toEqual([1, 2, 3]);
+  });
+
+  it('stores no name, folder or branch, and starts anew from what it cannot read', () => {
+    const registry = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1, { branch: 'fix/sample', folder: '/sample/repo' })], AT);
+    expect(JSON.stringify(reservedOf(registry))).toBe(`{"next":2,"numbers":[{"agent":"agent:1","startedAtMs":${AT + 1000},"key":"k1","number":1}]}`);
+    for (const stored of [undefined, null, 'x', { next: 2 }, { next: 2, numbers: [{ key: 'k1' }] }]) expect(registryAfterReload(stored, AT)).toBe(EMPTY_SESSION_REGISTRY);
   });
 });

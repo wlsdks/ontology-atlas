@@ -23,7 +23,7 @@ import { ResultPane } from './result/ResultPane';
 import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
-import { lostPlaceOf, usePlaceWords } from './use-place-words';
+import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { useTaskChanges } from './use-task-changes';
 import { WorkList } from './WorkList';
 import { agentDoingOf, inHeldOrder, runsElsewhere, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
@@ -76,9 +76,11 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     // Only an answer names a model.
     for (const row of work.rows) if (row.kind === 'task' && row.session?.agent.model != null) desk.sawAnswer(agentTerminalOf(row.task)?.id ?? '');
   });
-  const spellOf = ({ key }: WorkRow): TaskSpell => {
+  const spellOf = (row: WorkRow): TaskSpell => {
+    const { key } = row;
     const does = doing.get(key) ?? 'rests';
-    return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
+    const isReopened = row.kind === 'task' && state.reopened.has(agentTerminalOf(row.task)?.id ?? '');
+    return { isReopened, doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
   };
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
@@ -164,7 +166,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const leave = () => (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(chosen ?? '')}"]`) ?? nameButton.current)?.focus();
 
   const lost = task && lostPlaceOf(task);
-  const takesOffBelow = task !== null && lost !== null && placeWords(task, lost).next === 'takeOff';
+  const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));
 
   if (unusable && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
   const columns = (
@@ -184,7 +186,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             runsNothing={() => desk.runsNothing(task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id))}
             onRename={(name) => desk.rename(task.id, name)}
             onEnd={() => void desk.endTask(task.id)}
-            onTakeOff={() => desk.takeOff(task.id)}
+            onTakeOff={() => void desk.takeOff(task.id)}
             onStay={() => {
               const agent = agentTerminalOf(task);
               if (agent) desk.terminal(agent.id).focus();
@@ -237,7 +239,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
               desk.openTask(id);
               void desk.continueTask(id);
             }}
-            onPutBack={desk.putBack}
+            onPutBack={(id) => void desk.putBack(id)}
             onGone={(id) => void desk.forget(id)}
             onElsewhere={select}
           />

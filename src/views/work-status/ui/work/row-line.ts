@@ -1,8 +1,9 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { hasEnded, type AgentDoing } from '../../model/work/work-desk';
+import { hasEnded } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import type { RowGlyph } from './StateGlyph';
+import type { TaskSpell } from './TaskState';
 import { runsElsewhere, waitsForPerson } from './work-rows';
 
 /** A longer command is read where it is asked: a part of it here would look like the whole. */
@@ -22,7 +23,7 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
 }
 
 /** The shape before a row; `null` for an agent that has done nothing yet, which none of them says. */
-export function glyphOf(task: StartedTask | null, session: ListRow | null, doing: AgentDoing): RowGlyph | null {
+export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>): RowGlyph | null {
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
@@ -31,6 +32,8 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, doing
   if (task && doing !== 'rests') return 'works';
   if (!agent) return 'works';
   const { state, line } = agent;
+  // Continue opened it for nothing yet, so whatever it finished was before.
+  if (isReopened && (state === 'finished' || state === 'idle')) return null;
   switch (state) {
     case 'working':
     case 'quiet':

@@ -2,7 +2,7 @@
 // subjects Recheck groups by from that repository's real history, read once in Node, so a look at
 // `--vault=docs/ontology` shows the concepts the installed app would list as changed.
 import { execFileSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { citedPaths } from "./cited-paths.mjs";

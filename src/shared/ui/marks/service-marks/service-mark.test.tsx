@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 
+import type { ReactElement } from 'react';
+
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { GithubMark } from './github-mark';
-import { resolveServiceMark, serviceMarkOfListed } from './service-mark';
+import { ServiceMark, resolveServiceMark, serviceMarkOfListed } from './service-mark';
 
 /**
  * The mark table is a permission ledger: an entry may exist only beside a cited guideline
@@ -90,10 +92,10 @@ describe('GithubMark', () => {
     expect(path?.getAttribute('d')).toMatch(/0-4\.42 3\.58-8 8-8Z$/);
   });
 
-  it('inherits the caller colour instead of shipping a brand colour', () => {
-    const { container } = render(<GithubMark />);
-    const svg = container.querySelector('svg');
-    expect(svg).toHaveAttribute('fill', 'currentColor');
-    expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,8}/i);
+  it('is white or black, never the ink of the text beside it', () => {
+    const drawn = (mark: ReactElement) => render(mark).container.querySelector('svg');
+    expect(drawn(<GithubMark />)).toHaveAttribute('fill', 'white');
+    expect(drawn(<GithubMark on="light" />)).toHaveAttribute('fill', 'black');
+    expect(drawn(<ServiceMark mark="github" className="text-[color:var(--color-text-tertiary)]" />)).toHaveAttribute('fill', 'white');
   });
 });

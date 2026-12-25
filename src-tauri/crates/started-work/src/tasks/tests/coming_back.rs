@@ -622,6 +622,36 @@ fn a_work_taken_off_leaves_no_copy_of_its_words() {
     assert_eq!(desk.kept(), Vec::<PathBuf>::new());
 }
 
+/// The row waits ten seconds for a change of mind, and Atlas may end within them in any way.
+#[test]
+fn a_work_set_aside_is_not_listed_after_a_restart_and_one_put_back_is_as_it_was() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let file = desk.at(&format!("home/kept/{}.json", row.session));
+    let mut line = line_of(&desk, row.session);
+    line["account"] = json!("work");
+    fs::write(&file, line.to_string()).unwrap();
+
+    desk.work.set_aside(row.id).unwrap();
+    assert!(!file.exists() && !only(&desk).is_kept);
+    desk.work.put_back(row.id).unwrap();
+    assert!(only(&desk).is_kept);
+    assert_eq!(
+        line_of(&desk, row.session),
+        line,
+        "a later build's field too"
+    );
+
+    desk.work.set_aside(row.id).unwrap();
+    desk.work.set_aside(row.id).unwrap();
+    desk.work.put_back(row.id).unwrap();
+    assert_eq!(line_of(&desk, row.session), line, "pressed twice");
+
+    desk.work.set_aside(row.id).unwrap();
+    desk.restart();
+    assert_eq!(desk.work.list().unwrap(), []);
+}
+
 #[test]
 fn a_work_another_atlas_took_off_is_no_longer_said_to_be_kept() {
     let mut desk = Desk::new();
