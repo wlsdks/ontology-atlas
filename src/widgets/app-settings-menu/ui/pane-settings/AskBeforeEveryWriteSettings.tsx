@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { tellAsking } from '@/shared/lib/agent-chat/tell-asking';
 import {
   useAskBeforeEveryWrite,
   writeAskBeforeEveryWrite,
@@ -24,7 +25,11 @@ export function AskBeforeEveryWriteSettings() {
             { value: true, label: t('askBeforeEveryWriteOn') },
             { value: false, label: t('askBeforeEveryWriteOff') },
           ]}
-          onChange={writeAskBeforeEveryWrite}
+          onChange={(next) => {
+            writeAskBeforeEveryWrite(next);
+            // An agent that a reloaded page left behind has no chat that would stop it.
+            void tellAsking();
+          }}
           testId="app-settings-ask-before-every-write-switch"
         />
       }

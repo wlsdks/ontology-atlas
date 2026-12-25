@@ -343,3 +343,70 @@ fn a_question_after_a_stop_of_the_programs_own_turn_repeats_the_stop() {
     );
     assert!(chat.asked().is_none());
 }
+
+#[test]
+fn a_lasting_allow_is_not_taken_while_every_write_asks() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    let ask = chat.wants_to_write(7, "one.txt");
+    chat.shows_card(ask);
+    chat.conversation.ask(Asking::EveryWrite, chat.now);
+    chat.take();
+    assert_eq!(
+        chat.answers_card(ask, "always"),
+        Answered::NotOffered,
+        "[R-TURN-14] a lasting allow went to a program that is to ask every time"
+    );
+    assert!(answers(&chat).is_empty());
+    assert_eq!(chat.answers_card(ask, "allow"), Answered::Taken);
+
+    let next = chat.wants_to_write(8, "two.txt");
+    chat.shows_card(next);
+    let card = chat.view().cards.first().expect("a card");
+    assert_eq!(card.allowing, [OptionId::new("allow")]);
+}
+
+#[test]
+fn switched_to_asking_a_program_with_a_lasting_allow_ends_at_once() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    let ask = chat.wants_to_write(7, "one.txt");
+    chat.shows_card(ask);
+    assert_eq!(chat.answers_card(ask, "always"), Answered::Taken);
+    let open = chat.wants_to_write(8, "two.txt");
+    chat.shows_card(open);
+
+    chat.conversation.ask(Asking::EveryWrite, chat.now);
+    chat.take();
+    assert_eq!(chat.ended_programs(), [EndBecause::KeepsAnAllow]);
+    assert_eq!(chat.view().phase, Phase::AtRest);
+    assert_eq!(chat.turn_ended(), Some(&TurnOutcome::Stopped));
+    let may_have_written = Remark::StoppedAfterAllow {
+        subject: subject(),
+        may: CallDoes::Writes,
+    };
+    assert_eq!(chat.remarks(), [&may_have_written, &Remark::AllowTakenBack]);
+    assert!(chat.view().cards.is_empty());
+    let sent = chat.conversation.prompt(request("Go on."));
+    assert_eq!(sent, Err(NotSent::NotOpen), "it went to the ending program");
+
+    chat.ends(ProgramEnd::Asked);
+    assert_eq!(chat.view().phase, Phase::AtRest);
+    let session = agent_protocol::SessionId::new(SESSION);
+    chat.begin(beginning(Resume::Session(session), Asking::EveryWrite));
+    chat.opens();
+    chat.asks("Go on.");
+    assert_eq!(chat.ended_programs().len(), 1, "the new one was given none");
+}
+
+#[test]
+fn switched_to_asking_a_program_without_a_lasting_allow_goes_on() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    let ask = chat.wants_to_write(7, "one.txt");
+    chat.shows_card(ask);
+    assert_eq!(chat.answers_card(ask, "allow"), Answered::Taken);
+    chat.conversation.ask(Asking::EveryWrite, chat.now);
+    chat.take();
+    assert!(chat.ended_programs().is_empty());
+}

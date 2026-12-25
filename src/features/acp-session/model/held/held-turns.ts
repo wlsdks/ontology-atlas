@@ -170,12 +170,13 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     return { observer, readOnly: turnReadOnly?.(start) === true, investigation: guard !== undefined, outlivesScreen: turnOutlivesScreen?.(start) === true };
   };
 
-  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person'): Promise<boolean> => {
+  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person', take?: () => boolean): Promise<boolean> => {
     const { held, isStarting, generation, wishes: { runtimeId, vaultRoot } } = now();
     const view = held?.present?.view;
     if (!held || !view?.session || isStarting || turn || !text.trim()) return false;
     if (view.phase.kind !== 'ready' && (guard || view.phase.kind !== 'failed')) return false;
     if (guard && !mayInvestigate(guard)) return false;
+    if (take?.() === false) return false;
     const { conversation } = held;
     const start: AcpTurnStart = { runtimeId, vaultRoot, sessionId: view.session, userEventId: nextEventId(), text, startedAt: new Date().toISOString() };
     const terms = termsOf(start, guard);

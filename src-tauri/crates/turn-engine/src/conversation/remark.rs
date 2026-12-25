@@ -36,6 +36,9 @@ pub enum Remark {
     HistoryCutShort,
     /// The agent could not load the conversation, and a new one opened.
     NotReopened,
+    /// Every write is to ask, and the program ended with what it was allowed for good. The next request
+    /// has it begin again.
+    AllowTakenBack,
     /// The program moved itself.
     ModeMoved {
         from: Option<ModeId>,

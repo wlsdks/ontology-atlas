@@ -82,7 +82,8 @@ interface RequestsWaitingProps {
   t: ChatT;
   openingLead: string | null;
   heldLead: string | null;
-  onTakeBack: () => void;
+  /** None for one that is on its way. */
+  onTakeBack: (() => void) | undefined;
 }
 
 /** Requests not sent yet stand where they will once sent, and the line under them says what they wait for. */
@@ -93,7 +94,7 @@ function RequestsWaiting({ t, openingLead, heldLead, waitsFor, onTakeBack }: Req
       {openingLead !== null ? <ChatUserBubble data-testid="acp-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
       {heldLead !== null ? <ChatUserBubble data-testid="acp-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
       <TurnTail live={t(waitsFor === 'folder' ? 'sendWhenFree' : 'starting.step.sendWaiting')} state="waiting">
-        {heldLead !== null ? (
+        {heldLead !== null && onTakeBack ? (
           <button
             type="button"
             data-testid="acp-starting-take-back"
@@ -121,7 +122,7 @@ export function StartingState({ t, download, suggestions, seatedRequestWaiting, 
   seatedRequestWaiting: boolean;
   openingLead: string | null;
   heldLead: string | null;
-  onTakeBack: () => void;
+  onTakeBack: (() => void) | undefined;
 }) {
   const downloading = download !== null;
   const requestWaiting = openingLead !== null || heldLead !== null;
