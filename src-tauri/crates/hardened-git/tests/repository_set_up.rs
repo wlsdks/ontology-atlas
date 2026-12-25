@@ -62,7 +62,7 @@ impl Planted {
                 stop,
                 end_group: &|git| {
                     let _ = std::process::Command::new("kill")
-                        .args(["-KILL", &format!("-{}", git.id())])
+                        .args(["-KILL", "--", &format!("-{}", git.id())])
                         .status();
                 },
                 heard: Arc::new(move |bytes| {
