@@ -15,7 +15,7 @@ impl Desk {
         let found = accounts.found_one(&folder).unwrap();
         fs::write(folder.join("who"), format!("{name}@x")).unwrap();
         let signed_in = SignedIn::As(Some(format!("{name}@x")));
-        accounts.add(found.id, &signed_in).unwrap();
+        accounts.add(found.id, &signed_in, None).unwrap();
         found.id
     }
 

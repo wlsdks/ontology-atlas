@@ -163,11 +163,13 @@ pub(crate) async fn agent_accounts_choose_folder(
     .await
 }
 
-/// Adds a found folder. The tool must have named who is signed in there; the page asked it before.
+/// Adds a found folder. The tool must have named who is signed in there; the page asked it before, and
+/// `shown` is the address it showed.
 #[tauri::command]
 pub(crate) async fn agent_accounts_add(
     sign_ins: State<'_, SignIns>,
     found: Uuid,
+    shown: Option<String>,
 ) -> Result<Answer<AccountId>, String> {
     let sign_ins = sign_ins.inner().clone();
     waiting(move || {
@@ -177,7 +179,7 @@ pub(crate) async fn agent_accounts_add(
         };
         let answer = ask_in(&sign_ins, folder);
         Accounts::of_the_app()
-            .add(found, &signed_in(answer.as_ref()))
+            .add(found, &signed_in(answer.as_ref()), shown.as_deref())
             .into()
     })
     .await
@@ -191,10 +193,13 @@ pub(crate) async fn agent_accounts_rename(
     run_blocking(move || Ok(Accounts::of_the_app().rename(account, &name).into())).await
 }
 
-/// The person takes the address the tool names now for this account's.
+/// The person takes `shown`, the address the row names, for this account's.
 #[tauri::command]
-pub(crate) async fn agent_accounts_accept(account: AccountId) -> Result<Answer<()>, String> {
-    run_blocking(move || Ok(Accounts::of_the_app().accept(account).into())).await
+pub(crate) async fn agent_accounts_accept(
+    account: AccountId,
+    shown: String,
+) -> Result<Answer<()>, String> {
+    run_blocking(move || Ok(Accounts::of_the_app().accept(account, &shown).into())).await
 }
 
 #[tauri::command]
@@ -381,6 +386,9 @@ mod tests {
                 listed: Some("a@x".into()),
                 now: None,
             },
+            Refusal::SignInChanged {
+                now: Some("b@x".into()),
+            },
         ];
         assert_eq!(
             to_value(refusals).unwrap(),
@@ -390,6 +398,7 @@ mod tests {
                 { "is": "tooOld" },
                 { "is": "keyUsed", "name": "ANTHROPIC_API_KEY" },
                 { "is": "otherAccount", "listed": "a@x", "now": null },
+                { "is": "signInChanged", "now": "b@x" },
             ])
         );
         let usage = agent_accounts::Usage::Figures(agent_accounts::Figures {

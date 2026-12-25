@@ -54,6 +54,8 @@ export type AccountRefusal =
   | { is: 'shellDecides' }
   /** Another account is signed in than the list has. Either is null where the tool names no address. */
   | { is: 'otherAccount'; listed: string | null; now: string | null }
+  /** The tool names another address since than the one that was `shown`. Null where it names none now. */
+  | { is: 'signInChanged'; now: string | null }
   /** The folder does not hold the task's conversation, so the task does not go on with it. */
   | { is: 'noConversation' }
   | { is: 'inUse'; count: number }
@@ -135,8 +137,8 @@ export interface AgentAccountsLink {
    *
    * Null after 20 seconds without an answer. The tool is still asked: call again to wait for it.
    *
-   * With `afresh` no answer from before is given. Only after the person signed in or out, or pressed to
-   * check. It waits for a question that runs, so after a null call again without it.
+   * With `afresh` no answer from before is given. Only after the person signed in or out, pressed to
+   * check, or where figures came that are newer than the answer, at most once a minute. It waits for a question that runs, so after a null call again without it.
    */
   whoIsSignedIn(
     tool: 'claude' | 'codex',
@@ -152,11 +154,14 @@ export interface AgentAccountsLink {
   find(): Promise<AccountTold<FoundFolder[]>>;
   /** Opens the system's folder picker, titled `dialogTitle`. Null when the person chose nothing. */
   chooseFolder(dialogTitle: string): Promise<AccountTold<FoundFolder> | null>;
-  /** Named by its address until it is renamed. Atlas writes nothing in the folder. */
-  add(found: AccountId): Promise<AccountTold<AccountId>>;
+  /**
+   * Named by its address until it is renamed. Atlas writes nothing in the folder. `shown` is the address the person saw
+   * beside it, and no other is added; left out where they saw none.
+   */
+  add(found: AccountId, shown?: string): Promise<AccountTold<AccountId>>;
   rename(account: AccountId, name: string): Promise<AccountTold<null>>;
-  /** Takes the address `whoIsSignedIn` named last for this account's. */
-  accept(account: AccountId): Promise<AccountTold<null>>;
+  /** Takes `shown`, the address the person saw, for this account's. `signInChanged` where the tool named another since. */
+  accept(account: AccountId, shown: string): Promise<AccountTold<null>>;
   openNewTasksOn(account: AccountId): Promise<AccountTold<null>>;
   /** For the project's new tasks. The tasks it has keep their account. */
   useInProject(account: AccountId, repositoryPath: string): Promise<AccountTold<null>>;

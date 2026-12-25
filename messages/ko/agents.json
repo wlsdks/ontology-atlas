@@ -391,7 +391,8 @@
       "notKept": "저장하지 못했어요. 다시 눌러 주세요.",
       "listDamaged": "계정 목록을 읽지 못했어요. 계정을 다시 추가하면 새 목록으로 바뀌어요.",
       "listNewer": "더 새로운 Atlas에서 만든 계정 목록이에요. Atlas를 업데이트해 주세요.",
-      "listUnreadable": "계정 목록을 읽지 못했어요."
+      "listUnreadable": "계정 목록을 읽지 못했어요.",
+      "signInChanged": "그 사이에 로그인이 바뀌었어요. 지금 보이는 계정이 맞으면 다시 눌러 주세요."
     },
     "column": {
       "account": "계정",

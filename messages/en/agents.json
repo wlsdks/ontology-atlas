@@ -391,7 +391,8 @@
       "notKept": "Could not save that. Try again.",
       "listDamaged": "The list of accounts could not be read. Adding an account again starts a new list.",
       "listNewer": "A newer Atlas wrote this list of accounts. Update Atlas.",
-      "listUnreadable": "The list of accounts could not be read."
+      "listUnreadable": "The list of accounts could not be read.",
+      "signInChanged": "The sign-in changed meanwhile. If the account shown now is right, press again."
     },
     "column": {
       "account": "Account",

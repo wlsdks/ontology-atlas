@@ -391,7 +391,8 @@
       "notKept": "无法保存，请重试。",
       "listDamaged": "无法读取账户列表。重新添加账户后会使用新的列表。",
       "listNewer": "此账户列表由更新版本的 Atlas 创建，请更新 Atlas。",
-      "listUnreadable": "无法读取账户列表。"
+      "listUnreadable": "无法读取账户列表。",
+      "signInChanged": "登录在此期间已更改。如果现在显示的账户正确，请再点击一次。"
     },
     "column": {
       "account": "账户",

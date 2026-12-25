@@ -119,6 +119,10 @@ pub enum Refusal {
         listed: Option<String>,
         now: Option<String>,
     },
+    /// The tool named another address since than the one the person saw. None where it names none now.
+    SignInChanged {
+        now: Option<String>,
+    },
     /// The folder does not hold the task's conversation.
     NoConversation,
     /// So many tasks run with this account.
@@ -558,7 +562,7 @@ impl Accounts {
             Some(Some(before)) => Ok((before != *address).then_some(before)),
             Some(None) => {
                 forgotten?;
-                self.accept(id).map(|()| None)
+                self.accept(id, address).map(|()| None)
             }
         }
     }
@@ -576,9 +580,12 @@ impl Accounts {
         same_address(&list, address)
     }
 
-    /// The person takes the address the tool last named for theirs.
-    pub fn accept(&self, id: AccountId) -> Result<(), Refusal> {
+    /// The person takes `shown`, the address they saw, for theirs, as long as the tool named no other since.
+    pub fn accept(&self, id: AccountId, shown: &str) -> Result<(), Refusal> {
         let seen = self.seen(id).ok_or(Refusal::NotKnown)?;
+        if seen != shown {
+            return Err(Refusal::SignInChanged { now: Some(seen) });
+        }
         self.change(false, |list| {
             *list.address(id).ok_or(Refusal::NotListed)? = Some(seen.clone());
             Ok(())
@@ -619,8 +626,14 @@ impl Accounts {
         Some(found)
     }
 
-    /// Puts a found folder on the list, named by its address until the person renames it.
-    pub fn add(&self, id: Uuid, signed_in: &SignedIn) -> Result<AccountId, Refusal> {
+    /// Puts a found folder on the list, named by its address until the person renames it. `shown` is the
+    /// address the person saw beside it: None where they saw none, as for a folder they picked themselves.
+    pub fn add(
+        &self,
+        id: Uuid,
+        signed_in: &SignedIn,
+        shown: Option<&str>,
+    ) -> Result<AccountId, Refusal> {
         let folder = {
             let memory = self.memory();
             let mut found = memory.found.iter();
@@ -633,6 +646,9 @@ impl Accounts {
             SignedIn::Unknown => return Err(Refusal::NotKnown),
             SignedIn::AsTheShellDecides => return Err(Refusal::ShellDecides),
         };
+        if shown.is_some() && shown != address.as_deref() {
+            return Err(Refusal::SignInChanged { now: address });
+        }
         let own_name = Path::new(&folder)
             .file_name()
             .map(|name| name.to_string_lossy());

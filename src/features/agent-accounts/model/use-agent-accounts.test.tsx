@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountTold, FoundFolder, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import type { AccountRow, AccountTold, FoundFolder, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
 import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 
@@ -35,6 +35,12 @@ const accounts = ({ result }: Shown) => {
   const list = result.current!.list;
   if (list.is !== 'read') throw new Error(list.is);
   return list.accounts;
+};
+const pass = async (minutes: number) => {
+  for (let minute = 0; minute < minutes; minute += 1) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    await settle();
+  }
 };
 const press = async (what: () => void) => {
   act(what);
@@ -146,7 +152,8 @@ describe('asking', () => {
     expect(changed).toHaveBeenCalledOnce();
     whoIsSignedIn.mockClear();
     await comeBack();
-    expect(whoIsSignedIn, 'nobody is signed out').not.toHaveBeenCalled();
+    expect(askedOfComputer(), 'an answer of the last minute will do for who is signed in').toEqual([false]);
+    expect(changed, 'the chats are told once').toHaveBeenCalledOnce();
     stop();
   });
 
@@ -176,14 +183,96 @@ describe('asking', () => {
     expect(link.now.whoIsSignedIn).not.toHaveBeenCalled();
   });
 
-  it('reads the figures anew each minute without asking a tool', async () => {
+  it('reads the figures anew each minute, and asks no tool once an answer is of this visit', async () => {
     vi.useFakeTimers();
     await show();
     vi.mocked(link.now.list).mockClear();
     vi.mocked(link.now.whoIsSignedIn).mockClear();
-    await act(async () => vi.advanceTimersByTime(60_000));
+    await pass(1);
     expect(link.now.list).toHaveBeenCalledOnce();
-    expect(link.now.whoIsSignedIn).not.toHaveBeenCalled();
+    expect(vi.mocked(link.now.whoIsSignedIn).mock.calls.map(([, id, how]) => [id, how?.afresh]), 'the first may have been from before it').toEqual([['computer', true], [workAccount, true]]);
+    await pass(5);
+    expect(link.now.whoIsSignedIn).toHaveBeenCalledTimes(2);
+  });
+
+  describe('where somebody else signs in while the page stays open', () => {
+    const [home, work] = twoAccounts.accounts as [AccountRow, AccountRow];
+    const kims = { ...signedInAtWork, signIn: { is: 'signedIn', address: 'kim@else.example' }, before: 'sam@work.example' } as SignInSeen;
+    /** The app as far as the page sees it: an answer is shared for a minute, and the figures are whose the last answers were. */
+    function computer() {
+      const now = { who: signedInAtWork, usage: work.usage };
+      let shared = { seen: signedInAtWork, at: -Infinity };
+      const whoIsSignedIn = vi.fn(async (_tool: string, id?: string, how?: { afresh?: boolean }) => {
+        if (id !== workAccount) return signedInAtWork;
+        if (how?.afresh || Date.now() - shared.at >= 60_000) shared = { seen: now.who, at: Date.now() };
+        return shared.seen;
+      });
+      const list = async () => ({ is: 'done' as const, value: { accounts: [home, { ...work, usage: now.usage }], chosen: null } });
+      link.now = scriptedAgentAccounts({ whoIsSignedIn, list });
+      const figures = (percent: number) => { now.usage = { is: 'figures', fiveHour: { percent, resetsAt: Date.now() + 9_000_000 }, weekly: null, readAt: Date.now() }; };
+      return { now, figures, whoIsSignedIn };
+    }
+    const workRow = (view: Shown) => {
+      const { signIn, usage } = accounts(view)[1]!;
+      return [signIn.is, usage?.is === 'figures' ? usage.limits[0]?.percent : null];
+    };
+    beforeEach(() => { vi.useFakeTimers({ now: Date.UTC(2026, 11, 25, 6, 0) }); });
+
+    it('says so when the person comes back, also within the minute of the last answer', async () => {
+      const app = computer();
+      const view = await show();
+      await pass(10);
+      app.now.who = kims;
+      await press(() => { window.dispatchEvent(new Event('focus')); });
+      expect(accounts(view)[1]!.signIn).toEqual({ is: 'switched', address: 'kim@else.example', before: 'sam@work.example' });
+
+      app.now.who = signedInAtWork;
+      await press(() => view.result.current!.askAgain(workAccount));
+      app.now.who = kims;
+      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+      await press(() => { window.dispatchEvent(new Event('focus')); });
+      expect(accounts(view)[1]!.signIn.is, 'the answer of before is shared').toBe('signedIn');
+      await pass(1);
+      expect(accounts(view)[1]!.signIn.is).toBe('switched');
+    });
+
+    it('asks before it shows new figures, and never draws them under the name of before', async () => {
+      const app = computer();
+      const view = await show();
+      await pass(10);
+      const drawn: unknown[] = [];
+      app.figures(50);
+      await pass(1);
+      expect(workRow(view), 'the same person').toEqual(['signedIn', 50]);
+      app.now.who = kims;
+      app.figures(91);
+      const { whoIsSignedIn } = app;
+      let answer!: (seen: SignInSeen) => void;
+      whoIsSignedIn.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+      await pass(1);
+      drawn.push(workRow(view));
+      answer(kims);
+      await settle();
+      drawn.push(workRow(view)[0]);
+      expect(drawn).toEqual([['signedIn', 50], 'switched']);
+    });
+
+    it('asks nobody while the window is hidden', async () => {
+      const app = computer();
+      await show();
+      await pass(10);
+      const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      app.whoIsSignedIn.mockClear();
+      app.figures(60);
+      await press(() => { window.dispatchEvent(new Event('focus')); });
+      await pass(10);
+      expect(app.whoIsSignedIn).not.toHaveBeenCalled();
+      seen.mockReturnValue('visible');
+      await press(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(app.whoIsSignedIn).toHaveBeenCalled();
+      seen.mockRestore();
+    });
   });
 });
 
@@ -228,6 +317,24 @@ describe('changing', () => {
     expect(view.result.current!.refusal!.why).toEqual({ is: 'notKept', reason: 'disk' });
     await press(() => view.result.current!.choose('computer'));
     expect(view.result.current!.refusal).toBeNull();
+  });
+
+  it('takes the address the row shows, and where it changed since shows the new one', async () => {
+    const switched = (address: string) => ({ ...signedInAtWork, signIn: { is: 'signedIn', address }, before: 'sam@home.example' }) as SignInSeen;
+    let now = switched('kim@else.example');
+    const accept = vi.fn(async (_id: string, shown: string): Promise<AccountTold<null>> => {
+      if (now.is === 'program' && now.signIn.is === 'signedIn' && now.signIn.address !== shown) return { is: 'refused', why: { is: 'signInChanged', now: now.signIn.address } };
+      return { is: 'done', value: null };
+    });
+    link.now = scriptedAgentAccounts({ whoIsSignedIn: async () => now, accept });
+    const view = await show();
+    now = switched('lee@else.example');
+    await press(() => view.result.current!.accept('computer'));
+    expect(view.result.current!.refusal).toMatchObject({ act: 'accept', why: { is: 'signInChanged' } });
+    expect(accounts(view)[0]!.signIn).toMatchObject({ is: 'switched', address: 'lee@else.example' });
+    await press(() => view.result.current!.accept('computer'));
+    expect(view.result.current!.refusal).toBeNull();
+    expect(accept.mock.calls).toEqual([['computer', 'kim@else.example'], ['computer', 'lee@else.example']]);
   });
 
   it('runs one act at a time, and a closed picker changes nothing', async () => {
@@ -302,6 +409,21 @@ describe('adding', () => {
     await press(() => view.result.current.add('one'));
     expect(added).toHaveBeenCalledExactlyOnceWith('new');
     expect(view.result.current).toMatchObject({ found: [], refusal: null, adding: null });
+  });
+
+  it('adds the address that showed beside the folder, and shows the new one where it changed since', async () => {
+    const add = vi.fn(async (_found: string, shown?: string): Promise<AccountTold<string>> =>
+      shown === 'kim@else.example' ? { is: 'done', value: 'one' } : { is: 'refused', why: { is: 'signInChanged', now: 'kim@else.example' } });
+    link.now = scriptedAgentAccounts({ find: async () => ({ is: 'done', value: folders.slice(0, 1) }), add });
+    const view = await search();
+    view.rerender({ open: true });
+    await settle();
+    await press(() => view.result.current.add('one'));
+    expect(added).not.toHaveBeenCalled();
+    expect(view.result.current).toMatchObject({ found: [{ id: 'one', address: 'kim@else.example' }], refusal: { why: { is: 'signInChanged' } } });
+    await press(() => view.result.current.add('one'));
+    expect(add.mock.calls).toEqual([['one', 'sam@work.example'], ['one', 'kim@else.example']]);
+    expect(added).toHaveBeenCalledOnce();
   });
 
   it('ends looking when nothing was found or the search failed', async () => {

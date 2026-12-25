@@ -21,9 +21,9 @@ describe('agentAccountsLink', () => {
     await link.list('/code/shop');
     await link.find();
     await link.chooseFolder('Choose');
-    await link.add(workAccount);
+    await link.add(workAccount, 'sam@work.example');
     await link.rename(workAccount, 'Work');
-    await link.accept('computer');
+    await link.accept('computer', 'sam@work.example');
     await link.openNewTasksOn('computer');
     await link.useInProject(workAccount, '/code/shop');
     await link.takeOff(workAccount);
@@ -37,9 +37,9 @@ describe('agentAccountsLink', () => {
       ['agent_accounts_list', { repositoryPath: '/code/shop' }],
       ['agent_accounts_find', {}],
       ['agent_accounts_choose_folder', { dialogTitle: 'Choose' }],
-      ['agent_accounts_add', { found: account }],
+      ['agent_accounts_add', { found: account, shown: 'sam@work.example' }],
       ['agent_accounts_rename', { account, name: 'Work' }],
-      ['agent_accounts_accept', { account: 'computer' }],
+      ['agent_accounts_accept', { account: 'computer', shown: 'sam@work.example' }],
       ['agent_accounts_open_new_tasks_on', { account: 'computer' }],
       ['agent_accounts_use_in_project', { account, repositoryPath: '/code/shop' }],
       ['agent_accounts_take_off', { account }],

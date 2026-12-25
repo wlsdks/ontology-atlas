@@ -97,6 +97,7 @@ export function useAccountWords(nowMs: number) {
         return t('shellDecides');
       case 'nameEmpty':
       case 'notListed':
+      case 'signInChanged':
         return t(`refused.${why.is}`);
       case 'listLost':
         return t(why.why === 'damaged' ? 'refused.listDamaged' : why.why === 'writtenByNewerAtlas' ? 'refused.listNewer' : 'refused.listUnreadable');

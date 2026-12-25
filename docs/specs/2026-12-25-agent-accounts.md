@@ -289,3 +289,7 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
 - 2026-12-25: tried with Claude Code 2.1.358 in a made-up home without a network: in a folder that was set up before and is signed
   out, it does not ask for a sign-in. It takes the first message, answers "Not logged in · Please run /login" and leaves the message
   unanswered. The row in Agents says so now; Work has to say that the message must be sent again.
+- 2026-12-25: a fourth review signed in as somebody else in a terminal while Agents was open: the row kept the address and figures of
+  before for as long as the page stood. Every account is now asked again as the person comes back, and before figures newer than its
+  answer show; those wait for the answer. `accept` and `add` take the address the person saw, and answer `signInChanged` where the
+  tool named another since. The chat's row names an address only where the tool says that it used Atlas's folder.

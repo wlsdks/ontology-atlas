@@ -84,17 +84,23 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
   }, [open]);
 
   const running = useRef(false);
-  const run = async (key: string, choose: () => Promise<AccountTold<FoundFolder> | null>) => {
+  const run = async (key: string, shown: string | null, choose: () => Promise<AccountTold<FoundFolder> | null>) => {
     if (running.current) return;
     running.current = true;
     setAdding(key);
     setRefusal(null);
     const chosen = await choose().catch(failed);
-    const told = chosen?.is === 'done' ? await agentAccountsLink.add(chosen.value.id).catch(failed) : chosen;
+    const told = chosen?.is === 'done' ? await agentAccountsLink.add(chosen.value.id, shown ?? undefined).catch(failed) : chosen;
     running.current = false;
     setAdding(null);
     if (told === null) return;
-    if (told.is === 'refused') return setRefusal({ why: told.why, folder: chosen?.is === 'done' ? chosen.value.folder : null });
+    if (told.is === 'refused') {
+      const { why } = told;
+      // The row shows who it is now, so the next press says yes to that one.
+      if (why.is === 'signInChanged') setFound((last) => last.map((account) => (account.id === key ? { ...account, address: why.now } : account)));
+      setRefusal({ why: told.why, folder: chosen?.is === 'done' ? chosen.value.folder : null });
+      return;
+    }
     setFound((last) => last.filter((account) => account.id !== key));
     onAdded(told.value);
   };
@@ -106,8 +112,8 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
     refusal,
     add: (id) => {
       const account = found.find((one) => one.id === id);
-      if (account) void run(id, async () => ({ is: 'done', value: account }));
+      if (account) void run(id, account.address, async () => ({ is: 'done', value: account }));
     },
-    chooseFolder: (dialogTitle) => void run('chosen', () => agentAccountsLink.chooseFolder(dialogTitle)),
+    chooseFolder: (dialogTitle) => void run('chosen', null, () => agentAccountsLink.chooseFolder(dialogTitle)),
   };
 }

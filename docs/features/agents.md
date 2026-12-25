@@ -53,8 +53,9 @@ figure. No figure shows where another account, a key of one account, or nobody i
 account; without one the row says that none came yet. With two accounts or more, a radio picks the one new tasks open
 with; a task that runs keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
-before every account is said once above the rows. A signed-out account is asked again by itself when the person comes back to
-the window. A row's menu has the check of its sign-in and, on an account that was added, Rename, Show folder and Take off the list, which
+before every account is said once above the rows. Every account is asked again by itself when the person comes back to
+the window, and before figures newer than its last answer show, so nobody's figures stand under another's name. Adding an
+account or taking a changed one records the address the row showed; when it changed since, the row shows the new one first. A row's menu has the check of its sign-in and, on an account that was added, Rename, Show folder and Take off the list, which
 the row can undo in place.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and

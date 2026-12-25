@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AccountList, AccountRefusal, AccountTold } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import type { AccountList, AccountRefusal, AccountRow, AccountTold, AccountUsage } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
 import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -47,6 +47,23 @@ const CODEX = 'codex';
 /** How often the figures are read anew while the screen shows: a window starts anew at a minute. */
 const USAGE_MS = 60_000;
 
+/** How long the app shares an answer: one that was not asked for afresh may be this old. */
+const SHARED_MS = 60_000;
+
+type Holds = Readonly<Record<string, number | undefined>>;
+type Vouched = Readonly<Record<string, AccountUsage | undefined>>;
+
+const isNewer = (usage: AccountUsage, holdsAt: number | undefined) => usage.is === 'figures' && holdsAt !== undefined && usage.readAt >= holdsAt;
+
+/**
+ * What each account's row may show as used. Figures newer than the answer of who is signed in may be somebody else's, so the
+ * ones before them stay until the tool was asked again. The same object while nothing changed.
+ */
+function vouchedOf(rows: readonly AccountRow[], holds: Holds, last: Vouched): Vouched {
+  const changed = rows.filter((row) => last[row.id] !== row.usage && (last[row.id] === undefined || !isNewer(row.usage, holds[row.id])));
+  return changed.length === 0 ? last : { ...last, ...Object.fromEntries(changed.map((row) => [row.id, row.usage])) };
+}
+
 const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' && answer.is === 'program' && answer.signIn.is === 'signedOut';
 
 /**
@@ -63,6 +80,14 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   const [refusal, setRefusal] = useState<AgentAccounts['refusal']>(null);
   const [takenOff, setTakenOff] = useState<AgentAccounts['takenOff']>(null);
   const nowMs = useVisibleClock(USAGE_MS);
+  const latest = useRef(answers);
+  useEffect(() => { latest.current = answers; }, [answers]);
+  /** The time as of which each account's answer surely holds. */
+  const [holds, setHolds] = useState<Holds>({});
+  const latestHolds = useRef(holds);
+  const [vouched, setVouched] = useState<Vouched>({});
+  /** When the person last came: whoever they signed in as before that has to show. */
+  const cameAt = useRef(0);
   /** The newest reading of the list; an older one that answers later is dropped. */
   const reading = useRef(0);
 
@@ -90,35 +115,56 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
 
   useEffect(() => onAcpRuntimesChanged(lookAgain), [lookAgain]);
 
+  const note = useCallback((key: string, askedAt: number, afresh: boolean) => {
+    const holdsAt = Math.max(latestHolds.current[key] ?? 0, afresh ? askedAt : askedAt - SHARED_MS);
+    latestHolds.current = { ...latestHolds.current, [key]: holdsAt };
+    setHolds(latestHolds.current);
+  }, []);
+
   const asking = useRef(new Set<string>());
   /** Asks about one account by itself. `quiet` keeps what was shown until the answer is there. */
-  const askOne = useCallback(async (key: string, { quiet }: { quiet: boolean }) => {
+  const askOne = useCallback(async (key: string, { quiet, afresh = true }: { quiet: boolean; afresh?: boolean }) => {
     if (asking.current.has(key)) return;
     asking.current.add(key);
     if (!quiet) setAnswers((last) => ({ ...last, [key]: undefined }));
+    const wasSignedOut = isSignedOut(latest.current[key]);
+    const askedAt = Date.now();
     let answer: Answer;
     try {
-      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh: true })) ?? 'late';
+      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh })) ?? 'late';
     } catch {
       answer = 'failed';
     }
     asking.current.delete(key);
     if (quiet && answer === 'late') return;
+    if (answer !== 'late') note(key, askedAt, afresh);
     setAnswers((last) => ({ ...last, [key]: answer }));
     // Detection reads the same sign-in, so a chat that waited for it can open.
-    if (quiet && !isSignedOut(answer)) announceAcpRuntimesChanged();
+    if (quiet && wasSignedOut && !isSignedOut(answer)) announceAcpRuntimesChanged();
     // The same question goes on; asked again it is waited for.
     if (answer === 'late') lookAgain();
-  }, [lookAgain]);
+  }, [lookAgain, note]);
 
-  /* A row that says "signed out" sends the person to a terminal; when they come back it has looked for itself. */
-  const signedOut = useRef<string[]>([]);
+  const isAskingAll = useRef(false);
+  /** One after another, as the app does, and none once nobody looks. */
+  const askQuietly = useCallback(async (keys: readonly string[], { afresh }: { afresh: boolean }) => {
+    if (isAskingAll.current) return;
+    isAskingAll.current = true;
+    for (const key of keys) {
+      if (document.visibilityState !== 'visible') break;
+      await askOne(key, { quiet: true, afresh: afresh || isSignedOut(latest.current[key]) });
+    }
+    isAskingAll.current = false;
+  }, [askOne]);
+
+  /* The person may have signed in as somebody else in a terminal; when they come back every row has looked for itself. A
+     row that says "signed out" sent them there, so it takes no answer from before. */
   useEffect(() => {
-    signedOut.current = Object.keys(answers).filter((key) => isSignedOut(answers[key]));
-  }, [answers]);
-  useEffect(() => {
+    cameAt.current = Date.now();
     const cameBack = () => {
-      if (document.visibilityState === 'visible') for (const key of signedOut.current) void askOne(key, { quiet: true });
+      if (document.visibilityState !== 'visible') return;
+      cameAt.current = Date.now();
+      void askQuietly(Object.keys(latest.current), { afresh: false });
     };
     window.addEventListener('focus', cameBack);
     document.addEventListener('visibilitychange', cameBack);
@@ -126,7 +172,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       window.removeEventListener('focus', cameBack);
       document.removeEventListener('visibilitychange', cameBack);
     };
-  }, [askOne]);
+  }, [askQuietly]);
   /** Each account's first answer may be from before this visit, and the person signed in since. */
   const arrived = useRef(new Set<string>());
 
@@ -136,12 +182,16 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     const look = async () => {
       const list = claude ? await readList() : null;
       if (left || (list?.is === 'refused' && list.why.is === 'notSupportedHere')) return;
-      const ids = list?.is === 'done' ? list.value.accounts.filter((row) => row.folderIsThere).map((row) => row.id) : [];
+      const rows = list?.is === 'done' ? list.value.accounts : [];
+      const ids = rows.filter((row) => row.folderIsThere).map((row) => row.id);
+      let askedAt = 0;
+      let afresh = false;
       stop = askInTurn(
         codex ? [...ids, CODEX] : ids,
         (key) => {
+          askedAt = Date.now();
           // Once for each look: after a late answer the same question is waited for, not put anew.
-          const afresh = (askedFor.current[key] ?? 0) < wanted.current;
+          afresh = (askedFor.current[key] ?? 0) < wanted.current;
           askedFor.current[key] = wanted.current;
           return key === CODEX ? agentAccountsLink.whoIsSignedIn('codex', undefined, { afresh }) : agentAccountsLink.whoIsSignedIn('claude', key, { afresh });
         },
@@ -149,9 +199,12 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
           if (typeof answer === 'object' && answer.is === 'notSupportedHere') setSupported(false);
           // What was found before stays while the tool takes its time to say it again.
           else setAnswers((last) => (answer === 'late' && last[key] !== undefined ? last : { ...last, [key]: answer }));
-          if (answer === 'late' || arrived.current.has(key)) return;
+          if (answer === 'late') return;
+          note(key, askedAt, afresh);
+          if (arrived.current.has(key)) return;
           arrived.current.add(key);
-          if (isSignedOut(answer) && wanted.current === 0) void askOne(key, { quiet: true });
+          const row = rows.find(({ id }) => id === key);
+          if (!afresh && (isSignedOut(answer) || (row && isNewer(row.usage, latestHolds.current[key])))) void askOne(key, { quiet: true });
         },
       );
     };
@@ -160,14 +213,24 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       left = true;
       stop?.();
     };
-  }, [claude, codex, round, readList, askOne]);
+  }, [claude, codex, round, readList, askOne, note]);
 
   const readAt = useRef(nowMs);
   useEffect(() => {
     if (!claude || readAt.current === nowMs) return;
     readAt.current = nowMs;
-    void readList();
-  }, [claude, nowMs, readList]);
+    /* An answer from before the figures, or from before the person came back, says nothing of who is signed in now. */
+    const askWhereOwed = async () => {
+      const list = await readList();
+      if (list?.is !== 'done') return;
+      const isOwed = ({ id, usage }: AccountRow) => {
+        const holdsAt = latestHolds.current[id];
+        return holdsAt !== undefined && (holdsAt <= cameAt.current || isNewer(usage, holdsAt));
+      };
+      await askQuietly(list.value.accounts.filter((row) => row.folderIsThere && isOwed(row)).map((row) => row.id), { afresh: true });
+    };
+    void askWhereOwed();
+  }, [claude, nowMs, readList, askQuietly]);
 
   const running = useRef(false);
   const run = useCallback(
@@ -188,12 +251,23 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       if (answer === null) return;
       if (answer.is === 'refused') setRefusal({ act, id, why: answer.why });
       else done?.();
+      // Its row then names the one it is now, for the next press.
+      if (answer.is === 'refused' && answer.why.is === 'signInChanged') {
+        await askOne(id, { quiet: true });
+        return;
+      }
       if (act !== 'showFolder') lookAgain();
     },
-    [lookAgain],
+    [lookAgain, askOne],
   );
 
-  const read = useMemo(() => (told?.is === 'done' ? accountsOf(told.value.accounts, answers, nowMs) : null), [told, answers, nowMs]);
+  const rows = told?.is === 'done' ? told.value.accounts : null;
+  const usageNow = rows ? vouchedOf(rows, holds, vouched) : vouched;
+  if (usageNow !== vouched) setVouched(usageNow);
+  const read = useMemo(
+    () => (rows ? accountsOf(rows.map((row) => ({ ...row, usage: usageNow[row.id] ?? row.usage })), answers, nowMs) : null),
+    [rows, usageNow, answers, nowMs],
+  );
   if (!supported) return null;
   return {
     list: read ? { is: 'read', ...read } : told?.is === 'refused' ? { is: 'lost', why: told.why } : { is: 'reading' },
@@ -204,7 +278,10 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     refusal,
     takenOff,
     choose: (id) => void run('choose', id, () => agentAccountsLink.openNewTasksOn(id)),
-    accept: (id) => void run('accept', id, () => agentAccountsLink.accept(id)),
+    accept: (id) => {
+      const signIn = read?.accounts.find((account) => account.id === id)?.signIn;
+      if (signIn?.is === 'switched') void run('accept', id, () => agentAccountsLink.accept(id, signIn.address));
+    },
     rename: (id, name) => void run('rename', id, () => agentAccountsLink.rename(id, name.trim())),
     takeOff: (id) => void run('takeOff', id, () => agentAccountsLink.takeOff(id), () => {
       const at = read?.accounts.findIndex((account) => account.id === id) ?? -1;

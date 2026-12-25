@@ -41,7 +41,9 @@ impl Desk {
     /// Adds the account signed in as `address` in the folder `name`.
     fn add(&self, name: &str, address: &str) -> Uuid {
         let found = self.accounts.found_one(&self.account_folder(name)).unwrap();
-        self.accounts.add(found.id, &signed_in(address)).unwrap();
+        self.accounts
+            .add(found.id, &signed_in(address), None)
+            .unwrap();
         found.id
     }
 
@@ -90,10 +92,15 @@ fn only_folders_claude_code_ran_in_are_found_and_a_listed_one_is_not_found_again
     assert_eq!(accounts.find().unwrap(), found, "an id changed");
 
     let id = found[0].id;
-    let nobody = accounts.add(id, &SignedIn::Nobody);
+    let nobody = accounts.add(id, &SignedIn::Nobody, None);
     assert_eq!(nobody, Err(Refusal::NotSignedIn));
-    assert_eq!(accounts.add(id, &SignedIn::Unknown), Err(Refusal::NotKnown));
-    accounts.add(id, &signed_in("sam@work.example")).unwrap();
+    assert_eq!(
+        accounts.add(id, &SignedIn::Unknown, None),
+        Err(Refusal::NotKnown)
+    );
+    accounts
+        .add(id, &signed_in("sam@work.example"), None)
+        .unwrap();
     assert_eq!(accounts.find().unwrap(), found[1..]);
 
     let row = &accounts.list(None).unwrap().accounts[1];
@@ -110,14 +117,14 @@ fn an_account_on_the_list_is_not_added_twice_by_folder_or_address() {
         .unwrap();
     let work = desk.add("work", "sam@work.example");
     let copy = accounts.found_one(&desk.account_folder("copy")).unwrap();
-    let again = |address| accounts.add(copy.id, &signed_in(address));
+    let again = |address| accounts.add(copy.id, &signed_in(address), None);
     let listed = |account| Err(Refusal::Listed { account });
     assert_eq!(again("sam@work.example"), listed(AccountId::Own(work)));
     assert_eq!(again("sam@home.example"), listed(AccountId::Terminal));
     let slash = PathBuf::from(format!("{}/", desk.at("work").display()));
     let same = accounts.found_one(&slash).unwrap();
     assert_eq!(
-        accounts.add(same.id, &signed_in("other@work.example")),
+        accounts.add(same.id, &signed_in("other@work.example"), None),
         listed(AccountId::Own(work))
     );
 }
@@ -166,6 +173,22 @@ fn a_project_keeps_its_own_account_and_never_gets_another_in_silence() {
 }
 
 #[test]
+fn a_folder_is_added_with_the_address_that_showed_beside_it_or_not_at_all() {
+    let desk = Desk::new();
+    let found = desk
+        .accounts
+        .found_one(&desk.account_folder("work"))
+        .unwrap();
+    let add = |now| desk.accounts.add(found.id, &now, Some("sam@x"));
+    for now in [Some("kim@x".to_owned()), None] {
+        let changed = Refusal::SignInChanged { now: now.clone() };
+        assert_eq!(add(SignedIn::As(now)), Err(changed));
+    }
+    assert_eq!(desk.accounts.list(None).unwrap().accounts.len(), 1);
+    add(signed_in("sam@x")).unwrap();
+}
+
+#[test]
 fn another_address_waits_until_the_person_accepts_it() {
     let desk = Desk::new();
     let accounts = &desk.accounts;
@@ -177,7 +200,12 @@ fn another_address_waits_until_the_person_accepts_it() {
         assert_eq!(accounts.told(id, &signed_in("new@x")), Ok(before.clone()));
         assert_eq!(accounts.told(id, &signed_in("new@x")), Ok(before));
         assert_eq!(accounts.told(id, &SignedIn::Nobody), Ok(None));
-        accounts.accept(id).unwrap();
+        // The page still shows the one before, and the person did not say yes to the new one.
+        let changed = Refusal::SignInChanged {
+            now: Some("new@x".into()),
+        };
+        assert_eq!(accounts.accept(id, "seen@x"), Err(changed));
+        accounts.accept(id, "new@x").unwrap();
         assert_eq!(accounts.told(id, &signed_in("new@x")), Ok(None));
     }
 }
@@ -228,7 +256,7 @@ fn an_account_s_folder_is_the_same_after_all_that_is_done_with_it() {
     let work = AccountId::Own(id);
     let project = desk.at("work");
     accounts.told(work, &signed_in("new@x")).unwrap();
-    accounts.accept(work).unwrap();
+    accounts.accept(work, "new@x").unwrap();
     accounts.rename(id, "Work").unwrap();
     accounts.open_new_tasks_on(work).unwrap();
     accounts.use_in_project(work, &project).unwrap();
@@ -447,13 +475,13 @@ fn a_new_address_is_never_kept_beside_the_figures_of_the_one_before() {
     desk.accounts.told(work, &signed_in("kim@work")).unwrap();
     drop(held);
     // The figures still stand on the disk as the person takes the new address, and Atlas is closed.
-    let accepted = desk.accounts.accept(work);
+    let accepted = desk.accounts.accept(work, "kim@work");
     desk.restart();
     let row = desk.accounts.list(None).unwrap().accounts.remove(1);
     assert_eq!(accepted, Err(Refusal::NotKnown));
     assert_eq!(row.address.as_deref(), Some("sam@work"));
     desk.accounts.told(work, &signed_in("kim@work")).unwrap();
-    desk.accounts.accept(work).unwrap();
+    desk.accounts.accept(work, "kim@work").unwrap();
     desk.restart();
     assert_eq!(desk.usage(work), Usage::AfterAnswer);
 }
@@ -507,7 +535,10 @@ fn no_address_and_no_figure_is_shown_where_the_person_s_shell_decides_the_accoun
     }
     let shell = &SignedIn::AsTheShellDecides;
     let found = accounts.found_one(&desk.account_folder("new")).unwrap();
-    assert_eq!(accounts.add(found.id, shell), Err(Refusal::ShellDecides));
+    assert_eq!(
+        accounts.add(found.id, shell, None),
+        Err(Refusal::ShellDecides)
+    );
     let moved = desk.at("new").display().to_string();
     assert_eq!(
         accounts.repick(id, &moved, shell),
