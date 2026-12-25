@@ -39,7 +39,7 @@ beforeEach(() => {
   opened = 0;
   deps = {
     plan: async () => structuredClone(plan) as never, run: () => untilTheEnd(undefined), stop: async () => undefined,
-    signIn: () => untilTheEnd(false), stopSignIn: async () => undefined, remove: async () => ({ nodeKept: null, chatsEnded: false }),
+    signIn: () => untilTheEnd(false), stopSignIn: async () => undefined, remove: async () => ({ nodeKept: null, chatsEnded: false }), signOut: async () => ({ nodeKept: null, chatsEnded: false }),
     signInState: async () => 'waiting', listen: async () => () => undefined,
   };
 });
@@ -105,7 +105,7 @@ it.each([
 ] as const)('says what runs with the dock shut (%s), and shows the dock without a sheet', async (what, words) => {
   const setup = renderHook(() => useAgentSetup('claude-acp', { deps }));
   await settle();
-  act(() => (what === 'installing' ? setup.result.current.install() : setup.result.current.signIn()));
+  act(() => (what === 'installing' ? setup.result.current.install() : setup.result.current.signIn('plan')));
   setup.unmount();
   render(<MapWithDock />);
   expect(screen.getByTestId('map-start-body')).toHaveTextContent(words);
@@ -132,7 +132,7 @@ it.each([true, false])('with a key answering in the dock (open: %s), sets Claude
 it('with a key answering in the dock, says what runs and leads to where it shows', async () => {
   const setup = renderHook(() => useAgentSetup('claude-acp', { deps }));
   await settle();
-  act(() => setup.result.current.signIn());
+  act(() => setup.result.current.signIn('plan'));
   render(<MapWithDock answering="anthropic" open />);
   expect(screen.getByTestId('map-start-body')).toHaveTextContent(en.mapStart.underWay.signIn);
   fireEvent.click(screen.getByTestId('map-start-show-setup'));

@@ -6,6 +6,7 @@ import ko from '../../../../messages/ko.json';
 import { forgetSheetRequest, requestSetupSheet } from '@/features/agent-setup';
 import { useSheetRequested } from '@/features/agent-setup/model/sheet-request';
 import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
+import { onAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
@@ -170,8 +171,8 @@ describe('chat agents tab', () => {
     expect(screen.queryByTestId('agents-not-here')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '아직 대화할 수 없는 에이전트 1개 보기' }));
     expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose']);
-    // A product wears its own name: Claude Agent's adapter is listed as Claude Code.
-    expect(within(here).getByText('Claude Code')).toBeInTheDocument();
+    // The chat is Claude's, not the terminal program's, so its row does not wear that program's name.
+    expect(within(here).getByText('Claude')).toBeInTheDocument();
   });
 
   it('with no agent found, draws the empty detail as a stage and moves Find agents again into it', async () => {
@@ -184,6 +185,34 @@ describe('chat agents tab', () => {
     const calls = detection.calls;
     fireEvent.click(find);
     expect(detection.calls).toBe(calls + 1);
+  });
+
+  it('tells a waiting chat which agents answered signed in, and no other', async () => {
+    detection.list = [runtime('claude-acp', 'Claude', 'ready'), runtime('codex-acp', 'Codex', 'login-needed')];
+    const heard = vi.fn();
+    const stop = onAgentReady(heard);
+    await renderPage();
+    await waitFor(() => expect(heard).toHaveBeenCalled());
+    fireEvent.click(await screen.findByTestId('agents-find-again'));
+    await waitFor(() => expect(heard.mock.calls.length).toBeGreaterThan(1));
+    stop();
+    expect(new Set(heard.mock.calls.flat())).toEqual(new Set(['claude-acp']));
+  });
+
+  it('reads the setup card again at Find agents again, so a Node.js installed meanwhile counts', async () => {
+    detection.list = [runtime('claude-acp', 'Claude', 'login-needed')];
+    let nodeHere = false;
+    native.invoke = async (command) =>
+      command === 'acp_setup_plan' ? { ...claudePlan('signIn'), steps: nodeHere ? claudePlan('signIn').steps : [{ kind: 'node', version: '24.16.0', size: null, commands: [] }] } : null;
+    try {
+      await renderPage();
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card').dataset.setupPhase).toBe('offer'));
+      nodeHere = true;
+      fireEvent.click(screen.getByTestId('agents-find-again'));
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card').dataset.setupPhase).toBe('signIn'));
+    } finally {
+      native.invoke = null;
+    }
   });
 
   it('with no agent found, leads to the Claude setup, whose sheet opens at one press', async () => {
@@ -220,9 +249,9 @@ describe('chat agents tab', () => {
   it('opens on the first agent on this computer and gives its detail one primary press', async () => {
     await renderPage();
     const detail = await screen.findByTestId('app-settings-runtime-claude-acp');
-    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('Claude Code');
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent(/^Claude$/);
     expect(detail.querySelectorAll('[data-primary-action]')).toHaveLength(1);
-    expect(within(detail).getByRole('button', { name: ko.agents.board.chatAction.chatName.replace('{agent}', 'Claude Code') })).toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: ko.agents.board.chatAction.chatName.replace('{agent}', 'Claude') })).toBeInTheDocument();
     expect(screen.getByTestId('agents-chat-row-claude-acp')).toHaveAttribute('aria-current', 'true');
   });
 
@@ -304,6 +333,7 @@ describe('chat agents tab', () => {
     expect(await screen.findByTestId('agent-setup-remove')).toBeTruthy();
 
     fireEvent.click(signIn);
+    fireEvent.click(await screen.findByTestId('sign-in-way-plan'));
     expect(await screen.findByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'waiting');
     endSignIn();
     expect(await screen.findByText(ko.agentSetup.signIn.notFinished)).toBeTruthy();

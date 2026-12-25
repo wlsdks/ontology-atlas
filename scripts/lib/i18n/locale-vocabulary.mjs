@@ -91,6 +91,7 @@ export const VOCABULARY = {
         'agentSetup.error.servers.nodejs': "a host name",
         'agentSetup.progress.steps.node': "the runtime's own name",
         'agentSetup.progress.steps.cli': "the program's own name",
+        'agentSetup.ownSignIn.console': "a product name",
         'settings.projectForm.fields.linksPlaceholder': "example URLs",
         'settings.projectForm.fields.stackPlaceholder': "technology names",
         'settings.projectForm.fields.tagsPlaceholder': "example tags",

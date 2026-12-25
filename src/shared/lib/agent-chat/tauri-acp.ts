@@ -47,6 +47,18 @@ export interface AcpRuntimeStatus {
   isolated: boolean;
   /** The app can install it into its own folder after showing the pinned command. */
   installable: boolean;
+  /** Past chats with it are here, so a missing sign-in is asked for in the chat and not in the setup. */
+  chattedBefore?: boolean;
+}
+
+/** A chat opens on it: signed in, or a chat used before that asks for its sign-in itself. Pure; O(1). */
+export function opensAsChat(runtime: Pick<AcpRuntimeStatus, 'state' | 'chattedBefore'>): boolean {
+  return runtime.state === 'ready' || (runtime.state === 'login-needed' && runtime.chattedBefore === true);
+}
+
+/** The signed-in agents first, so a chat that needs a sign-in is never the one opened unasked. O(n log n). */
+export function signedInFirst<T extends Pick<AcpRuntimeStatus, 'state'>>(runtimes: readonly T[]): T[] {
+  return runtimes.toSorted((left, right) => Number(right.state === 'ready') - Number(left.state === 'ready'));
 }
 
 /** One `claude auth status` launch measured 88 MB; answers are reused this long. */
