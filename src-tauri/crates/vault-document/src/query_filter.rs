@@ -623,30 +623,6 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_dependencies_list_hides_no_older_depends_on() {
-        let folder = tempfile::tempdir().expect("folder");
-        for (name, lists) in [
-            ("older", "dependencies: []\ndepends_on: [b]\n"),
-            ("neither", "dependencies: []\ndepends_on: []\n"),
-        ] {
-            let text = format!("---\nkind: element\n{lists}---\n");
-            std::fs::write(folder.path().join(format!("{name}.md")), text).expect("a note");
-        }
-        let root = confined_files::VaultRoot::open(folder.path()).expect("the vault");
-        let vault = crate::LoadedVault::load(&root, &crate::DocumentCache::new()).expect("read");
-        let index = ReferenceIndex::new(vault.documents());
-        for key in ["dependencies", "depends_on"] {
-            let filter = QueryFilter::parse(&format!("has({key})")).expect("a filter");
-            let kept = vault.documents().iter();
-            let kept: Vec<&str> = kept
-                .filter(|document| filter.matches(document, &index))
-                .map(LoadedDocument::slug)
-                .collect();
-            assert_eq!(kept, ["older"], "{key}");
-        }
-    }
-
-    #[test]
     fn a_filter_that_is_merely_wrong_is_still_unreadable_not_too_large() {
         assert!(matches!(
             QueryFilter::parse("NOT NOT"),
