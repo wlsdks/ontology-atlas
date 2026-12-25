@@ -14,7 +14,7 @@ use worktree_conflicts::Agent;
 use crate::work_status::operations::{
     WorkStatusFingerprint, WorkStatusFingerprintInput, WorkStatusRead, WorkStatusReadInput,
 };
-use crate::work_status::running::Running;
+use agents_at_work::running::Running;
 
 /// The agents last seen at work. Workshop's snapshot may take its whole deadline, so it is taken
 /// on a thread of its own, one at a time, and a reader waits for it only so long.

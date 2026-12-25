@@ -1,4 +1,5 @@
-//! `src/shared/contract/work-status.ts` is written from Running's operations and committed; this
+//! `src/shared/contract/work-status.ts` is written from the operations of every part of the Work screen
+//! and committed; this
 //! test fails while the two differ.
 
 use std::path::Path;
@@ -14,7 +15,13 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
     let page = PageTypes::new("WorkStatusOperations").import::<Reading>("./reading");
-    let generated = with_listed(page).text(COMMAND);
+    let page = with_listed(page);
+    let page = session_reading::operations::with_listed(page);
+    let page = worktree_files::operations::with_listed(page);
+    let page = computer_load::operations::with_listed(page);
+    let page = worktree_cleanup::operations::with_listed(page);
+    let page = build_output_clearing::operations::with_listed(page);
+    let generated = page.text(COMMAND);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .join(GENERATED);

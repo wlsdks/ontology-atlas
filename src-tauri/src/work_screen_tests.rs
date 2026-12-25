@@ -20,8 +20,7 @@ use crate::acp::session::AcpSessions;
 use crate::git::{PageIndexes, changed_file_count};
 use crate::transports::page::tests::MINT;
 use crate::verbatim;
-use crate::work_status::operations;
-use crate::work_status::running::Running;
+use crate::work_status::{self, Owners};
 
 const PERSON: u32 = 501;
 
@@ -93,7 +92,7 @@ fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
         |_, _| None,
     ));
     let mut catalogue = CatalogueBuilder::default();
-    operations::register(&mut catalogue, &Running::of(app.handle()));
+    work_status::register(&mut catalogue, &Owners::of(app.handle()));
     let catalogue = catalogue.build().unwrap();
     let sessions = app.state::<AcpSessions>();
     sessions
@@ -135,7 +134,7 @@ fn a_worktree_counts_the_files_that_gits_own_badge_counts() {
 
     let app = app();
     let mut catalogue = CatalogueBuilder::default();
-    operations::register(&mut catalogue, &Running::of(app.handle()));
+    work_status::register(&mut catalogue, &Owners::of(app.handle()));
     let catalogue = catalogue.build().unwrap();
     let named = main.to_string_lossy().into_owned();
     let named = named.strip_prefix(r"\\?\").unwrap_or(&named);

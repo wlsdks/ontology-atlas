@@ -7,13 +7,10 @@ use atlas_contract::{Budget, Halt};
 
 #[cfg(unix)]
 use crate::test_git::PlantedPipe;
-use crate::work_status::running::HostedAgent;
+use agents_at_work::running::HostedAgent;
 use machine_calls::process_key::ProcessKey;
 
 use super::Unread;
-use super::lock::{
-    LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
-};
 use super::remote::host_and_slug;
 use super::{
     Base, KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository,
@@ -21,9 +18,12 @@ use super::{
 };
 #[cfg(unix)]
 use super::{RepositoryRead, known_heads::WORKERS};
-use crate::work_status::agent_processes::{AgentProcess, credit_to_agents, table_of};
-use crate::work_status::agent_roll::{Agents, Left, Program};
 use crate::work_status::fingerprint::admin_fingerprint;
+use agents_at_work::agent_processes::{AgentProcess, credit_to_agents, table_of};
+use agents_at_work::agent_roll::{Agents, Left, Program};
+use agents_at_work::lock::{
+    LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
+};
 use machine_facts::{AgentTool, ProcessFacts};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use machine_facts::{Known, MachineFacts};
@@ -977,9 +977,7 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
 mod terminal {
     use std::path::PathBuf;
 
-    use crate::work_status::agent_processes::{
-        TerminalProgram, credit_to_agents, terminal_for_name,
-    };
+    use agents_at_work::agent_processes::{TerminalProgram, credit_to_agents, terminal_for_name};
     use machine_facts::{AgentTool, ProcessFacts, ProcessTable};
 
     fn fact(pid: u32, parent: u32, name: &str, tool: Option<AgentTool>) -> ProcessFacts {

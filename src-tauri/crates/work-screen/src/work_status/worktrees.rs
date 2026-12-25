@@ -3,7 +3,6 @@
 
 mod kept_listing;
 mod known_heads;
-pub(crate) mod lock;
 mod remote;
 
 #[cfg(test)]
@@ -17,21 +16,23 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
-use super::running::HostedAgent;
+use agents_at_work::running::HostedAgent;
 use git_calls::runner::{LocalReadFailure, Refusal};
 use git_calls::worktree_places::{
     admin_ids_by_worktree, modified, points_back, resolve_as_far_as_it_exists as normalize,
 };
 
-use super::agent_processes::{AgentProcess, TerminalProgram};
-use super::agent_roll::{Agents, Left, Program};
-use super::fingerprint::repository_stamp;
-use super::git_read::{git_read, read_first_line, unless_late};
-use super::unread::Unread;
+use crate::work_status::fingerprint::repository_stamp;
+use agents_at_work::agent_processes::{AgentProcess, TerminalProgram};
+use agents_at_work::agent_roll::{Agents, Left, Program};
+use agents_at_work::agent_tool::AgentTool;
+use agents_at_work::git_read::{git_read, read_first_line, unless_late};
+use agents_at_work::lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
+use agents_at_work::unread::Unread;
+use agents_at_work::worktrees_listed::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
 use granted_vault::SourceRefusal;
 use kept_listing::Listing;
 use known_heads::{KnownHeads, Wanted};
-use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
 /// The shares of one listing's deadline that its parts get. A part that is late is unknown in that
 /// answer. The answer stands while Git's records do, for a minute at most; then the part is read again.
@@ -122,34 +123,6 @@ pub(crate) struct AcpAgent {
     tool: Option<AgentTool>,
 }
 
-/// The agent program a process is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum AgentTool {
-    ClaudeCode,
-    Codex,
-}
-
-impl AgentTool {
-    fn of_runtime(runtime_id: &str) -> Option<Self> {
-        match runtime_id {
-            "claude-acp" => Some(Self::ClaudeCode),
-            "codex-acp" => Some(Self::Codex),
-            _ => None,
-        }
-    }
-}
-
-impl From<machine_facts::AgentTool> for AgentTool {
-    fn from(tool: machine_facts::AgentTool) -> Self {
-        match tool {
-            machine_facts::AgentTool::ClaudeCode => Self::ClaudeCode,
-            machine_facts::AgentTool::Codex => Self::Codex,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -174,55 +147,6 @@ pub(super) struct RepositoryRead {
     pub(super) rows: Vec<WorktreeRow>,
     /// Git was late for no part of it.
     pub(super) is_whole: bool,
-}
-
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct PorcelainEntry {
-    pub(crate) path: String,
-    pub(crate) head: Option<String>,
-    pub(crate) branch: Option<String>,
-    pub(crate) bare: bool,
-    pub(crate) locked: Option<String>,
-}
-
-/// Parses `git worktree list --porcelain -z`: NUL-ended fields, an empty field between records.
-pub(crate) fn parse_porcelain(text: &str) -> Vec<PorcelainEntry> {
-    let mut entries = Vec::new();
-    let mut current: Option<PorcelainEntry> = None;
-    for field in text.split('\0') {
-        if field.is_empty() {
-            entries.extend(current.take());
-            continue;
-        }
-        let (key, value) = field.split_once(' ').unwrap_or((field, ""));
-        if key == "worktree" {
-            entries.extend(current.take());
-            current = Some(PorcelainEntry {
-                path: value.to_string(),
-                ..PorcelainEntry::default()
-            });
-            continue;
-        }
-        let Some(entry) = current.as_mut() else {
-            continue;
-        };
-        match key {
-            "HEAD" => entry.head = Some(value.to_string()),
-            "branch" => {
-                entry.branch = Some(
-                    value
-                        .strip_prefix("refs/heads/")
-                        .unwrap_or(value)
-                        .to_string(),
-                );
-            }
-            "bare" => entry.bare = true,
-            "locked" => entry.locked = Some(value.to_string()),
-            _ => {}
-        }
-    }
-    entries.extend(current);
-    entries
 }
 
 /// What a head with nothing beyond the base can be told apart by.
@@ -543,14 +467,6 @@ fn moved_since_created(common_dir: &Path, row: &WorktreeRow) -> bool {
     read_first_line(&log)
         .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
         .is_some_and(|created| created != head)
-}
-
-/// Git refuses `..` and empty components in a branch name; this keeps the reflog path inside
-/// `logs/refs/heads` even for a listing Atlas did not expect.
-pub(super) fn is_plain_ref_name(branch: &str) -> bool {
-    branch
-        .split('/')
-        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\\'))
 }
 
 fn is_base_row(row: &WorktreeRow, base: Option<&str>) -> bool {

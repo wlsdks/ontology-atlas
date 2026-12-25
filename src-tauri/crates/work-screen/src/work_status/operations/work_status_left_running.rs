@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, wire};
 
-use crate::work_status::running::Running;
+use agents_at_work::running::Running;
 
 /// Asked before the page ends an agent, which ends what the agent started. The end waits for the
 /// answer while the folder's next agent may already work, so the wait is short.

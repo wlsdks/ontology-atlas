@@ -145,6 +145,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "agents-at-work"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "rfc3339-time",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "started-work",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "unicode-segmentation",
+ "vault-index",
+ "zeroize",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -700,6 +728,34 @@ name = "build-output"
 version = "0.1.0"
 
 [[package]]
+name = "build-output-clearing"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "atlas-contract",
+ "build-output",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "vault-index",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1118,6 +1174,35 @@ dependencies = [
  "ryu",
  "serde",
  "static_assertions",
+]
+
+[[package]]
+name = "computer-load"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "vault-index",
 ]
 
 [[package]]
@@ -5933,6 +6018,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "session-reading"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-accounts",
+ "agents-at-work",
+ "atlas-contract",
+ "confined-files",
+ "control-tower",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "rfc3339-time",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tower-watch",
+ "ts-rs",
+ "unicode-segmentation",
+ "uuid",
+ "vault-index",
+ "whole-characters",
+]
+
+[[package]]
 name = "session-signals"
 version = "0.1.0"
 dependencies = [
@@ -8583,45 +8702,32 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
- "agent-accounts",
- "answer-format",
+ "agents-at-work",
  "atlas-contract",
- "base64 0.23.1",
- "build-output",
+ "build-output-clearing",
+ "computer-load",
  "confined-files",
  "connected-code",
- "control-tower",
  "git-calls",
  "granted-vault",
- "hardened-git",
- "libc",
  "log",
  "machine-calls",
  "machine-facts",
  "model-calls",
- "notify-debouncer-full",
- "rfc3339-time",
- "rustix",
- "secret-text",
  "serde",
  "serde_json",
- "sha2",
- "started-work",
+ "session-reading",
  "tauri",
  "tempfile",
- "test-acts",
  "test-folder",
  "test-git-settings",
  "time",
  "tokio",
- "tower-watch",
  "ts-rs",
- "unicode-segmentation",
- "uuid",
  "vault-index",
- "whole-characters",
+ "worktree-cleanup",
  "worktree-conflicts",
- "zeroize",
+ "worktree-files",
 ]
 
 [[package]]
@@ -8672,6 +8778,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "worktree-cleanup"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "rustix",
+ "serde_json",
+ "tauri",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "time",
+ "tokio",
+ "ts-rs",
+ "vault-index",
+]
+
+[[package]]
 name = "worktree-conflicts"
 version = "0.1.0"
 dependencies = [
@@ -8681,6 +8815,34 @@ dependencies = [
  "serde_json",
  "tempfile",
  "test-git-settings",
+]
+
+[[package]]
+name = "worktree-files"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "answer-format",
+ "atlas-contract",
+ "base64 0.23.1",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "notify-debouncer-full",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-index",
 ]
 
 [[package]]

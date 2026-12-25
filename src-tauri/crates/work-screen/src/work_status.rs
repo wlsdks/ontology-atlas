@@ -1,62 +1,35 @@
 //! Work status: which agent session holds which worktree of a chosen repository, read from Git,
 //! from the pids that worktree locks name, from the working folders of agent programs, and from
-//! Claude Code's own session list; while visible, from macOS's file-change notices and from the
-//! memory, CPU and listening ports of the person's programs. Two things act, each on a press:
-//! `cleanup` fetches and removes merged worktrees and branches, and `dev_server_stop` sends one
-//! `SIGTERM` to a dev server Atlas did not start. Nothing
-//! else here writes, and any other process signalled is one Atlas started.
+//! Claude Code's own session list.
+//!
+//! What stands beside that reading has a crate each: `session-reading`, `computer-load`,
+//! `worktree-files`, `worktree-cleanup` and `build-output-clearing`. [`Owners`] gives each the one
+//! owner of the running processes, and [`register`] puts them all behind one door.
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
 
-mod activity;
-mod agent_processes;
-mod agent_roll;
-mod agent_sessions;
-mod asked_repository;
-#[cfg(test)]
-pub(crate) mod atlas_in_tests;
-pub mod build_output;
-mod cleanup;
-mod command_line;
-#[cfg(test)]
-mod contract_samples;
-mod dev_server_stop;
-mod field;
-mod file_pulse;
 mod fingerprint;
-mod git_read;
-mod lease;
-mod load;
-pub mod operations;
-mod process_signal;
-pub mod running;
-#[cfg(test)]
-mod seeded_random;
-mod step_trail;
-mod switch;
-mod tracked_files;
-mod unread;
+pub(crate) mod operations;
+mod owners;
 mod worktrees;
 
-use std::path::PathBuf;
-
-use atlas_contract::{Budget, Fetch};
+use session_reading::agent_sessions;
+use session_reading::agent_sessions::for_git::agents_for_git;
 use tauri::{AppHandle, Runtime};
+use worktree_files::file_pulse;
 
-#[cfg(test)]
-pub(crate) use agent_sessions::start_no_program;
-pub use agent_sessions::{begun_among, holds_conversation};
-#[cfg(target_os = "macos")]
-pub use agent_sessions::{config_homes, every_home, list_choice_in, may_ask, when_switched};
+pub use agents_at_work::running;
+pub use build_output_clearing::build_output;
 #[cfg(feature = "test-hooks")]
-pub use process_signal::{SignalSender, Stops};
-use running::HostedAgent;
-
-fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
-    agents.iter().map(|agent| agent.key.pid()).collect()
-}
+pub use computer_load::process_signal::{SignalSender, Stops};
+pub use owners::{Owners, register};
+pub use session_reading::agent_sessions::{begun_among, holds_conversation};
+#[cfg(target_os = "macos")]
+pub use session_reading::agent_sessions::{
+    config_homes, every_home, list_choice_in, may_ask, when_switched,
+};
 
 /// Which Claude Code sessions stand in the worktree of the open folder, for Git's bar: each one's
 /// state and that worktree's id, nothing else. The read, its pace and its switch are
@@ -71,34 +44,6 @@ pub fn git_agents_here(
     actor_kit::blocking::in_place(|| {
         agents_for_git(&running::Running::of(&app), &vault_path, read_serial)
     })
-}
-
-fn agents_for_git(
-    running: &running::Running,
-    vault_path: &str,
-    read_serial: Option<u64>,
-) -> Option<agent_sessions::AgentsHere> {
-    // First of all: no process is listed either for a read the person has not switched on.
-    if !agent_sessions::list_is_on() {
-        return None;
-    }
-    let top = open_worktree(vault_path)?;
-    let budget = Budget::of(<operations::WorkStatusAgentSessions as Fetch>::DEADLINE);
-    let agents = running
-        .agents_outside(&running.agent_pids(), &budget)
-        .ok()?;
-    agent_sessions::agents_here(
-        &top,
-        &agent_processes::of_now(agents)?,
-        running.data_folder.as_deref()?,
-        read_serial,
-    )
-}
-
-/// The top of the worktree around the open folder, admitted as Git's own commands admit it.
-fn open_worktree(vault_path: &str) -> Option<PathBuf> {
-    let vault = granted_vault::GrantedVault::named_or_code(vault_path).ok()?;
-    git_calls::repo::top_without_git(&vault)
 }
 
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the

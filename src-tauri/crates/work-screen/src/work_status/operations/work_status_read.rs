@@ -4,11 +4,13 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Reading, Subject, wire};
 use serde::Serialize;
 
-use crate::work_status::asked_repository::AskedRepository;
-use crate::work_status::running::Running;
-use crate::work_status::unread::Unread;
+use agents_at_work::asked_repository::AskedRepository;
+use agents_at_work::running::Running;
+use agents_at_work::unread::Unread;
 use crate::work_status::worktrees::{self, WorktreeRow};
-use crate::work_status::{agent_processes, load, pids_of};
+use agents_at_work::agent_processes;
+use agents_at_work::running::pids_of;
+use computer_load::load;
 
 pub(crate) struct WorkStatusRead;
 
