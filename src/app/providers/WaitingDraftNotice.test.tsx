@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { waitFor } from '@/tests/helpers/wait-for';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
 import { documentDraftScope, draftStorageKey, holdEditorText } from '@/entities/docs-vault';
@@ -34,6 +35,12 @@ beforeEach(() => {
   localStorage.clear();
   router.navigate.mockClear();
   router.latestLocation.search = {};
+});
+
+// The page keeps one list of notices, so one still leaving would stand in the next test.
+afterEach(async () => {
+  act(() => void toast.dismiss());
+  await waitFor(() => expect(screen.queryByText(/Unsaved writing/)).toBeNull());
 });
 
 it('names the document with words never saved, once a folder, and leads to it', async () => {
