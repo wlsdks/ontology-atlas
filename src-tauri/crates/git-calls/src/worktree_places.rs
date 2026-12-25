@@ -22,13 +22,15 @@ pub fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
     // A bare repository has no main checkout: its parent is any folder of the person's.
     let main =
         main_folder(&common).map(|folder| resolve_as_far_as_it_exists(&folder.to_string_lossy()));
-    let linked = admin_ids_by_worktree(&common)
+    let mut linked = admin_ids_by_worktree(&common)
         .into_iter()
         .filter(|(folder, id)| {
             main.as_ref().is_some_and(|main| folder.starts_with(main))
                 || points_back(folder, &common, id)
         })
         .collect::<Vec<_>>();
+    // Git's records have no order of their own, and a caller may show the first.
+    linked.sort();
     main.map(|main| (main, MAIN_CHECKOUT_ID.to_string()))
         .into_iter()
         .chain(linked)

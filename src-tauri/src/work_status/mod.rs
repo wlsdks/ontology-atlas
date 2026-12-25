@@ -50,6 +50,8 @@ use crate::acp::session::HostedAgent;
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::{begun_among, holds_conversation};
+#[cfg(target_os = "macos")]
+pub(crate) use agent_sessions::{config_homes, every_home, may_ask, when_switched};
 
 fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
     agents.iter().map(|agent| agent.key.pid()).collect()

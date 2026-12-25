@@ -228,4 +228,5 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 
 - 2026-12-25: first draft; then the owner's decisions; then *Unopened, it still works*, from the owner's words that day; then the cost at rest as a gate.
 - 2026-12-25: the probe on waits tried and found not countable; slice 0 read, but for what needs a hand; slice 1 split into eight pull requests.
+- 2026-12-25: what the icon and the native menu say is drawn from real sessions and picked, one line for each project; `docs/features/menu-bar.md` owns it. Only the project open in the window can be answered from there, so another project's line says where to answer.
 - 2026-12-25: no build flag. The parts land unwired, and the app is wired to them together with the icon and the menu.

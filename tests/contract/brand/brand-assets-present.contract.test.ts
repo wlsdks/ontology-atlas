@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { MASCOT_MOTION_ROWS } from '../../../scripts/brand/build-brand-assets.mjs';
+import { MENU_BAR_ICONS, menuBarIcons } from '../../../scripts/brand/build-menu-bar-icons.mjs';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const readText = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -57,10 +59,13 @@ describe('pixel mascot brand outputs', () => {
     }
   });
 
-  it('installs the exact 2x macOS template into the native bundle tree', () => {
-    expect(readFileSync(join(ROOT, 'src-tauri/icons/tray-template.png'))).toEqual(
-      readFileSync(join(ROOT, 'assets/brand/mascot/mascot-tray-template-32.png')),
-    );
+  it('draws every menu bar state from its source', async () => {
+    const pixels = (image: Buffer | string) => sharp(image).raw().toBuffer();
+    const drawn = await menuBarIcons(ROOT);
+    expect(drawn.map(([state]) => `${state}.png`)).toEqual(readdirSync(join(ROOT, MENU_BAR_ICONS)).sort());
+    for (const [state, png] of drawn) {
+      expect((await pixels(png)).equals(await pixels(join(ROOT, MENU_BAR_ICONS, `${state}.png`))), state).toBe(true);
+    }
   });
 
   it('keeps Open Graph and PWA declarations equal to their files', () => {
@@ -80,7 +85,9 @@ describe('pixel mascot brand outputs', () => {
 
   it('every committed Tauri PNG is owned by the installation plan', () => {
     const plan = readText('scripts/brand/install-brand-icons.mjs');
-    const orphans = pngFiles('src-tauri/icons').filter((path) => !plan.includes(`'${path}'`));
+    // The menu bar's own are held to their sources above.
+    const planned = (path: string) => plan.includes(`'${path}'`) || path.startsWith(MENU_BAR_ICONS);
+    const orphans = pngFiles('src-tauri/icons').filter((path) => !planned(path));
     expect(orphans, 'an unplanned platform icon will keep the retired brand').toEqual([]);
   });
 });

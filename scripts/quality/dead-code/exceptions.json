@@ -206,12 +206,6 @@
       "witness": "lsappinfo"
     },
     {
-      "key": "scripts:runtime:exports:scripts/brand/build-brand-assets.mjs:MASCOT_TRAY_TEMPLATES",
-      "reason": "The hand-run brand installer reads the tray template's path from the table that draws it.",
-      "consumer": "scripts/brand/install-brand-icons.mjs",
-      "witness": "MASCOT_TRAY_TEMPLATES"
-    },
-    {
       "key": "scripts:verification:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",
       "reason": "The built-app agent-turn proof finds the verification app's pid by bundle id through the macOS Launch Services tool.",
       "consumer": "scripts/verify-macos/verify-agent-turn-in-app.mjs",

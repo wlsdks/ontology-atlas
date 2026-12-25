@@ -83,19 +83,6 @@ export const MASCOT_MOTION_ROWS = Object.freeze({
   }),
 });
 
-export const MASCOT_TRAY_TEMPLATES = Object.freeze({
-  oneX: Object.freeze({
-    path: 'assets/brand/mascot/mascot-tray-template-16.png',
-    width: 16,
-    height: 16,
-  }),
-  twoX: Object.freeze({
-    path: 'assets/brand/mascot/mascot-tray-template-32.png',
-    width: 32,
-    height: 32,
-  }),
-});
-
 /** Decorative context is selected by the existing operation, independently of verified work. */
 const MASCOT_CONTEXT_ROWS = Object.freeze(Object.fromEntries(
   ['waiting', 'compile', 'greeting'].map(state => [state, Object.freeze({
@@ -168,23 +155,6 @@ export function readMascotMotionRows(root = process.cwd(), includeContext = fals
   );
 }
 
-export function readMascotTrayTemplates(root = process.cwd()) {
-  return Object.fromEntries(
-    Object.entries(MASCOT_TRAY_TEMPLATES).map(([density, spec]) => {
-      const bytes = readFileSync(join(root, spec.path));
-      const dimensions = pngDimensions(bytes);
-      if (dimensions.width !== spec.width || dimensions.height !== spec.height) {
-        throw new Error(
-          `${spec.path} must be ${spec.width}x${spec.height}, got ` +
-            `${dimensions.width}x${dimensions.height}`,
-        );
-      }
-      if (bytes[25] !== 6) throw new Error(`${spec.path} must be an RGBA PNG`);
-      return [density, { ...spec, base64: bytes.toString('base64') }];
-    }),
-  );
-}
-
 if (import.meta.main) {
   const masters = readMascotMasters();
   for (const [detail, spec] of Object.entries(masters)) {
@@ -192,8 +162,5 @@ if (import.meta.main) {
   }
   for (const [state, spec] of Object.entries(readMascotMotionRows())) {
     console.log(`[brand-source] ${state}: ${spec.path} (${spec.frames} frames)`);
-  }
-  for (const [density, spec] of Object.entries(readMascotTrayTemplates())) {
-    console.log(`[brand-source] tray ${density}: ${spec.path} (${spec.width}x${spec.height})`);
   }
 }

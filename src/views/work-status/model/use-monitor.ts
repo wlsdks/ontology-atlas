@@ -298,6 +298,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     processesUnread,
     switches: { list, names, steps, pulse: pulseOn, load: loadOn },
     sessionList: sessionList.status,
+    sessionsReadAtMs: sessionList.readAtMs,
     board,
     waits,
     sessions,

@@ -545,6 +545,29 @@ pub(crate) fn nearest_granted_root(path: &Path) -> Option<PathBuf> {
     thread_override(nearest).unwrap_or_else(|| nearest(&lock()))
 }
 
+/// Every folder the person chose, for documents or for code, with the repositories of those. The app's
+/// own folder of vaults is none of them, but each vault made in it is.
+#[cfg(target_os = "macos")]
+pub fn chosen_folders() -> Vec<PathBuf> {
+    let (mut chosen, container) = with_registry(|registry| {
+        let every = registry.vaults.iter().chain(&registry.sources);
+        let chosen = every.filter(|root| registry.container.as_ref() != Some(*root));
+        (
+            chosen.cloned().collect::<Vec<_>>(),
+            registry.container.clone(),
+        )
+    });
+    let made = container.and_then(|container| std::fs::read_dir(container).ok());
+    for entry in made.into_iter().flatten().flatten() {
+        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        let is_hidden = entry.file_name().as_encoded_bytes().starts_with(b".");
+        if is_folder && !is_hidden && !chosen.contains(&entry.path()) {
+            chosen.push(entry.path());
+        }
+    }
+    chosen
+}
+
 thread_local! {
     /// The grants a test set for its thread. Nothing in a build a person runs can: what sets them is
     /// not compiled there.
@@ -699,6 +722,27 @@ mod tests {
             let standing = standing_in(false, |registry| ask(registry, &folder));
             assert_eq!(standing, Standing::Granted, "one granted on this thread");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_chosen_folders_are_those_the_person_picked_and_their_repository() {
+        let base = tmp("chosen");
+        let (repository, code) = (base.join("shop"), base.join("tools"));
+        let (documents, own) = (repository.join("docs"), base.join("own"));
+        let (made, hidden) = (own.join("made"), own.join(".hidden"));
+        for folder in [&documents, &code, &made, &hidden] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        let _scope = EnforcedScope::before_the_records_are_read();
+        with_registry(|registry| {
+            registry.grant(&documents, Some(repository.clone()));
+            registry.grant_source(&code);
+            registry.container = Some(registry.admit(&own, None));
+        });
+        let mut chosen = chosen_folders();
+        chosen.sort();
+        assert_eq!(chosen, [made, repository, documents, code]);
     }
 
     #[test]

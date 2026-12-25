@@ -790,9 +790,11 @@ lacks is answered with the root `index.html`, and its router renders the
 not-found screen: `/en/download/` in the app is an address no screen owns.
 `desktop-frontend-paths.contract.test.ts` holds every route in the list below
 to the app's tree unless the app has no way to it.
-The macOS shell also owns one Rust-native, state-free menu-bar item that opens
-the existing main window or quits. It creates no second window, background
-service, webview tray permission, or website equivalent.
+The macOS shell also owns one Rust-native menu-bar item. It shows who waits, from the
+crate `tower-watch` ([`features/menu-bar.md`](features/menu-bar.md)), and opens the existing main
+window, Needs you or Work, or quits. It creates no second window, background service, webview
+tray permission, or website equivalent. A line's press reaches the page as a pressed install link
+does, by the address Rust keeps until the page takes it; no link from outside names such an address.
 
 **Quitting.** The app menu's Quit is Atlas's own item in place of macOS's, which ends the app
 without a word to it. It, the menu-bar item's Quit and the window's close button all go through

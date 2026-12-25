@@ -19,6 +19,8 @@ mod begun;
 #[cfg(target_os = "macos")]
 mod call;
 mod for_git;
+#[cfg(target_os = "macos")]
+mod for_tower;
 mod held_list;
 #[cfg(unix)]
 mod homes;
@@ -32,10 +34,10 @@ mod session_files;
 mod tests;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 use std::sync::TryLockError;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
@@ -50,10 +52,12 @@ use crate::git::{normalize, worktree_folders};
 pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 #[cfg(target_os = "macos")]
+pub(crate) use for_tower::{every_home, may_ask};
+#[cfg(target_os = "macos")]
 use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
 #[cfg(target_os = "macos")]
-use homes::config_homes;
+pub(crate) use homes::config_homes;
 #[cfg(unix)]
 pub(crate) use homes::holds_conversation;
 use machine_facts::AgentTool;
@@ -574,16 +578,40 @@ pub(super) fn now_ms() -> i64 {
     ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
+/// Who else has to know when the person switches the read of the list.
+static ON_SWITCH: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Has `tell` called after each switch of the read. The first to ask is the only one.
+#[cfg(target_os = "macos")]
+pub(crate) fn when_switched(tell: Box<dyn Fn() + Send + Sync>) {
+    ON_SWITCH.set(tell).ok();
+}
+
 /// Whether the person has the read of the list on, so an ask may look for its sessions.
 pub(super) fn list_is_on() -> bool {
     LIST_IS_ON.load(Ordering::SeqCst)
+}
+
+/// Whether the page said yet how the person has it.
+static LIST_IS_TOLD: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "macos")]
+fn switch_is_told() -> bool {
+    LIST_IS_TOLD.load(Ordering::SeqCst)
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
 /// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
-    LIST_IS_ON.store(on, Ordering::SeqCst);
+    let was_on = LIST_IS_ON.swap(on, Ordering::SeqCst);
+    let was_told = LIST_IS_TOLD.swap(true, Ordering::SeqCst);
+    // Before a read in flight is waited for: whoever is told holds a list of its own.
+    if (was_on != on || !was_told)
+        && let Some(tell) = ON_SWITCH.get()
+    {
+        tell();
+    }
     let Ok(mut guard) = READER.lock() else {
         return;
     };

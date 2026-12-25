@@ -138,7 +138,7 @@ is local, has no persistent state and never supplies work or emotional status.
 | Presentation | `mascot-presentation-128.png` | Larger character compositions |
 | Curious portrait | `assets/brand/moru/sprites/128/authored/moru-tilt.png` | Native 128px `tilt` cells on the missing page, the route error, the startup failure, a project the open folder lacks, and a harness, schedule file or Git status that could not be read; a tilted body has no readable face at 32px |
 | Compass | `assets/brand/moru/icons/atlas-compass-1024.png` | Smoothly resampled app identity, 16–1024px |
-| macOS template | `mascot-tray-template-{16,32}.png` | Black/clear compass mask; 2× is the same logical drawing |
+| Menu bar states | `assets/brand/menu-bar/*.svg` | The compass drawn for 22 points in five states, black and clear; `node scripts/brand/build-menu-bar-icons.mjs` writes the pictures |
 
 Character enlargement uses integer nearest-neighbour scaling. The 32px and 16px
 faces are separately authored; the compass does not use the character detail ladder.
@@ -347,7 +347,7 @@ No mark roams over graph ink; no idle state pretends work is occurring.
 | PWA / platform icons | `public/brand-icon-512.png`, `src-tauri/icons/**` |
 | Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`; the copy comes from each locale's hero headline, the picture from the Overview's map of the example store (`store-map.<locale>.webp`) |
 | README en/ko/ja/zh | Compass lockup and Moru showcase; expandable motion samples |
-| Menu bar | `src-tauri/icons/tray-template.png` |
+| Menu bar | `src-tauri/icons/menu-bar/*.png` |
 
 The installed app does not gain a self-download flow. The retired companion game
 and personal-record surfaces remain retired; existing local saves are untouched.

@@ -1,18 +1,23 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 import { followInstallLinks } from '@/shared/lib/navigation/tauri-install-link';
-import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
+import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { addressOfText, addressSearch } from '@/shared/lib/navigation/app-address';
 import { cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
 import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+
+/** What the menu bar's menu names instead of a screen, before the id of one setting. */
+const SETTING = 'setting:';
 
 /**
  * Goes to the connector form a pressed "Add to Atlas" link names, by the router, so the page is not
  * loaded again: the folder stays open, and what outlives a change of screen outlives this one. It
  * stands above every screen of a language, the guide's included. Any open dialog closes first: the
  * form is a dialog too. Where a form holds unsaved text, `LeaveQuestion` asks before the move and closes
- * the dialogs once the person chose to leave.
+ * the dialogs once the person chose to leave. A line pressed in the menu bar's menu comes the same way,
+ * and names a screen without a form, or a setting, which opens over the screen on show.
  */
 export function InstallLinkArrivals() {
   const navigate = useNavigate({ from: '/$locale' });
@@ -22,14 +27,27 @@ export function InstallLinkArrivals() {
   const newest = useRef('');
   const clearing = useRef(false);
 
+  const openSetting = useEffectEvent(async (settingId: string) => {
+    // At once, since an open settings sheet that is still closing would take the ask as answered.
+    if (!hasUnsavedText()) flushSync(requestSurfacesClose);
+    if (requestSettingsOpen({ settingId })) return;
+    await navigate({ to: '/$locale/work-status/' });
+    requestSettingsOpen({ settingId });
+  });
+
   const openLink = useEffectEvent(async (text: string) => {
+    if (text.startsWith(SETTING)) {
+      await openSetting(text.slice(SETTING.length));
+      return;
+    }
     newest.current = text;
     cancelMapNavigation();
     if (!hasUnsavedText()) requestSurfacesClose();
     // The press that is still clearing the address opens this one in its own place.
     if (clearing.current) return;
     const address = addressOfText(text);
-    if (router.latestLocation.search.install !== addressSearch(address).install) {
+    const { install } = addressSearch(address);
+    if (!install || router.latestLocation.search.install !== install) {
       await navigate(address);
       return;
     }
