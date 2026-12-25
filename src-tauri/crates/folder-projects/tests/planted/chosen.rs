@@ -13,14 +13,16 @@ use crate::plant::{Planted, cloned};
 /// Every place an app of these tests was let open.
 static ALLOWED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-fn allow(asked: &[PathBuf]) -> Vec<PathBuf> {
-    let there: Vec<PathBuf> = asked.iter().filter(|path| path.is_dir()).cloned().collect();
-    ALLOWED.lock().expect("a list").extend(there.clone());
-    there
+fn allow(asked: &[PathBuf]) {
+    ALLOWED.lock().expect("a list").extend(asked.to_vec());
+}
+
+fn may_open(place: &Path) -> bool {
+    place.canonicalize().is_ok_and(|real| real == place)
 }
 
 /// The places below `top` that were let open, each once.
-fn allowed_below(top: &Path) -> Vec<PathBuf> {
+pub fn allowed_below(top: &Path) -> Vec<PathBuf> {
     let mut allowed = ALLOWED.lock().expect("a list").clone();
     allowed.retain(|path| path.starts_with(top));
     allowed.sort();
@@ -29,20 +31,32 @@ fn allowed_below(top: &Path) -> Vec<PathBuf> {
 }
 
 /// An app that starts anew with the records of the one before.
-fn started(planted: &Planted) -> Desk {
+pub fn started(planted: &Planted) -> Desk {
     let desk = desk();
     desk.keep_in(&planted.at("records"));
     desk
 }
 
-fn desk() -> Desk {
+pub fn desk() -> Desk {
     Desk::new(Needs {
         home: || None,
+        may_open,
         allow,
     })
 }
 
-fn wait_for<T>(mut answer: impl FnMut() -> Option<T>) -> T {
+/// What an app that starts anew lets be opened, before the person opens anything.
+pub fn allowed_at_launch(planted: &Planted) -> Vec<PathBuf> {
+    let top = planted.top();
+    ALLOWED
+        .lock()
+        .expect("a list")
+        .retain(|path| !path.starts_with(&top));
+    started(planted);
+    allowed_below(&top)
+}
+
+pub fn wait_for<T>(mut answer: impl FnMut() -> Option<T>) -> T {
     let began = Instant::now();
     loop {
         if let Some(answer) = answer() {
@@ -53,7 +67,7 @@ fn wait_for<T>(mut answer: impl FnMut() -> Option<T>) -> T {
     }
 }
 
-fn looked(desk: &Desk) -> Vec<Project> {
+pub fn looked(desk: &Desk) -> Vec<Project> {
     let seen = wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over));
     match seen.look {
         Some(Look::Several { found }) => found.projects,
@@ -62,7 +76,7 @@ fn looked(desk: &Desk) -> Vec<Project> {
 }
 
 /// The open choice once nothing is looked for any more, asked as a page does: only for what is newer.
-fn settled(desk: &Desk) -> Opened {
+pub fn settled(desk: &Desk) -> Opened {
     let mut after = 0;
     wait_for(|| {
         let seen = desk.opened(after);
@@ -71,21 +85,21 @@ fn settled(desk: &Desk) -> Opened {
     })
 }
 
-fn names(projects: &[OpenProject]) -> Vec<&str> {
+pub fn names(projects: &[OpenProject]) -> Vec<&str> {
     projects.iter().map(|one| one.name.as_str()).collect()
 }
 
-fn places(planted: &Planted, names: &[&str]) -> HashSet<PathBuf> {
+pub fn places(planted: &Planted, names: &[&str]) -> HashSet<PathBuf> {
     names.iter().map(|name| planted.at(name)).collect()
 }
 
-fn paths(planted: &Planted, names: &[&str]) -> Vec<String> {
+pub fn paths(planted: &Planted, names: &[&str]) -> Vec<String> {
     let path = |name: &&str| planted.at(name).to_string_lossy().into_owned();
     names.iter().map(path).collect()
 }
 
 /// `dev` with four projects, of which `a` and `b` are chosen.
-fn chosen() -> (Planted, PathBuf) {
+pub fn chosen() -> (Planted, PathBuf) {
     let planted = Planted::new();
     for name in ["a", "b", "c", "oss/d"] {
         planted.repository(&format!("dev/{name}"), "", &[cloned(name, 90)]);
@@ -102,7 +116,7 @@ fn chosen() -> (Planted, PathBuf) {
     (planted, dev)
 }
 
-fn reopened(planted: &Planted, dev: &Path) -> (Desk, Opened) {
+pub fn reopened(planted: &Planted, dev: &Path) -> (Desk, Opened) {
     let desk = started(planted);
     desk.reopen(dev).expect("chosen before");
     // At once, before the look behind it has seen anything.
@@ -111,10 +125,15 @@ fn reopened(planted: &Planted, dev: &Path) -> (Desk, Opened) {
     (desk, opened)
 }
 
-fn rename(planted: &Planted, from: &str, to: &str) {
+pub fn rename(planted: &Planted, from: &str, to: &str) {
     let to = planted.at(to);
     std::fs::create_dir_all(to.parent().expect("a folder")).expect("folders");
     std::fs::rename(planted.at(from), to).expect("a move");
+}
+
+pub fn found(desk: &Desk, lost: &str, to: &Path) {
+    desk.show_place(lost, to).expect("shown");
+    desk.follow_shown(lost).expect("taken");
 }
 
 #[test]
@@ -185,10 +204,15 @@ fn a_project_that_is_gone_leaves_the_others_open_and_the_person_can_show_where_i
     let [b, a] = &paths(&planted, &["dev/b", "dev/a"])[..] else {
         panic!("two paths");
     };
-    let taken = desk.found_at(b, Path::new(a));
+    let taken = desk.show_place(b, Path::new(a));
     assert_eq!(taken, Err(NotOpened::ListedAlready));
-    desk.found_at(b, &planted.at("other-disk/b"))
-        .expect("shown");
+    assert_eq!(desk.follow_shown(b), Err(NotOpened::NotListed));
+    found(&desk, b, &planted.at("other-disk/b"));
+    assert_eq!(
+        desk.follow_shown(b),
+        Err(NotOpened::NotListed),
+        "taken once"
+    );
     let (_, opened) = reopened(&planted, &dev);
     assert_eq!(names(&opened.projects), ["a", "b"]);
     assert!(opened.projects.iter().all(|one| !one.is_gone));
@@ -216,7 +240,7 @@ fn a_place_shown_for_a_lost_project_may_be_one_that_was_left_closed() {
         panic!("three paths");
     };
     desk.set_open(x, false).expect("turned down");
-    desk.found_at(b, Path::new(x)).expect("shown");
+    found(&desk, b, Path::new(x));
     desk.set_open(y, false).expect("turned down");
     let (_, opened) = reopened(&planted, &dev);
     assert_eq!(names(&opened.projects), ["a", "x"]);
@@ -263,7 +287,7 @@ fn what_is_added_by_hand_is_remembered_and_the_ticks_are_the_choice_of_before() 
     desk.begin(&dev);
     looked(&desk);
     let legacy = desk.add(&planted.at("far/legacy")).expect("added");
-    assert_eq!(desk.add(&planted.at("far/legacy")), Some(legacy));
+    assert_eq!(desk.add(&planted.at("far/legacy")), Ok(legacy));
     desk.open(&places(&planted, &["dev/a", "far/legacy"]))
         .expect("opens");
 

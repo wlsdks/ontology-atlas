@@ -1,6 +1,7 @@
 //! What the person chose in each folder they picked, kept on the disk so that the folder opens as it
 //! was left. It names every project that was there at the choice too, so that a later one is known to
-//! be new. The grants of the chosen ones are not here: they are the app's.
+//! be new. Atlas may open a project of it because it is here: no other record holds that, so what
+//! leaves this one is granted no more at the next launch.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -12,10 +13,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::git_files::Sign;
+use crate::opened::NotOpened;
 
 const FORMAT: u32 = 1;
-/// Folders whose choice is kept; one left out is looked through again.
-const MOST_FOLDERS: usize = 64;
 const FORMAT_FIELD: &str = "format";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,6 +43,12 @@ pub(crate) struct KeptFolder {
     pub(crate) projects: Vec<KeptProject>,
     /// Every project of the folder was known at a choice, so one that is not listed is new.
     is_whole: bool,
+    /// Told as new and not answered.
+    #[serde(default)]
+    offered: Vec<PathBuf>,
+    /// A look saw every place there is, so a place that is neither listed nor offered was not there.
+    #[serde(default)]
+    is_all_seen: bool,
     /// As [`KeptProject`]'s.
     #[serde(flatten)]
     later: Map<String, Value>,
@@ -54,6 +60,15 @@ pub(crate) struct Sighting {
     pub(crate) path: PathBuf,
     pub(crate) mark: Option<Sign>,
     pub(crate) is_by_hand: bool,
+}
+
+/// How much a look saw.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Sight {
+    /// Every folder that let itself be looked at.
+    pub(crate) is_whole: bool,
+    /// Those too, and none refused, lay too deep or is only in the cloud.
+    pub(crate) is_all_seen: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -94,15 +109,19 @@ impl KeptFolder {
             folder: folder.to_path_buf(),
             projects: Vec::new(),
             is_whole: false,
+            offered: Vec::new(),
+            is_all_seen: false,
             later: Map::new(),
         }
     }
 
     /// Opens `chosen` and closes every other project of `seen`; one the person was not shown stays as it
-    /// was. `is_whole` says that the look saw every project there is. O(n).
-    pub(crate) fn choose(&mut self, chosen: &HashSet<PathBuf>, seen: &[Sighting], is_whole: bool) {
+    /// was. O(n).
+    pub(crate) fn choose(&mut self, chosen: &HashSet<PathBuf>, seen: &[Sighting], sight: Sight) {
         self.learn(seen);
-        self.is_whole |= is_whole;
+        self.is_whole |= sight.is_whole;
+        self.is_all_seen |= sight.is_all_seen;
+        self.offered.clear();
         let shown: HashSet<&Path> = seen.iter().map(|one| one.path.as_path()).collect();
         for project in &mut self.projects {
             if chosen.contains(&project.path) {
@@ -128,45 +147,21 @@ impl KeptFolder {
         }
     }
 
-    /// Follows the projects that moved since, and says which are new. A project moved when none stands at
-    /// its place and one other place, not listed, holds the same repository; two such places are no
-    /// answer, and then it is gone until the person says where. One that still stands is never followed,
-    /// as the other place is then a copy. O(n).
+    /// Follows the projects that moved since, and says which are new. A project moved when it is gone
+    /// from its place, no other listed one holds its repository, and exactly one place does, which was
+    /// not there before. That takes two looks that saw everything: else a copy may be where nobody
+    /// could look. In every other case it is gone until the person says where. O(n).
     pub(crate) fn follow(
         &mut self,
         seen: &[Sighting],
-        is_whole: bool,
-        is_there: impl Fn(&Path) -> bool,
+        sight: Sight,
+        is_gone: impl Fn(&Path) -> bool,
     ) -> Followed {
-        let listed: HashSet<&Path> = self.projects.iter().map(|one| &*one.path).collect();
-        let known: HashSet<&Path> = seen
-            .iter()
-            .map(|one| &*one.path)
-            .filter(|path| listed.contains(path))
-            .collect();
-        let mut with_mark: HashMap<Sign, Vec<&Path>> = HashMap::new();
-        for one in seen.iter().filter(|one| !known.contains(&*one.path)) {
-            if let Some(mark) = one.mark {
-                with_mark.entry(mark).or_default().push(&one.path);
-            }
-        }
-        let mut moved = Vec::new();
-        // The open ones first: of two copies that are gone, the one in use follows.
-        let (open, closed): (Vec<_>, Vec<_>) =
-            self.projects.iter_mut().partition(|one| one.is_open);
-        for project in open.into_iter().chain(closed) {
-            if known.contains(&*project.path) || is_there(&project.path) {
-                continue;
-            }
-            let Some(mark) = project.mark else { continue };
-            // Taken out, so two copies cannot follow to one place.
-            if let Some([to]) = with_mark.get(&mark).map(Vec::as_slice) {
-                let to = to.to_path_buf();
-                with_mark.remove(&mark);
-                project.path.clone_from(&to);
-                moved.push(to);
-            }
-        }
+        let moved = if self.is_all_seen && sight.is_all_seen {
+            self.follow_moved(seen, is_gone)
+        } else {
+            Vec::new()
+        };
         let listed: HashSet<&Path> = self.projects.iter().map(|one| &*one.path).collect();
         let (known, others): (Vec<Sighting>, Vec<Sighting>) = seen
             .iter()
@@ -177,10 +172,48 @@ impl KeptFolder {
         } else {
             (seen.to_vec(), Vec::new())
         };
-        self.is_whole |= is_whole;
+        self.is_whole |= sight.is_whole;
+        self.is_all_seen |= sight.is_all_seen;
+        if sight.is_all_seen {
+            self.offered.clear();
+        }
+        for one in &new {
+            if !self.offered.contains(&one.path) {
+                self.offered.push(one.path.clone());
+            }
+        }
         // Git clears old lines of a log, so the mark a move would be found by is taken anew each time.
         self.learn(&known);
         Followed { moved, new }
+    }
+
+    fn follow_moved(&mut self, seen: &[Sighting], is_gone: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
+        let mut with_mark: HashMap<Sign, Vec<&Path>> = HashMap::new();
+        for one in seen {
+            if let Some(mark) = one.mark {
+                with_mark.entry(mark).or_default().push(&one.path);
+            }
+        }
+        let mut known: HashSet<PathBuf> = self.offered.iter().cloned().collect();
+        let mut listed: HashMap<Sign, u32> = HashMap::new();
+        for project in &self.projects {
+            known.insert(project.path.clone());
+            if let Some(mark) = project.mark {
+                *listed.entry(mark).or_default() += 1;
+            }
+        }
+        let mut moved = Vec::new();
+        for project in &mut self.projects {
+            let Some(mark) = project.mark else { continue };
+            let Some([to]) = with_mark.get(&mark).map(Vec::as_slice) else {
+                continue;
+            };
+            if listed.get(&mark) == Some(&1) && !known.contains(*to) && is_gone(&project.path) {
+                project.path = to.to_path_buf();
+                moved.push(project.path.clone());
+            }
+        }
+        moved
     }
 
     pub(crate) fn find(&mut self, path: &Path) -> Option<&mut KeptProject> {
@@ -195,6 +228,10 @@ impl KeptFolder {
     pub(crate) fn ever_opened(&self) -> impl Iterator<Item = &Path> {
         let opened = self.projects.iter().filter(|one| one.was_opened);
         opened.map(|one| &*one.path)
+    }
+
+    pub(crate) fn lists(&self, path: &Path) -> bool {
+        self.projects.iter().any(|one| one.path == path)
     }
 
     pub(crate) fn is_open(&self, path: &Path) -> bool {
@@ -255,52 +292,91 @@ pub(crate) fn kept_of(file: &Path, folder: &Path) -> Option<KeptFolder> {
     }
 }
 
-/// Every choice of the record, for whoever drops one: a record that cannot be read is an error.
+/// Every choice of the record, none where it is damaged, as it then lets nothing be opened.
 pub(crate) fn kept_folders(file: &Path) -> io::Result<Vec<KeptFolder>> {
     let choices = read(file)?.own();
     Ok(choices.map_or_else(Vec::new, |choices| choices.into_inner().folders))
 }
 
-/// Changes the choice in `folder` as it stands on the disk, where another Atlas may have written
-/// meanwhile; then `change` is asked again.
+/// Whether a newer Atlas's record names `folder`, which this build then cannot take out.
+pub(crate) fn is_named_by_newer(file: &Path, folder: Option<&Path>) -> io::Result<bool> {
+    if !matches!(read(file)?, StoredRecord::Newer) {
+        return Ok(false);
+    }
+    let Some(folder) = folder else {
+        return Ok(true);
+    };
+    let record: Value = serde_json::from_slice(&std::fs::read(file)?)?;
+    Ok(names(&record, &folder.to_string_lossy()))
+}
+
+fn names(value: &Value, path: &str) -> bool {
+    match value {
+        Value::String(text) => text == path,
+        Value::Array(items) => items.iter().any(|item| names(item, path)),
+        Value::Object(fields) => {
+            (fields.iter()).any(|(field, item)| field == path || names(item, path))
+        }
+        _ => false,
+    }
+}
+
+/// Why a choice was not written.
+#[derive(Debug)]
+pub(crate) enum NotWritten {
+    Stored(StoredError),
+    /// The change itself has no sense for the choice as the record has it.
+    Refused(NotOpened),
+}
+
+impl From<StoredError> for NotWritten {
+    fn from(why: StoredError) -> Self {
+        Self::Stored(why)
+    }
+}
+
+/// Writes what `change` makes of the choice in `folder` as it stands on the disk, where another Atlas
+/// may have written meanwhile; then it is asked again.
 pub(crate) fn change(
     file: &Path,
     folder: &Path,
-    mut change: impl FnMut(&mut KeptFolder),
-) -> Result<(), StoredError> {
+    mut change: impl FnMut(Option<KeptFolder>) -> Result<KeptFolder, NotOpened>,
+) -> Result<(), NotWritten> {
     write(file, |folders| {
         let at = folders.iter().position(|one| one.folder == folder);
-        let mut kept = at.map_or_else(|| KeptFolder::of(folder), |at| folders.remove(at));
-        change(&mut kept);
-        folders.push(kept);
-        // The one changed longest ago stands first.
-        let too_many = folders.len().saturating_sub(MOST_FOLDERS);
-        folders.drain(..too_many);
+        let changed = change(at.map(|at| folders.remove(at)));
+        folders.push(changed.map_err(NotWritten::Refused)?);
+        Ok(())
     })
 }
 
 /// Drops the choice in `folder`, or every choice.
 pub(crate) fn forget(file: &Path, folder: Option<&Path>) -> Result<(), StoredError> {
-    if matches!(read(file)?, StoredRecord::Absent) {
+    if matches!(read(file)?, StoredRecord::Absent | StoredRecord::Newer) {
         return Ok(());
     }
     write(file, |folders| {
         folders.retain(|one| folder.is_some_and(|folder| one.folder != folder));
+        Ok::<_, StoredError>(())
     })
 }
 
-fn write(file: &Path, mut change: impl FnMut(&mut Vec<KeptFolder>)) -> Result<(), StoredError> {
+fn write<E: From<StoredError>>(
+    file: &Path,
+    mut change: impl FnMut(&mut Vec<KeptFolder>) -> Result<(), E>,
+) -> Result<(), E> {
     const TRIES: usize = 3;
     let mut left = TRIES;
     loop {
         left -= 1;
-        let mut choices = read(file)?.or_first(Choices::default)?;
-        change(&mut choices.folders);
-        let text = serde_json::to_vec(&*choices).map_err(io::Error::from)?;
-        match replace_stored(file, &mut choices, &text) {
+        let read = read(file).map_err(StoredError::from)?;
+        let mut choices = read.or_first(Choices::default)?;
+        change(&mut choices.folders)?;
+        let text = serde_json::to_vec(&*choices).map_err(io::Error::from);
+        match replace_stored(file, &mut choices, &text.map_err(StoredError::from)?) {
             Ok(_) => return Ok(()),
             Err(StoredError::Changed) if left > 0 => {}
-            Err(error) => return Err(error),
+            Err(error) => return Err(error.into()),
         }
     }
 }

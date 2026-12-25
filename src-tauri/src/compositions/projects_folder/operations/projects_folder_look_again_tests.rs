@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use atlas_contract::Gives;
@@ -20,7 +19,8 @@ fn to_the_end(desk: &Desk) -> Option<Look> {
 fn projects_folder_look_again_finds_what_came_since_and_does_nothing_without_a_pick() {
     let desk = Desk::new(Needs {
         home: || None,
-        allow: <[PathBuf]>::to_vec,
+        may_open: |_| true,
+        allow: |_| {},
     });
     let again = || Gives::<ProjectsFolderLookAgain>::give(&desk, ProjectsFolderLookAgainInput {});
     assert_eq!(again(), Ok(()));

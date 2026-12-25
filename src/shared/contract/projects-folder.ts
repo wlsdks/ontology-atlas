@@ -16,7 +16,7 @@ export interface ProjectsFolderOperations {
 
 export interface ProjectsFolderActs {
   /** Opens or closes projects of the picked folder, and keeps the choice for the next time. */
-  projects_folder_change: { kind: 'act'; input: ProjectsFolderChangeInput; shown: null; did: null; code: 'projects-all-gone' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+  projects_folder_change: { kind: 'act'; input: ProjectsFolderChangeInput; shown: null; did: null; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
 }
 
 export type Ended = "whole" | "stopped" | "too-many" | "too-slow";
@@ -140,7 +140,7 @@ isTicked: boolean, facts: Facts, };
 /**
  * Each path is one the look or the open choice told.
  */
-export type ProjectsChange = { "kind": "only", paths: Array<string>, } | { "kind": "open", path: string, } | { "kind": "close", path: string, };
+export type ProjectsChange = { "kind": "only", paths: Array<string>, } | { "kind": "open", path: string, } | { "kind": "close", path: string, } | { "kind": "found", path: string, };
 
 export type ProjectsFolderChangeInput = { change: ProjectsChange, };
 

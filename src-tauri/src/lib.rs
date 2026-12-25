@@ -181,6 +181,7 @@ fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
     app_shell::projects_folder::ProjectsFolder::new(
         folder_projects::Desk::new(folder_projects::Needs {
             home: home::home_folder,
+            may_open: vault::may_open_project,
             allow: vault::allow_chosen_projects,
         }),
         vault::folder_to_look_through,

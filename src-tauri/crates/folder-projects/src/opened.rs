@@ -57,6 +57,8 @@ pub enum NotOpened {
     AllGone,
     /// Another project that is open stands there.
     ListedAlready,
+    /// The place is the picked folder, or one above it.
+    HoldsTheFolder,
 }
 
 #[lists_codes]
@@ -67,12 +69,16 @@ impl FailureCode for NotOpened {
             Self::NotListed => "projects-not-listed",
             Self::AllGone => "projects-all-gone",
             Self::ListedAlready => "projects-listed-already",
+            Self::HoldsTheFolder => "projects-holds-the-folder",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::NotChosenBefore | Self::NotListed | Self::ListedAlready => FailureClass::Invalid,
+            Self::NotChosenBefore
+            | Self::NotListed
+            | Self::ListedAlready
+            | Self::HoldsTheFolder => FailureClass::Invalid,
             Self::AllGone => FailureClass::Changed,
         }
     }
@@ -88,13 +94,16 @@ pub(crate) struct OpenState {
 }
 
 impl OpenState {
-    pub(crate) fn of(folder: &Path) -> Self {
-        Self {
-            kept: KeptFolder::of(folder),
-            gone: HashSet::new(),
-            followed: Followed::default(),
-            is_kept: false,
-        }
+    /// The open projects that stand at their places.
+    pub(crate) fn there(&self) -> impl Iterator<Item = PathBuf> {
+        let there = self.kept.open().filter(|path| !self.gone.contains(*path));
+        there.map(Path::to_path_buf)
+    }
+
+    /// Only an open project that is gone can be shown a new place.
+    pub(crate) fn is_lost(&self, path: &Path) -> Result<(), NotOpened> {
+        let is_lost = self.kept.is_open(path) && self.gone.contains(path);
+        is_lost.then_some(()).ok_or(NotOpened::NotListed)
     }
 
     /// The project at `path` where it is a new one, which is then told as new no more.

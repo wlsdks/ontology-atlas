@@ -65,7 +65,7 @@ owner = "folder_projects::kept"
 written_by = ["write"]
 kind = "record"
 format = 1
-cap = "64 folders, a line for each project a look finds in one"
+cap = "one a picked folder, until it is taken off the list, with a line for each project a look finds in it"
 newer_case = "a_newer_choice_is_kept_as_it_is"
 
 [[file]]

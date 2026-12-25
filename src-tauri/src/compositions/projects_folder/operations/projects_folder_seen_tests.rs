@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use atlas_contract::Query;
@@ -14,7 +14,8 @@ fn picking() -> ProjectsFolder {
     ProjectsFolder::new(
         Desk::new(Needs {
             home: || None,
-            allow: <[PathBuf]>::to_vec,
+            may_open: |_| true,
+            allow: |_| {},
         }),
         folder_to_look_through,
     )

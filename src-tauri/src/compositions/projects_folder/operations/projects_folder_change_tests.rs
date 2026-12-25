@@ -6,6 +6,7 @@ use folder_projects::{Desk, Needs};
 use serde_json::json;
 
 use super::ProjectsFolderChange;
+#[cfg(unix)]
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 
@@ -17,7 +18,8 @@ pub(crate) fn projects_in(folder: &TestFolder) -> (Desk, PathBuf) {
     }
     let desk = Desk::new(Needs {
         home: || None,
-        allow: <[PathBuf]>::to_vec,
+        may_open: |_| true,
+        allow: |_| {},
     });
     std::fs::create_dir_all(folder.join("records")).unwrap();
     desk.keep_in(&folder.join("records"));
@@ -30,6 +32,7 @@ pub(crate) fn projects_in(folder: &TestFolder) -> (Desk, PathBuf) {
     (desk, folder.join("dev"))
 }
 
+#[cfg(unix)]
 pub(crate) fn change_scene(door: Door) -> Scene {
     let folder = TestFolder::canonical("projects-folder-change");
     let (desk, dev) = projects_in(&folder);

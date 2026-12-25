@@ -1,0 +1,114 @@
+//! The choice of each picked folder: on the disk, and here where it could not be written there.
+
+use std::collections::HashMap;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+
+use confined_files::StoredError;
+
+use crate::kept::{self, KeptFolder, NotWritten, kept_folders, kept_of};
+use crate::opened::NotOpened;
+
+#[derive(Default)]
+pub(crate) struct Choices {
+    file: OnceLock<PathBuf>,
+    /// They last until Atlas quits, or until a later change of theirs is written.
+    unsaved: Mutex<HashMap<PathBuf, KeptFolder>>,
+}
+
+/// Where a change begins when no choice is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Start {
+    /// It is the first one.
+    Anew,
+    /// There is nothing to change, as another Atlas took the folder off its list.
+    Never,
+}
+
+impl Choices {
+    pub(crate) fn keep_in(&self, file: PathBuf) {
+        let _ = self.file.set(file);
+    }
+
+    pub(crate) fn of(&self, folder: &Path) -> Option<KeptFolder> {
+        let unsaved = self.unsaved().get(folder).cloned();
+        unsaved.or_else(|| kept_of(self.file.get()?, folder))
+    }
+
+    pub(crate) fn is_saved(&self, folder: &Path) -> bool {
+        self.file.get().is_some() && !self.unsaved().contains_key(folder)
+    }
+
+    pub(crate) fn all(&self) -> io::Result<Vec<KeptFolder>> {
+        let mut folders = match self.file.get() {
+            Some(file) => kept_folders(file)?,
+            None => Vec::new(),
+        };
+        let unsaved = self.unsaved();
+        folders.retain(|one| !unsaved.contains_key(&one.folder));
+        folders.extend(unsaved.values().cloned());
+        Ok(folders)
+    }
+
+    /// Changes the choice in `folder` and answers it. What waits here goes before what the disk holds,
+    /// which is older; `open` is what the person sees where the disk cannot be read either.
+    pub(crate) fn change(
+        &self,
+        folder: &Path,
+        start: Start,
+        open: Option<&KeptFolder>,
+        change: impl Fn(&mut KeptFolder) -> Result<(), NotOpened>,
+    ) -> Result<KeptFolder, NotOpened> {
+        let first = || (start == Start::Anew).then(|| KeptFolder::of(folder));
+        let changed = |kept: Option<KeptFolder>| {
+            let mut kept = kept.or_else(first).ok_or(NotOpened::NotChosenBefore)?;
+            change(&mut kept)?;
+            Ok(kept)
+        };
+        let waiting = self.unsaved().get(folder).cloned();
+        if let Some(file) = self.file.get() {
+            let mut written = None;
+            let saved = kept::change(file, folder, |on_disk| {
+                let kept = changed(waiting.clone().or(on_disk))?;
+                written = Some(kept.clone());
+                Ok(kept)
+            });
+            match (saved, written) {
+                (Ok(()), Some(kept)) => {
+                    self.unsaved().remove(folder);
+                    return Ok(kept);
+                }
+                (Err(NotWritten::Refused(why)), _) => return Err(why),
+                (Err(NotWritten::Stored(why)), _) => {
+                    log::error!("the choice of projects is not kept: {why}");
+                }
+                (Ok(()), None) => {}
+            }
+        }
+        let on_disk = || kept_of(self.file.get()?, folder);
+        let kept = changed(waiting.or_else(on_disk).or_else(|| open.cloned()))?;
+        self.unsaved().insert(folder.to_path_buf(), kept.clone());
+        Ok(kept)
+    }
+
+    /// Whether a newer Atlas's record names `folder`, or stands where every choice is meant.
+    pub(crate) fn is_held_by_newer(&self, folder: Option<&Path>) -> io::Result<bool> {
+        let file = self.file.get();
+        file.map_or(Ok(false), |file| kept::is_named_by_newer(file, folder))
+    }
+
+    /// Drops the choice in `folder`, or every choice.
+    pub(crate) fn forget(&self, folder: Option<&Path>) -> Result<(), StoredError> {
+        if let Some(file) = self.file.get() {
+            kept::forget(file, folder)?;
+        }
+        self.unsaved()
+            .retain(|kept, _| folder.is_some_and(|folder| kept != folder));
+        Ok(())
+    }
+
+    fn unsaved(&self) -> MutexGuard<'_, HashMap<PathBuf, KeptFolder>> {
+        self.unsaved.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

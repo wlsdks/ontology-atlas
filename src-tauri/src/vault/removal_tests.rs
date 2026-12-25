@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::test_folder::TestFolder;
 use crate::vault::grants::find_repositories_with;
 use crate::vault::grants::{EnforcedScope, is_source_granted, is_vault_granted};
-use crate::vault::index::{forget_every_grant, forget_folder};
+use crate::vault::index::{Known, forget_every_grant, forget_folder};
 
 /// A person's folders, and beside them the two records of what they granted.
 struct Desk {
@@ -108,7 +108,13 @@ fn take_off(folder: &Path, staying: &[&Path]) {
         .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect();
-    forget_folder(&folder.to_string_lossy(), staying, |_| Ok(())).unwrap();
+    forget_folder(
+        &folder.to_string_lossy(),
+        staying,
+        Known::ByItsGrant,
+        |_| Ok(()),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -524,7 +530,7 @@ fn a_removal_that_cannot_be_saved_keeps_the_code_folder_too() {
         let _launch = desk.launch();
         let refused = FaultRun::under(&desk.record("granted-vault-roots.json"), 0, Fault::Fails);
         let row = map.to_string_lossy();
-        forget_folder(&row, Vec::new(), |_| Ok(())).unwrap_err();
+        forget_folder(&row, Vec::new(), Known::ByItsGrant, |_| Ok(())).unwrap_err();
         drop(refused);
     }
     let _next = desk.launch();

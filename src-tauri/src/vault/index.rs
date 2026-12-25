@@ -816,9 +816,18 @@ pub(super) fn forget_every_grant() -> Result<(), String> {
     super::undo_store::forget_every().map_err(not_deleted)
 }
 
+/// How a folder is known to be on the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Known {
+    ByItsGrant,
+    /// Chosen in a picked folder, whose choice is on the list for it.
+    Chosen,
+}
+
 pub(super) fn forget_folder(
     root_path: &str,
     staying_root_paths: Vec<String>,
+    known: Known,
     forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let named = PathBuf::from(root_path);
@@ -852,7 +861,7 @@ pub(super) fn forget_folder(
         staying: &staying,
     })
     .inspect_err(|_| unmark())?;
-    let is_listed = change.is_known || is_granted;
+    let is_listed = change.is_known || is_granted || known == Known::Chosen;
     let deleted = if is_listed {
         delete_traces(&root, forget_history)
     } else {
@@ -941,7 +950,7 @@ mod tests {
     }
 
     fn forget_folder(root_path: &str, staying: Vec<String>) -> Result<(), String> {
-        super::forget_folder(root_path, staying, |_| Ok(()))
+        super::forget_folder(root_path, staying, super::Known::ByItsGrant, |_| Ok(()))
     }
 
     fn chosen_and_opened(root: &Path) {

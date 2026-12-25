@@ -14,7 +14,7 @@ use crate::answer::{Ended, Facts, Found, Look, Project, Stage};
 use crate::apart::tell_apart;
 use crate::asking::{Asker, Disk, NoAnswer, folders_above};
 use crate::git_files::{LeadsTo, leads_to, repository_of};
-use crate::kept::Sighting;
+use crate::kept::{Sight, Sighting};
 use crate::names::NamesIn;
 use crate::opened::above;
 use crate::project_facts::{Read, Signs, below, read_facts};
@@ -44,17 +44,23 @@ pub struct Looking {
 pub struct Looked {
     pub look: Look,
     pub(crate) sightings: Vec<Sighting>,
-    /// Every folder that let itself be looked at was.
-    pub(crate) is_whole: bool,
+    pub(crate) sight: Sight,
 }
 
 impl Looked {
-    const fn only(look: Look) -> Self {
+    fn only(look: Look) -> Self {
         Self {
             look,
             sightings: Vec::new(),
-            is_whole: false,
+            sight: Sight::default(),
         }
+    }
+
+    /// Before it saw anything.
+    fn stopped() -> Self {
+        let ended = Ended::Stopped;
+        let found = Found::nothing_yet(Stage::Done { ended });
+        Self::only(Look::Nothing { found })
     }
 }
 
@@ -70,6 +76,7 @@ pub fn look_in(looking: &Looking, hear: &mut dyn FnMut(&Looked)) -> Looked {
         Ok(Err(error)) if error.kind() == ErrorKind::PermissionDenied => {
             return Looked::only(Look::Refused);
         }
+        Err(NoAnswer::Stopped) => return Looked::stopped(),
         _ => return Looked::only(Look::Gone),
     };
     let top = disk.path().to_path_buf();
@@ -77,7 +84,7 @@ pub fn look_in(looking: &Looking, hear: &mut dyn FnMut(&Looked)) -> Looked {
 }
 
 /// Stands for the disk while no folder of it is open.
-struct Unopened;
+pub(crate) struct Unopened;
 
 impl Disk for Unopened {
     fn list_at(&self, _: &str) -> std::io::Result<Vec<confined_files::ProbeEntry>> {
@@ -105,12 +112,7 @@ pub(crate) fn look_on<D: Disk + ?Sized + 'static>(
     let (names, is_checkout) = match asker.ask(move |disk| seen_in(disk, &own_top, "")) {
         Ok(Seen::Names { names, git }) => (names, git.is_some()),
         Ok(Seen::Refused) => return Looked::only(Look::Refused),
-        Err(NoAnswer::Stopped) => {
-            let found = Found::nothing_yet(Stage::Done {
-                ended: Ended::Stopped,
-            });
-            return Looked::only(Look::Nothing { found });
-        }
+        Err(NoAnswer::Stopped) => return Looked::stopped(),
         Ok(Seen::InTheCloud | Seen::Gone | Seen::Unread) | Err(_) => {
             return Looked::only(Look::Gone);
         }
@@ -530,7 +532,7 @@ impl<'a> Walk<'a> {
                     found: self.found.clone(),
                 },
                 sightings: self.sightings.clone(),
-                is_whole: false,
+                sight: Sight::default(),
             };
             (self.hear)(&looked);
         }
@@ -570,10 +572,17 @@ impl<'a> Walk<'a> {
         }
         self.found.stage = Stage::Done { ended: self.ended };
         let is_whole = self.ended == Ended::Whole && self.found.slow == 0;
+        let sight = Sight {
+            is_whole,
+            is_all_seen: is_whole
+                && self.found.refused == 0
+                && !self.found.is_deeper
+                && self.candidates.iter().all(|one| one.is_here),
+        };
         Looked {
             look: Look::of(self.found),
             sightings: self.sightings,
-            is_whole,
+            sight,
         }
     }
 }
@@ -585,10 +594,14 @@ pub(crate) struct Alone {
 }
 
 /// What stands at `place`, for the list of the folder `top`; `None` where no folder can be listed.
-pub(crate) fn look_alone(place: &Path, top: &Path, now_ms: i64) -> Option<Alone> {
-    let mut opening = Asker::new(Arc::new(Unopened), Arc::default());
+pub(crate) fn look_alone(
+    asker: &mut Asker<Unopened>,
+    place: &Path,
+    top: &Path,
+    now_ms: i64,
+) -> Option<Alone> {
     let own_place = place.to_path_buf();
-    let (git, read) = opening
+    let (git, read) = asker
         .ask(move |_: &Unopened| {
             let disk = ProbeFolder::open(&own_place).ok()?;
             let own_place = disk.path().to_path_buf();
@@ -617,53 +630,6 @@ pub(crate) fn look_alone(place: &Path, top: &Path, now_ms: i64) -> Option<Alone>
             is_by_hand: true,
         },
     })
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Standing {
-    There,
-    Gone,
-    /// Its disk gave no answer, or is not attached.
-    Unknown,
-}
-
-/// Whether a folder stands at each of `places`, which belong to the choice in `top`.
-pub(crate) fn standing(places: Vec<PathBuf>, top: &Path) -> HashMap<PathBuf, Standing> {
-    let mut asker = Asker::new(Arc::new(Unopened), Arc::default());
-    let ask = |place: PathBuf| {
-        let (at, own_top) = (place.clone(), top.to_path_buf());
-        let answer = asker.ask(move |_: &Unopened| stands_at(&at, &own_top));
-        (place, answer.unwrap_or(Standing::Unknown))
-    };
-    places.into_iter().map(ask).collect()
-}
-
-/// Whether the name at `path` is a folder itself, and no link to one.
-fn is_folder(path: &Path) -> std::io::Result<bool> {
-    let (Some(above), Some(name)) = (path.parent(), path.file_name()) else {
-        return ProbeFolder::open(path).map(|_| true);
-    };
-    let facts = ProbeFolder::open(above)?.facts(&name.to_string_lossy())?;
-    let facts = facts.ok_or(ErrorKind::NotFound)?;
-    Ok(facts.kind == EntryKind::Directory)
-}
-
-/// A disk that is not attached takes the folders above with it, so a place is gone only where one that
-/// holds the picked folder, or lies in it, still stands.
-fn stands_at(place: &Path, top: &Path) -> Standing {
-    match is_folder(place) {
-        Ok(true) => Standing::There,
-        Ok(false) => Standing::Gone,
-        Err(error) if error.kind() != ErrorKind::NotFound => Standing::Unknown,
-        Err(_) => {
-            let mut above = place.ancestors().skip(1);
-            let left = above.find(|above| is_folder(above).is_ok_and(|is_folder| is_folder));
-            match left {
-                Some(left) if left.starts_with(top) || top.starts_with(left) => Standing::Gone,
-                _ => Standing::Unknown,
-            }
-        }
-    }
 }
 
 fn facts_of(read: &Read) -> Facts {

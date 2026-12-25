@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use atlas_contract::Gives;
@@ -11,7 +10,8 @@ use crate::test_folder::TestFolder;
 fn projects_folder_stop_ends_a_look_and_is_no_harm_without_one() {
     let desk = Desk::new(Needs {
         home: || None,
-        allow: <[PathBuf]>::to_vec,
+        may_open: |_| true,
+        allow: |_| {},
     });
     let stop = || Gives::<ProjectsFolderStop>::give(&desk, ProjectsFolderStopInput {});
     assert_eq!(stop(), Ok(()));

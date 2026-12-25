@@ -12,6 +12,7 @@
 mod answer;
 mod apart;
 mod asking;
+mod choices;
 mod desk;
 mod git_files;
 mod kept;
@@ -19,8 +20,9 @@ mod look;
 mod names;
 mod opened;
 mod project_facts;
+mod standing;
 
 pub use answer::{Ended, Facts, Found, Look, Project, Stage, Worked};
-pub use desk::{Desk, Needs, OpenedFrom, Seen};
+pub use desk::{Desk, Leaving, Needs, NotForgotten, Seen};
 pub use look::{Looked, Looking, look_in};
 pub use opened::{NotOpened, OpenProject, Opened, OpenedSeen};

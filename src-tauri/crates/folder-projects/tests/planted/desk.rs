@@ -1,6 +1,5 @@
 //! The desk a page asks, over and over, until the look is over.
 
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use folder_projects::{Desk, Look, Needs, Seen};
@@ -27,7 +26,8 @@ fn an_answer_is_told_once_and_a_new_folder_takes_the_place_of_the_old_one() {
     planted.folder("none/x");
     let desk = Desk::new(Needs {
         home: || None,
-        allow: <[PathBuf]>::to_vec,
+        may_open: |_| true,
+        allow: |_| {},
     });
     desk.begin_again();
     assert_eq!(desk.seen(0).look, None);

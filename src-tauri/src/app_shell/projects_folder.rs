@@ -54,13 +54,12 @@ impl ProjectsFolder {
 
     fn add(&self, picked: &Path) -> Result<String, String> {
         let place = self.place_of(picked)?;
-        let added = self.desk.add(&place);
-        added.ok_or_else(|| said(NotOpened::NotListed))
+        self.desk.add(&place).map_err(said)
     }
 
-    fn found_at(&self, path: &str, picked: &Path) -> Result<(), String> {
+    fn show_place(&self, path: &str, picked: &Path) -> Result<(), String> {
         let place = self.place_of(picked)?;
-        self.desk.found_at(path, &place).map_err(said)
+        self.desk.show_place(path, &place).map_err(said)
     }
 }
 
@@ -98,7 +97,7 @@ pub(crate) fn projects_folder_add(
 }
 
 /// Has the person show where the open project of `path`, which is gone from its place, stands now.
-/// Whether they picked a folder.
+/// Whether they picked a folder; the `found` change of `projects_folder_change` then takes it.
 #[tauri::command(async)]
 pub(crate) fn projects_folder_find(
     folder: State<'_, ProjectsFolder>,
@@ -109,7 +108,7 @@ pub(crate) fn projects_folder_find(
         let Some(picked) = picked(&dialog_title) else {
             return Ok(false);
         };
-        folder.found_at(&path, &picked).map(|()| true)
+        folder.show_place(&path, &picked).map(|()| true)
     })
 }
 

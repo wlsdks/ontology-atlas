@@ -10,12 +10,14 @@ use crate::app_shell::projects_folder::ProjectsFolder;
 use crate::test_folder::TestFolder;
 use crate::vault::{
     EnforcedScope, GrantedSource, GrantedVault, allow_chosen_projects, folder_to_look_through,
+    may_open_project,
 };
 
 /// The app's own needs, with its records in `records`.
 fn picking(records: &Path) -> ProjectsFolder {
     let desk = Desk::new(Needs {
         home: || None,
+        may_open: may_open_project,
         allow: allow_chosen_projects,
     });
     desk.keep_in(records);

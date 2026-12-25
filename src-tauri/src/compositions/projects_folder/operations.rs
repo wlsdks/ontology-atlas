@@ -1,6 +1,6 @@
 use folder_projects::Desk;
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) use projects_folder_change::tests::change_scene;
 
 #[cfg(test)]
