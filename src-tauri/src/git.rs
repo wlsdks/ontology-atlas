@@ -17,10 +17,6 @@ pub(crate) use repo::{RepositoryAround, locate_repository};
 
 // Where do its worktrees lie, by its files alone?
 
-/// The Git folder all worktrees of a repository share.
-pub(crate) use worktree_places::common_dir;
-/// When an entry was last changed, a link's own time and not its target's.
-pub(crate) use worktree_places::modified;
 /// The main checkout and the linked worktrees that are this repository's, each with its id.
 pub(crate) use worktree_places::worktree_folders;
 
