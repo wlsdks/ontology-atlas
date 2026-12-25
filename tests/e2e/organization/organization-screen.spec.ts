@@ -71,10 +71,9 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("acp-chat-request-dialog")).toContainText("sources/2026-11-26-review.md");
     await page.getByTestId("acp-chat-request-dialog").getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("acp-chat-request-dialog")).toHaveCount(0);
-    await expect(page.getByTestId("organization-drawing-working")).toBeVisible();
     // Away from the list while it runs: the end of the turn keeps the person where they are.
     await page.getByTestId("organization-view-chart").click();
-    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
+    await expect(page.getByTestId("organization-reading")).toHaveCount(0);
     await expect(page.getByTestId("app-nav-rail-item-organization")).toHaveAttribute("data-work-run", "running");
     await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
 
@@ -94,16 +93,19 @@ test.describe("organization read-the-sources turn", () => {
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [REVIEW] });
     await harness.answer(page, "Done.");
 
-    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
+    await expect(page.getByTestId("app-nav-rail-item-organization")).not.toHaveAttribute("data-work-run", "running");
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "chart");
     await expect(page).toHaveURL(/[?&]view=chart(&|$)/);
     // The sentence of what changed waits on the list for when they return there.
     await showList(page);
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
-      "1 claim added · 1 new place where accounts differ",
+      "1 claim added, 1 new where answers differ",
     );
-    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
-    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
+    await expect(page.getByTestId("organization-reading")).toHaveCount(0);
+    await page.getByTestId("organization-differ").click();
+    await page.getByTestId("organization-pair-menu").getByRole("combobox").click();
+    await expect(page.getByRole("option", { name: "On paper and Said" })).toContainText("2");
+    await page.keyboard.press("Escape");
     // The review was sent and never read: it stays unread.
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
   });
@@ -135,7 +137,7 @@ test.describe("organization read-the-sources turn", () => {
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [] });
     await harness.answer(page, "Done.");
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
-      "0 claims added · 0 new places where accounts differ · 0 things no longer unknown",
+      "0 claims added, 0 new where answers differ, 0 things no longer unknown",
     );
     expect(await prompts(page, harness)).toHaveLength(2);
   });
@@ -180,13 +182,14 @@ test.describe("organization read-the-sources turn", () => {
     expect(await lastPrompt(page, harness)).toMatch(/```data\norganization\/roles\/claims-team-lead claim 1 \| the quote is not in its source word for word \("I run every refund"\); copy it exactly from the file\.\n```/);
     await expect(page.getByTestId("organization-after-turn")).toHaveCount(0);
 
-    // The problem outlives the repair: it stays on the quiet line, and no second repair is sent.
+    // The problem outlives the repair: it stays among the records set aside, and no second repair is sent.
     await harness.answer(page, "I could not find those words.");
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
-      "0 claims added · 0 new places where accounts differ · 0 things no longer unknown",
+      "0 claims added, 0 new where answers differ, 0 things no longer unknown",
     );
+    await page.getByTestId("organization-set-aside").click();
     await expect(page.getByTestId("organization-repair")).toBeEnabled();
-    await expect(page.getByTestId("organization-set-aside")).toContainText("Its quote is not in its source word for word");
+    await expect(page.getByTestId("organization-row").first()).toContainText("Its quote is not in its source word for word");
     expect(await prompts(page, harness)).toHaveLength(2);
 
     await page.getByTestId("organization-repair").click();

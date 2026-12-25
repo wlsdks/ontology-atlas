@@ -88,6 +88,19 @@ describe('buildReadSourcesRequest', () => {
     });
   }
 
+  for (const [locale, rule] of [
+    ['en', 'Where sources disagree, write no question asking which is right: Atlas shows both and asks the person.'],
+    ['ko', '원자료끼리 다르게 말하면 어느 쪽이 맞는지 묻는 질문은 쓰지 마. Atlas 가 둘 다 보여 주고 사람에게 물어.'],
+  ] as const) {
+    it(`asks for both claims and for no open question about which of them is right (${locale})`, () => {
+      const steps = buildReadSourcesRequest({ vaultRoot: '/v', sources: ['sources/a.md'], documents: [], locale }).split('\n').filter((line) => /^\d+\. /.test(line));
+      expect(steps[6]).toContain(locale === 'en' ? 'write both claims' : '주장 두 개를 다 써');
+      expect(steps[8]).toContain('## Open questions');
+      expect(steps[8]).toContain(rule);
+      expect(steps[8]).not.toMatch(/two files give differently|두 파일이 다르게 말하는/);
+    });
+  }
+
   it('promises a later read and a request to correct, never a refusal with reasons, for shape', () => {
     for (const locale of ['en', 'ko']) {
       const text = buildReadSourcesRequest({ vaultRoot: '/v', sources: ['sources/a.md'], documents: [], locale });

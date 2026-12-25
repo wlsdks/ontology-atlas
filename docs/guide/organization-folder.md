@@ -44,7 +44,8 @@ is set aside and not counted on the map.
 
 ## Where accounts differ, you rule
 
-The map marks records that disagree. **This is how it is** keeps the answer you
+The map marks records that disagree, and **Organization** puts the answers side by
+side under the work they belong to. **This is right** keeps the answer you
 choose and rules the others out with today's date; the notice that follows
 offers **Undo**.
 

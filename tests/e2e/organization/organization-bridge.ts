@@ -15,6 +15,7 @@ export const FIXTURE_OVERVIEW = JSON.parse(readFileSync(path.resolve(import.meta
 export type OrganizationOverviewJson = {
   documents: Array<{ slug: string; type: string; title: string; summary: string; relations: Array<{ says: string; one: boolean; answers: Array<{ answer: string; to: string | null; standing: boolean; retired: string | null; claims: Array<Record<string, unknown>>; claimIds?: string[] }> }>; openQuestions: Array<{ text: string; ask: string | null }>; hasReading: boolean }>;
   accountsDiffer: Array<{ slug: string; says: string; between: string[] }>;
+  paperOutOfDate: Array<{ slug: string; says: string; paper: string; now: string[]; why: string }>;
   sourcesUnread: string[];
   [key: string]: unknown;
 };
@@ -459,6 +460,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const answer = { answer: to!, to: null, standing: true, retired: null, claims: [], claimIds: [] };
           state.overview = {
             ...state.overview,
+            pastDue: (state.overview.pastDue as Array<{ slug: string }>).filter((row) => row.slug !== from),
             documents: state.overview.documents.map((document) => document.slug !== from ? document : {
               ...document,
               relations: document.relations.map((relation) => (relation.says === "state" ? { ...relation, answers: [answer] } : relation)),
@@ -680,6 +682,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
             if (!candidate.standing || (candidate.to ?? candidate.answer) === answer) continue;
             candidate.standing = false;
             candidate.retired = "ruledOut";
+            // What a document says and nobody holds any more is old paper, as the crate finds it.
+            if ((candidate.claims as Array<{ basis?: string }>).some((claim) => claim.basis === "written")) next.paperOutOfDate.push({ slug, says, paper: candidate.to ?? candidate.answer, now: [answer], why: "ruledOut" });
           }
         }
         const place = next.accountsDiffer.find((row) => row.slug === slug && row.says === says);
@@ -709,6 +713,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const relation = document!.relations.find((candidate) => candidate.says === says)!;
           const place = differed.get(`${slug}\u0000${says}`);
           if (place && relation.answers.filter((candidate) => candidate.standing).length > 1) next.accountsDiffer.push(place);
+          next.paperOutOfDate = next.paperOutOfDate.filter((row) => row.slug !== slug || row.says !== says || !relation.answers.some((candidate) => candidate.standing && (candidate.to ?? candidate.answer) === row.paper));
         }
         state.overview = next;
         return later(null);

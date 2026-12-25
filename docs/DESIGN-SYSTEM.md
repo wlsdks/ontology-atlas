@@ -82,6 +82,17 @@ For a screen where a person picks one thing from a list and reads or works on it
 
 Beside a document's title stand its kind's shape (26px) and, above it, the shape of what holds it (16px), joined by a 1.5px line: a small piece of the map (`DocumentPlaceMarks`). It says a fact, so a document that is not on the map gets no shape, and a holder that is not certain gets none. In a list, a folder named for a kind carries the shape once and its rows carry none, except the open row and a row that differs from its folder.
 
+### Answers across, dates down
+
+For one question that has several answers and that a person settles. Used by Organization, in a band and in a record (`src/views/organization/ui/by-work/AnswersCompared.tsx`).
+
+| Part | Rule |
+|---|---|
+| Ground | Cut into the body on `--color-canvas`, with the question over it. |
+| Columns | The answers, in the order each was first given, each with the press that settles it. |
+| Rows | The quotes, oldest first, in the column of the answer they give, with the answer's own words marked. |
+| No room | Five answers, or a column under 200 px, stand as rows instead. |
+
 ## Surfaces and hierarchy
 
 - **Order.** Primary task, then graph evidence (counts, relations, warnings, health, query readiness), then the next graph action. A large explanatory panel is never the first read; prefer compact handoff strips naming a destination and why. Retired structures (Browse/Write/Query cards, tree/ego hub, ERD Builder rails, query cockpit) are not revived.

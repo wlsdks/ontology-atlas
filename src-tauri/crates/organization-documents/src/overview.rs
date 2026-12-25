@@ -14,6 +14,7 @@ use crate::signals::{
     Signals, signals,
 };
 use crate::source_text::composed_path;
+use crate::work_bands::{ByWork, WorkBand, by_work};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,6 +92,10 @@ pub struct Overview {
     pub secondhand: Vec<Secondhand>,
     pub not_known: Vec<NotKnown>,
     pub past_due: Vec<PastDue>,
+    /// The folder by its work, the one with the most pressing finding first.
+    pub work_bands: Vec<WorkBand>,
+    /// The documents with a finding that belong to no work, ordered the same way.
+    pub unattached: Vec<String>,
     pub sources_unread: Vec<String>,
     pub problems: Vec<Problem>,
     pub documents_read: usize,
@@ -162,18 +167,24 @@ pub fn overview(folder: &FolderRead, today: &Day) -> Overview {
             .iter()
             .flat_map(|read| read.judgement.problems.iter().cloned()),
     );
-    Overview {
+    let mut overview = Overview {
         documents,
         accounts_differ: signals.accounts_differ,
         paper_out_of_date: signals.paper_out_of_date,
         secondhand: signals.secondhand,
         not_known: signals.not_known,
         past_due: signals.past_due,
+        work_bands: Vec::new(),
+        unattached: Vec::new(),
         sources_unread,
         problems,
         documents_read: folder.documents.len(),
         documents_unreadable: folder.unreadable.len(),
-    }
+    };
+    let ByWork { bands, unattached } = by_work(&overview);
+    overview.work_bands = bands;
+    overview.unattached = unattached;
+    overview
 }
 
 /// One relation while its claims are gathered: the row in the shape table, and for each answer

@@ -1173,6 +1173,33 @@
       "state": "promised"
     }
   ],
+  "workBands": [
+    {
+      "work": "organization/work/refund-approval",
+      "holds": [
+        {
+          "slug": "organization/work/refund-approval",
+          "alsoIn": []
+        },
+        {
+          "slug": "organization/decisions/refund-threshold",
+          "alsoIn": []
+        },
+        {
+          "slug": "organization/systems/claims-db",
+          "alsoIn": []
+        }
+      ]
+    }
+  ],
+  "unattached": [
+    "organization/commitments/ledger-access",
+    "organization/roles/claims-team-lead",
+    "organization/goals/faster-refunds",
+    "organization/decisions/vendor-choice",
+    "organization/systems/ledger",
+    "organization/roles/ops-manager"
+  ],
   "sourcesUnread": [],
   "problems": [],
   "documentsRead": 15,
