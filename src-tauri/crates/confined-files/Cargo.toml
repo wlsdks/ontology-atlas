@@ -32,6 +32,10 @@ ryu-js = "1"
 thiserror = "2"
 
 [target.'cfg(unix)'.dependencies]
+# `O_SEARCH`, which rustix does not name on Apple systems, and the one line that tells of a private
+# temporary left behind (`directory_handles.rs`). The versions the app already links.
+libc = "0.2"
+log = "0.4"
 # `access(2)` as a safe call for the writability pre-check, and the error numbers JavaScript names
 # (`EACCES`). The app already links this version (through tempfile).
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }

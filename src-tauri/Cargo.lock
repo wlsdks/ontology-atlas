@@ -1083,6 +1083,8 @@ dependencies = [
  "dunce",
  "icu_normalizer",
  "insta",
+ "libc",
+ "log",
  "nix",
  "proptest",
  "regex",

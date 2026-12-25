@@ -12,7 +12,7 @@ use std::path::{Component, Path};
 
 /// How a folder on the way down is opened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FolderOpening {
+pub enum FolderOpening {
     /// Readable, so its names can be listed.
     Listable,
     /// Only passed through, so a folder that grants search but not read (`0311`) is still passed.
@@ -22,7 +22,7 @@ pub(crate) enum FolderOpening {
 
 /// Why one name could not be opened without following a link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     Link,
     NotAFolder,
     Missing,
@@ -31,7 +31,7 @@ pub(crate) enum Refusal {
 }
 
 #[derive(Debug)]
-pub(crate) enum WalkError {
+pub enum WalkError {
     /// The path does not start at `/`.
     NotAbsolute,
     /// The path names `.`, `..` or a prefix.
@@ -44,10 +44,7 @@ pub(crate) enum WalkError {
 
 /// The one root-to-leaf walk: opens `/`, then each component of `path` below it with
 /// `O_NOFOLLOW`, and answers the last folder.
-pub(crate) fn open_folder_no_follow(
-    path: &Path,
-    opening: FolderOpening,
-) -> Result<File, WalkError> {
+pub fn open_folder_no_follow(path: &Path, opening: FolderOpening) -> Result<File, WalkError> {
     if !path.is_absolute() {
         return Err(WalkError::NotAbsolute);
     }
@@ -98,7 +95,7 @@ fn pass_through_flags() -> OFlags {
 }
 
 /// Opens the folder `name` inside `parent` without following a link.
-pub(crate) fn open_folder_at<P: rustix::path::Arg + Copy>(
+pub fn open_folder_at<P: rustix::path::Arg + Copy>(
     parent: &impl AsFd,
     name: P,
     opening: FolderOpening,
@@ -125,7 +122,7 @@ pub(crate) fn open_folder_at<P: rustix::path::Arg + Copy>(
 
 /// Opens the entry `name` inside `parent` to read it, without following a link. `O_NONBLOCK`
 /// keeps a FIFO planted under the name from holding the open.
-pub(crate) fn open_file_at<P: rustix::path::Arg + Copy>(
+pub fn open_file_at<P: rustix::path::Arg + Copy>(
     parent: &impl AsFd,
     name: P,
 ) -> Result<File, (Refusal, io::Error)> {
@@ -137,7 +134,7 @@ pub(crate) fn open_file_at<P: rustix::path::Arg + Copy>(
 }
 
 /// Creates `name` inside `parent` for writing, failing when any entry already has the name.
-pub(crate) fn create_new_file_at<P: rustix::path::Arg>(
+pub fn create_new_file_at<P: rustix::path::Arg>(
     parent: &impl AsFd,
     name: P,
     mode: rustix::fs::RawMode,
@@ -153,7 +150,7 @@ pub(crate) fn create_new_file_at<P: rustix::path::Arg>(
 }
 
 /// Opens `name` with `flags | O_NOFOLLOW | O_CLOEXEC`; a failure says whether a link was met.
-pub(crate) fn open_with_at<P: rustix::path::Arg>(
+pub fn open_with_at<P: rustix::path::Arg>(
     parent: &impl AsFd,
     name: P,
     flags: OFlags,
@@ -205,27 +202,24 @@ fn refusal_of(error: &io::Error) -> Refusal {
 
 /// What `fstatat(AT_SYMLINK_NOFOLLOW)` says of one entry, in the units `MetadataExt` uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct EntryFacts {
-    pub(crate) kind: FileType,
-    pub(crate) device: u64,
-    pub(crate) inode: u64,
-    pub(crate) size: u64,
-    pub(crate) modified_seconds: i64,
+pub struct EntryFacts {
+    pub kind: FileType,
+    pub device: u64,
+    pub inode: u64,
+    pub size: u64,
+    pub modified_seconds: i64,
     /// The part of a second past `modified_seconds`.
-    pub(crate) modified_nanoseconds: i64,
+    pub modified_nanoseconds: i64,
 }
 
 /// The facts of `name` inside `parent`, of a link itself rather than what it points at.
-pub(crate) fn entry_facts_at<P: rustix::path::Arg>(
-    parent: &impl AsFd,
-    name: P,
-) -> io::Result<EntryFacts> {
+pub fn entry_facts_at<P: rustix::path::Arg>(parent: &impl AsFd, name: P) -> io::Result<EntryFacts> {
     let stat = rustix::fs::statat(parent, name, AtFlags::SYMLINK_NOFOLLOW)?;
     Ok(facts_of(&stat))
 }
 
 /// The same facts of an open file, so a caller can tell whether a name still holds it.
-pub(crate) fn open_file_facts(file: &impl AsFd) -> io::Result<EntryFacts> {
+pub fn open_file_facts(file: &impl AsFd) -> io::Result<EntryFacts> {
     Ok(facts_of(&rustix::fs::fstat(file)?))
 }
 
@@ -258,13 +252,13 @@ fn file_type(stat: &rustix::fs::Stat) -> FileType {
 /// error is an item, never the end of the folder, so a caller cannot mistake a failed
 /// listing for a short one. The folder's own descriptor and offset are untouched: the
 /// listing reads through a fresh descriptor of its own.
-pub(crate) fn entry_names(folder: &impl AsFd) -> io::Result<EntryNames> {
+pub fn entry_names(folder: &impl AsFd) -> io::Result<EntryNames> {
     Ok(EntryNames {
         directory: Dir::read_from(folder)?,
     })
 }
 
-pub(crate) struct EntryNames {
+pub struct EntryNames {
     directory: Dir,
 }
 
@@ -287,13 +281,13 @@ impl Iterator for EntryNames {
 }
 
 /// Removes the entry `name` (not a folder) from `parent`.
-pub(crate) fn remove_file_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
+pub fn remove_file_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
     rustix::fs::unlinkat(parent, name, AtFlags::empty()).map_err(io::Error::from)
 }
 
 /// Removes the folder `name` from `parent` with all it holds. Each step goes from an open folder and
 /// a link is removed itself, so nothing outside `parent` is reached.
-pub(crate) fn remove_folder_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
+pub fn remove_folder_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
     let folder =
         open_folder_at(parent, name, FolderOpening::Listable).map_err(|(_, error)| error)?;
     let names = entry_names(&folder)?.collect::<io::Result<Vec<_>>>()?;
@@ -308,7 +302,7 @@ pub(crate) fn remove_folder_at(parent: &impl AsFd, name: &CStr) -> io::Result<()
 }
 
 /// Gives `from`'s file the second name `to` in the same folder; never replaces an entry.
-pub(crate) fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
+pub fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
     rustix::fs::linkat(parent, from, parent, to, AtFlags::empty()).map_err(io::Error::from)
 }
 
@@ -316,7 +310,7 @@ pub(crate) fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<
 /// `AlreadyExists` and is never replaced. It is a rename, not a second name, because macOS tells no
 /// watcher when a file that once had two names is deleted, so the app would list it for good. A
 /// disk without an exclusive rename gets the second name, and the first is then removed.
-pub(crate) fn move_new_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
+pub fn move_new_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
     match rustix::fs::renameat_with(parent, from, parent, to, RenameFlags::NOREPLACE) {
         Err(error) if has_no_exclusive_rename(error) => link_then_remove_at(parent, from, to),
         moved => moved.map_err(io::Error::from),
@@ -341,16 +335,15 @@ fn link_then_remove_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result
 }
 
 /// Takes the exclusive `flock` on `file` without waiting.
-pub(crate) fn try_lock_exclusive(file: &File) -> io::Result<()> {
+pub fn try_lock_exclusive(file: &File) -> io::Result<()> {
     rustix::fs::flock(file, rustix::fs::FlockOperation::NonBlockingLockExclusive)
         .map_err(io::Error::from)
 }
 
 /// Makes a FIFO at `path` with mode 0600, as a test plants one where a file belongs.
-#[cfg(test)]
-pub(crate) fn make_fifo(path: &Path) {
+#[cfg(feature = "test-hooks")]
+pub fn make_fifo(path: &Path) {
     let mut command = std::process::Command::new("mkfifo");
-    crate::child_process::no_console::hide_console(&mut command);
     let made = command.args(["-m", "600"]).arg(path).status();
     assert!(
         made.is_ok_and(|status| status.success()),
@@ -364,8 +357,35 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    fn scratch(label: &str) -> crate::test_folder::TestFolder {
-        crate::test_folder::TestFolder::canonical(&format!("directory-handles-{label}"))
+    /// A folder of the test's own, spelled as the file system resolves it, gone when it is dropped.
+    struct Scratch {
+        path: std::path::PathBuf,
+        _folder: tempfile::TempDir,
+    }
+
+    impl std::ops::Deref for Scratch {
+        type Target = std::path::PathBuf;
+
+        fn deref(&self) -> &std::path::PathBuf {
+            &self.path
+        }
+    }
+
+    impl AsRef<Path> for Scratch {
+        fn as_ref(&self) -> &Path {
+            &self.path
+        }
+    }
+
+    fn scratch(label: &str) -> Scratch {
+        let folder = tempfile::Builder::new()
+            .prefix(&format!("atlas-directory-handles-{label}-"))
+            .tempdir()
+            .unwrap();
+        Scratch {
+            path: crate::verbatim::canonicalize(folder.path()).unwrap(),
+            _folder: folder,
+        }
     }
 
     #[test]

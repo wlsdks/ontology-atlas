@@ -13,6 +13,9 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+#[cfg(unix)]
+use ::confined_files::directory_handles;
+use ::confined_files::verbatim;
 use std::io::Write;
 use std::sync::Arc;
 use tauri::{Manager, RunEvent};
@@ -37,8 +40,6 @@ mod compositions;
 #[cfg(unix)]
 mod confined_files;
 mod connectors;
-#[cfg(unix)]
-mod directory_handles;
 mod features;
 mod git;
 mod gray_area;
@@ -79,7 +80,6 @@ mod update_install;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
-mod verbatim;
 mod webview_verify;
 mod work_status;
 mod workarounds;
