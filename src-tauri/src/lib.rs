@@ -462,11 +462,9 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::launch::initialize(
-                app_data.as_deref(),
-                |folder| git::find_repo_root(folder).ok().flatten(),
-                FILE_BROWSER,
-            );
+            vault::launch::initialize(app_data.as_deref(), FILE_BROWSER, |folder| {
+                git::find_repo_root(folder).ok().flatten()
+            });
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {
@@ -1336,6 +1334,8 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
+            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,};",
+            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,};",
             "letlaunched=webview_verify::launch_folders();",
             "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",

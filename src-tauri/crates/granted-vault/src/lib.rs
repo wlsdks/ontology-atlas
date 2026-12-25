@@ -17,6 +17,7 @@
 #[cfg(any(test, feature = "test-hooks"))]
 mod another_writer;
 pub mod asked_vault;
+mod blocking;
 pub mod commands;
 mod connectors_change;
 mod create;

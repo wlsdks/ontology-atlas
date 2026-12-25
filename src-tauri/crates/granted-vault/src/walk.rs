@@ -41,7 +41,7 @@ pub fn list_vault_directory(
     include_links: Option<bool>,
     with_stamps: Option<bool>,
 ) -> Result<Vec<TauriVaultEntry>, String> {
-    actor_kit::blocking::in_place(|| {
+    crate::blocking::in_place(|| {
         let dir = resolve_existing_inside(&root_path, &relative_path)?;
         let volume = (with_stamps == Some(true)).then(|| Volume::of(&dir));
         let entries = fs::read_dir(dir).map_err(|err| err.to_string())?;

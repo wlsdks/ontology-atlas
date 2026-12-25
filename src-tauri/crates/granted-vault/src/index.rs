@@ -6,7 +6,7 @@ use super::grants::{ListedFolder, TakenOff};
 use super::scope::resolve_existing_inside;
 use super::walk::listed_metadata;
 use super::watch::{VaultChangeBatch, VaultPathKind};
-use actor_kit::blocking::run_blocking;
+use crate::blocking::run_blocking;
 use confined_files::{WalkedKind, vault_walk_lists};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};

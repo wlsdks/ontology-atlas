@@ -2,7 +2,7 @@
 use super::scope::resolve_write_target_inside;
 #[cfg(unix)]
 use super::scope::{canonical_root, normalize_relative_path, resolve_directory_target_inside};
-use actor_kit::blocking::run_blocking;
+use crate::blocking::run_blocking;
 #[cfg(unix)]
 use confined_files::folder_entries;
 #[cfg(unix)]

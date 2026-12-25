@@ -14,7 +14,7 @@ pub use super::vectors::stop_all_on_exit;
 
 /// Reads the person's grants from `app_data` and grants the app's own folder of vaults. Every launch
 /// calls it: one that cannot name its data folder grants nothing, and says so to each ask.
-pub fn initialize(app_data: Option<&Path>, repository_of: RepositoryOf, file_browser: FileBrowser) {
+pub fn initialize(app_data: Option<&Path>, file_browser: FileBrowser, repository_of: RepositoryOf) {
     file_browser::initialize(file_browser);
     grants::initialize(
         app_data.map(|store| GrantRecords {

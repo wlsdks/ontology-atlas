@@ -11,8 +11,8 @@ use super::types::{
     BuiltinProbe, RunnerProbe, RunnerReach, VectorFound, VectorProbe, VectorSource, VectorStatus,
 };
 use super::{Vectors, app, bind};
+use crate::blocking::run_blocking;
 use crate::index::granted_root;
-use actor_kit::blocking::run_blocking;
 use model_calls::meaning::{
     BuiltinModel, EmbedError, check_runner_address_and_model, runner_embedding_models,
 };

@@ -1,7 +1,7 @@
 use super::save_over::Over;
 use super::scope::canonical_root;
 use super::write::write_vault_bytes_blocking;
-use actor_kit::blocking::run_blocking;
+use crate::blocking::run_blocking;
 use std::sync::Mutex;
 
 /// Serialized only within this process; external editors do not share the lock, so the file is

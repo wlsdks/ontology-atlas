@@ -78,18 +78,19 @@ impl Drop for Ticket {
     }
 }
 
-pub async fn run_blocking<T, F>(work: F) -> Result<T, String>
+/// Waits for `work` on the blocking pool of `runtime`, which is named, as a caller may be polled
+/// outside it.
+pub async fn run_blocking<T, F>(runtime: tokio::runtime::Handle, work: F) -> Result<T, String>
 where
     F: FnOnce() -> Result<T, String> + Send + 'static,
     T: Send + 'static,
 {
     let ticket = Ticket::take(in_flight())?;
-    tokio::task::spawn_blocking(move || {
+    let waited = runtime.spawn_blocking(move || {
         let _ticket = ticket;
         work()
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    });
+    waited.await.map_err(|error| error.to_string())?
 }
 
 /// Runs `work` where it stands and tells the runtime first that this thread is about to wait, so
@@ -162,8 +163,7 @@ fn drain_state(state: &InFlight, deadline: Instant) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{
-        CLOSING, InFlight, Ticket, close_state, drain_state, in_place, new_state, run_blocking,
-        to_the_end,
+        CLOSING, InFlight, Ticket, close_state, drain_state, in_place, new_state, to_the_end,
     };
     use std::sync::atomic::Ordering;
     use std::sync::mpsc;
@@ -177,6 +177,12 @@ mod tests {
             .build()
             .expect("a runtime starts")
             .block_on(command)
+    }
+
+    async fn run_blocking<T: Send + 'static>(
+        work: impl FnOnce() -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        super::run_blocking(tokio::runtime::Handle::current(), work).await
     }
 
     fn fresh() -> &'static InFlight {

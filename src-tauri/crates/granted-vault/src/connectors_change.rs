@@ -13,7 +13,7 @@ use super::asked_vault::AskedVault;
 use super::save_over::Over;
 use super::undo_store::person_write;
 use super::write::{changed_on_disk, write_vault_bytes_blocking};
-use actor_kit::blocking::run_blocking;
+use crate::blocking::run_blocking;
 use atlas_contract::coded_error::coded;
 
 const RELATIVE_PATH: &str = ".ontology-atlas/connectors.json";

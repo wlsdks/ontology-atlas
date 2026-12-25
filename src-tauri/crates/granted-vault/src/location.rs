@@ -1,6 +1,6 @@
 use super::grants;
 use super::scope::{canonical_root, may_look_at, vault_root_rejection};
-use actor_kit::blocking::run_blocking;
+use crate::blocking::run_blocking;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -40,7 +40,7 @@ pub fn pick_vault_directory(dialog_title: String) -> Result<Option<String>, Stri
 )]
 #[tauri::command(async)]
 pub fn pick_source_directory(dialog_title: Option<String>) -> Result<Option<String>, String> {
-    actor_kit::blocking::in_place(|| {
+    crate::blocking::in_place(|| {
         let title = dialog_title
             .as_deref()
             .unwrap_or("Select connected code folder");
