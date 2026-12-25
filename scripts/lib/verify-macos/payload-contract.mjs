@@ -4,7 +4,7 @@ import { normalizeTopologySelectedParam, webviewWorkbenchMarkersForPath } from "
 
 /**
  * What the map's container says in `data-map-engine` (`src/widgets/ontology-map/ui/OntologyMap.tsx`).
- * The probe compiled into the app (`src-tauri/src/webview_verify/dom_marker_probe.js`) reads its pixels
+ * The probe compiled into the app (`src-tauri/src/app_shell/webview_verify/dom_marker_probe.js`) reads its pixels
  * only for this name, so the three must agree; the payload-contract test reads both files to hold them.
  */
 export const ONTOLOGY_MAP_ENGINE = "canvas-2d";

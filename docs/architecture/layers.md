@@ -14,12 +14,12 @@ date: 2026-12-21
 binary. A fifth, **area**, stands between service and program: app code cut out of the app crate whole (4.4). A crate depends only on its own kind or an earlier one, and two service crates never depend
 on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
 existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
-Now `machine-facts` and `turn-engine` are service crates, and the app crate's modules stand in no cycle
-(T23), along edges that are listed by name (R11). The crates that exist are the register in
+Now `machine-facts` and `turn-engine` are service crates, and the app crate holds its named places alone
+(T20), none of which names another (R11). The crates that exist are the register in
 [ARCHITECTURE.md](../ARCHITECTURE.md); this file also names crates that do not, and says so.
 
 This file gives every domain crate one folder shape, and gives the app crate
-five named places and a list that takes no new line. With it, the question "where does this go?" has one
+five named places and no other module. With it, the question "where does this go?" has one
 answer that a test can check, which is what lets an agent add code without knowing the rest.
 
 It does not decide what the crates do: [facts.md](facts.md), [acts.md](acts.md),
@@ -59,7 +59,7 @@ became bound to its front end (SOURCE systems S20).
    program      the app            tool server        agent-keeper        site-data
    (wires)      shell, transports,   (outside agents,   (holds one hosted
                 compositions,      turn tools)        agent's handles)
-                root, legacy
+                root
                    │
                    │ depends on, and wires at start
                    ▼
@@ -266,7 +266,7 @@ the rest stays.
 |---|---|---|---|---|---|
 | **A. Keep today's**: no rule inside the crate | − | 0 | ++ | −− | − |
 | **B. Split the whole app crate into crates first, then build** | + | 0 | −− | + | −− |
-| **C. Named places for new code, four at first and five since S35; today's modules on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen until 2026-12-25) | + | 0 | + | + | + |
+| **C. Named places for new code, four at first and five since S35; the modules of then on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen until 2026-12-25) | + | 0 | + | + | + |
 | **D. The places of C, and the modules leave in a set order, each whole, after what guards them has moved** (chosen) | + | 0 | 0 | ++ | ++ |
 
 ```
@@ -276,17 +276,15 @@ src-tauri/src/
   transports/       one file per transport: page (the invoke handler), turn socket, notice socket, deep link …
   compositions/     modules that join two domains; they do not name `tauri`
   features/         the Rust side of each small feature, one folder and one line of `features.rs`
-  <legacy>/         today's modules, each on the legacy list until its family moves to a crate
 ```
 
-| From ↓ may use → | `app_shell` | transports | compositions | domain crates | `act-door` | legacy |
-|---|---|---|---|---|---|---|
-| **root** (`lib.rs`) | yes | yes | yes | yes | yes | yes |
-| **`app_shell`** | — | no | no | no | no | only its own shell commands' helpers |
-| **transports** | no | — | no | no | yes: they call `dispatch` and nothing else | no |
-| **compositions** | no | no | — | yes | yes | no |
-| **features** | the window's name | no | no | `atlas-contract` | yes: operations of every kind | no: what only reads joins the short list `MAY_USE` with what it is for (T18) |
-| **legacy** | no | no | no | yes | yes | along today's edges only (R11) |
+| From ↓ may use → | `app_shell` | transports | compositions | domain crates | `act-door` |
+|---|---|---|---|---|---|
+| **root** (`lib.rs`) | yes | yes | yes | yes | yes |
+| **`app_shell`** | — | no | no | what the root lends (T24) | yes: the door is opened here |
+| **transports** | no | — | no | no | yes: they call `dispatch` and nothing else |
+| **compositions** | no | no | — | what the root lends (T24) | yes |
+| **features** | the window's name | no | no | `atlas-contract`; what only reads joins the short list `MAY_USE` with what it is for (T18) | yes: operations of every kind |
 
 Nothing but the root names a feature, and it does so by the list alone. No feature names another. Its whole
 folder is read: only a fetch or an act may wait on a disk or a program, and only an act changes a file, in its `perform` (T8). *Why a
@@ -302,25 +300,26 @@ for it, and its manifest, its member line and its dependency line are three more
   included, and 88 % of its net shipped growth came in new files inside listed modules, which no rule sees.
 - For C's places. The same shape already works one level up: the page's layers are held by
   `layer-import-directions` and a same-layer ratchet (`tests/contract/architecture/`), and the
-  crates by `family_boundary.rs`. The app crate was the one level with no such test; T17, T18, T20, T23, T24 and R11 are it now.
+  crates by `family_boundary.rs`. The app crate was the one level with no such test; T17, T18, T20, T24 and R11 are it now.
 - A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
 **Growth inside a module** is held once its crate stands: a crate of more than 30,000 lines with its tests takes no new
 file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). The slice that takes out the first crate over it builds the rule.
 
-**The legacy list.** `modules` and `edges` of `src-tauri/shrinking-lists.toml` name today's modules and
-their edges. The test fails on a new edge, and on a listed edge that no longer exists until its line is
-removed; `pnpm architecture:check` refuses a line typed there by hand. A new top-level
-module that is none of the named places fails with "a new domain starts as a crate: see
-`pnpm operation:new`". This is ratchet R11.
+**No legacy list.** Every shipped module at the top of the app crate is one of its four named places, or T20 fails with "a
+new domain starts as a crate: `pnpm operation:new -- --domain=<new>`". No place names another, in whatever way it is spelled,
+through a name the root passes on too (R11). There is no list of exceptions, so nothing waits to be emptied. Until
+2026-12-26 the lists `modules` and `edges` named what was left from before; what they held last went into the
+shell (the updater, the system calls, the window's checks) or is named by its crate.
 
-The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
-a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
-the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
-`secrets` and `app_shell`; `llm`; `git`.
-What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
+Neither rule sees through a function defined in `lib.rs` and called as `crate::name()`, so define none there. The root
+passes in what one place needs of another, and what a crate needs of the app: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
+
+**One front door.** The `use` lines of `src/lib.rs` are the one place where the app names a crate cut from it, found by
+`kind = "area"` in its manifest. Every other file, its tests too, asks through what the root lends (`crate::vault`), never
+for the parts there for the root to wire, and never under a second name (T24).
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
 lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
@@ -463,7 +462,7 @@ One table for a person or an agent, with the test that says so if it is put else
 | a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
 | something of the app itself that needs the window or the tray | `app_shell/` | T16: `shell_commands` of `shrinking-lists.toml` names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
-| a new domain | a new service crate from the scaffold | the legacy list refuses a new module |
+| a new domain | a new service crate from the scaffold | T20 refuses a module beside the named places |
 
 ## 6. Size and shape rules
 

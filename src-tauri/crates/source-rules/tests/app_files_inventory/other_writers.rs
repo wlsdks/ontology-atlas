@@ -246,19 +246,19 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
     ("vault_screens::organization::hand::write_one", "a note"),
     ("vault_screens::organization::write_prepared", "a note"),
     (
-        "ontology_atlas::update_install::StagedPackage::create",
+        "ontology_atlas::app_shell::update_install::StagedPackage::create",
         "the downloaded update, in Downloads",
     ),
     (
-        "ontology_atlas::update_install::folder_is_writable",
+        "ontology_atlas::app_shell::update_install::folder_is_writable",
         "an empty probe beside the AppImage, removed at once",
     ),
     (
-        "ontology_atlas::update_install::keep_verified_package",
+        "ontology_atlas::app_shell::update_install::keep_verified_package",
         "the downloaded update, in Downloads",
     ),
     (
-        "ontology_atlas::update_install::write_new_copy",
+        "ontology_atlas::app_shell::update_install::write_new_copy",
         "the downloaded update, in Downloads",
     ),
     (

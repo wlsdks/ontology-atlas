@@ -3,8 +3,8 @@ use std::path::Path;
 use act_door::{Claim, Turn, Turns};
 use atlas_contract::FailureCode;
 
-use crate::vault::AskedVault;
-use command_pool::run_blocking;
+use granted_vault::AskedVault;
+use granted_vault::blocking::run_blocking;
 
 /// What it answers.
 #[tauri::command]

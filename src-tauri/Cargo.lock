@@ -4721,7 +4721,6 @@ dependencies = [
  "hardened-git",
  "icu_collator",
  "icu_provider",
- "keyring-core",
  "libc",
  "log",
  "machine-calls",

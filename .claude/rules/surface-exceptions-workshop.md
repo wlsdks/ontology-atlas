@@ -1,7 +1,7 @@
 ---
 paths:
   - "src-tauri/crates/{agents-at-work,build-output-clearing,computer-load,session-reading,work-screen,worktree-cleanup,worktree-files}/**"
-  - "src-tauri/src/system_calls/**"
+  - "src-tauri/src/app_shell/system_calls/**"
   - "src-tauri/crates/machine-calls/**"
   - "src-tauri/crates/machine-facts/**"
   - "src-tauri/crates/build-output/**"
@@ -17,8 +17,6 @@ paths:
   - "src-tauri/src/app_shell/started_work.rs"
   - "src/shared/lib/terminal-host/**"
   - "src/shared/lib/started-work/**"
-  - "src-tauri/src/child_process/**"
-  - "src-tauri/src/child_process.rs"
   - "src-tauri/crates/git-calls/src/runner.rs"
   - "src/views/work-status/**"
   - "src/shared/lib/work-status/**"

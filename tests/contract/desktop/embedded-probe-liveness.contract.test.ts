@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Bans a parenthesised `null`/`undefined` literal where its value is used in the verifier
- * JavaScript: each `webview_verify/*.js` file and each `r#"…"#` script in `webview_verify/mod.rs`.
+ * JavaScript: each `webview_verify/*.js` file and each `r#"…"#` script in `app_shell/webview_verify.rs`.
  * `x ?? null`, `=== undefined` and `return null` stay legal; the parentheses mark substitution residue.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
-const libSource = readFileSync(join(repoRoot, 'src-tauri/src/webview_verify/mod.rs'), 'utf8');
-const verifyDir = join(repoRoot, 'src-tauri/src/webview_verify');
+const libSource = readFileSync(join(repoRoot, 'src-tauri/src/app_shell/webview_verify.rs'), 'utf8');
+const verifyDir = join(repoRoot, 'src-tauri/src/app_shell/webview_verify');
 
 /** One scanned script: where it lives, the line its body starts on, and the body itself. */
 interface Script {
@@ -22,7 +22,7 @@ interface Script {
   body: string;
 }
 
-/** Every `r#"…"#` block in `webview_verify/mod.rs` — the still-embedded scripts, and nothing else uses them. */
+/** Every `r#"…"#` block in `app_shell/webview_verify.rs` — the still-embedded scripts, and nothing else uses them. */
 function embeddedScripts(source: string): Script[] {
   const blocks: Script[] = [];
   const opener = /r#"/g;
@@ -32,7 +32,7 @@ function embeddedScripts(source: string): Script[] {
     const to = source.indexOf('"#', from);
     if (to < 0) break;
     blocks.push({
-      origin: 'src-tauri/src/webview_verify/mod.rs',
+      origin: 'src-tauri/src/app_shell/webview_verify.rs',
       line: source.slice(0, from).split('\n').length,
       body: source.slice(from, to),
     });
@@ -41,13 +41,13 @@ function embeddedScripts(source: string): Script[] {
   return blocks;
 }
 
-/** Every extracted probe file under `src-tauri/src/webview_verify/`. */
+/** Every extracted probe file under `src-tauri/src/app_shell/webview_verify/`. */
 function extractedScripts(): Script[] {
   return readdirSync(verifyDir)
     .filter((name) => name.endsWith('.js'))
     .sort()
     .map((name) => ({
-      origin: `src-tauri/src/webview_verify/${name}`,
+      origin: `src-tauri/src/app_shell/webview_verify/${name}`,
       line: 1,
       body: readFileSync(join(verifyDir, name), 'utf8'),
     }));
@@ -87,7 +87,7 @@ function locate(script: Script, offsetInBody: number): string {
 describe('the verifier JavaScript contains no dead literals', () => {
   it('finds the probe scripts at all', () => {
     // A gate that scans nothing reports a clean sweep: the DOM marker probe's size proves the
-    // files were read, and the `format!`-templated scripts keep `webview_verify/mod.rs` in scope.
+    // files were read, and the `format!`-templated scripts keep `app_shell/webview_verify.rs` in scope.
     expect(fileScripts.length).toBeGreaterThanOrEqual(4);
     expect(Math.max(...fileScripts.map((script) => script.body.length))).toBeGreaterThan(10_000);
     expect(libScripts.length).toBeGreaterThan(0);

@@ -19,16 +19,27 @@ use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::{acp, connectors};
 use atlas_contract::coded_error;
 use connected_code::code_reader;
+use document_recheck::KeptDates;
 #[cfg(test)]
 use git_calls::test_git;
+use git_calls::{
+    base_line::base_line,
+    code_sources::can_be_committed,
+    kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
+    repo::find_repo_root,
+    runner::{end_runs, environment_before_hardening},
+    worktree_places::worktree_folders,
+};
+use git_history::ToolReplies;
+#[cfg(test)]
+use git_review::changed_file_count;
+use git_review::is_picture;
 use granted_vault as vault;
 use machine_calls::home;
+#[cfg(test)]
+use model_calls::http::USER_AGENT;
 use model_calls::meaning;
-// All the updater may ask of the network: one GET.
-use model_calls::{
-    fetch::Get,
-    http::{Flow, Receive, Stop},
-};
+use shown_changes::withheld::{PrivateName, TextOfTask};
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
@@ -38,11 +49,18 @@ use vault_archives::{
 };
 use vault_screens::{open_vault, organization, source_search, source_text};
 
+// All the updater may ask of the network: one GET.
+use model_calls::{
+    fetch::Get,
+    http::{Flow, Receive, Stop},
+};
+
 #[cfg(test)]
 use ::test_folder;
 use ::workarounds;
+#[cfg(all(test, unix))]
+use ::workarounds::operations as fix_operations;
 use changed_file::Withheld;
-use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
@@ -59,7 +77,6 @@ mod app_shell;
 mod area_crates;
 mod compositions;
 mod features;
-mod git;
 #[cfg(test)]
 mod keychain_scan;
 #[cfg(test)]
@@ -140,7 +157,9 @@ fn register_operations<R: tauri::Runtime>(
 ) {
     work_status::register(catalogue, &work_status::Owners::of(app));
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
-    git::operations::register(catalogue, &git::reads::Reads::of(app));
+    document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
+    git_history::operations::register(catalogue, &git_history::reads::Reads);
+    git_review::operations::register(catalogue, &git_review::reads::Reads);
     vault::operations::register(
         catalogue,
         &vault::reads::Reads::beside(
@@ -184,7 +203,7 @@ fn register_operations<R: tauri::Runtime>(
                 }
             }),
             WHAT_IS_SECRET,
-            crate::git::is_picture,
+            is_picture,
             STARTED_WORK.environment,
         ),
     );
@@ -467,7 +486,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
-            clear_kept_indexes: git::clear_kept_indexes,
+            clear_kept_indexes,
             chosen_projects,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
@@ -490,7 +509,7 @@ pub fn run() {
         .manage(acp::launch::codex_config::FindServerProgram(
             agent_setup::program_for_agents,
         ))
-        .manage(std::sync::Arc::<git::KeptDates>::default())
+        .manage(std::sync::Arc::<KeptDates>::default())
         .manage(source_search::SourceSearches::default())
         .manage(transports::page::PageStreams::default())
         .manage(workarounds::count::CountCache::default())
@@ -504,7 +523,7 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
-        .manage(git::ToolReplies(vault_agent_tools::replies_sent_in))
+        .manage(ToolReplies(vault_agent_tools::replies_sent_in))
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
@@ -543,13 +562,13 @@ pub fn run() {
         })
         .setup(move |app| {
             if let Ok(cache) = app.path().app_cache_dir() {
-                app.manage(git::PageIndexes::inside(&cache));
+                app.manage(PageIndexes::inside(&cache));
             }
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
             vault::launch::initialize(app_data.as_deref(), FILE_BROWSER, |folder| {
-                git::find_repo_root(folder).ok().flatten()
+                find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));
@@ -577,7 +596,7 @@ pub fn run() {
                 let app_data = store.clone();
                 let launching = app.handle().clone();
                 std::thread::spawn(move || {
-                    git::sweep_kept_indexes(&launching);
+                    sweep_kept_indexes(&launching);
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
@@ -613,7 +632,7 @@ pub fn run() {
                         lists: work_status::every_home,
                         chosen: vault::chosen_folders,
                         worktrees_of: |folder| {
-                            let worktrees = git::worktree_folders(folder).into_iter();
+                            let worktrees = worktree_folders(folder).into_iter();
                             worktrees.map(|(folder, _)| folder).collect()
                         },
                         when_switched: work_status::when_switched,
@@ -923,78 +942,78 @@ pub fn run() {
             jev::jev_secret_clear,
             jev::jev_judge,
             llm::commands::secret_verify,
-            git::commands::source_model_verify,
-            git::commands::source_model_capacity,
-            git::commands::source_briefing_chat,
+            git_history::commands::source_model_verify,
+            git_history::commands::source_model_capacity,
+            git_history::commands::source_briefing_chat,
             llm::commands::agent_turn,
             llm::commands::agent_turn_gate,
             llm::commands::compile_turn,
             llm::commands::llm_chat_prepare,
             llm::commands::llm_chat_cancel,
-            git::commands::git_status,
-            git::commands::git_enclosing_repository,
-            git::commands::git_init_project,
-            git::commands::git_probe,
-            git::commands::git_init,
-            git::commands::git_set_remote,
-            git::commands::git_push_only,
-            git::commands::git_history,
-            git::commands::git_change_briefing,
-            git::commands::git_change_briefing_patch,
-            git::commands::git_source_briefing,
-            git::commands::git_source_briefing_patch,
-            git::commands::git_change_release_span,
-            git::commands::git_source_release_span,
-            git::commands::git_change_releases,
-            git::commands::git_source_releases,
-            git::commands::git_change_release_walk,
-            git::commands::git_source_release_walk,
-            git::commands::git_briefing_repositories,
-            git::commands::git_briefing_public_repositories,
-            git::commands::git_briefing_public_inventory,
-            git::commands::git_briefing_pull_descriptions,
-            git::commands::git_briefing_saved_pull_descriptions,
-            git::commands::git_briefing_clear_saved_pulls,
-            git::commands::summary_freshness,
-            git::commands::git_recheck_state,
-            git::commands::git_recheck_diffs,
-            git::commands::git_recheck_marks_hold,
-            git::commands::git_uncommitted_paths,
-            git::commands::git_recheck_commit,
-            git::commands::git_recheck_recover,
-            git::commands::git_recheck_undo,
-            git::commands::git_recheck_causes,
-            git::commands::git_diff,
-            git::commands::git_commit_diff,
-            git::commands::git_repository_changes,
-            git::commands::git_file_lines,
-            git::commands::git_changed_file_count,
-            git::commands::git_commit_chosen,
-            git::commands::git_commit_stop,
-            git::commands::git_open_in_editor,
-            git::commands::git_held_texts,
-            git::commands::git_held_text,
-            git::commands::git_put_back,
-            git::commands::git_discard_ask,
-            git::commands::git_discard,
-            git::commands::git_show_trashed,
-            git::commands::git_stopped,
-            git::commands::git_conflict_lines,
-            git::commands::git_conflict_image,
-            git::commands::git_conflict_settle,
-            git::commands::git_merge_finish,
-            git::commands::git_merge_abort_ask,
-            git::commands::git_merge_abort,
-            git::commands::git_incoming,
-            git::commands::git_identity,
-            git::commands::git_identity_set,
-            git::commands::git_identity_undo,
-            git::commands::git_repository_history,
-            git::commands::git_repository_commit,
-            git::commands::git_pull,
-            git::commands::git_fetch,
-            git::commands::git_restore_file,
-            git::commands::git_document_diff,
+            git_history::commands::git_status,
+            git_history::commands::git_enclosing_repository,
+            git_history::commands::git_init_project,
+            git_history::commands::git_probe,
+            git_history::commands::git_init,
+            git_review::commands::git_set_remote,
+            git_review::commands::git_push_only,
+            git_history::commands::git_history,
+            git_history::commands::git_change_briefing,
+            git_history::commands::git_change_briefing_patch,
+            git_history::commands::git_source_briefing,
+            git_history::commands::git_source_briefing_patch,
+            git_history::commands::git_change_release_span,
+            git_history::commands::git_source_release_span,
+            git_history::commands::git_change_releases,
+            git_history::commands::git_source_releases,
+            git_history::commands::git_change_release_walk,
+            git_history::commands::git_source_release_walk,
+            git_history::commands::git_briefing_repositories,
+            git_history::commands::git_briefing_public_repositories,
+            git_history::commands::git_briefing_public_inventory,
+            git_history::commands::git_briefing_pull_descriptions,
+            git_history::commands::git_briefing_saved_pull_descriptions,
+            git_history::commands::git_briefing_clear_saved_pulls,
+            document_recheck::commands::summary_freshness,
+            document_recheck::commands::git_recheck_state,
+            document_recheck::commands::git_recheck_diffs,
+            document_recheck::commands::git_recheck_marks_hold,
+            document_recheck::commands::git_uncommitted_paths,
+            document_recheck::commands::git_recheck_commit,
+            document_recheck::commands::git_recheck_recover,
+            document_recheck::commands::git_recheck_undo,
+            document_recheck::commands::git_recheck_causes,
+            git_history::commands::git_diff,
+            git_history::commands::git_commit_diff,
+            git_review::commands::git_repository_changes,
+            git_review::commands::git_file_lines,
+            git_review::commands::git_changed_file_count,
+            git_review::commands::git_commit_chosen,
+            git_review::commands::git_commit_stop,
+            git_review::commands::git_open_in_editor,
+            git_review::commands::git_held_texts,
+            git_review::commands::git_held_text,
+            git_review::commands::git_put_back,
+            git_review::commands::git_discard_ask,
+            git_review::commands::git_discard,
+            git_review::commands::git_show_trashed,
+            stopped_merge::commands::git_stopped,
+            stopped_merge::commands::git_conflict_lines,
+            stopped_merge::commands::git_conflict_image,
+            stopped_merge::commands::git_conflict_settle,
+            stopped_merge::commands::git_merge_finish,
+            stopped_merge::commands::git_merge_abort_ask,
+            stopped_merge::commands::git_merge_abort,
+            git_history::commands::git_incoming,
+            git_review::commands::git_identity,
+            git_review::commands::git_identity_set,
+            git_review::commands::git_identity_undo,
+            git_history::commands::git_repository_history,
+            git_history::commands::git_repository_commit,
+            git_review::commands::git_pull,
+            git_review::commands::git_fetch,
+            git_review::commands::git_restore_file,
+            git_review::commands::git_document_diff,
             agent_setup::mcp_bundled_server,
             connectors::discover_mcp_connectors,
             connectors::runtimes::resolve_connector_runtimes,
@@ -1094,7 +1113,7 @@ pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_fi
     of_the_list: &harness_conflicts::holds_secrets,
     of_name: &|name| PrivateName::of(name).map(withheld_for),
     of_origin: &|changed| {
-        let text = git::TextOfTask {
+        let text = TextOfTask {
             worktree: changed.folder,
             since: changed.since,
             names: changed.names,
@@ -1120,9 +1139,9 @@ fn withheld_for(name: PrivateName) -> Withheld {
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
-    environment: git::environment_before_hardening,
+    environment: environment_before_hardening,
     base_line: |read| {
-        let found = git::base_line(&|args| read(args))?;
+        let found = base_line(&|args| read(args))?;
         Some(started_work::BaseLine {
             branch: found.branch,
             reference: found.reference,
@@ -1146,7 +1165,7 @@ const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
             })
         },
         path_in: code_reader::linked_file::path_in,
-        can_be_committed: git::can_be_committed,
+        can_be_committed,
     };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
@@ -1157,7 +1176,7 @@ fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) 
     door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        finish_work(door, actor_kit::blocking::EXIT_DRAIN_LIMIT, git::end_runs())
+        finish_work(door, actor_kit::blocking::EXIT_DRAIN_LIMIT, end_runs())
     } else {
         CutShort::NOTHING
     }
@@ -1479,18 +1498,18 @@ mod startup_tests {
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
-             clear_kept_indexes:git::clear_kept_indexes,chosen_projects,})",
-            "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
+             clear_kept_indexes,chosen_projects,})",
+            "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
-            "|folder|{git::find_repo_root(folder).ok().flatten()});",
+            "|folder|{find_repo_root(folder).ok().flatten()});",
             "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
              open_as_text:app_shell::open_in_editor::open_as_text,};",
             "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,\
              open_as_text:app_shell::open_in_editor::open_as_text,};",
-            "manage(git::ToolReplies(vault_agent_tools::replies_sent_in))",
+            "manage(ToolReplies(vault_agent_tools::replies_sent_in))",
             "letlaunched=app_shell::webview_verify::launch_folders();",
-            "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
+            "std::thread::spawn(move||{sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
@@ -1590,14 +1609,14 @@ mod quit_tests {
 
         let vault = folder.to_string_lossy().into_owned();
         let one = serde_json::from_value(json!([{ "path": "one.md" }])).unwrap();
-        let shown = git::commands::git_file_lines(vault.clone(), None, one, Vec::new());
+        let shown = git_review::commands::git_file_lines(vault.clone(), None, one, Vec::new());
         let shown = json!(shown.unwrap());
         let stamp = shown[0]["stamp"].as_str().expect("its stamp");
         let chosen = json!([{ "path": "one.md", "oldPath": null, "stamp": stamp }]);
         let chosen = serde_json::from_value(chosen).unwrap();
         let branch = Some("main".to_string());
         // Asked on this thread, whose own count of what runs the quit below reads.
-        let mut committing = Box::pin(git::commands::git_commit_chosen(
+        let mut committing = Box::pin(git_review::commands::git_commit_chosen(
             vault,
             "Mine".into(),
             None,
@@ -1617,7 +1636,7 @@ mod quit_tests {
         }
 
         let door = act_door::Door::without_a_log(act_door::Turns::of_the_app());
-        let cut_short = finish_work(&door, Duration::from_millis(10), git::end_runs());
+        let cut_short = finish_work(&door, Duration::from_millis(10), end_runs());
         assert_eq!(cut_short, CutShort::NOTHING);
         assert_eq!(json!(block_on(committing).unwrap())["state"], "stopped");
         let hook = fs::read_to_string(&pid).unwrap();

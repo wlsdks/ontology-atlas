@@ -80,7 +80,7 @@ fn production_sources(dir: &Path, out: &mut Vec<String>) {
 #[test]
 fn a_request_names_the_app_s_own_version() {
     assert_eq!(
-        model_calls::http::USER_AGENT,
+        crate::USER_AGENT,
         concat!("ontology-atlas/", env!("CARGO_PKG_VERSION"))
     );
 }

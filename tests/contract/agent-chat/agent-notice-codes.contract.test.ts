@@ -29,7 +29,8 @@ function productionFiles(dir: string): string[] {
 }
 
 const llmFiles = [
-  ...['src-tauri/src', AGENT_DIR].flatMap((dir) => [join(repoRoot, dir, 'llm.rs'), ...productionFiles(join(repoRoot, dir, 'llm'))]),
+  join(repoRoot, AGENT_DIR, 'llm.rs'),
+  ...productionFiles(join(repoRoot, AGENT_DIR, 'llm')),
   ...productionFiles(join(repoRoot, CALLS_DIR)),
 ];
 

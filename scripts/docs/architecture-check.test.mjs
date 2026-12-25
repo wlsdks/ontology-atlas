@@ -188,18 +188,14 @@ test('R-CHECK-1: a rule held by review says why', () => {
   assert.deepEqual(listed(rulebookRows(files()[RULEBOOK]), 'S10'), ['R-ERR-1: planned, S10', 'R-ERR-2: planned, S10', 'I1: planned, S10']);
 });
 
-const lists = ({ commands = ['old'], modules = ['git', 'vault'], edges = ['git -> vault'], area_edges = ['git-review -> git-calls', 'work-screen -> git-calls'], shell_commands = [] } = {}) =>
-  Object.entries({ commands, shell_commands, modules, edges, area_edges }).map(([list, names]) => `${list} = [\n${names.map((name) => `    "${name}",\n`).join('')}]\n`).join('\n');
+const lists = ({ commands = ['old'], area_edges = ['git-review -> git-calls', 'work-screen -> git-calls'], shell_commands = [] } = {}) =>
+  Object.entries({ commands, shell_commands, area_edges }).map(([list, names]) => `${list} = [\n${names.map((name) => `    "${name}",\n`).join('')}]\n`).join('\n');
 
-test('R1, T20 and R11: a line that joins a closed list of shrinking-lists.toml is refused', () => {
+test('R1: a line that joins a closed list of shrinking-lists.toml is refused', () => {
   const joined = (after, checks = {}) => joinedLines(lists(), lists(after), checks);
-  assert.deepEqual(joined({ commands: [], modules: ['git'], edges: [], shell_commands: ['tray'] }), []);
+  assert.deepEqual(joined({ commands: [], shell_commands: ['tray'] }), []);
   only(joined({ commands: ['old', 'new_one'] }), /^\[R1\] `new_one` joined `commands` of .*pnpm operation:new/);
   only(joined({ commands: ['new_one'] }), /^\[R1\]/);
-  only(joined({ modules: ['git', 'vault', 'lamp'] }), /^\[T20\] `lamp` joined `modules`.*a new domain starts as a crate/);
-  only(joined({ edges: ['git -> vault', 'vault -> git'] }), /^\[R11\] `vault -> git` joined `edges`.*pass the value in/);
-  assert.deepEqual(joined({ modules: ['git', 'folder'], edges: ['git -> folder'] }), [], 'a module renamed');
-  only(joined({ modules: ['git', 'folder'], edges: ['git -> folder', 'folder -> git'] }), /^\[R11\] `folder -> git`/);
   assert.deepEqual(joinedLines(null, lists({ commands: ['new_one'] }), {}), [], 'with nothing to compare with it says nothing');
 });
 

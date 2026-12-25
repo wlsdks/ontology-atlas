@@ -373,11 +373,11 @@ test("authorityOfBaseUrl matches the Rust host_of split", () => {
 test("installed-app AI settings driver measures the model list and says when its address is missing", () => {
   // The probe scripts live in webview_verify/; reading only Rust would pass on an empty haystack.
   const tauriLib = [
-    fs.readFileSync("src-tauri/src/webview_verify/mod.rs", "utf8"),
+    fs.readFileSync("src-tauri/src/app_shell/webview_verify.rs", "utf8"),
     ...fs
-      .readdirSync("src-tauri/src/webview_verify")
+      .readdirSync("src-tauri/src/app_shell/webview_verify")
       .filter((name) => name.endsWith(".js"))
-      .map((name) => fs.readFileSync(`src-tauri/src/webview_verify/${name}`, "utf8")),
+      .map((name) => fs.readFileSync(`src-tauri/src/app_shell/webview_verify/${name}`, "utf8")),
   ].join("\n");
 
   // Re-clicking a toggle control on every poll just opens and closes it repeatedly.
@@ -422,7 +422,7 @@ test("model list row cap matches the shipped rule", () => {
  * polls before calling it a failure; the contract names the same number in its message.
  */
 test("browser page grace period matches the verifier script", () => {
-  const source = fs.readFileSync("src-tauri/src/webview_verify/ai_settings_verify.js", "utf8");
+  const source = fs.readFileSync("src-tauri/src/app_shell/webview_verify/ai_settings_verify.js", "utf8");
   const match = source.match(/const BROWSER_PAGE_GRACE_POLLS = (\d+);/);
   assert.ok(match, "ai_settings_verify.js should declare BROWSER_PAGE_GRACE_POLLS");
   assert.equal(Number(match[1]), AI_SETTINGS_BROWSER_PAGE_GRACE_POLLS);

@@ -6,7 +6,7 @@
 //   pnpm operation:new -- --domain=machine-facts --belongs-to=machine --kind=query --name=… --summary='…'
 //   pnpm operation:new -- --domain=running-board --composition --kind=fetch --name=… --summary='…'
 //   pnpm operation:new -- --domain=desk-lamp --feature --kind=cue --name=lamp_flash --summary='…'
-//   pnpm operation:new -- --domain=git --kind=act --changes=no-way-back|repository|file --name=… --summary='…'
+//   pnpm operation:new -- --domain=git-review --kind=act --changes=no-way-back|repository|file --name=… --summary='…'
 //   … --dry-run      # list what it would write, and write nothing
 //
 // `--domain` is a service crate, or a module or a composition of the app crate. One that is none of
@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
-import { CONTRACT, appModule, composition, domains, feature, operationsOf, ownCrate } from './contract.mjs';
+import { CONTRACT, appModule, commandsOf, composition, domains, feature, operationsOf, ownCrate } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
@@ -299,16 +299,16 @@ function byFile(edits) {
   return [...files.values()];
 }
 
-/** A change of a repository: a command of a module of the app, since only a command of the app takes a turn. */
+/** A change of a repository: a command of a crate cut from the app, since only a command takes a turn. */
 function planTurn({ domain, name, summary, feature: isFeature, composition: isComposition, 'belongs-to': belongsTo }, root) {
-  const { folder, crate } = appModule(domain);
-  const moduleFile = [`${folder}.rs`, `${folder}/mod.rs`].find((file) => existsSync(path.join(root, file)));
-  const goes = 'a change of a repository is a command of the module of the app that owns it';
-  if (isFeature) throw new Error(`${goes}, so it stays when the feature leaves: write it with --domain=<that module>, as git, without --feature, and ask it from the page side of the feature`);
-  if (isComposition || belongsTo || !moduleFile) throw new Error(`${goes}: --domain must be one that is there, as git, and \`${domain}\` is none`);
+  const crate = commandsOf(root, domain);
+  const goes = 'a change of a repository is a command of the crate that owns it';
+  if (isFeature) throw new Error(`${goes}, so it stays when the feature leaves: write it with --domain=<that crate>, as git-review, without --feature, and ask it from the page side of the feature`);
+  if (isComposition || belongsTo || !crate) throw new Error(`${goes}: --domain must be one with a \`commands.rs\`, as git-review, and \`${domain}\` is none`);
+  const { folder } = ownCrate(domain, crate);
   const template = readFileSync(path.join(root, `${TEMPLATES}/new_turn.rs`), 'utf8');
   const itsTests = `\n#[cfg(test)]\n#[path = "${name}_tests.rs"]\nmod tests;\n`;
-  const handler = `            ${snake(domain)}::${name}::${name},`;
+  const handler = `            ${snake(crate)}::commands::${name},`;
   const command = `  "${name}",`;
   const afterHead = (head, line) => (text) => {
     if (!text.includes(head)) throw new Error(`no \`${head.trim()}\` to add a line to`);
@@ -316,11 +316,12 @@ function planTurn({ domain, name, summary, feature: isFeature, composition: isCo
   };
   return {
     creates: [
-      { path: `${folder}/${name}.rs`, text: `${template}${itsTests}`.replaceAll('new_turn', name).replaceAll('new-turn', name.replaceAll('_', '-')).replace('What it answers.', () => summary) },
+      { path: `${folder}/${name}.rs`, text: `${template}${itsTests}`.replaceAll('pub(crate)', 'pub').replaceAll('new_turn', name).replaceAll('new-turn', name.replaceAll('_', '-')).replace('What it answers.', () => summary) },
       { path: `${folder}/${name}_tests.rs`, text: ['looks_again_once_it_holds_the_turn', 'says_what_it_refuses'].map((rest) => stub(`${name}_tests.rs`, `${name}_${rest}`)).join('\n') },
     ],
     edits: byFile([
-      modulesIn(moduleFile, [`pub(crate) mod ${name};`]),
+      modulesIn(`${folder}/lib.rs`, [`mod ${name};`]),
+      { path: `${folder}/commands.rs`, lines: [`pub use super::${name}::*;`], into: (text) => `${text.trimEnd()}\npub use super::${name}::*;\n` },
       { path: APP_ROOT, lines: [handler], into: afterHead('tauri::generate_handler![\n', handler) },
       { path: LISTS, lines: [command], into: (text) => withCommand(text, command) },
     ]),

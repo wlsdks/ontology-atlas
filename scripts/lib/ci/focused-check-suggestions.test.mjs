@@ -442,7 +442,7 @@ describe('focused check suggestions', () => {
   });
 
   it('routes an installed-app DOM probe change to the suite that evaluates the probe', () => {
-    const result = suggestFocusedChecks(['src-tauri/src/webview_verify/dom_marker_probe.js']);
+    const result = suggestFocusedChecks(['src-tauri/src/app_shell/webview_verify/dom_marker_probe.js']);
 
     assert.ok(
       result.commands.some((row) => row.command === 'pnpm test:desktop:check'),
@@ -544,7 +544,7 @@ describe('focused check suggestions', () => {
   });
 
   it('runs the native bridge tests for code split out of the crate root', () => {
-    for (const path of ['src-tauri/crates/vault-screens/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs', 'src-tauri/crates/source-library/src/project_source/screen.rs']) {
+    for (const path of ['src-tauri/crates/vault-screens/src/open_vault/edit.rs', 'src-tauri/src/app_shell/webview_verify.rs', 'src-tauri/crates/source-library/src/project_source/screen.rs']) {
       assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:desktop:bridge'), path);
     }
   });

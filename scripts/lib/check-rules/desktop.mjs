@@ -113,7 +113,7 @@ export const rules = [
       /^scripts\/lib\/web\/(?:built-folders|website-only-files)\.mjs$/,
       /^scripts\/verify-macos\/verify-macos-app-launch(?:\.[^/]+)?\.mjs$/,
       /^scripts\/lib\/verify-macos\/[^/]+\.mjs$/,
-      /^src-tauri\/src\/webview_verify\/[^/]+\.js$/,
+      /^src-tauri\/src\/app_shell\/webview_verify\/[^/]+\.js$/,
       /^scripts\/verify-macos\/verify-macos-dmg\.mjs$/,
       /^scripts\/verify-macos\/verify-macos-install-smoke\.mjs$/,
       /^scripts\/lib\/macos-artifact\/macos-dmg-layout\.(?:mjs|test\.mjs)$/,
@@ -167,7 +167,7 @@ export const rules = [
     reason: 'native macOS vault bridge changed',
     matches: [
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-[a-z-]+(?:\.test)?\.ts$/,
-      /^src-tauri\/src\/(?:lib\.rs|(?:app_shell|webview_verify)\/[^/]+\.rs)$/,
+      /^src-tauri\/src\/(?:lib|app_shell\/(?:webview_verify\/)?[^/]+)\.rs$/,
       /^src-tauri\/crates\/vault-screens\/src\/open_vault\/(?:document_answers|edit|for_you|history_stamp|map_analysis_record|recorded_unknowns)\.rs$/,
       /^src-tauri\/crates\/granted-vault\/src\/(?:[^/]+|index\/rows|temporary_files\/[^/]+)\.rs$/,
       /^src-tauri\/crates\/agent-hosting\/src\/acp\/(?:runtime|session)\.rs$/,

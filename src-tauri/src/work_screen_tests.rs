@@ -19,10 +19,10 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 
 use crate::acp::session::AcpSessions;
-use crate::git::{PageIndexes, changed_file_count};
 use crate::transports::page::tests::MINT;
 use crate::verbatim;
 use crate::work_status::{self, Owners};
+use crate::{PageIndexes, changed_file_count};
 
 const PERSON: u32 = 501;
 
