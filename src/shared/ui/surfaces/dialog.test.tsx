@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "./dialog";
 
@@ -105,6 +105,13 @@ describe("Dialog modality contract", () => {
     });
   });
 
+  it("stays open when a second quick press lands on the scrim, though it counts as a click of its own", () => {
+    render(<Harness />);
+    const dialog = openDialog();
+    fireEvent.click(dialog.parentElement as HTMLElement, { detail: 1 });
+    expect(screen.queryByRole("dialog")).toBe(dialog);
+  });
+
   it("stays open when the second press of the double click that opened it lands on the scrim", () => {
     render(<Harness />);
     const dialog = openDialog();
@@ -119,7 +126,10 @@ describe("Dialog modality contract", () => {
     fireEvent.click(dialog);
     fireEvent.click(screen.getByTestId("inner-first"));
     expect(closed).toBe(0);
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 600);
     fireEvent.click(dialog.parentElement as HTMLElement);
+    vi.restoreAllMocks();
     expect(closed).toBe(1);
   });
 
