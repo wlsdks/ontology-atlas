@@ -265,7 +265,7 @@ impl AcpSessions {
     }
 
     /// A session with no process behind it, working in `folder`, for the fix when there is one.
-    #[cfg(any(test, feature = "test-hooks"))]
+    #[cfg(any(test, all(unix, feature = "test-hooks")))]
     pub(in crate::acp) fn run_in(
         &self,
         session_id: &str,

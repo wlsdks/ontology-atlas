@@ -1,7 +1,7 @@
 //! What Cargo builds left in the worktrees of a repository, and the clear of it by a press or a rule.
 #![deny(unsafe_code)]
 #![cfg_attr(
-    test,
+    all(test, target_os = "macos"),
     expect(
         clippy::disallowed_methods,
         clippy::disallowed_types,
@@ -9,7 +9,7 @@
     )
 )]
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 use ::test_folder;
 #[cfg(test)]
 use test_git_settings as _;

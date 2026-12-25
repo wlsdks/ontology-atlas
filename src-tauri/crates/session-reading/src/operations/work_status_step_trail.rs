@@ -4,9 +4,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
+use crate::step_trail::{self, StepTrailRead};
 use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::running::Running;
-use crate::step_trail::{self, StepTrailRead};
 
 /// From memory alone. `None` until the steps read is on.
 pub(crate) struct WorkStatusStepTrail;

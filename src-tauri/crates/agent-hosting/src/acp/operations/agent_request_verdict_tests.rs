@@ -9,8 +9,8 @@ use crate::acp::session::AcpSessions;
 #[cfg(unix)]
 use crate::acp::session::fix_scope::fixture::FixFixture;
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
-use crate::test_folder::TestFolder;
 use crate::acp::test_support::MINT;
+use crate::test_folder::TestFolder;
 use granted_vault::{EnforcedScope, initialize_undo_store};
 use workarounds::fix_worktree::FixStarts;
 

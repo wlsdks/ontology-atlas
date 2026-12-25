@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 
+use crate::build_output::{Amount, BuildOutput, BuildOutputRuleSet as RuleNow, RuleNotSet};
 use agents_at_work::asked_repository::AskedRepository;
-use crate::build_output::{BuildOutput, Amount, BuildOutputRuleSet as RuleNow, RuleNotSet};
 
 /// A person's consent, and so an act: from its line on, Atlas clears build output with no press.
 pub(crate) struct BuildOutputRuleSet;

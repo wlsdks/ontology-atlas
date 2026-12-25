@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
-use agents_at_work::asked_repository::AskedRepository;
 use crate::build_output::{BuildOutput, BuildOutputRead as Told, WhyNotOffered};
+use agents_at_work::asked_repository::AskedRepository;
 
 pub(crate) struct BuildOutputRead;
 

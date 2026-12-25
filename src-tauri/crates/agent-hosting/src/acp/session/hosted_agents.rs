@@ -32,7 +32,7 @@ impl HostedAgents {
         Self(Arc::new(app.clone()))
     }
 
-    #[cfg(any(test, feature = "test-hooks"))]
+    #[cfg(any(test, all(unix, feature = "test-hooks")))]
     pub(in crate::acp) fn through(app: impl AgentsOfTheApp + 'static) -> Self {
         Self(Arc::new(app))
     }

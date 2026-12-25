@@ -19,7 +19,6 @@ use super::{PageTransport, catalogue_of};
 use crate::acp::session::AcpSessions;
 
 pub(crate) mod acts;
-#[cfg(unix)]
 mod streams;
 
 /// The process has one page mint, so every transport here shares it.

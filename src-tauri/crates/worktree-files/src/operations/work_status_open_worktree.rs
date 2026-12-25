@@ -3,11 +3,11 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Moment, Operation, Subject, wire};
 
+use crate::activity::stamps::stamp_with_unfinished;
+use agents_at_work::running::Running;
+use agents_at_work::worktrees_listed::worktree_at;
 use git_calls::worktree_places::worktree_folders;
 use granted_vault::AskedVault;
-use crate::activity::stamps::stamp_with_unfinished;
-use agents_at_work::worktrees_listed::worktree_at;
-use agents_at_work::running::Running;
 
 /// Spawns no process but the pulse's `git check-ignore`. The Git screen reads the changed files again
 /// only when this moved, or on its beat. `None` outside a repository.
@@ -52,7 +52,8 @@ impl Fetches<WorkStatusOpenWorktree> for Running {
         budget: &Budget,
     ) -> Result<Option<OpenWorktree>, Halt<Infallible>> {
         let vault = input.vault_path.granted().ok();
-        let Some(top) = vault.and_then(|vault| git_calls::repo::top_without_git(&vault.into_path()))
+        let Some(top) =
+            vault.and_then(|vault| git_calls::repo::top_without_git(&vault.into_path()))
         else {
             return Ok(None);
         };

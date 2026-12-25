@@ -2,7 +2,6 @@ use std::convert::Infallible;
 
 use atlas_contract::{Cue, Gives, Operation, wire};
 
-
 use crate::build_output::BuildOutput;
 
 /// A cue and no act: it changes nothing on the disk and only leaves folders alone, so it needs no line

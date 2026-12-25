@@ -3,8 +3,8 @@ use std::time::SystemTime;
 use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 
-use agents_at_work::asked_repository::AskedRepository;
 use crate::build_output::{BuildOutput, BuildOutputStep, ClearedFolder, Folder, FolderNotCleared};
+use agents_at_work::asked_repository::AskedRepository;
 
 pub(crate) struct BuildOutputClear;
 

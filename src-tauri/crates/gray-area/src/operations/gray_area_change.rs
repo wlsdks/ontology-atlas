@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
-use git_calls::repo::verify_identity;
 use crate::changed_code::{ChangeRead, ChangedSince, read_change};
 use crate::reads::Reads;
+use git_calls::repo::verify_identity;
 use granted_vault::resolve_binding;
 use granted_vault::{AskedVault, GrantedVault, VaultRefused};
 

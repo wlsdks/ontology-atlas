@@ -20,15 +20,16 @@ use agent_hosting::{acp, connectors};
 use atlas_contract::coded_error;
 use connected_code::code_reader;
 use document_recheck::KeptDates;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use git_calls::test_git;
+#[cfg(target_os = "macos")]
+use git_calls::worktree_places::worktree_folders;
 use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
     repo::find_repo_root,
     runner::{end_runs, environment_before_hardening},
-    worktree_places::worktree_folders,
 };
 use git_history::ToolReplies;
 #[cfg(test)]

@@ -12,9 +12,12 @@
     test,
     expect(
         clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "a test makes its repository with the plain Git and stands a server beside it"
+        reason = "a test makes its repository with the plain Git"
     )
+)]
+#![cfg_attr(
+    all(test, unix),
+    expect(clippy::disallowed_types, reason = "a test stands a server beside it")
 )]
 
 #[cfg(test)]

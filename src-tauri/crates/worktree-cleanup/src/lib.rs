@@ -1,7 +1,7 @@
 //! The one press that removes the worktrees and branches a base branch already holds, and Put back.
 #![deny(unsafe_code)]
 #![cfg_attr(
-    test,
+    all(test, unix),
     expect(
         clippy::disallowed_methods,
         clippy::disallowed_types,
@@ -9,9 +9,9 @@
     )
 )]
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use ::test_folder;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use git_calls::test_git;
 #[cfg(test)]
 use test_git_settings as _;

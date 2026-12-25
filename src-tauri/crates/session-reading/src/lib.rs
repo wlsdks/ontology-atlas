@@ -5,7 +5,7 @@
 //! - `command_line`: the one rule by which a command is shown, without its secrets.
 #![deny(unsafe_code)]
 #![cfg_attr(
-    test,
+    all(test, target_os = "macos"),
     expect(
         clippy::disallowed_methods,
         clippy::needless_pass_by_value,
@@ -13,18 +13,18 @@
     )
 )]
 #![cfg_attr(
-    any(test, target_os = "macos"),
+    target_os = "macos",
     expect(
         clippy::disallowed_types,
         reason = "the session list starts its program here, and a test one in its place"
     )
 )]
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use ::test_folder;
 #[cfg(test)]
 use test_git_settings as _;
-#[cfg(all(test, unix))]
+#[cfg(all(test, target_os = "macos"))]
 use test_git_settings as test_program;
 
 pub mod agent_sessions;

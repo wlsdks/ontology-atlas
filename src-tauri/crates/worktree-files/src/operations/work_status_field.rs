@@ -4,8 +4,8 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
-use agents_at_work::asked_repository::AskedRepository;
 use crate::field::{self, FieldRead, MAX_SIDE_PX, MIN_SIDE_PX};
+use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::running::Running;
 
 pub(crate) struct WorkStatusField;

@@ -18,7 +18,7 @@
 
 #[cfg(test)]
 use ::test_folder;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use git_calls::test_git;
 #[cfg(test)]
 use test_git_settings as _;

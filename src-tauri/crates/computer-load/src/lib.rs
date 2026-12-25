@@ -8,14 +8,17 @@
     test,
     expect(
         clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "a test starts a program and may wait on it: the test runner ends one that hangs"
+        reason = "a test may wait on the program it started: the test runner ends one that hangs"
     )
+)]
+#![cfg_attr(
+    all(test, unix),
+    expect(clippy::disallowed_types, reason = "a test starts a program")
 )]
 
 #[cfg(test)]
 use test_git_settings as _;
-#[cfg(all(test, unix))]
+#[cfg(all(test, target_os = "macos"))]
 use test_git_settings as test_program;
 
 #[cfg(test)]

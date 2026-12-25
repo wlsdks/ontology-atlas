@@ -5,10 +5,10 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
-use agents_at_work::asked_repository::AskedRepository;
 use crate::load::LoadAnswer;
 use crate::load::shown::{Shown, load_shown};
 use crate::this_computer::ThisComputer;
+use agents_at_work::asked_repository::AskedRepository;
 
 /// Read at most once in 4 s, for every repository together. `None` until switched on; where this
 /// system has no load source, an unknown answer with its reason.

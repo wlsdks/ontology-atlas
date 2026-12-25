@@ -4,8 +4,8 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
-use agents_at_work::asked_repository::AskedRepository;
 use crate::field::{self, FieldLightsRead};
+use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::running::Running;
 
 /// A join in memory, after one `git ls-files` for each worktree whose list is due.

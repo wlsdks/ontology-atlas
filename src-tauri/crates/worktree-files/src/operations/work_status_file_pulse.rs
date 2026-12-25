@@ -4,8 +4,8 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
-use agents_at_work::asked_repository::AskedRepository;
 use crate::file_pulse::PulseRead;
+use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::running::Running;
 
 /// Watches the folders asked for that Git lists for the repository, one watcher for all, and answers
@@ -45,8 +45,8 @@ impl Fetches<WorkStatusFilePulse> for Running {
     ) -> Result<Option<PulseRead>, Halt<Infallible>> {
         #[cfg(target_os = "macos")]
         {
-            use git_calls::worktree_places::worktree_folders;
             use crate::file_pulse;
+            use git_calls::worktree_places::worktree_folders;
             Ok(input.repository_path.granted().ok().and_then(|root| {
                 file_pulse::pulse_read(
                     worktree_folders(&root),

@@ -3,7 +3,6 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, ByteSize, Fetch, Fetches, Halt, Operation, wire};
 
-
 use crate::build_output::BuildOutput;
 
 pub(crate) struct BuildOutputRuleNews;

@@ -16,7 +16,7 @@
     reason = "the ignore check and the listing of files each start their program here"
 )]
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use git_calls::test_git;
 #[cfg(test)]
 use test_git_settings as _;

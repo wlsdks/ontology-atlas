@@ -20,12 +20,9 @@ pub mod writes {
 
     /// What an Undo did, as on macOS.
     #[derive(Debug, Clone, PartialEq)]
-    #[expect(
-        clippy::option_option,
-        reason = "the outer None is not asked or not read, the inner None is asked and empty"
-    )]
     pub struct Undone {
         pub result: Result<(), WriteError>,
+        /// The outer `None` is not asked or not read, the inner one is asked and empty.
         pub index_left: Option<Option<String>>,
     }
 
