@@ -143,7 +143,7 @@ export function TopologyAgentDock({
   const { meaningAnalysisContext, analysisCapture, captureTaskBaseline } = topologyTurnCapture;
   const { edgePanelModel, setAcpRelationPreview } = topologyAuthoring;
   const draftStore = useMemo(() => createChatDraftStore(gitVaultPath && `map:${gitVaultPath}`), [gitVaultPath]);
-  const keepWaitingDraft = useCallback((text: string) => draftStore.write({ text, prefillNonce: null }), [draftStore]);
+  const preparedRequest = vaultAgentPrefill ?? askPrefill;
   const draftContextKey=JSON.stringify([gitVaultPath,vaultAgentPrefill?.nonce,investigationBasis?.nonce]);
   const [draftContext,setDraftContext]=useState<ChatDraftPresence>(null);
   const handleDraftPresence = useMemo(
@@ -218,7 +218,8 @@ export function TopologyAgentDock({
     mcpServers={acpMcpServers}
     sessionEnabled={acpChatOpen || checkGoesOn}
     resumeLatest
-    prefillRequest={vaultAgentPrefill ?? askPrefill}
+    prefillRequest={preparedRequest}
+    isBoxElsewhere={keyChatOpen}
     openingRequest={agentOpeningRequest}
     requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
     draftStore={draftStore}
@@ -288,10 +289,10 @@ export function TopologyAgentDock({
           resizeHandle={
             <AcpChatResizeHandle width={chatWidth.width} onWidth={chatWidth.setWidth} onCommit={chatWidth.commitWidth} />
           }
-          prefillRequest={vaultAgentPrefill ?? askPrefill}
+          prefillRequest={preparedRequest}
           takesFocusOnOpen={takesFocusOnOpen}
           putAway={conversationPutAway}
-          onWaitingDraft={keepWaitingDraft}
+          draftStore={draftStore}
         />
       </SilentSuspense>
     </ErrorBoundary>

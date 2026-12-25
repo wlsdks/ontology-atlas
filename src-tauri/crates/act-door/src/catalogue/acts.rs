@@ -20,11 +20,19 @@ use crate::{Defect, Door, Failure, OfferId, Performs};
 const OFFER_AGAIN: Duration = Duration::from_mins(1);
 
 /// A press that has not begun: its transport says first where each step goes.
-pub struct PendingPress(Box<dyn FnOnce(OnStep) -> PendingFetch + Send>);
+pub struct PendingPress {
+    request: OfferId,
+    begin: Box<dyn FnOnce(OnStep) -> PendingFetch + Send>,
+}
 
 impl PendingPress {
+    /// The request it is a part of, which its line in the act log names too.
+    pub fn request(&self) -> OfferId {
+        self.request
+    }
+
     pub fn telling(self, on_step: OnStep) -> PendingFetch {
-        (self.0)(on_step)
+        (self.begin)(on_step)
     }
 }
 
@@ -100,14 +108,17 @@ impl CatalogueBuilder {
                     }
                     Asked::Press { id, .. } => {
                         let id = OfferId::parse(id.as_str()).ok_or(DoorCode::OfferExpired)?;
-                        Dispatched::Acting(PendingPress(Box::new(move |on_step| {
-                            PendingFetch(Box::pin(pressed(
-                                door,
-                                Door::press_of::<A, P>,
-                                id,
-                                on_step,
-                            )))
-                        })))
+                        Dispatched::Acting(PendingPress {
+                            request: id,
+                            begin: Box::new(move |on_step| {
+                                PendingFetch(Box::pin(pressed(
+                                    door,
+                                    Door::press_of::<A, P>,
+                                    id,
+                                    on_step,
+                                )))
+                            }),
+                        })
                     }
                 })
             }),

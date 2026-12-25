@@ -29,3 +29,19 @@ it('names an open tab in the language read now, before its document is opened ag
   act(() => rerender());
   expect(result.current.openDocTabs[0].title).toBe('Pay');
 });
+
+it('names the open document among the tabs once its file is gone, and closing that tab leads to another', () => {
+  storeDocTabs('shop', [{ slug: pay.slug, title: 'Pay', lastActivatedAt: 1 }]);
+  const slugs = new Set([pay.slug]);
+  const gone = { slug: 'domains/desk', title: 'Desk', frontmatter: {} } as unknown as VaultDoc;
+  const args = {
+    address: { writeAddress: vi.fn() },
+    vault: { vaultSlugs: slugs, scopedDocSlugs: slugs, listsSettled: true, normalizedQuerySlug: gone.slug, selectedSlug: gone.slug, selectedDoc: gone, selectedIsGone: true, docsBySlug: new Map([[pay.slug, pay]]) },
+    src: { recentKey: 'shop', stored: true },
+  } as unknown as Args;
+  const { result } = renderHook(() => useDocTabs(args), { wrapper });
+  expect(result.current.openDocTabs.map((tab) => tab.title)).toEqual(['Pay', 'Desk']);
+  let next: string | null = null;
+  act(() => void (next = result.current.closeDocTabInWorkingSet(gone.slug, gone.slug)));
+  expect(next).toBe(pay.slug);
+});

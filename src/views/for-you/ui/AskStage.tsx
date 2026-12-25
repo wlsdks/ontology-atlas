@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Button } from '@/shared/ui';
 
 import type { ForYouAskRow, ForYouRow, RequestChoice } from '../model/for-you-row';
@@ -120,9 +121,7 @@ function Answers({ row, requests }: { row: ForYouAskRow; requests: RequestAnswer
             aria-describedby={`${id}-${choice}`}
             className={cn('justify-self-start', variant === 'outline' && QUIET_BUTTON)}
             // The press answers the request this button was drawn for; a double click's second press answers nothing.
-            onClick={(event) => {
-              if (event.detail <= 1) requests.onAnswer(row, choice);
-            }}
+            onClick={firstPress(() => requests.onAnswer(row, choice))}
           >
             {label}
           </Button>

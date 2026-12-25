@@ -26,7 +26,8 @@
         "minHeight": 720,
         "center": true,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {

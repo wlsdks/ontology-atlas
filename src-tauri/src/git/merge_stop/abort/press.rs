@@ -21,7 +21,7 @@ use crate::git::merge_stop::stopped::{Merged, Stopped, edited};
 use crate::git::merge_stop::way_back::{IndexBefore, SetAside, clear_folders};
 use crate::git::merge_stop::words;
 use crate::git::repo::unfinished;
-use crate::git::runner::{git_command, run_git_write};
+use crate::git::runner::{check_run, run_git_write};
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
 
@@ -50,7 +50,7 @@ pub(in super::super) fn abort(
     question: &str,
 ) -> Result<Aborted, String> {
     // Refuses a repository with a filter that Atlas does not start, before anything changes.
-    git_command(repo_root, &ABORT)?;
+    check_run(repo_root, &ABORT)?;
     let withheld = withheld(repo_root, &plan.kept)?;
     let committed = tree(repo_root, &stopped.head)?;
     let known = &stopped.index;

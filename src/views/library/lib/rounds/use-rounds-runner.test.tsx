@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
@@ -59,7 +59,8 @@ const h = vi.hoisted(() => ({
   },
   own: { markSelfWrite: vi.fn(), unmarkSelfWrite: vi.fn() },
   agentServer: { launch: { command: '/Applications/Ontology Atlas.app/mcp', args: [] } },
-  connectors: { connectors: [], allowedHere: () => false, isOnHere: () => false },
+  /** What the folder's file holds of servers, all of them allowed here. */
+  servers: [] as object[],
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
   undo: vi.fn(),
@@ -109,7 +110,7 @@ vi.mock('@/features/acp-session', async () => ({
   pathsNamedBy: (await import('@/features/acp-session/model/permissions/permission-request')).pathsNamedBy,
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
   atlasToolMode: (await import('@/features/acp-session/model/permissions/atlas-tool-policy')).atlasToolMode,
-  connectorAcpServers: () => [],
+  connectorAcpServers: (connectors: object[]) => connectors,
   isGuardedRuntime: () => true,
   runtimeOwnsWriteGate: () => true,
   useAcpSession: (options: Record<string, unknown>) => {
@@ -131,7 +132,11 @@ vi.mock('@/features/library', async () => ({
     delete h.files[path];
   }),
 }));
-vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => h.connectors }));
+vi.mock('@/features/mcp-connectors', () => ({
+  /** Read once by who holds the list, as the hook reads the file. */
+  useVaultConnectors: () => useState(() => ({ connectors: h.servers, allowedHere: () => true }))[0],
+  readVaultConnectors: async () => ({ connectors: h.servers, allowedHere: () => true }),
+}));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   detectAcpRuntimes: vi.fn(async () => h.runtimes),
 }));
@@ -246,6 +251,29 @@ describe('a round the folder switched on, on a Mac that never allowed it', () =>
       expect(session.start).toHaveBeenCalledTimes(1);
       expect(result.current.running).toMatchObject({ roundId: 'shared', phase: 'agent' });
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes to the servers the folder has when it begins, not to the ones it had when Atlas opened', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    h.servers = [{ url: 'https://mcp.old.example/mcp' }];
+    try {
+      h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review('mine', 'Tidy the map')] }));
+      h.runtimes = [READY_CLAUDE];
+      const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+      await flush();
+      await flush();
+      h.servers = [{ url: 'https://mcp.new.example/mcp' }, { url: 'https://mcp.allowed-later.example/mcp' }];
+      act(() => { result.current.allow('mine'); });
+      act(() => { result.current.runNow('mine'); });
+      await flush();
+      await flush();
+      expect((h.session as Session).start).toHaveBeenCalledTimes(1);
+      const { mcpServers, readMoreServers } = h.options as { mcpServers: object[]; readMoreServers?: () => Promise<object[]> };
+      expect([...mcpServers, ...(await readMoreServers?.() ?? [])]).toEqual(h.servers);
+    } finally {
+      h.servers = [];
       vi.useRealTimers();
     }
   });

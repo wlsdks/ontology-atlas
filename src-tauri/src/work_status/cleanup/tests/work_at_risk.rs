@@ -200,7 +200,7 @@ fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
         let atlas = Atlas::over(&data_of(&repo));
         let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
         change(&repo, &path);
-        let became = remove(Some("feat/one"), &seen);
+        let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen);
         assert_eq!(became, Became::NotDone(CleanupFailure::Changed), "{what}");
         assert!(path.join("feat-one.md").exists(), "{what}");
     }
@@ -214,7 +214,7 @@ fn a_branch_that_another_worktree_is_on_by_now_stays() {
     let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
     let elsewhere = arg(&repo.dir.join("elsewhere"));
     repo.git(&["worktree", "add", "-q", "--force", &elsewhere, "feat/one"]);
-    let became = remove(Some("feat/one"), &seen);
+    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen);
     assert_eq!(became, Became::Done(CleanupLeft::Branch));
     assert!(!path.exists() && repo.head_of("feat/one").is_some());
 }
@@ -226,6 +226,6 @@ fn a_branch_that_went_meanwhile_is_told_as_gone() {
     let atlas = Atlas::over(&data_of(&repo));
     let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
     repo.git(&["branch", "-q", "-D", "feat/one"]);
-    let became = remove(Some("feat/one"), &seen);
+    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen);
     assert_eq!(became, Became::NotDone(CleanupFailure::Gone));
 }

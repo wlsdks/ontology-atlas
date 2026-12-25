@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { CONSTRUCTION_ROUND_CAP } from '@/features/vault-agent';
 import type { ConnectedCode } from '@/shared/lib/open-vault/tree-facts-protocol';
-import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
+import { ChatChoice } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 export interface BuildOffer {
@@ -26,21 +26,15 @@ export function BuildFromCode({ build }: { build: BuildOffer }) {
           {t('construction.unfinished')}
         </p>
       ) : null}
-      <button
-        type="button"
+      <ChatChoice
         data-testid="construction-action"
         disabled={build.busy}
-        onPointerMove={followChoicePointer}
-        onClick={build.onBuild}
-        className={CHAT_CHOICE_CLASS}
-      >
-        <ChatChoiceFace
-          glyph={<MapGlyph size={ICON_SIZE.md} aria-hidden />}
-          label={t('construction.action')}
-          detail={t('construction.boundary', { destination: build.destination, cap: CONSTRUCTION_ROUND_CAP })}
-          wraps
-        />
-      </button>
+        onChoose={build.onBuild}
+        glyph={<MapGlyph size={ICON_SIZE.md} aria-hidden />}
+        label={t('construction.action')}
+        detail={t('construction.boundary', { destination: build.destination, cap: CONSTRUCTION_ROUND_CAP })}
+        wraps
+      />
     </div>
   );
 }

@@ -21,6 +21,7 @@ export {
 } from './lib/vault-scope-key';
 export { documentDraftScope, documentsWithUnsavedText, draftStorageKey, editorHoldsText, hasStoredDrafts, holdEditorText, inLineFeeds, isEditorHolding, subscribeEditorHolds } from './lib/editor-text';
 export { carryOldDrafts, oldDraftsCarried } from './lib/old-drafts';
+export { documentOfStranded, strandedDocuments, type StrandedDocument } from './lib/stranded-documents';
 export {
   clearEditorDraft,
   draftAfterSave,
@@ -50,4 +51,4 @@ export { projectOfRow, type FolderProject } from './lib/projects/project-of-row'
 export type { VaultOntologyDerivation } from './model/vault-ontology';
 export { movedDocument } from './lib/doc-navigation/moved-document';
 export { isDocumentShown, showDocument } from './lib/doc-navigation/shown-document';
-export { OPENED_FROM_NEEDS_YOU, OPENED_FROM_REVIEW, docsVaultAddress, openedFromProject, parseOpenedFromProject } from './lib/doc-navigation/docs-vault-address';
+export { OPENED_FROM_NEEDS_YOU, OPENED_FROM_REVIEW, docsVaultAddress, isReadInWiki, openedFromProject, parseOpenedFromProject } from './lib/doc-navigation/docs-vault-address';

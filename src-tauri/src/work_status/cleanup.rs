@@ -19,7 +19,7 @@ mod removal;
 pub(super) mod removed;
 #[cfg(test)]
 #[cfg(not(windows))]
-mod tests;
+pub(crate) mod tests;
 #[cfg(windows)]
 mod unsupported;
 

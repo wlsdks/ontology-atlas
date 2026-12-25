@@ -44,6 +44,8 @@ export interface FakeFix {
   agentStart: FixAgentStart | null;
   /** Keeps the fixing conversation at work until `endFixTurn`; without it every turn ends at once. */
   holdsFixTurn?: boolean;
+  /** How many checks end without the result line before one reports it. */
+  silentChecks?: number;
 }
 
 export interface FakeWorkarounds {
@@ -127,10 +129,20 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
         return fix ? Promise.resolve(fix.started) : Promise.reject(new Error("no-repository"));
       case "workarounds_fix_check_prepare":
         endFixAgents();
-        return fix ? Promise.resolve(fix.prepared) : Promise.reject(new Error("worktree-gone"));
-      case "workarounds_fix_judge":
-        judged.push((args.checkLine as string | null) ?? null);
-        return fix ? Promise.resolve(fix.verdict) : Promise.reject(new Error("worktree-gone"));
+        if (!fix) return Promise.reject(new Error("worktree-gone"));
+        // Git takes about this long to commit the fix and check out its base; until then the worktree is not there.
+        return new Promise((resolve) => setTimeout(() => {
+          baseStands = true;
+          resolve(fix.prepared);
+        }, 300));
+      case "workarounds_fix_judge": {
+        const line = (args.checkLine as string | null) ?? null;
+        judged.push(line);
+        endFixAgents();
+        baseStands = false;
+        if (!fix) return Promise.reject(new Error("worktree-gone"));
+        return Promise.resolve(line === null && fix.prepared.checkFiles.length > 0 ? { kind: "notRun", reason: "noReport" } : fix.verdict);
+      }
       default:
         return Promise.resolve(null);
     }
@@ -142,9 +154,15 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
   let heldTurn: (() => void) | null = null;
   /** What each conversation heard and said, which a later agent of the same folder tells again. */
   const told = new Map<string, { cwd: string; updates: unknown[] }>();
-  /** Rust ends the agents of a fix before it commits it (`end_fix_conversations`). */
+  /** The check's worktree on the base stands from the moment a check is prepared until it is judged. */
+  let baseStands = false;
+  let checksLeftSilent = fix?.silentChecks ?? 0;
+  let started = 0;
+  /** Rust ends every agent of a fix, the fixing one and its check's, before it prepares a check and before it judges one (`end_fix_conversations`). */
   const endFixAgents = () => {
-    for (const { channel, cwd } of sessions.values()) if (cwd === fix?.started.worktree) channel.onmessage({ kind: "exit", code: null });
+    const ending = [...sessions.values()];
+    sessions.clear();
+    for (const { channel } of ending) channel.onmessage({ kind: "exit", code: null });
   };
   const agentAnswer = (sessionId: string, line: string) => {
     const session = sessions.get(sessionId)!;
@@ -167,7 +185,9 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
       if (message.method === "session/prompt" && fix) {
         prompts.push({ cwd: session.cwd, text: (message.params?.prompt ?? []).map((block) => block.text ?? "").join("") });
         const checks = session.cwd === fix.prepared.baseWorktree;
-        const text = checks ? `Ran the check on both.\n${fix.checkLine}` : "Changed what made the wait necessary and added a check.";
+        const silent = checks && checksLeftSilent > 0;
+        if (silent) checksLeftSilent -= 1;
+        const text = silent ? "Looked at the check." : checks ? `Ran the check on both.\n${fix.checkLine}` : "Changed what made the wait necessary and added a check.";
         record({ sessionUpdate: "user_message_chunk", content: message.params?.prompt?.[0] });
         const end = () => {
           const answer = { sessionUpdate: "agent_message_chunk", content: { type: "text", text } };
@@ -190,12 +210,15 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
   };
   const fixSession = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
     if (command === "acp_start" && typeof args.fixId === "string") {
-      const sessionId = `fix-session-${sessions.size + 1}`;
+      if (args.cwd === fix?.prepared.baseWorktree && !baseStands) return Promise.reject(new Error("worktree-gone"));
+      started += 1;
+      const sessionId = `fix-session-${started}`;
       sessions.set(sessionId, { channel: args.onEvent as Channel<AgentEvent>, cwd: String(args.cwd) });
       return Promise.resolve(sessionId);
     }
     const sessionId = String(args.sessionId ?? "");
-    if (!sessions.has(sessionId)) return null;
+    if (!/^fix-session-/.test(sessionId)) return null;
+    if (!sessions.has(sessionId)) return Promise.resolve(null);
     if (command === "acp_send") agentAnswer(sessionId, String(args.line ?? "{}"));
     if (command === "acp_fix_agent_start") return Promise.resolve(fix?.agentStart ?? null);
     return Promise.resolve(command === "acp_permission_verdict" ? "ask" : null);

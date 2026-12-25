@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FixVerdict } from '@/shared/lib/workarounds';
 
-import { createFixRunsStore } from './fix-runs';
+import { createChatDraftStore, EMPTY_CHAT_DRAFT, forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
+import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
+
+import { createFixRunsStore, type FixRunsStore, type FixStage } from './fix-runs';
 
 const bridge = {
   startWorkaroundFix: vi.fn(),
@@ -18,12 +21,17 @@ const LINE = 'ATLAS-CHECK-RESULT {"check":"pnpm vitest run a.test.ts","old":"fai
 const LISTED = { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent', worktree: '/w/fix', vaultRoot: '/vault' } as const;
 const FIXED: FixVerdict = { kind: 'fixed', before: 21, after: 9, removed: [], check: 'pnpm vitest run a.test.ts' };
 
+let latest: FixRunsStore;
+/** The name of the first fix's conversation as it stands, which its panel tells the store with every report. */
+const keyOf = (stage: FixStage) => latest.read().runs[0]!.conversations[stage]!.key;
+
 function started() {
   bridge.startWorkaroundFix.mockResolvedValue({ fixId: FIX, branch: FIX, worktree: '/w/fix', baseCommit: 'c1', brief: 'Fix it.' });
   bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.', leftOut: [] });
   bridge.judgeWorkaroundFix.mockResolvedValue(FIXED);
   const onFixesChanged = vi.fn();
   const store = createFixRunsStore({ onFixesChanged, deletions, now: () => 0, bridge });
+  latest = store;
   return { store, onFixesChanged, run: () => store.read().runs[0]! };
 }
 
@@ -39,13 +47,13 @@ describe('a fix run', () => {
     expect(store.read()).toMatchObject({ shown: { fixId: FIX, stage: 'fixing' }, opensDock: true });
     store.dockOpened();
 
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: 'Done.' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: 'Done.' });
     await settle();
     expect(run()).toMatchObject({ phase: 'checking', check: 'a.test.ts', conversations: { checking: { cwd: '/w/base', request: { text: 'Check it.' } } } });
     const stays = { shown: { fixId: FIX, stage: 'fixing' }, opensDock: false };
     expect(store.read(), 'no press asked for the check').toMatchObject(stays);
 
-    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: `Ran both.\n\`${LINE}\`` });
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: `Ran both.\n\`${LINE}\`` });
     await settle();
     expect(bridge.judgeWorkaroundFix).toHaveBeenCalledWith(FIX, LINE);
     expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
@@ -58,7 +66,7 @@ describe('a fix run', () => {
     bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: [], brief: '', leftOut: [] });
     bridge.judgeWorkaroundFix.mockResolvedValue({ kind: 'noCheck' });
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     expect(bridge.judgeWorkaroundFix).toHaveBeenCalledWith(FIX, null);
     expect(run().conversations.checking).toBeUndefined();
@@ -69,7 +77,7 @@ describe('a fix run', () => {
     const { store, run } = started();
     bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('fix-not-committed:too-large:large.bin');
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'notCommitted' });
     expect(run().conversations.checking).toBeUndefined();
@@ -79,14 +87,14 @@ describe('a fix run', () => {
     const { store, run } = started();
     bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('act-busy');
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'busy' });
 
     store.checkAgain(FIX);
     await settle();
     bridge.judgeWorkaroundFix.mockRejectedValueOnce('act-busy');
-    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
     await settle();
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'busy' });
   });
@@ -125,7 +133,7 @@ describe('a fix run', () => {
       start('mail');
       bridge.startWorkaroundFix.mockRejectedValueOnce('no-repository');
       start('post');
-      store.turnEnded(idOf('cart'), 'fixing', { ended: 'answered', agentText: '' });
+      store.turnEnded(`fix:fixing:${idOf('cart')}`, { ended: 'answered', agentText: '' });
       await settle();
       expect(phases()).toEqual({ [idOf('cart')]: 'checking', '': 'startFailed' });
       await lands('mail');
@@ -137,15 +145,77 @@ describe('a fix run', () => {
     const { store, run } = started();
     store.checkAgain(FIX, LISTED);
     await settle();
-    store.requestSent(FIX, 'checking', run().conversations.checking!.request!.nonce);
+    store.requestSent(keyOf('checking'), run().conversations.checking!.request!.nonce);
     store.stop(FIX);
     store.checkAgain(FIX);
-    if (when === 'after') store.stopChanged(FIX, 'checking', vi.fn());
-    store.turnEnded(FIX, 'checking', { ended: 'stopped', agentText: '' });
+    if (when === 'after') store.stopChanged(keyOf('checking'), vi.fn());
+    store.turnEnded(keyOf('checking'), { ended: 'stopped', agentText: '' });
     await settle();
     expect(run().phase).toBe('checking');
-    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
     await settle();
+    expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
+  });
+
+  describe('checked again', () => {
+    async function checkedWithoutAResult() {
+      const all = started();
+      bridge.judgeWorkaroundFix.mockResolvedValueOnce({ kind: 'notRun', reason: 'noReport' });
+      all.store.checkAgain(FIX, LISTED);
+      await settle();
+      const old = keyOf('checking');
+      all.store.requestSent(old, all.run().conversations.checking!.request!.nonce);
+      all.store.turnEnded(old, { ended: 'answered', agentText: 'Looked at it.' });
+      await settle();
+      expect(all.run()).toMatchObject({ phase: 'result', verdict: { kind: 'notRun', reason: 'noReport' } });
+      return { ...all, old };
+    }
+
+    it.each(['while the new one is readied', 'once the new one was sent'])('hears nothing of the check before it, %s', async (when) => {
+      const { store, run, old } = await checkedWithoutAResult();
+      store.checkAgain(FIX);
+      expect(run().conversations.checking, 'no screen starts an agent for the check that is over').toMatchObject({ isOver: true });
+      if (when === 'once the new one was sent') await settle();
+      store.turnEnded(old, { ended: 'failed', agentText: '' });
+      expect(run().phase).toBe('checking');
+      await settle();
+      expect(run().conversations.checking).toMatchObject({ request: { text: 'Check it.' } });
+      expect(keyOf('checking')).not.toBe(old);
+      store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
+      await settle();
+      expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
+    });
+
+    it('takes back the brief of a check it says did not run, so no agent runs it uncounted', async () => {
+      const { store, run } = await checkedWithoutAResult();
+      store.checkAgain(FIX);
+      await settle();
+      store.turnEnded(keyOf('checking'), { ended: 'failed', agentText: '' });
+      expect(run()).toMatchObject({ phase: 'result', verdict: { kind: 'notRun', reason: 'failedToRun' }, conversations: { checking: { request: null } } });
+    });
+
+    it('gives the new conversation the words typed in the one it takes the place of', async () => {
+      const { store, old } = await checkedWithoutAResult();
+      createChatDraftStore(old).write({ ...EMPTY_CHAT_DRAFT, box: { ...EMPTY_BOX, draft: 'And run the linter' } });
+      store.checkAgain(FIX);
+      await settle();
+      expect(createChatDraftStore(keyOf('checking')).read().box.draft).toBe('And run the linter');
+      expect(createChatDraftStore(old).read().box.draft).toBe('');
+      forgetChatDraft(keyOf('checking'));
+    });
+  });
+
+  it('keeps its verdict when the agent of its opened conversation cannot start', async () => {
+    const { store, run } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.requestSent(keyOf('fixing'), run().conversations.fixing!.request!.nonce);
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
+    await settle();
+    store.turnEnded(keyOf('fixing'), { ended: 'failed', agentText: '' });
+    expect(run().phase, 'the check goes on').toBe('checking');
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
+    await settle();
+    store.turnEnded(keyOf('fixing'), { ended: 'failed', agentText: '' });
     expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
   });
 
@@ -165,7 +235,7 @@ describe('a fix run', () => {
     const { store, run } = started();
     bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce(`fix-not-committed:${code}`);
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     expect(run().verdict).toEqual({ kind: 'notRun', reason });
   });
@@ -174,7 +244,7 @@ describe('a fix run', () => {
     const { store, run } = started();
     bridge.prepareWorkaroundFixCheck.mockResolvedValueOnce({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.', leftOut: ['.claude/settings.json'] });
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     expect(run().leftOut).toEqual(['.claude/settings.json']);
 
@@ -186,9 +256,9 @@ describe('a fix run', () => {
   it('counts a check conversation that ends without answering as not run', async () => {
     const { store, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
-    store.turnEnded(FIX, 'checking', { ended: 'stopped', agentText: '' });
+    store.turnEnded(keyOf('checking'), { ended: 'stopped', agentText: '' });
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'noReport' });
     expect(bridge.judgeWorkaroundFix).not.toHaveBeenCalled();
   });
@@ -196,7 +266,7 @@ describe('a fix run', () => {
   it('asks for the worktree to go, if it is empty, when the agent exits before taking the brief', async () => {
     const { store, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnEnded(FIX, 'fixing', { ended: 'failed', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'failed', agentText: '' });
     expect(run()).toMatchObject({ phase: 'startFailed', reason: 'agent-exited' });
     expect(deletions.deleteIfEmpty).toHaveBeenCalledExactlyOnceWith(FIX);
   });
@@ -204,8 +274,8 @@ describe('a fix run', () => {
   it('stops a fix that failed mid-turn, keeping its worktree, and sends a sentence back to the same conversation', async () => {
     const { store, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.requestSent(FIX, 'fixing', run().conversations.fixing!.request!.nonce);
-    store.turnEnded(FIX, 'fixing', { ended: 'failed', agentText: '' });
+    store.requestSent(keyOf('fixing'), run().conversations.fixing!.request!.nonce);
+    store.turnEnded(keyOf('fixing'), { ended: 'failed', agentText: '' });
     expect(run().phase).toBe('stopped');
     expect(deletions.deleteIfEmpty).not.toHaveBeenCalled();
 
@@ -241,25 +311,27 @@ describe('a fix run', () => {
     expect(store.read()).toEqual({ runs: [], shown: null, opensDock: false });
   });
 
-  it('opens the conversation a press asks for: the fix, its check while that runs, or the only one there is', async () => {
+  it('opens the conversation a press asks for: the fix, or its check while that runs, and none for a check that ended', async () => {
     const { store } = started();
     store.checkAgain(FIX, LISTED);
     await settle();
     expect(store.read()).toMatchObject({ shown: { stage: 'checking' }, opensDock: true });
-    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
     await settle();
-    store.hide();
+    expect(store.read().shown, 'it stands where the person reads it').toMatchObject({ stage: 'checking' });
+    store.mapLeft();
+    expect(store.read().shown).toBeNull();
     store.show(FIX);
-    expect(store.read()).toMatchObject({ shown: { stage: 'checking' }, opensDock: true });
+    expect(store.read().shown, 'its folder went with the check').toBeNull();
 
     bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
     store.sendBack(FIX, 'Keep the API.', LISTED);
     await settle();
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     store.show(FIX);
     expect(store.read().shown).toEqual({ fixId: FIX, stage: 'checking' });
-    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
     await settle();
     store.show(FIX);
     expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
@@ -268,23 +340,23 @@ describe('a fix run', () => {
   it('is at work again once the person writes in its conversation, and the check it left behind says nothing', async () => {
     const { store, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    store.turnStarted(FIX, 'fixing');
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnStarted(keyOf('fixing'));
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
     const stopCheck = vi.fn();
-    store.stopChanged(FIX, 'checking', stopCheck);
-    store.turnStarted(FIX, 'fixing');
+    store.stopChanged(keyOf('checking'), stopCheck);
+    store.turnStarted(keyOf('fixing'));
     expect(stopCheck).toHaveBeenCalledOnce();
     expect(run()).toMatchObject({ phase: 'working', verdict: undefined });
-    store.turnEnded(FIX, 'checking', { ended: 'stopped', agentText: '' });
+    store.turnEnded(keyOf('checking'), { ended: 'stopped', agentText: '' });
     expect(run().phase).toBe('working');
 
-    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
     await settle();
-    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
     await settle();
     expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
-    store.turnStarted(FIX, 'fixing');
+    store.turnStarted(keyOf('fixing'));
     expect(run()).toMatchObject({ phase: 'working', verdict: undefined });
   });
 
@@ -311,7 +383,7 @@ describe('a fix run', () => {
       const { store, run } = started();
       store.checkAgain(FIX, LISTED);
       await settle();
-      store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+      store.turnEnded(keyOf('checking'), { ended: 'answered', agentText: LINE });
       await settle();
       bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: null });
       store.sendBack(FIX, 'Keep the API.', LISTED);
@@ -341,7 +413,7 @@ describe('a fix run', () => {
 
     it('ends the running turn, and nothing else', async () => {
       const { store, run, stop } = await working();
-      store.stopChanged(FIX, 'fixing', stop);
+      store.stopChanged(keyOf('fixing'), stop);
       store.stop(FIX);
       expect(stop).toHaveBeenCalledOnce();
       expect(run().phase).toBe('working');
@@ -359,27 +431,27 @@ describe('a fix run', () => {
     ])('ends a turn that was already on its way when first %s', async (_what, isRequestFirst) => {
       const { store, stop, nonce } = await working();
       store.stop(FIX);
-      const sent = () => store.requestSent(FIX, 'fixing', nonce);
+      const sent = () => store.requestSent(keyOf('fixing'), nonce);
       if (isRequestFirst) sent();
-      store.stopChanged(FIX, 'fixing', stop);
+      store.stopChanged(keyOf('fixing'), stop);
       if (!isRequestFirst) sent();
       expect(stop).toHaveBeenCalledOnce();
     });
 
     it('ends a fix whose turn is over, and leaves a later one of the person alone', async () => {
       const { store, run, stop, nonce } = await working();
-      store.requestSent(FIX, 'fixing', nonce);
-      store.stopChanged(FIX, 'fixing', vi.fn());
-      store.stopChanged(FIX, 'fixing', null);
+      store.requestSent(keyOf('fixing'), nonce);
+      store.stopChanged(keyOf('fixing'), vi.fn());
+      store.stopChanged(keyOf('fixing'), null);
       store.stop(FIX);
       expect(run().phase).toBe('stopped');
-      store.stopChanged(FIX, 'fixing', stop);
+      store.stopChanged(keyOf('fixing'), stop);
       expect(stop).not.toHaveBeenCalled();
     });
 
     it('ends a check that is being readied, whose late answer starts nothing', async () => {
       const { store, run } = await working();
-      store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+      store.turnEnded(keyOf('fixing'), { ended: 'answered', agentText: '' });
       store.stop(FIX);
       await settle();
       expect(run()).toMatchObject({ phase: 'result', verdict: { kind: 'notRun', reason: 'noReport' } });

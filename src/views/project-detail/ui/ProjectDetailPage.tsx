@@ -42,7 +42,8 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
 import { projectOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { useChatWidth } from "@/widgets/acp-chat-panel";
+import type { AcpTurnActivity } from "@/features/acp-session";
+import { ConversationDoor, useChatWidth } from "@/widgets/acp-chat-panel";
 import { useProjectAgent } from "../lib/use-project-agent";
 import { ProjectAgentDock } from "./ProjectAgentDock";
 import { useFolderAnswer, useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ontology";
@@ -90,6 +91,7 @@ interface Props {
 function ProjectDetailShell({
   children,
   projectCount,
+  door = null,
   dock = null,
   dockOpen = false,
   fillsHeight = false,
@@ -97,6 +99,8 @@ function ProjectDetailShell({
   children: ReactNode;
   /** Unknown while loading or on a state screen, where the top bar holds no link. */
   projectCount?: number;
+  /** The button of the conversation docked beside the page. */
+  door?: ReactNode;
   dock?: ReactNode;
   dockOpen?: boolean;
   fillsHeight?: boolean;
@@ -108,7 +112,7 @@ function ProjectDetailShell({
       {/* Below `lg` the main reserves the tab bar; from `lg` the frame carries the breath, as `PAGE_FRAME` does. */}
       <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-0")}>
         {/* The page's one h1 is the project's name below, so the bar's title is a label. */}
-        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} />
+        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} door={door} />
         <motion.div
           // A stage brings its own entrance; rising here too would move it twice.
           initial={fillsHeight ? false : { opacity: 0, y: 10 }}
@@ -258,6 +262,7 @@ export function ProjectDetailPage({
   const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
+  const [turnActivity, setTurnActivity] = useState<AcpTurnActivity | null>(null);
   useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const insightNodeList = insight?.nodes;
@@ -390,6 +395,17 @@ export function ProjectDetailPage({
     return (
       <ProjectDetailShell
         projectCount={projectsQuery.projects.length}
+        door={
+          agent.route === "agent" && agent.runtime && nativeVaultRootPath ? (
+            <ConversationDoor
+              testId="project-open-conversation"
+              agentLabel={agent.runtime.label}
+              doing={turnActivity?.state ?? null}
+              open={agent.open}
+              onToggle={() => agent.setOpen(!agent.open)}
+            />
+          ) : null
+        }
         dockOpen={agent.route === "agent" && Boolean(agent.runtime && nativeVaultRootPath) && agent.open}
         dock={
           agent.route === "agent" && agent.runtime && nativeVaultRootPath ? (
@@ -405,6 +421,7 @@ export function ProjectDetailPage({
               openingRequest={agent.openingRequest}
               knownSlugs={agentKnownSlugs}
               onClose={() => agent.setOpen(false)}
+              onTurnActivityChange={setTurnActivity}
               chatWidth={chatWidth}
             />
           ) : null

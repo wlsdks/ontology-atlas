@@ -3,16 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { useMapReadingContext } from './map-reading-context';
 
 describe('map reading context', () => {
-  it('retains selection and search across route remounts for the same folder', () => {
+  it('retains what the map showed and the search across route remounts for the same folder', () => {
     const scope = {};
     const first = renderHook(() => useMapReadingContext(scope));
     act(() => {
-      first.result.current.select('capability:settlement');
+      first.result.current.leaveAt({ lens: 'workarounds', lensPlace: 'folder:src/legacy' });
       first.result.current.search('settle');
     });
     first.unmount();
     const next = renderHook(() => useMapReadingContext(scope));
-    expect(next.result.current.selectedId).toBe('capability:settlement');
+    expect(next.result.current.place).toEqual({ lens: 'workarounds', lensPlace: 'folder:src/legacy' });
     expect(next.result.current.query).toBe('settle');
   });
 
@@ -22,11 +22,11 @@ describe('map reading context', () => {
     const old = renderHook(() => useMapReadingContext(firstScope));
     const current = renderHook(() => useMapReadingContext(secondScope));
     act(() => {
-      current.result.current.select('domain:payments');
-      old.result.current.select('domain:orders');
+      current.result.current.leaveAt({ p: 'domain:payments' });
+      old.result.current.leaveAt({ p: 'domain:orders' });
       old.result.current.search('orders');
     });
-    expect(current.result.current.selectedId).toBe('domain:payments');
+    expect(current.result.current.place).toEqual({ p: 'domain:payments' });
     expect(current.result.current.query).toBe('');
   });
 
@@ -35,15 +35,15 @@ describe('map reading context', () => {
     const map = renderHook(() => useMapReadingContext(scope));
     const navigation = renderHook(() => useMapReadingContext(scope));
     act(() => {
-      map.result.current.select('domain:payments');
+      map.result.current.leaveAt({ p: 'domain:payments' });
       map.result.current.search('payments');
     });
-    expect(navigation.result.current.selectedId).toBe('domain:payments');
+    expect(navigation.result.current.place).toEqual({ p: 'domain:payments' });
     act(() => {
-      map.result.current.select(null);
+      map.result.current.leaveAt({});
       map.result.current.search('');
     });
-    expect(navigation.result.current.selectedId).toBeNull();
+    expect(navigation.result.current.place).toEqual({});
     expect(navigation.result.current.query).toBe('');
   });
 

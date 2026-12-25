@@ -52,20 +52,25 @@ impl Planted {
         plain_git(&self.repository, &["branch", "--no-track", name]);
         let printed = Arc::new(Mutex::new(Vec::new()));
         let listener = Arc::clone(&printed);
-        let answer = add_persons_worktree(PersonsWorktree {
-            repository: &self.repository,
-            folder: &self.base.join(name),
-            branch: name,
-            timeout: PATIENCE,
-            stop,
-            end_group: &|git| {
-                let _ = std::process::Command::new("kill")
-                    .args(["-KILL", &format!("-{}", git.id())])
-                    .status();
+        let answer = add_persons_worktree(
+            &support::Alone,
+            PersonsWorktree {
+                repository: &self.repository,
+                folder: &self.base.join(name),
+                branch: name,
+                timeout: PATIENCE,
+                stop,
+                end_group: &|git| {
+                    let _ = std::process::Command::new("kill")
+                        .args(["-KILL", &format!("-{}", git.id())])
+                        .status();
+                },
+                heard: Arc::new(move |bytes| {
+                    listener.lock().expect("heard").extend_from_slice(bytes);
+                }),
+                environment: isolated_environment(),
             },
-            heard: Arc::new(move |bytes| listener.lock().expect("heard").extend_from_slice(bytes)),
-            environment: isolated_environment(),
-        });
+        );
         let heard = String::from_utf8_lossy(&printed.lock().expect("heard")).into_owned();
         (answer, heard)
     }
@@ -79,6 +84,7 @@ impl Planted {
 fn hardened(cwd: &Path, args: &[&str]) -> Result<GitOutput, GitRunError> {
     let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
     let mut invocation = GitInvocation::new(cwd, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     run_git(invocation)
 }

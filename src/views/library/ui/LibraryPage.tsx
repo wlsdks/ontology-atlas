@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useLocale, useTranslations } from "use-intl";
-import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
-import { isWikiPage } from "@/entities/docs-vault";
+import { useDocumentDraftScope, useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { isReadInWiki, isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { opensLocally } from "@/features/vault-agent";
 import {
@@ -21,7 +21,7 @@ import {
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
 import { SourcesOverview } from "@/widgets/library-sources-overview";
-import { useDocumentEditing } from "@/widgets/docs-vault";
+import { useDocumentEditing, useStrandedDocuments } from "@/widgets/docs-vault";
 import { LibraryWorkActivityStrip } from "@/widgets/library-work-activity";
 import { LibraryImportDialog } from "@/widgets/library-import";
 import {
@@ -122,11 +122,13 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   const hasFolder = handle !== null && manifest !== null;
   const nativeVaultRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
+  const everyStranded = useStrandedDocuments(useDocumentDraftScope(), localVault.status === "loaded" ? manifest?.docs ?? null : null);
+  const stranded = useMemo(() => everyStranded.filter(({ slug }) => isReadInWiki(slug)), [everyStranded]);
   const holds = useCallback((opened: NonNullable<LibrarySelection>) =>
     opened.kind === "report" || opened.kind === "log"
     || (opened.kind === "wiki"
-      ? (manifest?.docs ?? []).some((doc) => doc.slug === opened.slug)
-      : (manifest?.sources ?? []).some((source) => source.path === opened.path)), [manifest]);
+      ? [...(manifest?.docs ?? []), ...stranded].some((doc) => doc.slug === opened.slug)
+      : (manifest?.sources ?? []).some((source) => source.path === opened.path)), [manifest, stranded]);
   const [selected, setSelected] = useOpenedInAddress({
     rootPath: nativeVaultRootPath, search, place: segment, isRead: hasFolder && localVault.partialTotal === 0, holds, goTo,
   });
@@ -207,8 +209,9 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   const writing = useDocumentEditing({
     vaultScope: reader.draftScope,
     slug: reader.selectedWikiDoc?.slug ?? null,
+    isGone: reader.pageIsGone,
     // A saved answer is made anew by its own refresh, which waits beside the one before.
-    canEdit: nativeVaultRootPath !== null && !localVault.example && reader.selectedAnswer === null,
+    canEdit: nativeVaultRootPath !== null && !localVault.example && (reader.selectedAnswer === null || reader.pageIsGone),
   });
   const justAdded = useJustAdded(segment, selected);
   const { arrive } = justAdded;
@@ -556,6 +559,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />
       ) : null}
       <LibraryIndexColumn
+        stranded={stranded}
         onSegmentChange={changeSegment} onAskInside={askInside} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         searchHost={searchHost} setSearchHost={setSearchHost} 

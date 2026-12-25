@@ -72,7 +72,7 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
     </>;
   };
   return <section aria-label={t('codeLabel')} data-testid="review-code" tabIndex={0}
-    className="min-h-0 flex-1 overflow-y-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] outline-offset-[-2px]">{body()}</section>;
+    className="min-h-80 flex-1 basis-0 overflow-y-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] outline-offset-[-2px]">{body()}</section>;
 }
 
 function Place({ place, comparedAt, opensUnchanged }: { place: CitedPlace; comparedAt: string | null; opensUnchanged: boolean }) {

@@ -19,9 +19,10 @@ own product slices ride on them. Words: [glossary.md](glossary.md). Numbers:
 
 ## 0. Where this starts
 
-The paths and line numbers of this file, and of every file in this package, are at `main`
-`06a843d95d`, where the branch `integration/deps-and-idioms-2026-12-21` landed (#4879), with
-`chore/rust-latest-idioms` and `chore/dead-code` in it, and the fix #4883 (`7b27888588`). #4879's
+The paths and line numbers of this file, and of every file in this package, were read at `main`
+`06a843d95d` on 2026-12-22, before the first slice, unless one names another commit; the code has moved since.
+There the branch `integration/deps-and-idioms-2026-12-21` landed (#4879), with
+`chore/rust-latest-idioms` and `chore/dead-code` in it, and with it the fix #4883 (`7b27888588`). #4879's
 last commits also changed `src/views/change-briefing/model/use-period-narrative.ts` and the
 `source-rules` boundary test (`src-tauri/crates/source-rules/tests/family_boundary.rs`); no
 slice's claim depends on either. What the base brings for this plan:
@@ -35,7 +36,7 @@ slice's claim depends on either. What the base brings for this plan:
 | dead page code removed (folder reads no folder reached, unused summaries) | no slice owns a path that branch deleted |
 | #4883: an API runner turn takes Ask before every write at its next write (`src/widgets/vault-agent-panel/model/use-vault-agent.ts`) | S16 keeps that behaviour in the engine and its test keeps it fixed |
 
-Every owned path below exists at that commit, except the ones a slice creates, which are marked new. A slice reads its owned paths again before it starts,
+Every owned path below existed at that commit, except the ones a slice creates, which are marked new. A slice reads its owned paths again before it starts,
 and its pull request names any that moved since.
 
 ## 1. Rules every slice follows
@@ -110,6 +111,27 @@ A fact is declared a query only once it has an owner and a signal, for the facts
 before that it is a fetch, so no query ever answers from an owner that does not exist yet (T8), and
 no page asks one again on a timer to learn whether it has read anything. The keeper is not on the path to bots: a run is correct from S22, and S20 and S21
 make the common case cheap.
+
+### 2.1 How each slice stands
+
+The one place that says so, and what `pnpm architecture:check` reads: a rule of
+[detail/rulebook.md](detail/rulebook.md) that is planned for a slice called built, refused or dropped here
+fails the check, unless the slice is built in part and the rule stands under what it still owes.
+`pnpm architecture:check -- --list S16` prints the rules that wait for a slice. The pull request that lands
+a slice moves it here.
+
+| State | Slices | Rules still owed |
+|---|---|---|
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37 | |
+| built in part | S10 | S10: R-ERR-4, R-STATE-2 |
+| not started | S16, S17, S18 | |
+| held | S20, S21, S22, S23 | |
+| refused | S07, S08 | |
+| dropped | S13, S24, S32 | |
+
+S15 is called built as it was cut: the parts of its entry that were not built, `turn-judge`, the actor of a
+conversation and the bound on events, go with S16. *Held* waits for a number or a person that the slice's
+entry names; *refused* and *dropped* say there what would bring them back.
 
 ## 3. The slices
 
@@ -268,7 +290,7 @@ read alone would leave two copies of its rule.
 
 | | **S28f. The rounds ledger, the check result and the heartbeat** |
 |---|---|
-| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions are the files of S30 and S19; S28g takes the three others it found |
+| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions were the files of S30, gone since, and the two round files, which now wait for S16; S28g takes the three others it found |
 | Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
 | Needs | S28c |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
@@ -743,7 +765,7 @@ The Running spec's build order is unchanged. Each of its slices now names what i
 | Running slice | Stands on |
 |---|---|
 | 1. What each agent is doing; answer Atlas's own | being built now on today's commands; it moves under the owners when S09's resolver or S08 is reopened, with no change a person sees |
-| 2. Every agent on this Mac | S08 |
+| 2. Every agent on this Mac | S08, refused for now |
 | 3. Jobs and the computer: ports, Stop | S11 |
 | 4. Worktrees managed | S12 |
 | 5. Manage agents: end one, start one here | S17 |
@@ -763,12 +785,13 @@ pass the door (S10).
 | I5 for processes | S03 |
 | I3 | S04 |
 | I10 | S05a for every fetch, S05c for the service crates |
-| I1, I17 | S05c for the process list and the service crates; I1 for load S05d, the clock port of I17 with S09's resolver, if it is reopened |
-| I16 | the first slice with an inbox, S10 |
+| I1, I17 | S05c for the process list and the service crates; I1 for load S05d; the clock port of I17 comes with the first part that must see a sleep |
+| I16 | the first slice with an inbox, S16 |
 | I7, I9 | S08, if it is reopened |
-| I4 | S09 |
-| I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
-| I5, I6, I14 | S10 |
+| I4 | S09, for the roll of agents and the session lists |
+| I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), S29 (the owners it left); the two round files with S16 |
+| I5, I6 | S10 |
+| I14 | S17, with the second kind of caller |
 | I2 | S10 (Cleanup), S11 (a dev server's stop) and S12 (a fix's worktree) for what has no way back; S36 for the turns of Git; a person's file states what it replaces today |
 | I8 | S16, complete at S18 |
 | I15 | S22 |
@@ -1330,3 +1353,15 @@ pass the door (S10).
   write that caused it, the due time coming last, repairs it by coming first. The plan's reason for a clock
   in Rust holds in part: the page's timer goes silent about five minutes after its window is hidden
   (measured in WebKit alone), which one line of the window's configuration changes.
+- 2026-12-25: section 2.1 says how each slice stands, and `pnpm architecture:check` refuses a rule planned for
+  a slice that is over. The first run of it changed the rulebook. Rules that had a check now name it; rules
+  nothing can hold say *review*; 30 rules are withdrawn, most of them the parts of S07 and S08, which come back
+  if those slices do.
+  - What S10 left to "the first act" goes to the slice that has the second kind of caller, S17; what waited for
+    an inbox, to S16; what S19 was to bring for runs, to S22. The two round files the page still parses wait
+    for S16, whose clock is in Rust.
+  - A line that joins `commands`, `modules` or `edges` of `shrinking-lists.toml` is refused against the merge
+    base, since the Rust test cannot tell it from an old one. A command that takes a repository's turn may
+    join, as [acts.md](acts.md) 4.1 has it.
+  - No count was added. Those of the detail files that nothing held are called what they are, counts of
+    2026-12-21.

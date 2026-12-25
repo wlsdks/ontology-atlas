@@ -16,10 +16,12 @@ import type {
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
+import { settleConsent } from './connector-consent';
 import type { ConnectorRecord, ConnectorValueEntry } from './connector-record';
 import { retryOnceIfChanged } from '../vault-folder/checked-save';
 import { ChangedOnDiskError } from '../vault-folder/native-vault/changed-on-disk';
 import { changeTauriConnectors } from '../vault-folder/native-vault/tauri-connectors-change';
+import { getTauriVaultRootPath } from '../vault-folder/native-vault/tauri-vault-runtime';
 import { toldRecord, type Untold } from '../vault-folder/told-record';
 
 export { CONNECTORS_RELATIVE_PATH } from '../vault-folder/native-vault/tauri-connectors-change';
@@ -29,6 +31,8 @@ type UntoldCode = Untold['code'];
 
 /** The file in the open folder. `change` throws `ChangedOnDiskError` when the file is not the version seen. */
 export interface ConnectorsMedium {
+  /** The folder this computer's permissions are kept for; null where nothing is ever allowed. */
+  folder(): string | null;
   told(): Promise<ToldConnectors>;
   change(asked: ConnectorsChangeAsked): Promise<ConnectorsFile>;
 }
@@ -59,6 +63,9 @@ export type ConnectorWriteResult = { connectors: ConnectorRecord[] } & (
     }
 );
 
+/** What a save makes of the server as it stands when its turn comes; null when that is not what it was pressed on. */
+export type ConnectorEdit = (now: ConnectorRecord) => ConnectorRecord | null;
+
 export interface ConnectorStore {
   read(): Promise<ConnectorReadResult>;
   /** Whether the file still holds the row the record was read from. */
@@ -66,8 +73,10 @@ export interface ConnectorStore {
   /** Every keychain place the file names now, also in a row that does not read; null when it is not known. */
   placesNamed(): Promise<ReadonlySet<string> | null>;
   setEnabled(id: string, enabled: boolean): Promise<ConnectorWriteResult>;
-  /** These change the row the record was read from, or nothing when it is another by now. */
+  /** A new server, or a row of the file that is still exactly the one the record was read from. */
   upsert(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
+  /** These change the row the record was read from, with this store's own changes since, or nothing when it is another by now. */
+  edit(connector: ConnectorRecord, to: ConnectorEdit): Promise<ConnectorWriteResult>;
   rename(connector: ConnectorRecord, name: string): Promise<ConnectorWriteResult>;
   remove(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
   /** Library setup only: changed while its row is the `expected` one, or none, and no sibling has its name. */
@@ -169,7 +178,7 @@ function refusedWith(error: unknown, connectors: ConnectorRecord[]): ConnectorWr
   return { status: status ?? 'write_failed', code, connectors };
 }
 
-export function createConnectorStore({ told, change }: ConnectorsMedium): ConnectorStore {
+export function createConnectorStore({ folder, told, change }: ConnectorsMedium): ConnectorStore {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     // The next job runs after this one settles either way; its caller holds its failure.
@@ -180,28 +189,33 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
 
   /** The version each row has since this store's own changes, so the next of two quick ones finds it. */
   const ours = new Map<string, string>();
-  const versionsOf = (file: ToldConnectors, id: string): string[] =>
-    file.kind === 'ready' ? file.rows.filter(({ server }) => server.id === id).map(({ version }) => version) : [];
+  const rowsOf = (file: ToldConnectors, id: string): ConnectorRow[] =>
+    file.kind === 'ready' ? file.rows.filter(({ server }) => server.id === id) : [];
+  const versionsOf = (file: ToldConnectors, id: string): string[] => rowsOf(file, id).map(({ version }) => version);
   const rowShown = (file: ToldConnectors, { id, rowVersion }: ConnectorRecord): string | null =>
     rowVersion === undefined ? null
     : versionsOf(file, id).includes(rowVersion) ? rowVersion
     : ours.get(rowVersion) ?? rowVersion;
   const noteOurs = (before: ToldConnectors, after: ToldConnectors, { id }: { id: string }) => {
-    const [had, has] = [versionsOf(before, id), versionsOf(after, id)];
-    const from = had.find((version) => !has.includes(version));
-    const to = has.find((version) => !had.includes(version));
-    if (from === undefined || to === undefined) return;
-    for (const [older, newest] of ours) if (newest === from) ours.set(older, to);
-    ours.set(from, to);
-    ours.delete(to);
+    const [had, has] = [rowsOf(before, id), rowsOf(after, id)];
+    const replaced = had.find(({ version }) => !has.some((row) => row.version === version));
+    const now = has.find(({ version }) => !had.some((row) => row.version === version));
+    if (!replaced) return;
+    settleConsent(folder(), recordOf(replaced), now ? recordOf(now) : null);
+    if (!now) return;
+    for (const [older, newest] of ours) if (newest === replaced.version) ours.set(older, now.version);
+    ours.set(replaced.version, now.version);
+    ours.delete(now.version);
   };
 
   const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
 
-  /** Made on the version just told; when another program wrote in between, once more on what it wrote. */
+  /**
+   * Asked on the file just told, null when the row is not the one meant; when another program wrote in
+   * between, once more on what it wrote.
+   */
   const enqueueChange = (
-    asked: Omit<ConnectorsChangeAsked, 'seen' | 'shown'>,
-    shown: ConnectorRecord | null,
+    ask: (file: ToldConnectors, rows: readonly ConnectorRecord[]) => Omit<ConnectorsChangeAsked, 'seen'> | null,
     isCurrent: () => boolean = () => true,
   ): Promise<ConnectorWriteResult> => {
     const attempt = async (): Promise<ConnectorWriteResult> => {
@@ -211,12 +225,10 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
       if (!isCurrent()) return { status: 'cancelled', connectors: read.connectors };
       const block = blocked(read);
       if (block) return block;
+      const asked = ask(file, read.connectors);
+      if (!asked) return { status: 'changed', code: 'connectors-server-changed', connectors: read.connectors };
       try {
-        const after = await change({
-          ...asked,
-          seen: file.kind === 'ready' ? file.version : null,
-          shown: shown && rowShown(file, shown),
-        });
+        const after = await change({ ...asked, seen: file.kind === 'ready' ? file.version : null });
         noteOurs(file, after, asked.change);
         const now = readResultOf(after);
         const unread = now.status === 'ok' ? now.unread : NONE_UNREAD;
@@ -252,25 +264,32 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
     }),
     guardSetup: (record, expected, activate, isCurrent) =>
       enqueueChange(
-        {
+        () => ({
           change: expected
             ? { kind: 'switch', id: record.id, isOn: activate || expected.enabled }
             : save({ ...record, enabled: false }),
           expected: { server: expected && askedOf(expected) },
-        },
-        null,
+          shown: null,
+        }),
         isCurrent,
       ),
-    setEnabled: (id, isOn) => enqueueChange({ change: { kind: 'switch', id, isOn } }, null),
-    upsert: (connector) => enqueueChange({ change: save(connector) }, connector),
-    rename: (connector, name) => enqueueChange({ change: { kind: 'rename', id: connector.id, name } }, connector),
-    remove: (connector) => enqueueChange({ change: { kind: 'remove', id: connector.id } }, connector),
+    setEnabled: (id, isOn) => enqueueChange(() => ({ change: { kind: 'switch', id, isOn }, shown: null })),
+    upsert: (connector) => enqueueChange(() => ({ change: save(connector), shown: connector.rowVersion ?? null })),
+    edit: (connector, to) => enqueueChange((file, rows) => {
+      const shown = rowShown(file, connector);
+      const now = rows.find(({ id, rowVersion }) => id === connector.id && rowVersion === shown);
+      const next = now ? to(now) : null;
+      return next && { change: save(next), shown };
+    }),
+    rename: (connector, name) => enqueueChange((file) => ({ change: { kind: 'rename', id: connector.id, name }, shown: rowShown(file, connector) })),
+    remove: (connector) => enqueueChange((file) => ({ change: { kind: 'remove', id: connector.id }, shown: rowShown(file, connector) })),
   };
 }
 
 /** The store of the open folder's own file. */
 export function createVaultFileConnectorStore(handle: FileSystemDirectoryHandle): ConnectorStore {
   return createConnectorStore({
+    folder: () => getTauriVaultRootPath(handle) ?? null,
     told: () => toldRecord('vault_connectors', handle),
     change: (asked) => changeTauriConnectors(handle, asked),
   });

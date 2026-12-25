@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
-import { createChatDraftStore, forgetChatDraft } from './chat-drafts';
+import { createChatDraftStore, EMPTY_CHAT_DRAFT, forgetChatDraft, type ChatDraft } from './chat-drafts';
+import { EMPTY_BOX, seatRequest, writeIn } from './message-box';
 
 const SHOP = 'map:/work/shop';
 const PAPER = 'map:/work/paper';
-const ordinary = { text: 'Explain the checkout flow before changing it.', prefillNonce: null };
+const typed = (draft: string): ChatDraft => ({ box: { ...EMPTY_BOX, draft }, prefillNonce: null });
+const ordinary = typed('Explain the checkout flow before changing it.');
 
 describe('the unsent words of a chat dock', () => {
   afterEach(() => [SHOP, PAPER].forEach(forgetChatDraft));
@@ -19,9 +21,9 @@ describe('the unsent words of a chat dock', () => {
     const shop = createChatDraftStore(SHOP);
     const paper = createChatDraftStore(PAPER);
     shop.write(ordinary);
-    expect(createChatDraftStore(PAPER).read().text).toBe('');
-    paper.write({ text: 'Another folder', prefillNonce: null });
-    paper.write({ text: '', prefillNonce: null });
+    expect(createChatDraftStore(PAPER).read()).toEqual(EMPTY_CHAT_DRAFT);
+    paper.write(typed('Another folder'));
+    paper.write(typed(''));
     expect(createChatDraftStore(SHOP).read()).toEqual(ordinary);
     expect(endingLosesWords()).toBe(true);
   });
@@ -29,26 +31,38 @@ describe('the unsent words of a chat dock', () => {
   it('clearing or sending an ordinary draft clears its recovery', () => {
     const store = createChatDraftStore(SHOP);
     store.write(ordinary);
-    store.write({ text: '', prefillNonce: null });
-    expect(createChatDraftStore(SHOP).read().text).toBe('');
+    store.write(typed(''));
+    expect(createChatDraftStore(SHOP).read()).toEqual(EMPTY_CHAT_DRAFT);
     expect(endingLosesWords()).toBe(false);
   });
 
-  it('keeps prepared requests local to their originating review context', () => {
+  it('keeps the person’s words of a prepared request, which itself ends with its originating review', () => {
+    const lead = 'Investigate this source snapshot.';
+    const request = { lead, detail: 'Scope:\nevidence', full: `${lead}\n\nScope:\nevidence` };
     const store = createChatDraftStore(SHOP);
-    store.write(ordinary);
-    const prepared = { text: 'Investigate this source snapshot.\n\nScope:\nevidence', prefillNonce: 7 };
+    const prepared = { box: seatRequest(ordinary.box, request), prefillNonce: 7 };
     store.write(prepared);
     expect(store.read()).toEqual(prepared);
-    expect(createChatDraftStore(SHOP).read()).toEqual({ text: '', prefillNonce: null });
+    expect(createChatDraftStore(SHOP).read()).toEqual(ordinary);
+    store.write({ ...prepared, box: writeIn(seatRequest(EMPTY_BOX, request), `${lead} And name its test.`) });
+    expect(createChatDraftStore(SHOP).read()).toEqual(typed('And name its test.'));
+    expect(endingLosesWords()).toBe(true);
+    store.write({ ...prepared, box: seatRequest(EMPTY_BOX, request) });
+    expect(createChatDraftStore(SHOP).read()).toEqual(EMPTY_CHAT_DRAFT);
+    expect(endingLosesWords(), 'the app’s own sentence is no loss').toBe(false);
+  });
+
+  it('keeps what the person types after a prepared request was sent', () => {
+    createChatDraftStore(SHOP).write({ ...ordinary, prefillNonce: 7 });
+    expect(createChatDraftStore(SHOP).read()).toEqual(ordinary);
   });
 
   it('keeps nothing without an open folder, nor of a conversation that is gone', () => {
     createChatDraftStore(null).write(ordinary);
-    expect(createChatDraftStore(null).read().text).toBe('');
+    expect(createChatDraftStore(null).read()).toEqual(EMPTY_CHAT_DRAFT);
     createChatDraftStore(SHOP).write(ordinary);
     forgetChatDraft(SHOP);
-    expect(createChatDraftStore(SHOP).read().text).toBe('');
+    expect(createChatDraftStore(SHOP).read()).toEqual(EMPTY_CHAT_DRAFT);
     expect(endingLosesWords()).toBe(false);
   });
 });

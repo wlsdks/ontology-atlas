@@ -31,7 +31,8 @@ interface PresentationOptions {
   setPresentationSceneIndex: Dispatch<SetStateAction<number>>;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
-  setDraft: Dispatch<SetStateAction<string>>;
+  /** Puts a sentence of the app's in the message box. */
+  seat: (request: string) => void;
   onMapIntent?: (intent: AcpMapIntent) => void;
   onPresentationVisibilityChange?: (visible: boolean) => void;
   t: ChatT;
@@ -51,7 +52,7 @@ export function usePresentation({
   setPresentationSceneIndex,
   inputRef,
   setHistoryOpen,
-  setDraft,
+  seat,
   onMapIntent,
   onPresentationVisibilityChange,
   t,
@@ -115,7 +116,7 @@ export function usePresentation({
   const askAboutPresentationScene = (scene: AcpPresentationScene) => {
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);
-    setDraft(t('presentation.askPrompt', {
+    seat(t('presentation.askPrompt', {
       title: scene.title ? oneLine(scene.title) : t('presentation.sceneFallback', { current: activePresentationIndex + 1 }),
     }));
     focusIntent.focus(inputRef);

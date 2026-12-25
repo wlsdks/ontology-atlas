@@ -294,7 +294,7 @@ describe('kept agent panels', () => {
 });
 
 describe('a typed request', () => {
-  const held = { text: 'Tidy', lead: 'Tidy', seatedDetail: null, runtimeId: 'claude', vaultRoot: '/a' };
+  const held = { text: 'Tidy', lead: 'Tidy', request: null, runtimeId: 'claude', vaultRoot: '/a' };
   const seated = (key: string, runtimeId = 'claude') => keptPanels.seat(key, props('/a', { runtimeId }));
   const handed = (key: string) => keptPanels.read().find((panel) => panel.key === key)?.handed ?? [];
 

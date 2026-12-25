@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
+import { useMapAddress } from "@/entities/vault-session";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import {
   DESTINATION_ADDRESS,
@@ -30,6 +31,7 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
   const tRail = useTranslations("navRail");
   const t = useTranslations("searchWidgets.globalSearch.screens");
   const projectsDoor = useProjectsDoorAddress();
+  const mapAddress = useMapAddress();
   return useMemo(() => {
     const shown = isExample ? EXAMPLE_DESTINATIONS : shape ? destinationsForVaultShape(shape) : FOLDER_OPTIONAL_DESTINATIONS;
     const wordsOf = (words: string) => words.split("|");
@@ -37,7 +39,7 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
     const destinations = [...shown].map((id): SearchScreen => ({
       id,
       destination: id,
-      address: (id === "projects" ? projectsDoor : null) ?? DESTINATION_ADDRESS[id],
+      address: (id === "projects" ? projectsDoor : id === "map" ? mapAddress : null) ?? DESTINATION_ADDRESS[id],
       name: railName(id),
       words: id === "docs" || id === "mcp" || id === "unverified" ? [] : wordsOf(t(`words.${id}`)),
     }));
@@ -51,5 +53,5 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
       words: wordsOf(t(`words.${id}`)),
     }));
     return [...destinations, ...places];
-  }, [shape, isExample, projectsDoor, tRail, t]);
+  }, [shape, isExample, projectsDoor, mapAddress, tRail, t]);
 }

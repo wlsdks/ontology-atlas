@@ -24,6 +24,7 @@ const list = (connectors: ConnectorRecord[]) => (
       status="ready"
       registeredNames={new Set()}
       onRename={() => {}}
+      onChangeLine={() => {}}
       keychain={new Map([['connector:c1:KEPT', 'stored']])}
       isOnHere={() => false}
       allowedHere={() => false}

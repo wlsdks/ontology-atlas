@@ -29,7 +29,7 @@ fn failed(reason: &str) -> String {
     format!("worktree-failed:{reason}")
 }
 
-pub(super) fn run(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
+pub(super) fn run(cwd: &Path, kind: LocalRun<'_>, args: &[&str]) -> Result<GitOutput, String> {
     crate::git::run_local(cwd, kind, args).map_err(|reason| failed(&reason))
 }
 
@@ -44,7 +44,7 @@ fn printed(output: GitOutput) -> Result<Vec<u8>, String> {
 }
 
 /// `git` in `cwd`, its output on success.
-pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
+pub(super) fn git(cwd: &Path, kind: LocalRun<'_>, args: &[&str]) -> Result<Vec<u8>, String> {
     printed(run(cwd, kind, args)?)
 }
 
@@ -91,7 +91,7 @@ fn not_committed(why: &str, path: &str) -> String {
 /// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
-pub(super) fn commit(_: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
+pub(super) fn commit(turn: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
     // Without an index Git takes every file that is not there for one the fix deleted.
     if !pinned.has_index()? {
@@ -129,21 +129,21 @@ pub(super) fn commit(_: &Turn, fix: &FixGround) -> Result<(String, Vec<String>),
         let (mode, id) = match entry {
             staging::Entry::File { bytes, executable } => (
                 if executable { "100755" } else { "100644" },
-                pinned.store(&bytes)?,
+                pinned.store(turn, &bytes)?,
             ),
-            staging::Entry::Link { target } => ("120000", pinned.store(&target)?),
+            staging::Entry::Link { target } => ("120000", pinned.store(turn, &target)?),
             staging::Entry::Gone => ("0", pinned.null_id()?),
         };
         index_info.extend_from_slice(format!("{mode} {id}\t{path}").as_bytes());
         index_info.push(0);
     }
     if !index_info.is_empty() {
-        pinned.write_from(&["update-index", "-z", "--index-info"], &index_info)?;
+        pinned.write_from(turn, &["update-index", "-z", "--index-info"], &index_info)?;
     }
     if !pinned.run(&["diff", "--cached", "--quiet"])?.success() {
         let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
         pinned.git(
-            LocalRun::Write,
+            LocalRun::Write(turn),
             &["commit", "--quiet", "--no-verify", "--message", &message],
         )?;
     }
@@ -197,7 +197,7 @@ impl<'a> Pinned<'a> {
         run(self.repo_root, LocalRun::Read, &self.args(args))
     }
 
-    pub(super) fn git(&self, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
+    pub(super) fn git(&self, kind: LocalRun<'_>, args: &[&str]) -> Result<Vec<u8>, String> {
         git(self.repo_root, kind, &self.args(args))
     }
 
@@ -206,10 +206,10 @@ impl<'a> Pinned<'a> {
     }
 
     /// A change `git` reads from `input`, its output on success.
-    fn write_from(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    fn write_from(&self, turn: &Turn, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
         let args = self.args(args);
         let output =
-            crate::git::run_local_with_input(self.repo_root, LocalRun::Write, &args, input);
+            crate::git::run_local_with_input(self.repo_root, LocalRun::Write(turn), &args, input);
         printed(output.map_err(|reason| failed(&reason))?)
     }
 
@@ -231,8 +231,12 @@ impl<'a> Pinned<'a> {
     }
 
     /// Writes `bytes` into the repository's objects as they are, no filter applied; answers the id.
-    fn store(&self, bytes: &[u8]) -> Result<String, String> {
-        let out = self.write_from(&["hash-object", "-w", "--no-filters", "--stdin"], bytes)?;
+    fn store(&self, turn: &Turn, bytes: &[u8]) -> Result<String, String> {
+        let out = self.write_from(
+            turn,
+            &["hash-object", "-w", "--no-filters", "--stdin"],
+            bytes,
+        )?;
         Ok(String::from_utf8_lossy(&out).trim().to_string())
     }
 
@@ -269,7 +273,7 @@ pub(super) fn ready_base(turn: &Turn, fix: &FixGround) -> Result<PathBuf, String
     let path = base.to_string_lossy();
     git(
         &fix.repo_root,
-        LocalRun::Write,
+        LocalRun::Write(turn),
         &[
             "worktree",
             "add",

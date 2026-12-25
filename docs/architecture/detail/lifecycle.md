@@ -24,7 +24,7 @@ date: 2026-12-21
 Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budgets by id:
 `quality-and-budgets.md`; new numbers at the end.
 
-## 1. Today, measured
+## 1. Before the refactor, measured on 2026-12-21
 
 | What exists | Where |
 |---|---|
@@ -34,23 +34,26 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budge
 | A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED at `abd83933b4` `src-tauri/src/child_process/command_output.rs:12-60` (unchanged: stdin and stderr closed); a Git run keeps stdin closed but pipes both streams under a 64 MiB cap: `git/runner.rs:166-248`, `crates/hardened-git/src/runner.rs:179-188,217-293` |
 | Git runs with a hardened, rebuilt environment | VERIFIED `crates/hardened-git/src/environment.rs:9-49,85-107` |
 | An agent program and the tool server start from a cleared environment | VERIFIED `acp/launch/runtime_environment.rs:127-142`; `vault_agent_tools.rs:276-284` |
-| A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL, at every caller: the person's stop, quit and a failed start | VERIFIED `acp/session/agent_process.rs:59,114-127`; callers `acp/session.rs:518`, `:849`, `:863-865`. Section 7 keeps the KILL only where no person can act |
-| On Windows a tree is ended with `taskkill /T /F`, with no job object | `agent_process.rs:130-141` |
+| A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL, at every caller: the person's stop, quit and a failed start | VERIFIED `acp/session/agent_process.rs:59,114-127`; callers `acp/session.rs:518`, `:849`, `:863-865`. Still so; section 7 keeps the KILL only where no person can act (S17) |
+| On Windows a tree was ended with `taskkill /T /F`, with no job object | since S27 with one, `crates/machine-calls/src/job.rs` |
 
-Not held today (MEASURED at `7cfd84fb46`, lower bounds): `Command::new` at 30 sites in the app crate
+Not held then (MEASURED at `7cfd84fb46`, lower bounds): `Command::new` at 30 sites in the app crate
 and 3 in other crates, against 5 `env_clear` and 9 process-group calls; 4 scratch paths built by
 hand. No `sh -c` exists in production code. The unbounded `.output()` and `wait_with_output()`
 counted then are gone, and `src-tauri/clippy.toml` refuses a new one (lc-5).
 
 ## 2. Start order
 
-**R-LIFE-1. The app starts in nine stages, each depending only on earlier ones.**
+**R-LIFE-1. The app starts in nine stages, each depending only on earlier ones.** This is the target. Today the
+start is the order of the calls in `src-tauri/src/lib.rs`: the panic hook and the log, the single-instance
+check, the grants, the door with its log, then the window. The owners, the engine, keepers and standing work
+of stages 4 and 6 to 8 join it with their slices.
 
 | # | Stage | If it fails |
 |---|---|---|
 | 0 | the panic hook, then the log sink | the app still starts; `panic.log` is written by the hook alone |
 | 1 | the single-instance check | a second start hands its arguments to the first and exits 0. It has touched no file |
-| 2 | app data paths; the scratch folder of earlier starts is removed (`persistence.md` R-PERS-9); the act log is opened and locked (Q43) | no lock or no log: the app starts, and every act is refused with `cannot-record` |
+| 2 | app data paths; the act log is opened and locked (Q43) | no lock or no log: the app starts, and every act is refused with `cannot-record` |
 | 3 | consent: grants, allowances, switches, each checked | a damaged consent file means nothing is granted, and the person is told |
 | 4 | the clock port; `actor-kit`: the restart guard, the blocking pool, the hub | a defect: the app shows one screen with "Copy details" and stops |
 | 5 | the door reads the act log once and makes its receipts (`crash-table.md`); the catalogue is registered and checked | a catalogue that fails its checks is a defect, found by tests before release |
@@ -78,13 +81,12 @@ depends on timing, and a part can read consent before it is checked. (b) A depen
 that resolves the order at run time: the order is no longer readable in one place. (c) Chosen: one
 function whose lines are the order (systems S19: a restart guard starts its children in a stated order
 and stops them in reverse).
-*Held by.* The type: each stage's constructor takes the earlier stages' values, so a wrong order
-does not compile. A test starts the app with each stage made to fail and compares the result with
-the table.
+*Held by.* Review: a type for each stage was not built, and nothing has started in a wrong order.
 
 ## 3. Shutdown order
 
-**R-LIFE-2. Shutdown is the start order backwards, with a bound on every stage.**
+**R-LIFE-2. Shutdown is the start order backwards, with a bound on every stage.** Built are the closing of the
+door, the end of agents, and the drain of acts and saves until one moment; the rest comes with S16.
 
 | # | Stage | Bound | What is left for the next start |
 |---|---|---|---|
@@ -116,11 +118,11 @@ not queue behind the work it stops).
 ## 4. Cleanup happens at start
 
 **R-LIFE-3. Everything a crash can leave is handled by the next start. No correctness rests on exit
-code having run.**
+code having run.** The rows for keepers and runs come with them; an open act is told in Needs you.
 
 | Left by a crash | Handled at stage | How |
 |---|---|---|
-| scratch files | 2 | the folders of earlier starts are removed |
+| scratch files | when their owner runs again | their owner removes them |
 | temporaries beside a vault file | when the vault opens | the sweep by exact name shapes (`persistence.md` R-PERS-5) |
 | an open act | 5 | a receipt `Unsettled(Restarted)`, then its `settled` |
 | a socket file with no listener | 7 | a connect is refused, then the file is removed |
@@ -132,8 +134,7 @@ code having run.**
 *Why.* (a) Cleanup in `Drop` and exit handlers: none runs on a crash, a forced quit or a power cut,
 and 73 release tags in 30 days (M9) make restarts routine. (b) A watchdog process that cleans up:
 one more program to keep alive and to trust. (c) Chosen: the start does it, where it always runs.
-*Held by.* One suite: for each row, a test plants the leftover, starts the app, and checks the
-result. A new kind of file on `app-files.toml` with no row in this suite fails.
+*Held by.* Review: each owner tests its own leftover, and no suite runs over all of them.
 
 ## 5. Single instance
 
@@ -148,7 +149,9 @@ result. A new kind of file on `app-files.toml` with no row in this suite fails.
 
 ## 6. Starting a program
 
-**R-LIFE-5. Every program is started through the process port, which takes a whole description.**
+**R-LIFE-5. Every program is started through the process port, which takes a whole description.** Every crate but
+the app is held to it; the app crate still starts programs of its own, by the runners of `child_process/` and
+`git/`, and the `Start` below is the target.
 
 ```rust
 let run = process.run(Start {
@@ -181,17 +184,19 @@ setter is a silent default. (c) Chosen: one struct with no defaults for the fiel
 forgetting is a compile error.
 *Held by.* Clippy `disallowed-types` for `std::process::Command` and `tokio::process::Command`
 outside the port's crate, the mechanism `clippy.toml` already uses for the agent turn ("start
-programs through the process port: see lifecycle.md R-LIFE-5"). A ratchet counts today's sites.
+programs through the process port: see lifecycle.md R-LIFE-5"). The family lint file holds it for every crate but
+the app, where a new start of a program is held by review.
 
 ## 7. Ending a program
 
-**R-LIFE-6. How a program is ended depends on whose it is.**
+**R-LIFE-6. How a program is ended depends on whose it is.** Built is that a signal names a process key. A hosted
+agent is still killed one second after TERM, whoever asked; the row for it, and `End`, come with S17.
 
 | Whose | At its deadline or when asked | Never |
 |---|---|---|
 | **Atlas's own read-only helper** (a Git read, a probe, a list call) | KILL to its group, at once. It holds nothing worth saving | |
 | **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its `settled` has read the result | a silent retry |
-| **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`) or a failed conversation actor: the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and `agent_end` is offered again: its second offer, made because the first settled `Unsettled(TimedOut)`, ends the group at once, names the programs still running and says unsaved work in them is lost. One verb, `end`, with two offers, keeps R-NAME-5's closed verb list. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
+| **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`) or a failed conversation actor: the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and `agent_end` is offered again: its second offer, made because the first settled `Unsettled(TimedOut)`, ends the group at once, names the programs still running and says unsaved work in them is lost. It is one act with two offers. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
 | **A program Atlas did not start** | TERM to that one process, by process key, after the act's verify step | a signal to a group; a KILL; a bare process id |
 
 **R-LIFE-8. A hosted agent is never force-ended while a person can still act.** At each of the
@@ -211,7 +216,7 @@ stake.
 a `ProcessKey`, never an integer, or the uncollected `Child`, whose number is its own until it is
 waited for. Clippy `disallowed-methods` for `libc::kill` and `killpg` and `rustix`'s own outside
 `machine-calls`, and `source-rules/tests/structure_rules.rs` for the code of every system. `Child::kill`
-stays allowed: the standard library sends nothing once the child is collected. The test of each row uses a scripted program that ignores TERM.
+stays allowed: the standard library sends nothing once the child is collected. The test of each row, with a scripted program that ignores TERM, comes with S17.
 
 ## 8. Across the joints
 

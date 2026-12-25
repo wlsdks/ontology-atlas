@@ -98,22 +98,23 @@ styles; the "Why" blocks of this package argue each choice against its alternati
 
 ## 2. The invariants
 
-Seventeen rules. Each is stated here once. Other files refer to it by number. "Held by" names a mechanism, never
-prose. The slice that adds each mechanism is in [migration.md](migration.md).
+Seventeen rules. Each is stated here once. Other files refer to it by number. "Held by" names the mechanism the
+plan gives it. How much of that exists is the State of the invariant's row in
+[detail/rulebook.md](detail/rulebook.md), section 7: `pnpm architecture:check -- --rule I8` prints it.
 
 | # | Invariant | Held by |
 |---|---|---|
 | **I1** | **A fact has one owner.** One module reads a source; everyone else asks the owner | the source's read functions are refused by lint outside the owner's module; ratchet R4 |
-| **I2** | **A change with no way back passes the door.** It destroys the only copy of something, or ends a program Atlas did not start, and no press in Atlas brings it back. Every other change of a repository holds a turn, and every change of a person's file states what it replaces ([acts.md](acts.md), section 4.1) | an act's code takes proofs only the door can make (I5, I6); one table gives every turn (`act-door/src/turns.rs`), and the door takes its claims there; a write in the person's folder is refused when the text it replaces is no longer there; ratchet R5. Only a command takes a turn, inside `run_blocking`, and lends it (`source-rules/tests/structure_rules/turns.rs`). Planned, S36: every Git write asks for `&Turn` |
+| **I2** | **A change with no way back passes the door.** It destroys the only copy of something, or ends a program Atlas did not start, and no press in Atlas brings it back. Every other change of a repository holds a turn, and every change of a person's file states what it replaces ([acts.md](acts.md), section 4.1) | an act's code takes proofs only the door can make (I5, I6); one table gives every turn (`act-door/src/turns.rs`), and the door takes its claims there; a write in the person's folder is refused when the text it replaces is no longer there. Only a command takes a turn, inside `run_blocking`, and lends it (`source-rules/tests/structure_rules/turns.rs`). A Git command that changes a repository starts only with a `&Turn` (`hardened-git/src/purpose.rs`); that it is the turn of that repository is for the command to claim |
 | **I3** | **The transport says who is calling.** A request never names its own caller or authority | `Caller` has no public constructor and no `Deserialize`; only one of three mints can make one, and the root hands each mint to one transport module; a compile-fail test builds one without a mint; a schema test refuses an input with a caller field |
-| **I4** | **Unknown is never written as ended, sent or done.** | the types: `Life::Ended` can be built only from an exit proof; a receipt has `Unsettled`; a property test removes each source in turn and checks no status becomes ended |
+| **I4** | **Unknown is never written as ended, sent or done.** | the ending of an act can be `unknown`; property tests over random readings, some of which never come, hold that only a list that came ends an agent or takes a session away |
 | **I5** | **A target is verified again just before the effect.** A process is named by its process key, never its id alone | `perform` takes `Cleared`, which only the door makes, after its second look, and which cannot be stored |
 | **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. Two exceptions, both for a log that cannot be written. Build output, which the next build makes again, is cleared on a full disk and its line follows (`REMOVES_REMADE`, built). Record D7: an act that only takes something away (a stop, or a revocation that narrows) may still run unrecorded; it is marked so on screen, and a note line is written when the log returns | the door makes `Cleared` only after the line is flushed. Planned (S17, for the stops that become acts): only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form, and only the four ports that take away accept it (narrowing cell, lease drop, ending a process, refusing a card); no file port does |
-| **I7** | **A signal carries no content.** | the `topics!` macro accepts only id types; a compile-fail test holds a text field |
+| **I7** | **Withdrawn with S08, which has the first signal: a signal carries no content.** | nothing today. Its plan: the `topics!` macro accepts only id types; a compile-fail test holds a text field |
 | **I8** | **Permission rules live once, in Rust.** | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running |
-| **I9** | **Nothing is read without a lease.** One exception: the door's fresh read of one target, by that target's owner, within an act's deadline ([facts.md](facts.md), 2.3) | a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane, or the owner's one fresh-read function, calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
+| **I9** | **Withdrawn with S08, which has the leases: nothing is read without a lease.** One exception: the door's fresh read of one target, by that target's owner, within an act's deadline ([facts.md](facts.md), 2.3) | nothing today. Its plan: a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane, or the owner's one fresh-read function, calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
 | **I10** | **Every wait has a deadline and every queue a bound.** | the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program without a deadline; ratchet R8 |
-| **I11** | **Files are the truth.** App data holds only what can be rebuilt, records of what Atlas did, and consent | an inventory test lists every file the app process can write under app data, each marked rebuildable, record or consent; a test starts with empty app data and gets the same facts, run twice: with nothing alive, and with a live keeper |
+| **I11** | **Files are the truth.** App data holds only what can be rebuilt, records of what Atlas did, and consent | an inventory test lists every file the app process can write under app data, each marked rebuildable, record or consent; that a start with empty app data gives the same facts is held by review |
 | **I12** | **The keeper holds handles, never rules.** | a dependency check on the keeper's closure; its message list is a committed file with no domain word in it |
 | **I13** | **Domains meet through a fact, then a composition, then a port.** No service crate depends on another | `family_boundary.rs`, which already fails this edge by name |
 | **I14** | **An agent gets no authority the person did not give.** | the authority table: authority class by caller kind, each cell one of a closed set, committed; the table of every act by caller kind is generated from it, and a new act fails the test until its generated row is committed |
@@ -239,7 +240,8 @@ stay evidence and are cited as PRIOR.
 - Windows and Linux are answered per port ([layers.md](layers.md) 8), per slice
   ([migration.md](migration.md)) and per joint ([detail/joints.md](detail/joints.md)); where a
   system was not run, the row says so.
-- Not done: no product code of this package exists yet; the Windows halves of J5, J10, J12 and J15
+- This section is of 2026-12-22, before the first slice; what is built since is in
+  [migration.md](migration.md), section 2.1. Not done: the Windows halves of J5, J10, J12 and J15
   rest on the platform's documentation.
 
 ## 8. The detail files
@@ -275,7 +277,7 @@ decided and written in the file that owns it. Nothing is open.
 
 | Finding | In one line | Written in |
 |---|---|---|
-| B1 | a finished act could run twice after a crash | [acts.md](acts.md) 4 and 8; [detail/crash-table.md](detail/crash-table.md); S19's acceptance; shown by J8 |
+| B1 | a finished act could run twice after a crash | [acts.md](acts.md) 4 and 8; [detail/crash-table.md](detail/crash-table.md); S22's acceptance; shown by J8 |
 | B2 | a run's limits could be reset by removing ledger lines | [bot.md](bot.md) 2.3 and 2.4, Q42, I15; shown by J8 |
 | B3 | the authority table contradicted itself on `report` and `ask` | the class Run record in [acts.md](acts.md) 5 and record D5 |
 | B4 | a turn with no agent process had no transport | the in-process turn transport: [acts.md](acts.md) 6, [turn-engine.md](turn-engine.md), record D8 |

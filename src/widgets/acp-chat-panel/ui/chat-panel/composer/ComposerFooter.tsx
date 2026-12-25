@@ -1,10 +1,11 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowUp, History, Square, SquarePen } from 'lucide-react';
 
 import { usePressingLimit } from '@/entities/agent-usage';
 import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Chip, IconButton, Select } from '@/shared/ui';
 import type { SelectGroup, SelectOption } from '@/shared/ui/fields/select';
 import { CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
@@ -101,11 +102,6 @@ export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string })
     </span>
   );
 }
-
-/** As Stop goes with its turn, these move under the second press of a double click on it, which is not for them. */
-const firstPress = (press: () => void) => (event: MouseEvent) => {
-  if (event.detail <= 1) press();
-};
 
 interface ComposerFooterProps {
   t: ChatT;
@@ -293,7 +289,8 @@ export function ComposerFooter({
             aria-label={t('send')}
             data-testid="acp-chat-send"
             disabled={sendDisabled}
-            onClick={onSend}
+            // Words set aside for the request just sent stand in the box by the second press.
+            onClick={firstPress(onSend)}
             className={CHAT_SEND_BUTTON_CLASS}
           >
             <ArrowUp size={ICON_SIZE.md} aria-hidden />

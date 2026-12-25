@@ -5,7 +5,7 @@ import { IntlProvider } from "use-intl";
 import enMessages from "../../../../messages/en.json";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
-import { answerAskedClose, hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+import { answerAskedClose, dropUnsavedText, endingLosesWords, hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 import { NodeExplanationEdit, type NodeExplanationDrafts, type NodeExplanationEditLabels } from "./node-explanation-edit";
 
@@ -22,9 +22,10 @@ const labels: NodeExplanationEditLabels = {
   saving: "저장 중",
   keysHint: "⌘Enter로 저장해요",
   conflict: { says: "밖에서 바뀜", takeFile: "파일의 새 글 보기", keepMine: "쓰던 글로 저장", fileShown: "파일의 새 글", backToMine: "쓰던 글로 돌아가기" },
-  gone: { says: "저장할 문서가 없어요", copy: "복사", copied: "복사했어요", copyFailed: "복사 실패" },
   unsaved: { says: "저장하지 않은 글이 있어요", goOn: "이어서 쓰기", discard: "쓰던 글 버리기" },
 };
+
+const { gone } = enMessages.vaultWidgets.editor;
 
 describe("NodeExplanationEdit", () => {
   it("shows the body and an edit button without a textarea in read mode", () => {
@@ -232,14 +233,17 @@ describe("NodeExplanationEdit", () => {
   it("says that the file is gone as soon as it is, and offers a copy of the words in place of a save", async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
-    const { rerender } = render(<Kept />);
+    const onSave = vi.fn();
+    const { rerender } = render(<Kept onSave={onSave} />);
     write("half a thought");
     expect(screen.queryByTestId("node-explanation-gone")).toBeNull();
-    rerender(<Kept isGone />);
-    expect(await screen.findByTestId("node-explanation-gone")).toHaveTextContent("저장할 문서가 없어요");
+    rerender(<Kept onSave={onSave} isGone />);
+    expect(await screen.findByTestId("node-explanation-gone")).toHaveTextContent(gone.cannotSave);
     expect(screen.queryByTestId("node-explanation-save")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "복사" }));
-    expect(await screen.findByRole("button", { name: "복사했어요" })).toBeVisible();
+    fireEvent.keyDown(screen.getByTestId("node-explanation-input"), { key: "Enter", metaKey: true });
+    expect(onSave, "the keys that save have nothing to save into").not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: gone.copy }));
+    expect(await screen.findByRole("button", { name: gone.copied })).toBeVisible();
     expect(writeText).toHaveBeenCalledWith("half a thought");
     vi.unstubAllGlobals();
   });
@@ -286,10 +290,14 @@ describe("NodeExplanationEdit", () => {
     expect(onLeft).toHaveBeenCalledTimes(1);
   });
 
-  it("still asks once the file is gone, since nothing would lead back to a draft", () => {
+  it("still asks once the file is gone, and leaves no hidden draft behind once the person lets the words go", () => {
     const { rerender } = render(<Kept />);
     write("mine");
     rerender(<Kept isGone />);
     expect(hasUnsavedText()).toBe(true);
+    expect(endingLosesWords(), "the draft outlives the app").toBe(false);
+    act(() => dropUnsavedText());
+    fireEvent.keyDown(screen.getByTestId("node-explanation-input"), { key: "Escape" });
+    expect(screen.queryByTestId("node-explanation-waiting")).toBeNull();
   });
 });

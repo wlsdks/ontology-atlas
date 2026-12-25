@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use act_door::{Became, Claim, Cleared, OfferId, OfferOf, Offered, Performs, Record};
+use act_door::{Became, Claim, Cleared, OfferId, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt};
 
 use super::grant::{RepositoryRefused, still_granted};
@@ -103,24 +103,25 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
     ) -> Became<CleanupRestored, CleanupPutBackFailure> {
         let (removed, places) = (cleared.target(), cleared.seen());
         let is_branch_made = match (&removed.branch, &places.branch) {
-            (Some(name), Some(BranchNow::Free)) => match make_branch(name, removed, places) {
-                Became::Done(()) => {
-                    // What is committed on it from here on is on this same branch.
-                    let press = removed.press;
-                    self.last_removal.branch_is_there(press, &removed.key);
-                    true
+            (Some(name), Some(BranchNow::Free)) => {
+                match make_branch(cleared.turn(), name, removed, places) {
+                    Became::Done(()) => {
+                        // What is committed on it from here on is on this same branch.
+                        let press = removed.press;
+                        self.last_removal.branch_is_there(press, &removed.key);
+                        true
+                    }
+                    Became::NotDone(()) => {
+                        return Became::NotDone(CleanupPutBackFailure::GitStopped);
+                    }
+                    Became::Unknown => return Became::Unknown,
                 }
-                Became::NotDone(()) => {
-                    return Became::NotDone(CleanupPutBackFailure::GitStopped);
-                }
-                Became::Unknown => return Became::Unknown,
-            },
+            }
             _ => false,
         };
-        let is_whole = removed
-            .branch
-            .as_deref()
-            .is_none_or(|name| restore_settings(&places.root, name, &removed.settings));
+        let is_whole = removed.branch.as_deref().is_none_or(|name| {
+            restore_settings(cleared.turn(), &places.root, name, &removed.settings)
+        });
         // Without the folder it is back in part, or not at all where there was no branch to make.
         let without_folder = |part, failure| {
             if is_branch_made {
@@ -143,7 +144,7 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
                     );
                 }
             }
-            match add_worktree(&places.root, removed, worktree) {
+            match add_worktree(cleared.turn(), &places.root, removed, worktree) {
                 Became::Done(()) => {}
                 Became::NotDone(()) => {
                     return without_folder(
@@ -175,11 +176,11 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
 }
 
 /// Only while no branch has the name.
-fn make_branch(name: &str, removed: &Removed, places: &Places) -> Became<(), ()> {
+fn make_branch(turn: &Turn, name: &str, removed: &Removed, places: &Places) -> Became<(), ()> {
     let root = &places.root;
     let reference = format!("refs/heads/{name}");
     let made = ["update-ref", "-m", PUT_BACK, &reference, &removed.sha, ""];
-    match changed(root, &made, || BranchNow::read(root, name)) {
+    match changed(turn, root, &made, || BranchNow::read(root, name)) {
         Changed::Done => {}
         Changed::CannotTell(BranchNow::At(sha)) if sha == removed.sha => {}
         Changed::NotDone => return Became::NotDone(()),
@@ -189,7 +190,7 @@ fn make_branch(name: &str, removed: &Removed, places: &Places) -> Became<(), ()>
 }
 
 /// Whether every setting is there again. One the branch has by now stays as it is.
-fn restore_settings(root: &Path, branch: &str, settings: &[(String, String)]) -> bool {
+fn restore_settings(turn: &Turn, root: &Path, branch: &str, settings: &[(String, String)]) -> bool {
     if settings.is_empty() {
         return true;
     }
@@ -202,18 +203,23 @@ fn restore_settings(root: &Path, branch: &str, settings: &[(String, String)]) ->
         .all(|(name, value)| {
             let setting = format!("branch.{branch}.{name}");
             let added = ["config", "--local", "--add", &setting, value];
-            matches!(changed(root, &added, || ()), Changed::Done)
+            matches!(changed(turn, root, &added, || ()), Changed::Done)
         })
 }
 
-fn add_worktree(root: &Path, removed: &Removed, worktree: &WorktreeTarget) -> Became<(), ()> {
+fn add_worktree(
+    turn: &Turn,
+    root: &Path,
+    removed: &Removed,
+    worktree: &WorktreeTarget,
+) -> Became<(), ()> {
     let path = worktree.arg();
     let added = match &removed.branch {
         Some(name) => ["worktree", "add", "-q", &path, name].to_vec(),
         None => ["worktree", "add", "-q", "--detach", &path, &removed.sha].to_vec(),
     };
     // A folder that is there after a cut run may lack files, which no quick look tells.
-    match changed(root, &added, || ()) {
+    match changed(turn, root, &added, || ()) {
         Changed::Done => Became::Done(()),
         Changed::NotDone => Became::NotDone(()),
         Changed::CannotTell(()) => Became::Unknown,

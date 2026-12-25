@@ -7,12 +7,12 @@ import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
-import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
-import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
+import { caretAfterText } from "@/shared/lib/focus-intent/caret-after-text";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
 import { Button } from '@/shared/ui/controls/button';
+import { CopyWords, GoneFileNote, useSaysGone } from '@/shared/ui/fields/gone-file';
 import { Textarea } from '@/shared/ui/fields/input';
 
 /**
@@ -35,8 +35,6 @@ export interface NodeExplanationEditLabels {
   keysHint: string;
   /** The file changed elsewhere while text was being typed, and the two texts to choose from. */
   conflict: { says: string; takeFile: string; keepMine: string; fileShown: string; backToMine: string };
-  /** The file is gone, so nothing here can be saved. */
-  gone: { says: string; copy: string; copied: string; copyFailed: string };
   /** Words that are kept but not saved, and the two ways on from them. */
   unsaved: { says: string; goOn: string; discard: string };
 }
@@ -50,7 +48,7 @@ interface KeptWords {
 export interface NodeExplanationDrafts {
   /** The words left here before, or null. */
   waiting: KeptWords | null;
-  /** No way leads back to a draft, so leaving still asks. */
+  /** The file the words are for left the folder: nothing can be saved, and leaving asks. */
   isGone: boolean;
   /** Answers whether the words are really kept. */
   keep: (words: KeptWords) => boolean;
@@ -96,11 +94,9 @@ export function NodeExplanationEdit({
   const [stored, setStored] = useState(false);
   const isGone = drafts?.isGone ?? false;
   const isKept = stored && drafts !== undefined && !isGone;
-  // A file written anew leaves the folder for a moment; only one that stays away is called gone.
-  const showsGone = useDelayedVisible(isGone);
-  const { state: copied, copy } = useCopyFeedback();
+  const saysGone = useSaysGone(isGone);
   const holds = editing && dirty;
-  useUnsavedText(holds && !isKept);
+  useUnsavedText(holds && !isKept, undefined, stored ? { letGo: drafts?.forget } : undefined);
   const hold = drafts?.hold;
   useEffect(() => (holds ? hold?.() : undefined), [hold, holds]);
   const onUnmount = useEffectEvent(() => {
@@ -244,6 +240,7 @@ export function NodeExplanationEdit({
         labelledBy={headingId}
         className="mt-2 w-full"
         value={draft}
+        ref={caretAfterText}
         autoFocus
         disabled={saving}
         rows={6}
@@ -255,7 +252,7 @@ export function NodeExplanationEdit({
           if (e.key === "Escape") e.stopPropagation();
           if (isImeComposing(e)) return;
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-            if (draft !== value && !conflict) void commit();
+            if (draft !== value && !conflict && !saysGone) void commit();
           } else if (e.key === "Escape") {
             e.preventDefault();
             if (!dirty) cancel();
@@ -267,11 +264,7 @@ export function NodeExplanationEdit({
       />
       {/* Under the text and in view while a long one is written, away from the window's own close button. */}
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-[color:var(--color-panel)] py-2">
-        {showsGone ? (
-          <p role="status" data-testid="node-explanation-gone" className="w-full break-keep text-label leading-label text-[color:var(--color-status-warning)]">
-            {labels.gone.says}
-          </p>
-        ) : null}
+        {saysGone ? <GoneFileNote testId="node-explanation-gone" className="w-full" /> : null}
         {refusal && !conflict ? (
           <p data-testid="node-explanation-refusal" className="w-full break-keep text-label leading-label text-[color:var(--color-status-danger)] [overflow-wrap:anywhere]">
             {refusal}
@@ -285,14 +278,12 @@ export function NodeExplanationEdit({
             </Button>
           </div>
         ) : null}
-        <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{conflict || showsGone ? null : labels.keysHint}</span>
+        <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{conflict || saysGone ? null : labels.keysHint}</span>
         <Button variant="ghost" size="sm" onClick={cancel} disabled={saving} data-testid="node-explanation-cancel">
           {dirty ? labels.unsaved.discard : labels.cancel}
         </Button>
-        {showsGone ? (
-          <Button variant="primary" size="sm" aria-live="polite" onClick={() => void copy(draft)} data-testid="node-explanation-copy">
-            {copied === "copied" ? labels.gone.copied : copied === "failed" ? labels.gone.copyFailed : labels.gone.copy}
-          </Button>
+        {saysGone ? (
+          <CopyWords text={draft} testId="node-explanation-copy" />
         ) : (
           <Button variant="primary" size="sm" onClick={() => void commit()} busy={saving} busyLabel={labels.saving} disabled={draft === value} data-testid="node-explanation-save">
             {conflict ? labels.conflict.keepMine : labels.save}

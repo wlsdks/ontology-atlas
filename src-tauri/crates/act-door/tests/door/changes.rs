@@ -157,7 +157,11 @@ fn a_target_nobody_can_tell_of_stops_no_other() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer(2, "cannot-tell");
-    assert_eq!(endings(atlas.pressed(&offer)), ["unknown", "unknown"]);
+    assert_eq!(
+        endings(atlas.pressed(&offer)),
+        ["unknown", "unknown"],
+        "[R-ERR-1] a change that may have happened was told as a failure"
+    );
     assert_eq!(atlas.log(), ["will", "unknown", "will", "unknown"]);
 }
 

@@ -5,6 +5,8 @@ mod generated_types_tests;
 #[cfg(test)]
 mod one_at_a_time_tests;
 
+#[cfg(all(test, target_os = "macos"))]
+pub(super) use build_output_clear::BuildOutputClear;
 pub(super) use server_stop::{ServerStop, ServerStopFailure, ServerStopInput, ServerStopped};
 pub(super) use work_status_agent_sessions::WorkStatusAgentSessions;
 pub(super) use work_status_cleanup::{CleanupFailure, WorkStatusCleanup};

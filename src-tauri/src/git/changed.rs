@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use act_door::Turn;
 use hardened_git::GitRunError;
 
 use super::runner::run_own_change;
@@ -16,8 +17,13 @@ pub(crate) enum Changed<Now> {
 
 /// Runs one local change to its end or its deadline; `now` is read only where the ending cannot be
 /// told from Git's answer.
-pub(crate) fn changed<Now>(cwd: &Path, args: &[&str], now: impl FnOnce() -> Now) -> Changed<Now> {
-    match run_own_change(cwd, args) {
+pub(crate) fn changed<Now>(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    now: impl FnOnce() -> Now,
+) -> Changed<Now> {
+    match run_own_change(turn, cwd, args) {
         Ok(output) if output.success() => Changed::Done,
         Ok(output) if output.code.is_some() => Changed::NotDone,
         Err(GitRunError::Hardening(_) | GitRunError::Spawn(_)) => Changed::NotDone,
@@ -46,10 +52,11 @@ mod tests {
                 .unwrap()
                 .contains("made")
         };
-        let ended = |args: &[&str]| changed(&folder, args, is_set);
+        let turn = crate::test_git::a_turn();
+        let ended = |args: &[&str]| changed(&turn, &folder, args, is_set);
 
         assert_eq!(
-            changed(&folder, &["init", "-q", "-b", "main"], || ()),
+            changed(&turn, &folder, &["init", "-q", "-b", "main"], || ()),
             Changed::Done
         );
         assert_eq!(

@@ -27,19 +27,24 @@ date: 2026-12-21
 
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
-## 1. What is wrong today
+**What runs today.** The page, the app process, agent programs, tool servers and the outside agents. Of the
+actors in section 3 none exists, nor does the restart guard: the door runs a press on a blocking thread of its
+own, the lanes for the process table and load are built, and the rest comes with S16 (conversations), S20 and
+S21 (the keeper) and S22 (runs). The hub waits with S08.
+
+## 1. What was wrong on 2026-12-21
 
 | Fault | Evidence |
 |---|---|
 | A conversation lives in the page. Rust holds a process id, a folder and a sender | VERIFIED `acp/session.rs:36-46`; N7 |
-| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:282-301` calls `llm::end_requests_of` and never touches `AcpSessions`; they end only at `lib.rs:697` |
+| A page reload ended the API runner's turns but not the protocol agents, which ran on with nothing to answer them; since S02 it ends the idle and the waiting ones | VERIFIED `lib.rs:282-301` calls `llm::end_requests_of` and never touches `AcpSessions`; they end only at `lib.rs:697` |
 | Each conversation costs four threads | N9; VERIFIED `acp/session.rs:74,494,602` (writer, exit watcher, line pump) |
 | One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:105,122,136` |
 | State is spread over static locks, with no owner that can be restarted | N10 |
 | A process is signalled by its number alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`) |
 | Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:691-708` (the exit path ends every conversation at `:697`) |
 
-What is right today and is kept: one place refuses new blocking work at exit and gives running work
+What was right and is kept: one place refuses new blocking work at exit and gives running work
 3 s to finish its rename (VERIFIED `blocking.rs`, `app_shell/act_door.rs`); a Git runner with a deadline
 that ends the whole process group on Unix exists (`git/runner.rs:185-248`, through `hardened_git::run_git`, `crates/hardened-git/src/runner.rs:217-293`); the tool server starts with a
 cleared environment (VERIFIED `vault_agent_tools.rs:282`); one app instance
@@ -61,7 +66,7 @@ login.
 
 ## 3. Actors in the app process
 
-**R-PROC-1. A query never waits on an actor.** Each fact owner publishes its present as an immutable value; a
+**R-PROC-1. Withdrawn with S08: A query never waits on an actor.** Each fact owner publishes its present as an immutable value; a
 query reads the last one published. So a busy, restarting or failed owner still answers at once, and
 when it has failed its present says *unknown* (a query never blocks).
 
@@ -156,9 +161,9 @@ Two mechanisms make that rule true:
 "Cut" means the turn or attempt ends as *interrupted*. "Resumes" means a new attempt continues from
 the plan, the ledger, the branch and the agent's own session id.
 
-| | Outside agent | Conversation today | After S14 to S18 (engine in the app) | After S19 (attempts resume) | After S20, S21 (keeper) |
+| | Outside agent | Conversation today | After S16 to S18 (engine in the app) | After S22 (attempts resume) | After S20, S21 (keeper) |
 |---|---|---|---|---|---|
-| Page reload | runs on | the agent runs on, unanswered, until quit (`lib.rs:282-301`); S02 ends it at the reload instead | **survives**: the card is still open | survives | survives |
+| Page reload | runs on | an idle or waiting agent is ended (S02), and the conversation is lost | **survives**: the card is still open | survives | survives |
 | Last window closed | runs on | ends (`lib.rs:728`) | ends, after the quit question (core spec 7.7) | cut; a run resumes at the next start | the question becomes "keep or end" (core spec 7.9) |
 | Quit | runs on | ends | ends | cut; resumes | survives |
 | Crash | runs on | ends; its children may be left | ends; leftovers are offered by the existing cleanup | cut; resumes | survives; reads continue from the first unacknowledged line |
@@ -169,7 +174,7 @@ the plan, the ledger, the branch and the agent's own session id.
 
 So the answer to "do hosted agents outlive the window": a page reload, always, from S18. A closed
 window, a quit, a crash or an update, from S21. A logout or a reboot, never; the run still survives
-it, from S19, because what a run needs is in files.
+it, from S22, because what a run needs is in files.
 
 ## 6. The keeper
 
@@ -346,7 +351,7 @@ run one.
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep today's**: the page holds the conversation | −− a reload orphans the agent (`lib.rs:282-301`) | − four threads each (N9) | ++ | − needs a page | −− a rule shared with agents lives in TypeScript (R6) |
-| **B. One actor per conversation in the app process** (chosen first, S14 to S18) | + survives a reload; one judge | ++ no dedicated thread (Q17) | − the largest move (N7), split in five slices against goldens | ++ no window, scripted agent | ++ a runner is one trait |
+| **B. One actor per conversation in the app process** (chosen first, S16 to S18) | + survives a reload; one judge | ++ no dedicated thread (Q17) | − the largest move (N7), split in five slices against goldens | ++ no window, scripted agent | ++ a runner is one trait |
 | **C. Straight to a keeper that holds the whole conversation** | − the judge would live outside the app: consent in a process that outlives it | 0 | −− the keeper before anything is visible | 0 | − |
 | **D. A runtime daemon that owns everything; the app is its client** | + survives everything | − a process when no agent runs; a second place for every rule | −− every command crosses a wire | 0 | −− every feature is designed twice |
 
@@ -365,9 +370,9 @@ hosted agent, which a run cannot afford.
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep today's**: agents end with the app | − every update cuts every agent, with no way back | ++ | ++ | + | 0 |
-| **B. Attempts resume from files, no keeper** | + a cut is recovered; nothing is hidden | + the model work of the cut turn is paid again | + one slice (S19) | ++ kill the app in a test and resume | + |
+| **B. Attempts resume from files, no keeper** | + a cut is recovered; nothing is hidden | + the model work of the cut turn is paid again | + one slice (S22) | ++ kill the app in a test and resume | + |
 | **C. One keeper for all agents, or one per build** | − one crash loses every agent; a shared endpoint must be owned, taken over and retired | + one process | − "older keeper beside the current one" states | − two keepers and their retirement need their own tests | − |
-| **D. B, then one keeper per hosted agent** (chosen) | ++ a crash loses one agent; no endpoint is ever shared or handed on; a cut still resumes | 0 a few megabytes a keeper (M10, Q30) | 0 S19, then S20 and S21; each ships alone | + one suite runs on the in-process holder and on the keeper | + the engine sees one `AgentLink` either way |
+| **D. B, then one keeper per hosted agent** (chosen) | ++ a crash loses one agent; no endpoint is ever shared or handed on; a cut still resumes | 0 a few megabytes a keeper (M10, Q30) | 0 S22, then S20 and S21; each ships alone | + one suite runs on the in-process holder and on the keeper | + the engine sees one `AgentLink` either way |
 | **E. A daemon started at login** | + | − runs with no agent | −− login items, a second signed program with its own privacy access | − | − |
 
 **Evidence.**
@@ -380,7 +385,7 @@ hosted agent, which a run cannot afford.
   liveness are kept apart. That is B, and it is why B comes first.
 - SOURCE systems S26, S4: a terminal multiplexer has long kept sessions in a server that outlives
   its clients; an editor reconnects its terminals when a window reloads and starts them again after
-  a full restart. S14 to S18 give Atlas the editor's level; S21 gives it the multiplexer's.
+  a full restart. S16 to S18 give Atlas the editor's level; S21 gives it the multiplexer's.
 - SOURCE systems S2: one editor's move of work into separate processes touched nearly every
   component and was planned over about three years. That cost is why the keeper holds so little and
   comes last.
@@ -422,7 +427,7 @@ hidden.
 |---|---|---|---|---|---|
 | **A. Keep today's**: shared static locks, no restart | − a poisoned lock fails every later call (`acp/session.rs:105`); a stuck flag blocks reads for ever (`activity.rs:137-170`) | 0 | ++ | − | − each author chooses (N10) |
 | **B. Any panic ends the app** | − one bad session file ends forty agents | ++ | + | + | + |
-| **C. Actors under a restart guard with a limit** (chosen) | ++ one part fails; its facts say unknown; the limit shows a defect instead of looping | + | 0 arrives with the first actor that has an inbox (S09 or S10), one at a time | ++ a planted panic in each actor, counted restarts | + one pattern |
+| **C. Actors under a restart guard with a limit** (chosen) | ++ one part fails; its facts say unknown; the limit shows a defect instead of looping | + | 0 arrives with the first actor that has an inbox (S16), one at a time | ++ a planted panic in each actor, counted restarts | + one pattern |
 | **D. Restart for ever** | − hides a defect; burns a core | − | 0 | 0 | + |
 
 **Evidence.** N10, R8. Core spec 14, decision 5 already chose "a panic in one session ends that

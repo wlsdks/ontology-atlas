@@ -70,6 +70,8 @@ export interface UseAcpSessionOptions {
   runtimeLabel?: string;
   vaultRoot: string | null;
   mcpServers?: unknown[];
+  /** Read as a session opens and added after `mcpServers`: for a caller that outlives the screens where the servers change. */
+  readMoreServers?: () => Promise<unknown[]>;
   approvalSettleMs?: number;
   onWorkReceipt?: (receipt: AcpWorkReceipt) => void;
   onTurnStarted?: (turn: AcpTurnStart) => ((turn: AcpTurnCompletion) => void | Promise<void>) | null;
@@ -154,6 +156,7 @@ export function useAcpSession({
   runtimeLabel,
   vaultRoot,
   mcpServers,
+  readMoreServers,
   approvalSettleMs = 0,
   onWorkReceipt,
   onTurnStarted,
@@ -197,6 +200,7 @@ export function useAcpSession({
   /** Text that joined a row and is not drawn yet: when it came, and the timer that draws it. */
   const undrawnTextRef = useRef<{ at: number; cancel: CancelDelay } | null>(null);
   const putAwayRef = useLatestRef(putAway);
+  const readMoreServersRef = useLatestRef(readMoreServers);
   const folderHeldRef = useLatestRef(folderHeld);
   const drawText = useCallback(() => {
     const undrawn = undrawnTextRef.current;
@@ -782,12 +786,13 @@ export function useAcpSession({
 
       await client.initialize();
       const fixStart = fixId ? await acpFixAgentStart(acpSessionId) : null;
+      const moreServers = await readMoreServersRef.current?.();
       if (stale()) return;
       const opened = await openSession({
         client,
         runtimeId,
         vaultRoot,
-        mcpServers,
+        mcpServers: moreServers ? [...(mcpServers ?? []), ...moreServers] : mcpServers,
         hasVaultMcp,
         locale,
         rememberChoices,
@@ -894,6 +899,7 @@ export function useAcpSession({
     noteModeMoved,
     onModeMoved,
     push,
+    readMoreServersRef,
     resetDiagnostics,
     runtimeId,
     rememberChoices,

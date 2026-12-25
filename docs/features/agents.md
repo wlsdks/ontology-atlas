@@ -380,7 +380,9 @@ vault server.
   keychain, where nobody can read it any more.
 - **A change is made on what the screen showed.** Saving or removing a server that somebody
   changed since is refused, the row then shows what it is now, and the keychain is left as it
-  was. A value never moves over one the keychain already holds, and a token is deleted only
+  was. Each field is saved by a press, a value in the file too, and is written into the row as
+  it stands in its turn, so two saves from one drawing never undo each other; in a server's
+  settings the other saves wait while one runs. A value never moves over one the keychain already holds, and a token is deleted only
   once no row of the file names it and no other folder on this Mac was allowed to use a
   server of the same id, as a copy of the folder is; the question before a removal says
   which of the two will happen. A server with one name twice in a list is not edited here.
@@ -393,14 +395,23 @@ vault server.
   arguments or address, and every variable and header with its value or keychain
   reference. Switching it on here allows it; anything else the folder switched on is
   listed as on in this folder, not on this Mac, with what it would pass and one press to
-  allow it, and it asks again whenever the folder changes it. The allowances live in this
+  allow it, and it asks again whenever what runs changes, by the folder or by a save here:
+  only another name keeps the consent. A line that was changed or removed here is asked for
+  again as well when a pull puts it back. That is decided as the row is written, from the row
+  that is replaced (`src/shared/lib/connectors/connector-consent.ts`). The allowances live in this
   app's own storage, keyed by the folder's path, never in the folder, and hold a digest of the
-  line rather than its text.
+  line rather than its text. A scheduled run reads the list and the consent when it begins.
 - **A reference is the connector's own.** A variable pointing at another connector's
   keychain entry keeps the connector off and says why, and removing it never deletes the
   other connector's token.
 - **The token stays out of the WebView too.** The reference becomes a value in
   Rust, one line before it leaves for the agent.
+- **A row that asks for another command or address opens the field that takes it.** A server's
+  settings change its command or its address as they change its name, by a press, and refuse one
+  that could not run. Before the save the field names the saved values that go to the new
+  one. This Mac's consent was for the old one, so the field also says that the server waits to
+  be allowed again, and no session gets it until then. While the row
+  holds a token in plain text the field waits too: a save would drop it.
 - **A name another agent's settings also hold is said, with the rename beside it.** The two servers
   are set up apart, so a change of one does not reach the other. A name can be changed in the
   server's settings here: its tokens and this Mac's consent stay with it, and nothing else in

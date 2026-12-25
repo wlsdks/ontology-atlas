@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import type { AgentToolApproval, WaitingToolCall } from '@/features/vault-agent';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Button, controlClass } from '@/shared/ui';
 
 import type { ApprovalOutcome, ApprovalRowOutcome } from '../model/approval-outcome';
@@ -108,7 +109,7 @@ export function AgentToolApprovalCard({
             type="button"
             data-testid="agent-tool-approval-cancel"
             disabled={busy}
-            onClick={onCancel}
+            onClick={firstPress(onCancel)}
             className={controlClass({ hoverInk: 'strong', hoverBorder: 'strong',
               shape: 'chip',
               size: 'md',
@@ -118,7 +119,7 @@ export function AgentToolApprovalCard({
           >
             {labels.cancel}
           </button>
-          <Button size="sm" data-testid="agent-tool-approval-apply" busy={busy} busyLabel={labels.applying} onClick={onApply}>
+          <Button size="sm" data-testid="agent-tool-approval-apply" busy={busy} busyLabel={labels.applying} onClick={firstPress(onApply)}>
             {labels.apply(approval.calls.length)}
           </Button>
         </div>

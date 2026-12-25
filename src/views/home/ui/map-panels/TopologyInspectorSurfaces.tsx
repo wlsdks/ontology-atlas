@@ -78,6 +78,7 @@ interface TopologyInspectorSurfacesProps {
     | "selectedOntologyNode"
     | "gitVaultPath"
     | "vault"
+    | "documentLost"
     | "ontologyInsight"
     | "placeRoot"
   >;
@@ -192,7 +193,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, summaryHistoryCut, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, vault, ontologyInsight, placeRoot } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, summaryHistoryCut, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, vault, ontologyInsight, placeRoot, documentLost } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -510,6 +511,7 @@ export function TopologyInspectorSurfaces({
               onAskedEditTaken={letGoOfAskedEdit}
               onRename={conceptWritable ? renameConcept : undefined}
               onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
+              documentLost={documentLost}
               undocumented={panelDatasheetModel.undocumented}
               unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}

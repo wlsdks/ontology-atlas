@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turn, Turns};
 use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use workaround_count::{FixStarted, FixState};
@@ -13,6 +13,8 @@ use super::super::make_in;
 use super::super::repository::recorded_admin;
 use super::super::tests::{FOLDER, SHAPE, Scene, turn_in};
 use super::*;
+#[cfg(unix)]
+use crate::act_crash_tests::Scene as CrashScene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -54,6 +56,20 @@ struct Fix {
     catalogue: Catalogue,
     pool: Runtime,
     data: TestFolder,
+}
+
+/// A fix that has begun.
+#[cfg(unix)]
+pub(crate) fn deletion_scene(door: Door) -> CrashScene {
+    let fix = Fix::started();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<FixWorktreeDelete>(Fixes(fix.app.clone()));
+    CrashScene {
+        catalogue,
+        input: json!({ "branch": fix.started.branch }),
+        flips: fix.worktree.clone(),
+        keeps: Box::new(fix),
+    }
 }
 
 impl Fix {
@@ -580,7 +596,9 @@ fn a_deletion_that_stopped_on_the_way_says_what_is_left_and_goes_on() {
 fn what_is_saved_as_the_folder_gets_its_new_name_brings_all_of_it_back() {
     let fix = Fix::started();
     let holdings = fix.place().read().unwrap();
-    let aside = Aside::of(&turn_in(&fix.scene.repo), &holdings.folders[0]).unwrap();
+    let offer = fix.offer();
+    let press = OfferId::parse(offer["id"].as_str().unwrap()).unwrap();
+    let aside = Aside::of(&turn_in(&fix.scene.repo), press, &holdings.folders[0]).unwrap();
     assert!(!fix.worktree.exists());
     fs::write(aside.path.join("late.ts"), "mine\n").unwrap();
     assert_eq!(delete(&[aside]), Err(FixDeleteFailure::ChangedSince));
@@ -767,7 +785,7 @@ fn a_start_under_way_is_not_deleted() {
     let branch = made.started(String::new()).branch;
     assert_eq!(fix.scene.state_of(&branch), FixState::Starting);
     assert_eq!(fix.offer_of(&branch), Err("fix-still-changing"));
-    made.fill().unwrap();
+    made.fill(&turn).unwrap();
     made.finish(&turn).unwrap();
     drop(made);
     assert_eq!(fix.scene.state_of(&branch), FixState::Open);
@@ -819,9 +837,9 @@ fn held_by_the_remote(turns: Turns) -> Fix {
     fix
 }
 
-fn prune(repo_root: &Path) {
+fn prune(turn: &Turn, repo_root: &Path) {
     let gone = ["update-ref", "-d", "refs/remotes/origin/held"];
-    crate::git::run_local(repo_root, crate::git::LocalRun::Write, &gone).unwrap();
+    crate::git::run_local(repo_root, crate::git::LocalRun::Write(turn), &gone).unwrap();
 }
 
 #[test]
@@ -838,7 +856,7 @@ fn a_prune_under_way_as_the_question_is_answered_goes_first_and_keeps_the_fix() 
         let (fix, offer) = (&fix, &offer);
         scope.spawn(move || tell.send(fix.pressed(offer)));
         let early = told.recv_timeout(Duration::from_secs(1));
-        prune(&fix.scene.repo);
+        prune(&fetch, &fix.scene.repo);
         drop(fetch);
         assert!(early.is_err(), "it was deleted beside the prune: {early:?}");
         assert_eq!(told.recv().unwrap(), "target-changed");
@@ -878,8 +896,8 @@ fn a_prune_that_begins_after_the_last_look_leaves_every_commit_a_name() {
                     assert!(Instant::now() < until, "the folder was never set aside");
                     std::thread::yield_now();
                 }
-                let _fetch = turns.wait(claims_of(&repo_root, Part::Remote)).unwrap();
-                prune(&repo_root);
+                let fetch = turns.wait(claims_of(&repo_root, Part::Remote)).unwrap();
+                prune(&fetch, &repo_root);
             });
             fix.pressed(&offer)
         });

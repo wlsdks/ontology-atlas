@@ -11,7 +11,7 @@ mod computer;
 mod find;
 mod measuring;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod told;
 
 use std::collections::HashMap;

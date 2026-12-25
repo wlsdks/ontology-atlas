@@ -248,6 +248,15 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(screen.getByTestId('acp-permission-allow').className).not.toContain('bg-[color:var(--color-indigo-accent)]');
   });
 
+  it('does not answer with the second press of the double click that answered the card before it', () => {
+    const { resolve, view } = taskCard();
+    render(view);
+    fireEvent.click(screen.getByTestId('acp-permission-allow'), { detail: 2 });
+    expect(resolve).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('acp-permission-allow'), { detail: 1 });
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
   it('opens the task review on its title, never on an answer', () => {
     const { view } = taskCard();
     render(view);

@@ -297,6 +297,10 @@
   "sentRequest": "보낸 내용 보기",
   "firstMapRequest": "코드를 읽고 첫 지도를 만들어 줘",
   "seatedDetail": "이 화면이 추가한 지시 {lines, number}줄",
+  "wordsAside": {
+    "label": "쓰던 글은 보낸 뒤 돌아와요",
+    "add": "지금 넣기"
+  },
   "toolRepeat": "같은 호출 {count}번",
   "toolOutcome": {
     "foundUnit": "개 찾음",

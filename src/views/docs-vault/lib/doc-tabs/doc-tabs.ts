@@ -122,7 +122,8 @@ export function closeDocTab(
   activeSlug: string | null,
 ): CloseDocTabResult {
   const index = tabs.findIndex((tab) => tab.slug === slug);
-  if (index === -1) return { tabs, nextActiveSlug: activeSlug };
+  // A document shown beside the set, its file gone, closes to the set's last.
+  if (index === -1) return { tabs, nextActiveSlug: activeSlug === slug ? tabs.at(-1)?.slug ?? null : activeSlug };
 
   const nextTabs = [...tabs.slice(0, index), ...tabs.slice(index + 1)];
 

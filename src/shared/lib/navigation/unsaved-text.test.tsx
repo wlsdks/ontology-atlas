@@ -2,13 +2,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { writeArrivalMemory } from './route-arrival-memory-store';
-import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endAsking, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useTypedDraft, useUnsavedText } from './unsaved-text';
+import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endAsking, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
 
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
 
-function Form({ unsaved, replacedBy }: { unsaved: boolean; replacedBy?: string[] }) {
-  const saved = useUnsavedText(unsaved, replacedBy);
+function Form({ unsaved, replacedBy, letGo }: { unsaved: boolean; replacedBy?: string[]; letGo?: () => void }) {
+  const saved = useUnsavedText(unsaved, replacedBy, { letGo });
   return <button type="button" onClick={saved}>Saved</button>;
 }
 
@@ -43,6 +43,23 @@ describe('unsaved text on screen', () => {
     expect(hasUnsavedText()).toBe(true);
     act(() => dropUnsavedText());
     expect(moveDropsUnsavedText(at('/en/a/'), at('/en/b/'))).toBe(false);
+  });
+});
+
+describe('unsaved text that is stored', () => {
+  it('is asked about on leaving, which drops the stored copy, and outlives the end of the app', () => {
+    const letGo = vi.fn();
+    render(<Form unsaved letGo={letGo} />);
+    expect(hasUnsavedText()).toBe(true);
+    expect(endingLosesWords()).toBe(false);
+    const leave = vi.fn();
+    act(() => closeKeepingUnsavedText(leave));
+    act(() => answerAskedClose(false));
+    expect(letGo).not.toHaveBeenCalled();
+    act(() => closeKeepingUnsavedText(leave));
+    act(() => answerAskedClose(true));
+    expect(letGo).toHaveBeenCalledTimes(1);
+    expect(leave).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -109,25 +126,5 @@ describe('ending the app', () => {
     act(() => answerAskedClose(true));
     expect(end).toHaveBeenCalledTimes(1);
     expect(hasUnsavedText()).toBe(true);
-  });
-
-  it('counts a chat message once the person typed in it, not a sentence the app seated', () => {
-    let typed: () => void = () => undefined;
-    function Chat({ draft }: { draft: string }) {
-      const markTyped = useTypedDraft(draft);
-      return <button type="button" ref={() => void (typed = markTyped)}>Chat</button>;
-    }
-    const { rerender, unmount } = render(<Chat draft="Explain this map" />);
-    expect(endingLosesWords()).toBe(false);
-    act(() => typed());
-    rerender(<Chat draft="Explain this map, slowly" />);
-    expect(endingLosesWords()).toBe(true);
-    rerender(<Chat draft="" />);
-    rerender(<Chat draft="Next step" />);
-    expect(endingLosesWords()).toBe(false);
-    act(() => typed());
-    expect(endingLosesWords()).toBe(true);
-    unmount();
-    expect(endingLosesWords()).toBe(false);
   });
 });

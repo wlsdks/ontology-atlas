@@ -14,6 +14,7 @@ use support::{TempDir, commit_note, isolated_environment, new_repository, plain_
 fn hardened(cwd: &Path, args: &[&str]) -> GitOutput {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     run_git(invocation).expect("hardened git runs")
 }
@@ -24,6 +25,7 @@ fn hardened(cwd: &Path, args: &[&str]) -> GitOutput {
 fn assert_filter_refused(cwd: &Path, args: &[&str], files: &[&str]) {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     let refused = run_git(invocation);
     assert!(
@@ -70,6 +72,7 @@ mod executing_config {
         let status = || {
             let args = ["status".to_string(), "--porcelain".to_string()];
             let mut invocation = GitInvocation::new(folder, &args);
+            invocation.purpose = support::in_a_turn();
             invocation.environment = Some(isolated_environment());
             run_git(invocation).expect("hardened git runs")
         };
@@ -160,6 +163,7 @@ mod executing_config {
         let status = |repo: &Path| {
             let args = ["status".to_string(), "--porcelain".to_string()];
             let mut invocation = GitInvocation::new(repo, &args);
+            invocation.purpose = support::in_a_turn();
             invocation.environment = Some(environment.clone());
             run_git(invocation)
         };
@@ -264,6 +268,7 @@ mod executing_config {
         let status = || {
             let args = ["status".to_string(), "--porcelain".to_string()];
             let mut invocation = GitInvocation::new(&repo, &args);
+            invocation.purpose = support::in_a_turn();
             invocation.environment = Some(environment.clone());
             run_git(invocation)
         };
@@ -493,9 +498,14 @@ mod executing_config {
         let made = hardened(&repo, &own);
         assert!(made.success(), "{}", made.stderr_text());
         assert_eq!(started(), std::collections::BTreeSet::new());
-        let command =
-            hardened_git::hardened_command(&repo, &own, false, Some(isolated_environment()))
-                .expect("command");
+        let command = hardened_git::hardened_command(
+            &repo,
+            &own,
+            support::in_a_turn(),
+            false,
+            Some(isolated_environment()),
+        )
+        .expect("command");
         let no_transport = ("GIT_ALLOW_PROTOCOL".as_ref(), Some("".as_ref()));
         assert!(command.get_envs().any(|setting| setting == no_transport));
 
@@ -643,6 +653,7 @@ mod executing_config {
         plain_git(&repo, &["config", "include.path", "pipe"]);
         let args = vec!["status".to_string()];
         let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.purpose = support::in_a_turn();
         invocation.environment = Some(isolated_environment());
         let error = run_git(invocation).expect_err("an unreadable config refuses the run");
         assert!(error.to_string().contains("did not finish"), "{error}");
@@ -665,6 +676,7 @@ mod executing_config {
         }
         let args = vec!["status".to_string()];
         let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.purpose = support::in_a_turn();
         invocation.environment = Some(isolated_environment());
         let error = run_git(invocation).expect_err("an unreadable config refuses the run");
         assert!(
@@ -687,6 +699,7 @@ mod executing_config {
         std::fs::create_dir_all(&folder).expect("folder");
         let args = vec!["status".to_string()];
         let mut invocation = GitInvocation::new(&folder, &args);
+        invocation.purpose = support::in_a_turn();
         invocation.environment = Some(isolated_environment());
         let output = run_git(invocation).expect("git runs and refuses on its own");
         assert!(!output.success());
@@ -759,6 +772,7 @@ fn an_inherited_repository_location_cannot_redirect_the_run() {
     environment.push(("GIT_COMMON_DIR".into(), other.join(".git").into_os_string()));
     let args = vec!["rev-parse".to_string(), "--show-toplevel".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(environment);
     let output = run_git(invocation).expect("runs");
     // Git prints `C:/...` on Windows where the test folder is `\\?\C:\...`: compare the folders.
@@ -780,6 +794,7 @@ fn inherited_pathspec_settings_that_conflict_with_literal_paths_do_not_break_the
         .map(String::from)
         .to_vec();
     let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(environment);
     let output = run_git(invocation).expect("runs");
     assert!(output.success(), "{}", output.stderr_text());
@@ -791,6 +806,7 @@ fn a_run_past_its_output_bound_is_an_error_not_a_truncated_answer() {
     let repo = new_repository(&base, "repo");
     let args = vec!["rev-parse".to_string(), "--git-dir".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     invocation.max_output = 1;
     assert!(matches!(
@@ -805,6 +821,7 @@ fn a_run_past_its_timeout_says_so() {
     let repo = new_repository(&base, "repo");
     let args = vec!["status".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     invocation.timeout = Duration::ZERO;
     assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
@@ -837,6 +854,7 @@ fn the_questions_before_a_run_count_against_its_timeout() {
 
     let args = vec!["status".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(environment);
     invocation.timeout = Duration::from_millis(1500);
     assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
@@ -848,6 +866,7 @@ fn standard_input_reaches_git_and_is_then_closed() {
     let repo = new_repository(&base, "repo");
     let args = vec!["hash-object".to_string(), "--stdin".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     invocation.stdin = Some(b"hello\n");
     let output = run_git(invocation).expect("runs");
@@ -1049,6 +1068,7 @@ mod planted_weapons {
         let args = args.map(String::from);
         for network in [false, true] {
             let mut invocation = GitInvocation::new(&repo, &args);
+            invocation.purpose = support::in_a_turn();
             invocation.environment = Some(isolated_environment());
             invocation.network = network;
             let output = run_git(invocation).expect("hardened git runs");
@@ -1120,6 +1140,7 @@ mod processes_git_leaves {
         let repo = repository_with_hook(&base, "post-commit", "sleep 40 &\necho $! > .git/job");
         let args = commit();
         let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.purpose = support::in_a_turn();
         invocation.environment = Some(isolated_environment());
         invocation.timeout = Duration::from_secs(60);
 
@@ -1142,6 +1163,7 @@ mod processes_git_leaves {
         let repo = repository_with_hook(&base, "pre-commit", "echo $$ > .git/hook\nsleep 45");
         let args = commit();
         let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.purpose = support::in_a_turn();
         invocation.environment = Some(isolated_environment());
         invocation.timeout = Duration::from_secs(5);
         let end_group = |git: &mut std::process::Child| {

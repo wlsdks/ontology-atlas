@@ -22,6 +22,9 @@ export const openedFromProject = (slug: string) => `project:${slug}`;
 /** The project whose Domains page `via` names, or null. */
 export const parseOpenedFromProject = (via: string | null | undefined): string | null => OPENED_FROM_PROJECT.exec(via ?? '')?.[1] ?? null;
 
+/** Whether a document is read in the Wiki rather than in Documents. */
+export const isReadInWiki = (slug: string) => slug.startsWith('wiki/');
+
 /** A document where it is read: a wiki page in the Wiki, any other at `/docs/`, the map's Documents view. */
 export function docsVaultAddress({
   slug,
@@ -31,7 +34,7 @@ export function docsVaultAddress({
 }: DocsVaultAddressInput = {}): AppAddress {
   const normalizedSlug = slug?.trim();
   const normalizedHash = hash?.trim().replace(/^#/, '');
-  if (!dogfood && normalizedSlug?.startsWith('wiki/')) {
+  if (!dogfood && normalizedSlug && isReadInWiki(normalizedSlug)) {
     return { ...withSearch(DESTINATION_ADDRESS.library, { tab: 'wiki', page: normalizedSlug }), ...(normalizedHash ? { hash: normalizedHash } : {}) };
   }
   const search: Record<string, string> = {};

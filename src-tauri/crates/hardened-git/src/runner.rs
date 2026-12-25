@@ -11,6 +11,7 @@ use crate::HardeningError;
 use crate::argv::{hardened_git_argv, is_persons_commit};
 use crate::environment::{git_env, show_nesting};
 use crate::program::git_program;
+use crate::purpose::{Index, Purpose};
 use crate::repository::READ_TIMEOUT;
 use crate::stopped_by_filter::checked_output;
 use crate::without_a_start::{Known, known};
@@ -54,6 +55,7 @@ pub struct GitInvocation<'a> {
     pub cwd: &'a Path,
     /// The subcommand and its arguments, without a leading `-C`.
     pub args: &'a [String],
+    pub purpose: Purpose,
     /// A run that must reach a remote: it keeps transports, and the verbs `fetch`, `pull`, `push`,
     /// `clone` and `ls-remote` get the `ext::` guard whether or not this is set. Without it a
     /// network verb runs with every transport refused, so it fails instead of fetching.
@@ -85,12 +87,13 @@ pub struct GitInvocation<'a> {
 }
 
 impl<'a> GitInvocation<'a> {
-    /// A read with the usual 4 MiB bound per stream, the timeout of a read and no standard
+    /// A question with the usual 4 MiB bound per stream, the timeout of a read and no standard
     /// input.
     pub fn new(cwd: &'a Path, args: &'a [String]) -> Self {
         Self {
             cwd,
             args,
+            purpose: Purpose::Ask,
             network: false,
             max_output: 4 * 1024 * 1024,
             timeout: READ_TIMEOUT,
@@ -285,6 +288,27 @@ fn prepare_tree(
 pub fn hardened_command<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
+    purpose: Purpose,
+    network: bool,
+    environment: Option<Vec<(OsString, OsString)>>,
+) -> Result<Command, HardeningError> {
+    purpose.check(args, Index::OfTheRepository)?;
+    command_of(cwd, args, network, environment)
+}
+
+/// Whether [`hardened_command`] would refuse `args` over the repository's own files and settings,
+/// whoever's turn it is. It starts none of it.
+pub fn check_run<S: AsRef<str>>(
+    cwd: &Path,
+    args: &[S],
+    environment: Option<Vec<(OsString, OsString)>>,
+) -> Result<(), HardeningError> {
+    command_of(cwd, args, false, environment).map(drop)
+}
+
+fn command_of<S: AsRef<str>>(
+    cwd: &Path,
+    args: &[S],
     network: bool,
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<Command, HardeningError> {
@@ -309,6 +333,11 @@ pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunErr
     if invocation.stop.is_some_and(|stop| stop()) {
         return Err(GitRunError::Stopped);
     }
+    let index = match invocation.index_file {
+        Some(_) => Index::OfTheCaller,
+        None => Index::OfTheRepository,
+    };
+    invocation.purpose.check(invocation.args, index)?;
     let environment = invocation
         .environment
         .take()
@@ -331,7 +360,7 @@ fn start_git(
     environment: Vec<(OsString, OsString)>,
     deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
-    let mut command = hardened_command(
+    let mut command = command_of(
         invocation.cwd,
         invocation.args,
         invocation.network,
@@ -448,7 +477,7 @@ mod tests {
     #[test]
     fn a_spawn_hook_that_refuses_ends_the_run_with_the_spawn_error() {
         let cwd = std::env::temp_dir();
-        let args = ["version".to_string()];
+        let args = ["--version".to_string()];
         let seen = std::cell::Cell::new(None);
         let refuse = |git: &Child| {
             seen.set(Some(git.id()));

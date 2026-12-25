@@ -7,6 +7,7 @@
     reason = "they are called as the page calls the commands"
 )]
 
+pub(in crate::git) use crate::test_git::a_turn;
 use act_door::{Claim, Turn, Turns};
 use atlas_contract::FailureCode;
 
@@ -55,14 +56,6 @@ fn ask<T>(
     let vault = GrantedVault::named_or_code(vault_path)?;
     let turn = Turns::of_the_app().now([Claim::repository(&vault)]);
     question(turn.ok().as_ref(), &vault)
-}
-
-/// A turn for what a test asks below a command.
-pub(in crate::git) fn a_turn() -> Turn {
-    let turns = Turns::shared_with_nobody();
-    turns
-        .wait([Claim::file("of-a-test".as_ref())])
-        .expect("nobody else is in this line")
 }
 
 pub(in crate::git) fn git_pull(vault_path: String) -> Answer<GitPullResult> {

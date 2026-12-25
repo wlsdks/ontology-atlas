@@ -15,7 +15,7 @@ use crate::shown;
 /// gives them one. An entry goes with its case, and `the_allowance_only_shrinks` holds how many
 /// are left; none is added.
 pub const NO_CASE_YET: [(&str, &[&str]); 1] = [(
-    "S19",
+    "S16",
     &[
         ".ontology-atlas/map-check-schedule.json",
         ".ontology-atlas/rounds.json",

@@ -44,7 +44,11 @@ fn a_quit_waits_for_the_change_in_hand_and_begins_no_other() {
             ends_soon.hold(false);
         });
     });
-    assert_eq!(cut_short, CutShort::NOTHING);
+    assert_eq!(
+        cut_short,
+        CutShort::NOTHING,
+        "[R-LIFE-2] a quit cut off a change that ends in time"
+    );
     assert_eq!(labels.stuck(), 1);
     let told = press.reply().unwrap();
     assert_eq!(told[0], json!({ "kind": "done", "did": "Emma" }));

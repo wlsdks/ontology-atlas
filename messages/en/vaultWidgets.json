@@ -134,7 +134,8 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyFailed": "Could not copy",
-      "saveAsNew": "Save as a new document"
+      "saveAsNew": "Save as a new document",
+      "cannotSave": "This cannot be saved: its document is no longer in the folder, or can no longer be read as a concept. Copy your text before you close this."
     },
     "saveIdentityUid": "This line (uid) is the permanent id that keeps the document recognizable even after a rename, so it cannot be changed. Restore the uid line, or delete only that line and save: Atlas then writes the right one.",
     "saveIdentityHistory": "This line (merged_uids) records the documents merged into this one, so it cannot be edited here. Restore that line and the save will go through.",

@@ -186,7 +186,11 @@ fn nobody_seen_at_work_goes_missing_and_only_a_program_that_ended_is_said_to() {
             let agents = listings.after(seconds, seen(at_work, &running));
             for left in &agents.left {
                 let has_ended = left.program == Program::Ended;
-                assert_eq!(has_ended, !running.contains(&key(&left.agent)), "{seed}");
+                assert_eq!(
+                    has_ended,
+                    !running.contains(&key(&left.agent)),
+                    "[I4] {seed}: only a program that ended is told as ended"
+                );
                 if has_ended {
                     said_ended += 1;
                 } else {

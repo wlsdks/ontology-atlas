@@ -3,17 +3,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use act_door::Turns;
+use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
 use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask,
+    EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask,
     TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
 use crate::git::FindBase;
-use crate::making::{MOST_TIME, Made, make};
+use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Checkout, Project, left_out};
 use crate::terminals::{self, Conversation};
 
@@ -206,8 +208,9 @@ impl StartedWork {
     }
 
     /// Makes the folder and the branch, runs the repository's own set-up and starts Claude Code
-    /// there with the message. It takes as long as they do; meanwhile the list holds a row.
-    pub fn start(&self, ask: &Ask) -> StartAnswer {
+    /// there with the message, once nobody else in `turns` changes the repository. It takes as long as
+    /// they do; meanwhile the list holds a row.
+    pub fn start(&self, turns: &Turns, ask: &Ask) -> StartAnswer {
         let begun = self.begin(ask);
         let (project, making) = match begun {
             Ok(begun) => begun,
@@ -217,13 +220,21 @@ impl StartedWork {
             }
         };
         let id = making.id;
-        let made = make(
-            &project,
-            &making.branch,
-            self.most_time,
-            (self.settings.environment)(),
-            &|| self.held().is_broken_off(id),
-        );
+        let is_broken_off = || self.held().is_broken_off(id);
+        let turn = turns.wait_unless(claims(&project, &making.branch), &is_broken_off);
+        let made = match turn {
+            Ok(Some(turn)) => make(
+                turn,
+                &project,
+                &making.branch,
+                self.most_time,
+                (self.settings.environment)(),
+                &is_broken_off,
+            ),
+            Ok(None) | Err(DoorCode::AppClosing) => Made::nothing(SetUpEnd::Stopped, Vec::new()),
+            Err(DoorCode::Busy) => Made::nothing(SetUpEnd::Busy, Vec::new()),
+            Err(refused) => Made::nothing(SetUpEnd::Failed, vec![refused.code().to_string()]),
+        };
         let (folder, set_up) = match made {
             Made::Ready { folder, set_up } => (folder, set_up),
             Made::NotMade { ended, said, left } => {
@@ -423,12 +434,17 @@ impl StartedWork {
     }
 
     /// Ends the task's terminals and what runs in them; the folder and the branch stay. A start on
-    /// its way breaks off: it clears what it made of an unfinished folder and opens no agent.
-    pub fn end(&self, id: Uuid) -> Result<EndAnswer, Refusal> {
+    /// its way breaks off: it clears what it made of an unfinished folder and opens no agent, and one
+    /// that waits in `turns` leaves the line.
+    pub fn end(&self, turns: &Turns, id: Uuid) -> Result<EndAnswer, Refusal> {
         let (terminals, is_stopping) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(Refusal::Unknown)?;
             task.is_ending = task.is_on_its_way();
+            // It asks this row whether it goes on.
+            drop(held);
+            turns.look_again();
+            let held = self.held();
             let is_on_its_way =
                 |held: &mut Held| held.find(id).is_some_and(|it| it.is_on_its_way());
             let (mut held, _) = self
@@ -768,6 +784,7 @@ mod elsewhere_tests {
         assert_eq!(work.list(), Err(why.clone()));
         let refused = Preview::Refused { why: why.clone() };
         assert_eq!(work.preview(Path::new("/"), "work", None), refused);
-        assert_eq!(work.start(&ask), StartAnswer::Refused { why });
+        let turns = Turns::shared_with_nobody();
+        assert_eq!(work.start(&turns, &ask), StartAnswer::Refused { why });
     }
 }

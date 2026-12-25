@@ -414,6 +414,18 @@
     "listTitle": "临时补丁最多的地方",
     "listTitleEqual": "有临时补丁的地方",
     "rowGrowth": "8 周内 +{count, number}",
+    "morePlaces": "{count, plural, other {另外 # 处}}",
+    "rowFix": {
+      "working": "正在修复",
+      "checking": "正在确认修复",
+      "waitingMerge": "已修复，尚未合并",
+      "merged": "修复已合并",
+      "notCounted": "修复不计入",
+      "notCountedYet": "修复暂不计入",
+      "stopped": "修复中途停止",
+      "notStarted": "修复未能开始",
+      "worktreeGone": "修复的工作树已不存在"
+    },
     "offMapRow": "不在地图上：{folder}",
     "offMapHint": "没有概念负责这个文件夹，所以没有地方写明这段代码不该做什么。",
     "putOnMap": "把这个文件夹放上地图",

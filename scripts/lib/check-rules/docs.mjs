@@ -93,7 +93,7 @@ export const rules = [
       /^docs\/architecture\/.+\.md$/,
       /^scripts\/(?:docs\/.+|ci\/classify-change\.test)\.mjs$/,
       /^src-tauri\/.+\.rs$/,
-      /^src-tauri\/(?:Cargo|clippy)\.toml$/,
+      /^src-tauri\/(?:Cargo|clippy|shrinking-lists)\.toml$/,
       /^(?:src|tests)\/.+\.test\.tsx?$/,
     ],
   },

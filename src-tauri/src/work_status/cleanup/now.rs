@@ -91,7 +91,8 @@ mod tests {
     #[test]
     fn a_branch_under_the_name_is_not_the_branch() {
         let folder = crate::test_folder::TestFolder::canonical("cleanup-branch-now");
-        let git = |args: &[&str]| assert_eq!(changed(&folder, args, || ()), Changed::Done);
+        let turn = crate::test_git::a_turn();
+        let git = |args: &[&str]| assert_eq!(changed(&turn, &folder, args, || ()), Changed::Done);
         git(&["init", "-q", "-b", "main"]);
         git(&["config", "user.email", "test@example.invalid"]);
         git(&["config", "user.name", "atlas test"]);

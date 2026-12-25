@@ -37,7 +37,7 @@ export interface FixRunShown {
   leftOut?: FixRun['leftOut'];
   reason?: string;
   verdict?: FixRun['verdict'];
-  /** Its conversation can be opened: this app session holds one. */
+  /** The fixing conversation can be opened: this app session holds one. */
   hasConversation: boolean;
 }
 
@@ -99,7 +99,7 @@ export function useWorkaroundsFixLoop({
     () =>
       state.runs.map(({ conversations, startedAt, ...run }) => ({
         ...run,
-        hasConversation: conversations.fixing !== undefined || conversations.checking !== undefined,
+        hasConversation: conversations.fixing !== undefined,
         minutes: Math.max(0, Math.floor((nowMs - startedAt) / MINUTE_MS)),
       })),
     [state.runs, nowMs],
@@ -138,18 +138,17 @@ export interface DrawnFixConversation {
 
 /** Handlers stay the same per conversation, since a parked panel keeps the ones it last had. */
 const handlersOf = new Map<string, Omit<DrawnFixConversation, 'conversation' | 'branch'>>();
-function handlers(fixId: string, stage: FixStage) {
-  const key = `${stage}:${fixId}`;
+function handlers(key: string) {
   let held = handlersOf.get(key);
   if (!held) {
     held = {
       onTurnStarted: () => {
-        fixRuns.turnStarted(fixId, stage);
+        fixRuns.turnStarted(key);
         return null;
       },
-      onTurnEnded: (end) => fixRuns.turnEnded(fixId, stage, end),
-      onTurnStopChange: (stop) => fixRuns.stopChanged(fixId, stage, stop),
-      onRequestSent: (nonce) => fixRuns.requestSent(fixId, stage, nonce),
+      onTurnEnded: (end) => fixRuns.turnEnded(key, end),
+      onTurnStopChange: (stop) => fixRuns.stopChanged(key, stop),
+      onRequestSent: (nonce) => fixRuns.requestSent(key, nonce),
     };
     handlersOf.set(key, held);
   }
@@ -165,7 +164,7 @@ export function seatConversation(key: string): void {
 
 function drawn(run: FixRun, stage: FixStage): DrawnFixConversation | null {
   const conversation = run.conversations[stage];
-  return conversation ? { conversation, branch: run.branch, ...handlers(run.branch, stage) } : null;
+  return conversation ? { conversation, branch: run.branch, ...handlers(conversation.key) } : null;
 }
 
 /**
@@ -188,16 +187,20 @@ export function seatAsker(door: AppAddress, fixId: string | null): boolean {
  */
 export function useShownFixConversation(): (DrawnFixConversation & { hide: () => void }) | null {
   const { runs, shown } = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
+  useEffect(() => fixRuns.mapLeft, []);
   const run = shown ? runs.find((candidate) => candidate.branch === shown.fixId) : undefined;
   if (!shown || !run || run.phase === 'startFailed') return null;
   const seated = drawn(run, shown.stage);
   return seated && { ...seated, hide: fixRuns.hide };
 }
 
-/** The checks under way, which the map runs out of sight while its dock shows something else. */
+/**
+ * The checks under way, which the map runs out of sight while its dock shows something else. One being
+ * readied is not among them: to draw the check before it starts an agent in a worktree that is gone.
+ */
 export function useFixChecksUnderWay(): readonly DrawnFixConversation[] {
   const { runs } = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
-  return useMemo(() => runs.flatMap((run) => (run.phase === 'checking' ? (drawn(run, 'checking') ?? []) : [])), [runs]);
+  return useMemo(() => runs.flatMap((run) => (run.phase === 'checking' && !run.conversations.checking?.isOver ? (drawn(run, 'checking') ?? []) : [])), [runs]);
 }
 
 /**

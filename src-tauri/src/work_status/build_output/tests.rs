@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use act_door::{Catalogue, Claim, Dispatched, Door, Drained, Turns};
+use act_door::{Catalogue, CatalogueBuilder, Claim, Dispatched, Door, Drained, Turns};
 use confined_files::fault_points::{Fault, FaultRun};
 use machine_calls::disk::Volume;
 use machine_calls::process_key::ProcessKey;
@@ -23,9 +23,11 @@ use tauri::Manager;
 use super::BuildOutput;
 use super::computer::Computer;
 use super::measuring::figure_of;
+use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::catalogue_of;
 use crate::transports::page::tests::MINT;
+use crate::work_status::operations::BuildOutputClear;
 use crate::work_status::running::Running;
 
 /// Each file is this large, and each of its bytes stands for a thousand.
@@ -233,6 +235,20 @@ fn built(profile: &Path, unused: Duration) -> PathBuf {
     fs::write(profile.join(".cargo-lock"), "").unwrap();
     age(profile, unused);
     profile.to_path_buf()
+}
+
+/// One profile with an `incremental` folder long unused.
+pub(crate) fn clearing_scene(door: Door) -> Scene {
+    let desk = desk();
+    let profile = built(&desk.main().join("target/debug"), 5 * HOUR);
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<BuildOutputClear>(Running::of(desk.app.handle()));
+    Scene {
+        catalogue,
+        input: json!({ "repositoryPath": desk.main(), "step": "incremental" }),
+        flips: profile.join("incremental"),
+        keeps: Box::new(desk),
+    }
 }
 
 impl Ground {

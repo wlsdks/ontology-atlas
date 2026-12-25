@@ -754,6 +754,22 @@ describe('vault server: says it is plugged in only when it is', () => {
     });
   });
 
+  it('has session/new carry the further servers as they are when the session opens', async () => {
+    let more = [{ name: 'notion', command: '/bin/old' }];
+    const { result } = renderHook(() =>
+      useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', mcpServers: [{ name: 'atlas-vault' }], readMoreServers: async () => more }),
+    );
+    const first = result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+    more = [{ name: 'notion', command: '/bin/new' }];
+    await act(async () => {
+      bridge.release?.();
+      await first;
+    });
+    expect(bridge.sent.find((m) => m.method === 'session/new')?.params).toMatchObject({ mcpServers: [{ name: 'atlas-vault' }, ...more] });
+    await act(async () => { await result.current.stop(); });
+  });
+
   it('**does not claim it is connected** without a server, so nobody hunts for a missing tool', async () => {
     const { result } = renderHook(() =>
       useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault' }),

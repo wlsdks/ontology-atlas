@@ -159,7 +159,12 @@ fn the_log_and_its_lock_are_the_persons_alone_and_never_a_link() {
     drop(opened(&path, |_| Some(Vec::new())).unwrap());
     for file in [&path, &path.with_extension("lock")] {
         let mode = fs::metadata(file).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600, "{}", file.display());
+        assert_eq!(
+            mode & 0o777,
+            0o600,
+            "[R-PERS-8] others can read {}",
+            file.display()
+        );
     }
 
     fs::remove_file(&path).unwrap();

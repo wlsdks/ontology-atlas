@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::file_list::{Line, Place};
+use crate::file_list::{Kind, Line, Place};
 use crate::shown;
 
 /// The files that hold what the person allowed, all in the app data folder itself: anywhere else a
@@ -30,11 +30,21 @@ const OTHER_FORMATS: [&str; 10] = [
     "tauri-plugin-window-state",
 ];
 
+/// The logs that grow with no cap: the two of what left the computer, of which nothing is dropped, the
+/// line of each map analysis and the report of each panic. A new log says its cap.
+const NO_CAP: [&str; 4] = [
+    "source-briefing/.ontology-atlas/llm-audit.jsonl",
+    ".ontology-atlas/llm-audit.jsonl",
+    ".ontology-atlas/map-analysis.jsonl",
+    "panic.log",
+];
+
 pub fn offences(lines: &[Line], modules: &BTreeSet<&str>) -> Vec<String> {
     let mut offences = unclear(lines);
     offences.extend(shared_cases(lines, modules));
     offences.extend(consent(lines));
     offences.extend(idle_formats(lines));
+    offences.extend(uncapped(lines, &NO_CAP));
     offences
 }
 
@@ -70,6 +80,28 @@ pub fn unclear(lines: &[Line]) -> Vec<String> {
             ));
         }
     }
+    offences
+}
+
+/// R-PERS-10: a log without its cap, and an exception nothing needs.
+pub fn uncapped(lines: &[Line], excepted: &[&str]) -> Vec<String> {
+    let mut idle: BTreeSet<&str> = excepted.iter().copied().collect();
+    let mut offences = Vec::new();
+    for line in lines
+        .iter()
+        .filter(|line| line.kind == Kind::Log && line.cap.is_none())
+    {
+        let path = shown(line);
+        if !idle.remove(path.as_str()) {
+            offences.push(format!(
+                "[R-PERS-10] `{path}` grows with no cap: bound it where it is written, and say the \
+                 bound in its `cap`"
+            ));
+        }
+    }
+    offences.extend(idle.iter().map(|path| {
+        format!("[R-PERS-10] `{path}` is no log without a cap: remove it from NO_CAP")
+    }));
     offences
 }
 

@@ -2,11 +2,11 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { AcpSlashCommand } from '@/features/acp-session';
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
-import { useCaretAfterKeptText } from '@/shared/lib/agent-chat/use-caret-after-kept-text';
+import { useCaretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Textarea } from '@/shared/ui';
 
-import type { ChatT, SeatedDetail } from '../chat-panel-props';
+import type { ChatT } from '../chat-panel-props';
 
 interface ComposerInputProps {
   t: ChatT;
@@ -14,9 +14,6 @@ interface ComposerInputProps {
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  /** The person typed, as opposed to a sentence the app seated. */
-  onTyped: () => void;
-  setSeatedDetail: Dispatch<SetStateAction<SeatedDetail | null>>;
   composerFocused: boolean;
   setComposerFocused: (focused: boolean) => void;
   composerSubject: string | null;
@@ -38,8 +35,6 @@ export function ComposerInput({
   mirrorRef,
   draft,
   setDraft,
-  onTyped,
-  setSeatedDetail,
   composerFocused,
   setComposerFocused,
   composerSubject,
@@ -47,7 +42,7 @@ export function ComposerInput({
   slash,
   submit,
 }: ComposerInputProps) {
-  useCaretAfterKeptText(inputRef);
+  useCaretAfterText(inputRef);
   return (
     <div className="relative" data-acp-composer>
       <Textarea
@@ -69,10 +64,6 @@ export function ComposerInput({
         onBlur={() => setComposerFocused(false)}
         onChange={(e) => {
           setDraft(e.target.value);
-          onTyped();
-
-          if (!e.target.value.trim()) setSeatedDetail(null);
-
           slash.setDismissed(false);
         }}
         onKeyDown={(e) => {
@@ -106,7 +97,7 @@ export function ComposerInput({
           if (e.key !== 'Enter') return;
           if (e.shiftKey) return;
           e.preventDefault();
-          submit();
+          if (!e.repeat) submit();
         }}
       />
 

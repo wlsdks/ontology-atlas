@@ -127,10 +127,32 @@ describe('connector store', () => {
     });
   });
 
+  it('makes every save pressed over one drawing on the row as it stands in its turn', async () => {
+    const store = createMemoryConnectorStore();
+    const shown = (await store.upsert(record({ env: [{ name: 'REGION', value: 'eu' }] }))).connectors[0]!;
+    const saves = await Promise.all([
+      store.rename(shown, 'notes'),
+      store.edit(shown, (now) => ({ ...now, command: '/bin/other' })),
+      store.edit(shown, (now) => ({ ...now, env: [{ name: 'REGION', value: 'us' }] })),
+    ]);
+    expect(saves.map(({ status }) => status)).toEqual(Array(3).fill('saved'));
+    expect((await store.read()).connectors).toMatchObject([{ name: 'notes', command: '/bin/other', env: [{ name: 'REGION', value: 'us' }] }]);
+  });
+
+  it('refuses a whole row of an older drawing, and a save that no longer finds what it was pressed on', async () => {
+    const store = createMemoryConnectorStore();
+    const shown = (await store.upsert(record())).connectors[0]!;
+    await store.rename(shown, 'notes');
+    const refused = { status: 'changed', code: 'connectors-server-changed', connectors: [expect.objectContaining({ name: 'notes' })] };
+    expect(await store.upsert({ ...shown, command: '/bin/other' })).toMatchObject(refused);
+    expect(await store.edit(shown, () => null)).toMatchObject(refused);
+    expect((await store.read()).connectors).toMatchObject([{ name: 'notes', command: '/opt/homebrew/bin/npx' }]);
+  });
+
   it('takes quick changes made on one drawing of the screen, there and back', async () => {
     const store = createMemoryConnectorStore();
     const shown = (await store.upsert(record())).connectors[0]!;
-    const saves = await Promise.all(['a', 'ab', 'a', 'notion', 'abc'].map((name) => store.upsert({ ...shown, name })));
+    const saves = await Promise.all(['a', 'ab', 'a', 'notion', 'abc'].map((name) => store.rename(shown, name)));
     expect(saves.map(({ status }) => status)).toEqual(Array(5).fill('saved'));
     expect((await store.read()).connectors.map(({ name }) => name)).toEqual(['abc']);
   });
