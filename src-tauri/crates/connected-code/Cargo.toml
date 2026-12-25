@@ -30,6 +30,7 @@ tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 [dev-dependencies]
 project-source = { path = "../project-source" }
 tempfile = "3"
+test-folder = { path = "../test-folder" }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }

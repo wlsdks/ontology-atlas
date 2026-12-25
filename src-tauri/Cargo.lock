@@ -1131,6 +1131,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tempfile",
+ "test-folder",
  "vault-index",
 ]
 
@@ -2494,6 +2495,7 @@ dependencies = [
  "source-scan",
  "tauri",
  "tempfile",
+ "test-folder",
  "test-git-settings",
  "vault-index",
 ]
@@ -2588,6 +2590,7 @@ dependencies = [
  "sha2",
  "tauri",
  "tempfile",
+ "test-folder",
  "tokio",
  "ts-rs",
  "turn-judge",
@@ -3771,7 +3774,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
+ "test-folder",
  "tokenizers 1.0.0",
  "tokio",
  "ts-rs",
@@ -4425,6 +4428,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "terminal-host",
+ "test-folder",
  "test-git-settings",
  "time",
  "tokenizers 1.0.0",
@@ -5998,6 +6002,7 @@ dependencies = [
  "sha2",
  "tauri",
  "tempfile",
+ "test-folder",
  "test-git-settings",
  "ts-rs",
  "vault-document",
@@ -6766,6 +6771,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "uuid",
+]
+
+[[package]]
+name = "test-folder"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "dunce",
+ "machine-calls",
+ "tempfile",
+ "vault-index",
 ]
 
 [[package]]

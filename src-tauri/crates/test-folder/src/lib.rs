@@ -2,12 +2,21 @@
 //! test, run or worktree holds, and the folder is removed when its `TestFolder` is dropped, also
 //! when the test panics. It reads as the `PathBuf` it holds, so a helper that returned a path can
 //! return one of these and its callers keep their `join`, `&folder` and `folder.clone()`.
+//!
+//! Only ever a dev-dependency. It sets nothing for Git, so a test that runs none keeps the person's
+//! settings; one that does links `test-git-settings` too.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "a test plants files with what the crates below it refuse"
+)]
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-pub(crate) struct TestFolder {
+pub struct TestFolder {
     path: PathBuf,
     _index: Option<TestIndexRoot>,
     _folder: tempfile::TempDir,
@@ -15,7 +24,7 @@ pub(crate) struct TestFolder {
 
 impl TestFolder {
     /// A new empty folder whose name starts with `label`.
-    pub(crate) fn new(label: &str) -> Self {
+    pub fn new(label: &str) -> Self {
         let folder = tempfile::Builder::new()
             .prefix(&format!("atlas-{label}-"))
             .tempdir()
@@ -29,10 +38,10 @@ impl TestFolder {
 
     /// As `new`, spelled as the file system resolves it (`/private/var`, not `/var`, on macOS),
     /// for a test that compares it with a path the code under test canonicalised.
-    pub(crate) fn canonical(label: &str) -> Self {
+    pub fn canonical(label: &str) -> Self {
         let mut folder = Self::new(label);
-        folder.path =
-            crate::verbatim::canonicalize(&folder.path).expect("a canonical temporary folder");
+        folder.path = confined_files::verbatim::canonicalize(&folder.path)
+            .expect("a canonical temporary folder");
         folder
     }
 
@@ -40,7 +49,7 @@ impl TestFolder {
     /// them (`fix_worktree::fixes_root`): on Windows without the `\\?\` prefix that
     /// `std::fs::canonicalize` adds, which `git worktree add` cannot use and which `Path` never
     /// compares equal to the plain spelling. The same as `canonical` elsewhere.
-    pub(crate) fn plain(label: &str) -> Self {
+    pub fn plain(label: &str) -> Self {
         let mut folder = Self::new(label);
         folder.path = dunce::canonicalize(&folder.path).expect("a canonical temporary folder");
         folder
@@ -52,7 +61,7 @@ impl TestFolder {
         clippy::used_underscore_binding,
         reason = "the field only holds the index folder alive, so its name keeps the unread-field lint quiet"
     )]
-    pub(crate) fn indexed(label: &str) -> Self {
+    pub fn indexed(label: &str) -> Self {
         let mut folder = Self::canonical(label);
         folder._index = Some(TestIndexRoot::hold());
         folder
@@ -61,7 +70,7 @@ impl TestFolder {
     /// The folder's path alone, for a helper whose callers keep only paths inside it: the folder
     /// goes when the test's thread ends. Its callers are tests of macOS code.
     #[cfg(target_os = "macos")]
-    pub(crate) fn until_the_test_ends(self) -> PathBuf {
+    pub fn until_the_test_ends(self) -> PathBuf {
         thread_local! {
             static HELD: std::cell::RefCell<Vec<TestFolder>> = const { std::cell::RefCell::new(Vec::new()) };
         }
@@ -106,7 +115,7 @@ impl PartialEq<TestFolder> for PathBuf {
 
 /// Writes `bytes` over the file at `path` and sets its modification time back to the one it had:
 /// an edit inside the grain of the clock that stamps files, which no comparison of times sees.
-pub(crate) fn rewrite_keeping_its_time(path: &Path, bytes: &[u8]) {
+pub fn rewrite_keeping_its_time(path: &Path, bytes: &[u8]) {
     let modified = std::fs::metadata(path)
         .and_then(|metadata| metadata.modified())
         .expect("the file's time");
@@ -124,10 +133,10 @@ pub(crate) fn rewrite_keeping_its_time(path: &Path, bytes: &[u8]) {
 /// `parked` and a junction at its name that leads to `outside`. Everything in `outside` afterwards
 /// is what a write carried out of the vault; the junction itself is removed first.
 #[cfg(windows)]
-pub(crate) fn swap_in_junction(folder: &Path, parked: &Path, outside: &Path) {
+pub fn swap_in_junction(folder: &Path, parked: &Path, outside: &Path) {
     std::fs::rename(folder, parked).expect("the folder moved aside");
     let mut mklink = std::process::Command::new("cmd");
-    crate::child_process::no_console::hide_console(&mut mklink);
+    machine_calls::no_console::hide_console(&mut mklink);
     let made = mklink
         .args(["/C", "mklink", "/J"])
         .arg(backslashed(folder))
@@ -145,7 +154,7 @@ fn backslashed(path: &Path) -> std::ffi::OsString {
 
 /// The names in `outside` once the junction at `folder` is gone: what a write carried there.
 #[cfg(windows)]
-pub(crate) fn carried_out(folder: &Path, outside: &Path) -> Vec<std::ffi::OsString> {
+pub fn carried_out(folder: &Path, outside: &Path) -> Vec<std::ffi::OsString> {
     std::fs::remove_dir(folder).ok();
     std::fs::read_dir(outside)
         .expect("the outside folder")
@@ -153,14 +162,26 @@ pub(crate) fn carried_out(folder: &Path, outside: &Path) -> Vec<std::ffi::OsStri
         .collect()
 }
 
-/// Where the search index of the app's tests lives: one folder per test process, named once and
+/// Where the search index of a test program's vaults lives: one folder per test process, named once and
 /// set in `vault_index::INDEX_DIR_OVERRIDE_ENV` before any test reads it. The folder is made with
 /// the first holder and removed with the last, so a run leaves none behind whether each test has
 /// a process of its own (nextest) or all share one (`cargo test`).
-pub(crate) struct TestIndexRoot(());
+pub struct TestIndexRoot(());
 
 /// How many holders are live now.
 static INDEX_HOLDERS: Mutex<usize> = Mutex::new(0);
+
+/// Names the folder `vault_index` keeps its indexes in for this test process, which the crate
+/// reads only from the environment, so there is no parameter to pass it through.
+fn set_test_index_folder(folder: &std::path::Path) {
+    // SAFETY: tests run on several threads, so this relies on who reads the environment
+    // meanwhile. It runs once, inside the `OnceLock` of `index_root`, as the first
+    // `TestFolder::indexed` is made; the index and SQLite behind it (the C code these tests
+    // reach that reads the environment) are reached only through such a folder, whose
+    // constructor waits on that lock until this returns. std's own reads (a temporary folder,
+    // a spawned process) take the lock this takes.
+    unsafe { std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, folder) };
+}
 
 fn index_root() -> &'static Path {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();
@@ -170,13 +191,13 @@ fn index_root() -> &'static Path {
             .tempdir()
             .expect("a temporary folder")
             .keep();
-        crate::system_calls::environment::set_test_index_folder(&root);
+        set_test_index_folder(&root);
         root
     })
 }
 
 impl TestIndexRoot {
-    pub(crate) fn hold() -> Self {
+    pub fn hold() -> Self {
         let root = index_root();
         let mut holders = INDEX_HOLDERS
             .lock()

@@ -5,7 +5,8 @@
 //! - [`code_reader`]: a window of one code file, and why a path is not shown.
 #![deny(unsafe_code)]
 
+#[cfg(test)]
+use ::test_folder;
+
 pub mod code_reader;
 pub mod harness_source;
-#[cfg(test)]
-mod test_folder;
