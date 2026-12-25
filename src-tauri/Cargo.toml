@@ -61,12 +61,14 @@ members = [
   "crates/wire-shape",
   "crates/iso-time",
   "crates/rfc3339-time",
+  "crates/command-pool",
   "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/source-rules",
   "crates/test-folder",
+  "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
   "crates/agent-protocol",
@@ -285,6 +287,8 @@ vault-index = { path = "crates/vault-index" }
 act-door = { path = "crates/act-door" }
 # Where a command waits, and what a quit waits for (`src/blocking.rs`).
 actor-kit = { path = "crates/actor-kit" }
+# The first on the runtime every command runs on.
+command-pool = { path = "crates/command-pool" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.

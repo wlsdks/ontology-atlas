@@ -65,7 +65,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 57] = [
+const FAMILY: [(&str, &[&str]); 59] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -73,6 +73,8 @@ const FAMILY: [(&str, &[&str]); 57] = [
     ("build-output", &[]),
     ("iso-time", &[]),
     ("rfc3339-time", &["time"]),
+    // Tauri started the runtime, and only it can name that one.
+    ("command-pool", &["actor-kit", "tauri"]),
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
@@ -604,6 +606,8 @@ const FAMILY: [(&str, &[&str]); 57] = [
             "vault-index",
         ],
     ),
+    // Presses what a test registers; no shipped program links it.
+    ("test-acts", &["act-door", "serde_json", "tokio"]),
     // Changes the environment of a test program, and no shipped program links it.
     ("test-git-settings", &["ctor", "rustix", "tempfile"]),
     // Holds the rules of this file; no program links it.

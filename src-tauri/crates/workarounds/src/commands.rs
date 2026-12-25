@@ -1,6 +1,7 @@
 //! What the page asks by `invoke`.
 
 use act_door::{Claim, Turns};
+use command_pool::run_blocking;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 use workaround_count::{
@@ -12,14 +13,6 @@ use crate::fix_check::{self, FixVerdicts};
 use crate::fix_start::Starter;
 use crate::fix_worktree::{self, FixStarts};
 use crate::{briefs, turn_in};
-
-/// On the blocking pool of the runtime every command runs on.
-async fn run_blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    let runtime = tauri::async_runtime::handle().inner().clone();
-    actor_kit::blocking::run_blocking(runtime, work).await
-}
 
 /// Counts the repository that holds `vault_root`: the working tree first, sent on `on_progress`,
 /// then one week at a time; the answer is the whole report.

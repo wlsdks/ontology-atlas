@@ -21,8 +21,8 @@ test-hooks = []
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
 act-door = { path = "../act-door" }
-actor-kit = { path = "../actor-kit" }
 atlas-contract = { path = "../atlas-contract" }
+command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
 hardened-git = { path = "../hardened-git" }
