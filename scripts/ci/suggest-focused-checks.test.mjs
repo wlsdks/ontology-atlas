@@ -930,11 +930,12 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     /** Real shell lines, where `cargo` is only a word in a comment that puts the line in the Rust lane. */
     const lanes = async (root, commands) => {
       const output = [];
+      const started = Date.now();
       const code = await runFocusedChecks({
         commands: commands.map((command) => ({ command })), cwd: root, stdout: { write: (text) => output.push(text) },
         scripts: {}, store: null, heavySlots: false, lanes: true, siteDataRefusal: () => null,
       });
-      return { code, output: output.join('') };
+      return { code, output: output.join(''), seconds: (Date.now() - started) / 1000 };
     };
     const meets = (own, other) => `touch ${own}; for i in $(seq 400); do test -e ${other} && break; sleep 0.02; done; test -e ${other}`;
 
@@ -947,8 +948,9 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     }));
 
     it('ends what runs beside the first failure, and starts nothing after it', () => repository(async ({ root }) => {
-      const run = await lanes(root, ['touch started; sleep 20; touch survived # cargo test', 'touch later # cargo test', 'until test -e started; do sleep 0.02; done; exit 3']);
+      const run = await lanes(root, ['touch started; sleep 60; touch survived # cargo test', 'touch later # cargo test', 'until test -e started; do sleep 0.02; done; exit 3']);
       assert.equal(run.code, 3, run.output);
+      assert.ok(run.seconds < 30, `${run.seconds} s`);
       assert.match(run.output, /\] 1 failed; each line/, 'the ended step is no failure of its own');
       assert.deepEqual([existsSync(join(root, 'survived')), existsSync(join(root, 'later'))], [false, false]);
     }));
