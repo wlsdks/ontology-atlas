@@ -85,6 +85,13 @@ disallowed-methods = [
   { path = "project_source::write_source_binding", reason = "a source binding is written only where a write tool holds its Permit" },
   { path = "project_source::remove_source_bindings", reason = "a source binding is removed only where a write tool holds its Permit" },
   { path = "project_meaning::finalize_meaning_receipt", reason = "a meaning receipt is written only where a write tool holds its Permit" },
+  # Folders and files by an open descriptor, as the app's own stores write them: no vault check.
+  { path = "confined_files::directory_handles::create_new_file_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::directory_handles::open_with_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::directory_handles::remove_file_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::directory_handles::remove_folder_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::directory_handles::link_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
+  { path = "confined_files::directory_handles::move_new_at", reason = "a write handler gets its path from its Permit", allow-invalid = true },
   # A verb such as `commit` or `checkout` writes the repository; the server reads Git only through
   # `hardened_git::Repository`'s typed reads.
   { path = "hardened_git::run_git", reason = "read Git through hardened_git::Repository; a write tool would need a Permit" },

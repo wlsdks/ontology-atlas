@@ -10,7 +10,7 @@ import { badgeClass } from '@/shared/ui/badge-class';
 import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import type { BriefingRange } from '../../model/briefing-model';
 import { changeTitle, titleWithoutHead, type ChangeDigest as Digest, type NotableChange, type NotableReason } from '../../model/change-digest';
-import type { TimelineUnit } from '../../model/digest-timeline';
+import { hasTimesToCompare, type TimelineUnit } from '../../model/digest-timeline';
 import { ConceptLinks, DigestGroups, KindsLine, kindWord, PAGE_SIZE, type DigestSelection } from './DigestGroups';
 import { DigestSummarySeat } from './DigestSummarySeat';
 import { DigestTimeline } from './DigestTimeline';
@@ -57,6 +57,7 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
   const rootRef = useRef<HTMLDivElement>(null);
   const intent = useFocusIntent();
   const changes = useMemo(() => digest.groups.flatMap(group => group.changes), [digest]);
+  const drawsTimeline = useMemo(() => hasTimesToCompare(changes, range, unit), [changes, range, unit]);
   const notable = useMemo(() => new Set(digest.notable.map(entry => entry.change.commit.hash)), [digest]);
   function reveal(hash: string) {
     const group = digest.groups.find(entry => entry.changes.some(change => change.commit.hash === hash));
@@ -88,7 +89,7 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
     {afterHeadline === undefined && !mapless && <MapReach reach={digest.reach} conceptTitle={conceptTitle} conceptDomain={conceptDomain} formatTime={formatTime} onReveal={reveal} onSeeAll={seeAll} />}
     <DigestSummarySeat />
     <DigestGroups digest={digest} selection={selection} onSelection={onSelection} conceptTitle={conceptTitle} formatTime={formatTime} pullUrl={pullUrl} onOpen={onOpen}
-      timeline={<DigestTimeline unit={unit} range={range} changes={changes} notable={notable} onSelect={reveal} />} />
+      timeline={drawsTimeline && <DigestTimeline unit={unit} range={range} changes={changes} notable={notable} onSelect={reveal} />} />
   </div>;
 }
 

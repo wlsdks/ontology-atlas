@@ -475,7 +475,7 @@ export async function gitChangedFileCount(vaultPath: string): Promise<number | n
 }
 
 /**
- * Rust answers `<code>: <git's own words>` (`src-tauri/src/coded_error.rs`): the sentence is chosen
+ * Rust answers `<code>: <git's own words>` (`src-tauri/crates/atlas-contract/src/coded_error.rs`): the sentence is chosen
  * here in the reader's locale, with git's stderr in parentheses. No lookup returns it untouched.
  */
 export function gitErrorMessage(error: unknown, lookup?: FailureLookup): string {

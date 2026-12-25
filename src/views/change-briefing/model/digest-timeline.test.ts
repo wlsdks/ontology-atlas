@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { briefingRange } from './briefing-model';
 import type { DigestChange } from './change-digest';
-import { dayTicks, timelineColumns, timelineUnit } from './digest-timeline';
+import { dayTicks, hasTimesToCompare, timelineColumns, timelineUnit } from './digest-timeline';
 
 let sequence = 0;
 function at(localTime: string): DigestChange {
@@ -67,5 +67,21 @@ describe('columns of a longer period', () => {
     expect(columns.at(-1)).toMatchObject({ start: '2026-12-28', end: '2026-12-31' });
     expect(columns).toHaveLength(53);
     expect(columns.reduce((sum, column) => sum + column.changes.length, 0)).toBe(changes.length);
+  });
+});
+
+describe('whether times are drawn at all', () => {
+  const week = briefingRange('week', '2026-11-13', '', '')!;
+  const year = briefingRange('year', '2026-11-13', '', '')!;
+  const day = briefingRange('day', '2026-11-13', '', '')!;
+  const [morning, evening, dayBefore, monthBefore] = ['2026-11-13T09:00:00', '2026-11-13T18:00:00', '2026-11-12T09:00:00', '2026-10-13T09:00:00'].map(at);
+  it.each([
+    ['one day of a week', [morning, evening], week, 'day', false],
+    ['two days of a week', [morning, dayBefore], week, 'day', true],
+    ['one week of a year', [morning, dayBefore], year, 'week', false],
+    ['two weeks of a year', [morning, monthBefore], year, 'week', true],
+    ['a day, which has its hours', [morning], day, 'minute', true],
+  ] as const)('%s', (_name, changes, range, unit, drawn) => {
+    expect(hasTimesToCompare(changes, range, unit)).toBe(drawn);
   });
 });

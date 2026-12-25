@@ -13,6 +13,11 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+#[cfg(unix)]
+use ::confined_files::directory_handles;
+use ::confined_files::verbatim;
+use atlas_contract::coded_error;
+use model_calls::llm_audit;
 use std::io::Write;
 use std::sync::Arc;
 
@@ -35,13 +40,10 @@ mod automations;
 mod blocking;
 mod child_process;
 mod code_reader;
-mod coded_error;
 mod compositions;
 #[cfg(unix)]
 mod confined_files;
 mod connectors;
-#[cfg(unix)]
-mod directory_handles;
 mod features;
 mod git;
 mod gray_area;
@@ -53,8 +55,9 @@ mod home;
 mod jev;
 mod library;
 mod llm;
-mod llm_audit;
-mod lower_hex;
+mod lower_hex {
+    pub(crate) use ::confined_files::hex_digest as lower_hex;
+}
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;
@@ -80,7 +83,6 @@ mod update_install;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
-mod verbatim;
 mod webview_verify;
 mod work_status;
 mod workarounds;
@@ -265,6 +267,7 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
+    secrets::refuse_a_store_in_memory();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {

@@ -72,6 +72,7 @@ members = [
   "crates/terminal-host",
   "crates/started-work",
   "crates/task-changes",
+  "crates/model-calls",
   "crates/changed-file",
 ]
 
@@ -169,6 +170,9 @@ vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
 # A terminal in a throwaway home.
 terminal-host = { path = "crates/terminal-host", features = ["test-hooks"] }
+# The key store in memory in place of the system's, planted answers, and a connection's name with its
+# TypeScript declaration. No build that ships has them (`crates/model-calls/src/secrets.rs`).
+model-calls = { path = "crates/model-calls", features = ["test-hooks", "typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -224,20 +228,14 @@ futures-util = "0.3"
 # caller drive an HTTP request on that runtime from a worker thread.
 # `signal` tells of an exited agent, in place of asking for it; `process` already brings its crate.
 tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
-# Every HTTP request the app makes (`src/llm/http.rs`), in place of a spawned system curl: the
+# Every HTTP request the app makes (`crates/model-calls/src/http.rs`), in place of a spawned system curl: the
 # reqwest 0.13 the updater links, over rustls with the OS trust store through
 # rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did under
 # curl; it is hyper-util code already compiled, not a crate.
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
-# The one crypto provider of the app, installed as it starts (`llm::http::install_tls_provider`):
-# aws-lc-rs, rustls's default, whose key exchange is hybrid post-quantum. It brings aws-lc-rs and
-# aws-lc-sys, a C library compiled from the crate's own source (`.cargo/config.toml` refuses a
-# system copy) with prebuilt assembly on Windows, no CMake. reqwest's own `rustls` feature would
-# pick the same provider but puts quinn, never compiled, in the lock file.
-rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs"] }
 # Without the plugin's `rustls-tls`: that feature links `ring` as a second provider only to install
 # it when no default exists. Its HTTPS is the `rustls-no-provider` named on reqwest above, while
-# both link one reqwest (`llm::http` checks that).
+# both link one reqwest (`src/llm.rs` checks that).
 tauri-plugin-updater = { version = "2.14.1", default-features = false }
 # The copy tauri-plugin-updater links: the search desk and the document list send bit sets as base64.
 base64 = "0.23"
@@ -249,7 +247,7 @@ tauri-plugin-process = "2.4.0"
 # so an installed build previously explained nothing after the fact — an owner reporting "the agent
 # stopped" left no evidence behind at all. This writes a rotating file into the OS log directory,
 # outside the vault, and mirrors to stderr under `tauri dev`. Vault content and secrets are never
-# logged; the LLM transfer ledger stays in `llm_audit.rs`, which this does not replace.
+# logged; the LLM transfer ledger stays in `model-calls`, which this does not replace.
 tauri-plugin-log = "2.10.2"
 # Restores the window the owner left, which a workbench owes them. The plugin restores size in
 # *physical* pixels with no monitor check of its own, so `sanitize_window_geometry` clamps every
@@ -287,6 +285,8 @@ agent-accounts = { path = "crates/agent-accounts" }
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
+# What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
+model-calls = { path = "crates/model-calls" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -372,17 +372,6 @@ wiki-pages = { path = "crates/wiki-pages" }
 vault-edit = { path = "crates/vault-edit" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
-# The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; safetensors is
-# the copy candle already resolves; url is already in the graph through tauri and parses the
-# download's redirect targets. tokenizers 1 is a second copy beside the 0.23 candle-core 0.11 still
-# names; it keeps what bge-m3's `tokenizer.json` needs: the Unigram model, the Precompiled
-# normalizer, `regex` (pure-Rust fancy-regex) for its `Replace`, and `convert`, which reads the
-# file's legacy 1.0 layout. `parallelism` keeps batches encoding across threads as 0.23 did.
-candle-core = "=0.11.1"
-candle-nn = "=0.11.1"
-candle-transformers = "=0.11.1"
-tokenizers = { version = "=1.0.0", default-features = false, features = ["convert", "normalizers", "parallelism", "regex", "unigram"] }
-safetensors = "=0.8.0"
 url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's
 # `app_data_dir` uses; the same dirs 7 tauri already resolves.
@@ -436,33 +425,14 @@ tauri-plugin-notification = "2.8.1"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue"] }
-# The file-based login keychain, where the keys earlier releases saved must stay found; the
-# `protected` store needs entitlements and is a different keychain.
-apple-native-keyring-store = { version = "1", features = ["keychain"] }
-# The built-in model's GPU (Metal) and CPU (Accelerate) paths; Windows and Linux run candle on the CPU.
-candle-core = { version = "=0.11.1", features = ["metal", "accelerate"] }
-candle-nn = { version = "=0.11.1", features = ["metal", "accelerate"] }
-candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] }
-
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-# Credential Manager under the target name `{account}.{service}` (the default delimiters), where
-# the keys earlier releases saved must stay found. No `search`: the app looks keys up by name.
-windows-native-keyring-store = { version = "1.1", default-features = false }
-# The newest release, one copy beside the 0.61 that tokio, tauri and others still link; the three
-# workspace crates that name it share it. The audit log needs `LockFileEx`,
-# `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std does not expose, to hold
-# the same before-send guarantee on Windows as `openat` does on Unix.
+# The newest release, one copy beside the 0.61 that tokio, tauri and others still link; the
+# workspace crates that name it share it. A handle's own information, which std does not expose.
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }
-
-# The Secret Service: no per-app access (the key box says so); an item another program wrote with
-# the same service and username, in any collection, makes the read ambiguous. zbus on async-io, as
-# tokio panics on the Tauri worker; `crypto-rust` avoids OpenSSL. Another backend loses every key.
-[target.'cfg(target_os = "linux")'.dependencies]
-zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside

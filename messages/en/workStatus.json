@@ -124,7 +124,7 @@
       "unread": "Not read"
     },
     "cause": {
-      "queue": "{times} times more work than cores",
+      "queue": "{times} times more work than cores over the last minute",
       "cores": "{used} of {total} cores in use",
       "pressureHigh": "Memory pressure is high",
       "pressureCritical": "Memory pressure is critical",

@@ -478,9 +478,9 @@ pub(crate) fn sha256_of_stream(reader: &mut impl Read) -> std::io::Result<([u8; 
     }
 }
 
-/// `digest` as lower-case hexadecimal.
-pub fn hex_digest(digest: &[u8; 32]) -> String {
-    let mut text = String::with_capacity(64);
+/// `digest`, of any length, as lower-case hexadecimal.
+pub fn hex_digest(digest: &[u8]) -> String {
+    let mut text = String::with_capacity(digest.len() * 2);
     for byte in digest {
         for nibble in [byte >> 4, byte & 0x0f] {
             text.extend(char::from_digit(u32::from(nibble), 16));
@@ -563,6 +563,17 @@ impl SourceFiles for SnapshotSource<'_> {
             entries,
             credential_named_files: Vec::new(),
         })
+    }
+}
+
+#[cfg(test)]
+mod digest_text_tests {
+    use super::hex_digest;
+
+    #[test]
+    fn writes_two_lowercase_digits_per_byte() {
+        assert_eq!(hex_digest(&[]), "");
+        assert_eq!(hex_digest(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
     }
 }
 

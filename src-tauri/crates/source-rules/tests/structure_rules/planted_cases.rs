@@ -399,6 +399,11 @@ fn an_edge_is_seen_however_it_is_spelled() {
         ],
     );
     assert!(none.now.edges.is_empty());
+    // A library with the name of a module here, lent to the others by the root.
+    let modules = [("vault", ""), ("git", "use crate::scope::a;")];
+    let library = app("use ::vault::scope;", &modules);
+    assert!(library.now.edges.is_empty());
+    assert_eq!(app("use vault::scope;", &modules).now.edges.len(), 1);
 }
 
 #[test]

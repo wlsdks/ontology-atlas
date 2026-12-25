@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
@@ -10,6 +11,8 @@ import { repositoryFiles } from '../../helpers/repository-files';
  */
 
 const ROOT = process.cwd();
+/** The app's sources and those of each crate cut from it. */
+const APP = ['src-tauri/src', ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)];
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 const page = repositoryFiles(['src'])
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
@@ -27,7 +30,7 @@ describe('the names the page and the app share', () => {
     const handlers = /generate_handler!\[([\s\S]*?)\]\)/.exec(read('src-tauri/src/lib.rs'))?.[1] ?? '';
     const commands = [...handlers.replace(/\/\/.*|#\[[^\]]*\]/g, '').matchAll(/(\w+)\s*(?:,|$)/gm)].map((match) => match[1]);
     // An operation answers under its own name; `structure_rules` holds that the catalogue lists each one.
-    const operations = repositoryFiles(['src-tauri/src'])
+    const operations = repositoryFiles(APP)
       .filter((file) => /\/operations\/\w+\.rs$/.test(file))
       .flatMap((file) => [...read(file).matchAll(/^ +const NAME: &'static str = "(\w+)";/gm)].map((match) => match[1]));
     expect(operations.length, 'found no operation, so the scan is broken').toBeGreaterThan(5);
@@ -45,7 +48,7 @@ describe('the names the page and the app share', () => {
   });
 
   it('every event the page listens for is one the app sends', () => {
-    const rust = repositoryFiles(['src-tauri/src']).filter((file) => file.endsWith('.rs')).map(read);
+    const rust = repositoryFiles(APP).filter((file) => file.endsWith('.rs')).map(read);
     const constants = new Map(rust.flatMap((source) => [...source.matchAll(/const (\w+): &str =\s*"([^"]+)"/g)].map((match) => [match[1], match[2]] as const)));
     const sent = new Set(
       rust.flatMap((source) =>

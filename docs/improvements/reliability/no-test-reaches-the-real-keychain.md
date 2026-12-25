@@ -50,7 +50,7 @@ isolation tests now also assert which calls were made, and new ones pin the dele
 
 The scan reads source text, so a command built from pieces at run time, or in another crate, is
 not seen. The code that talks to the keychain through the system library (the key store in
-`src-tauri/src/secrets.rs`) is separate and has its own stand-in. Go back if a test must prove the
+`src-tauri/crates/model-calls/src/secrets.rs`) is separate and has its own stand-in. Go back if a test must prove the
 real program's behaviour: give that test its own keychain file, never the login keychain.
 
 ## Where the idea came from

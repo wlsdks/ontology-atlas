@@ -442,7 +442,7 @@ mod tests {
         assert!(sent.get());
         assert_eq!(judgment.choice, "contradicted");
         let log = fs::read_to_string(&audit_path).unwrap();
-        let line = crate::llm_audit::tests::only_request(&log).to_string();
+        let line = crate::llm_audit::test_hooks::only_request(&log).to_string();
         assert!(line.contains("\"host\":\"api.typesafe.ai\""));
         assert!(line.contains("\"purpose\":\"judgment\""));
         assert!(line.contains("\"outcome\":\"ok\""));
@@ -485,7 +485,7 @@ mod tests {
             SAMPLE_REQUEST.trim(),
             "sample-secret",
             |line, post, word| {
-                crate::llm_audit::tests::block_the_end(&vault);
+                crate::llm_audit::test_hooks::block_the_end(&vault);
                 answer_with_line(line, post, word, (200, OK_ANSWER))
             },
         );

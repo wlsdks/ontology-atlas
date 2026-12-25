@@ -303,6 +303,35 @@ fn a_second_name_in_a_listed_writer_needs_a_line_whatever_its_ending() {
 }
 
 #[test]
+fn a_writer_of_another_crate_is_seen_through_the_root_that_lends_it() {
+    let called = "fn cut(p: &std::path::Path) { crate::doors::put(p); }";
+    let found = |root: &str| {
+        let mut modules = shipped_source::planted("shop", root);
+        modules.extend(shipped_source::planted("shop::places", called));
+        let writer = "pub fn put(p: &std::path::Path) { let _ = std::fs::write(p, \"\"); }";
+        modules.extend(shipped_source::planted("held::doors", writer));
+        let functions = write_calls::functions(&modules);
+        Inventory {
+            functions: &functions,
+            lines: &file_list::parsed(LISTED),
+            passes_on: &["held::doors::put"],
+            no_app_file: &[],
+            named_only: &[],
+        }
+        .offences()
+    };
+    let unseen = found("");
+    let seen = found("use ::held::doors;");
+    let says = |offences: &[String]| {
+        offences
+            .iter()
+            .any(|said| said.contains(UNLISTED) && said.contains("`shop::places::cut`"))
+    };
+    assert!(says(&seen), "{seen:?}");
+    assert!(!says(&unseen), "{unseen:?}");
+}
+
+#[test]
 fn a_file_name_in_a_writer_without_a_line_needs_one() {
     let code = format!(
         r#"{WRITTEN} fn put(p: &str) {{ std::fs::write(p, ""); std::fs::write("last.json", ""); }}"#

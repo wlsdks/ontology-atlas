@@ -7,29 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::ordered_json::Json;
-
-/// The four connections the panel offers: three named vendors and a local model by address.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum ProviderName {
-    Anthropic,
-    Openai,
-    Gemini,
-    Local,
-}
-
-impl ProviderName {
-    /// The provider as the audit line, the key store and the tool server's client name spell it.
-    pub(crate) fn word(self) -> &'static str {
-        match self {
-            Self::Anthropic => "anthropic",
-            Self::Openai => "openai",
-            Self::Gemini => "gemini",
-            Self::Local => crate::llm::local_endpoint::LOCAL_PROVIDER,
-        }
-    }
-}
+pub(crate) use model_calls::provider_name::ProviderName;
 
 /// One question to the agent. `model` is read for `local` only; a vendor uses its default model.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

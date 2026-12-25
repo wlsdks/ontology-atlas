@@ -62,7 +62,7 @@ fn plain_text_uses_the_fewest_of_zero_three_six_or_nine_digits_and_a_numeric_off
     );
     let now = now_text();
     assert!(now.ends_with("+00:00") && is_rfc3339(&now), "{now}");
-    let now = now_millis_text();
+    let now = crate::llm_audit::now_iso();
     assert!(
         now.len() == 24 && now.ends_with('Z') && is_rfc3339(&now),
         "{now}"
@@ -147,5 +147,21 @@ fn ctime_reads_three_letter_names_and_checks_the_weekday() {
         "Sun Nov 1 09:47:42 02026",
     ] {
         assert_eq!(parse_ctime_utc(refused), None, "{refused}");
+    }
+}
+
+/// The log of what was sent writes its times without this module, in the same bytes.
+#[test]
+fn the_sent_log_s_times_are_written_as_this_module_writes_them() {
+    for text in [
+        "1970-01-01T00:00:00Z",
+        "2000-02-29T23:59:59.999Z",
+        "2026-11-29T03:04:05.007Z",
+        "2026-12-31T23:59:59.500Z",
+        "9999-12-31T23:59:59.999Z",
+    ] {
+        let written = Timestamp::parse(text).unwrap().to_millis_text();
+        let epoch_ms = answer_format::iso_time::parse_iso(text).unwrap();
+        assert_eq!(answer_format::iso_time::to_iso_string(epoch_ms), written);
     }
 }

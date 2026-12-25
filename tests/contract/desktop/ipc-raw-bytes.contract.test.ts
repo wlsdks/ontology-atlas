@@ -1,18 +1,23 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-const RUST_SOURCE = join(import.meta.dirname, '..', '..', '..', 'src-tauri', 'src');
+import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..');
+/** The app's sources and those of each crate cut from it. */
+const RUST_SOURCES = ['src-tauri/src', ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)];
 const BYTE_BUFFER = /Vec<u8>|\[u8\b/;
 const WHY =
   'serde sends bytes as a JSON array with one number per byte (3.5x the file on the wire, ' +
   '25-35x in WebKit); return tauri::ipc::Response and read an ArrayBuffer instead';
 
 function rustFiles(): { file: string; text: string }[] {
-  return readdirSync(RUST_SOURCE, { recursive: true, encoding: 'utf8' })
+  return repositoryFiles(RUST_SOURCES)
     .filter((name) => name.endsWith('.rs'))
-    .map((file) => ({ file, text: readFileSync(join(RUST_SOURCE, file), 'utf8').replace(/\r\n/g, '\n') }));
+    .map((file) => ({ file, text: readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/g, '\n') }));
 }
 
 describe('file bytes never cross IPC as JSON numbers', () => {
