@@ -365,7 +365,8 @@ it('says of a missing folder that it may have been moved, where it belongs and w
   await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
   const said = screen.getByTestId('work-resting');
   expect(said).toHaveTextContent(/moved or deleted/);
-  expect([...said.querySelectorAll('pre')].map((line) => line.textContent).join('\n')).toBe('/sample/refund-notes\nrefund-notes');
+  const named = [...said.querySelectorAll('pre')].map((line) => [line.previousElementSibling?.textContent, line.textContent]);
+  expect(named).toEqual([[words.folder, '/sample/refund-notes'], [words.branch, 'refund-notes']]);
   cleanup();
   await drawKept({ place: { is: 'there' } });
   expect(screen.getByTestId('work-continue')).toBeVisible();
@@ -380,6 +381,16 @@ it.each([{ where: 'its page', terminals: [] }, { where: 'the strip under its las
   expect(screen.queryByTestId('work-refused')).toBeNull();
   await act(() => workDesk.forget('first'));
   expect(screen.getByTestId('work-refused')).toHaveTextContent(words.fail.lineStays);
+});
+
+it('puts Take off list forward only where the words tell to', async () => {
+  const fillOf = () => screen.getByTestId('work-take-off-lost').className;
+  await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
+  const quiet = fillOf();
+  cleanup();
+  await drawKept({ place: { is: 'unfinished' }, canContinue: false });
+  expect(fillOf()).toContain('bg-[color:var(--color-indigo-brand)]');
+  expect(quiet).not.toContain('bg-[color:var(--color-indigo-brand)]');
 });
 
 it('says nothing of a folder that is gone when its task is taken off', async () => {
