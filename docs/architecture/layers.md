@@ -318,7 +318,7 @@ module that is none of the named places fails with "a new domain starts as a cra
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`home`, `blocking`, `system_calls` and their kind);
-`confined_files`, `secrets`, `llm_audit`, `agent_setup` and `app_shell`; `llm`; `vault`; what reads
+`confined_files`, `secrets`, `agent_setup` and `app_shell`; `llm`; `vault`; what reads
 or keeps beside a vault (`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
 `code_reader` and `harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
 `library` and `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
@@ -331,18 +331,22 @@ which go down first. Lines are of 2026-12-25 with tests; the names are working n
 
 | Crate | Modules | Lines | Stands on |
 |---|---|---|---|
-| ground | `blocking`, `child_process`, `coded_error`, `confined_files`, `directory_handles`, `home`, `lower_hex`, `rfc3339`, `verbatim`, `system_calls`, and the helpers of `app_shell` | 2,941 | foundations |
-| model calls | `llm`, `llm_audit`, `secrets` | 36,782 | ground |
+| model calls (`model-calls`, left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 36,782 | foundations |
 | open vault | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
 | kept beside a vault | `harness_source`, `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 6,558 | open vault, model calls |
 | Git review | `git`, `code_reader` | 63,726 | kept beside a vault, open vault, model calls |
 | library | `library`, `project_source` | 9,855 | Git review, open vault |
 | upkeep | `workarounds`, `gray_area` | 12,464 | library, Git review, kept beside a vault, open vault |
-| the vault's agent | `vault_agent_tools`, `jev` | 3,244 | Git review, model calls, kept beside a vault, open vault |
+| the vault's agent | `vault_agent_tools`, `jev`, and `agent_turn` with `folder_side` of `llm` | 3,244 | Git review, model calls, kept beside a vault, open vault |
 | agent hosting | `acp` | 27,034 | upkeep, library, Git review, model calls, kept beside a vault, open vault |
 | work screen | `work_status`, `terminal_profiles` | 37,667 | agent hosting, Git review, open vault |
 | harness | `harness_improve`, `harness_scopes`, `harness_conflicts` | 22,725 | work screen, Git review, kept beside a vault, open vault |
 | vault screens | `open_vault`, `source_search`, `automations`, `organization` | 19,561 | harness, work screen, Git review, kept beside a vault, open vault |
+
+There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
+kind. The walk of an open folder, the long spelling of a Windows path and the text of a hash are in
+`confined-files`, `coded_error` is in `atlas-contract`, and what hides a console window is in
+`machine-calls`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Model calls*, *Git
 review* and *work screen* are cut again inside, into about seven parts, once their own files stand in no circle.

@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * A send that cannot write its ledger line reaches the screen as the audit code, never as a
  * network failure. The agent turn (`src-tauri/src/llm/agent_turn/`) names that failure as the
- * typed `SendFailure::AuditBlocked`; every other send in `src-tauri/src/llm` still tags its
- * error string with `AUDIT_BLOCKED_PREFIX`, which its screen reads.
+ * typed `SendFailure::AuditBlocked`; every other send, all in `src-tauri/crates/model-calls`,
+ * still tags its error string with `AUDIT_BLOCKED_PREFIX`, which its screen reads.
  *
  * What this reads: the production Rust text right after each `llm_audit::reserve(` call. What it
  * cannot see: whether the typed failure then becomes `audit-blocked`. That is proved in Rust, by
@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const TURN_DIR = 'src-tauri/src/llm/agent_turn/';
+const CALLS_DIR = 'src-tauri/crates/model-calls/src';
 
 function productionFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -26,7 +27,7 @@ function productionFiles(dir: string): string[] {
   });
 }
 
-const llmFiles = [join(repoRoot, 'src-tauri/src/llm.rs'), ...productionFiles(join(repoRoot, 'src-tauri/src/llm'))];
+const llmFiles = [join(repoRoot, 'src-tauri/src/llm.rs'), ...productionFiles(join(repoRoot, 'src-tauri/src/llm')), ...productionFiles(join(repoRoot, CALLS_DIR))];
 
 /** Every `llm_audit::reserve(` call as `file:line` with the text that follows it. */
 const reserveSites = llmFiles.flatMap((path) => {
@@ -44,6 +45,7 @@ describe('every failed send carries the code its notice is chosen by', () => {
   it('puts the audit code on every path that can refuse to write the ledger', () => {
     expect(reserveSites.length).toBeGreaterThan(0);
     expect(reserveSites.some((site) => site.turn), 'the agent turn reserves its lines').toBe(true);
+    expect(reserveSites.some((site) => site.site.startsWith(CALLS_DIR)), 'the other sends reserve theirs').toBe(true);
     const untagged = reserveSites
       .filter(({ turn, tail }) =>
         turn ? !tail.includes('SendFailure::AuditBlocked') : !tail.includes('format!("{AUDIT_BLOCKED_PREFIX}'),

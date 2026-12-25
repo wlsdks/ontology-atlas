@@ -18,8 +18,8 @@ switched on, so all of it ran in ordinary code.
 ## What we did
 
 A newer version of the library looks for the instructions when the program runs. We moved to it and
-wrote one small function, `src-tauri/src/lower_hex.rs`, for the text form of a hash that the new
-version no longer offers.
+wrote one small function, `hex_digest` in `src-tauri/crates/confined-files`, for the text form of a
+hash that the new version no longer offers.
 
 ## What it saved
 

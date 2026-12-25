@@ -43,7 +43,7 @@ that are never compiled into `Cargo.lock`, where the advisory check reads them.
 
 A server that does not offer the hybrid group falls back to the classic one. `git` and `npm`, which
 the app runs as programs, use their own TLS. The updater's HTTPS now depends on the app's feature
-choice: the test covers the app's own calls, and a line in `llm/http.rs` stops compiling if a
+choice: the test covers the app's own calls, and a line in `src-tauri/src/llm.rs` stops compiling if a
 plugin release links a second HTTP library. On Windows the C library uses prebuilt assembly; go
 back if a release build there needs NASM.
 

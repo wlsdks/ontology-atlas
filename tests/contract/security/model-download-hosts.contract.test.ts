@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MODEL_DOWNLOAD_HOSTS } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { OUTBOUND_PATHS } from '@/widgets/app-settings-menu/model/outbound-paths';
 
-const DOWNLOAD_SOURCE = join(process.cwd(), 'src-tauri/src/llm/embed/builtin/download.rs');
+const DOWNLOAD_SOURCE = join(process.cwd(), 'src-tauri/crates/model-calls/src/embed/builtin/download.rs');
 
 /** The string literals of `MODEL_DOWNLOAD_HOSTS` in the Rust download, the list its redirect check reads. */
 function rustDownloadHosts(): string[] | null {

@@ -25,7 +25,7 @@ import { batches, cratePassages, DEFAULT_OLLAMA, embedBatch, ollamaModels, ollam
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = join(ROOT, 'tests/fixtures/meaning-search');
-const REFERENCES = join(ROOT, 'src-tauri/src/llm/embed/builtin/reference-vectors.json');
+const REFERENCES = join(ROOT, 'src-tauri/crates/model-calls/src/embed/builtin/reference-vectors.json');
 const WORK = join(tmpdir(), 'atlas-perf-builtin-model');
 const MODEL = 'bge-m3';
 const STEPS = ['pins', 'prepare', 'fidelity', 'build', 'cpu', 'ollama'];
@@ -89,8 +89,8 @@ async function writeTexts() {
 
 function rustStep(step, env) {
   const result = spawnSync('cargo', [
-    'test', '--release', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'ontology-atlas', '--lib', '--',
-    '--ignored', '--nocapture', '--exact', `llm::embed::builtin::tests::measure::${RUST_TESTS[step]}`,
+    'test', '--release', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'model-calls', '--lib', '--',
+    '--ignored', '--nocapture', '--exact', `embed::builtin::tests::measure::${RUST_TESTS[step]}`,
   ], {
     env: {
       ...process.env,

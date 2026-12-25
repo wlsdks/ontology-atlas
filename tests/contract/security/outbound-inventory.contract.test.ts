@@ -4,7 +4,9 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
+import { repositoryFiles } from '../../helpers/repository-files';
 import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '@/widgets/app-settings-menu/model/outbound-paths';
 
 /** A host the code names that no outbound row lists, each with its reason. */
@@ -12,6 +14,8 @@ const OUTBOUND_HOST_EXCEPTIONS: readonly { host: string; reason: string }[] = []
 
 const ROOT = process.cwd();
 const RUST_ROOT = join(ROOT, 'src-tauri/src');
+/** The app's sources and those of each crate cut from it. */
+const RUST_ROOTS = ['src-tauri/src', ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)];
 const HOST_PATTERN = /https:\/\/([a-z0-9.-]+)/gi;
 const LOCAL_SOURCES = new Set(["'self'", "'none'", 'ipc:', 'http://ipc.localhost', 'blob:', 'data:']);
 
@@ -23,12 +27,13 @@ function rustFiles(dir: string): string[] {
   });
 }
 
-function isTestModuleFile(path: string, rustRoot = RUST_ROOT): boolean {
+function isTestModuleFile(path: string, rustRoot: string): boolean {
   let name = relative(rustRoot, path).replaceAll('\\', '/').replace(/\.rs$/, '').replace(/\/mod$/, '');
-  while (name.includes('/')) {
-    const parent = name.slice(0, name.lastIndexOf('/'));
+  while (name !== '') {
+    const parent = name.slice(0, Math.max(name.lastIndexOf('/'), 0));
     const leaf = name.slice(name.lastIndexOf('/') + 1);
-    const owner = [join(rustRoot, `${parent}.rs`), join(rustRoot, parent, 'mod.rs')].find(existsSync);
+    const owners = parent === '' ? ['lib.rs'] : [`${parent}.rs`, `${parent}/mod.rs`];
+    const owner = owners.map((file) => join(rustRoot, file)).find(existsSync);
     if (owner && new RegExp(`#\\[cfg\\(test\\)\\]\\s*(?:pub(?:\\([a-z]+\\))?\\s+)?mod\\s+${leaf}\\s*[;{]`).test(readFileSync(owner, 'utf8'))) {
       return true;
     }
@@ -37,9 +42,15 @@ function isTestModuleFile(path: string, rustRoot = RUST_ROOT): boolean {
   return false;
 }
 
-function productionRustHosts(rustRoot = RUST_ROOT): Map<string, string[]> {
+/** Each Rust file the app is built from, by the folder its modules start at. */
+const appRustFiles = () =>
+  RUST_ROOTS.flatMap((root) =>
+    repositoryFiles([root]).filter((file) => file.endsWith('.rs')).map((file) => [join(ROOT, root), join(ROOT, file)] as const),
+  );
+
+function productionRustHosts(files = appRustFiles()): Map<string, string[]> {
   const hosts = new Map<string, string[]>();
-  for (const file of rustFiles(rustRoot)) {
+  for (const [rustRoot, file] of files) {
     if (isTestModuleFile(file, rustRoot)) continue;
     const source = readFileSync(file, 'utf8');
     const production = source.split('#[cfg(test)]')[0] ?? '';
@@ -64,7 +75,7 @@ function updaterHosts(): string[] {
 
 /** The built-in model's download hosts, declared as one list in download.rs and checked on every redirect. */
 function modelDownloadHosts(): string[] {
-  const source = readFileSync(join(RUST_ROOT, 'llm/embed/builtin/download.rs'), 'utf8');
+  const source = readFileSync(join(ROOT, 'src-tauri/crates/model-calls/src/embed/builtin/download.rs'), 'utf8');
   const declaration = /\bMODEL_DOWNLOAD_HOSTS\s*:\s*(?:&\s*)?\[[^\]]*\]\s*=\s*&?\s*\[([^\]]*)\]/u.exec(source);
   return declaration ? [...declaration[1]!.matchAll(/"([^"]+)"/gu)].map((match) => match[1]!) : [];
 }
@@ -97,6 +108,8 @@ describe('outbound inventory', () => {
         'legacy/mod.rs': '#[cfg(test)] mod tests;',
         'legacy/tests.rs': 'const URL: &str = "https://file-test.invalid";',
         'unresolved/worker.rs': 'const URL: &str = "https://unresolved.invalid";',
+        'lib.rs': '#[cfg(test)]\nmod checks;\nmod named;',
+        'checks.rs': 'const URL: &str = "https://root-test.invalid";',
         'named.rs': 'mod tests;',
         'named/tests.rs': 'const URL: &str = "https://named-production.invalid";',
       };
@@ -105,7 +118,7 @@ describe('outbound inventory', () => {
         mkdirSync(join(path, '..'), { recursive: true });
         writeFileSync(path, contents);
       }
-      expect([...productionRustHosts(root).keys()].sort()).toEqual([
+      expect([...productionRustHosts(rustFiles(root).map((file) => [root, file] as const)).keys()].sort()).toEqual([
         'named-production.invalid', 'production.invalid', 'unresolved.invalid',
       ]);
     } finally {
