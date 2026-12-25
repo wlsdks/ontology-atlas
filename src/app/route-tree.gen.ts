@@ -16,6 +16,7 @@ import { Route as LocaleSiteRouteRouteImport } from './routes/$locale/_site/rout
 import { Route as LocaleAppIndexRouteImport } from './routes/$locale/_app/index';
 import { Route as LocaleAppSplatRouteImport } from './routes/$locale/_app/$';
 import { Route as LocaleAppAgentsRouteImport } from './routes/$locale/_app/agents';
+import { Route as LocaleAppAllProjectsRouteImport } from './routes/$locale/_app/all-projects';
 import { Route as LocaleAppArchitectureRouteImport } from './routes/$locale/_app/architecture';
 import { Route as LocaleAppAutomationsRouteImport } from './routes/$locale/_app/automations';
 import { Route as LocaleAppChangesRouteImport } from './routes/$locale/_app/changes';
@@ -78,6 +79,11 @@ const LocaleAppSplatRoute = LocaleAppSplatRouteImport.update({
 const LocaleAppAgentsRoute = LocaleAppAgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
+const LocaleAppAllProjectsRoute = LocaleAppAllProjectsRouteImport.update({
+  id: '/all-projects',
+  path: '/all-projects',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
 const LocaleAppArchitectureRoute = LocaleAppArchitectureRouteImport.update({
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/$locale': typeof LocaleRouteRouteWithChildren;
   '/$locale/$': typeof LocaleAppSplatRoute;
   '/$locale/agents': typeof LocaleAppAgentsRoute;
+  '/$locale/all-projects': typeof LocaleAppAllProjectsRoute;
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
   '/$locale/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/changes': typeof LocaleAppChangesRoute;
@@ -276,6 +283,7 @@ export interface FileRoutesByTo {
   '/$locale': typeof LocaleAppIndexRoute;
   '/$locale/$': typeof LocaleAppSplatRoute;
   '/$locale/agents': typeof LocaleAppAgentsRoute;
+  '/$locale/all-projects': typeof LocaleAppAllProjectsRoute;
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
   '/$locale/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/changes': typeof LocaleAppChangesRoute;
@@ -315,6 +323,7 @@ export interface FileRoutesById {
   '/$locale/_site': typeof LocaleSiteRouteRouteWithChildren;
   '/$locale/_app/$': typeof LocaleAppSplatRoute;
   '/$locale/_app/agents': typeof LocaleAppAgentsRoute;
+  '/$locale/_app/all-projects': typeof LocaleAppAllProjectsRoute;
   '/$locale/_app/architecture': typeof LocaleAppArchitectureRoute;
   '/$locale/_app/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/_app/changes': typeof LocaleAppChangesRoute;
@@ -354,6 +363,7 @@ export interface FileRouteTypes {
     | '/$locale'
     | '/$locale/$'
     | '/$locale/agents'
+    | '/$locale/all-projects'
     | '/$locale/architecture'
     | '/$locale/automations'
     | '/$locale/changes'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
     | '/$locale'
     | '/$locale/$'
     | '/$locale/agents'
+    | '/$locale/all-projects'
     | '/$locale/architecture'
     | '/$locale/automations'
     | '/$locale/changes'
@@ -429,6 +440,7 @@ export interface FileRouteTypes {
     | '/$locale/_site'
     | '/$locale/_app/$'
     | '/$locale/_app/agents'
+    | '/$locale/_app/all-projects'
     | '/$locale/_app/architecture'
     | '/$locale/_app/automations'
     | '/$locale/_app/changes'
@@ -516,6 +528,13 @@ declare module '@tanstack/react-router' {
       path: '/agents';
       fullPath: '/$locale/agents';
       preLoaderRoute: typeof LocaleAppAgentsRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
+    '/$locale/_app/all-projects': {
+      id: '/$locale/_app/all-projects';
+      path: '/all-projects';
+      fullPath: '/$locale/all-projects';
+      preLoaderRoute: typeof LocaleAppAllProjectsRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
     '/$locale/_app/architecture': {
@@ -734,6 +753,7 @@ declare module '@tanstack/react-router' {
 interface LocaleAppRouteRouteChildren {
   LocaleAppSplatRoute: typeof LocaleAppSplatRoute;
   LocaleAppAgentsRoute: typeof LocaleAppAgentsRoute;
+  LocaleAppAllProjectsRoute: typeof LocaleAppAllProjectsRoute;
   LocaleAppArchitectureRoute: typeof LocaleAppArchitectureRoute;
   LocaleAppAutomationsRoute: typeof LocaleAppAutomationsRoute;
   LocaleAppChangesRoute: typeof LocaleAppChangesRoute;
@@ -765,6 +785,7 @@ interface LocaleAppRouteRouteChildren {
 const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppSplatRoute: LocaleAppSplatRoute,
   LocaleAppAgentsRoute: LocaleAppAgentsRoute,
+  LocaleAppAllProjectsRoute: LocaleAppAllProjectsRoute,
   LocaleAppArchitectureRoute: LocaleAppArchitectureRoute,
   LocaleAppAutomationsRoute: LocaleAppAutomationsRoute,
   LocaleAppChangesRoute: LocaleAppChangesRoute,

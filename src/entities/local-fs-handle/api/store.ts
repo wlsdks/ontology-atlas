@@ -36,7 +36,7 @@ function recordIdentity(record: LocalFsHandleRecord): string {
   return record.desktopRootPath ?? record.id;
 }
 
-function toStoredRecord(record: LocalFsHandleRecord): LocalFsHandleRecord {
+function toStoredRecord({ choice: _asked, ...record }: LocalFsHandleRecord): LocalFsHandleRecord {
   const desktopRootPath = getTauriVaultRootPath(record.handle) ?? record.desktopRootPath;
   if (desktopRootPath) {
     return {

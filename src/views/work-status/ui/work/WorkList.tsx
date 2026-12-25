@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -20,6 +20,7 @@ import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
+import { rowsByProject } from './rows-by-project';
 import { FOCUS_CLASS, FOOT_CLASS } from './work-classes';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
@@ -36,6 +37,8 @@ export interface WorkListProps {
   spellOf: (row: WorkRow) => TaskSpell;
   repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
+  /** What a project is called, where several are open: each then stands over its own rows. */
+  projectNameOf?: ((repository: string) => string) | null;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
   /** Whether the chosen folder can be read; the computer's figures come with its reads, and so does the tab they open. */
   isUsable?: boolean;
@@ -56,7 +59,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -85,31 +88,38 @@ export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, st
         {t('new')}
       </button>
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">
-        <ul>
-          {rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (
-            <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
-          ) : (
-            <WorkRowItem
-              key={row.key}
-              row={row}
-              name={nameOf(row)}
-              chosen={row.key === chosen}
-              isAskedInFull={waitsForPerson(row.session) && row.key !== chosen && inFull.includes(row.key)}
-              held={held}
-              repository={repositoryOf(row)}
-              isStopping={state.stopping.has(row.key)}
-              stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
-              endedAtMs={state.endedAtMs[row.key] ?? null}
-              spell={spellOf(row)}
-              changes={row.kind === 'task' ? changesOf(row.task) : null}
-              continuesThere={row.key === continuesThere}
-              nowMs={nowMs}
-              sessionsReadAtMs={monitor.sessionsReadAtMs}
-              onChoose={() => onChoose(row)}
-              onContinue={() => onContinue(row.key)}
-            />
-          ))}
-        </ul>
+        {(projectNameOf ? rowsByProject(rows, monitor.root) : [{ repository: '', rows }]).map((project, index) => (
+          <Fragment key={project.repository}>
+            {projectNameOf ? (
+              <h3 data-testid="work-project-name" title={project.repository} className={cn('truncate px-4 pb-1 pt-3 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', index > 0 && 'mt-2 border-t border-[color:var(--color-divider)]')}>{projectNameOf(project.repository)}</h3>
+            ) : null}
+            <ul aria-label={projectNameOf ? projectNameOf(project.repository) : undefined}>
+              {project.rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (
+                <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
+              ) : (
+                <WorkRowItem
+                  key={row.key}
+                  row={row}
+                  name={nameOf(row)}
+                  chosen={row.key === chosen}
+                  isAskedInFull={waitsForPerson(row.session) && row.key !== chosen && inFull.includes(row.key)}
+                  held={held}
+                  repository={projectNameOf ? null : repositoryOf(row)}
+                  isStopping={state.stopping.has(row.key)}
+                  stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
+                  endedAtMs={state.endedAtMs[row.key] ?? null}
+                  spell={spellOf(row)}
+                  changes={row.kind === 'task' ? changesOf(row.task) : null}
+                  continuesThere={row.key === continuesThere}
+                  nowMs={nowMs}
+                  sessionsReadAtMs={monitor.sessionsReadAtMs}
+                  onChoose={() => onChoose(row)}
+                  onContinue={() => onContinue(row.key)}
+                />
+              ))}
+            </ul>
+          </Fragment>
+        ))}
       </div>
       <div className="flex-none pb-2 pt-1.5">
         {notice}

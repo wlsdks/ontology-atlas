@@ -36,6 +36,7 @@ stays in this file.
 │ │                          gateway face in a plain     │
 │ │                          browser, map or first run   │
 │ │                          in the installed app        │
+│ ├─ /all-projects           Open projects as small maps │
 │ ├─ /for-you                Needs you: what only the    │
 │ │                          person decides, any agent   │
 │ ├─ /topology               map + contextual write     │
@@ -444,6 +445,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/` | `_app` | yes | `src/app/routes/$locale/_app/index.tsx` |
 | `/$` | `_app` | yes | `src/app/routes/$locale/_app/$.tsx` |
 | `/agents` | `_app` | yes | `src/app/routes/$locale/_app/agents.tsx` |
+| `/all-projects` | `_app` | yes | `src/app/routes/$locale/_app/all-projects.tsx` |
 | `/architecture` | `_app` | yes | `src/app/routes/$locale/_app/architecture.tsx` |
 | `/automations` | `_app` | yes | `src/app/routes/$locale/_app/automations.tsx` |
 | `/changelog` | `_site` | yes | `src/app/routes/$locale/_site/changelog.tsx` |
@@ -1496,6 +1498,11 @@ in a test browser that installs the faked app runtime). The bundled
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
+/all-projects              All projects: the projects chosen in one folder side by side as small
+                           maps, who waits first (docs/features/all-projects.md). Rust reads one
+                           project at a time and hands over what is drawn (`projects_folder_map`).
+                           It belongs to no folder: it stands whichever is in front and with none.
+                           Without the build switch it leads to /topology
 /for-you                   Needs you (labelled so since 2026-12-22; earlier For you, Your
                            turn, Needs input): what waits for the person in the open folder, leading the work
                            group of a codebase folder's rail (docs/specs/2026-12-19-for-you-tab.md,

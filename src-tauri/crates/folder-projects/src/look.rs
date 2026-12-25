@@ -14,7 +14,9 @@ use crate::answer::{Ended, Facts, Found, Look, Project, Stage};
 use crate::apart::tell_apart;
 use crate::asking::{AskedOnce, Asker, Disk, NoAnswer, Standing, folders_above};
 use crate::git_files::{LeadsTo, leads_to, repository_of};
+use crate::kept::{Sight, Sighting};
 use crate::names::NamesIn;
+use crate::opened::above;
 use crate::project_facts::{Read, Signs, below, read_facts};
 
 /// A project stands at most this many folders below the picked one.
@@ -33,26 +35,56 @@ pub struct Looking {
     pub now_ms: i64,
     /// Set by whoever wants the look to end with what it has.
     pub is_stopped: Arc<AtomicBool>,
+    /// The person chose among its projects before, so the look never decides for them.
+    pub is_chosen_before: bool,
+}
+
+/// What a look knows: what it tells, and where each project stands.
+#[derive(Debug, Clone)]
+pub struct Looked {
+    pub look: Look,
+    pub(crate) sightings: Vec<Sighting>,
+    pub(crate) sight: Sight,
+}
+
+impl Looked {
+    fn only(look: Look) -> Self {
+        Self {
+            look,
+            sightings: Vec::new(),
+            sight: Sight::default(),
+        }
+    }
+
+    /// Before it saw anything.
+    fn stopped() -> Self {
+        let ended = Ended::Stopped;
+        let found = Found::nothing_yet(Stage::Done { ended });
+        Self::only(Look::Nothing { found })
+    }
 }
 
 /// Looks through the folder and tells `hear` what is known each time it is worth drawing. The last
 /// answer is the one returned. O(folders down to four levels, at most 20,000), and for each project a
 /// fixed number of listings below it and of reads.
-pub fn look_in(looking: &Looking, hear: &mut dyn FnMut(&Look)) -> Look {
+pub fn look_in(looking: &Looking, hear: &mut dyn FnMut(&Looked)) -> Looked {
     // Opening it asks the disk too, which may hang as any other question.
     let mut opening = Asker::new(Arc::new(Unopened), Arc::clone(&looking.is_stopped));
     let folder = looking.folder.clone();
     let disk = match opening.ask(move |_: &Unopened| ProbeFolder::open(&folder)) {
         Ok(Ok(disk)) => disk,
-        Ok(Err(error)) if error.kind() == ErrorKind::PermissionDenied => return Look::Refused,
-        _ => return Look::Gone,
+        Ok(Err(error)) if error.kind() == ErrorKind::PermissionDenied => {
+            return Looked::only(Look::Refused);
+        }
+        Err(NoAnswer::Stopped) => return Looked::stopped(),
+        _ => return Looked::only(Look::Gone),
     };
     let top = disk.path().to_path_buf();
     look_on(Arc::new(disk), &top, looking, hear)
 }
 
 /// Stands for the disk while no folder of it is open.
-struct Unopened;
+pub(crate) struct Unopened;
 
 impl Disk for Unopened {
     fn list_at(&self, _: &str) -> std::io::Result<Vec<confined_files::ProbeEntry>> {
@@ -70,30 +102,32 @@ pub(crate) fn look_on<D: Disk + ?Sized + 'static>(
     disk: Arc<D>,
     top: &Path,
     looking: &Looking,
-    hear: &mut dyn FnMut(&Look),
-) -> Look {
+    hear: &mut dyn FnMut(&Looked),
+) -> Looked {
     let mut asker = Asker::new(disk, Arc::clone(&looking.is_stopped));
     let own_top = top.to_path_buf();
     let (names, is_checkout) = match asker.ask(move |disk| seen_in(disk, &own_top, "")) {
         Ok(Seen::Names { names, git }) => (names, git.is_some()),
-        Ok(Seen::Refused) => return Look::Refused,
-        Err(NoAnswer::Stopped) => {
-            let found = Found::nothing_yet(Stage::Done {
-                ended: Ended::Stopped,
-            });
-            return Look::Nothing { found };
+        Ok(Seen::Refused) => return Looked::only(Look::Refused),
+        Err(NoAnswer::Stopped) => return Looked::stopped(),
+        Ok(Seen::InTheCloud | Seen::Gone | Seen::Unread) | Err(_) => {
+            return Looked::only(Look::Gone);
         }
-        Ok(Seen::InTheCloud | Seen::Gone | Seen::Unread) | Err(_) => return Look::Gone,
     };
+    if looking.is_chosen_before {
+        let mut walk = Walk::new(top, looking.now_ms, names, hear);
+        walk.go_through(&mut asker);
+        return walk.answer_all(&mut asker);
+    }
     let is_opened_before = names.has_records
         || asker
             .ask(|disk| MAP_PLACES.iter().any(|place| holds_records(disk, place)))
             .unwrap_or(false);
     if is_checkout || is_opened_before {
-        return Look::Whole;
+        return Looked::only(Look::Whole);
     }
     if let Some(project) = project_around(&mut asker, top, looking.home.as_deref()) {
-        return project;
+        return Looked::only(project);
     }
     let mut walk = Walk::new(top, looking.now_ms, names, hear);
     walk.go_through(&mut asker);
@@ -139,7 +173,7 @@ fn is_repository<D: Disk + ?Sized>(disk: &D, git: &str) -> bool {
             || disk.kind(&below(git, "HEAD")) == Some(EntryKind::File))
 }
 
-fn name_of(path: &Path) -> String {
+pub(crate) fn name_of(path: &Path) -> String {
     path.file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
@@ -263,13 +297,14 @@ struct Walk<'a> {
     unread: u32,
     facts: HashMap<String, Read>,
     found: Found,
-    hear: &'a mut dyn FnMut(&Look),
+    sightings: Vec<Sighting>,
+    hear: &'a mut dyn FnMut(&Looked),
     told_at: Instant,
     ended: Ended,
 }
 
 impl<'a> Walk<'a> {
-    fn new(top: &'a Path, now_ms: i64, names: NamesIn, hear: &'a mut dyn FnMut(&Look)) -> Self {
+    fn new(top: &'a Path, now_ms: i64, names: NamesIn, hear: &'a mut dyn FnMut(&Looked)) -> Self {
         Self {
             top,
             now_ms,
@@ -284,6 +319,7 @@ impl<'a> Walk<'a> {
                 looked: 1,
                 ..Found::nothing_yet(Stage::Names)
             },
+            sightings: Vec::new(),
             hear,
             told_at: Instant::now(),
             ended: Ended::Whole,
@@ -451,6 +487,13 @@ impl<'a> Walk<'a> {
             && (self.deepest.iter())
                 .any(|deep| !in_and_above(deep).any(|above| guesses.contains(above)));
         tell_apart(&mut projects, &signs, self.now_ms);
+        self.sightings = (projects.iter().zip(&signs))
+            .map(|(project, signs)| Sighting {
+                path: PathBuf::from(&project.path),
+                mark: signs.mark,
+                is_by_hand: false,
+            })
+            .collect();
         self.found.projects = projects;
     }
 
@@ -467,12 +510,7 @@ impl<'a> Walk<'a> {
             worktrees: 0,
             is_here: one.is_here,
             is_ticked: false,
-            facts: read.map_or(Facts::NotRead, |read| Facts::Read {
-                language: read.language,
-                worked: read.worked,
-                has_map: read.has_map,
-                copy_of: None,
-            }),
+            facts: read.map_or(Facts::NotRead, facts_of),
         }
     }
 
@@ -482,18 +520,30 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// A folder that holds one project, or none, is no question to the person, so nothing is told yet.
+    /// A folder that holds one project, or none, is no question to the person, so of it only how much
+    /// was looked at is told.
     fn tell(&mut self) {
         self.gather();
         self.told_at = Instant::now();
-        if self.found.projects.len() > 1 {
-            let found = self.found.clone();
-            (self.hear)(&Look::Several { found });
+        let mut found = self.found.clone();
+        let is_question = found.projects.len() > 1;
+        if !is_question {
+            found.projects.clear();
         }
+        let looked = Looked {
+            look: Look::of(found),
+            sightings: if is_question {
+                self.sightings.clone()
+            } else {
+                Vec::new()
+            },
+            sight: Sight::default(),
+        };
+        (self.hear)(&looked);
     }
 
     /// Decides for the person only what a look that saw everything can decide.
-    fn answer<D: Disk + ?Sized + 'static>(mut self, asker: &mut Asker<D>) -> Look {
+    fn answer<D: Disk + ?Sized + 'static>(mut self, asker: &mut Asker<D>) -> Looked {
         self.gather();
         // Of a checkout whose repository lies elsewhere nothing is known.
         let is_known = |one: &Candidate| one.git != Some(GitAt::Elsewhere);
@@ -504,27 +554,95 @@ impl<'a> Walk<'a> {
         match self.found.projects.as_slice() {
             // Documents may lie as deep as they like: a folder of them opens as it always did.
             [] if opens_as_it_is && is_to_the_end && self.found.refused == 0 => {
-                return Look::Whole;
+                return Looked::only(Look::Whole);
             }
-            [_] if opens_as_it_is && is_all_seen => return Look::Whole,
+            [_] if opens_as_it_is && is_all_seen => return Looked::only(Look::Whole),
             [one] if is_all_seen && is_known && one.is_here => {
-                return Look::One {
+                return Looked::only(Look::One {
                     path: one.path.clone(),
-                };
+                });
             }
             _ => {}
         }
+        self.answer_all(asker)
+    }
+
+    /// Everything that was found, whatever it is.
+    fn answer_all<D: Disk + ?Sized + 'static>(mut self, asker: &mut Asker<D>) -> Looked {
+        self.gather();
         if matches!(self.ended, Ended::Whole | Ended::TooMany) {
             self.read_all_facts(asker);
             self.gather();
         }
         self.found.stage = Stage::Done { ended: self.ended };
-        let found = self.found;
-        if found.projects.is_empty() {
-            Look::Nothing { found }
-        } else {
-            Look::Several { found }
+        let is_whole = self.ended == Ended::Whole && self.found.slow == 0;
+        let sight = Sight {
+            is_whole,
+            is_all_seen: is_whole
+                && self.found.refused == 0
+                && !self.found.is_deeper
+                && self.candidates.iter().all(|one| one.is_here)
+                && self.facts.values().all(|read| !read.signs.is_unread),
+        };
+        Looked {
+            look: Look::of(self.found),
+            sightings: self.sightings,
+            sight,
         }
+    }
+}
+
+/// A project the person named themselves.
+pub(crate) struct Alone {
+    pub(crate) project: Project,
+    pub(crate) sighting: Sighting,
+}
+
+/// What stands at `place`, for the list of the folder `top`; `None` where no folder can be listed.
+pub(crate) fn look_alone(
+    asker: &mut Asker<Unopened>,
+    place: &Path,
+    top: &Path,
+    now_ms: i64,
+) -> Option<Alone> {
+    let own_place = place.to_path_buf();
+    let (git, read) = asker
+        .ask(move |_: &Unopened| {
+            let disk = ProbeFolder::open(&own_place).ok()?;
+            let own_place = disk.path().to_path_buf();
+            let Seen::Names { git, .. } = seen_in(&disk, &own_place, "") else {
+                return None;
+            };
+            let to_read = git.as_ref().and_then(GitAt::to_read);
+            let read = read_facts(&disk, "", to_read, now_ms);
+            Some((git, read))
+        })
+        .ok()??;
+    Some(Alone {
+        project: Project {
+            name: name_of(place),
+            path: place.to_string_lossy().into_owned(),
+            above: above(top, place),
+            has_git: git.is_some(),
+            worktrees: 0,
+            is_here: true,
+            is_ticked: true,
+            facts: facts_of(&read),
+        },
+        sighting: Sighting {
+            path: place.to_path_buf(),
+            mark: read.signs.mark,
+            is_by_hand: true,
+        },
+    })
+}
+
+fn facts_of(read: &Read) -> Facts {
+    Facts::Read {
+        language: read.language,
+        worked: read.worked,
+        has_map: read.has_map,
+        copy_of: None,
     }
 }
 
@@ -619,13 +737,16 @@ mod tests {
             home: Some(PathBuf::from("/")),
             now_ms: 0,
             is_stopped: Arc::new(AtomicBool::new(false)),
+            is_chosen_before: false,
         };
         match look_on(
             Arc::new(Slow { top }),
             &looking.folder,
             &looking,
             &mut |_| {},
-        ) {
+        )
+        .look
+        {
             Look::Several { found } | Look::Nothing { found } => found,
             other => panic!("it was decided for the person: {other:?}"),
         }

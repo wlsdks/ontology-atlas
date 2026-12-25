@@ -15,7 +15,7 @@ use std::sync::{Mutex, OnceLock};
 
 use ::confined_files::{StoredError, StoredRecord};
 use narrowing::covers;
-pub(crate) use narrowing::{ListedFolder, MapCode, TakenOff, place_of};
+pub(crate) use narrowing::{ListedBy, ListedFolder, MapCode, TakenOff, place_of};
 use record::{change_record, read_persisted, read_record};
 
 mod narrowing;
@@ -413,6 +413,27 @@ pub(crate) fn grant_picked_root(root: &Path) {
     with_registry(|registry| {
         let root = registry.admit(&canonical, repo);
         registry.picked.insert(root);
+    });
+}
+
+/// Grants projects the person chose in a folder they picked until Atlas quits, and nothing around them,
+/// not the repository either: what was left out may stand there. `projects` are real places past the
+/// picker's refusals. They are not recorded here, since the choice itself is kept
+/// (`folder_projects::Desk`), and each launch grants what it holds then.
+pub(crate) fn grant_chosen_projects(projects: &[PathBuf]) {
+    with_registry(|registry| {
+        for project in projects {
+            registry.admit(project, None);
+        }
+    });
+}
+
+/// Records a chosen project that has a row of its own, as the choice that granted it goes.
+pub(super) fn keep_chosen_project(project: &Path) {
+    with_registry(|registry| {
+        let root = registry.admit(project, None);
+        registry.unrecorded_vaults.insert(root);
+        log_not_saved("vault", registry.persist());
     });
 }
 
@@ -1094,6 +1115,7 @@ mod tests {
         let gone_folder = ListedFolder {
             place: gone.clone(),
             code: MapCode::Known(Vec::new()),
+            by: ListedBy::Row,
         };
         let off = TakenOff {
             removed: &[gone_folder],

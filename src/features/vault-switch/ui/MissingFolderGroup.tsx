@@ -307,10 +307,10 @@ function MissingFolderRow({
             {openedLabel}
           </span>
         </p>
-        {row.path ? (
+        {row.place ? (
           /* The whole path, wrapped after slashes, tells two missing folders of one name apart. */
           <p className="mt-0.5 break-words text-label leading-body text-[color:var(--color-text-quaternary)]">
-            {row.path.split('/').map((segment, index, segments) => (
+            {row.place.split('/').map((segment, index, segments) => (
               <Fragment key={index}>
                 {index < segments.length - 1 ? `${segment}/` : segment}
                 {index < segments.length - 1 ? <wbr /> : null}
@@ -330,7 +330,7 @@ function MissingFolderRow({
         data-testid="recent-vault-forget"
         onClick={() => onForget(row.record)}
         disabled={busy}
-        aria-label={[t('forgetFolder', { name: row.name }), row.path, note].filter(Boolean).join(' · ')}
+        aria-label={[t('forgetFolder', { name: row.name }), row.place, note].filter(Boolean).join(' · ')}
         className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)]"
       >
         {t('forget')}

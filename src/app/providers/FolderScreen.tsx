@@ -11,7 +11,7 @@ import {
   type DestinationId,
 } from "@/shared/config/destinations";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
-import { keepsRoute, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
+import { isAllProjectsRoute, keepsRoute, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useToast } from "@/shared/ui";
@@ -34,7 +34,7 @@ export function FolderScreen({ pathname, busy, children }: { pathname: string; b
   const shape = folder !== null && vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
   const tile = resolveActiveNavRailItem(stripLocalePrefix(pathname));
   const rail = vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(shape, busy);
-  const drawn = tile === null || rail.has(tile);
+  const drawn = tile === null || rail.has(tile) || isAllProjectsRoute(pathname);
 
   // The history names the next screen before it is on show; only the entry of the screen on show counts.
   const entry = useRouterState({

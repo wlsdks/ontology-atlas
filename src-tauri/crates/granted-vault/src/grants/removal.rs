@@ -255,6 +255,11 @@ impl Recorded {
         after
     }
 
+    /// Records `places` too, as rows that a choice granted until it left.
+    pub(crate) fn keep(&mut self, places: Vec<PathBuf>) {
+        self.vaults.extend(places);
+    }
+
     /// The roots of these records that are not in `after`, but those a removed folder lay in.
     pub(crate) fn code_let_go<'a>(
         &'a self,

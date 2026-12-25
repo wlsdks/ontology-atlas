@@ -4,7 +4,10 @@ import { pathName } from '@/shared/lib/path-name';
 
 /** Where a file name's middle gives way: the name's tail kept whole, and the length written whole. */
 function middleCut(name: string, keepEnd: number, wholeUpTo: number): number {
-  return name.length > wholeUpTo ? name.length - keepEnd : 0;
+  if (name.length <= wholeUpTo) return 0;
+  const cut = name.length - keepEnd;
+  // Never between the two halves of one sign, as an emoji is.
+  return /[\uDC00-\uDFFF]/.test(name[cut] ?? '') ? cut - 1 : cut;
 }
 
 /**

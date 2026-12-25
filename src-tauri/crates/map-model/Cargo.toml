@@ -16,9 +16,13 @@ doctest = false
 
 [dependencies]
 # JavaScript's string order and its `Intl.Collator('en')`, which the recorded answers follow.
+# The types the page is answered with.
+atlas-contract = { path = "../atlas-contract" }
 answer-format = { path = "../answer-format" }
 # The views this model is placed for: a request carries one graph to either.
 map-layout = { path = "../map-layout" }
+# MIT, already in the graph through `map-layout`: one input gives the same places on every system.
+libm = "0.2"
 # The concepts and relations of the folder Rust holds.
 open-folder = { path = "../open-folder" }
 serde = { version = "1", features = ["derive"] }

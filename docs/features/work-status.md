@@ -35,6 +35,11 @@ terminals on the right, under
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing.
+- **Several projects open together** (behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`, see [All projects](./all-projects.md)).
+  The box says in which project a task will start and lets the person choose another. Opened from All projects it has
+  none chosen, and Start waits until one is. The list puts each task under its project's name, one that waits before
+  all others whichever project it is in. Over a terminal stand its project, its folder and, where it has one, its
+  working copy. A notice names the project of the agent that waits.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1288 px one of them stands at a

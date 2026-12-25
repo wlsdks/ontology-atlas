@@ -2,6 +2,7 @@ import type { OpenTerminal } from '@/widgets/terminal';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import { agentTerminalOf, boxOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import type { TaskProjects } from '../../model/work/task-projects';
 import { StartBox } from './StartBox';
 
 export interface TaskBoxProps {
@@ -10,6 +11,8 @@ export interface TaskBoxProps {
   task?: StartedTask;
   /** Any folder of the repository the task starts in. */
   repositoryPath: string;
+  /** Those a person chooses from first, where several are open; `repositoryPath` is then not asked. */
+  projects?: TaskProjects | null;
   /** Why nothing can start there. */
   unusable?: string;
   word: string;
@@ -20,9 +23,15 @@ export interface TaskBoxProps {
 }
 
 /** The box as the desk keeps it. */
-export function TaskBox({ boxKey, task, repositoryPath, unusable, word, presses, desk, state, nowMs }: TaskBoxProps) {
+export function TaskBox({ boxKey, task, repositoryPath, projects = null, unusable, word, presses, desk, state, nowMs }: TaskBoxProps) {
+  const box = boxOf(state.boxes, boxKey, task);
+  const wanted = box.project ?? projects?.meant ?? null;
+  const project = projects?.open.find(({ path }) => path === wanted) ?? null;
+  const place = projects ? (project?.path ?? null) : repositoryPath;
+  const cannot = projects ? undefined : unusable;
   const start = async () => {
-    const started = await desk.startBox(boxKey, repositoryPath);
+    if (place === null) return;
+    const started = await desk.startBox(boxKey, place);
     const listed = started && desk.read().open === started ? desk.read().tasks?.find(({ id }) => id === started) : null;
     const terminal = listed && agentTerminalOf(listed);
     // They pressed for this terminal; whoever has put the cursor elsewhere meanwhile keeps it there.
@@ -30,13 +39,14 @@ export function TaskBox({ boxKey, task, repositoryPath, unusable, word, presses,
   };
   return (
     <StartBox
-      box={boxOf(state.boxes, boxKey, task)}
+      box={box}
       nowMs={nowMs}
       word={word}
       presses={presses}
       onEdit={(patch) => desk.editBox(boxKey, patch)}
-      unusable={unusable}
-      onPreview={async () => unusable === undefined && desk.previewBox(boxKey, repositoryPath)}
+      choice={projects ? { projects: projects.open, chosen: project, onChoose: (path) => desk.editBox(boxKey, { project: path, branch: null, preview: null, refusal: null }) } : null}
+      unusable={cannot}
+      onPreview={async () => cannot === undefined && place !== null && desk.previewBox(boxKey, place)}
       onStart={() => void start()}
     />
   );
