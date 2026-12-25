@@ -24,6 +24,7 @@ describe('startedWorkLink', () => {
     await startedWorkLink.continueTask(startedTask.id, size);
     await startedWorkLink.openTerminal(startedTask.id, size);
     await startedWorkLink.end(startedTask.id);
+    await startedWorkLink.rename(startedTask.id, 'login');
     await startedWorkLink.takeOff(startedTask.id);
     const task = startedTask.id;
     expect(native.invoke.mock.calls).toEqual([
@@ -33,6 +34,7 @@ describe('startedWorkLink', () => {
       ['started_work_continue', { task, ...size }],
       ['started_work_open_terminal', { task, ...size }],
       ['started_work_end', { task }],
+      ['started_work_rename', { task, name: 'login' }],
       ['started_work_take_off', { task }],
     ]);
   });

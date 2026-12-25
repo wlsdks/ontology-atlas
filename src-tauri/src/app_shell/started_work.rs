@@ -111,6 +111,16 @@ pub(crate) async fn started_work_take_off(
     run_blocking(move || Ok(work.take_off(task).into())).await
 }
 
+#[tauri::command]
+pub(crate) async fn started_work_rename(
+    work: State<'_, StartedWork>,
+    task: Uuid,
+    name: String,
+) -> Result<Told<()>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.rename(task, &name).into())).await
+}
+
 #[cfg(test)]
 mod tests {
     /// The grant, the search path and the base branch are the app's own, joined in `lib.rs`.
