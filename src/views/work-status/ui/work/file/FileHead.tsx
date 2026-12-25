@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { How } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
+import { plainFileName } from '@/shared/lib/code-line-pieces';
 import { Chip, IconButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -28,9 +29,10 @@ const BUTTON_CLASS = cn('h-6 flex-none border-[color:var(--color-border-strong)]
 const WORD_CLASS = 'flex-none whitespace-nowrap';
 
 /** The open file's name and figures, what happened to it since, and how to leave it while it has the keyboard. */
-export function FileHead({ path, sum, how, found, hasKeyboard, hasOthers, onAnswer, onShowNew, onClose }: FileHeadProps) {
+export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers, onAnswer, onShowNew, onClose }: FileHeadProps) {
   const t = useTranslations('workStatus.startWork.file');
   const pane = useTranslations('workStatus.startWork.pane');
+  const path = plainFileName(named);
   const cut = path.lastIndexOf('/') + 1;
   const kind = how?.kind === 'new' ? t('new') : how?.kind === 'deleted' ? pane('deleted') : how?.kind === 'renamed' ? t('renamed') : null;
   const said = onAnswer && found === 'changedAgain' ? null : found;

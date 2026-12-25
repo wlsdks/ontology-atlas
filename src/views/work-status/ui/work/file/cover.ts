@@ -1,9 +1,13 @@
 const KEEP = 10;
-const KEEP_WHILE_ASKED = 22;
+const KEEP_FOR_A_QUESTION = 22;
 const LEAST_ROWS = 4;
 
-/** Rows of the terminal that stay below a file. All but one of the questions seen in real work fit the larger number. */
-export const rowsKept = (asks: boolean): number => (asks ? KEEP_WHILE_ASKED : KEEP);
+/**
+ * Rows of the terminal that stay below a file. All but one of the questions seen in real work fit the larger
+ * number, kept while the agent asks and while the terminal has the keyboard: a background job that ends can wake
+ * a finished agent, and Atlas learns of its question seconds later.
+ */
+export const rowsKept = (mayBeAsked: boolean): number => (mayBeAsked ? KEEP_FOR_A_QUESTION : KEEP);
 
 export interface CoverSizes {
   head: number;

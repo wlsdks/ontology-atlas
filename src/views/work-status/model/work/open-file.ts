@@ -21,8 +21,9 @@ export interface Look {
 export type FileMoment = { is: 'press'; path: string } | { is: 'close' } | { is: 'enter' } | ({ is: 'look' } & Look);
 
 /**
- * Whether the agent can ask nothing until the person writes to it: its answer ended after the last Enter. Atlas learns
- * of a question seconds late, so an answer that ended before it, or a state nobody read, says nothing.
+ * Whether the agent has finished, as far as Atlas knows: its answer ended after the last Enter. An answer that ended
+ * before it, or a state nobody read, says nothing. A background job that ends can still wake the agent, which Atlas
+ * learns seconds late; `rowsKept` leaves room for a question until then.
  */
 export function rests(agent: Pick<RunningAgent, 'state' | 'line'> | null, enterAtMs: number | undefined): boolean {
   if (agent?.state !== 'finished' && agent?.state !== 'idle') return false;
@@ -32,7 +33,7 @@ export function rests(agent: Pick<RunningAgent, 'state' | 'line'> | null, enterA
 
 export const asks = (agent: Pick<RunningAgent, 'state'> | null): boolean => agent !== null && ['asks', 'waitingApproval', 'waitingAnswer'].includes(agent.state);
 
-/** A file covers a terminal that has the keyboard only while no question can come under it. */
+/** A file covers a terminal that has the keyboard only until Atlas knows that its agent could ask. */
 const mayCover = ({ keyboard, doesRest, isTypingInSight }: Look): boolean => keyboard !== 'terminal' || (doesRest && isTypingInSight);
 
 /** The same object where the moment changes nothing. */

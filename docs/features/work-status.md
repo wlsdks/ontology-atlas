@@ -58,8 +58,10 @@ terminals on the right, under
   top of the agent's terminal, which keeps its size. `←` and `→` go to the file
   before and after, `Esc` closes. Typing beside it works while the agent has
   finished; Enter closes it. While the agent works, asks or its state is not
-  known, turning to the terminal closes it, so nobody answers a question whose
-  top is covered; the file's head says so, as a button. Its foot counts the changed
+  known, turning to the terminal closes it; the file's head says so, as a button.
+  Beside the typing it closes as soon as Atlas knows that the agent could ask, and
+  until then 22 rows of the terminal stay free for a question. A control that
+  reorders or hides letters is drawn as its number, such as `U+202E`. Its foot counts the changed
   lines below what is in sight. The text stays as it was read until **Show the change** is pressed. It
   shows up to 3,000 changed lines, and a file that may hold a secret gets a
   sentence instead. The text is held in memory only and dropped when it closes.

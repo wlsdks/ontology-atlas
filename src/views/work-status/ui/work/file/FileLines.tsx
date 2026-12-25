@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import type { Line } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
+import { CodeLineText } from '@/shared/ui/authored-text/code-line-text';
 import { RowButton } from '@/shared/ui';
 
 import { numberOf, wrapIndentOf, type Block, type LineRange } from '../../../model/work/file-lines';
@@ -29,7 +30,7 @@ const LineRow = memo(function LineRow({ line, columns, isWhole }: { line: Line; 
       <span aria-hidden className={cn('select-none', change === 'added' && ADDED_CLASS, change === 'removed' && REMOVED_CLASS)}>{SIGN[change]}</span>
       <span className={cn('whitespace-pre-wrap pl-[1ch] break-keep wrap-anywhere', INK[change])}>
         {change === 'same' ? null : <span className="sr-only select-none">{t(change)} </span>}
-        <span className="block" style={{ paddingLeft: `${wrapIndent}ch`, textIndent: `-${wrapIndent}ch` }}>{text}</span>
+        <span className="block" style={{ paddingLeft: `${wrapIndent}ch`, textIndent: `-${wrapIndent}ch` }}><CodeLineText line={text} /></span>
         {cut === null ? null : <span className="block select-none whitespace-normal font-sans text-label leading-code text-[color:var(--color-text-tertiary)]">{t('restOfLine', { count: cut })}</span>}
       </span>
     </div>

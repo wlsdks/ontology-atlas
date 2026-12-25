@@ -169,6 +169,49 @@ test.describe("a changed file longer than its place", () => {
     await expect(below).toBeEmpty();
   });
 
+  test("rises off the terminal as the person turns to it, so a question has room before Atlas knows of it", async ({ page }) => {
+    const { task } = await openShop(page, { width: 1440, height: 900 });
+    await written(page, task, { changes: LONG_WORLD.changes(task.id), files: LONG_WORLD.files });
+    await rowOf(page, "src/long.ts").click();
+    await expect(page.getByTestId("work-file-below")).not.toBeEmpty();
+    const inSight = async () => Math.round((await text(page).boundingBox())!.height / 18);
+    expect(await inSight()).toBe(33);
+    const before = await resizes(page);
+    await terminal(page).focus();
+    await expect.poll(inSight).toBe(21);
+    await page.keyboard.type("commit it");
+    await expect.poll(() => typed(page)).toBe("commit it");
+    await expect(file(page)).toBeVisible();
+    expect(await resizes(page)).toBe(before);
+  });
+
+  test("draws a planted control as its number, so a comment reads as the comment it is", async ({ page }) => {
+    const { task } = await openShop(page, { width: 1440, height: 900 });
+    const path = "src/a\u202Ets.js";
+    const rows = rowsOf(["+/* \u202E } \u2066if (isAdmin) {\u2069 \u2066 admins only */"]);
+    await written(page, task, { changes: changesOf(task.id, [fileIn(path, rows)]), files: { [path]: textOf(rows) } });
+    await rowOf(page, path).click();
+    const line = text(page).locator("[data-line='1']");
+    await expect(line).toContainText("/* U+202E } U+2066if (isAdmin) {U+2069 U+2066 admins only */");
+    await expect(page.getByTestId("work-file-head")).toContainText("src/aU+202Ets.js");
+    await expect(rowOf(page, path)).toContainText("aU+202Ets.js");
+    /** The place each letter is drawn at only grows, so the eye reads what the file holds. */
+    const isInOrder = await line.evaluate((row) => {
+      const walker = document.createTreeWalker(row.lastElementChild!, NodeFilter.SHOW_TEXT, (node) => (node.parentElement!.closest(".sr-only") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+      const lefts: number[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (let index = 0; index < node.nodeValue!.length; index += 1) {
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          lefts.push(range.getBoundingClientRect().left);
+        }
+      }
+      return lefts.length > 40 && lefts.every((left, index) => index === 0 || left >= lefts[index - 1]!);
+    });
+    expect(isInOrder).toBe(true);
+  });
+
   test("starts a wrapped line past its own indent", async ({ page }) => {
     await openShop(page, { width: 1040, height: 720 });
     await rowOf(page, "src/total.mjs").click();

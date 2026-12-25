@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
+import { plainFileName } from '@/shared/lib/code-line-pieces';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, sizeOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
@@ -69,9 +70,9 @@ function FileRow({ file, name, isNow, most, isInPart, presses }: { file: Changed
     <li data-testid="work-file" data-path={path}>
       <button type="button" aria-pressed={isOpen} onClick={() => presses.press(path)} className={cn(ROW_CLASS, 'h-6 transition-colors', isInPart && 'pl-8.5', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
         {/* One line high: a later word that does not fit wraps out of sight, before the name is cut for it. */}
-        <span className="flex h-4.5 min-w-0 flex-wrap gap-x-2 overflow-hidden" title={how.kind === 'renamed' ? `${how.before} → ${path}` : path}>
+        <span className="flex h-4.5 min-w-0 flex-wrap gap-x-2 overflow-hidden" title={plainFileName(how.kind === 'renamed' ? `${how.before} → ${path}` : path)}>
           <span className="flex min-w-0 max-w-full gap-2">
-            <span className={cn(FILE_CLASS, (isOpen || isLast) && 'text-[color:var(--color-text-primary)]')}>{name}</span>
+            <span className={cn(FILE_CLASS, (isOpen || isLast) && 'text-[color:var(--color-text-primary)]')}>{plainFileName(name)}</span>
             {first ? <span data-testid="work-file-word" className={WORD_CLASS}>{first}</span> : null}
           </span>
           {later.map((word) => <span key={word} data-testid="work-file-word" className={WORD_CLASS}>{word}</span>)}
@@ -98,7 +99,7 @@ function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => str
   };
   const count = new Map<string, number>();
   for (const of of places) count.set(plain(of), (count.get(plain(of)) ?? 0) + 1);
-  return (of) => (of.kind !== 'concept' && of.folder !== '' && count.get(plain(of))! > 1 ? of.folder : plain(of));
+  return (of) => plainFileName(of.kind !== 'concept' && of.folder !== '' && count.get(plain(of))! > 1 ? of.folder : plain(of));
 }
 
 function PartRow({ part, name, most, isOpen, isWhole, isJustNow, onPress, onWhole, presses }: { part: Part; name: string; most: number; isOpen: boolean; isWhole: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void; onWhole: () => void; presses: FilePresses }) {
@@ -148,7 +149,7 @@ function OverlapLines({ read, taskName, placeName }: { read: ReadChanges; taskNa
     const [path] = paths;
     if (path === undefined) return t('part', { part: placeName(of) });
     if (paths.length > 1) return t('files', { count: paths.length });
-    return t.rich('file', { path: lastOf(path), file: (inner: ReactNode) => <span className="font-terminal text-code">{inner}</span> });
+    return t.rich('file', { path: plainFileName(lastOf(path)), file: (inner: ReactNode) => <span className="font-terminal text-code">{inner}</span> });
   };
   const more = overlaps.length - OVERLAPS_SHOWN;
   if (overlaps.length === 0) return null;
