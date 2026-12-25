@@ -347,7 +347,7 @@
         "hint": "只读取了此文件前一部分的页面：{pages}。其余内容还没有写进 Wiki 页面。"
       },
       "stale": {
-        "label": "Wiki 页面写成后有改动的来源",
+        "label": "待确认的来源",
         "hint": "{pages} 是根据此文件的另一个版本撰写的，或没有记录它的哈希。"
       },
       "checking": {
@@ -731,7 +731,7 @@
       "coveredLine": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面",
       "coveredChecking": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {checking, number} 份核对中",
       "coveredPartial": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {partial, number} 份只读了一部分",
-      "coveredStale": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {stale, number} 份来源已变更",
+      "coveredStale": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {stale, number} 份的页面需要确认",
       "coveredUnreadable": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {unreadable, number} 份无法读取"
     },
     "brainAgent": "{name}",
@@ -1118,7 +1118,7 @@
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份的页面需要确认"
   },
   "writing": {
     "aria": "正在写 Wiki 页面",

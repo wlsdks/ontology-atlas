@@ -31,7 +31,7 @@ describe("the Sources progress band", () => {
 
   it("counts the changed sources as the legend does", () => {
     render(<IntlProvider locale="en" messages={en}><Band stale={1} /></IntlProvider>);
-    expect(sentence()).toContain("2 of 6 sources have a current wiki page. 1 changed after the page was written");
+    expect(sentence()).toContain("2 of 6 sources have a current wiki page. 1 needs its page checked");
     expect(screen.getByTestId("library-source-states-stale").textContent).toContain("1");
   });
 

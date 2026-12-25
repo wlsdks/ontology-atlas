@@ -347,7 +347,7 @@
         "hint": "このファイルの最初の部分だけを読んだページ：{pages}。残りはまだWikiページにありません。"
       },
       "stale": {
-        "label": "Wikiページ作成後に変わった資料",
+        "label": "要確認の資料",
         "hint": "{pages}は、このファイルの別のバージョンから書かれたか、ハッシュが記録されていません。"
       },
       "checking": {
@@ -731,7 +731,7 @@
       "coveredLine": "資料{total, number}件中{compiled, number}件にWikiページがあります",
       "coveredChecking": "資料{total, number}件中{compiled, number}件にWikiページがあります · {checking, number}件は確認中です",
       "coveredPartial": "資料{total, number}件中{compiled, number}件にWikiページがあります · {partial, number}件は一部だけ読み込みました",
-      "coveredStale": "資料{total, number}件中{compiled, number}件にWikiページがあります · {stale, number}件は資料が変わりました",
+      "coveredStale": "資料{total, number}件中{compiled, number}件にWikiページがあります · {stale, number}件はページの確認が必要です",
       "coveredUnreadable": "資料{total, number}件中{compiled, number}件にWikiページがあります · {unreadable, number}件は読み込めません"
     },
     "brainAgent": "{name}",
@@ -1118,7 +1118,7 @@
     "writerAnyAgent": "接続したコーディングエージェントが書きます",
     "batchReturned": "前回のリクエストの資料{count, number}件はまだWikiページがないため、一覧の最後に移しました。",
     "allDone": "書くWikiページはもうありません",
-    "coveredBehind": "資料{total, number}件中{compiled, number}件には今の内容のWikiページがあり、{behind, number}件はページを書いた後に変わりました"
+    "coveredBehind": "資料{total, number}件中{compiled, number}件には今の内容のWikiページがあり、{behind, number}件はページの確認が必要です"
   },
   "writing": {
     "aria": "Wikiページを書いています",
