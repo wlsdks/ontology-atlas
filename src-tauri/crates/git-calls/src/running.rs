@@ -11,7 +11,7 @@ use confined_files::Place;
 /// A change of a repository, as the page names it to whoever waits for it.
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Doing {
+pub enum Doing {
     /// Its hooks and its signing last as long as they do.
     Commit,
     Pull,
@@ -33,7 +33,7 @@ pub(crate) enum Doing {
 /// What of a repository a change needs for itself. Git keeps a commit and a run with the remote apart
 /// by its own locks, so neither waits for the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Part {
+pub enum Part {
     /// The files, the index and the checked-out branch.
     Work,
     /// Where the remote is, and what is sent to it or received from it.
@@ -65,13 +65,13 @@ fn running() -> MutexGuard<'static, Vec<UnderWay>> {
 }
 
 /// One of them, from its press to its end.
-pub(crate) struct Running {
+pub struct Running {
     repo_root: PathBuf,
     stop: Arc<AtomicBool>,
 }
 
 impl Running {
-    pub(crate) fn start(doing: Doing, part: Part, repo_root: PathBuf) -> Self {
+    pub fn start(doing: Doing, part: Part, repo_root: PathBuf) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let repository = Place::of_repository(&repo_root);
         running().push(UnderWay {
@@ -85,7 +85,7 @@ impl Running {
         Self { repo_root, stop }
     }
 
-    pub(crate) fn has_its_turn(&self) {
+    pub fn has_its_turn(&self) {
         let mut running = running();
         let own = running
             .iter_mut()
@@ -95,11 +95,11 @@ impl Running {
         }
     }
 
-    pub(in crate::git) fn repo_root(&self) -> &Path {
+    pub fn repo_root(&self) -> &Path {
         &self.repo_root
     }
 
-    pub(in crate::git) fn is_stopped(&self) -> bool {
+    pub fn is_stopped(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }
 }
@@ -111,7 +111,7 @@ impl Drop for Running {
 }
 
 /// Asks the commits of that worktree to stop, and says whether there were any.
-pub(in crate::git) fn stop(repo_root: &Path) -> bool {
+pub(crate) fn stop(repo_root: &Path) -> bool {
     let running = running();
     let commits = running
         .iter()
@@ -125,25 +125,25 @@ pub(in crate::git) fn stop(repo_root: &Path) -> bool {
 /// What of the repository around `folder` waits for its turn.
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Wait {
-    pub(crate) waiting: Vec<Waiting>,
+pub struct Wait {
+    pub waiting: Vec<Waiting>,
 }
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Waiting {
-    pub(crate) doing: Doing,
+pub struct Waiting {
+    pub doing: Doing,
     /// `null` for a change that is not Git's own page's, such as a fix or a cleanup of worktrees.
-    pub(crate) behind: Option<Doing>,
+    pub behind: Option<Doing>,
 }
 
 impl Wait {
-    pub(in crate::git) const NONE: Self = Self {
+    pub const NONE: Self = Self {
         waiting: Vec::new(),
     };
 }
 
-pub(crate) fn wait_around(folder: &Path) -> Wait {
+pub fn wait_around(folder: &Path) -> Wait {
     let repository = Place::of_repository(folder);
     let running = running();
     let here: Vec<&UnderWay> = running

@@ -1,5 +1,5 @@
 use super::*;
-use crate::git::test_support::Scratch;
+use crate::test_support::Scratch;
 use std::fs;
 
 #[test]
@@ -11,7 +11,7 @@ fn a_redirected_toplevel_is_not_a_trustworthy_repo_root() {
     let plain = base.join("redirect-target");
     fs::create_dir_all(&plain).unwrap();
 
-    let repo = crate::verbatim::canonicalize(&repo).unwrap();
+    let repo = confined_files::verbatim::canonicalize(&repo).unwrap();
     assert_eq!(
         trusted_root(&repo, repo.clone()),
         Some(RepositoryTop(repo.clone()))
@@ -33,7 +33,7 @@ fn a_redirected_toplevel_is_not_a_trustworthy_repo_root() {
 /// A folder `notes` below a repository at `top`, in a temporary folder.
 fn notes_in_a_repository(top: &str) -> (tempfile::TempDir, PathBuf, PathBuf) {
     let base = tempfile::tempdir().expect("a temporary folder");
-    let top = crate::verbatim::canonicalize(base.path())
+    let top = confined_files::verbatim::canonicalize(base.path())
         .unwrap()
         .join(top);
     let notes = top.join("notes");
@@ -60,7 +60,7 @@ fn a_repository_git_refuses_is_told_apart_from_no_repository() {
         "{refused}"
     );
 
-    let plain = crate::verbatim::canonicalize(base.path())
+    let plain = confined_files::verbatim::canonicalize(base.path())
         .unwrap()
         .join("plain");
     fs::create_dir(&plain).unwrap();
@@ -73,7 +73,7 @@ fn a_repository_git_refuses_is_told_apart_from_no_repository() {
 fn a_folder_below_a_top_atlas_never_reads_is_in_no_repository() {
     let (_base, top, notes) = notes_in_a_repository("Some.app");
     assert_eq!(
-        crate::vault::vault_root_rejection(&top),
+        granted_vault::vault_root_rejection(&top),
         Some("bundle-directory"),
         "the top is one Atlas never reads"
     );
@@ -105,7 +105,7 @@ fn a_folder_atlas_may_not_look_into_is_not_called_one_without_a_repository() {
     use std::os::unix::fs::PermissionsExt;
 
     let base = tempfile::tempdir().expect("a temporary folder");
-    let closed = crate::verbatim::canonicalize(base.path())
+    let closed = confined_files::verbatim::canonicalize(base.path())
         .unwrap()
         .join("closed");
     fs::create_dir(&closed).unwrap();
@@ -156,7 +156,7 @@ fn a_question_for_the_commit_that_fails_is_an_error() {
          case \" $* \" in *' rev-parse HEAD '*) echo 'error: no process' >&2; exit 128;; esac\n\
          exec git \"$@\""
     );
-    crate::test_program::write_stand_in(&programs.join("git"), &fails);
+    machine_calls::stand_in_program::write_stand_in(&programs.join("git"), &fails);
     let wait = std::time::Duration::from_secs(60);
     let _failing = crate::test_git::stand_in::install(&programs, wait);
     let expected = "git-command-failed: error: no process".to_string();

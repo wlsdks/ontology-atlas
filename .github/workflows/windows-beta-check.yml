@@ -659,10 +659,10 @@ jobs:
       # `model-calls` and `granted-vault` are cut from the app and hold the key store and every write of a
       # person's file, whose Linux branches these steps read.
       - name: Check the app crate on Linux
-        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault --all-targets
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls --all-targets
 
       - name: Lint the app crate on Linux with clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls --all-targets -- -D warnings
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest

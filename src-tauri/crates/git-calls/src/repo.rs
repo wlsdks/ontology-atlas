@@ -7,8 +7,8 @@ use source_scan::{FolderPlacementError, place_folder};
 
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, hardened_repository, run_git};
-use crate::coded_error::coded;
-use crate::vault::{BoundSource, GrantedVault};
+use atlas_contract::coded_error::coded;
+use granted_vault::{BoundSource, GrantedVault};
 
 #[cfg(test)]
 mod tests;
@@ -16,25 +16,25 @@ mod tests;
 /// The top of a repository Atlas reads, which only [`trusted_root`] makes: a folder the caller holds
 /// cannot be passed in its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct RepositoryTop(PathBuf);
+pub struct RepositoryTop(PathBuf);
 
 impl RepositoryTop {
-    pub(crate) fn as_path(&self) -> &Path {
+    pub fn as_path(&self) -> &Path {
         &self.0
     }
 
-    pub(crate) fn into_path(self) -> PathBuf {
+    pub fn into_path(self) -> PathBuf {
         self.0
     }
 }
 
-pub(super) fn valid_hash(value: &str) -> bool {
+pub fn valid_hash(value: &str) -> bool {
     matches!(value.len(), 40 | 64) && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// What a file inside `.git` holds. Anything else under its name is an error: a pipe there would hold
 /// the read for ever.
-pub(super) fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
+pub fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
     if !std::fs::symlink_metadata(file)?.is_file() {
         return Err(std::io::Error::other("not a plain file"));
     }
@@ -43,27 +43,25 @@ pub(super) fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
 
 /// `Ok(None)` outside a git repo, and also in one Git refuses: [`find_repo_root_or_refusal`] tells
 /// the two apart.
-pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
+pub fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
     let found = printed_root(vault_dir, &ask_root(vault_dir)?);
     Ok(found.map(RepositoryTop::into_path))
 }
 
 /// The granted vault the page names, resolved, and the repository that holds it, by the rule of
 /// [`find_repo_root`].
-pub(crate) fn vault_and_repository(
-    vault_path: &str,
-) -> Result<(GrantedVault, Option<PathBuf>), String> {
+pub fn vault_and_repository(vault_path: &str) -> Result<(GrantedVault, Option<PathBuf>), String> {
     let vault = GrantedVault::named_or_code(vault_path)?;
     let repository = find_repo_root(&vault)?;
     Ok((vault, repository))
 }
 
 /// The repository around the granted folder `root`, by the rule of [`require_repo_root`].
-pub(super) fn repository_around(root: &Path) -> Result<RepositoryTop, String> {
+pub fn repository_around(root: &Path) -> Result<RepositoryTop, String> {
     required_top(&GrantedVault::named_or_code(text_of(root)?)?)
 }
 
-pub(super) fn text_of(root: &Path) -> Result<&str, String> {
+pub fn text_of(root: &Path) -> Result<&str, String> {
     root.to_str()
         .ok_or_else(|| coded("vault-path-unresolvable", ""))
 }
@@ -72,7 +70,7 @@ pub(super) fn text_of(root: &Path) -> Result<&str, String> {
 /// read) is an error with Git's reason after the code. `Ok(None)` then says that no repository Atlas
 /// reads is there, so a caller may take it as an answer. A top Atlas never reads, such as a home
 /// folder kept in Git, is that too: every plain folder below it answers so.
-pub(super) fn find_repo_root_or_refusal(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
+pub fn find_repo_root_or_refusal(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
     Ok(top_or_refusal(vault_dir)?.map(RepositoryTop::into_path))
 }
 
@@ -97,7 +95,7 @@ fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<RepositoryTop> {
 }
 
 /// What stands around a folder, for a caller that stops the search and reads why it failed.
-pub(crate) enum RepositoryAround {
+pub enum RepositoryAround {
     At(RepositoryTop),
     /// One whose top Atlas never reads, such as a home folder kept in Git.
     NotRead,
@@ -108,7 +106,7 @@ pub(crate) enum RepositoryAround {
 /// The repository `folder` is in, looked for until `ended`. Git also answers with a refusal for a
 /// repository it does not trust, as on a drive another account wrote, so none is said only where no
 /// `.git` lies at the folder or above it.
-pub(crate) fn locate_repository(
+pub fn locate_repository(
     folder: &Path,
     ended: impl Fn() -> bool + Send + Sync + 'static,
 ) -> Result<RepositoryAround, GitReadError> {
@@ -131,15 +129,15 @@ pub(crate) fn locate_repository(
 /// The top Git printed for `vault_dir`, when the app may read the repository there.
 fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<RepositoryTop> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
-    let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
+    let canonical = confined_files::verbatim::canonicalize(&printed).unwrap_or(printed);
     (confined_files::is_repository_top_of(&canonical, vault_dir)
-        && crate::vault::vault_root_rejection(&canonical).is_none())
+        && granted_vault::vault_root_rejection(&canonical).is_none())
     .then_some(RepositoryTop(canonical))
 }
 
 /// The top of the worktree around `vault_dir`, by the rule of [`find_repo_root`] but without starting
 /// Git: `.git` is looked for on the way up.
-pub(crate) fn top_without_git(vault_dir: &Path) -> Option<PathBuf> {
+pub fn top_without_git(vault_dir: &Path) -> Option<PathBuf> {
     let top = vault_dir
         .ancestors()
         .find(|folder| folder.join(".git").exists())?;
@@ -148,7 +146,7 @@ pub(crate) fn top_without_git(vault_dir: &Path) -> Option<PathBuf> {
 
 /// Whether the bound folder is still what it was connected as: the top of its own repository, or a
 /// folder in none.
-pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
+pub fn verify_identity(binding: &BoundSource) -> Result<(), String> {
     let folder = binding.granted()?.into_path();
     let git_root = find_repo_root(&folder)?;
     let kind = if git_root.is_some() { "git" } else { "folder" };
@@ -170,7 +168,7 @@ pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
 ///
 /// Every run here refuses to find a bare repository by itself (`hardened_git`), which would read as
 /// "no" to this question. It is allowed for this one alone: `rev-parse` starts no program.
-pub(super) fn holds_git_data(folder: &Path) -> Result<bool, String> {
+pub fn holds_git_data(folder: &Path) -> Result<bool, String> {
     let asked = [
         "-c",
         "safe.bareRepository=all",
@@ -185,11 +183,11 @@ pub(super) fn holds_git_data(folder: &Path) -> Result<bool, String> {
 /// `Err` outside a repo; this never auto-inits. The `git_init` button is a separate,
 /// explicit path. The bare code means that there is no repository; one Git refuses has its reason
 /// after it, which no reader takes as "none".
-pub(super) fn require_repo_root(vault_dir: &Path) -> Result<PathBuf, String> {
+pub fn require_repo_root(vault_dir: &Path) -> Result<PathBuf, String> {
     required_top(vault_dir).map(RepositoryTop::into_path)
 }
 
-pub(super) fn required_top(vault_dir: &Path) -> Result<RepositoryTop, String> {
+pub fn required_top(vault_dir: &Path) -> Result<RepositoryTop, String> {
     top_or_refusal(vault_dir)?.ok_or_else(|| coded("git-repo-missing", ""))
 }
 
@@ -197,7 +195,7 @@ pub(super) fn required_top(vault_dir: &Path) -> Result<RepositoryTop, String> {
 /// when the vault is the top. A vault whose folder name is not text cannot be written in one, so
 /// its lossy spelling is used, which names nothing and therefore never widens a snapshot to the
 /// whole repository.
-pub(super) fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
+pub fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
     match place_folder(repo_root, vault_dir) {
         Ok(placed) => placed.path.as_str().to_string(),
         Err(FolderPlacementError::NotAskable { real }) => real
@@ -223,7 +221,7 @@ fn answer(repo_root: &Path, args: &[&str]) -> Result<Option<String>, String> {
 /// The checked-out branch, `HEAD` when a commit is, or `None` before the first commit. Read from the
 /// full ref: the short form of a branch that shares its name with a tag is `heads/<name>`, and no
 /// branch setting is stored under that.
-pub(super) fn get_current_branch(repo_root: &Path) -> Result<Option<String>, String> {
+pub fn get_current_branch(repo_root: &Path) -> Result<Option<String>, String> {
     let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "HEAD"])?;
     Ok(full.map(|full| {
         full.strip_prefix("refs/heads/")
@@ -234,7 +232,7 @@ pub(super) fn get_current_branch(repo_root: &Path) -> Result<Option<String>, Str
 
 /// The branch this one follows, as `<remote>/<name>`, or a bare name for a local one. Read from the
 /// full ref: a local branch named `origin/x` makes Git shorten the remote one to `remotes/origin/x`.
-pub(super) fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, String> {
+pub fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, String> {
     let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"])?;
     Ok(full.map(|full| {
         full.strip_prefix("refs/remotes/")
@@ -246,9 +244,7 @@ pub(super) fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, Strin
 
 /// As of the last fetch, so the screen needs a separate Fetch to refresh them. A vanished upstream
 /// or broken ref is unknown, not 0.
-pub(super) fn divergence_counts(
-    repo_root: &Path,
-) -> Result<(Option<usize>, Option<usize>), String> {
+pub fn divergence_counts(repo_root: &Path) -> Result<(Option<usize>, Option<usize>), String> {
     let counts = ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"];
     let said = answer(repo_root, &counts)?.unwrap_or_default();
     let mut parts = said.split_whitespace();
@@ -259,7 +255,7 @@ pub(super) fn divergence_counts(
 
 /// The commit `HEAD` names, `None` before the first one. Git ends alike when it only failed, and what
 /// no commit holds is read with other rules, so that is an error here.
-pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
+pub fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
     let named = run_git(repo_root, &["rev-parse", "HEAD"])?;
     let hash = named.stdout.trim();
     if named.success && valid_hash(hash) {
@@ -280,15 +276,12 @@ pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
     ))
 }
 
-pub(super) fn get_remote_url(
-    repo_root: &Path,
-    remote_name: &str,
-) -> Result<Option<String>, String> {
+pub fn get_remote_url(repo_root: &Path, remote_name: &str) -> Result<Option<String>, String> {
     answer(repo_root, &["remote", "get-url", remote_name])
 }
 
 /// What Git was stopped in the middle of. One that did not answer is an error, never "nothing".
-pub(super) fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
+pub fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
     let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !place.success {
         let said = first_nonempty_line(&place.stderr);
@@ -299,10 +292,10 @@ pub(super) fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>
 }
 
 /// `git symbolic-ref -q HEAD` fails exactly then.
-pub(super) fn is_head_detached(repo_root: &Path) -> Result<bool, String> {
+pub fn is_head_detached(repo_root: &Path) -> Result<bool, String> {
     Ok(!run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])?.success)
 }
 
-pub(super) fn get_head_short_hash(repo_root: &Path) -> Result<Option<String>, String> {
+pub fn get_head_short_hash(repo_root: &Path) -> Result<Option<String>, String> {
     answer(repo_root, &["rev-parse", "--short", "HEAD"])
 }

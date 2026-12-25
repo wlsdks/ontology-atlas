@@ -1,0 +1,65 @@
+//! Every run of Git the app starts, which repository a folder is in, and whose turn it is to change one.
+//! It decides nothing of a page: what a commit, a pull or a discard is, its caller says.
+//!
+//! - [`runner`]: the one hardened way the app starts Git: no prompt, no program the repository names, no
+//!   console window, and the index never written by a read. A run that changes something takes a turn.
+//! - [`source_run`]: a read of a connected source, as Git prints it.
+//! - [`turn`] and [`running`]: whose turn it is to change a repository, and what was pressed there and
+//!   has not ended.
+//! - [`changed`] and [`own_commit`]: a change Atlas makes by itself, and whether Git knows a name for it.
+//! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
+//!   where its worktrees lie, where the code of a vault is and which branch work lands on.
+//! - [`classify`]: what Git's own words say went wrong.
+//! - [`kept_indexes`]: the indexes kept for the questions a page repeats.
+#![deny(unsafe_code)]
+#![cfg_attr(
+    test,
+    expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "a test makes its repository with the plain Git"
+    )
+)]
+
+#[cfg(test)]
+use test_git_settings as _;
+
+pub mod base_line;
+pub mod changed;
+pub mod classify;
+pub mod code_sources;
+pub mod kept_indexes;
+pub mod own_commit;
+pub mod repo;
+#[expect(
+    clippy::disallowed_types,
+    reason = "the one module that starts Git; `clippy.toml` refuses a program everywhere else"
+)]
+pub mod runner;
+pub mod running;
+pub mod source_run;
+#[cfg_attr(
+    not(all(unix, any(test, feature = "test-hooks"))),
+    expect(dead_code, reason = "only a test puts another Git in place")
+)]
+mod stand_in;
+#[cfg(test)]
+mod test_folder;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_git;
+#[cfg(test)]
+mod test_support;
+pub mod turn;
+pub mod worktree_places;
+
+pub use stand_in::GIT_STANDS_IN;
+
+/// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
+/// look for the Git of a test.
+pub fn refuse_the_git_of_a_test() {
+    let is_looked_for = GIT_STANDS_IN;
+    assert!(
+        !is_looked_for,
+        "this build is for tests and may start another Git: start the app with `pnpm desktop:dev`"
+    );
+}

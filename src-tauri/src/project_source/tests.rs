@@ -324,21 +324,6 @@ fn continuity_still_reads_a_listed_file_behind_a_link_that_stays_inside() {
 }
 
 #[test]
-fn a_source_git_run_past_its_deadline_is_stopped_and_said() {
-    let root_temp = tempfile::tempdir().expect("a temporary folder");
-    let root = root_temp.path().join("repo");
-    fs::create_dir_all(&root).unwrap();
-    fs::write(root.join("a.md"), "a\n").unwrap();
-    committed_repository(&root);
-    let error = run_source_git_within(&root, &["status"], std::time::Duration::ZERO)
-        .expect_err("a zero deadline ends the run");
-    assert_eq!(
-        error,
-        "git source inspection failed: git did not finish in time"
-    );
-}
-
-#[test]
 fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_noise() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join(format!(

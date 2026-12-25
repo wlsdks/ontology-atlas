@@ -21,7 +21,6 @@ members = [
   "crates/analysis-archive-format",
   "crates/answer-format",
   "crates/confined-files",
-  "crates/connected-code",
   "crates/hardened-git",
   "crates/vault-document",
   "crates/ontology-graph",
@@ -75,6 +74,8 @@ members = [
   "crates/task-changes",
   "crates/model-calls",
   "crates/granted-vault",
+  "crates/connected-code",
+  "crates/git-calls",
   "crates/changed-file",
 ]
 
@@ -178,6 +179,9 @@ model-calls = { path = "crates/model-calls", features = ["test-hooks", "typescri
 # A folder nobody granted counts as granted, planted grants, and what a save was made over with its
 # TypeScript declaration. No build that ships has them (`crates/granted-vault/src/grants.rs`).
 granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "typescript"] }
+# Another Git in place of the computer's, and the code folders a test connects
+# (`crates/git-calls/src/stand_in.rs`).
+git-calls = { path = "crates/git-calls", features = ["test-hooks"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -301,6 +305,8 @@ model-calls = { path = "crates/model-calls" }
 granted-vault = { path = "crates/granted-vault" }
 # Checked reads inside the code folder connected to a vault: `lib.rs` names its two modules.
 connected-code = { path = "crates/connected-code" }
+# Every run of Git, which repository a folder is in and whose turn it is; `src/git.rs` lends it.
+git-calls = { path = "crates/git-calls" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.

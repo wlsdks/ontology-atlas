@@ -1,8 +1,8 @@
 //! The run of a commit, which its hooks may hold for as long as they need and a person ends.
 
 use super::*;
-use crate::git::test_support::Scratch;
-use crate::git::test_support::presses::a_turn;
+use crate::test_git::a_turn;
+use crate::test_support::Scratch;
 
 /// The hook sleeps past the clock that ends every other run of this thread.
 #[cfg(unix)]

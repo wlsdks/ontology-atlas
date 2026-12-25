@@ -10,12 +10,12 @@ use project_source::{BindingsRead, read_source_bindings};
 
 use super::repo::{RepositoryTop, find_repo_root, repository_around};
 use super::runner::run_git;
-use crate::vault::{GrantedSource, bound_inside_a_hidden_folder};
+use granted_vault::{GrantedSource, bound_inside_a_hidden_folder};
 
 /// The sources of one folder, [`AROUND`] first, and the one each project takes.
-pub(crate) struct CodeSources {
-    pub(crate) sources: Vec<CodeSource>,
-    pub(crate) choice: SourceChoice,
+pub struct CodeSources {
+    pub sources: Vec<CodeSource>,
+    pub choice: SourceChoice,
     /// Whether the first source is a repository, and not the folder itself for want of one.
     is_in_repository: bool,
     /// The sources of a project connected to two folders: which holds its code is the person's to say.
@@ -24,23 +24,23 @@ pub(crate) struct CodeSources {
 
 impl CodeSources {
     /// The repository around a folder, whose top is `root`.
-    pub(super) fn around(top: &RepositoryTop) -> CodeSource {
+    pub fn around(top: &RepositoryTop) -> CodeSource {
         source(top.as_path(), false, true)
     }
 
     /// The sources of `vault`; fails when it is in no repository, or on a computer without Git.
-    pub(crate) fn of(vault: &Path) -> Result<Self, String> {
+    pub fn of(vault: &Path) -> Result<Self, String> {
         Ok(Self::beside(vault, &repository_around(vault)?))
     }
 
     /// [`Self::of`], where a folder in no repository is its own first source.
-    pub(crate) fn of_any(vault: &Path) -> Self {
+    pub fn of_any(vault: &Path) -> Self {
         Self::of(vault).unwrap_or_else(|_| Self::read(vault, None))
     }
 
     /// `around` is the repository `vault` is in. O(the binding file) and one short Git run for each
     /// connected folder.
-    pub(crate) fn beside(vault: &Path, around: &RepositoryTop) -> Self {
+    pub fn beside(vault: &Path, around: &RepositoryTop) -> Self {
         Self::read(vault, Some(around))
     }
 
@@ -97,7 +97,7 @@ impl CodeSources {
     }
 
     /// The folder that source `at` is, for a concept whose code it holds.
-    pub(crate) fn folder(&self, at: usize) -> ConceptCodeFolder {
+    pub fn folder(&self, at: usize) -> ConceptCodeFolder {
         let Some(source) = self.sources.get(at) else {
             return ConceptCodeFolder::Unconnected;
         };
@@ -125,7 +125,7 @@ impl CodeSources {
 
     /// The top of the repository `named` is, when it is one of the connected folders and can be
     /// read; the page names a folder, and only the record admits it.
-    pub(super) fn connected(&self, named: &str) -> Option<PathBuf> {
+    pub fn connected(&self, named: &str) -> Option<PathBuf> {
         self.reached_folders()
             .find(|root| *root == Path::new(named))
             .map(Path::to_path_buf)
@@ -133,7 +133,7 @@ impl CodeSources {
 
     /// The top of each repository that can be read now: the one around the folder, if any, and the
     /// connected ones.
-    pub(crate) fn repositories(&self) -> impl Iterator<Item = &Path> {
+    pub fn repositories(&self) -> impl Iterator<Item = &Path> {
         let around = self.sources.iter().take(usize::from(self.is_in_repository));
         around
             .map(|source| Path::new(&source.root))
@@ -141,7 +141,7 @@ impl CodeSources {
     }
 
     /// The connected folders that can be read now.
-    pub(super) fn reached_folders(&self) -> impl Iterator<Item = &Path> {
+    pub fn reached_folders(&self) -> impl Iterator<Item = &Path> {
         self.sources
             .iter()
             .filter(|source| source.connected && source.reached)
@@ -170,7 +170,7 @@ fn repository_at(named: &Path) -> Option<PathBuf> {
 
 /// Whether a commit of the repository at `top` holds `path` or could: not a file Git is told to
 /// ignore, and not one of a repository inside it.
-pub(crate) fn can_be_committed(top: &Path, path: &str) -> bool {
+pub fn can_be_committed(top: &Path, path: &str) -> bool {
     let kinds = ["--cached", "--others", "--exclude-standard"];
     let listed = run_git(top, &[&["ls-files"], &kinds[..], &["--", path]].concat());
     listed.is_ok_and(|run| run.success && !run.stdout.is_empty())

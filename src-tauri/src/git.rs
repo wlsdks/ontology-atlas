@@ -4,12 +4,8 @@
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
 //! run that reaches a remote starts only on a person's press.
 
-mod base_line;
 mod briefing;
-mod changed;
 mod changes;
-mod classify;
-mod code_sources;
 pub(crate) mod commands;
 mod commits;
 mod discard;
@@ -22,10 +18,10 @@ mod history;
 mod identity;
 mod incoming;
 mod kept_dates;
-mod kept_indexes;
+#[cfg(test)]
+mod kept_indexes_tests;
 mod merge_stop;
 pub(crate) mod operations;
-mod own_commit;
 mod passages;
 pub(crate) mod reads;
 mod recheck;
@@ -33,12 +29,10 @@ mod releases;
 mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
-mod repo;
 mod repository_changes;
 mod repository_commit;
 mod repository_files;
 mod repository_history;
-mod runner;
 mod setup;
 mod snapshot;
 mod status;
@@ -47,9 +41,14 @@ mod summary_freshness;
 mod test_support;
 #[cfg(test)]
 mod tests;
-mod turn;
+#[cfg(test)]
+mod turn_tests;
 mod unseen_edits;
-mod worktree_places;
+
+use git_calls::{
+    base_line, changed, classify, code_sources, kept_indexes, own_commit, repo, runner, running,
+    turn, worktree_places,
+};
 
 // Which repository is this?
 
@@ -78,14 +77,14 @@ pub(crate) use worktree_places::common_dir;
 pub(crate) use worktree_places::main_folder;
 /// When an entry was last changed, a link's own time and not its target's.
 pub(crate) use worktree_places::modified;
-/// A folder's path in the one spelling worktrees are compared in, for a folder that is gone too.
-pub(crate) use worktree_places::normalize;
 /// A regular file, opened without following a link and without waiting on a pipe.
 pub(crate) use worktree_places::open_regular_no_follow;
 /// Whether a worktree's own `.git` file names this repository's record of it.
 pub(crate) use worktree_places::points_back;
 /// The text of one of Git's small files.
 pub(crate) use worktree_places::read_admin_file;
+/// A folder's path in the one spelling worktrees are compared in, for a folder that is gone too.
+pub(crate) use worktree_places::resolve_as_far_as_it_exists as normalize;
 /// The main checkout and the linked worktrees that are this repository's, each with its id.
 pub(crate) use worktree_places::worktree_folders;
 
@@ -119,12 +118,10 @@ pub(crate) use base_line::base_reference;
 
 /// One local change, with a run that was ended on the way told apart from one Git refused.
 pub(crate) use changed::{Changed, changed};
+/// A read of a connected source, for the modules that measure one.
+pub(crate) use git_calls::source_run::run_source_git;
 /// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.
 pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes};
-#[cfg(test)]
-pub(crate) use repository_commit::running::wait_around;
-/// What the page is told of a change that another part of Atlas makes in a repository.
-pub(crate) use repository_commit::running::{Doing, Part, Running};
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
 /// How a quit ends the runs it cannot wait for.
@@ -142,6 +139,10 @@ pub(crate) use runner::lone_local_git_read;
 pub(crate) use runner::{LocalReadFailure, local_git_read, repeated_local_git_read};
 /// One local run and all it printed, ended after the time a read or a write may take.
 pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
+#[cfg(test)]
+pub(crate) use running::wait_around;
+/// What the page is told of a change that another part of Atlas makes in a repository.
+pub(crate) use running::{Doing, Part, Running};
 /// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.
 pub(crate) use turn::claims_of;
 /// Fetches `origin` and drops the branches it no longer has, on a person's press.

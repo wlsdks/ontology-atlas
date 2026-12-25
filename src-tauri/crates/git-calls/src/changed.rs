@@ -7,7 +7,7 @@ use super::runner::run_own_change;
 
 /// How one change Git makes on this computer ended.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Changed<Now> {
+pub enum Changed<Now> {
     Done,
     /// Git refused it, or never began.
     NotDone,
@@ -17,7 +17,7 @@ pub(crate) enum Changed<Now> {
 
 /// Runs one local change to its end or its deadline; `now` is read only where the ending cannot be
 /// told from Git's answer.
-pub(crate) fn changed<Now>(
+pub fn changed<Now>(
     turn: &Turn,
     cwd: &Path,
     args: &[&str],

@@ -1,5 +1,5 @@
 use super::runner::GitRun;
-use crate::coded_error::coded;
+use atlas_contract::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
@@ -10,13 +10,13 @@ const REMOTE_LINES: usize = 8;
 /// A code the screen localizes through `failures`, plus git's own first line
 /// as detail, because only git knows what went wrong (see `coded_error.rs`). The line never holds the
 /// remote's address, which may hold a password.
-pub(super) struct GitErrorInfo {
+pub struct GitErrorInfo {
     /// Also the prefix of the `Err(String)` payload.
     code: &'static str,
     /// Machine detail, never prose.
     note: Option<String>,
     /// Untranslated: it is typed verbatim into a shell.
-    pub(super) guidance: Option<String>,
+    pub guidance: Option<String>,
 }
 
 #[expect(
@@ -25,7 +25,7 @@ pub(super) struct GitErrorInfo {
 )]
 /// Git's own words are English: every app `git` is pointed away from its translations
 /// (`runner::untranslated`).
-pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
+pub fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
     let first_line = first_line_without_address(raw);
 
@@ -176,11 +176,11 @@ fn remotes_refusal(raw: &str) -> Option<String> {
 }
 
 /// `<code>: <git's words>`.
-pub(super) fn classified_error_string(info: &GitErrorInfo) -> String {
+pub fn classified_error_string(info: &GitErrorInfo) -> String {
     coded(info.code, info.note.clone().unwrap_or_default())
 }
 
-pub(super) fn git_error_text(run: &GitRun) -> String {
+pub fn git_error_text(run: &GitRun) -> String {
     let mut parts = Vec::new();
     if !run.stderr.trim().is_empty() {
         parts.push(run.stderr.clone());
@@ -191,7 +191,7 @@ pub(super) fn git_error_text(run: &GitRun) -> String {
     parts.join("\n")
 }
 
-pub(super) fn first_nonempty_line(text: &str) -> Option<String> {
+pub fn first_nonempty_line(text: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
         .find(|l| !l.is_empty())

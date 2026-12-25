@@ -325,7 +325,7 @@ the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
 
-**The eleven crates.** With today's edges they stand in no circle. All that ties them to the app is four
+**The crates.** With today's edges they stand in no circle. All that ties them to the app is four
 modules' use of small helpers in `app_shell` (show a file in Finder, the trash, the limit of open files),
 which go down first. Lines are of 2026-12-25 with tests; the names are working names, settled as each leaves.
 
@@ -333,8 +333,10 @@ which go down first. Lines are of 2026-12-25 with tests; the names are working n
 |---|---|---|---|
 | model calls (`model-calls`, left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 19,696 | foundations |
 | open vault (`granted-vault`, left) | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
-| kept beside a vault | `harness_source`, `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 6,558 | open vault, model calls |
-| Git review | `git`, `code_reader` | 63,726 | kept beside a vault, open vault, model calls |
+| Git's calls (`git-calls`, left) | every run of Git, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `turn` and eight more files of `git` | 4,600 | open vault |
+| connected code (`connected-code`, left) | `harness_source`, `code_reader` | 2,440 | open vault |
+| kept beside a vault | `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 5,177 | connected code, open vault, model calls |
+| Git review | the rest of `git` | 58,565 | Git's calls, connected code, open vault, model calls |
 | library | `library`, `project_source` | 9,855 | Git review, open vault |
 | upkeep | `workarounds`, `gray_area` | 12,464 | library, Git review, kept beside a vault, open vault |
 | the vault's agent | `vault_agent_tools`, `jev`, and `agent_turn` with `folder_side` of `llm` | 20,205 | Git review, model calls, kept beside a vault, open vault |

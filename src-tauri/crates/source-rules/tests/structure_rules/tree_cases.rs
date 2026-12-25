@@ -486,6 +486,34 @@ fn a_command_named_past_a_front_door_is_refused() {
 }
 
 #[test]
+fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
+    let of = |place: &str, text: &str| front_doors::past_who_lends(&[planted_file(place, text)]);
+    for (place, text, library) in [
+        ("src/jev.rs", "use git_calls::runner::run_git;", "git_calls"),
+        ("src/jev.rs", "use git_calls as calls;", "git_calls"),
+        ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
+        (
+            "src/git/recheck.rs",
+            "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
+            "connected_code",
+        ),
+    ] {
+        only(
+            &of(place, text),
+            &format!("[T24] `{place}` names `{library}`"),
+        );
+    }
+    let lent = "use git_calls::{repo, runner};";
+    for place in ["src/git.rs", "src/git/recheck.rs", "src/lib.rs"] {
+        assert_eq!(of(place, lent), NONE);
+    }
+    assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
+    assert_eq!(of("src/jev.rs", "use crate::git::run_local;"), NONE);
+    let counted = "fn f(git_calls: usize) -> usize { git_calls }";
+    assert_eq!(of("src/jev.rs", counted), NONE);
+}
+
+#[test]
 fn the_vaults_crate_is_asked_by_the_name_the_root_gives_it() {
     let of = |place: &str, text: &str| front_doors::past_the_vault(&[planted_file(place, text)]);
     for (place, text) in [

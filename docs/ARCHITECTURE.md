@@ -426,6 +426,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
 | `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
+| `git-calls` | area | repository | `src-tauri/crates/git-calls` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |

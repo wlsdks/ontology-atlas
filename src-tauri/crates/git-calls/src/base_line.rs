@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 /// Tried after `origin/HEAD` names none.
-pub(crate) const BASE_CANDIDATES: &[&str] = &["main", "master"];
+pub const BASE_CANDIDATES: &[&str] = &["main", "master"];
 
 /// Long-lived branches work is merged into, after the one `origin/HEAD` names: `main` or
 /// `master`, or `develop` and its spellings where releases merge to `main` only now and then.
@@ -12,13 +12,13 @@ const INTEGRATION_CANDIDATES: &[&str] =
     &["main", "master", "develop", "development", "dev", "trunk"];
 
 /// A branch and the reference it is measured at (`base_reference`).
-pub(crate) struct BaseLine {
+pub struct BaseLine {
     pub branch: String,
     pub reference: String,
 }
 
 /// The base branch: the one `origin/HEAD` names, else `main`, else `master`, the first that exists.
-pub(crate) fn base_line(read: &impl Fn(&[&str]) -> Option<String>) -> Option<BaseLine> {
+pub fn base_line(read: &impl Fn(&[&str]) -> Option<String>) -> Option<BaseLine> {
     remote_default(read)
         .into_iter()
         .chain(BASE_CANDIDATES.iter().map(ToString::to_string))
@@ -97,7 +97,7 @@ fn merged_line(
 /// The commit history is read from and the branch it is on: the tip of `merged_line`, so a
 /// feature branch never reports its own unmerged commits as merged; HEAD, with no branch, when
 /// the repository has no integration branch. `None` when that commit cannot be resolved.
-pub(crate) fn merged_line_tip(
+pub fn merged_line_tip(
     read: &impl Fn(&[&str]) -> Option<String>,
 ) -> Option<(String, Option<String>)> {
     let (line, mut tips) = merged_line(read).ok()?;
@@ -109,10 +109,7 @@ pub(crate) fn merged_line_tip(
 }
 
 /// The reference the base branch is measured at (`choose_reference`).
-pub(crate) fn base_reference(
-    read: &impl Fn(&[&str]) -> Option<String>,
-    branch: &str,
-) -> Option<String> {
+pub fn base_reference(read: &impl Fn(&[&str]) -> Option<String>, branch: &str) -> Option<String> {
     let local = format!("refs/heads/{branch}");
     let remote = format!("refs/remotes/origin/{branch}");
     let exists = |reference: &str| {

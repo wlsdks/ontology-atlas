@@ -19,7 +19,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::async_runtime::{block_on, spawn};
 
-use super::git_commit_stop;
+use super::turn::git_commit_stop;
 use crate::app_shell::act_door::{CutShort, finish_work};
 use crate::blocking;
 use crate::git::PageIndexes;

@@ -1,6 +1,8 @@
 use super::*;
-use crate::git::repo::find_repo_root;
-use crate::git::test_support::presses::a_turn;
+use crate::repo::find_repo_root;
+use crate::test_git::a_turn;
+#[cfg(unix)]
+use crate::test_git::stand_in;
 use std::collections::HashMap;
 #[cfg(unix)]
 use std::time::Instant;
@@ -20,7 +22,7 @@ fn commit_command(cwd: &Path, args: &[&str]) -> Command {
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
-    let scratch = crate::git::test_support::Scratch::new("drains-large-output");
+    let scratch = crate::test_support::Scratch::new("drains-large-output");
     // Written and committed apart: the helper's commit message is the body, past Windows's
     // command-line limit at this size.
     std::fs::write(scratch.work.join("big.md"), "o".repeat(200_000)).unwrap();
@@ -613,7 +615,7 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
 #[cfg(unix)]
 #[test]
 fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
-    let scratch = crate::git::test_support::Scratch::new("hook-job-holds-pipe");
+    let scratch = crate::test_support::Scratch::new("hook-job-holds-pipe");
     // The job runs for up to 40 s while `.git/hold` exists, so removing the file ends it and the
     // test signals nothing.
     scratch.hook(
@@ -672,7 +674,7 @@ fn every_app_git_reads_git_untranslated() {
 #[cfg(unix)]
 #[test]
 fn a_commit_hook_runs_in_the_callers_locale() {
-    let scratch = crate::git::test_support::Scratch::new("hook-locale");
+    let scratch = crate::test_support::Scratch::new("hook-locale");
     scratch.hook(
         "pre-commit",
         "echo \"lc_all=[$LC_ALL] lang=[$LANG] domain=[$GIT_TEXTDOMAINDIR]\" >&2\nexit 1",
@@ -705,7 +707,7 @@ fn a_commit_hook_runs_in_the_callers_locale() {
 #[cfg(windows)]
 #[test]
 fn on_windows_a_timed_out_git_leaves_no_program_behind() {
-    let scratch = crate::git::test_support::Scratch::new("windows-timeout-tree");
+    let scratch = crate::test_support::Scratch::new("windows-timeout-tree");
     let hooks = scratch.work.join(".git").join("test-hooks");
     fs::create_dir_all(&hooks).unwrap();
     let running = scratch.work.join(".git").join("running");
@@ -749,8 +751,8 @@ fn on_windows_a_timed_out_git_leaves_no_program_behind() {
 
 /// A `git` that hangs on `hung_on`, and a second for it to answer in.
 #[cfg(unix)]
-fn stuck_on(hung_on: &str) -> (crate::git::test_support::Scratch, stand_in::Guard) {
-    let scratch = crate::git::test_support::Scratch::new("stuck-git");
+fn stuck_on(hung_on: &str) -> (crate::test_support::Scratch, stand_in::Guard) {
+    let scratch = crate::test_support::Scratch::new("stuck-git");
     let programs = scratch.work.join(".git/stand-ins");
     fs::create_dir_all(&programs).unwrap();
     stand_in::git_that_never_finishes(&programs, hung_on);

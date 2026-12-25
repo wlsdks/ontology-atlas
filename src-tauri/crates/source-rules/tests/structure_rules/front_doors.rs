@@ -10,6 +10,9 @@
 //!
 //! `vault` is the crate `granted-vault` under the name the root gives it. The root alone writes the
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
+//!
+//! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` with what stands below it
+//! lends the first, the root the two modules of the second, and no other module writes their names.
 
 use std::collections::BTreeSet;
 
@@ -34,6 +37,23 @@ const TAKEN_BY_CRATES: [(&str, &[&str]); 1] = [("granted-vault", &["llm_audit", 
 /// The library that keeps the opened folders, which the root lends as `vault`.
 const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
+/// The other libraries cut from the app, the module that lends each to the others beside the root, and
+/// what the others ask.
+const LENT: [(&str, Option<&str>, &str); 2] = [
+    ("git_calls", Some("git"), "`crate::git`"),
+    (
+        "connected_code",
+        None,
+        "`crate::harness_source` or `crate::code_reader`",
+    ),
+];
+
+fn is_of(file: &File, module: &str) -> bool {
+    file.place
+        .strip_prefix("src/")
+        .and_then(|place| place.strip_prefix(module))
+        .is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
+}
 
 pub fn offences(files: &[File]) -> Vec<String> {
     let others = files
@@ -44,12 +64,6 @@ pub fn offences(files: &[File]) -> Vec<String> {
             |pair: &[String]| matches!(pair, [module, part] if module == door && part == behind);
         let mut paths = file.paths.iter();
         paths.any(|path| path.windows(2).any(is_past))
-    };
-    let is_of = |file: &File, door: &str| {
-        file.place
-            .strip_prefix("src/")
-            .and_then(|place| place.strip_prefix(door))
-            .is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
     };
     let hidden = files
         .iter()
@@ -116,14 +130,7 @@ pub fn second_clients(files: &[File]) -> Vec<String> {
 
 /// A module of the app that names the crate `model-calls` itself, past what its two doors lend.
 pub fn past_the_lenders(files: &[File]) -> Vec<String> {
-    let lends = |file: &File| {
-        file.place.strip_prefix("src/").is_some_and(|place| {
-            LENDERS.into_iter().any(|lender| {
-                let rest = place.strip_prefix(lender);
-                rest.is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
-            })
-        })
-    };
+    let lends = |file: &File| LENDERS.into_iter().any(|lender| is_of(file, lender));
     files
         .iter()
         .filter(|file| file.place.starts_with("src/") && !lends(file))
@@ -195,6 +202,32 @@ pub fn past_the_vault(files: &[File]) -> Vec<String> {
                  in a crate only what the root of `granted-vault` names",
                 file.place
             )
+        })
+        .collect()
+}
+
+/// A module of the app that writes the name of a crate of [`LENT`] in place of asking who lends it.
+pub fn past_who_lends(files: &[File]) -> Vec<String> {
+    let of_the_app = files
+        .iter()
+        .filter(|file| file.place.starts_with("src/") && file.place != ROOT);
+    of_the_app
+        .flat_map(|file| {
+            // A name alone is a variable's, unless a `use` renames it.
+            let names = |library: &str| {
+                let mut paths = file.paths.iter();
+                paths.any(|path| matches!(&path[..], [root, _, ..] if root == library))
+                    || hides(file, library)
+            };
+            let past = LENT.into_iter().filter(move |(library, lender, _)| {
+                !lender.is_some_and(|lender| is_of(file, lender)) && names(library)
+            });
+            past.map(|(library, _, ask)| {
+                format!(
+                    "[T24] `{}` names `{library}`: ask {ask}, which the root of the app lends",
+                    file.place
+                )
+            })
         })
         .collect()
 }

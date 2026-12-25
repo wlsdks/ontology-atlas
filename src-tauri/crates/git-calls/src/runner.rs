@@ -15,25 +15,24 @@ use machine_calls::program_search::{
 };
 
 use super::kept_indexes::PageIndexes;
-use crate::child_process::command_output::{self, CaptureError};
-use crate::coded_error::coded;
+use atlas_contract::coded_error::coded;
+use machine_calls::command_output::{self, CaptureError};
 
-#[cfg(all(test, unix))]
-use crate::test_git::stand_in;
+use crate::stand_in;
 
 #[cfg(test)]
 mod tests;
 
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     /// A `.git` is there: a repository Git cannot read.
     OfRepository,
     NotRepository,
 }
 
 impl Refusal {
-    pub(crate) fn of<'a>(mut folders: impl Iterator<Item = &'a Path>) -> Self {
+    pub fn of<'a>(mut folders: impl Iterator<Item = &'a Path>) -> Self {
         if folders.any(|folder| fs::symlink_metadata(folder.join(".git")).is_ok()) {
             Self::OfRepository
         } else {
@@ -41,7 +40,7 @@ impl Refusal {
         }
     }
 
-    pub(super) fn code(self) -> &'static str {
+    pub fn code(self) -> &'static str {
         match self {
             Self::OfRepository => "git-refused",
             Self::NotRepository => "not-repository",
@@ -50,10 +49,10 @@ impl Refusal {
 }
 
 #[derive(Debug)]
-pub(super) struct GitRun {
-    pub(super) success: bool,
-    pub(super) stdout: String,
-    pub(super) stderr: String,
+pub struct GitRun {
+    pub success: bool,
+    pub stdout: String,
+    pub stderr: String,
 }
 
 impl From<GitOutput> for GitRun {
@@ -72,11 +71,10 @@ impl From<GitOutput> for GitRun {
 /// Rebuilt for every command (about 40 µs), so a Node installed while the app is open
 /// is found by the next commit.
 fn git_search_path() -> OsString {
-    #[cfg(all(test, unix))]
     if let Some(path) = stand_in::search_path() {
         return path;
     }
-    let home = crate::home::home_folder();
+    let home = machine_calls::home::home_folder();
     search_path_from(home.as_deref(), std::env::var_os("PATH").as_deref())
 }
 
@@ -100,13 +98,13 @@ fn app_environment() -> Option<Vec<(OsString, OsString)>> {
 }
 
 /// What the app's `git` starts from: whoever starts one hands this to `hardened-git` first.
-pub(crate) fn environment_before_hardening() -> Vec<(OsString, OsString)> {
+pub fn environment_before_hardening() -> Vec<(OsString, OsString)> {
     app_environment().unwrap_or_else(|| std::env::vars_os().collect())
 }
 
 /// A repository read through `hardened-git`, started with the search path the app's own runs use
 /// so a Dock launch still finds `git`.
-pub(crate) fn hardened_repository(root: &Path) -> hardened_git::Repository {
+pub fn hardened_repository(root: &Path) -> hardened_git::Repository {
     let repository = hardened_git::Repository::at(root);
     let search_path = git_search_path();
     if search_path.is_empty() {
@@ -133,12 +131,12 @@ fn refused(error: HardeningError) -> String {
 pub(crate) const REPOSITORY_FILTER: &str = "git-repository-filter";
 /// The code of a refusal to make a worktree where some settings of the repository's own hold only
 /// under a condition: nobody read what they would name there.
-pub(crate) const CONDITIONAL_SETTINGS: &str = "git-conditional-settings";
+pub const CONDITIONAL_SETTINGS: &str = "git-conditional-settings";
 /// The code of a refusal where Git could not say which documents such a program covers.
 const FILTERS_UNREAD: &str = "git-filters-unread";
 
 /// Whether the repository's own settings are why a run was refused, which the page has words for.
-pub(crate) fn is_refused_by_settings(error: &str) -> bool {
+pub fn is_refused_by_settings(error: &str) -> bool {
     [REPOSITORY_FILTER, CONDITIONAL_SETTINGS, FILTERS_UNREAD]
         .iter()
         .any(|code| error.starts_with(code))
@@ -148,7 +146,7 @@ pub(crate) fn is_refused_by_settings(error: &str) -> bool {
 const DOCUMENTS_NAMED: usize = 5;
 
 /// The first of `files`, and how many more there are, as the detail of a refusal.
-pub(super) fn named_in_refusal(files: &[String]) -> String {
+pub(crate) fn named_in_refusal(files: &[String]) -> String {
     let mut named = files
         .iter()
         .take(DOCUMENTS_NAMED)
@@ -165,7 +163,7 @@ fn filter_refusal(documents: &[String]) -> String {
 }
 
 /// The files `question` asks for, from the top of the repository at `repo_root`.
-pub(crate) fn filtered_files(
+pub fn filtered_files(
     repo_root: &Path,
     options: &[String],
     question: hardened_git::Filtered<'_>,
@@ -174,18 +172,18 @@ pub(crate) fn filtered_files(
 }
 
 /// Whether some filter of the repository runs in the person's own terminal and not here.
-pub(super) fn replaces_a_filter(repo_root: &Path) -> Result<bool, String> {
+pub fn replaces_a_filter(repo_root: &Path) -> Result<bool, String> {
     hardened_git::replaces_a_filter(repo_root, app_environment()).map_err(refused)
 }
 
 /// Whether commits here are signed, but not one Atlas makes by itself.
-pub(super) fn would_go_unsigned(repo_root: &Path) -> Result<bool, String> {
+pub fn would_go_unsigned(repo_root: &Path) -> Result<bool, String> {
     hardened_git::own_commit_goes_unsigned(repo_root, app_environment()).map_err(refused)
 }
 
 /// Refuses when there are any of these documents, before a command changes something of its own or
 /// says something else about them. The run that would store or write one is refused as well.
-pub(super) fn refuse_filtered(documents: &[String]) -> Result<(), String> {
+pub fn refuse_filtered(documents: &[String]) -> Result<(), String> {
     if documents.is_empty() {
         Ok(())
     } else {
@@ -200,9 +198,9 @@ pub(super) fn refuse_filtered(documents: &[String]) -> Result<(), String> {
 /// A translations folder that cannot exist: Git finds none there and speaks English, while every
 /// other program keeps the person's locale.
 #[cfg(not(windows))]
-pub(super) const NO_TRANSLATIONS: &str = "/dev/null/no-translations";
+pub(crate) const NO_TRANSLATIONS: &str = "/dev/null/no-translations";
 #[cfg(windows)]
-pub(super) const NO_TRANSLATIONS: &str = r"C:\Windows\NUL\no-translations";
+pub(crate) const NO_TRANSLATIONS: &str = r"C:\Windows\NUL\no-translations";
 
 /// The setting that keeps Git's own words English, the only words `classify_git_error` reads.
 /// Hooks run only for `commit` (`hardened-git`'s argument table), and a hook runs in the person's
@@ -218,7 +216,7 @@ fn untranslated(args: &[&str]) -> (&'static str, &'static str) {
 
 /// A question for `git`, not yet started, which speaks English ([`untranslated`]). The caller adds
 /// streams, a deadline and any other narrowing setting.
-pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> {
+pub fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> {
     let mut command =
         hardened_git::hardened_command(cwd, args, Purpose::Ask, false, app_environment())
             .map_err(refused)?;
@@ -228,13 +226,13 @@ pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> 
 }
 
 /// Refuses where the repository's own settings or files would stop `args`, and starts none of it.
-pub(super) fn check_run(cwd: &Path, args: &[&str]) -> Result<(), String> {
+pub fn check_run(cwd: &Path, args: &[&str]) -> Result<(), String> {
     hardened_git::check_run(cwd, args, app_environment()).map_err(refused)
 }
 
 /// What `git --version` says.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum GitVersion {
+pub enum GitVersion {
     Said(String),
     /// It ran and said nothing of use, so a `git` is there.
     Unsaid,
@@ -246,7 +244,7 @@ pub(super) enum GitVersion {
 const VERSION_MAX_BYTES: u64 = 4096;
 
 /// `Err` when it did not answer within what a local read may take.
-pub(super) fn git_version() -> Result<GitVersion, String> {
+pub fn git_version() -> Result<GitVersion, String> {
     let printed = command_output::run_up_to(
         git_version_command(),
         unless_stood_in(LOCAL_GIT_READ_DEADLINE),
@@ -269,7 +267,7 @@ pub(super) fn git_version() -> Result<GitVersion, String> {
 }
 
 /// The first two numbers of the version, 0 for each that `git` does not say.
-pub(super) fn git_version_numbers() -> Result<(u32, u32), String> {
+pub fn git_version_numbers() -> Result<(u32, u32), String> {
     let said = match git_version()? {
         GitVersion::Said(said) => said,
         GitVersion::Unsaid => String::new(),
@@ -284,7 +282,7 @@ pub(super) fn git_version_numbers() -> Result<(u32, u32), String> {
 /// `git --version`, the one run that reads no repository and so has no config to guard.
 fn git_version_command() -> Command {
     let mut command = Command::new("git");
-    crate::child_process::no_console::hide_console(&mut command);
+    machine_calls::no_console::hide_console(&mut command);
     if let Some(environment) = app_environment() {
         command.env_clear().envs(environment);
     }
@@ -294,14 +292,12 @@ fn git_version_command() -> Command {
 
 /// `deadline`, or the one a test put in its place for the calling thread.
 fn unless_stood_in(deadline: Duration) -> Duration {
-    #[cfg(all(test, unix))]
-    let deadline = stand_in::deadline().unwrap_or(deadline);
-    deadline
+    stand_in::deadline().unwrap_or(deadline)
 }
 
 /// What a `git` that stays on this computer does, which says how long it may take.
 #[derive(Clone, Copy)]
-pub(crate) enum LocalRun<'turn> {
+pub enum LocalRun<'turn> {
     /// It answers a question and changes nothing: `hardened-git` refuses any other command.
     Read,
     /// It changes files, the index, a ref or a setting, in this turn.
@@ -339,7 +335,7 @@ impl LocalRun<'_> {
     }
 
     /// The code of a run ended at its deadline: only a write may have changed something.
-    pub(crate) const fn timeout_code(self) -> &'static str {
+    pub const fn timeout_code(self) -> &'static str {
         match self {
             Self::Read => "git-read-timeout",
             Self::Write(_) => "git-timeout",
@@ -351,16 +347,12 @@ impl LocalRun<'_> {
 /// `Err` only when it could not run, was refused or was ended. A commit made here is one Atlas makes
 /// by itself, over files an agent may have written: it runs no hook and no signing program of the
 /// repository, and none without a name and an email is made (`hardened_git::as_own_run`).
-pub(crate) fn run_local(
-    cwd: &Path,
-    kind: LocalRun<'_>,
-    args: &[&str],
-) -> Result<GitOutput, String> {
+pub fn run_local(cwd: &Path, kind: LocalRun<'_>, args: &[&str]) -> Result<GitOutput, String> {
     run_local_with(cwd, kind, args, None, None)
 }
 
 /// [`run_local`] that reads `stdin`. Names go in and out as bytes.
-pub(crate) fn run_local_with_input(
+pub fn run_local_with_input(
     cwd: &Path,
     kind: LocalRun<'_>,
     args: &[&str],
@@ -371,7 +363,7 @@ pub(crate) fn run_local_with_input(
 
 /// [`run_local`] with these variables in place of the ones Atlas was started with; `None` is one that
 /// is not set.
-pub(super) fn run_local_with_variables(
+pub fn run_local_with_variables(
     cwd: &Path,
     kind: LocalRun<'_>,
     args: &[&str],
@@ -412,7 +404,7 @@ fn run_own(
 }
 
 /// A local change with its failure as it was, for [`super::changed`].
-pub(super) fn run_own_change(
+pub(crate) fn run_own_change(
     turn: &Turn,
     cwd: &Path,
     args: &[&str],
@@ -422,17 +414,17 @@ pub(super) fn run_own_change(
 }
 
 /// A local question, answered in text.
-pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+pub fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_local(cwd, LocalRun::Read, args).map(GitRun::from)
 }
 
 /// A local change, in the caller's turn, as every run below that takes one.
-pub(super) fn run_git_write(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+pub fn run_git_write(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_local(cwd, LocalRun::Write(turn), args).map(GitRun::from)
 }
 
 /// [`run_git_write`] that reads `stdin`, answered as `git` printed it.
-pub(super) fn run_git_write_with_input(
+pub fn run_git_write_with_input(
     turn: &Turn,
     cwd: &Path,
     args: &[&str],
@@ -453,7 +445,7 @@ const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 /// run `args`: one to connect, sign in, sign or move large files with, or one that a pull itself
 /// could name on the way. A folder received with its `.git` would choose what runs. The person's own
 /// config keeps working.
-pub(super) fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
+pub fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
     let named =
         hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
     match named {
@@ -464,13 +456,13 @@ pub(super) fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), Stri
 
 /// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
 /// reaches a remote starts here, and none does past [`refuse_named_program`].
-pub(super) fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+pub fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_network_git_bytes(cwd, Purpose::change(turn), args).map(GitRun::from)
 }
 
 /// What a pull asks without a turn, each a read of Git's.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum NetworkQuestion {
+pub enum NetworkQuestion {
     CatFile,
     Diff,
     /// It keeps the merge it tries as objects that nothing names.
@@ -479,7 +471,7 @@ pub(super) enum NetworkQuestion {
 
 /// A question that may have to fetch what a clone without all its content lacks, answered as `git`
 /// printed it: a file's name is any bytes.
-pub(super) fn ask_with_network(
+pub fn ask_with_network(
     cwd: &Path,
     question: NetworkQuestion,
     args: &[&str],
@@ -499,11 +491,7 @@ fn run_network_git_bytes(cwd: &Path, purpose: Purpose, args: &[&str]) -> Result<
 
 /// Runs `git merge` as the second half of a pull: past every refusal a pull itself meets, since it
 /// writes the same files, and with a network, which a clone without all its content fetches from.
-pub(super) fn run_merge_half_of_pull(
-    turn: &Turn,
-    cwd: &Path,
-    args: &[&str],
-) -> Result<GitRun, String> {
+pub fn run_merge_half_of_pull(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     refuse_named_program(cwd, &["pull"])?;
     run_with_network(cwd, Purpose::change(turn), args).map(GitRun::from)
 }
@@ -523,7 +511,7 @@ fn run_with_network(cwd: &Path, purpose: Purpose, args: &[&str]) -> Result<GitOu
 /// A local command that may start the person's hooks or the program they sign with (a commit) and so
 /// may never return: on Unix it runs in its own process group, and on expiry the group is ended with
 /// every program it started.
-pub(super) fn run_git_with_deadline(
+pub fn run_git_with_deadline(
     turn: &Turn,
     cwd: &Path,
     args: &[&str],
@@ -537,17 +525,13 @@ pub(super) fn run_git_with_deadline(
 }
 
 /// A local question that `git` reads from `stdin`, answered as it printed it.
-pub(super) fn run_git_with_input(
-    cwd: &Path,
-    args: &[&str],
-    stdin: &[u8],
-) -> Result<GitOutput, String> {
+pub fn run_git_with_input(cwd: &Path, args: &[&str], stdin: &[u8]) -> Result<GitOutput, String> {
     run_local_with_input(cwd, LocalRun::Read, args, stdin)
 }
 
 /// A local question that a page asks again and again, over one of `indexes`. A step that goes on to
 /// change files by the answer asks [`run_local`].
-pub(super) fn run_repeated_question(
+pub fn run_repeated_question(
     cwd: &Path,
     args: &[&str],
     indexes: &PageIndexes,
@@ -562,7 +546,7 @@ pub(super) fn run_repeated_question(
 
 /// A local question about the index in `index_file`, as `git` spells it from `cwd`, in place of the
 /// repository's own.
-pub(super) fn run_git_on_index(
+pub fn run_git_on_index(
     cwd: &Path,
     args: &[&str],
     index_file: &Path,
@@ -573,7 +557,7 @@ pub(super) fn run_git_on_index(
 
 /// How a run the person may stop ended.
 #[derive(Debug)]
-pub(super) enum StoppableRun {
+pub enum StoppableRun {
     Finished(GitRun),
     /// It was ended before `git` answered. What it had done by then stays done: a commit stopped in
     /// its `post-commit` hook is made, so the caller asks the repository.
@@ -584,7 +568,7 @@ pub(super) enum StoppableRun {
 /// the page says that they run and offers Stop. Once `stop` answers true, its group is ended as an
 /// expired run's is and the caller has its answer within [`ENDING`], also when the system holds the
 /// start or the end of `git`. One that is stopped before it began starts nothing.
-pub(super) fn run_git_until_stopped(
+pub fn run_git_until_stopped(
     turn: &Turn,
     cwd: &Path,
     args: &[&str],
@@ -714,7 +698,7 @@ impl Drop for UnderWay {
 /// Each step ends the process groups of the runs under way, as one that a person stopped is ended, so
 /// that none goes on without Atlas, and says how long their callers need. A second step ends what
 /// cleans up after the first and every later run, before it starts.
-pub(crate) fn end_runs() -> impl Iterator<Item = Duration> {
+pub fn end_runs() -> impl Iterator<Item = Duration> {
     let steps = [Ended::UnderWay, Ended::AndLater].into_iter();
     steps.filter_map(|which| {
         let up_to = match which {
@@ -909,7 +893,7 @@ impl GroupRun {
 }
 
 /// What a local read that names files printed. Their names are bytes, each ended by a NUL.
-pub(super) fn file_names(cwd: &Path, args: &[&str]) -> Result<Vec<Vec<u8>>, String> {
+pub fn file_names(cwd: &Path, args: &[&str]) -> Result<Vec<Vec<u8>>, String> {
     let output = run_local(cwd, LocalRun::Read, args)?;
     if !output.success() {
         let said = output.stderr_text();
@@ -930,7 +914,7 @@ const LOCAL_GIT_READ_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Why a local read gave no text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LocalReadFailure {
+pub enum LocalReadFailure {
     /// No `git` program on the path.
     Missing,
     /// `git` exists but could not be started.
@@ -947,7 +931,7 @@ pub(crate) enum LocalReadFailure {
 /// `budget` being spent: ending a group takes that long when it does not end by itself. A config
 /// that cannot be read refuses the read. One that did not finish reading, within limits of its own,
 /// makes it late: that says nothing of the repository, whatever is left of `budget`.
-pub(crate) fn local_git_read(
+pub fn local_git_read(
     cwd: &Path,
     args: &[&str],
     budget: &Budget,
@@ -956,7 +940,7 @@ pub(crate) fn local_git_read(
 }
 
 /// [`local_git_read`] for a question a page asks again and again, over one of `indexes`.
-pub(crate) fn repeated_local_git_read(
+pub fn repeated_local_git_read(
     cwd: &Path,
     args: &[&str],
     indexes: &PageIndexes,
@@ -997,26 +981,23 @@ fn read_within(
 
 /// [`local_git_read`] for a caller whose own answer has no deadline: this one read has
 /// [`LOCAL_GIT_READ_DEADLINE`].
-pub(crate) fn lone_local_git_read(
-    cwd: &Path,
-    args: &[&str],
-) -> Result<String, Halt<LocalReadFailure>> {
+pub fn lone_local_git_read(cwd: &Path, args: &[&str]) -> Result<String, Halt<LocalReadFailure>> {
     let budget = Budget::of(unless_stood_in(LOCAL_GIT_READ_DEADLINE));
     local_git_read(cwd, args, &budget)
 }
 
-pub(super) struct BoundedLines {
-    pub(super) success: bool,
+pub struct BoundedLines {
+    pub success: bool,
     /// The first lines, within `max_lines` and `max_bytes`.
-    pub(super) kept: String,
+    pub kept: String,
     /// Lines read; a lower bound when the output passed `ceiling` bytes and Git was stopped.
-    pub(super) lines: usize,
-    pub(super) cut: bool,
+    pub lines: usize,
+    pub cut: bool,
 }
 
 /// A local read whose output is kept only up to `max_lines` and `max_bytes` and read at most
 /// to `ceiling` bytes, so a huge diff never sits whole in memory.
-pub(super) fn run_git_read_lines_bounded(
+pub fn run_git_read_lines_bounded(
     cwd: &Path,
     args: &[&str],
     max_lines: usize,
@@ -1055,7 +1036,7 @@ pub(super) fn run_git_read_lines_bounded(
 
 /// A local read that gives `take` what Git prints as it comes, until `take` has enough: Git is ended
 /// there, and that is a success.
-pub(super) fn run_git_while(
+pub fn run_git_while(
     cwd: &Path,
     args: &[&str],
     take: impl FnMut(&[u8]) -> bool,

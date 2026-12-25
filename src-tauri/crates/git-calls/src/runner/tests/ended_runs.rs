@@ -1,9 +1,9 @@
 //! What a run with input reads, and what one ended at its deadline leaves.
 
 use super::*;
-use crate::git::test_support::Scratch;
 #[cfg(unix)]
-use crate::git::test_support::presses::a_turn;
+use crate::test_git::a_turn;
+use crate::test_support::Scratch;
 
 #[test]
 fn a_run_reads_its_input_whole_and_sees_it_end() {

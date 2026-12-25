@@ -20,6 +20,8 @@ use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source};
+#[cfg(test)]
+use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
 #[cfg(all(test, unix))]
@@ -74,8 +76,6 @@ mod source_text;
 mod system_calls;
 #[cfg(test)]
 mod test_folder;
-#[cfg(test)]
-mod test_git;
 mod transports;
 #[cfg(test)]
 mod unsafe_confined;
@@ -106,7 +106,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use project_source::run_source_git;
+pub(crate) use git::run_source_git;
 use vault::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
@@ -119,6 +119,9 @@ use webview_verify::{
 // A release that has the vault's `test-hooks` would open a folder nobody granted.
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
+// One that has the crate's `test-hooks` would look for the Git of a test.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!git_calls::GIT_STANDS_IN);
 
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
@@ -284,6 +287,7 @@ pub fn run() {
     install_panic_logger(open_vault::withholds_message);
     secrets::refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
+    git_calls::refuse_the_git_of_a_test();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {

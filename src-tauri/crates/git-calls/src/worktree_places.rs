@@ -15,12 +15,13 @@ const MAIN_CHECKOUT_ID: &str = "main";
 /// repository's record in its own `.git` file, as the worktree read admits them: a stray record
 /// cannot bring another project's session onto the page. Reads Git's small administrative files;
 /// spawns no process.
-pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
+pub fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
     let Some(common) = common_dir(root) else {
         return vec![];
     };
     // A bare repository has no main checkout: its parent is any folder of the person's.
-    let main = main_folder(&common).map(|folder| normalize(&folder.to_string_lossy()));
+    let main =
+        main_folder(&common).map(|folder| resolve_as_far_as_it_exists(&folder.to_string_lossy()));
     let linked = admin_ids_by_worktree(&common)
         .into_iter()
         .filter(|(folder, id)| {
@@ -36,18 +37,18 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
 
 /// The Git folder of the checkout at `root` alone, where its `HEAD` and the log of it lie: the
 /// common directory in the main checkout, and a linked worktree's own record.
-pub(crate) fn checkout_dir(root: &Path) -> Option<PathBuf> {
+pub fn checkout_dir(root: &Path) -> Option<PathBuf> {
     let common = common_dir(root)?;
     let Some(pointer) = read_admin_file(&root.join(".git")) else {
         return Some(common);
     };
     let record = root.join(pointer.trim().strip_prefix("gitdir:")?.trim());
-    crate::verbatim::canonicalize(record).ok()
+    confined_files::verbatim::canonicalize(record).ok()
 }
 
 /// `.git` is the common directory in the main checkout; in a linked worktree it is a file naming
 /// that worktree's record, whose `commondir` leads back.
-pub(crate) fn common_dir(root: &Path) -> Option<PathBuf> {
+pub fn common_dir(root: &Path) -> Option<PathBuf> {
     let dot_git = root.join(".git");
     let meta = std::fs::symlink_metadata(&dot_git).ok()?;
     if meta.is_dir() {
@@ -56,7 +57,7 @@ pub(crate) fn common_dir(root: &Path) -> Option<PathBuf> {
     let pointer = read_admin_file(&dot_git)?;
     let record = root.join(pointer.trim().strip_prefix("gitdir:")?.trim());
     let common = read_admin_file(&record.join("commondir"))?;
-    let common = crate::verbatim::canonicalize(record.join(common.trim())).ok()?;
+    let common = confined_files::verbatim::canonicalize(record.join(common.trim())).ok()?;
     is_git_directory(&common).then_some(common)
 }
 
@@ -76,7 +77,7 @@ fn is_git_directory(dir: &Path) -> bool {
 }
 
 /// The main checkout is the folder holding the common `.git` directory; a bare repository has none.
-pub(crate) fn main_folder(common: &Path) -> Option<PathBuf> {
+pub fn main_folder(common: &Path) -> Option<PathBuf> {
     if common.file_name()? != ".git" {
         return None;
     }
@@ -84,7 +85,7 @@ pub(crate) fn main_folder(common: &Path) -> Option<PathBuf> {
 }
 
 /// `<common>/worktrees/<id>/gitdir` names `<worktree>/.git`; this maps each worktree back to its id.
-pub(crate) fn admin_ids_by_worktree(common_dir: &Path) -> HashMap<PathBuf, String> {
+pub fn admin_ids_by_worktree(common_dir: &Path) -> HashMap<PathBuf, String> {
     let Ok(entries) = std::fs::read_dir(common_dir.join("worktrees")) else {
         return HashMap::new();
     };
@@ -97,14 +98,14 @@ pub(crate) fn admin_ids_by_worktree(common_dir: &Path) -> HashMap<PathBuf, Strin
                 .parent()?
                 .to_string_lossy()
                 .into_owned();
-            Some((normalize(&worktree), id))
+            Some((resolve_as_far_as_it_exists(&worktree), id))
         })
         .collect()
 }
 
 /// A worktree outside the chosen folder counts only when its `.git` file names this repository's
 /// record for it, so a stray record cannot pull an unrelated folder onto the screen.
-pub(crate) fn points_back(worktree: &Path, common_dir: &Path, id: &str) -> bool {
+pub fn points_back(worktree: &Path, common_dir: &Path, id: &str) -> bool {
     let Some(text) = read_admin_file(&worktree.join(".git")) else {
         return false;
     };
@@ -112,22 +113,23 @@ pub(crate) fn points_back(worktree: &Path, common_dir: &Path, id: &str) -> bool 
         return false;
     };
     let expected = common_dir.join("worktrees").join(id);
-    normalize(target.trim()) == normalize(&expected.to_string_lossy())
+    resolve_as_far_as_it_exists(target.trim())
+        == resolve_as_far_as_it_exists(&expected.to_string_lossy())
 }
 
 /// The canonical path, or for a folder that is gone, its nearest existing ancestor's canonical
 /// path with the rest joined on, so a removed worktree compares in the same spelling as live ones
 /// (Windows canonical paths are `\\?\C:\...`, Git's listing `C:/...`).
-pub(crate) fn normalize(path: &str) -> PathBuf {
+pub fn resolve_as_far_as_it_exists(path: &str) -> PathBuf {
     let path = PathBuf::from(path);
-    if let Ok(canonical) = crate::verbatim::canonicalize(&path) {
+    if let Ok(canonical) = confined_files::verbatim::canonicalize(&path) {
         return canonical;
     }
     let mut rest = Vec::new();
     let mut current = path.as_path();
     while let Some(parent) = current.parent() {
         rest.extend(current.file_name());
-        if let Ok(canonical) = crate::verbatim::canonicalize(parent) {
+        if let Ok(canonical) = confined_files::verbatim::canonicalize(parent) {
             return rest
                 .iter()
                 .rev()
@@ -138,14 +140,14 @@ pub(crate) fn normalize(path: &str) -> PathBuf {
     path
 }
 
-pub(crate) fn modified(path: &Path) -> Option<SystemTime> {
+pub fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::symlink_metadata(path)
         .and_then(|meta| meta.modified())
         .ok()
 }
 
 /// Reads a small file without following a link at its last component.
-pub(crate) fn read_admin_file(path: &Path) -> Option<String> {
+pub fn read_admin_file(path: &Path) -> Option<String> {
     let file = open_regular_no_follow(path)?;
     let mut text = String::new();
     file.take(ADMIN_FILE_CAP_BYTES + 1)
@@ -156,7 +158,7 @@ pub(crate) fn read_admin_file(path: &Path) -> Option<String> {
 
 /// A regular file, opened without waiting: a pipe planted where Git keeps a file blocks a plain
 /// open until something writes to it, and the read would never return.
-pub(crate) fn open_regular_no_follow(path: &Path) -> Option<File> {
+pub fn open_regular_no_follow(path: &Path) -> Option<File> {
     let file = open_no_follow(path).ok()?;
     file.metadata().ok()?.is_file().then_some(file)
 }

@@ -2452,6 +2452,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-calls"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "folder-answers",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "serde_json",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-git-settings",
+ "vault-index",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4317,6 +4342,7 @@ dependencies = [
  "flate2",
  "folder-answers",
  "futures-util",
+ "git-calls",
  "granted-vault",
  "hardened-git",
  "icu_collator",
