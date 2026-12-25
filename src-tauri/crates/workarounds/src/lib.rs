@@ -31,6 +31,9 @@ pub mod fix_worktree;
 mod history;
 pub mod operations;
 
+#[cfg(any(test, feature = "test-hooks"))]
+pub use fix_start::pressed_in;
+
 use std::path::Path;
 
 use act_door::{Claim, Turn, Turns};

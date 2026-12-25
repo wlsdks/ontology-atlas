@@ -36,7 +36,7 @@ The first:
 | Returned | server name, transport, command and arguments or URL, and env/header **key names** |
 | Never returned | any `env` or `headers` **value**, and any other file |
 | Direction | read only; `discovery_never_writes_anything` fails the build if a writer appears |
-| Gate | `no_env_value_survives_serialization` in `src-tauri/src/connectors.rs` |
+| Gate | `no_env_value_survives_serialization` in `src-tauri/crates/agent-hosting/src/connectors.rs` |
 
 A fifth file, or any value, needs a record.
 `resolve_connector_runtimes` maps a fixed allow-list (`npx`, `node`, `uvx`,
@@ -269,7 +269,7 @@ here needs a record.
 ## Agent chat: allows an agent program keeps in a file
 
 The twenty-third, so that Ask before every write holds for what an agent was
-allowed for good (`src-tauri/src/acp/session/kept_allows.rs`).
+allowed for good (`src-tauri/crates/agent-hosting/src/acp/session/kept_allows.rs`).
 
 | | |
 |---|---|

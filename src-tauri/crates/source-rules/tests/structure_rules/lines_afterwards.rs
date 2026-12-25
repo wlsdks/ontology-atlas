@@ -12,7 +12,7 @@ const DECIDED: [(&str, &str); 2] = [
     ),
     (
         "ONLY_TAKES_AWAY",
-        "ontology_atlas::acp::conversations::operations::agent_end",
+        "agent_hosting::acp::conversations::operations::agent_end",
     ),
 ];
 

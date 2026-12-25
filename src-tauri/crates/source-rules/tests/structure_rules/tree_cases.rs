@@ -40,7 +40,7 @@ fn a_file_or_folder_named_for_a_kind_is_named() {
     }
     let right = [
         "crates/vault-edit/src/new_node.rs",
-        "src/acp/install/node/older.rs",
+        "crates/agent-hosting/src/acp/install/node/older.rs",
         "crates/granted-vault/src/operations/generated_types_tests.rs",
         "src/words_in_common.rs",
     ];
@@ -315,8 +315,8 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
         "#[cfg(test)] mod tests { fn f() { ::reqwest::Client::new() } }",
     ] {
         only(
-            &of("src/connectors.rs", text),
-            "[T24] `src/connectors.rs` names `reqwest`",
+            &of("src/automations.rs", text),
+            "[T24] `src/automations.rs` names `reqwest`",
         );
     }
     let headers =
@@ -349,8 +349,8 @@ fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
         "use model_calls as calls;",
     ] {
         only(
-            &of("src/connectors.rs", text),
-            "[T24] `src/connectors.rs` names `model_calls`",
+            &of("src/automations.rs", text),
+            "[T24] `src/automations.rs` names `model_calls`",
         );
         for lender in [
             "src/llm.rs",
@@ -383,6 +383,11 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
         ),
         (review, "use model_calls::secrets;", "model_calls::secrets"),
         (
+            "crates/agent-hosting/src/connectors.rs",
+            "use model_calls::requests::registry;",
+            "model_calls::requests::registry",
+        ),
+        (
             review,
             "use granted_vault::model_calls::meaning;",
             "granted_vault::model_calls::meaning",
@@ -413,8 +418,8 @@ fn a_command_named_past_a_front_door_is_refused() {
         );
     }
     only(
-        &of("src/connectors.rs", "use crate::llm::commands::registry;"),
-        "[T24] `src/connectors.rs` names `llm::commands`: only `lib.rs` does",
+        &of("src/automations.rs", "use crate::llm::commands::registry;"),
+        "[T24] `src/automations.rs` names `llm::commands`: only `lib.rs` does",
     );
     only(
         &of(
@@ -450,8 +455,8 @@ fn a_command_named_past_a_front_door_is_refused() {
         ),
     ] {
         only(
-            &of("src/connectors.rs", text),
-            &format!("[T24] `src/connectors.rs` names `{past}`: only `lib.rs` does"),
+            &of("src/automations.rs", text),
+            &format!("[T24] `src/automations.rs` names `{past}`: only `lib.rs` does"),
         );
     }
     for (text, door) in [
@@ -464,7 +469,7 @@ fn a_command_named_past_a_front_door_is_refused() {
         ("use crate::open_vault::*;", "open_vault"),
         ("use super::super::vault as folders;", "vault"),
     ] {
-        for place in ["src/connectors.rs", "src/lib.rs"] {
+        for place in ["src/automations.rs", "src/lib.rs"] {
             only(
                 &of(place, text),
                 &format!("[T24] `{place}` takes `{door}` under another name or whole"),
@@ -473,7 +478,7 @@ fn a_command_named_past_a_front_door_is_refused() {
     }
     assert_eq!(
         of(
-            "src/connectors.rs",
+            "src/automations.rs",
             "use crate::vault::initialize_undo_store as begin;"
         ),
         NONE
@@ -481,7 +486,7 @@ fn a_command_named_past_a_front_door_is_refused() {
     let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
-    assert_eq!(of("src/acp.rs", through_the_door), NONE);
+    assert_eq!(of("src/app_shell/deep_link.rs", through_the_door), NONE);
     let of_its_own = "use crate::open_vault::reads::Reads;";
     assert_eq!(
         of("src/open_vault/operations/folder_opened.rs", of_its_own),
@@ -494,11 +499,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
     let of = |place: &str, text: &str| front_doors::past_who_lends(&[planted_file(place, text)]);
     for (place, text, library) in [
         (
-            "src/connectors.rs",
+            "src/automations.rs",
             "use git_calls::runner::run_git;",
             "git_calls",
         ),
-        ("src/connectors.rs", "use git_calls as calls;", "git_calls"),
+        ("src/automations.rs", "use git_calls as calls;", "git_calls"),
         ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
         (
             "src/organization.rs",
@@ -506,17 +511,17 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "git_review",
         ),
         (
-            "src/connectors.rs",
+            "src/automations.rs",
             "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
             "connected_code",
         ),
         (
-            "src/acp.rs",
+            "src/app_shell/deep_link.rs",
             "use source_library::library::file_hashing;",
             "source_library",
         ),
         (
-            "src/acp/conversations/undo.rs",
+            "src/app_shell/app_log.rs",
             "use vault_archives::undo_commands::end_open_turns;",
             "vault_archives",
         ),
@@ -527,11 +532,16 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
         ),
         (
             "src/organization/hand.rs",
+            "use agent_hosting::acp::session::AcpSessions;",
+            "agent_hosting",
+        ),
+        (
+            "src/app_shell/app_log.rs",
             "use vault_agent::vault_agent_tools::AgentFolder;",
             "vault_agent",
         ),
         (
-            "src/acp/session/fix_scope.rs",
+            "src/open_vault/edit.rs",
             "use workarounds::fix_worktree::located;",
             "workarounds",
         ),
@@ -541,7 +551,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "work_screen",
         ),
         (
-            "src/connectors.rs",
+            "src/app_shell/deep_link.rs",
             "use gray_area::commands::read_gray_area_evidence;",
             "gray_area",
         ),
@@ -556,21 +566,23 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
         assert_eq!(of(place, lent), NONE);
     }
     assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
-    assert_eq!(of("src/connectors.rs", "use crate::git::run_local;"), NONE);
+    assert_eq!(of("src/automations.rs", "use crate::git::run_local;"), NONE);
     let of_the_root = "use crate::workarounds::fix_worktree::located;";
-    assert_eq!(of("src/acp/session/fix_scope.rs", of_the_root), NONE);
+    assert_eq!(of("src/open_vault/edit.rs", of_the_root), NONE);
+    let of_the_crate = "use crate::acp::session::AcpSessions;";
+    assert_eq!(of("src/app_shell/app_log.rs", of_the_crate), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";
-    assert_eq!(of("src/connectors.rs", counted), NONE);
+    assert_eq!(of("src/automations.rs", counted), NONE);
 }
 
 #[test]
 fn the_vaults_crate_is_asked_by_the_name_the_root_gives_it() {
     let of = |place: &str, text: &str| front_doors::past_the_vault(&[planted_file(place, text)]);
     for (place, text) in [
-        ("src/connectors.rs", "use granted_vault::GrantedVault;"),
-        ("src/connectors.rs", "use granted_vault as folders;"),
+        ("src/automations.rs", "use granted_vault::GrantedVault;"),
+        ("src/automations.rs", "use granted_vault as folders;"),
         (
-            "src/connectors.rs",
+            "src/automations.rs",
             "fn f() { ::granted_vault::launch::initialize(a, b, c) }",
         ),
         (

@@ -1,6 +1,6 @@
 //! T13 (`docs/architecture/ai-extension.md` 6): the protocol, the turn engine and the judge name no
-//! agent program, nor a field only one of them sends. The app crate and the page still do in the files
-//! listed here, a list that only shrinks.
+//! agent program, nor a field only one of them sends. The app crate, `agent-hosting` and the page still
+//! do in the files listed here, a list that only shrinks.
 #![expect(
     clippy::disallowed_methods,
     reason = "the test reads the source of other crates"
@@ -78,21 +78,21 @@ fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
 
 /// What still asks "is it this program?" of an id, instead of asking the program's file.
 const STILL_NAMES_ONE: &[&str] = &[
+    "src-tauri/crates/agent-hosting/src/acp/detection.rs",
+    "src-tauri/crates/agent-hosting/src/acp/detection/login_probe.rs",
+    "src-tauri/crates/agent-hosting/src/acp/install/answers.rs",
+    "src-tauri/crates/agent-hosting/src/acp/install/cli.rs",
+    "src-tauri/crates/agent-hosting/src/acp/isolation.rs",
+    "src-tauri/crates/agent-hosting/src/acp/isolation/copied_sign_in.rs",
+    "src-tauri/crates/agent-hosting/src/acp/isolation/current_login.rs",
+    "src-tauri/crates/agent-hosting/src/acp/isolation/login_lock.rs",
+    "src-tauri/crates/agent-hosting/src/acp/isolation/sign_in.rs",
+    "src-tauri/crates/agent-hosting/src/acp/launch/runtime_environment.rs",
+    "src-tauri/crates/agent-hosting/src/acp/runtime.rs",
+    "src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs",
+    "src-tauri/crates/agent-hosting/src/acp/session/registry.rs",
+    "src-tauri/crates/agent-hosting/src/acp/session/start.rs",
     "src-tauri/crates/work-screen/src/work_status/worktrees.rs",
-    "src-tauri/src/acp/detection.rs",
-    "src-tauri/src/acp/detection/login_probe.rs",
-    "src-tauri/src/acp/install/answers.rs",
-    "src-tauri/src/acp/install/cli.rs",
-    "src-tauri/src/acp/isolation.rs",
-    "src-tauri/src/acp/isolation/copied_sign_in.rs",
-    "src-tauri/src/acp/isolation/current_login.rs",
-    "src-tauri/src/acp/isolation/login_lock.rs",
-    "src-tauri/src/acp/isolation/sign_in.rs",
-    "src-tauri/src/acp/launch/runtime_environment.rs",
-    "src-tauri/src/acp/runtime.rs",
-    "src-tauri/src/acp/session/fix_scope.rs",
-    "src-tauri/src/acp/session/registry.rs",
-    "src-tauri/src/acp/session/start.rs",
     "src/features/acp-doctor/ui/use-agent-doctor.tsx",
     "src/features/acp-session/model/quiet-turn/quiet-session.ts",
     "src/features/acp-session/model/turns/told-work.ts",
@@ -122,6 +122,7 @@ fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     let mut found = Vec::new();
     for (folder, endings) in [
         ("src-tauri/src", &["rs"][..]),
+        ("src-tauri/crates/agent-hosting/src", &["rs"]),
         ("src-tauri/crates/work-screen/src", &["rs"]),
         ("src", &["ts", "tsx"]),
     ] {

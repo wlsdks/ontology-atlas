@@ -530,7 +530,7 @@
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/host.rs"
+        "file": "src-tauri/crates/agent-hosting/src/acp/conversations/host.rs"
       }
     ],
     "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."
@@ -557,7 +557,7 @@
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/host.rs"
+        "file": "src-tauri/crates/agent-hosting/src/acp/conversations/host.rs"
       }
     ],
     "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."

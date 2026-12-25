@@ -2,17 +2,11 @@
 //! `model_calls::secrets`'.
 
 use crate::blocking::run_blocking;
-pub(crate) use model_calls::secrets::{
-    CLEAR_FAILED, Step, StoreFailure, StoredKey, is_cleared, keyring_failure, store_failure,
-    store_failure_error,
-};
-#[cfg(test)]
-pub(crate) use model_calls::secrets::{
-    KEPT_ON_DELETE, SERVICE, command_answers, read_secret, test_key_store,
-};
 use model_calls::secrets::{
     SecretStatus, secret_clear_blocking, secret_set_blocking, secret_status_blocking,
 };
+#[cfg(test)]
+use model_calls::secrets::{command_answers, read_secret, test_key_store};
 
 // A release whose keys go to the store in memory would lose each of them as it quits.
 #[cfg(not(any(test, debug_assertions)))]

@@ -1,0 +1,10 @@
+# Lines outside `keychain.rs` whose string literal holds the program's name as data, never as a
+# program to run: `path: exact trimmed text`, checked by the keychain scan (`../keychain_scan.rs`). An
+# entry matches wherever its line moves; an edited line is flagged again and looked at.
+
+# A repository guide's file stem that discovery refuses as Markdown (`SECURITY.md`).
+crates/source-library/src/library/discovery_rules.rs: "security",
+# The console-window scan's list of programs that never open a Windows console...
+src/child_process/no_console.rs: "\"/usr/bin/security\"",
+# ...and a fixture line of that scan.
+src/child_process/no_console.rs: r#"let b = Command::new(program_for("security"));"#,

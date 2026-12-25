@@ -12,10 +12,10 @@
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` lends the first, and
-//! `git-review` beside it; the root the two modules of the second, and no other module writes their
-//! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness` and
-//! `work-screen` too, `workarounds` whole, and those of `vault-agent`, whose turn of a model
-//! `src/llm.rs` lends.
+//! `git-review` beside it; the root `code_reader` of the second, and no other module writes their
+//! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness`,
+//! `agent-hosting` and `work-screen` too, `workarounds` whole, and those of `vault-agent`, whose turn of
+//! a model `src/llm.rs` lends.
 //! `gray-area` it lends to none: the root alone wires it.
 
 use std::collections::BTreeSet;
@@ -37,7 +37,8 @@ const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it. A crate that leaves the
 /// app adds its line, with what `src/llm.rs` lent it.
-const TAKEN_BY_CRATES: [(&str, &[&str]); 3] = [
+const TAKEN_BY_CRATES: [(&str, &[&str]); 4] = [
+    ("agent-hosting", &["fetch", "http", "secrets"]),
     (
         "git-review",
         &["chat", "fetch", "http", "llm_audit", "requests", "verify"],
@@ -64,14 +65,11 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 10] = [
+const LENT: [(&str, Option<&str>, &str); 11] = [
+    ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
     ("git_calls", Some("git"), "`crate::git`"),
     ("git_review", Some("git"), "`crate::git`"),
-    (
-        "connected_code",
-        None,
-        "`crate::harness_source` or `crate::code_reader`",
-    ),
+    ("connected_code", None, "`crate::code_reader`"),
     (
         "source_library",
         None,

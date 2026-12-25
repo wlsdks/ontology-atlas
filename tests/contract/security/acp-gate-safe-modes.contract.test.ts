@@ -127,7 +127,7 @@ describe('work mode list: nothing that removes the gate is offered', () => {
 
 /**
  * Arrays are transcribed from the exact adapter release; asserting the version against
- * `src-tauri/src/acp-registry.json` turns a bump red so the arrays are re-transcribed.
+ * `src-tauri/crates/agent-hosting/src/acp-registry.json` turns a bump red so the arrays are re-transcribed.
  */
 const TRANSCRIBED_FROM = {
   /**
@@ -154,7 +154,7 @@ const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
 
 function registryLaunchPackage(id: string): string | null {
   const registry = JSON.parse(
-    readFileSync(join(REPO_ROOT, 'src-tauri/src/acp-registry.json'), 'utf8'),
+    readFileSync(join(REPO_ROOT, 'src-tauri/crates/agent-hosting/src/acp-registry.json'), 'utf8'),
   ) as { agents: Array<{ id: string; launch?: { package?: string } }> };
   return registry.agents.find((agent) => agent.id === id)?.launch?.package ?? null;
 }

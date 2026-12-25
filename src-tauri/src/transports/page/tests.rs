@@ -20,7 +20,6 @@ use crate::acp::session::AcpSessions;
 
 pub(crate) mod acts;
 #[cfg(unix)]
-pub(crate) mod pressed;
 mod streams;
 
 /// The process has one page mint, so every transport here shares it.

@@ -92,6 +92,7 @@ members = [
   "crates/agent-harness",
   "crates/vault-agent",
   "crates/workarounds",
+  "crates/agent-hosting",
   "crates/changed-file",
 ]
 
@@ -165,6 +166,9 @@ test = false
 tauri-build = { version = "2.8.1", features = [] }
 
 [dev-dependencies]
+tempfile = "3"
+# The store in memory that the tests of a key reach (`src/secrets.rs`).
+keyring-core = "1.1"
 tauri = { version = "2.13.1", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
@@ -173,11 +177,12 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
-# A path as Git takes it, for a test's fix (`src/acp/session/fix_scope/fixture.rs`).
-dunce = "1.0"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder" }
+# Conversations whose programs a test speaks for, and no keychain. No build that ships has them
+# (`crates/agent-hosting/src/acp/isolation/keychain.rs`).
+agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
 workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
 # No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
@@ -222,10 +227,6 @@ test-acts = { path = "crates/test-acts" }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [dependencies]
-# An empty folder only this user can write, in which `claude` is asked whether the whole computer is
-# signed in: in a folder of a guessable name another user of a Linux computer could put settings
-# first. MIT OR Apache-2.0. The app already links this version, through its other crates.
-tempfile = "3"
 # 2.13 is the floor: the tray's `icon_templated` arrives there. Before 2.11.6 another webview could
 # read queued channel payloads (GHSA-w28w-mhc8-qvjv).
 # `macos-private-api` sets two private WebKit keys: `drawsBackground` off, so the window's canvas
@@ -239,9 +240,6 @@ uuid = { version = "1", features = ["serde", "v4"] }
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 # 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
-# Reads a project's own Codex settings the way Codex does, before its question is left out. Tauri
-# already brings this version; MIT OR Apache-2.0.
-toml = "1.2.3"
 # sha2 0.11 picks the ARMv8 SHA-256 instructions at run time (0.10 did only with `asm`): 6.5x
 # measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
 # `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.
@@ -259,8 +257,7 @@ unicode-segmentation = "1"
 futures-util = "0.3"
 # `rt-multi-thread` (Tauri's runtime already has it) names `block_in_place`, which lets a synchronous
 # caller drive an HTTP request on that runtime from a worker thread.
-# `signal` tells of an exited agent, in place of asking for it; `process` already brings its crate.
-tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "sync", "time"] }
 # Every HTTP request the app makes (`crates/model-calls/src/http.rs`), in place of a spawned system curl: the
 # reqwest 0.13 the updater links, over rustls with the OS trust store through
 # rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did under
@@ -303,11 +300,9 @@ atlas-contract = { path = "crates/atlas-contract" }
 machine-calls = { path = "crates/machine-calls" }
 # Whether what an agent asks for goes without the person.
 turn-judge = { path = "crates/turn-judge" }
-# The conversations with an agent that the app holds (`src/acp/conversations.rs`). Workspace crates
-# whose dependencies are all linked here; no new third-party crate.
+# What the check of a document tells the conversation (`src/lib.rs`).
 turn-engine = { path = "crates/turn-engine" }
 agent-protocol = { path = "crates/agent-protocol" }
-agent-programs = { path = "crates/agent-programs" }
 # The one owner of which processes run, for everything that shows them.
 machine-facts = { path = "crates/machine-facts" }
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
@@ -347,12 +342,12 @@ agent-harness = { path = "crates/agent-harness" }
 vault-agent = { path = "crates/vault-agent" }
 # The count of a repository's workarounds and the worktrees their fixes are made in.
 workarounds = { path = "crates/workarounds" }
+# The agent programs Atlas hosts and the servers they are handed: `lib.rs` names its two modules.
+agent-hosting = { path = "crates/agent-hosting" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"
-# What an agent turn changed, kept so the person can put it back without Git.
-agent-undo = { path = "crates/agent-undo" }
 # The one implementation of what the MCP server also answers: git reads and where a cited
 # path is placed (`src/automations/map_check.rs`). Neither depends on tauri or an async runtime.
 hardened-git = { path = "crates/hardened-git" }
@@ -392,8 +387,6 @@ folder-projects = { path = "crates/folder-projects" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
-# What a secret looks like, named to the MCP server list (`src/connectors.rs`).
-secret-text = { path = "crates/secret-text" }
 # The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
 # server writes with. A workspace crate whose dependencies are all linked above; no new crate.
 vault-edit = { path = "crates/vault-edit" }
@@ -418,10 +411,6 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 # not exist for mobile targets.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
-# Key storage: keyring-core with one store crate per system below, MIT OR Apache-2.0. `secrets.rs`
-# builds the store inside each key operation and never sets a process-wide default, so on Linux
-# every call opens its own Secret Service session and a restarted provider stays reachable.
-keyring-core = "1.1"
 # Registers `ontology-atlas://` with the OS so a vendor page's "Add to Atlas" button can reach the
 # installed app. Official Tauri plugin, MIT OR Apache-2.0, same workspace and release train as the
 # updater, process, log, window-state and single-instance plugins already here — no new publisher.

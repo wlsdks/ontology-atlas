@@ -1,6 +1,6 @@
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 
-/** Rust's `NotCleared` (`src-tauri/src/acp/clearing.rs`): why Remove or Reconnect did not finish. */
+/** Rust's `NotCleared` (`src-tauri/crates/agent-hosting/src/acp/clearing.rs`): why Remove or Reconnect did not finish. */
 export type ClearingError = { chatsEnded: boolean } & (
   | { code: 'busy'; folder: string }
   | { code: 'installing'; runtimeId: string }

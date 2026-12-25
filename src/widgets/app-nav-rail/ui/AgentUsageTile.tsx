@@ -10,7 +10,7 @@ import {
   type AgentUsage,
   type LimitLevel,
 } from '@/entities/agent-usage';
-import registry from '@/src-tauri/src/acp-registry.json';
+import registry from '@/src-tauri/crates/agent-hosting/src/acp-registry.json';
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
