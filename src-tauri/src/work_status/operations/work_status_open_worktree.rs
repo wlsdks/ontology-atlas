@@ -81,7 +81,7 @@ fn pulse_of(
     budget: &Budget,
 ) -> Option<crate::work_status::file_pulse::counts::WorktreePulse> {
     use crate::work_status::file_pulse::{git_checks, pulse_of};
-    let open_file_limit = crate::app_shell::open_file_limit::soft_open_file_limit();
+    let open_file_limit = machine_calls::open_files::soft_open_file_limit();
     pulse_of(listed, id, open_file_limit, git_checks(budget))
 }
 

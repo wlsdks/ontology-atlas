@@ -51,7 +51,7 @@ impl Fetches<WorkStatusFilePulse> for Running {
                 file_pulse::pulse_read(
                     worktree_folders(&root),
                     &input.worktree_ids,
-                    crate::app_shell::open_file_limit::soft_open_file_limit(),
+                    machine_calls::open_files::soft_open_file_limit(),
                     file_pulse::git_checks(budget),
                 )
             }))
