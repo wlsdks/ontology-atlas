@@ -5,6 +5,7 @@ use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
+use vault_document::tail_of;
 
 use super::reading::ReaderLanguage;
 use crate::FolderRows;
@@ -67,7 +68,7 @@ pub(super) fn documents_order(
         });
         let folders = rows.folders.iter().map(|&path| TreeEntry {
             path,
-            name: tail(path),
+            name: tail_of(path),
             kind: TreeEntryKind::Folder,
         });
         (*path, folders.chain(notes).collect())
@@ -110,19 +111,16 @@ fn folders(folder: &FolderRows) -> BTreeMap<&str, TreeRows<'_>> {
     let app_order = ReaderLanguage::Ko.names();
     for rows in folders.values_mut() {
         rows.folders
-            .sort_by(|left, right| app_order.compare_total(tail(left), tail(right)));
-        rows.notes
-            .sort_by(|left, right| app_order.compare_total(tail(&left.slug), tail(&right.slug)));
+            .sort_by(|left, right| app_order.compare_total(tail_of(left), tail_of(right)));
+        rows.notes.sort_by(|left, right| {
+            app_order.compare_total(tail_of(&left.slug), tail_of(&right.slug))
+        });
     }
     folders
 }
 
 fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(above, _)| above)
-}
-
-fn tail(path: &str) -> &str {
-    path.rsplit_once('/').map_or(path, |(_, name)| name)
 }
 
 /// Every folder's rows by path, for the test that they are the ones the page was sent.

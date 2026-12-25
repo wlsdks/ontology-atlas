@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::frontmatter::Value;
 use crate::loaded_document::{DisplayTitle, FileReadError, LoadedDocument};
-use crate::reference_index::{ReferenceIndex, Resolution};
+use crate::reference_index::{ReferenceIndex, Resolution, tail_of};
 use crate::relations::neighbor_refs;
 use crate::schema::is_node_uid;
 use crate::vault_names::VaultNames;
@@ -250,7 +250,7 @@ impl ReferrerTable {
         for needle in [
             target_slug,
             resolved_target,
-            target_slug.rsplit('/').next().unwrap_or(target_slug),
+            tail_of(target_slug),
             resolved_target
                 .rsplit('/')
                 .next()
@@ -340,7 +340,7 @@ mod tests {
         for needle in [
             target_slug,
             resolved_target,
-            target_slug.rsplit('/').next().unwrap_or(target_slug),
+            tail_of(target_slug),
             resolved_target
                 .rsplit('/')
                 .next()

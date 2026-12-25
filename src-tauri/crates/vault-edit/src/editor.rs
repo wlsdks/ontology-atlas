@@ -24,10 +24,10 @@ use regex::{Captures, Regex};
 use vault_document::schema::{
     Currentness, REVIEWED_DIGEST_KEY, is_node_uid, review_currentness, review_digest,
 };
-use vault_document::{Document, LoadedDocument, RawShape};
+use vault_document::{Document, LoadedDocument, RawShape, tail_of};
 
 use crate::backlink_rewrite::{
-    KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten, tail,
+    KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten,
 };
 use crate::document_edit::{
     EditRefusal, KeyChange, apply, edit_frontmatter, new_file, replace_body,
@@ -406,16 +406,16 @@ pub fn editor_plan_redirect(
     if !renaming && target_kind.is_none() {
         return plan;
     }
-    let from_tail = tail(from);
+    let from_tail = tail_of(from);
     let tail_owners = documents
         .iter()
-        .filter(|document| tail(document.slug()) == from_tail)
+        .filter(|document| tail_of(document.slug()) == from_tail)
         .count();
     let names = Names {
         from,
         to,
         from_tail,
-        to_tail: tail(to),
+        to_tail: tail_of(to),
         can_rewrite_tail: tail_owners == 1
             && documents.iter().any(|document| document.slug() == from),
     };

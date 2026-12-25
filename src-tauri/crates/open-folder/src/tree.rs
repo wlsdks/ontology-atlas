@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use crate::keyed_lists::KeyedLists;
 use crate::message::KeyedSplice;
-use crate::note::tail;
 use crate::order;
 use crate::rows::{DocumentRow, TreeRow, TreeRowType};
 use crate::splices::RowKey;
+use vault_document::tail_of;
 
 /// The folder a path lies in; the root is the empty path.
 fn parent(path: &str) -> &str {
@@ -29,7 +29,7 @@ fn row_order(left: &TreeRow, right: &TreeRow) -> Ordering {
 
 fn folder_row(path: &Arc<str>) -> TreeRow {
     TreeRow {
-        name: tail(path).into(),
+        name: tail_of(path).into(),
         path: path.clone(),
         row_type: TreeRowType::Dir,
         slug: None,
@@ -39,7 +39,7 @@ fn folder_row(path: &Arc<str>) -> TreeRow {
 
 fn note_row(note: &DocumentRow) -> TreeRow {
     TreeRow {
-        name: tail(&note.slug).into(),
+        name: tail_of(&note.slug).into(),
         path: note.slug.clone(),
         row_type: TreeRowType::Doc,
         slug: Some(note.slug.clone()),

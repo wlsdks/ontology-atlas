@@ -13,7 +13,7 @@ use confined_files::{ModifiedTime, unwritable_slug_reason};
 use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::{Captures, Regex};
 use vault_document::schema::{CONTAINMENT_LISTS, GRAPH_ARRAY_KEYS, containment_list};
-use vault_document::{Document, LoadedDocument};
+use vault_document::{Document, LoadedDocument, tail_of};
 
 use crate::document_edit::EditRefusal;
 use crate::held_value::{NOTES_KEY, held_notes};
@@ -126,10 +126,6 @@ impl std::error::Error for RedirectRefusal {}
 
 fn composed(text: &str) -> Cow<'_, str> {
     ComposingNormalizerBorrowed::new_nfc().normalize(text)
-}
-
-pub(crate) fn tail(slug: &str) -> &str {
-    slug.rsplit('/').next().unwrap_or(slug)
 }
 
 pub(crate) struct Names<'a> {
@@ -405,16 +401,16 @@ pub fn plan_redirect(
     if !renaming && redirect.target_kind.is_none() {
         return Ok(plan);
     }
-    let from_tail = tail(redirect.from);
+    let from_tail = tail_of(redirect.from);
     let tail_owners = documents
         .iter()
-        .filter(|document| tail(document.slug()) == from_tail)
+        .filter(|document| tail_of(document.slug()) == from_tail)
         .count();
     let names = Names {
         from: redirect.from,
         to: redirect.to,
         from_tail,
-        to_tail: tail(redirect.to),
+        to_tail: tail_of(redirect.to),
         can_rewrite_tail: tail_owners == 1
             && documents
                 .iter()
@@ -601,8 +597,8 @@ mod tests {
         Names {
             from,
             to,
-            from_tail: tail(from),
-            to_tail: tail(to),
+            from_tail: tail_of(from),
+            to_tail: tail_of(to),
             can_rewrite_tail,
         }
     }

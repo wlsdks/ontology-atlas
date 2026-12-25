@@ -110,7 +110,7 @@ fn source_row(found: &WalkedFile<'_>) -> Option<SourceFileRow> {
 
 pub(crate) fn source(relative: &str, bytes: u64, mtime: i64) -> SourceFileRow {
     let path = nfc(relative);
-    let name = crate::note::tail(&path);
+    let name = vault_document::tail_of(&path);
     // The extension is the path's: `sources/v1.2/plan` has none its name shows, and the app says
     // `2/plan` of it all the same.
     let format = path
