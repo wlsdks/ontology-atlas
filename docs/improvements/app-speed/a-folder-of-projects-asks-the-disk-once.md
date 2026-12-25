@@ -39,9 +39,10 @@ The time on Windows after the change is on the pull request, where the whole Win
 
 ## What it can miss
 
-A folder that is replaced by a link in the few milliseconds of one look is not noticed by that look. The next
-look asks anew. The questions before were also asked one after the other, so there was such a moment before
-too, only shorter.
+A folder that is replaced by a link while one look at it runs is not noticed by that look. A look takes well
+under a millisecond, and as long as the disk hangs on a disk that does; Atlas then drops its answer. The next look
+asks anew. The questions before were also asked one after the other, so there was such a moment before too, only
+shorter.
 
 ## Where the idea came from
 
