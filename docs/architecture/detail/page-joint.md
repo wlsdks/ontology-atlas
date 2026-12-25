@@ -25,9 +25,9 @@ number this file adds has an id that starts with `pj-` and is listed in section 
 
 ---
 
-**What runs today.** Of the client, `call`, `offer` and `press` (`src/shared/lib/atlas-client/`), the generated
+**What runs today.** Of the client, `call`, `offer`, `press` and `openStream` (`src/shared/lib/atlas-client/`), the generated
 types, one sentence table for failures, and the fake that the compiler checks. `useFact`, `useAct`,
-`openStream`, `whenKnown`, `FactView` and `treatmentOf` do not exist. The rules marked *Withdrawn with S08*
+`whenKnown`, `FactView` and `treatmentOf` do not exist. The rules marked *Withdrawn with S08*
 are the plan for the day the first signal is built; streams come with S16.
 
 ## 1. What was wrong on 2026-12-21
@@ -778,16 +778,18 @@ architecture test: "`sessionStorage` is written in `x.ts`: pending work is asked
 ### R-PAGE-22. Content that flows is consumed through the client, in order or not at all
 
 **Rule.** `openStream` attaches to a stream. The first frame is a snapshot: the whole present
-state. Each later frame has a sequence number one above the last. The client acknowledges what
-it has handed on. On a gap, a frame out of order, or more than Q27 not acknowledged, the client
-drops what it has, detaches and attaches again from a new snapshot. It never patches a hole, and a
-screen never sees a frame out of order. One item larger than the cap is sent in parts by the
-stream's owner ([events.md](../events.md) owns that rule); the client joins the parts before a
-screen sees the item.
+state. Each later item has a position one above the last; a later snapshot replaces everything. The
+client acknowledges what it has handed on, and past Q27 not acknowledged the owner waits
+([events.md](../events.md), section 7, owns that rule). On a gap, a frame out of order or an end by the
+owner, the client drops what it has, detaches and attaches again from a new snapshot: at once the first
+time, then after a growing pause while no item comes. It never patches a hole, and a screen never sees
+an item out of order. A body larger than the cap comes as a marker, and the client reads its parts
+before a screen sees it.
 
 **Example.** A conversation's events are a stream. The page hangs for a second; Rust stops at
-256 KiB not acknowledged (Q27) and ends the attachment; the client attaches again, receives the
-conversation as it is now, and the screen redraws once. Today the page buffers early events itself
+256 KiB not acknowledged (Q27) and keeps the newest items for whoever is behind. The page wakes and
+acknowledges, and the next items follow; had it hung for longer, the conversation as it is now follows
+instead, and the screen redraws once. Today the page buffers early events itself
 with its own two bounds and stops the agent on overflow
 (`src/shared/lib/agent-chat/tauri-acp.ts:295-296`, `:305-315`); in the target the overflow costs a
 redraw, not the conversation.
@@ -796,10 +798,15 @@ redraw, not the conversation.
 and a patch protocol that asks for the missing frames (a second, rarely run path whose bugs show
 only under load). Starting again from a snapshot is the one path, and it is run on every attach.
 
-**Held by.** The client's property test: for any interleaving of frames, drops and reattachments,
-the screen's fold equals the fold of a fresh attachment. Committed frames, as for signals
-(R-PAGE-13): one recorded stream with a restart in it, replayed on the page. The lint of R-PAGE-1
-(`Channel` is imported only in the client).
+**Limit.** Tauri's `Channel` puts messages in order itself and says nothing of one that never comes: a
+frame over 8 KiB, which the page fetches, whose fetch fails leaves the stream still until it is opened
+again. A reload is not such a case, since it ends the attachment.
+
+**Held by.** The client's property test (`open-stream.test.ts`): for any interleaving of frames lost,
+swapped or repeated, ends and reattachments, the screen's fold equals the owner's present. The owner's
+own (`actor-kit`, `stream/tests.rs`), for any order of publish, send, acknowledge, stop and attach. The
+list of the files that took a `Channel` before the client had streams, which only shrinks
+(`page-bridges.contract.test.ts`).
 
 ---
 

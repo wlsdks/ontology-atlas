@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 125 enforced, 5 ratcheted, 85 planned, 17 review, 44 withdrawn
+276 rows: 126 enforced, 5 ratcheted, 84 planned, 17 review, 44 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ from its rows:
 | OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 0 | 6 |
-| PAGE | 6 | 1 | 3 | 3 | 9 | 22 |
+| PAGE | 7 | 1 | 2 | 3 | 9 | 22 |
 | JOINT | 1 | 0 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
 | EVT | 1 | 0 | 3 | 1 | 5 | 10 |
@@ -330,7 +330,7 @@ commit.
 | R-PAGE-19 | [page-joint.md 9](page-joint.md) | type; suite | "[R-PAGE-19] a press whose answer was lost is unknown" | enforced (`src/shared/lib/atlas-client/act.test.tsx`) | new |
 | R-PAGE-20 | [page-joint.md 9](page-joint.md) | architecture test | "[R-PAGE-20] `sessionStorage` is written in `<file>`: pending work is asked from Rust with `pending_for_window`" | planned, S16 | new |
 | R-PAGE-21 | [page-joint.md 8](page-joint.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
-| R-PAGE-22 | [page-joint.md 10](page-joint.md) | suite; lint | "[R-PAGE-22] `Channel` is imported outside the client: use `openStream`" | planned, S16 | new |
+| R-PAGE-22 | [page-joint.md 10](page-joint.md) | suite; ratchet | "[R-PAGE-22] `Channel` is taken outside the client in `<file>`: declare a stream and read it with `openStream`" | enforced (`open-stream.test.ts`, `page-bridges.contract.test.ts`); the channels older than the client are its list | new |
 
 ### The joint map ([joints.md](joints.md))
 

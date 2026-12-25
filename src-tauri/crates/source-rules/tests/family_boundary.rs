@@ -68,7 +68,7 @@ const FAMILY: [(&str, &[&str]); 46] = [
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
-    ("actor-kit", &["atlas-contract", "tokio"]),
+    ("actor-kit", &["atlas-contract", "serde_json", "tokio"]),
     (
         "act-door",
         &[

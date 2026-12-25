@@ -30,6 +30,8 @@ name = "actor-kit"
 version = "0.1.0"
 dependencies = [
  "atlas-contract",
+ "proptest",
+ "serde_json",
  "tokio",
 ]
 

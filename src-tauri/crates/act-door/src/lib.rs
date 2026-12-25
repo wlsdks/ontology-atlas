@@ -5,12 +5,16 @@ mod claim;
 mod door;
 mod failure;
 mod list;
+mod opens;
 mod performs;
 mod turns;
+
+pub use actor_kit::{Attached, Attachment, Position, StreamOwner};
 
 pub use act_log::{LineFollows, LineStands, Record, Unended};
 pub use caller::{Caller, PageMint};
 pub use catalogue::acts::PendingPress;
+pub use catalogue::streams::StreamAsk;
 pub use catalogue::{
     AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, PendingFetch,
 };
@@ -18,5 +22,6 @@ pub use claim::Claim;
 pub use door::changes::{Cleared, OnStep, Step};
 pub use door::{Door, OfferId, RuleHalt};
 pub use failure::{Defect, Failure};
+pub use opens::Opens;
 pub use performs::{Became, EffectOf, OfferOf, Offered, Performs};
 pub use turns::{Drained, Turn, Turns};

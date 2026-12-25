@@ -46,9 +46,9 @@ function overBudget(made, allowed) {
 
 describe('what a scaffold writes in the repository as it is', () => {
   const quality = readFileSync(path.join(ROOT, 'docs/architecture/quality-and-budgets.md'), 'utf8');
-  const next = budget(quality, 'a query, a fetch or a cue of a domain in the catalogue');
+  const next = budget(quality, 'a query, a fetch, a cue or a stream of a domain in the catalogue');
   const cases = [
-    ...domains(ROOT).flatMap(({ id, contract }) => ['query', 'fetch', 'cue'].map((kind) => [{ ...ASK, domain: id, ...(contract && { feature: true }), kind, name: 'scaffold_trial_rows' }, next])),
+    ...domains(ROOT).flatMap(({ id, contract }) => ['query', 'fetch', 'cue', 'stream'].map((kind) => [{ ...ASK, domain: id, ...(contract && { feature: true }), kind, name: 'scaffold_trial_rows' }, next])),
     [{ ...NEW_DOMAIN, name: 'scaffold_trial_rows' }, budget(quality, 'the first of a new domain')],
     [{ ...ASK, domain: 'work-status', kind: 'act', changes: 'no-way-back', name: 'scaffold_trial_rows' }, budget(quality, 'An act')],
     [{ ...ASK, domain: 'git', kind: 'act', changes: 'repository', name: 'scaffold_trial_rows' }, budget(quality, "A change under a repository's turn")],
@@ -194,6 +194,15 @@ describe('what changes something', () => {
     make({ ...NEW_DOMAIN, ...ACT });
     assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Acts extends TrialFactsActs \{\}$/m);
     assert.doesNotMatch(read('src/shared/lib/atlas-client/call.ts'), /no act is listed yet/);
+  });
+
+  it('that flows joins the page\'s map of streams, and says how it is published and read', () => {
+    const { root, make, once, read } = planted();
+    const stream = { ...ASK, ...NEW_DOMAIN, kind: 'stream' };
+    assert.match(nextSteps(plan(stream, root), stream), /NEVER_WAITS[\s\S]*`publish\(item\)`[\s\S]*`openStream\('shelf_notes'/);
+    make({ ...NEW_DOMAIN, kind: 'stream' });
+    once('src-tauri/crates/trial-facts/src/operations/shelf_notes.rs', 'impl Opens<ShelfNotes> for Reads {');
+    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Streams extends TrialFactsStreams \{\}$/m);
   });
 
   it('of a repository is a command that holds its turn, in the module that owns it', () => {
