@@ -1,6 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { HostedVerdict } from '@/shared/contract/vault';
+import type { HostedVerdict } from '@/shared/contract/agents';
 import { isUndoReady } from '@/shared/lib/agent-undo';
 import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
@@ -14,11 +14,9 @@ import { readToolConceptArgument } from '../tool-calls/tool-targets';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
 import { askedTarget } from './asked-target';
-import { isCodeFolderLookup } from './code-folder-read';
-import { fixWorktreeEdit } from './fix-worktree-edit';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { refuseOpenAsk } from './refuse-open-ask';
-import { ASKS, writeVerdict } from './write-verdict';
+import { ASKS, requestVerdict } from './request-verdict';
 import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface PendingPermission {
@@ -70,6 +68,8 @@ export interface PermissionAskSession {
   runtimeId: string;
   vaultRoot: string | null;
   mcpServers: unknown[] | undefined;
+  /** Atlas's id of the running agent program. */
+  acpSessionRef: RefObject<string | null>;
   approvalSettleMs: number;
   generationRef: RefObject<number>;
   statusRef: RefObject<AcpSessionStatus>;
@@ -124,6 +124,7 @@ export function askPermission(
     runtimeId,
     vaultRoot,
     mcpServers,
+    acpSessionRef,
     approvalSettleMs,
     generationRef,
     statusRef,
@@ -226,9 +227,9 @@ export function askPermission(
       // A screen's rule may still refuse or ask for a fitting document, never allow it unasked.
       if (organizationFits !== null && typeof decided === 'string') decided = null;
     }
-    const mayGoUnasked = decided === null && arrivalTurn !== null && !readOnlyTurn && withoutCardAtArrival && writesWithoutCardNow();
-    const ruled = mayGoUnasked && allowsOnce.length === 1
-      ? await writeVerdict(request, { vaultRoot, mcpServers, organizationFits, turn: arrivalTurn })
+    const judgedIn = { acpSessionId: acpSessionRef.current, vaultRoot, atlasServer: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null };
+    const ruled = decided === null && arrivalTurn !== null && allowsOnce.length > 0
+      ? await requestVerdict(request, judgedIn, { organizationFits, turn: arrivalTurn })
       : ASKS;
     if (closed()) return REFUSED;
     return presentDecided(decided, ruled, pageFits);
@@ -249,30 +250,24 @@ export function askPermission(
       return;
     }
     // After the surface's own rule, so a round that refuses outside paths still refuses this one.
-    const codeFolderAllow = decided === null && origin.turn
-      && isCodeFolderLookup(request, hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null)
-      ? allowsOnce[0]
-      : undefined;
-    if (codeFolderAllow) {
-      resolve({ optionId: codeFolderAllow.optionId });
+    if (ruled.kind === 'reads') {
+      resolve({ optionId: allowsOnce[0].optionId });
       return;
     }
     // Asked again here: the switch or the mode may have moved while Rust answered. A plan-mode turn
     // runs nothing to apply.
-    const settingAllows = withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan';
+    const settingAllows = !readOnlyTurn && withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan';
     // In a fix's own worktree an edit applies without a card under the same setting as vault writes;
     // deleting the worktree undoes it, so it waits for no restore point.
-    const fixEdit = decided === null && origin.turn && !readOnlyTurn && settingAllows ? fixWorktreeEdit(request) : null;
-    const fixAllow = fixEdit !== null ? allowsOnce[0] : undefined;
-    if (fixEdit !== null && fixAllow) {
+    if (ruled.kind === 'edits-fix' && settingAllows) {
       resolve({
-        optionId: fixAllow.optionId,
+        optionId: allowsOnce[0].optionId,
         bySetting: true,
-        whenSent: () => push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: fixEdit }),
+        whenSent: () => push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: ruled.target }),
       });
       return;
     }
-    const verdict = settingAllows ? ruled : ASKS;
+    const verdict = settingAllows && allowsOnce.length === 1 && ruled.kind !== 'edits-fix' ? ruled : ASKS;
     // Without a restore point a write applied unasked could not be taken back, so the turn asks and says why once.
     const undoMissing = verdict.kind !== 'asks' && origin.turn !== null && !isUndoReady(origin.turn.sessionId);
     if (undoMissing && arrivalTurn && !arrivalTurn.undoNoticeShown) {

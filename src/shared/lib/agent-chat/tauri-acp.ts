@@ -193,60 +193,6 @@ export async function stopAcpSession(sessionId: string): Promise<void> {
 }
 
 /**
- * `allow-inside-vault-hidden`: inside, but a component below the root starts with `.` once links resolve.
- * `allow-inside-code-folder`: outside the vault, inside the one code folder it is bound to, never a dot
- * or secret-named path; Rust answers it only when the vault answer is `ask`.
- * `allow-inside-fix-worktree`: only in a session started with a `fixId`, inside that fix's own worktree
- * folders once links resolve, never its `.git` or a secret-named file. Such a session gets no other allow.
- */
-export type AcpPermissionVerdict =
-  | 'allow-inside-vault'
-  | 'allow-inside-vault-hidden'
-  | 'allow-inside-code-folder'
-  | 'allow-inside-fix-worktree'
-  | 'ask';
-
-const KNOWN_VERDICTS: ReadonlySet<string> = new Set<AcpPermissionVerdict>([
-  'allow-inside-vault',
-  'allow-inside-vault-hidden',
-  'allow-inside-code-folder',
-  'allow-inside-fix-worktree',
-  'ask',
-]);
-
-/**
- * Is this path inside the vault. **An unknown path is `ask`** — the less a request can be
- * judged, the less it may pass unchallenged. No bridge (web) and an unknown answer are `ask` too.
- */
-export async function acpPermissionVerdict(
-  sessionId: string,
-  filePath: string | null,
-): Promise<AcpPermissionVerdict> {
-  const invoke = nativeInvoke();
-  if (!invoke) return 'ask';
-  const verdict = await invoke<unknown>('acp_permission_verdict', {
-    sessionId,
-    filePath,
-  });
-  return typeof verdict === 'string' && KNOWN_VERDICTS.has(verdict) ? verdict as AcpPermissionVerdict : 'ask';
-}
-
-/**
- * Rust's verdict on a shell command: `allow-inside-code-folder` only for a chain of read-only programs
- * whose every path stays in the session's code folder or vault. No bridge or an unknown answer is `ask`.
- */
-export async function acpCommandVerdict(
-  sessionId: string,
-  command: string,
-  cwd: string | null,
-): Promise<AcpPermissionVerdict> {
-  const invoke = nativeInvoke();
-  if (!invoke) return 'ask';
-  const verdict = await invoke<unknown>('acp_command_verdict', { sessionId, command, cwd });
-  return verdict === 'allow-inside-code-folder' ? verdict : 'ask';
-}
-
-/**
  * How a fix session's agent starts so its commands run in its own sandbox without a card
  * (`acp_fix_agent_start`): `sessionMeta` goes with `session/new`, and `mode` is set before the first
  * prompt. Null for an agent Atlas cannot start that way, or without the desktop bridge: then each

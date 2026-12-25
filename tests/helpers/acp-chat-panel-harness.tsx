@@ -17,8 +17,6 @@ import { agentsEnded } from './agents-ended';
 const bridge = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   listener: null as ((line: string) => void) | null,
-  verdict: 'ask' as 'ask' | 'allow-inside-vault',
-  verdictCalls: [] as Array<{ sessionId: string; filePath: string | null }>,
   stopped: [] as string[],
   /** Whether a command the agent started still runs; null where the app cannot tell. */
   leftRunning: false as boolean | null,
@@ -60,10 +58,6 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
   /** A fix's agent starts in a mode of its own; none here. */
   acpFixAgentStart: async () => null,
-  acpPermissionVerdict: async (sessionId: string, filePath: string | null) => {
-    bridge.verdictCalls.push({ sessionId, filePath });
-    return bridge.verdict;
-  },
   listenToAcpSession: async (
     _id: string,
     handlers: {
@@ -257,11 +251,9 @@ export async function resetPanelHarness() {
   window.localStorage.clear();
   bridge.sent = [];
   bridge.listener = null;
-  bridge.verdictCalls = [];
   bridge.exit = null;
   bridge.notice = null;
   bridge.stderr = null;
-  bridge.verdict = 'ask';
   bridge.stopped = [];
   bridge.stopping = null;
   bridge.leftRunning = false;

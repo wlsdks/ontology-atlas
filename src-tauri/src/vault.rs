@@ -7,7 +7,7 @@
 
 #[cfg(test)]
 mod another_writer;
-mod asked_vault;
+pub(crate) mod asked_vault;
 pub(crate) mod commands;
 mod connectors_change;
 mod create;

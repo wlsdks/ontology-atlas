@@ -2,12 +2,34 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::super::asked_page_tests::Page;
+use crate::acp::operations::register;
+use crate::acp::session::AcpSessions;
+use crate::acp::session::fix_scope::fixture::FixFixture;
+use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
 use crate::vault::initialize_undo_store;
+use crate::vault::operations::asked_page_tests::Page;
+use crate::workarounds::fix_worktree::FixStarts;
 
-const ASKED: &str = "vault_agent_write";
+const ASKED: &str = "agent_request_verdict";
+const IN_THE_VAULT: &str = "in-the-vault";
+const IN_THE_FIX: &str = "in-the-fix";
+
+#[derive(Default)]
+struct Running {
+    sessions: AcpSessions,
+    starts: FixStarts,
+}
+
+impl AgentsOfTheApp for Running {
+    fn sessions(&self) -> &AcpSessions {
+        &self.sessions
+    }
+
+    fn starts(&self) -> &FixStarts {
+        &self.starts
+    }
+}
 
 fn vault(label: &str) -> TestFolder {
     initialize_undo_store(
@@ -16,17 +38,29 @@ fn vault(label: &str) -> TestFolder {
     TestFolder::canonical(&format!("agent-write-{label}"))
 }
 
+/// The app with one conversation in `vault`, which the person opened.
+fn page(vault: &Path) -> Page {
+    let app = Running::default();
+    app.sessions.run_in(IN_THE_VAULT, vault, None);
+    page_of(app, vault)
+}
+
+fn page_of(app: Running, opened: &Path) -> Page {
+    let agents = HostedAgents::through(app);
+    Page::granting_to(|catalogue| register(catalogue, &agents), opened)
+}
+
 /// The request to change `file` of `vault` by the agent's own tool, with `changed` laid over it.
 fn edit(vault: &Path, file: &str, changed: &Value) -> Value {
     let mut asked = json!({
+        "sessionId": IN_THE_VAULT,
         "vaultPath": vault,
         "tool": "Edit",
         "nameIs": "stated",
         "toolKind": "edit",
         "review": "permission",
-        "path": vault.join(file),
-        "placed": "in-vault",
-        "arguments": "{}",
+        "listed": [],
+        "arguments": json!({ "file_path": vault.join(file) }).to_string(),
         "atlasServer": "atlas-vault",
         "organizationFits": null,
         "removals": { "kind": "counted", "soFar": 0 },
@@ -41,8 +75,6 @@ fn removal(vault: &Path, removals: &Value) -> Value {
         "tool": "mcp__atlas-vault__delete_concept",
         "toolKind": "other",
         "review": "ontology-write",
-        "path": null,
-        "placed": "elsewhere",
         "arguments": r#"{"slug":"capabilities/old","confirm":true}"#,
         "removals": removals,
     });
@@ -50,7 +82,62 @@ fn removal(vault: &Path, removals: &Value) -> Value {
 }
 
 fn answer(vault: &Path, asked: &Value) -> Value {
-    Page::granting(vault).reply_to(ASKED, asked).unwrap()
+    page(vault).reply_to(ASKED, asked).unwrap()
+}
+
+#[test]
+fn a_read_is_placed_by_the_session_and_goes_only_inside_its_folder() {
+    let vault = vault("read");
+    let reads = json!({ "tool": "Read", "toolKind": "read" });
+    let inside = edit(&vault, "a.md", &reads);
+    let goes = json!({ "kind": "reads", "place": "open-folder" });
+    assert_eq!(answer(&vault, &inside), goes);
+    assert_eq!(
+        answer(&vault, &edit(&vault, "../a.md", &reads)),
+        json!({ "kind": "asks" })
+    );
+    let mut of_no_session = inside;
+    of_no_session["sessionId"] = json!("made-up");
+    assert_eq!(answer(&vault, &of_no_session), json!({ "kind": "asks" }));
+}
+
+#[test]
+fn a_command_goes_when_it_only_reads_the_folder() {
+    let vault = vault("command");
+    let run = |command: &str| {
+        let arguments = json!({ "command": command }).to_string();
+        let shell = json!({ "tool": "Bash", "toolKind": "execute", "arguments": arguments });
+        answer(&vault, &edit(&vault, "a.md", &shell))
+    };
+    assert_eq!(run("rm a.md"), json!({ "kind": "asks" }));
+    if cfg!(unix) {
+        assert_eq!(run("ls"), json!({ "kind": "reads", "place": "code-folder" }));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_edit_in_a_fix_goes_though_nobody_opened_its_folder() {
+    let fix = FixFixture::new();
+    let vault = vault("fix");
+    let app = Running::default();
+    app.sessions
+        .run_in(IN_THE_FIX, &fix.worktree, Some(fix.session()));
+    let app = Running {
+        starts: fix.starts,
+        ..app
+    };
+    let page = page_of(app, &vault);
+    let of_the_fix = json!({ "sessionId": IN_THE_FIX });
+    let ask = |folder: &Path| {
+        page.reply_to(ASKED, &edit(folder, "app.ts", &of_the_fix))
+            .ok()
+    };
+    assert_eq!(
+        ask(&fix.worktree),
+        Some(json!({ "kind": "edits-fix", "target": "app.ts" }))
+    );
+    assert_eq!(ask(&fix.checkout), None, "the person's own copy is not opened");
 }
 
 #[cfg(unix)]
@@ -105,14 +192,14 @@ fn arguments_that_are_no_object_ask() {
 #[test]
 fn a_field_that_is_missing_or_unknown_is_refused() {
     let vault = vault("shape");
-    let page = Page::granting(&vault);
+    let page = page(&vault);
     let whole = edit(&vault, "a.md", &json!({}));
-    for field in ["nameIs", "review", "placed", "arguments", "removals"] {
+    for field in ["sessionId", "nameIs", "review", "listed", "arguments", "removals"] {
         let mut asked = whole.clone();
         asked.as_object_mut().unwrap().remove(field);
         assert!(page.reply_to(ASKED, &asked).is_err(), "without {field}");
         let unknown = edit(&vault, "a.md", &json!({ field: "future" }));
-        if field != "arguments" {
+        if !["arguments", "sessionId"].contains(&field) {
             assert!(page.reply_to(ASKED, &unknown).is_err(), "unknown {field}");
         }
     }
@@ -121,7 +208,10 @@ fn a_field_that_is_missing_or_unknown_is_refused() {
 #[test]
 fn a_folder_no_longer_listed_gets_no_verdict() {
     let vault = vault("off-the-list");
-    let page = Page::with(|| EnforcedScope::granting(&[]));
+    let another = self::vault("still-listed");
+    let app = Running::default();
+    app.sessions.run_in(IN_THE_VAULT, &vault, None);
+    let page = page_of(app, &another);
     let refused = page
         .reply_to(ASKED, &edit(&vault, "a.md", &json!({})))
         .expect_err("a folder nobody lists");

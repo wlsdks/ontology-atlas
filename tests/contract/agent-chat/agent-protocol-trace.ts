@@ -6,7 +6,8 @@ import type { AcpPermissionRequest } from '../../../src/features/acp-session/mod
 import { readSlashCommands } from '../../../src/features/acp-session/model/session-choices/slash-commands';
 import { createSessionReplay, isToldUpdate } from '../../../src/features/acp-session/model/session-updates/session-replay';
 import type { AcpEvent } from '../../../src/features/acp-session/model/conversation/acp-events';
-import type { AcpPermissionVerdict } from '../../../src/shared/lib/agent-chat/tauri-acp';
+import { ASKS } from '../../../src/features/acp-session/model/permissions/request-verdict';
+import type { HostedVerdict } from '../../../src/shared/contract/agents';
 import { readUsageUpdate } from '../../../src/features/acp-session/model/session-updates/usage-update';
 
 export type Json = Record<string, unknown>;
@@ -57,8 +58,8 @@ export class Trace {
   /** What the person answers a card: an option's id, or null to refuse. */
   choice: string | null = null;
   cancelRequested = false;
-  /** Rust's word on the path a request names. */
-  verdict: AcpPermissionVerdict = 'ask';
+  /** What Rust's rule says of a request. */
+  verdict: HostedVerdict = ASKS;
   /** What the agent does with a line it receives. */
   agentHears: (line: string) => void = () => {};
   private hear: (line: string) => void = () => {};
