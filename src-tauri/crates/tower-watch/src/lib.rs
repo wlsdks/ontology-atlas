@@ -13,5 +13,6 @@ mod post;
 mod projects;
 mod watch;
 
-pub use post::{ToldHome, ToldSession};
-pub use watch::{Surroundings, TowerWatch};
+pub use post::{NotAsked, ToldHome, ToldSession};
+pub use projects::Projects;
+pub use watch::{Standing, Surroundings, TowerWatch};

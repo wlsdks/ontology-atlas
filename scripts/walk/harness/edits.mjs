@@ -65,6 +65,18 @@ export const HARNESS_EDITS = [
 `,
     "    true\n",
   ),
+  // The menu bar belongs to the person. What the item and its menu would show is written down, and a
+  // line of it is pressed by name.
+  edit(
+    "src-tauri/src/lib.rs",
+    `            if !stays_out_of_sight() {
+                app.set_activation_policy(tauri::ActivationPolicy::Regular);
+                install_native_tray(app)?;
+`,
+    "            {\n",
+  ),
+  edit("src-tauri/src/app_shell/tray.rs", "    if let Err(error) = draw(app, now, before) {\n", "    crate::hidden_walk::menu_bar(&format!(\"{now:#?}\"));\n    if let Err(error) = draw(app, now, before) {\n"),
+  edit("src-tauri/src/app_shell/tray.rs", "fn pressed(app: &AppHandle, id: &str) {\n", "pub(crate) fn pressed(app: &AppHandle, id: &str) {\n"),
   // A terminal of a walk reads the walker's empty home, never the person's start-up files or their agent.
   edit(
     "src-tauri/crates/terminal-host/src/account.rs",

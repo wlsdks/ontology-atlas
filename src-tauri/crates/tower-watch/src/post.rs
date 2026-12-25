@@ -39,23 +39,49 @@ pub struct ToldSession {
     pub folder: PathBuf,
     /// `Unclear` where it runs in words we do not know. It may wait.
     pub doing: Doing,
+    /// It runs in no window or terminal.
+    pub is_in_background: bool,
+}
+
+/// Why no list was asked for, so that nothing is known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotAsked {
+    /// Nobody said yet whether the person has the read of the lists on.
+    NotToldYet,
+    /// The person has it off.
+    SwitchedOff,
+    /// The person chose no folder in Atlas yet, and only sessions of such folders count.
+    NoFolder,
 }
 
 /// One look at every list.
 #[derive(Debug)]
 pub(crate) struct Look {
-    /// `None`: the person has the read of the lists off, so nothing was run.
-    pub(crate) homes: Option<Vec<ToldHome>>,
+    pub(crate) homes: Result<Vec<ToldHome>, NotAsked>,
     pub(crate) projects: Projects,
+}
+
+impl Look {
+    pub(crate) fn of_nothing(why: NotAsked) -> Self {
+        Self {
+            homes: Err(why),
+            projects: Projects::default(),
+        }
+    }
 }
 
 /// The tower, when its next look is due and what was told of each session. It keeps no clock.
 #[derive(Debug)]
 pub(crate) struct Post {
     tower: Tower,
+    /// Those of the last look that asked, or else those to name as lost should none ever succeed.
     sources: Vec<Source>,
+    /// The folders that counted at that look.
+    counted: Projects,
     turns: Turns,
-    /// A look that no change asks for. None while the person has the read off.
+    /// No list may be asked for, so no look is due until something else changes than a session.
+    rests: bool,
+    /// A look that no change asks for. None while no list may be asked for.
     beside: Option<Instant>,
     /// When each session was told of last.
     told: HashMap<u32, Instant>,
@@ -82,7 +108,9 @@ impl Post {
         Self {
             tower,
             sources,
+            counted: Projects::default(),
             turns: Turns::from(now),
+            rests: false,
             beside: None,
             told: HashMap::new(),
             before: None,
@@ -92,6 +120,9 @@ impl Post {
     }
 
     pub(crate) fn due_at(&self) -> Option<Instant> {
+        if self.rests {
+            return None;
+        }
         [self.turns.due_at(), self.beside]
             .into_iter()
             .flatten()
@@ -106,6 +137,8 @@ impl Post {
     pub(crate) fn session_changed(&mut self, process: u32, at: Instant) {
         self.untold.remove(&process);
         self.told.insert(process, at);
+        // Notices come after all.
+        self.untold_looks = 0;
         self.turns.changed(at);
     }
 
@@ -113,7 +146,18 @@ impl Post {
     pub(crate) fn anything_changed(&mut self, at: Instant) {
         self.untold.clear();
         self.before = None;
-        self.turns.changed(at);
+        if std::mem::take(&mut self.rests) {
+            // Nothing was asked for, so there is nothing to keep apart from.
+            self.turns = Turns::from(at);
+        } else {
+            self.turns.changed(at);
+        }
+    }
+
+    /// The person switched the lists off: a look is due now, which asks for none and lets go of all
+    /// that is held.
+    pub(crate) fn switched_off(&mut self, at: Instant) {
+        self.beside = Some(at);
     }
 
     pub(crate) fn begins(&mut self, now: Instant) {
@@ -122,6 +166,7 @@ impl Post {
 
     /// No look was to be had.
     pub(crate) fn failed(&mut self, at: Moment, now: Instant) {
+        self.tower.ask(self.sources.iter().cloned());
         for source in &self.sources {
             self.tower.read(source, Err(NotRead), at);
         }
@@ -129,16 +174,18 @@ impl Post {
         self.beside = None;
     }
 
-    /// Takes a look that began at `began` and ends now. With the read off nothing is asked, so
-    /// nothing is known, and nothing said before is kept.
+    /// Takes a look that began at `began` and ends now. With none asked for, nothing is known,
+    /// and nothing said before is kept.
     pub(crate) fn looked(&mut self, look: &Look, at: Moment, began: Instant, now: Instant) {
-        let Some(homes) = &look.homes else {
-            self.sources.clear();
+        let Ok(homes) = &look.homes else {
             self.tower.ask([]);
+            self.counted = Projects::default();
             self.before = None;
+            self.told.clear();
             self.untold.clear();
             self.beside = None;
             self.turns.ended(Asked::NoneRuns, now);
+            self.rests = true;
             return;
         };
         self.count_untold(homes, began);
@@ -151,6 +198,7 @@ impl Post {
             let agents = sessions.map(|sessions| self.agents(sessions, &look.projects, began));
             self.tower.read(&source, agents.ok_or(NotRead), at);
         }
+        self.counted = look.projects.clone();
         self.turns.ended(how, now);
         let some_failed = homes.iter().any(|home| home.sessions.is_none());
         let every = if some_failed || self.untold_looks >= UNTOLD_LOOKS {
@@ -206,11 +254,15 @@ impl Post {
                 }
                 doing => doing,
             };
+            let (project, place) = projects.place_of(&session.folder)?;
             Some(Agent {
                 id: AgentId(format!("{}-{}", session.process, session.started_at_ms)),
-                project: projects.holding(&session.folder)?.clone(),
+                project: project.clone(),
                 title: None,
+                place,
                 doing,
+                is_in_background: session.is_in_background,
+                is_from_before: self.counted.holding(&session.folder).is_none(),
             })
         });
         agents.collect()
