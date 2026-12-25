@@ -28,7 +28,7 @@ pub fn end_open_turns(goes_on: impl Fn(&str) -> bool) {
 /// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
 pub fn end_open_turns_on_exit() {
     actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), || {
-        end_open_turns(|_| false)
+        end_open_turns(|_| false);
     });
 }
 

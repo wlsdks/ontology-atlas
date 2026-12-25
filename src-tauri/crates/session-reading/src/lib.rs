@@ -8,15 +8,15 @@
     test,
     expect(
         clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "a test starts a program and may wait on it: the test runner ends one that hangs"
+        clippy::needless_pass_by_value,
+        reason = "a test starts a program and may wait on it, and hands a planted record over whole"
     )
 )]
 #![cfg_attr(
-    target_os = "macos",
+    any(test, target_os = "macos"),
     expect(
         clippy::disallowed_types,
-        reason = "the session list starts its program here"
+        reason = "the session list starts its program here, and a test one in its place"
     )
 )]
 

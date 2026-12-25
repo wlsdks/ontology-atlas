@@ -35,6 +35,10 @@ pub async fn list_automations(
 /// The ready-made automations of a folder of `folder_kind`, in the language of the app's `locale`,
 /// each judged, the one that fits a folder with none yet first. They are built into the app;
 /// nothing is read from disk.
+#[expect(
+    clippy::unused_async,
+    reason = "Tauri runs an async command off the main thread"
+)]
 #[tauri::command]
 pub async fn ready_made_automations(
     folder_kind: FolderKind,

@@ -1,14 +1,11 @@
 //! The conversations of an app that a test asks and presses as the page does it. Each program is a
 //! stand-in; the judge, the undo, the act log and the vault are the app's own.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        clippy::indexing_slicing,
-        clippy::panic,
-        clippy::unwrap_used,
-        reason = "a test ends where what it asked for does not come"
-    )
+#![expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test ends where what it asked for does not come"
 )]
 
 use std::path::{Path, PathBuf};

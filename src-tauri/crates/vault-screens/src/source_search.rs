@@ -149,6 +149,10 @@ pub async fn search_source_units(
 }
 
 /// Drops the window's kept text, unless a search numbered higher has started since.
+#[expect(
+    clippy::unused_async,
+    reason = "Tauri runs an async command off the main thread"
+)]
 #[tauri::command]
 pub async fn close_source_search(
     webview: tauri::Webview,

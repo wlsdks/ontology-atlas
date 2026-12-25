@@ -10,7 +10,7 @@ fn worktrees() -> Vec<(PathBuf, String)> {
         .to_vec()
 }
 
-fn shown(names: Vec<PlainText>) -> String {
+fn shown(names: &[PlainText]) -> String {
     let names: Vec<&str> = names.iter().map(PlainText::text).collect();
     names.join("/")
 }
@@ -20,7 +20,7 @@ fn named(folder: &str) -> String {
         worktrees: &worktrees(),
         home: Some(Path::new(HOME)),
     };
-    shown(names.names(Path::new(folder)))
+    shown(&names.names(Path::new(folder)))
 }
 
 fn apart(folder: &str, others: &[&str]) -> Option<String> {
@@ -29,7 +29,10 @@ fn apart(folder: &str, others: &[&str]) -> Option<String> {
         home: Some(Path::new(HOME)),
     };
     let others: Vec<&Path> = others.iter().map(Path::new).collect();
-    names.names_apart(Path::new(folder), &others).map(shown)
+    names
+        .names_apart(Path::new(folder), &others)
+        .as_deref()
+        .map(shown)
 }
 
 #[test]

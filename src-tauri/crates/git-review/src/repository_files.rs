@@ -21,6 +21,10 @@ mod listing;
 mod on_disk;
 mod refusals;
 #[cfg(any(test, feature = "test-hooks"))]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test ends where a planted repository fails"
+)]
 pub mod test_support;
 #[cfg(test)]
 mod tests;

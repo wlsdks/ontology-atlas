@@ -24,7 +24,7 @@ pub enum Standing {
 /// Never the text: what is printed can end in a log.
 impl fmt::Debug for Standing {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "Standing({} bytes)", self.len())
+        write!(formatter, "Standing({} bytes)", self.held_bytes())
     }
 }
 
@@ -55,7 +55,7 @@ impl Standing {
     }
 
     /// The bytes of the store it takes.
-    pub fn len(&self) -> usize {
+    pub fn held_bytes(&self) -> usize {
         match self {
             Self::Nothing => 0,
             Self::File { bytes, .. } => bytes.len(),

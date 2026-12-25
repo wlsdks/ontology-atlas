@@ -31,6 +31,7 @@ impl Owners {
 
     /// With what a stop of a dev server works on.
     #[cfg(all(unix, any(test, feature = "test-hooks")))]
+    #[must_use]
     pub fn stopping_on(self, stops: Stops) -> Self {
         Self {
             computer: self.computer.stopping_on(stops),

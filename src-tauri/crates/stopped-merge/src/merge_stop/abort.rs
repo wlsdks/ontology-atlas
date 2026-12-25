@@ -76,7 +76,7 @@ impl Plan {
         let mut bytes = 0;
         for Kept { path, .. } in &self.kept {
             match Standing::read(repo_root, path) {
-                Some(text) if has_room(bytes + text.len()) => bytes += text.len(),
+                Some(text) if has_room(bytes + text.held_bytes()) => bytes += text.held_bytes(),
                 _ => {
                     self.waits.insert(path.clone());
                 }

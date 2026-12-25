@@ -78,7 +78,7 @@ fn let_go(number: u32) {
         held.files.retain(|file| {
             let is_kept = file.number != number;
             if !is_kept {
-                bytes += file.was.len();
+                bytes += file.was.held_bytes();
             }
             is_kept
         });

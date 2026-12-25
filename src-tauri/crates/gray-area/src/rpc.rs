@@ -76,7 +76,7 @@ impl EvidenceReader {
             next_id: 1,
             input_namespace,
         };
-        client.request("initialize", json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"atlas-gray-area","version":"1"}}))?;
+        client.request("initialize", &json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"atlas-gray-area","version":"1"}}))?;
         writeln!(
             client.input,
             "{}",
@@ -85,7 +85,7 @@ impl EvidenceReader {
         .map_err(|_| "reader_unavailable")?;
         Ok(client)
     }
-    fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+    fn request(&mut self, method: &str, params: &Value) -> Result<Value, String> {
         let id = self.next_id;
         self.next_id += 1;
         writeln!(
@@ -113,14 +113,14 @@ impl EvidenceReader {
                 .ok_or_else(|| "reader_unavailable".into());
         }
     }
-    pub(crate) fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
         if !matches!(
             name,
             "compile_ontology" | "get_concepts" | "infer_imports" | "query_ontology"
         ) {
             return Err("reader_refused".into());
         }
-        let result = self.request("tools/call", json!({"name":name,"arguments":arguments}))?;
+        let result = self.request("tools/call", &json!({"name":name,"arguments":arguments}))?;
         if result.get("isError").and_then(Value::as_bool) == Some(true) {
             return Err("reader_refused".into());
         }

@@ -286,7 +286,7 @@ fn read_evidence(
     let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
     let graph = reader.call(
         "compile_ontology",
-        json!({"nodesLimit":500,"edgesLimit":500}),
+        &json!({"nodesLimit":500,"edgesLimit":500}),
     )?;
     if graph
         .pointer("/nodesPagination/hasMore")
@@ -310,7 +310,7 @@ fn read_evidence(
     let mut reader = EvidenceReader::start(checked.folder(), &source)?;
     let import_result = if imports_available {
         reader
-            .call("infer_imports", json!({"maxFiles":MAX_FILES,"sourceFolders":source_folders,"ignore":source.ignored_names,"reconcile":false,"reviewMode":"full","allowLargeResponse":true}))
+            .call("infer_imports", &json!({"maxFiles":MAX_FILES,"sourceFolders":source_folders,"ignore":source.ignored_names,"reconcile":false,"reviewMode":"full","allowLargeResponse":true}))
             // This one reads code, so its refusal is about the code folder, not the ontology.
             .map_err(|code| if code == "reader_refused" { "source_unavailable".into() } else { code })?
     } else {
@@ -356,7 +356,7 @@ fn read_evidence(
     let read: Vec<&String> = scope.iter().chain(&around).collect();
     let mut documents = Vec::new();
     for chunk in read.chunks(20) {
-        let result = reader.call("get_concepts", json!({"slugs":chunk,"body":"full"}))?;
+        let result = reader.call("get_concepts", &json!({"slugs":chunk,"body":"full"}))?;
         for row in rows(&result, "concepts")? {
             if row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true) {
                 return Err("vault_limit".into());
@@ -373,7 +373,7 @@ fn read_evidence(
     let beside = documents.split_off(scope.len().min(documents.len()));
     let growth = reader.call(
         "query_ontology",
-        json!({"operation":"growth_plan","limit":100}),
+        &json!({"operation":"growth_plan","limit":100}),
     )?;
     let (recorded_reads, reads_total, reads_limited) = recorded_reads(&growth, &scope)?;
     let mut source_paths: Vec<String> = documents

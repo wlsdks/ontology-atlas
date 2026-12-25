@@ -19,6 +19,7 @@ impl ThisComputer {
 
     /// With what a stop works on.
     #[cfg(all(unix, any(test, feature = "test-hooks")))]
+    #[must_use]
     pub fn stopping_on(self, stops: Stops) -> Self {
         Self { stops, ..self }
     }

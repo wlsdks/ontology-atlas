@@ -118,8 +118,8 @@ pub(crate) mod stand_in {
             let (Self::Folder(folder) | Self::Silent(folder)) = self else {
                 return Err("the Trash refuses".into());
             };
-            std::fs::create_dir_all(folder).unwrap();
-            let place = folder.join(file.file_name().unwrap());
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+            let place = folder.join(file.file_name().ok_or("a file has a name")?);
             assert!(!place.exists(), "one name at a time in this Trash");
             std::fs::rename(file, &place).map_err(|error| error.to_string())?;
             Ok(matches!(self, Self::Folder(_)).then_some(place))

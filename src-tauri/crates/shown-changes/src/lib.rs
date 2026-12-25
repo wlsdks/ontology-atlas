@@ -25,6 +25,10 @@ pub mod named_commit;
 pub mod passages;
 pub mod scoped_reads;
 #[cfg(any(test, feature = "test-hooks"))]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test ends where a planted repository fails"
+)]
 pub mod test_support;
 pub mod unseen_edits;
 pub mod withheld;

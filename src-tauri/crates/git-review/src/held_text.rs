@@ -146,7 +146,7 @@ impl Taking {
     /// Holds what stood at `path`; `false`, and nothing is held of it, when there is no room.
     #[must_use]
     pub fn hold(&mut self, path: &str, was: Standing, is_withheld: bool) -> bool {
-        let bytes = was.len();
+        let bytes = was.held_bytes();
         let mut store = store();
         if !store.has_room(bytes) {
             return false;

@@ -137,6 +137,10 @@ fn printed(args: &[&str], output: &Output) -> String {
 }
 
 /// One call as the page makes it, `vaultPath` left out, with its answer.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a test writes both where it calls"
+)]
 pub fn call(args: Value, answer: Value) -> Value {
     json!({ "args": args, "answer": answer })
 }

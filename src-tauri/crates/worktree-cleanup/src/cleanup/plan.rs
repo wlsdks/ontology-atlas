@@ -588,7 +588,7 @@ impl Census {
         match git_calls::runner::filtered_files(&self.main, &[], checked_out) {
             Ok(paths) if paths.is_empty() => None,
             Ok(paths) => Some(listed(
-                KeptReason::Filtered {
+                &KeptReason::Filtered {
                     paths: vec![],
                     more: 0,
                 },
@@ -636,7 +636,7 @@ impl Census {
         };
         if self.on(Guard::Secret) && !secret.is_empty() {
             return Err(listed(
-                KeptReason::Secret {
+                &KeptReason::Secret {
                     paths: vec![],
                     more: 0,
                 },
@@ -648,7 +648,7 @@ impl Census {
         }
         if ignored.len() > IGNORED_CHECK_CAP {
             return Err(listed(
-                KeptReason::Files {
+                &KeptReason::Files {
                     paths: vec![],
                     more: 0,
                 },
@@ -680,7 +680,7 @@ impl Census {
             return Ok(ignored);
         }
         Err(listed(
-            KeptReason::Files {
+            &KeptReason::Files {
                 paths: vec![],
                 more: 0,
             },
@@ -812,7 +812,7 @@ fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {
     (paths, more)
 }
 
-fn listed(kind: KeptReason, paths: Vec<String>) -> KeptReason {
+fn listed(kind: &KeptReason, paths: Vec<String>) -> KeptReason {
     let (paths, more) = shortened(paths);
     match kind {
         KeptReason::Secret { .. } => KeptReason::Secret { paths, more },
