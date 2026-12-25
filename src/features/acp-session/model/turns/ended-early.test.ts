@@ -38,6 +38,19 @@ describe('an answer that ended early keeps its mark', () => {
     expect(shape(withEndedEarlyMarks('allowed', events)).at(-1)).toBe('turn-stopped');
   });
 
+  it('does not say so either where the conversation told again leaves out what was allowed', () => {
+    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'applied-without-review' }];
+    noteEndedEarly('left-out', events, 'u1', 'stopped');
+    expect(shape(withEndedEarlyMarks('left-out', [user('r1', 'Write')]))).toEqual(['user:Write', 'turn-stopped']);
+  });
+
+  it('goes by the last end of a request that a conversation told again had lost', () => {
+    noteEndedEarly('lost', [user('u1', 'Write'), agent('a1', 'I will')], 'u1', 'stopped');
+    const again = [user('u2', 'Write')];
+    noteEndedEarly('lost', again, 'u2', 'stopped');
+    expect(shape(withEndedEarlyMarks('lost', again))).toEqual(['user:Write', 'turn-stopped-before-answer']);
+  });
+
   it('marks nothing in another conversation', () => {
     const events = [user('u1', 'Fix it'), agent('a1', 'I will st')];
     noteEndedEarly('one', events, 'u1', 'stopped');

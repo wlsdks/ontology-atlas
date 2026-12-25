@@ -381,13 +381,17 @@ export type RefusedBecause = { "kind": "only-folder", folder: string, } | { "kin
 
 export type Remark = { "kind": "allowed-by-rule", subject: Subject, } | { "kind": "applied-unasked", subject: Subject, } | { "kind": "refused-by-rule", refusal: Refusal, } | { "kind": "question-withdrawn", subject: Subject, } | { "kind": "stopped-after-allow", subject: Subject, may: CallDoes, } | { "kind": "unstated-change" } | { "kind": "ended-early", how: EndedEarly, } | { "kind": "history-cut-short" } | { "kind": "not-reopened" } | { "kind": "allow-taken-back" } | { "kind": "mode-moved", from: ModeId | null, to: ModeId, into: MovedInto, } | { "kind": "mode-setting-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-set-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-not-set-back", from: ModeId | null, } | { "kind": "mode-stopped", from: ModeId | null, } | { "kind": "commands-ask" } | { "kind": "holder", says: HolderRemark, };
 
-export type RememberedAsked = { "kind": "seen-mode", session: string, mode: string, } | { "kind": "ended-early", session: string, text: string, repeat: number, how: EndedHow, };
+export type RememberedAsked = { "kind": "seen-mode", session: string, mode: string, } | { "kind": "ended-early", session: string, text: string, repeat: number, how: EndedHow, hasBegun: boolean, };
 
 export type RememberedShown = { "kind": "seen-mode", session: SessionId, mode: ModeId, } | { "kind": "ended-early", session: SessionId, text: string,
 /**
  * How many requests before it had the same words.
  */
-repeat: number, how: EndedEarly, };
+repeat: number, how: EndedEarly,
+/**
+ * Whether the agent had done anything for it.
+ */
+hasBegun: boolean, };
 
 /**
  * What the agent was asked.

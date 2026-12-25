@@ -118,6 +118,7 @@ pub(crate) enum RememberedAsked {
         text: Text<LONGEST_WORDS>,
         repeat: u32,
         how: EndedHow,
+        has_begun: bool,
     },
 }
 
@@ -266,6 +267,7 @@ fn remembered(asked: &RememberedAsked) -> Remembered {
             text,
             repeat,
             how,
+            has_begun,
         } => Remembered {
             session: session(of),
             what: Memory::EndedEarly(EndedRequest {
@@ -276,6 +278,7 @@ fn remembered(asked: &RememberedAsked) -> Remembered {
                     EndedHow::Failed => EndedEarly::Failed,
                     EndedHow::OnRefusal => EndedEarly::OnRefusal,
                 },
+                has_begun: *has_begun,
             }),
         },
     }

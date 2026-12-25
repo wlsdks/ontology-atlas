@@ -194,7 +194,9 @@ between verify and the line lets nothing through.
 After that line a stop or a narrowing is too late, and the agent's status does not say whether the
 write happened (2.6). The engine then says "allowed before you stopped it; it may have been written"
 and settles by the disk or the undo store, never by `failed`. So it does when a later answer cannot be
-written and the program is ended for that.
+written and the program is ended for that. A program may leave such a call out of the history it tells
+again, so Atlas keeps with a stopped request whether the agent had begun, and the opened conversation
+does not say that nothing was written.
 
 | Where a mandate is carried | What decides it | Its test |
 |---|---|---|
