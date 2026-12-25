@@ -22,5 +22,5 @@ export function runtimeCarriesConnectors(runtimeId: string | null | undefined): 
   return typeof runtimeId === 'string' && CONFIG_ISOLATED_RUNTIMES.has(runtimeId);
 }
 
-/** `runtime-gate.test.ts` fails on one Rust does not isolate (`src-tauri/crates/agent-hosting/src/acp/isolation.rs`). */
+/** `runtime-gate.test.ts` fails on one Rust does not isolate (`src-tauri/crates/agent-setup/src/isolation.rs`). */
 const CONFIG_ISOLATED_RUNTIMES: ReadonlySet<string> = new Set(AGENT_PROGRAMS.filter(program => program.settingsMakeItAsk).map(program => program.id));

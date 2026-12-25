@@ -94,7 +94,7 @@ block offers **Set up Claude**, which opens this setup in place. When Claude Cod
 block says what is on this computer and what is not, and that Claude needs a paid account (`src/features/agent-setup/`). The sheet that opens lists the steps in order (Node.js with its size and hash check,
 Claude Code, the connection tool with its size, then the browser sign-in), says that downloads
 come from nodejs.org and the person's npm registry and that signing in goes to Anthropic, and folds the exact commands under Show the commands. Install runs those same
-lines: Rust builds one plan (`src-tauri/crates/agent-hosting/src/acp/install/setup.rs`) that both the sheet's lines
+lines: Rust builds one plan (`src-tauri/crates/agent-setup/src/install/setup.rs`) that both the sheet's lines
 and the installer come from, refuses a command that differs from its line, and refuses the run
 when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
 Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with that
@@ -124,7 +124,7 @@ one thing to do, with the program's own words under Details: no room, a disk tha
 offline, refused with its HTTP status, not found, too slow, dropped, a certificate, a proxy, a
 closed folder, a file that differs from the published one, or a program that does not start. The
 reason stays with the card until the next Install or until nothing is left to install, so a person
-who was away reads it; it is kept in memory only, and gives way to what a Remove just said. Codes: `src-tauri/crates/agent-hosting/src/acp/install/failure.rs`.
+who was away reads it; it is kept in memory only, and gives way to what a Remove just said. Codes: `src-tauri/crates/agent-setup/src/install/failure.rs`.
 
 **What counts as installed.** `claude` counts when `claude --version` answers, and `node` when its
 version is at least the one the pinned Claude Code and connector state in `engines.node`. A

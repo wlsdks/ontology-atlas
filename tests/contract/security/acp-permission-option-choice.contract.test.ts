@@ -304,7 +304,7 @@ describe('transcribed adapter version', () => {
   it('reads the option builders from the version the app actually launches', () => {
     const registry = JSON.parse(
       readFileSync(
-        join(import.meta.dirname, '..', '..', '..', 'src-tauri/crates/agent-hosting/src/acp-registry.json'),
+        join(import.meta.dirname, '..', '..', '..', 'src-tauri/crates/agent-setup/src/acp-registry.json'),
         'utf8',
       ),
     ) as { agents: Array<{ id: string; launch?: { package?: string } }> };

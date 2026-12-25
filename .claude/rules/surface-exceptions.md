@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-hosting,agent-undo,agents-at-work,automations,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-hosting,agent-setup,agent-undo,agents-at-work,automations,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -36,7 +36,7 @@ The first:
 | Returned | server name, transport, command and arguments or URL, and env/header **key names** |
 | Never returned | any `env` or `headers` **value**, and any other file |
 | Direction | read only; `discovery_never_writes_anything` fails the build if a writer appears |
-| Gate | `no_env_value_survives_serialization` in `src-tauri/crates/agent-hosting/src/connectors.rs` |
+| Gate | `no_env_value_survives_serialization` in `src-tauri/crates/agent-setup/src/connectors.rs` |
 
 A fifth file, or any value, needs a record.
 `resolve_connector_runtimes` maps a fixed allow-list (`npx`, `node`, `uvx`,

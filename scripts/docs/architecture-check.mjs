@@ -4,7 +4,8 @@
 // and R-CHECK-1 of detail/conventions.md: each id a check prints is in the rulebook, each rule the
 // rulebook calls enforced or ratcheted is named by the check or the lint that holds it, and each rule
 // it calls planned waits for a slice that migration.md does not call built. Beside them it compares
-// the lists of src-tauri/shrinking-lists.toml that take no new line with the merge base.
+// the lists of src-tauri/shrinking-lists.toml that take no new line, and the files of an area crate over
+// its size, with the merge base.
 //
 //   pnpm architecture:check
 //   pnpm architecture:check -- --rule R-PERS-1     # the rule's sentence, from its owner file
@@ -346,6 +347,26 @@ export function partProblems(parts, areas, after) {
   return [...named, ...circles];
 }
 
+/** The lines an area crate may have, its tests included, and still take a new file (layers.md 4.4). */
+export const LARGEST_CRATE = 30_000;
+
+/**
+ * A file that joined an area crate over that size. `before` is the paths of the Rust files at the merge base,
+ * or `null` when there is none to compare with. A file under a new name joins nothing: as many went as came.
+ */
+export function overfullCrates(before, checks, areas) {
+  if (before === null) return [];
+  return areas.flatMap((crate) => {
+    const inside = (file) => file.startsWith(`src-tauri/crates/${crate}/`) && file.endsWith('.rs');
+    const now = Object.keys(checks).filter(inside);
+    const lines = now.reduce((sum, file) => sum + checks[file].split('\n').length - 1, 0);
+    const had = before.filter(inside);
+    if (lines <= LARGEST_CRATE || now.length <= had.length) return [];
+    const joined = now.filter((file) => !had.includes(file));
+    return [`[T26] \`${crate}\` has ${lines} lines with its tests, over ${LARGEST_CRATE}, and takes no new file: ${joined.join(', ')}. Cut a part out of it (\`cut_from\`), or put the file in the crate below that keeps its kind`];
+  });
+}
+
 /**
  * R-CHECK-1's other half: each enforced or ratcheted rule is named by the check or the lint that holds
  * it. A row whose message is "that of X" is held by the check that prints X.
@@ -421,24 +442,24 @@ function readLints(root) {
   return lintIds({ manifest: read(MANIFEST), clippy: read(CLIPPY), denies: / -- -D warnings\b/.test(RUST_LINT_COMMAND) });
 }
 
-/** The text of `file` where this branch left the main one, or `null` when git knows no such place or no such file. */
-function atMergeBase(root, file) {
+/** What git answers of the commit where this branch left the main one, or `null` when it knows no such place or no such file. */
+function ofMergeBase(root, asked) {
   const git = (args) => {
     const { status, stdout } = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
     return status === 0 ? stdout : null;
   };
   const base = [process.env.DECISION_BASE_REF, 'origin/main', 'main'].filter(Boolean).map((ref) => git(['merge-base', 'HEAD', ref])?.trim()).find(Boolean);
-  return base ? git(['show', `${base}:${file}`]) : null;
+  return base ? git(asked(base)) : null;
 }
 
-export function check(files, checks, lints, lists = { before: null, after: '' }) {
+export function check(files, checks, lints, lists = { before: null, after: '' }, filesBefore = null) {
   const rows = rulebookRows(files[RULEBOOK] ?? '');
   const joints = jointProblems(files[JOINTS] ?? '');
   const counts = { files: Object.keys(files).length, rows: rows.length, joints: joints.count, slices: sliceStates(files[MIGRATION] ?? '').size, checkFiles: Object.keys(checks).length };
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
     .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...plannedRowProblems(rows, sliceStates(files[MIGRATION] ?? '')), ...reviewRowProblems(rows), ...joinedLines(lists.before, lists.after, checks, lists.parts), ...partProblems(lists.parts ?? {}, lists.areas ?? [], lists.after), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
+  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...plannedRowProblems(rows, sliceStates(files[MIGRATION] ?? '')), ...reviewRowProblems(rows), ...joinedLines(lists.before, lists.after, checks, lists.parts), ...partProblems(lists.parts ?? {}, lists.areas ?? [], lists.after), ...overfullCrates(filesBefore, checks, lists.areas ?? []), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */
@@ -468,8 +489,9 @@ function main(args) {
     return;
   }
   if (args.length > 0) throw new Error('usage: pnpm architecture:check [-- --rule <id> | --list <slice or state>]');
-  const lists = { before: atMergeBase(ROOT, LISTS), after: readFileSync(path.join(ROOT, LISTS), 'utf8'), parts: areaParts(ROOT), areas: areaCrates(ROOT) };
-  const { counts, problems } = check(files, readChecks(ROOT), readLints(ROOT), lists);
+  const lists = { before: ofMergeBase(ROOT, (base) => ['show', `${base}:${LISTS}`]), after: readFileSync(path.join(ROOT, LISTS), 'utf8'), parts: areaParts(ROOT), areas: areaCrates(ROOT) };
+  const filesBefore = ofMergeBase(ROOT, (base) => ['ls-tree', '-r', '--name-only', base, '--', 'src-tauri/crates'])?.split('\n') ?? null;
+  const { counts, problems } = check(files, readChecks(ROOT), readLints(ROOT), lists, filesBefore);
   if (problems.length > 0) throw new Error(`${problems.length} problem(s):\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
   console.log(`[architecture:check] ok · ${counts.rows} rules in ${counts.files} files, ${counts.joints} joints, ids printed by ${counts.checkFiles} check files`);
 }

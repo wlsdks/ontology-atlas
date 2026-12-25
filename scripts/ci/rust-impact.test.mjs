@@ -91,10 +91,10 @@ index 8f734d53b1..cb61b2c42f 100644
    "readTools": [
      "connection_info",
      "list_concepts",
-diff --git a/src-tauri/crates/agent-hosting/src/acp-registry.json b/src-tauri/crates/agent-hosting/src/acp-registry.json
+diff --git a/src-tauri/crates/agent-setup/src/acp-registry.json b/src-tauri/crates/agent-setup/src/acp-registry.json
 index 41f5d84f2b..79471a1828 100644
---- a/src-tauri/crates/agent-hosting/src/acp-registry.json
-+++ b/src-tauri/crates/agent-hosting/src/acp-registry.json
+--- a/src-tauri/crates/agent-setup/src/acp-registry.json
++++ b/src-tauri/crates/agent-setup/src/acp-registry.json
 @@ -1,7 +1,7 @@
  {
    "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
@@ -196,7 +196,7 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
     'package.json',
     'src-tauri/Cargo.lock',
     'src-tauri/Cargo.toml',
-    'src-tauri/crates/agent-hosting/src/acp-registry.json',
+    'src-tauri/crates/agent-setup/src/acp-registry.json',
     'src-tauri/crates/mcp-server/surface/registry.json',
     'src-tauri/tauri.conf.json',
   ]);
@@ -229,7 +229,7 @@ test('a version-shaped line outside a version field is a change', () => {
   assert.equal(judge('src-tauri/Cargo.toml', diff('src-tauri/Cargo.toml', '@@ -9,2 +9,2 @@\n-version = "1"\n+version = "2"\n')), false, 'no header in reach');
   assert.equal(judge('src-tauri/Cargo.lock', diff('src-tauri/Cargo.lock', '@@ -1,4 +1,4 @@\n [[package]]\n name = "serde"\n-version = "1.0.1"\n+version = "1.0.2"\n')), false);
   assert.equal(judge('src-tauri/tauri.conf.json', diff('src-tauri/tauri.conf.json', '@@ -1,2 +1,2 @@\n-  "identifier": "a",\n+  "identifier": "b",\n')), false);
-  assert.equal(judge('src-tauri/crates/agent-hosting/src/acp-registry.json', diff('src-tauri/crates/agent-hosting/src/acp-registry.json', '@@ -1,2 +1,1 @@\n-        "package": "droid@1.30.0",\n-        "package": "gone@1.0.0",\n+        "package": "droid@1.31.0",\n')), false, 'an agent left the registry');
+  assert.equal(judge('src-tauri/crates/agent-setup/src/acp-registry.json', diff('src-tauri/crates/agent-setup/src/acp-registry.json', '@@ -1,2 +1,1 @@\n-        "package": "droid@1.30.0",\n-        "package": "gone@1.0.0",\n+        "package": "droid@1.31.0",\n')), false, 'an agent left the registry');
   assert.equal(judge('src-tauri/crates/x/Cargo.toml', 'diff --git a/src-tauri/crates/x/Cargo.toml b/src-tauri/crates/x/Cargo.toml\n--- /dev/null\n+++ b/src-tauri/crates/x/Cargo.toml\n@@ -0,0 +1,2 @@\n+[package]\n+version = "1"\n'), false, 'a new file');
   assert.equal(judge('src-tauri/src/lib.rs', diff('src-tauri/src/lib.rs', '@@ -1 +1 @@\n-  "version": "1",\n+  "version": "2",\n')), false, 'not a version file');
 });

@@ -28,9 +28,9 @@ use super::facts::CheckDocument;
 use super::held::locked;
 use super::{Conversations, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
-use crate::acp::session::agent_process::Tree;
 use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked, Programs, Sent};
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
+use agent_setup::agent_process::Tree;
 
 /// Long for what takes milliseconds, on a machine that builds at the same time.
 pub const PATIENCE: Duration = Duration::from_secs(20);

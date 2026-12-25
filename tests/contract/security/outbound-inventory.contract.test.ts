@@ -149,7 +149,7 @@ describe('outbound inventory', () => {
   });
 
   it('lists package downloads whenever an agent adapter launches through npx or uvx', () => {
-    const registry = JSON.parse(readFileSync(join(ROOT, 'src-tauri/crates/agent-hosting/src/acp-registry.json'), 'utf8')) as {
+    const registry = JSON.parse(readFileSync(join(ROOT, 'src-tauri/crates/agent-setup/src/acp-registry.json'), 'utf8')) as {
       agents?: { launch?: { kind?: string } }[];
     };
     const kinds = new Set((registry.agents ?? []).map((agent) => agent.launch?.kind));

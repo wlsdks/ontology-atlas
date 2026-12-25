@@ -18,7 +18,7 @@ agent lived.
 ## What we did
 
 When the wanted version is already in npm's own folder on this computer, the app starts it directly.
-Otherwise it goes through npm as before. The code is in `src-tauri/crates/agent-hosting/src/acp/launch/npx_cache.rs`. An
+Otherwise it goes through npm as before. The code is in `src-tauri/crates/agent-setup/src/launch/npx_cache.rs`. An
 agent that nobody uses for ten minutes is ended and continues when it is needed again.
 
 ## What it saved

@@ -1,7 +1,7 @@
 [package]
 name = "agent-hosting"
 version = "0.1.0"
-description = "The agent programs Atlas hosts: found, installed, signed in, started and spoken with, and the servers they are handed"
+description = "Speaking with the agent programs Atlas hosts: starting them, judging what they ask and holding the conversations"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -15,10 +15,9 @@ domain = "hosted-sessions"
 doctest = false
 
 [features]
-# Conversations whose programs a test speaks for, and a keychain that holds nothing. No build that ships
-# has it: the app does not compile in release, and does not start in debug, with it
-# (`src/acp/isolation/keychain.rs`).
-test-hooks = ["dep:test-acts", "dep:test-folder", "granted-vault/test-hooks", "machine-calls/test-hooks"]
+# Conversations whose programs a test speaks for. No build that ships has it: it brings the keychain that
+# holds nothing, with which the app does not compile (`agent-setup/src/isolation/keychain.rs`).
+test-hooks = ["agent-setup/test-hooks", "dep:tempfile", "dep:test-acts", "dep:test-folder", "granted-vault/test-hooks", "machine-calls/test-hooks"]
 
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
@@ -26,6 +25,7 @@ act-door = { path = "../act-door" }
 actor-kit = { path = "../actor-kit" }
 agent-programs = { path = "../agent-programs" }
 agent-protocol = { path = "../agent-protocol" }
+agent-setup = { path = "../agent-setup" }
 agent-undo = { path = "../agent-undo" }
 atlas-contract = { path = "../atlas-contract" }
 command-pool = { path = "../command-pool" }
@@ -35,45 +35,26 @@ git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
-model-calls = { path = "../model-calls" }
 name-match = { path = "../name-match" }
-secret-text = { path = "../secret-text" }
-terminal-host = { path = "../terminal-host" }
 turn-engine = { path = "../turn-engine" }
 turn-judge = { path = "../turn-judge" }
-# The name of a keychain item is the hash of a composed path.
-vault-document = { path = "../vault-document" }
 workarounds = { path = "../workarounds" }
-keyring-core = "1.1"
 log = "0.4"
-# The names of an answer's headers alone; the requests are `model-calls`'.
-reqwest = { version = "0.13.3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
-sha2 = { version = "0.11.1", default-features = false }
 # The commands stand beside what they call.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
-# An empty folder only this user can write, in which `claude` is asked whether the whole computer is
-# signed in: in a folder of a guessable name another user of a Linux computer could put settings
-# first. MIT OR Apache-2.0.
-tempfile = "3"
-# `signal` tells of an exited agent, in place of asking for it; `process` already brings its crate.
-tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
-# Reads a project's own Codex settings the way Codex does, before its question is left out. Tauri
-# already brings this version; MIT OR Apache-2.0.
-toml = "1.2.3"
+tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "sync", "time"] }
 uuid = { version = "1", features = ["v4"] }
 # What a conversation whose program a test speaks for is made in.
+tempfile = { version = "3", optional = true }
 test-acts = { path = "../test-acts", optional = true }
 test-folder = { path = "../test-folder", optional = true }
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
 
 [dev-dependencies]
 dunce = "1.0"
 project-source = { path = "../project-source" }
-rfc3339-time = { path = "../rfc3339-time" }
+tempfile = "3"
 test-acts = { path = "../test-acts" }
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
@@ -84,6 +65,7 @@ ts-rs = "12.0.1"
 workarounds = { path = "../workarounds", features = ["test-hooks"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).
+agent-setup = { path = "../agent-setup", features = ["test-hooks"] }
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
 atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
@@ -92,9 +74,6 @@ granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescri
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
 vault-index = { path = "../vault-index", features = ["test-hooks"] }
-
-[target.'cfg(unix)'.dev-dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "process"] }
 
 [lints]
 workspace = true

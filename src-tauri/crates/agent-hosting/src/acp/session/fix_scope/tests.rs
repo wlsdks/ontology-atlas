@@ -262,7 +262,7 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
         serde_json::json!({ "claudeCode": { "options": {
             "settingSources": [],
             "settings": {
-                "permissions": crate::acp::isolation::isolated_claude_permissions(),
+                "permissions": agent_setup::isolation::isolated_claude_permissions(),
                 "sandbox": {
                     "enabled": true,
                     "failIfUnavailable": true,
@@ -278,7 +278,7 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
             },
         } } })
     );
-    let permissions = crate::acp::isolation::isolated_claude_permissions();
+    let permissions = agent_setup::isolation::isolated_claude_permissions();
     assert_eq!(permissions["allow"], serde_json::json!([]));
     assert!(
         permissions["deny"]

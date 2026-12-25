@@ -1,9 +1,9 @@
 //! What an agent program says, as the page's stream: its lines, its exit, its first download.
 
 use super::AcpSessions;
-use super::agent_process::wait_tree;
-use super::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
 use super::start::Started;
+use agent_setup::agent_process::wait_tree;
+use agent_setup::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

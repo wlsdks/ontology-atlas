@@ -1,5 +1,5 @@
-// Generated from `src-tauri/crates/agent-hosting/src/acp/isolation/sign_in.rs` by ts-rs; do not edit. Regenerate with
-// `ATLAS_WRITE_GOLDENS=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting sign_in::bindings`.
+// Generated from `src-tauri/crates/agent-setup/src/isolation/sign_in.rs` by ts-rs; do not edit. Regenerate with
+// `ATLAS_WRITE_GOLDENS=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-setup sign_in::bindings`.
 
 /**
  * The ways that sign in Atlas's own folder and nothing else. The person picks one; none is the default

@@ -3,9 +3,9 @@
 //! for meanwhile waits until the deletion is over.
 
 use super::AcpSessions;
-use super::agent_process::terminate_tree;
 use super::ending::Ending;
 use super::registry::{APP_QUITS, ProgramOfStart, Registry, StartingChat, Takes};
+use agent_setup::agent_process::terminate_tree;
 use machine_calls::process_key::ProcessKey;
 use std::path::PathBuf;
 use std::sync::{MutexGuard, PoisonError};

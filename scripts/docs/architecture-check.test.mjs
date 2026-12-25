@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, joinedLines, jointProblems, lintIds, listed, ownerStatements, packageProblems, partProblems, plannedRowProblems, printedIdProblems, printedIds, reviewRowProblems, ruleText, rulebookRows, sliceStates, unprovenScripts } from './architecture-check.mjs';
+import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, joinedLines, jointProblems, LARGEST_CRATE, lintIds, listed, overfullCrates, ownerStatements, packageProblems, partProblems, plannedRowProblems, printedIdProblems, printedIds, reviewRowProblems, ruleText, rulebookRows, sliceStates, unprovenScripts } from './architecture-check.mjs';
 import { cutFrom } from '../lib/area-crates.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
@@ -240,6 +240,20 @@ test('R17: no area names a part above it, and no two parts stand on each other',
   only(problems([merge, 'git-review -> stopped-merge']), /^\[R17\] `git-review` names its part `stopped-merge`, which stands on `git-review`/);
   only(problems([merge, 'git-review -> git-history', 'git-history -> stopped-merge']), /^\[R17\] `git-review` names its part `git-history`, which stands on/);
   only(problems(['git-history -> stopped-merge', 'stopped-merge -> git-history']), /^\[R17\] the parts `git-history` and `stopped-merge` of `git-review` stand on each other/);
+});
+
+test('T26: an area crate over its size takes no new file, and any edit', () => {
+  const [lib, half, come] = ['src/lib.rs', 'tests/half.rs', 'src/come.rs'].map((file) => `src-tauri/crates/git-review/${file}`);
+  const of = (lines) => '\n'.repeat(lines);
+  const problems = (checks, before = [lib, half], areas = ['git-review']) => overfullCrates(before, checks, areas);
+  const full = { [lib]: of(LARGEST_CRATE), [half]: of(1) };
+  only(problems({ ...full, [come]: of(1) }), /^\[T26\] `git-review` has 30002 lines with its tests, over 30000, and takes no new file: \S+src\/come\.rs\. /);
+  assert.deepEqual(problems({ ...full, [half]: of(500) }), [], 'an edit that makes it larger');
+  assert.deepEqual(problems({ [lib]: of(LARGEST_CRATE), [come]: of(1) }), [], 'a file under a new name');
+  assert.deepEqual(problems({ [lib]: of(LARGEST_CRATE - 2), [half]: of(1), [come]: of(1) }), [], 'a crate at its size');
+  only(problems(full, []), /^\[T26\]/);
+  assert.deepEqual(problems(full, null), [], 'with nothing to compare with it says nothing');
+  assert.deepEqual(problems(full, [lib], ['git-calls']), [], 'a crate that is no area');
 });
 
 test('`cut_from` is read under the table of Atlas alone', () => {

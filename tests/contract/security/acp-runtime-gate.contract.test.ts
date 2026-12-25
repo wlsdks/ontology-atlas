@@ -44,7 +44,7 @@ describe('the gate: what is said and what is applied must match', () => {
     const acp = readAcpRust(ROOT);
     const start = lib.slice(lib.indexOf('fn command('), lib.indexOf('fn first_run('));
     // The question is built in one function and run by another, which starts the command as it was built.
-    const question = readFileSync(join(ROOT, 'src-tauri/crates/agent-hosting/src/acp/isolation/current_login.rs'), 'utf8');
+    const question = readFileSync(join(ROOT, 'src-tauri/crates/agent-setup/src/isolation/current_login.rs'), 'utf8');
     const probe = question.slice(question.indexOf('fn question_about('));
     const runner = acp.slice(acp.indexOf('fn run_to_its_end('));
     expect(probe, 'could not find where the login check builds its command').toContain('["auth", "status"]');
@@ -74,7 +74,7 @@ describe('the gate: what is said and what is applied must match', () => {
     expect(isGuardedRuntime('codex-acp', false)).toBe(true);
 
     const registry = JSON.parse(
-      readFileSync(join(ROOT, 'src-tauri/crates/agent-hosting/src/acp-registry.json'), 'utf8'),
+      readFileSync(join(ROOT, 'src-tauri/crates/agent-setup/src/acp-registry.json'), 'utf8'),
     ) as { agents: Array<{ id: string; launch?: { package?: string } }> };
     // v2.18.0 AgentMode (readOnly as in 2.15.0): on-request, reviewed by the person, no network, sent again with every turn; if requirements hide it, set_mode is refused and the start fails closed.
     // The separate workspace-write mode is excluded by mode-safety.ts; MCP keeps its own gate.
