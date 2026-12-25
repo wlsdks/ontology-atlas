@@ -1,6 +1,6 @@
 import type { FileText, Line, Row, Shows } from '@/shared/contract/work-changes';
 
-export const lineOf = (change: Line['change'], before: number | null, after: number | null, text: string, cut: number | null = null): Row => ({ kind: 'line', line: { before, after, change, text, cut, end: 'lf' } });
+const lineOf = (change: Line['change'], before: number | null, after: number | null, text: string, cut: number | null = null): Row => ({ kind: 'line', line: { before, after, change, text, cut, end: 'lf' } });
 
 /** Rows from a drawing: ` text`, `+text` and `-text`, numbered from the first line. */
 export function rowsOf(drawing: readonly string[]): Row[] {
