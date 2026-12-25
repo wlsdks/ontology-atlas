@@ -24,7 +24,7 @@ test("a folder of 3,000 works keeps fewer than 60 bands in the page, opens one, 
     slug: `organization/work/job-${index}`, type: "work", title: `Job ${index}`, summary: "",
     relations: [], openQuestions: [{ text: `Who checks job ${index}?`, ask: null }], hasReading: false,
   }));
-  const workBands = documents.map(({ slug }) => ({ work: slug, holds: [{ slug, alsoIn: [] }] }));
+  const workBands = documents.map(({ slug }) => ({ work: slug, holds: [{ slug, alsoIn: [] }], jobs: [] }));
   await openOrganization(page, { ...FIXTURE_OVERVIEW, documents, accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], workBands, unattached: [] });
   const bands = page.getByTestId("organization-band");
   await expect(bands.first()).toHaveAttribute("data-open", "true");

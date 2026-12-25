@@ -61,12 +61,12 @@ for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
     await test.info().attach(`chat-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
     await page.getByTestId("connect-in-agents").click();
-    await expect(page.getByTestId("app-settings-runtime-claude-acp")).toBeVisible();
+    await expect(page.getByTestId("agents-plate-claude-acp")).toBeVisible();
     for (const way of ["plan", "sso"]) await expect(page.getByTestId(`sign-in-way-${way}`)).toBeInViewport({ ratio: 1 });
     await test.info().attach(`agents-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual([]);
     await page.getByTestId("sign-in-way-sso").click();
-    await expect(page.getByTestId("agents-chat-state")).toHaveAttribute("data-chat-state", "waiting");
+    await expect(page.getByTestId("agents-plate-claude-acp")).toHaveAttribute("data-chat-state", "waiting");
     await page.evaluate(() => (window as unknown as SignInWindow).__signIn.finish?.());
     expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual(["sso"]);
     await page.getByTestId("app-settings-runtime-chat-claude-acp").click();

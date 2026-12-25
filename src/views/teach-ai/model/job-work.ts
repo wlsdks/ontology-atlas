@@ -1,4 +1,4 @@
-import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, JobStop, LineRefusal } from '@/shared/contract/organization';
+import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, JobStop, LineRefusal, LinkedWork } from '@/shared/contract/organization';
 
 import { TALK, type Talk } from './job-talk';
 import { blankKey, copiedText } from './result-text';
@@ -90,6 +90,8 @@ export interface JobWork {
   /** What became of that file; the work on screen stays whatever it is. */
   file: 'there' | 'gone' | 'unreadable';
   rules: JobRules | null;
+  /** The work of the folder it is, as its file says or will say. */
+  work: LinkedWork | null;
   /** A rule kept again under another name, in the same words: its number, and the one it had. */
   resigned: Readonly<Record<number, number>>;
   madeUp: boolean;
@@ -130,7 +132,7 @@ export interface JobWork {
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
-  id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null, declined: null,
+  id, name, jobPath, file: 'there', split, sentence: '', rules: null, work: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null, declined: null,
   opened: null, talk: null, asked: null, panel: null, drafts: {}, deciders: {}, field: '', fieldOpen: false, earlierOpen: false,
 });
 

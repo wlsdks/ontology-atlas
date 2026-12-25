@@ -39,7 +39,8 @@ authority is needed, and name the decision and rule that cause the pause. If a
 better approach exists, say so in one sentence and continue as asked. Reuse
 decisions and approval while their content and conditions still hold.
 
-Check `git status`; preserve unrelated changes and active processes. Use native
+Check `git status`; preserve unrelated changes and active processes. When a
+test or check is done, end each program it started, and no other. Use native
 search and targeted reads for source and impact questions.
 
 Use `pnpm checks:changed` for candidates; run only checks needed for the
@@ -54,19 +55,17 @@ compare what it says with what it wrote. Fix or report every surprise.
 Write a report for a reader who saw none of the tool calls or files: lead with
 what is now true, use full sentences and the same word for the same thing,
 define any name coined during the work, and say what was not done or checked.
-During a long turn, say in a line what you are doing every few tool calls.
+In a long turn, say in a line what you are doing every few tool calls.
 
 A fact the source can answer comes from a script: run or extend the `pnpm`
-command (`docs/DEVELOPMENT-CHECKS.md` lists them) and read its output instead
-of re-deriving it.
+command (`docs/DEVELOPMENT-CHECKS.md` lists them) and read its output.
 An undecided feature goes in `docs/ideas/`, research in `docs/research/`, a
 decided plan in a `docs/specs/` spec with a dated `## Revisions` log. A measured
 experiment gets one post in `docs/experiments/`, never rewritten, by
 `tech-writer`. Write no other plans or notes into the repository or `~/scratch`;
 reasons go in commits and pull requests, working files in the session
-scratchpad. Attach images and recordings to the pull request: Git keeps only
-media the product ships
-(`committed-media.contract.test.ts`). Skill design:
+scratchpad. Images and recordings go on the pull request: Git keeps only
+media the product ships. Skill design:
 `docs/engineering/agent-instructions.md`.
 
 ## Choose the relevant workflow

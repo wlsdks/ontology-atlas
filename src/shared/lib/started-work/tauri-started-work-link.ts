@@ -17,14 +17,15 @@ async function command<T>(name: string, args: Record<string, unknown> = {}): Pro
 
 export const startedWorkLink: StartedWorkLink = {
   preview: ({ repositoryPath, message, branch }) => command('started_work_preview', { repositoryPath, message, branch }),
-  start: (box, { repositoryPath, message, branch }, { cols, rows }) =>
-    command('started_work_start', { task: box, repositoryPath, message, branch, cols, rows }),
+  start: (box, { repositoryPath, message, branch, account }, { cols, rows }) =>
+    command('started_work_start', { task: box, repositoryPath, message, branch, account, cols, rows }),
   list: () => command('started_work_list'),
   lost: () => command('started_work_lost'),
   rename: (task, name) => command('started_work_rename', { task, name }),
   continueTask: (task, { cols, rows }) => command('started_work_continue', { task, cols, rows }),
   openTerminal: (task, { cols, rows }) => command('started_work_open_terminal', { task, cols, rows }),
   end: (task) => command('started_work_end', { task }),
+  repickAccount: (task, dialogTitle) => command('started_work_repick_account', { task, dialogTitle }),
   setAside: (task) => command('started_work_set_aside', { task }),
   putBack: (task) => command('started_work_put_back', { task }),
   takeOff: (task) => command('started_work_take_off', { task }),

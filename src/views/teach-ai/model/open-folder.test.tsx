@@ -19,6 +19,7 @@ vi.mock('@/shared/lib/organization/taught-jobs', () => {
     readJobAnswer: vi.fn(),
     taughtJobs: () => ok({ jobs: ['Quotes', 'Mail'].map((name) => ({ jobPath: name, name, lastDay: null })), notRead: [] }),
     jobRenamed: () => ok({ name: '', before: '', after: '' }),
+    jobLinked: () => ok({ before: '', after: '' }),
     taughtJob: (_: string, jobPath: string) => ok(rules(jobPath)),
     keepJobAnswer: async (_: string, { job }: { job: { jobPath: string } }) => ({ jobPath: job.jobPath, name: job.jobPath, number: 2, receipt: { created: [], changed: [] } }),
   };

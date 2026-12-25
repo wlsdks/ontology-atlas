@@ -1,3 +1,5 @@
+import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
+
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
 /** Where the new branch begins: the branch Monitor compares with, as this computer last fetched it. */
@@ -46,6 +48,8 @@ export type StartedWorkRefusal =
   | { is: 'folderReplaced' }
   | { is: 'folderUnfinished' }
   | { is: 'folderUnknown' }
+  /** The account of Claude Code does not open, so nothing was started: `folderGone`, `noConversation`, `notListed`, `listLost`, or what the check before a start found, as in `TaskAccount.check`. */
+  | { is: 'account'; why: AccountRefusal }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
   /** The disk did not take the change, so nothing changed. */
@@ -127,6 +131,26 @@ export interface LostLine {
   why: 'damaged' | 'writtenByNewerAtlas' | 'unreadable';
 }
 
+export interface TaskAccount {
+  id: string;
+  /** As the list of accounts has it, or had it last. */
+  name: string;
+  folder: string;
+  /** Without its folder there is no Continue: the conversation is in it. `repickAccount` names it again. */
+  folderIsThere: boolean;
+  /**
+   * `notSeen`: none is known to have begun. `removed`: Claude Code has it no more, and Continue begins a new
+   * one. `otherFolder`: this folder was made after the task began, so there is no Continue.
+   */
+  conversation: 'there' | 'notSeen' | 'removed' | 'otherFolder';
+  /**
+   * Before each start and Continue Claude Code is asked, in the task's folder, whose account opens. `running`: it
+   * is asked now, 30 seconds at most, and `end` stops it. `refused`: nothing was started, and `continueTask`
+   * tries again. Null once an agent was opened, and before the first try.
+   */
+  check: { is: 'running' } | { is: 'refused'; why: AccountRefusal } | null;
+}
+
 export interface StartedTask {
   /** The id its box was opened with; after a restart of Atlas that of its first conversation. */
   id: string;
@@ -141,6 +165,8 @@ export interface StartedTask {
   branch: string;
   /** Spelled as `git worktree list` gives it, so it equals Monitor's path of the same worktree. */
   folder: string;
+  /** The account of Claude Code it runs on for good. Null for the terminal's own. */
+  account: TaskAccount | null;
   /** The commit the branch began at. Null after a restart where Git's history of the branch no longer has it. */
   commit: string | null;
   startedAt: number;
@@ -193,7 +219,11 @@ export type StartAnswer =
   | {
       is: 'withoutAgent';
       task: StartedTask;
-      why: { is: 'tooManyTerminals'; most: number } | { is: 'noTerminal'; reason: string } | { is: 'ended' };
+      why:
+        | { is: 'tooManyTerminals'; most: number }
+        | { is: 'noTerminal'; reason: string }
+        | { is: 'account'; why: AccountRefusal }
+        | { is: 'ended' };
     }
   /** This box was started before, as `task`, which may still be in the making. Nothing new was made. */
   | { is: 'alreadyStarted'; task: StartedTask }
@@ -220,6 +250,8 @@ export interface StartRequest {
   message: string;
   /** The name as it stands on the screen, made exactly so or refused. Null takes the proposed one, or the next free. */
   branch: string | null;
+  /** The account the box shows, so that no other opens. Left out, the project's own opens, else the one of new tasks. */
+  account?: AccountId;
 }
 
 /**
@@ -240,7 +272,10 @@ export interface StartedWorkLink {
   lost(): Promise<Told<LostLine[]>>;
   /** One line of 80 characters at most, else `tooLong`; an empty name takes it away. */
   rename(task: string, name: string): Promise<Told<null>>;
-  /** Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`. The terminal's id. */
+  /**
+   * Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`.
+   * The terminal's id. On an account of the list the row's `check` comes first.
+   */
   continueTask(task: string, size: TerminalSize): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
   openTerminal(task: string, size: TerminalSize): Promise<Told<string>>;
@@ -249,6 +284,11 @@ export interface StartedWorkLink {
    * Git has not finished is cleared and the row fails; a finished folder stays, without an agent.
    */
   end(task: string): Promise<Told<EndAnswer>>;
+  /**
+   * Opens the system's folder picker, titled `dialogTitle`, for the account of a task whose folder was
+   * moved. The folder must hold the task's conversation. Null when the person chose nothing.
+   */
+  repickAccount(task: string, dialogTitle: string): Promise<Told<null> | null>;
   /** Removes its kept line, so no restart lists it, while the row can still be put back. */
   setAside(task: string): Promise<Told<null>>;
   /** Writes the line that `setAside` removed. */

@@ -209,11 +209,10 @@
     }
   },
   "chat": {
-    "listLabel": "코딩 에이전트",
     "detecting": "이 컴퓨터에서 에이전트를 찾는 중…",
     "empty": {
-      "title": "대화할 에이전트가 아직 없어요",
-      "body": "여기서 Claude를 설치하고 로그인까지 할 수 있어요. 이미 설치한 에이전트가 있으면 다시 찾아보세요."
+      "title": "Claude와 Codex가 아직 없어요",
+      "body": "둘 중 하나만 있으면 이 앱에서 AI와 일을 시작할 수 있어요."
     },
     "website": "웹사이트",
     "signedIn": "로그인됨",
@@ -221,9 +220,6 @@
     "next": {
       "loginUnconfirmed": {
         "body": "대화를 열어 보면 로그인돼 있는지 바로 알 수 있어요. 막히면 연결 확인이 원인을 찾아요."
-      },
-      "signInTerminal": {
-        "body": "{agent}는 터미널의 로그인을 그대로 써요. 아래 명령으로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
       },
       "signInGuide": {
         "body": "{agent} 안내대로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
@@ -235,18 +231,12 @@
         "body": "설치 안내를 확인하거나, 이미 설치돼 있다면 에이전트 다시 찾기를 눌러요."
       },
       "needsNode": {
-        "body": "확인하고 고치기를 누르면 앱 폴더에 Node.js를 설치하고, 받은 파일의 해시를 확인해요."
+        "body": "앱 안 대화에는 Node.js가 필요해요. 확인하고 고치기를 누르면 앱 폴더에 설치하고, 받은 파일의 해시를 확인해요."
       },
       "needsUv": {
         "body": "확인하고 고치기가 무엇이 빠졌는지 보여 주고, 앱이 고칠 수 있는 것은 그 자리에서 고쳐요."
-      },
-      "noChat": {
-        "title": "앱 안 대화는 아직 없어요",
-        "body": "이 에이전트는 앱의 권한 확인을 거치지 않아서 앱 안에서 대화를 열지 않아요. 에이전트 터미널에서 이 폴더를 쓰게 하려면 MCP로 연결해요."
       }
     },
-    "command": "터미널에서 실행할 명령",
-    "copyCommand": "복사",
     "copyCommandName": "명령 복사: {command}",
     "details": "자세히",
     "facts": {
@@ -259,20 +249,39 @@
       "guardOn": "앱의 권한 확인을 거쳐요",
       "guardOff": "앱의 권한 확인 밖에서 돌아요",
       "verifiedNo": "아직 검증 안 함",
-      "none": "없음"
+      "none": "없음",
+      "program": "프로그램"
     },
     "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요.",
-    "ownSignIn": "터미널과 따로 로그인",
-    "terminalSignIn": "터미널과 같은 로그인",
-    "needsAccount": "Claude 유료 플랜이나 Anthropic Console 계정이 필요해요.",
-    "pickWay": "고르면 브라우저가 열려요",
-    "waiting": "브라우저에서 로그인을 마쳐 주세요",
-    "waitingNext": "마치면 저절로 넘어가요",
+    "waiting": "브라우저에서 로그인을 마쳐 주세요.",
+    "waitingNext": "마치면 저절로 넘어가요.",
     "stop": "그만두기",
     "others": "다른 에이전트 {count}개",
-    "hideOthers": "다른 에이전트 접기",
     "more": "더 보기: {agent} 대화",
-    "errorDetails": "오류 내용"
+    "errorDetails": "오류 내용",
+    "othersSome": "{names} 등",
+    "check": "연결 확인",
+    "close": "닫기",
+    "detailsOf": "{agent} 자세히",
+    "checkOf": "{agent} 연결 확인",
+    "noChat": "앱 안 대화는 아직 없어요.",
+    "noChatMcp": "터미널에서 이 폴더를 쓰게 하려면 MCP로 연결해요.",
+    "here": "이 컴퓨터에 있음",
+    "notYet": "아직 없음",
+    "needs": "필요한 것",
+    "needsPlan": "Claude 유료 플랜이나 Anthropic Console",
+    "atlasInstalls": "Atlas가 설치해요",
+    "signInAfter": "설치가 끝나면 브라우저에서 로그인해요",
+    "installsItself": "직접 설치해요",
+    "guideFirst": "터미널에서 로그인하면 앱 안에서도 {agent}와 대화할 수 있어요.",
+    "signInByCommand": "터미널에서 <command></command>으로 로그인하면 여기에 보여요",
+    "signInOnce": "앱 안에서 {agent}와 대화하려면 한 번 로그인해 주세요. 터미널 로그인과는 따로예요.",
+    "pickAccount": "어떤 계정으로 로그인할까요? 고르면 브라우저가 열려요.",
+    "unconfirmed": "로그인을 확인하지 못했어요.",
+    "installFirst": "앱 안에서 대화하려면 먼저 {agent}를 준비해 주세요.",
+    "needsNodeFirst": "앱 안 대화에는 Node.js가 필요해요. 준비하면 같이 설치해요.",
+    "installFailed": "설치하지 못했어요.",
+    "nothingInstalled": "새로 설치한 것은 없어요. 멈춘 까닭은 오류 내용에 있어요."
   },
   "mcp": {
     "lede": "한 번 연결하면 코딩 에이전트가 자기 터미널에서 일하기 전에 이 지도를 읽어요.",
@@ -309,27 +318,21 @@
     "undoFailed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
   },
   "accounts": {
-    "newTasks": "새 일은 이 계정으로 열려요",
-    "opensWith": "{whose, select, computer {터미널 계정} other {{name} 계정}}으로 열려요",
     "usedIn": "{project}에서 써요",
     "usedInMany": "프로젝트 {count}개에서 써요",
     "computer": "터미널 계정",
     "menu": "{name} 메뉴",
-    "chatRow": "지도 옆 대화",
-    "chatOwn": "따로 로그인됨",
-    "program": "프로그램",
-    "change": "바꾸기",
-    "alias": "셸에 정해 둔 별칭으로 열려요",
+    "chatRow": "Atlas 대화",
     "missing": "내 셸에서 {command} 명령을 찾지 못했어요.",
-    "choose": "프로그램 고르기…",
-    "unchoose": "셸이 찾는 것으로 되돌리기",
-    "notIt": "이 파일은 {agent} 프로그램이 아닌 것 같아요. {command} 프로그램을 골라 주세요.",
     "checking": "확인하는 중…",
     "noAnswer": "셸이 {seconds}초 안에 답하지 않았어요. 셸 설정 파일이 오래 걸리면 그럴 수 있어요.",
     "signedOut": "로그인 안 됨",
+    "updateToSee": "Claude Code를 업데이트하면 계정이 보여요",
+    "notRead": "계정을 확인하지 못했어요",
+    "shellDecides": "셸 설정이 계정을 정해요",
+    "key": "API key",
     "endsSoon": "로그인이 {date}에 끝나요",
     "keyUsed": "이 키가 {whose, select, all {모든 계정} computer {터미널 계정} other {{name} 계정}}보다 먼저 쓰여요",
-    "switched": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 로그인이 바뀌었어요",
     "before": "전에는 {before}",
     "accept": "바뀐 계정으로 쓰기",
     "folderGone": "폴더가 없어요",
@@ -352,11 +355,10 @@
     "inUse": "이 계정으로 실행 중인 일이 {count}개 있어요. 끝낸 뒤 다시 눌러 주세요.",
     "add": {
       "action": "계정 추가",
-      "here": "이미 로그인된 계정",
-      "elsewhere": "다른 앱의 폴더",
-      "elsewhereWhat": "그 앱이 로그인을 바꾸거나 폴더를 지우면 여기서도 바뀌고, 보이는 계정 이름은 늦게 바뀔 수 있어요.",
-      "looking": "찾는 중…",
-      "none": "다른 계정을 찾지 못했어요",
+      "here": "이 컴퓨터에 이미 로그인된 계정이에요.",
+      "elsewhereWhat": "다른 앱이 관리하는 폴더예요. 거기서 로그인을 바꾸면 여기서도 바뀌어요.",
+      "looking": "이 컴퓨터에 로그인된 계정을 찾는 중…",
+      "none": "다른 계정을 찾지 못했어요. 다른 폴더에 로그인해 두었다면 그 폴더를 골라 주세요.",
       "use": "추가",
       "chooseFolder": "다른 폴더 고르기…",
       "notSignedIn": "이 폴더에는 {agent} 로그인이 없어요. 로그인할 때 쓴 폴더를 골라 주세요.",
@@ -369,7 +371,48 @@
       "consoleWarn": "Anthropic Console을 고르면 이 컴퓨터의 Claude 구독 로그인이 끝날 수 있어요.",
       "stop": "그만두기",
       "notFinished": "로그인이 끝나지 않아서 추가하지 않았어요.",
-      "same": "이미 목록에 있는 계정으로 로그인됐어요: {name}. 브라우저에서 계정을 바꾼 뒤 다시 로그인해 주세요."
-    }
+      "same": "이미 목록에 있는 계정으로 로그인됐어요: {name}. 브라우저에서 계정을 바꾼 뒤 다시 로그인해 주세요.",
+      "title": "{agent} 계정 추가",
+      "useName": "추가: {address}",
+      "hereWhat": "Atlas는 로그인 정보를 읽거나 복사하지 않아요."
+    },
+    "usage": {
+      "fiveHour": "5시간",
+      "weekly": "주간",
+      "afterAnswer": "아직 받은 사용량이 없어요",
+      "none": "이 계정의 사용량은 받지 못했어요",
+      "codex": "Codex 사용량은 아직 볼 수 없어요"
+    },
+    "refused": {
+      "otherAccount": "다른 계정의 폴더예요.",
+      "notListed": "이 계정은 목록에 없어요.",
+      "tooMany": "계정은 {most}개까지 둘 수 있어요.",
+      "nameEmpty": "이름을 적어 주세요.",
+      "notKept": "저장하지 못했어요. 다시 눌러 주세요.",
+      "listDamaged": "계정 목록을 읽지 못했어요. 계정을 다시 추가하면 새 목록으로 바뀌어요.",
+      "listNewer": "더 새로운 Atlas에서 만든 계정 목록이에요. Atlas를 업데이트해 주세요.",
+      "listUnreadable": "계정 목록을 읽지 못했어요.",
+      "signInChanged": "그 사이에 로그인이 바뀌었어요. 지금 보이는 계정이 맞으면 다시 눌러 주세요."
+    },
+    "column": {
+      "account": "계정",
+      "fiveHour": "5시간 사용량",
+      "weekly": "주간 사용량",
+      "newTasks": "새 일을 여는 계정"
+    },
+    "chatSentence": {
+      "own": "앱 안에서 {agent}와 대화해요. 위 계정과는 따로 로그인돼 있어요.",
+      "same": "앱 안에서 {agent}와 대화해요. 위의 {agent} 로그인을 그대로 써요.",
+      "named": "앱 안에서 {agent}와 대화해요. {address}로 따로 로그인돼 있어요.",
+      "plain": "앱 안에서 {agent}와 대화해요."
+    },
+    "signInByTerminal": "터미널에서 <command></command>를 열어 로그인하면 여기에 보여요",
+    "signInEnded": "이 계정으로 새 일을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
+    "askAgain": "다시 확인",
+    "checkSignIn": "로그인 다시 확인",
+    "signInChanged": "이 계정의 로그인이 바뀌었어요",
+    "shellNoUsage": "셸 설정에 따라 계정이 달라져서 사용량을 보여 주지 않아요",
+    "keyForAll": "<key></key> 키가 모든 계정보다 먼저 쓰여요",
+    "addAgain": "계정을 다시 추가하면 새 목록으로 바뀌어요."
   }
 }

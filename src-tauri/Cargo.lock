@@ -55,6 +55,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-accounts"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "agent-file-scan"
 version = "0.1.0"
 dependencies = [
@@ -4182,6 +4193,7 @@ name = "ontology-atlas"
 version = "2.17.13"
 dependencies = [
  "act-door",
+ "agent-accounts",
  "agent-file-scan",
  "agent-programs",
  "agent-protocol",
@@ -5871,6 +5883,7 @@ name = "started-work"
 version = "0.1.0"
 dependencies = [
  "act-door",
+ "agent-accounts",
  "atlas-contract",
  "confined-files",
  "hardened-git",
@@ -6546,9 +6559,12 @@ dependencies = [
 name = "terminal-host"
 version = "0.1.0"
 dependencies = [
+ "icu_normalizer",
  "libc",
  "machine-calls",
  "rustix",
+ "serde",
+ "serde_json",
  "tempfile",
  "uuid",
 ]

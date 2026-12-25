@@ -43,6 +43,7 @@ pub(crate) struct StepView {
 pub(crate) struct PlanView {
     runtime_id: String,
     facts: Facts,
+    chat_address: Option<String>,
     steps: Vec<StepView>,
     download_bytes: Option<u64>,
     disk_bytes: Option<u64>,
@@ -65,6 +66,7 @@ fn plan_view(
     PlanView {
         runtime_id: plan.runtime_id.clone(),
         facts: plan.facts,
+        chat_address: plan.chat_address.clone(),
         steps: plan
             .steps
             .iter()
@@ -116,9 +118,9 @@ fn read_plan(
                 app_data_dir: app_data,
                 path_env,
             }
-            .current_login()
+            .current_login_and_address()
             // No answer is not "signed out": a login may be here, and a chat can still say better.
-            .unwrap_or(CurrentLogin::App)
+            .unwrap_or((CurrentLogin::App, None))
         };
         super::plan(&super::Inputs {
             runtime_id,
@@ -509,7 +511,7 @@ mod tests {
                         is_executable: &here,
                         ..*probe
                     },
-                    sign_in: &|_, _| CurrentLogin::App,
+                    sign_in: &|_, _| (CurrentLogin::App, None),
                     node_artifact: acp::install::node::MANAGED_NODE,
                 })
                 .unwrap()

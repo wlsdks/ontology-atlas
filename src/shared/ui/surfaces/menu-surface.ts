@@ -3,10 +3,13 @@ import { controlClass } from '@/shared/ui/control-class';
 
 /** What a menu opens over: the map, whose surfaces are cool, or the app's own warm ground. */
 export type MenuGround = 'map' | 'app';
+/** `raised` is a plate of the app's ground, whose own colour the menu would otherwise share. */
+type MenuBox = MenuGround | 'raised';
 
-const SURFACE: Record<MenuGround, string> = {
+const SURFACE: Record<MenuBox, string> = {
   map: 'border-[color:var(--map-menu-border)] bg-[color:var(--map-menu-surface)]',
   app: 'border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]',
+  raised: 'border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)]',
 };
 
 const RULE: Record<MenuGround, string> = {
@@ -26,7 +29,7 @@ const SECOND_INK: Record<MenuGround, string> = {
 };
 
 /** The box of a menu, the highest step of the map's three (`docs/DESIGN-SYSTEM.md` "Surface contracts"). */
-export function menuSurface(ground: MenuGround): string {
+export function menuSurface(ground: MenuBox): string {
   return cn('rounded-card border p-1 shadow-[var(--shadow-elevation-2)]', SURFACE[ground]);
 }
 

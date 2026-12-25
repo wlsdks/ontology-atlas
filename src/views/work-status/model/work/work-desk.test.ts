@@ -349,6 +349,13 @@ describe('ending and taking off', () => {
     expect(desk.read().isLostKeptOn).toBe(true);
   });
 
+  it('says nothing went wrong where the person ended the start themselves', async () => {
+    const { desk } = deskOver([startedTask], { continueTask: vi.fn(async () => ({ is: 'refused' as const, why: { is: 'ended' as const } })) });
+    await desk.refresh();
+    await desk.continueTask(startedTask.id);
+    expect(desk.read().refusal).toBeNull();
+  });
+
   it('ends without a question only what is known to run nothing', async () => {
     const { desk, runsProgram } = deskOver([]);
     expect(await desk.runsNothing(['s1'])).toBe(false);
@@ -365,6 +372,9 @@ describe('ending and taking off', () => {
     listed.tasks = [making];
     await desk.refresh();
     expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true, notKept: 0 });
+    listed.tasks = [{ ...startedTask, terminals: [], canContinue: true, holdsMessage: true }];
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read()), 'a refused start holds its message in memory alone').toEqual({ terminals: 0, holdsWords: true, notKept: 0 });
     listed.tasks = [{ ...startedTask, terminals: [], isKept: false }];
     await desk.refresh();
     expect(endsWithAtlas(desk.read()).notKept).toBe(1);

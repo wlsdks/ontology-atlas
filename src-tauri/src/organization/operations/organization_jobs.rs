@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
-use organization_documents::{JobFileProblem, RulesDocument};
+use organization_documents::{FolderWorks, JobFileProblem, NamedWork, RulesDocument};
 
-use crate::organization::jobs::{JobFailure, jobs_of};
+use crate::organization::jobs::{JobFailure, jobs_in, root_of};
 use crate::organization::reads::Reads;
 use crate::vault::AskedVault;
 
@@ -27,6 +27,16 @@ pub(crate) struct ListedJob {
     name: String,
     /// The day of its last answer, `YYYY-MM-DD`; `null` with no entry.
     last_day: Option<String>,
+    /// The work of the folder its file says it is; `null` too when that document is gone.
+    work: Option<LinkedWork>,
+}
+
+/// The work of the folder a job was taught for.
+#[wire(output)]
+pub(crate) struct LinkedWork {
+    /// Its document's path, without `.md`.
+    path: String,
+    title: String,
 }
 
 /// A file among the jobs that does not read as one.
@@ -37,12 +47,17 @@ pub(crate) struct JobNotRead {
 }
 
 impl ListedJob {
-    fn of(document: &RulesDocument) -> Self {
+    fn of(document: &RulesDocument, works: &FolderWorks<'_>) -> Self {
         let file = &document.file;
         Self {
             job_path: document.path.clone(),
             name: file.title.clone(),
             last_day: file.entries.iter().map(|entry| entry.day.clone()).max(),
+            work: file
+                .work
+                .as_deref()
+                .and_then(|work| works.work(work))
+                .map(|NamedWork { path, title }| LinkedWork { path, title }),
         }
     }
 }
@@ -66,9 +81,16 @@ impl Fetch for OrganizationJobs {
 
 impl Fetches<OrganizationJobs> for Reads {
     fn fetch(&self, input: OrganizationJobsInput, _: &Budget) -> Result<JobList, Halt<JobFailure>> {
-        let folder = jobs_of(&input.vault_path).map_err(Halt::Refused)?;
+        let root = root_of(&input.vault_path).map_err(Halt::Refused)?;
+        let folder = jobs_in(&root).map_err(Halt::Refused)?;
+        let works =
+            FolderWorks::read(&root).map_err(|_| Halt::Refused(JobFailure::JobsUnreadable))?;
         Ok(JobList {
-            jobs: folder.documents.iter().map(ListedJob::of).collect(),
+            jobs: folder
+                .documents
+                .iter()
+                .map(|document| ListedJob::of(document, &works))
+                .collect(),
             not_read: folder
                 .not_read
                 .into_iter()

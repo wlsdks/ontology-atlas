@@ -13,7 +13,7 @@ import type { MeetingTable } from "./meeting-brief-fixture";
 export const FIXTURE_OVERVIEW = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "fixture-overview.json"), "utf8")) as OrganizationOverviewJson;
 
 export type OrganizationOverviewJson = {
-  documents: Array<{ slug: string; type: string; title: string; summary: string; relations: Array<{ says: string; one: boolean; answers: Array<{ answer: string; to: string | null; standing: boolean; retired: string | null; claims: Array<Record<string, unknown>>; claimIds?: string[] }> }>; openQuestions: Array<{ text: string; ask: string | null }>; hasReading: boolean }>;
+  documents: Array<{ slug: string; type: string; title: string; summary: string; relations: Array<{ says: string; one: boolean; answers: Array<{ answer: string; to: string | null; standing: boolean; retired: string | null; claims: Array<Record<string, unknown>>; claimIds?: string[]; ruling?: { claims: string[]; on: string } }> }>; openQuestions: Array<{ text: string; ask: string | null }>; hasReading: boolean }>;
   accountsDiffer: Array<{ slug: string; says: string; between: string[] }>;
   paperOutOfDate: Array<{ slug: string; says: string; paper: string; now: string[]; why: string }>;
   sourcesUnread: string[];
@@ -626,7 +626,13 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         }
         for (const document of answer.documents) {
           const rows = numbered(document);
-          for (const relation of document.relations) for (const given of relation.answers) given.claimIds = rows.filter((row) => row.answer === given && !row.claim.ruledOut).map((row) => row.id);
+          for (const relation of document.relations) for (const given of relation.answers) {
+            const its = rows.filter((row) => row.answer === given);
+            given.claimIds = its.filter((row) => !row.claim.ruledOut).map((row) => row.id);
+            const on = its.map((row) => String(row.claim.ruledOut ?? "")).sort().at(-1);
+            if (given.retired === "ruledOut" && on) given.ruling = { claims: its.filter((row) => row.claim.ruledOut === on).map((row) => row.id), on };
+            else delete given.ruling;
+          }
         }
         return later(answer);
       }

@@ -142,8 +142,8 @@ export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask
   return boxes[key] ?? { id: key, text: task?.unsent ?? '', branch: null, areOptionsOpen: false, preview: null, isStarting: false, refusal: null };
 }
 
-/** Whether something of the task would end with it, so that End has something to do. */
-export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making' || task.terminals.some(({ isRunning }) => isRunning);
+/** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
+export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making' || task.account?.check?.is === 'running' || task.terminals.some(({ isRunning }) => isRunning);
 
 /** Rust could write no note of the task, so the next run of Atlas does not list it. Where its folder is lost, that says more. */
 export const isLeftOut = ({ phase, place, isKept }: StartedTask): boolean => phase.is === 'ready' && !isKept && (place === null || place.is === 'there');
@@ -154,7 +154,7 @@ export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { term
   return {
     terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
     notKept: listed.filter((task) => isLeftOut(task) && takenOffAtMs[task.id] === undefined).length,
-    holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.phase.is === 'making'),
+    holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.holdsMessage || task.phase.is === 'making'),
   };
 }
 
@@ -304,7 +304,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   async function openAnother(task: string, stoodThere: TaskTerminal | null | undefined, ask: (task: string, size: TerminalSize) => Promise<Told<string>>, shows: (id: string) => Partial<DeskState> = () => ({})): Promise<string | null> {
     const told = await ask(task, sizeOf(stoodThere));
     if (told.is === 'refused') {
-      set({ refusal: { task, why: told.why } });
+      // The person ended it themselves.
+      set({ refusal: told.why.is === 'ended' ? null : { task, why: told.why } });
     } else {
       set({ refusal: null, ...shows(told.value) });
       if (state.open === task) terminal(told.value).focus();

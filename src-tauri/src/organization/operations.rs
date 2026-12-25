@@ -10,6 +10,7 @@ act_door::operations! {
     fetch organization_job::OrganizationJob;
     query organization_job_answer::OrganizationJobAnswer;
     fetch organization_job_copy::OrganizationJobCopy;
+    fetch organization_job_linked::OrganizationJobLinked;
     fetch organization_job_renamed::OrganizationJobRenamed;
     fetch organization_job_request::OrganizationJobRequest;
     fetch organization_jobs::OrganizationJobs;

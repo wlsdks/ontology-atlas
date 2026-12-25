@@ -6,6 +6,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use agent_accounts::Account;
 use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
     remove_left_temporaries, remove_stored, replace_stored,
@@ -41,10 +42,18 @@ pub(crate) struct KeptLine {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
     tool: String,
+    /// The account of the tool it runs on for good. Without one it is the terminal's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) account: Option<Account>,
     /// The first one, and the spare where there is one. None until an agent is opened: a start that
-    /// Atlas died in left it so.
+    /// Atlas died in left it so. With one an agent was opened, which does not say that its conversation
+    /// began: the person may have left the question whether to trust the folder.
     pub(crate) conversations: Vec<Uuid>,
     pub(crate) started_at: i64,
+    /// Claude Code's own file of a conversation was seen. Absent it is not known, as in a line of a build
+    /// without this field: it does not say that none began, and nothing is refused for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) has_begun: bool,
     /// Fields of a later build, written back as they were found.
     #[serde(flatten)]
     later: Map<String, Value>,
@@ -61,16 +70,19 @@ impl KeptLine {
             work: String::new(),
             name: None,
             tool: CLAUDE_CODE.into(),
+            account: None,
             conversations: Vec::new(),
             started_at: 0,
+            has_begun: false,
             later: Map::new(),
         }
     }
 
     /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
-    /// began stay.
+    /// began, or saw begin, stay.
     pub(crate) fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
+        self.has_begun |= standing.has_begun;
         for conversation in standing.conversations {
             if !self.conversations.contains(&conversation) {
                 self.conversations.push(conversation);
