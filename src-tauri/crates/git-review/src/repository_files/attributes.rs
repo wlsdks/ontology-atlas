@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use super::{ended_by_nul, printed};
-use crate::held_files::readable;
+use shown_changes::held_files::readable;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Attributes {

@@ -14,12 +14,13 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::PageIndexes;
-use super::document::withheld::is_reached_without_links;
 use super::repo::{find_repo_root, require_repo_root, unfinished};
-use super::repository_files::{Listing, joined};
+use super::repository_files::Listing;
 use atlas_contract::coded_error::reveal_failure;
 use granted_vault::GrantedVault;
 use granted_vault::open_as_text;
+use shown_changes::scoped_reads::joined;
+use shown_changes::withheld::is_reached_without_links;
 
 mod drawn;
 mod hooks;
@@ -31,13 +32,13 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
-pub(super) use drawn::{Piece, whole, words_apart};
+pub use drawn::{Piece, whole, words_apart};
 use hooks::Hooks;
 use lines::GitFileLines;
 use lock::{Lock, quietly};
 use rows::GitChangedRow;
-pub use rows::is_picture;
-pub(super) use rows::{Kind, binary_kind};
+
+pub use rows::{Kind, binary_kind, is_picture};
 
 /// Rows sent at most, in the order they are drawn; `total` still counts every one.
 const MAX_ROWS: usize = 5_000;
@@ -73,7 +74,7 @@ pub fn git_repository_changes(
     actor_kit::blocking::in_place(|| repository_changes(&vault_path, &PageIndexes::of(&app)))
 }
 
-pub(super) fn repository_changes(
+pub fn repository_changes(
     vault_path: &str,
     indexes: &PageIndexes,
 ) -> Result<Option<GitRepositoryChanges>, String> {

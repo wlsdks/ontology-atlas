@@ -7,8 +7,8 @@ use tauri::Manager;
 
 use super::repository_changes::{changed_file_count, repository_changes};
 use super::repository_files::Listing;
-use super::test_support::Scratch;
 use git_calls::kept_indexes::{PageIndexes, sweep_kept_indexes};
+use shown_changes::test_support::Scratch;
 
 #[test]
 fn what_a_killed_process_left_goes_as_the_app_starts() {

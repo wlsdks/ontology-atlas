@@ -7,14 +7,16 @@ use serde::Serialize;
 use super::drawn::{GitLine, drawn};
 use super::patch::Patch;
 use super::rows::{FOLDED_OVER, Kind, binary_kind, is_withheld};
-use crate::document::withheld::{GuardedChange, is_secret_name};
-use crate::document::{NamedCommit, validate_restore_source};
+use crate::document::validate_restore_source;
 use crate::repo::unfinished;
 use crate::repository_files::{
-    AS_SPELLED, ChangedFile, Judged, Listing, Mode, NoTick, OnDisk, Seen, joined, judge, look_at,
-    printed, side_by_side,
+    AS_SPELLED, ChangedFile, Judged, Listing, Mode, NoTick, OnDisk, Seen, judge, look_at, printed,
+    side_by_side,
 };
 use crate::runner::{run_git, run_git_read_lines_bounded, run_git_with_input};
+use shown_changes::named_commit::NamedCommit;
+use shown_changes::scoped_reads::joined;
+use shown_changes::withheld::{GuardedChange, is_secret_name};
 
 /// Changed lines shown of an opened file.
 const MOST_SHOWN: usize = 3_000;

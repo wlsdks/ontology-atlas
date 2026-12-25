@@ -2,11 +2,12 @@ use std::fs;
 
 use super::super::GitRestoreResult;
 use super::*;
-use crate::changes::file_time;
 use crate::held_text::{BACK, GitPutBackAnswer, MOST_HELD};
 use crate::repository_files::test_support::Planted;
-use crate::test_support::presses::{a_turn, git_held_texts, git_put_back, git_restore_file};
+use crate::test_support::presses::{git_held_texts, git_put_back, git_restore_file};
 use crate::trash::stand_in::{StandIn, install};
+use git_calls::test_git::a_turn;
+use shown_changes::changes::file_time;
 
 const FILE: &str = "orders.md";
 /// Korean text with Windows line ends, and a last line without one.
@@ -197,7 +198,7 @@ fn a_restore_deletes_nothing_that_stands_in_its_place() {
 #[cfg(unix)]
 #[test]
 fn a_restore_that_git_refuses_leaves_the_text_and_holds_nothing() {
-    let scratch = crate::test_support::Scratch::new("restore-refused");
+    let scratch = shown_changes::test_support::Scratch::new("restore-refused");
     scratch.commit(FILE, "first\n");
     let file = scratch.work.join(FILE);
     fs::write(&file, MINE).unwrap();
@@ -323,7 +324,7 @@ fn a_version_never_takes_the_place_of_a_file_that_appeared_meanwhile() {
 #[cfg(unix)]
 #[test]
 fn an_index_that_another_git_holds_at_the_end_is_told() {
-    let scratch = crate::test_support::Scratch::new("restore-still-staged");
+    let scratch = shown_changes::test_support::Scratch::new("restore-still-staged");
     scratch.commit(FILE, "first\n");
     let first = scratch.git(&["rev-parse", "HEAD"]);
     scratch.commit(FILE, "second\n");

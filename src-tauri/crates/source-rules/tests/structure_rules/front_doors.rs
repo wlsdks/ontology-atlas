@@ -12,7 +12,7 @@
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` lends the first, and
-//! `git-review` beside it; the root `code_reader` of the second, and no other module writes their
+//! `git-review` with its parts beside it; the root `code_reader` of the second, and no other module writes their
 //! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness`,
 //! `agent-hosting`, `work-screen` and `vault-screens` too, `workarounds` whole, and those of
 //! `vault-agent`, whose turn of a model `src/llm.rs` lends.
@@ -40,7 +40,7 @@ const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 const TAKEN_BY_CRATES: [(&str, &[&str]); 4] = [
     ("agent-hosting", &["fetch", "http", "secrets"]),
     (
-        "git-review",
+        "git-history",
         &["chat", "fetch", "http", "llm_audit", "requests", "verify"],
     ),
     ("granted-vault", &["llm_audit", "meaning"]),
@@ -65,11 +65,15 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 13] = [
+const LENT: [(&str, Option<&str>, &str); 17] = [
     ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
     ("git_calls", Some("git"), "`crate::git`"),
     ("git_review", Some("git"), "`crate::git`"),
     ("connected_code", None, "`crate::code_reader`"),
+    ("shown_changes", Some("git"), "`crate::git`"),
+    ("document_recheck", Some("git"), "`crate::git`"),
+    ("git_history", Some("git"), "`crate::git`"),
+    ("stopped_merge", Some("git"), "`crate::git`"),
     (
         "source_library",
         None,

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, joinedLines, jointProblems, lintIds, listed, ownerStatements, packageProblems, plannedRowProblems, printedIdProblems, printedIds, reviewRowProblems, ruleText, rulebookRows, sliceStates, unprovenScripts } from './architecture-check.mjs';
+import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, joinedLines, jointProblems, lintIds, listed, ownerStatements, packageProblems, partProblems, plannedRowProblems, printedIdProblems, printedIds, reviewRowProblems, ruleText, rulebookRows, sliceStates, unprovenScripts } from './architecture-check.mjs';
+import { cutFrom } from '../lib/area-crates.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
 const ERRORS = 'docs/architecture/detail/errors.md';
@@ -211,6 +212,44 @@ test('R17: an edge between area crates that joins its list is refused', () => {
   only(joined([...had.map((edge) => edge.replace('work-screen', 'running-work')), 'running-work -> git-review']), /^\[R17\] `running-work -> git-review`/);
   assert.deepEqual(joined([...had, 'work-screen -> git-review'], lists().split('\narea_edges')[0]), [], 'a base from before the list');
   only(joined(had.slice(1), lists({ area_edges: [] })), /^\[R17\]/);
+});
+
+const PARTS = { 'git-history': 'git-review', 'stopped-merge': 'git-review' };
+
+test('R17: a part of an area opens what the area had, and nothing to a third one', () => {
+  const had = ['git-review -> git-calls', 'gray-area -> git-review', 'work-screen -> git-calls'];
+  const joined = (come, parts = PARTS) => joinedLines(lists({ area_edges: had }), lists({ area_edges: [...had, ...come] }), {}, parts);
+  const opened = ['git-history -> git-calls', 'gray-area -> git-history', 'stopped-merge -> git-review'];
+  assert.deepEqual(joined(opened), []);
+  assert.equal(joined(opened, {}).length, 3, 'without `cut_from` each is refused');
+  only(joined(['work-screen -> git-history']), /^\[R17\] `work-screen -> git-history` joined/);
+  only(joined(['git-history -> work-screen']), /^\[R17\] `git-history -> work-screen` joined/);
+  only(joined(['work-screen -> git-review']), /^\[R17\] `work-screen -> git-review` joined/);
+  only(joined(['git-history -> workarounds']), /^\[R17\] `git-history -> workarounds` joined/);
+  const later = lists({ area_edges: ['git-review -> git-calls', 'git-history -> git-calls', 'gray-area -> git-history'] });
+  assert.deepEqual(joinedLines(later, lists({ area_edges: ['git-review -> git-calls', 'gray-area -> stopped-merge'] }), {}, PARTS), [], 'a base that has the parts');
+});
+
+test('R17: `cut_from` names an area that exists and is no part itself', () => {
+  const problems = (parts) => partProblems(parts, ['git-review', 'git-history', 'stopped-merge'], lists({ area_edges: [] }));
+  assert.deepEqual(problems(PARTS), []);
+  only(problems({ ...PARTS, 'git-history': 'git-screens' }), /^\[R17\] `git-history` states `cut_from = "git-screens"`, which is no area crate/);
+  only(problems({ ...PARTS, 'stopped-merge': 'git-history' }), /^\[R17\] `stopped-merge` states `cut_from = "git-history"`, itself a part of `git-review`/);
+});
+
+test('R17: no area names a part above it, and no two parts stand on each other', () => {
+  const problems = (area_edges, parts = PARTS) => partProblems(parts, ['git-review', ...Object.keys(parts)], lists({ area_edges }));
+  const merge = 'stopped-merge -> git-review';
+  assert.deepEqual(problems([merge, 'git-review -> git-history']), [], 'a part below it may be named');
+  only(problems([merge, 'git-review -> stopped-merge']), /^\[R17\] `git-review` names its part `stopped-merge`, which stands on `git-review`/);
+  only(problems([merge, 'git-review -> git-history', 'git-history -> stopped-merge']), /^\[R17\] `git-review` names its part `git-history`, which stands on/);
+  only(problems(['git-history -> stopped-merge', 'stopped-merge -> git-history']), /^\[R17\] the parts `git-history` and `stopped-merge` of `git-review` stand on each other/);
+});
+
+test('`cut_from` is read under the table of Atlas alone', () => {
+  const manifest = (table) => `[package]\nname = "a"\n\n[${table}]\nkind = "area"\ncut_from = "git-review"\n\n[lib]\n`;
+  assert.equal(cutFrom(manifest('package.metadata.atlas')), 'git-review');
+  assert.equal(cutFrom(manifest('package.metadata.other')), undefined);
 });
 
 test('R1: a command that takes a turn of a repository joins the list', () => {

@@ -10,12 +10,12 @@ use std::path::Path;
 use hardened_git::GitOutput;
 
 use crate::classify::{classified_error_string, classify_git_error, git_error_text};
-use crate::held_files::{HeldFiles, bytes_of, readable};
 use crate::remote::already_there::{Met, already_there};
 use crate::remote::merge_terms::{MergeTerms, not_foreseeable};
 use crate::runner::{NetworkQuestion, ask_with_network, run_git, run_git_with_input};
-use crate::unseen_edits::unseen_edits;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::{HeldFiles, bytes_of, readable};
+use shown_changes::unseen_edits::unseen_edits;
 
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
 /// untracked: each file, or the folder (ending in `/`) in which Git holds nothing. An edit Git was

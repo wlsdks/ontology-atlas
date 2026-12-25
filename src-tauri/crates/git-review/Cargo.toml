@@ -14,49 +14,35 @@ domain = "repository"
 [lib]
 doctest = false
 
+[features]
+# A Trash in place of the computer's, and the repositories and presses the tests of the crates above
+# take. No build that ships has it: `git-calls` refuses to start in one.
+test-hooks = ["dep:test-folder", "dep:test-git-settings", "git-calls/test-hooks", "shown-changes/test-hooks"]
+
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
 act-door = { path = "../act-door" }
 actor-kit = { path = "../actor-kit" }
-answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
-# The lines a document cites, read by the rule `validate_vault` reads them by (`recheck/cited.rs`).
-build-depth = { path = "../build-depth" }
 confined-files = { path = "../confined-files" }
-connected-code = { path = "../connected-code" }
-folder-answers = { path = "../folder-answers" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 hardened-git = { path = "../hardened-git" }
-machine-calls = { path = "../machine-calls" }
-model-calls = { path = "../model-calls" }
-name-match = { path = "../name-match" }
 # The graph's reading of `merged_uids`, which the restore guard keeps (`document.rs`), so a restore never
 # drops a uid the graph resolves.
 ontology-graph = { path = "../ontology-graph" }
-# Which changed files are code, by the survey's own classes.
-repository-survey = { path = "../repository-survey" }
-rfc3339-time = { path = "../rfc3339-time" }
 secret-text = { path = "../secret-text" }
-source-scan = { path = "../source-scan" }
+shown-changes = { path = "../shown-changes" }
 vault-document = { path = "../vault-document" }
-# The map's summary-freshness verdicts (`summary_freshness.rs`): the rule `validate_vault` answers with,
-# so the map and an agent judge a summary alike.
-vault-validation = { path = "../vault-validation" }
 # The commands stand beside what they call.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 dunce = "1.0"
-futures-util = "0.3"
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 log = "0.4"
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
-# The names of an answer's headers alone: `model-calls` sends.
-reqwest = { version = "0.13.3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
-sha2 = { version = "0.11.1", default-features = false }
-unicode-segmentation = "1"
 uuid = { version = "1", features = ["v4"] }
+test-folder = { path = "../test-folder", optional = true }
+test-git-settings = { path = "../test-git-settings", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
@@ -68,6 +54,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 
 [dev-dependencies]
 tauri = { version = "2.13.1", default-features = false, features = ["test"] }
+git-history = { path = "../git-history" }
 project-source = { path = "../project-source" }
 tempfile = "3"
 test-folder = { path = "../test-folder" }
@@ -82,6 +69,7 @@ git-calls = { path = "../git-calls", features = ["test-hooks"] }
 granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
 vault-index = { path = "../vault-index", features = ["test-hooks"] }
 
 [lints]

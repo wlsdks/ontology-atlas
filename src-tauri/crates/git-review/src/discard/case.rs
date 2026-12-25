@@ -5,8 +5,6 @@ use std::path::Path;
 use hardened_git::{Filtered, OperationInProgress};
 use serde::{Deserialize, Serialize};
 
-use crate::document::withheld::{GuardedChange, is_secret_name};
-use crate::held_files::HeldFiles;
 use crate::held_text::{MOST_HELD, has_room, is_free};
 use crate::repo::unfinished;
 use crate::repository_files::{
@@ -14,6 +12,8 @@ use crate::repository_files::{
     look_at, printed,
 };
 use crate::runner::filtered_files;
+use shown_changes::held_files::HeldFiles;
+use shown_changes::withheld::{GuardedChange, is_secret_name};
 
 /// The row the page shows.
 pub(crate) struct Asked {

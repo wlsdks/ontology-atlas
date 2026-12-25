@@ -60,9 +60,9 @@ impl Trash for SystemTrash {
 
 /// The Trash of this computer; in a test the one it installed, and never the person's.
 pub(crate) fn system_trash() -> Box<dyn Trash> {
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-hooks")))]
     return Box::new(SystemTrash);
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     stand_in::installed()
 }
 
@@ -80,7 +80,7 @@ pub(crate) fn show(place: &Path) -> Result<(), String> {
 }
 
 /// A Trash that a test controls, for its own thread.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 pub(crate) mod stand_in {
     use std::cell::RefCell;
     use std::path::{Path, PathBuf};

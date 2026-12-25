@@ -12,6 +12,7 @@ use hardened_git::GitOutput;
 
 use super::runner::{run_git_with_input, run_git_write_with_input};
 use atlas_contract::coded_error::coded;
+use shown_changes::scoped_reads::joined;
 
 mod attributes;
 mod differences;
@@ -19,14 +20,16 @@ mod kept_counts;
 mod listing;
 mod on_disk;
 mod refusals;
-#[cfg(test)]
-pub(crate) mod test_support;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_support;
 #[cfg(test)]
 mod tests;
 
 pub(super) use differences::Difference;
-pub(super) use listing::{ChangedFile, How, Listing, Mode, Staged};
-pub(super) use on_disk::{LARGEST_READ, OnDisk, Seen, look_at};
+pub use listing::Listing;
+pub(super) use listing::{ChangedFile, How, Mode, Staged};
+pub use on_disk::look_at;
+pub(super) use on_disk::{LARGEST_READ, OnDisk, Seen};
 pub(super) use refusals::{Judged, NoTick, is_stored_by_git, judge};
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
@@ -40,12 +43,12 @@ const AT_ONE_TIME: usize = 8;
 pub(super) const AS_SPELLED: [&str; 2] = ["-c", "core.precomposeUnicode=false"];
 
 /// What Git printed for a local read; a run that failed is an error, never an empty answer.
-pub(super) fn printed(repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
+pub fn printed(repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
     said(run_git_with_input(repo_root, args, stdin)?)
 }
 
 /// [`printed`] of a run that changes something.
-pub(super) fn printed_by_write(
+pub fn printed_by_write(
     turn: &Turn,
     repo_root: &Path,
     args: &[&str],
@@ -75,7 +78,7 @@ fn names_of(answer: &[u8]) -> BTreeSet<String> {
     let names = answer.split(|byte| *byte == 0);
     names
         .filter(|name| !name.is_empty())
-        .map(super::held_files::readable)
+        .map(shown_changes::held_files::readable)
         .collect()
 }
 
@@ -97,11 +100,4 @@ pub(super) fn side_by_side<T: Sync, R: Send>(
         }
         Ok(answers)
     })
-}
-
-/// What a scoped thread answered.
-pub(super) fn joined<T>(reader: std::thread::ScopedJoinHandle<'_, T>) -> Result<T, String> {
-    reader
-        .join()
-        .map_err(|_| coded("git-command-failed", "a reader stopped"))
 }

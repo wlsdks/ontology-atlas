@@ -11,11 +11,10 @@ use crate::PageIndexes;
 use crate::held_text::{Act, Aside, MOST_HELD, Standing, Taking};
 use crate::repository_changes::repository_changes;
 use crate::repository_files::test_support::{Planted, numbered};
-use crate::test_support::presses::{
-    a_turn, git_discard, git_discard_ask, git_held_texts, git_put_back,
-};
+use crate::test_support::presses::{git_discard, git_discard_ask, git_held_texts, git_put_back};
 use crate::trash::Trash;
 use crate::trash::stand_in::{StandIn, install};
+use git_calls::test_git::a_turn;
 
 mod at_once;
 #[cfg(target_os = "macos")]

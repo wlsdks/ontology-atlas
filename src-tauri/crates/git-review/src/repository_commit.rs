@@ -12,29 +12,29 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::repo::unfinished;
-use super::repository_files::{Listing, NoTick, joined, judge, look_at, side_by_side};
+use super::repository_files::{Listing, NoTick, judge, look_at, side_by_side};
 use super::runner::{GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped};
 use super::turn::in_turn_until_stopped;
 use atlas_contract::coded_error::coded;
+use shown_changes::scoped_reads::joined;
 
 mod chosen;
 mod entries;
 mod expected;
 mod intended;
 mod made;
-pub(crate) mod merge;
+pub mod merge;
 mod refusal;
-pub(crate) use git_calls::running;
 #[cfg(test)]
 mod tests;
 
+use super::running::Running;
 use chosen::Chosen;
 use entries::Index;
 use expected::Expected;
 use intended::Intended;
 use made::Since;
 use refusal::{Refusal, RefusedBy, locked_file};
-use running::Running;
 
 /// How long a small step on the index is tried again while another Git holds it.
 const LOCK_PATIENCE: Duration = Duration::from_secs(1);
@@ -440,7 +440,7 @@ impl Commit for ChosenCommit<'_> {
     }
 }
 
-pub(crate) fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
+pub fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
     GitCommitAnswer::Stopped { still_staged }
 }
 

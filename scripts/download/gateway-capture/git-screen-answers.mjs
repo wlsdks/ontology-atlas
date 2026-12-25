@@ -60,7 +60,7 @@ function sameWords(a, b) {
 }
 
 /**
- * Two lines with their changed words apart, by the app's rule (`src-tauri/crates/git-review/src/passages/words.rs`):
+ * Two lines with their changed words apart, by the app's rule (`src-tauri/crates/shown-changes/src/passages/words.rs`):
  * up to two kept words between two edits belong to the edit, and two lines that keep under a third
  * of their words are not marked.
  */

@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::patch::{Patch, Sign};
-use crate::passages::words::{Segment, SegmentKind, word_change};
+use shown_changes::passages::words::{Segment, SegmentKind, word_change};
 
 /// Past this many characters a line stands directly over its own new one: two long lines a block
 /// apart cannot be compared by eye.
@@ -35,10 +35,10 @@ enum LineKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct Piece {
-    pub(crate) text: String,
+pub struct Piece {
+    pub text: String,
     /// It is a changed word of a line that is otherwise kept.
-    pub(crate) marked: bool,
+    pub marked: bool,
 }
 
 /// The lines of `patch`, ending with the changed line that is the `limit`th, and how many changed
@@ -183,7 +183,7 @@ impl Drawing {
 }
 
 /// Two lines as their words, those the other has not marked; `None` when they keep no word.
-pub(crate) fn words_apart(before: &str, after: &str) -> Option<(Vec<Piece>, Vec<Piece>)> {
+pub fn words_apart(before: &str, after: &str) -> Option<(Vec<Piece>, Vec<Piece>)> {
     let change = word_change(before, after);
     let is_kept = |segment: &Segment| segment.kind == SegmentKind::Kept;
     if !change.segments.iter().any(is_kept) {
@@ -229,7 +229,7 @@ fn joined(pieces: impl Iterator<Item = Piece>) -> Vec<Piece> {
     held
 }
 
-pub(crate) fn whole(text: &str) -> Vec<Piece> {
+pub fn whole(text: &str) -> Vec<Piece> {
     vec![Piece {
         text: text.to_string(),
         marked: false,

@@ -6,7 +6,7 @@ import type { GitCommitAnswer, GitShownFile } from "./commit";
 import { inTurn } from "./turn-wait";
 
 /**
- * Typed wrappers over `src-tauri/crates/git-review/src/merge_stop.rs`, which owns the contract: what Git was stopped
+ * Typed wrappers over `src-tauri/crates/stopped-merge/src/merge_stop.rs`, which owns the contract: what Git was stopped
  * in the middle of, and the acts that settle, finish and abort a merge.
  */
 

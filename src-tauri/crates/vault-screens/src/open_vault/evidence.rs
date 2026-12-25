@@ -28,8 +28,8 @@ use self::shared_reads::{Look, SharedReads};
 use super::protocol::OpenVaultIdentity;
 use super::session::HeldFolders;
 use command_pool::run_blocking;
+use document_recheck::{FolderHistory, KeptDates};
 use git_calls::code_sources::CodeSources;
-use git_review::{FolderHistory, KeptDates};
 
 static READS: LazyLock<SharedReads<GitRead>> = LazyLock::new(SharedReads::default);
 static DATES: LazyLock<SharedReads<DatesRead>> = LazyLock::new(SharedReads::default);

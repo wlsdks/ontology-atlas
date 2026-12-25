@@ -9,7 +9,7 @@ import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent'
 import { cn } from '@/shared/lib/cn';
 import { isForWantOfName } from '@/shared/lib/git/use-git-hold-sentence';
 import { gitDocumentAddress } from '@/shared/lib/navigation/git-address';
-import type { CitedCode } from '@/shared/contract/git';
+import type { CitedCode } from '@/shared/contract/document-recheck';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, buttonVariants } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';

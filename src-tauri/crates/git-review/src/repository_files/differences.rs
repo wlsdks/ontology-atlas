@@ -7,7 +7,7 @@ use super::attributes::Attributes;
 use super::kept_counts::Moment;
 use super::listing::{ChangedFile, How, Known, Mode};
 use super::{AS_SPELLED, LONGEST_COMMAND_LINE, printed, side_by_side};
-use crate::held_files::readable;
+use shown_changes::held_files::readable;
 
 /// What stands between the last commit and the disk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

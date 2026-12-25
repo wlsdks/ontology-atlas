@@ -9,16 +9,17 @@ use serde::Serialize;
 
 use super::MAX_ROWS;
 use super::order::{Documents, sort};
-use crate::document::withheld::{GuardedChange, is_secret_name};
-use crate::held_files::readable;
-use crate::passages::declared_names;
-use crate::passages::versions::MAX_DOCUMENT_BYTES;
 use crate::repository_files::{
     ChangedFile, Difference, How, Judged, LARGEST_READ, Listing, Mode, NoTick, OnDisk, Seen,
-    Staged, joined, judge, look_at, side_by_side,
+    Staged, judge, look_at, side_by_side,
 };
 use crate::runner::hardened_repository;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
+use shown_changes::passages::declared_names;
+use shown_changes::passages::versions::MAX_DOCUMENT_BYTES;
+use shown_changes::scoped_reads::joined;
+use shown_changes::withheld::{GuardedChange, is_secret_name};
 
 /// A file with more changed lines than this starts folded.
 pub(super) const FOLDED_OVER: usize = 1_000;
@@ -65,7 +66,7 @@ enum Change {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum Kind {
+pub enum Kind {
     Text,
     Binary,
     Image,
@@ -421,7 +422,7 @@ pub fn is_picture(path: &str) -> bool {
 }
 
 /// A picture among the binary files, which the page may show by its size.
-pub(crate) fn binary_kind(path: &str) -> Kind {
+pub fn binary_kind(path: &str) -> Kind {
     let end = path
         .rsplit_once('.')
         .map(|(_, end)| end.to_ascii_lowercase());

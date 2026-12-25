@@ -4,7 +4,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
 use crate::reads::Reads;
-use crate::repository_commit::running::{Wait, wait_around};
+use crate::running::{Wait, wait_around};
 use granted_vault::AskedVault;
 
 pub(crate) struct GitWait;

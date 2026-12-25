@@ -1,7 +1,7 @@
 use super::*;
-use crate::status::git_status;
-use crate::test_support::Scratch;
 use crate::test_support::presses::{git_push_only, git_set_remote};
+use git_history::commands::git_status;
+use shown_changes::test_support::Scratch;
 use std::fs;
 
 /// Presses Push for the branch that is checked out, as the screen shows it now.

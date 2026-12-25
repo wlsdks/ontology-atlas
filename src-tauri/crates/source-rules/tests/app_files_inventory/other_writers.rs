@@ -62,8 +62,8 @@ pub const PASSES_ON: [&str; 82] = [
     "git_review::held_text::aside::move_exclusively",
     "git_review::held_text::aside::move_where_nothing_stands",
     "git_review::identity::own_config::create_with",
-    "git_review::recheck::Vault::keep_undone",
-    "git_review::recheck::Vault::write_over",
+    "document_recheck::recheck::Vault::keep_undone",
+    "document_recheck::recheck::Vault::write_over",
     "agent_harness::harness_improve::runtime::store::save",
     "model_calls::embed::builtin::convert::convert",
     "model_calls::embed::builtin::disk::open_for_sync",
@@ -176,7 +176,7 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "the lock beside a file aside, with the worktree's place, in its Git folder until the act ends",
     ),
     (
-        "git_review::merge_stop::way_back::IndexBefore::write",
+        "stopped_merge::merge_stop::way_back::IndexBefore::write",
         "Git's own index as it was before the press, when Git refused to abort",
     ),
     (
@@ -184,11 +184,11 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
     ),
     (
-        "git_review::merge_stop::way_back::Lock::becomes",
+        "stopped_merge::merge_stop::way_back::Lock::becomes",
         "Git's index of the person's repository, whole in one move",
     ),
     (
-        "git_review::merge_stop::way_back::Lock::take",
+        "stopped_merge::merge_stop::way_back::Lock::take",
         "Git's lock of that index, for the length of that write",
     ),
     (
@@ -204,7 +204,7 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "the text those settings had, in that lock, on Undo",
     ),
     (
-        "git_review::recheck::Vault::write",
+        "document_recheck::recheck::Vault::write",
         "a note of the recheck, over the text it was read with",
     ),
     (
@@ -212,11 +212,11 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "a copy of Git's index beside it, removed once the commit was compared",
     ),
     (
-        "git_review::unseen_edits::IndexCopy::of",
+        "shown_changes::unseen_edits::IndexCopy::of",
         "a copy of Git's index beside it, for one question and removed at once",
     ),
     (
-        "git_review::unseen_edits::IndexCopy::set_time",
+        "shown_changes::unseen_edits::IndexCopy::set_time",
         "nothing: it dates that copy",
     ),
     (
@@ -299,7 +299,7 @@ pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
         "creates one beside its copy of Git's index, in no place of the app's own",
     ),
     (
-        "git_review::briefing::prs::cache::confined::Store::open",
+        "git_history::briefing::prs::cache::confined::Store::open",
         "copies.json",
         "removes another format's once unopened for 30 days",
     ),

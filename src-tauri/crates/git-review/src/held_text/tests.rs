@@ -3,7 +3,8 @@ use std::io;
 
 use super::*;
 use crate::repository_files::test_support::Planted;
-use crate::test_support::presses::{a_turn, git_held_texts, git_put_back};
+use crate::test_support::presses::{git_held_texts, git_put_back};
+use git_calls::test_git::a_turn;
 
 fn planted(label: &str) -> Planted {
     Planted::new(label, &[("a.txt", "one\n"), ("notes/b.txt", "one\n")])

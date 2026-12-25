@@ -13,9 +13,9 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use confined_files::{ConfinedPath, ProbeFolder, VaultRoot, now_nanoseconds, sha256_hex};
 
 use super::listing::{ChangedFile, How, Known, Mode};
-use crate::document::withheld::is_reached_without_links;
-use crate::held_files::bytes_of;
 use crate::runner::hardened_repository;
+use shown_changes::held_files::bytes_of;
+use shown_changes::withheld::is_reached_without_links;
 
 /// A file is read whole up to this size, and a larger one only hashed.
 pub(in super::super) const LARGEST_READ: u64 = 50 * 1024 * 1024;
@@ -51,18 +51,18 @@ pub(in super::super) struct Facts {
 
 /// One look at a file.
 #[derive(Debug)]
-pub(in super::super) struct Seen {
+pub struct Seen {
     pub(in super::super) on_disk: OnDisk,
     /// Equal only for the same content under the same mode, against the same committed content.
     /// It tells nothing of either: the key it is made with is never written down.
-    pub(in super::super) stamp: String,
+    pub stamp: String,
     /// The bytes, where the caller asked for them and the file is no larger than it said.
     pub(in super::super) bytes: Option<Vec<u8>>,
 }
 
 /// What stands under the name of `file` in the repository at `repo_root`, with its bytes when
 /// there are at most `keep` of them.
-pub(in super::super) fn look_at(repo_root: &Path, file: &ChangedFile, keep: u64) -> Seen {
+pub fn look_at(repo_root: &Path, file: &ChangedFile, keep: u64) -> Seen {
     let place = repo_root.join(&file.path);
     let found = fs::symlink_metadata(&place);
     let mut bytes = None;

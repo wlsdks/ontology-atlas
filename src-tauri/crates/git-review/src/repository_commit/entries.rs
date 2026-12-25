@@ -6,9 +6,9 @@ use std::path::Path;
 use act_door::Turn;
 
 use super::{locked_file, while_locked};
-use crate::held_files::readable;
 use crate::repository_files::{printed, printed_by_write};
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
 
 /// What stands under a name, each part as Git spells it.
 #[derive(Debug, Clone, PartialEq, Eq)]

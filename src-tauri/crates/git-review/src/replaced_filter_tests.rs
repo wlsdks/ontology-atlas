@@ -10,10 +10,10 @@ use serde_json::{Value, json};
 
 use super::document::{RestoreOver, git_document_diff};
 use super::repository_changes::repository_changes;
-use super::status::git_status;
-use super::test_support::Scratch;
 use super::test_support::presses::{git_commit_chosen, git_pull, git_push_only, git_restore_file};
 use crate::PageIndexes;
+use git_history::commands::git_status;
+use shown_changes::test_support::Scratch;
 
 const REFUSAL: &str = "git-repository-filter";
 const PLAIN: &str = "the plan is secret\n";
@@ -245,7 +245,7 @@ fn an_unedited_document_the_repository_filters_is_never_called_changed() {
     let status = planted.status();
     assert_eq!(status["changedCount"], 0, "{status}");
     assert_eq!(status["uncompared"], json!(["plan.secret.md"]));
-    let diff = super::commits::git_diff(planted.scratch.vault(), None).unwrap();
+    let diff = git_history::commands::git_diff(planted.scratch.vault(), None).unwrap();
     let diff = serde_json::to_value(diff).unwrap();
     assert_eq!(diff["files"], json!([]), "{diff}");
     assert_eq!(diff["diff"], "", "{diff}");
@@ -286,7 +286,7 @@ fn a_restore_never_writes_what_the_filter_would_have_decrypted() {
     for (source, text) in [("HEAD", "an edit\n"), (first.as_str(), "an edit\n")] {
         planted.write("plan.secret.md", text);
         let file = planted.scratch.work.join("plan.secret.md");
-        let over = RestoreOver::ReadAt(super::changes::file_time(&file).unwrap());
+        let over = RestoreOver::ReadAt(shown_changes::changes::file_time(&file).unwrap());
         planted.refuses("plan.secret.md", || {
             let name = "plan.secret.md".to_string();
             git_restore_file(planted.scratch.vault(), name, source.into(), over)
@@ -327,7 +327,7 @@ fn a_document_without_a_filter_commits_and_restores_beside_an_unedited_one() {
     planted.write("plan.secret.md", "an edit\n");
     planted.write("open.md", "a mistake\n");
     let file = planted.scratch.work.join("open.md");
-    let over = RestoreOver::ReadAt(super::changes::file_time(&file).unwrap());
+    let over = RestoreOver::ReadAt(shown_changes::changes::file_time(&file).unwrap());
     git_restore_file(
         planted.scratch.vault(),
         "open.md".into(),
@@ -511,7 +511,7 @@ fn a_patch_beside_a_filtered_document_holds_every_other_document_once() {
         planted.write(name, "two words\n");
     }
     planted.write("plan.secret.md", "an edit that is longer\n");
-    let diff = super::commits::git_diff(planted.scratch.vault(), None).unwrap();
+    let diff = git_history::commands::git_diff(planted.scratch.vault(), None).unwrap();
     let diff = serde_json::to_value(diff).unwrap();
     let patch = diff["diff"].as_str().unwrap();
     for name in &names {

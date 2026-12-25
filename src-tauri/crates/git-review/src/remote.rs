@@ -8,11 +8,11 @@ use super::repo::{
     divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
     require_repo_root, valid_hash,
 };
-use super::repository_commit::running::{Doing, Part};
 use super::runner::{
     GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
     run_merge_half_of_pull, run_network_git,
 };
+use super::running::{Doing, Part};
 use super::turn::{in_turn_on, with_turn};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
