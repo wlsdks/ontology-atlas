@@ -117,13 +117,13 @@
 }
 
 /*
- * On the library's own box, whose padding it takes off when it counts columns and rows. It takes off 14px more
- * for a scrollbar beside the text; ours stands in the padding, so the right side gives those back.
+ * On the library's own box, whose padding it takes off when it counts columns and rows. It takes off 8px more
+ * for the ruler of the open terminal; ours stands in the padding, so the right side gives those back.
  */
 .xterm {
   box-sizing: border-box;
   height: 100%;
-  padding: 10px calc(var(--terminal-inset) - 14px) 10px var(--terminal-inset);
+  padding: 10px calc(var(--terminal-inset) - 8px) 10px var(--terminal-inset);
 }
 
 /*
@@ -135,7 +135,7 @@
 }
 
 .xterm .xterm-scrollable-element > .scrollbar.vertical {
-  right: calc(18px - var(--terminal-inset)) !important;
+  right: calc(12px - var(--terminal-inset)) !important;
   opacity: 0;
   pointer-events: auto;
   /* At rest the library calls it `invisible`, which Tailwind hides, and what is hidden hears no pointer. */

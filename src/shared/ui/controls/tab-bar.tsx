@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 
 import { ChevronDown, X } from 'lucide-react';
 
+import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 
@@ -38,6 +39,9 @@ export interface TabBarItem {
   pinned?: boolean;
   /** Lets the tab be closed, by its cross or by Delete while it has the focus. `label` names the act. */
   close?: { label: string; onClose: () => void };
+  /** Drawn before and after the name; `ariaLabel` says what they mean. For the pane placement. */
+  lead?: ReactNode;
+  trail?: ReactNode;
   /**
    * Acts on what the tab names: while it is the tab shown, a chevron stands after its name and
    * `onReselect` opens the surface `id`, which the caller renders beside the strip. For the toolbar
@@ -76,8 +80,9 @@ export function TabBar({
    * `toolbar` sets the strip in `PageHeaderBar`'s toolbar row: underline tabs as tall as the
    * row above its rule, or the strip would clip the underline, with `body-lg` labels, so a page's views are the largest control
    * on that row, and the indicator runs under the label, not the tab's padding.
+   * `pane` sets it in a panel's own low head: plain names, a hairline under the one shown, no sliding.
    */
-  placement?: 'default' | 'header' | 'toolbar';
+  placement?: 'default' | 'header' | 'toolbar' | 'pane';
   /**
    * Stacks the tabs as a column: Up/Down move focus, and the selected tab takes the whole
    * surface, because a selection stripe is a Don't (`docs/DESIGN-SYSTEM.md`).
@@ -99,6 +104,7 @@ export function TabBar({
   const segmented = variant === 'segmented' && !vertical;
   const reading = size === 'reading' && vertical;
   const toolbar = placement === 'toolbar' && !vertical && !segmented;
+  const pane = placement === 'pane' && !vertical && !segmented;
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocusKey = useRef<string | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -286,13 +292,15 @@ export function TabBar({
             ? "relative inline-flex max-w-full gap-0.5 overflow-x-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[3px]"
             : toolbar
             ? "relative isolate -ml-3 flex h-full items-stretch gap-1 self-stretch overflow-x-auto overflow-y-hidden"
+            : pane
+            ? "relative isolate flex h-full items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
             : placement === 'header'
             ? "relative isolate flex h-full items-end gap-3 overflow-x-auto overflow-y-hidden"
             : "relative isolate -ml-3 flex gap-3 overflow-x-auto border-b border-[color:var(--color-divider)]"
       }
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
     >
-      {placed && !isPinnedShown ? (
+      {placed && !isPinnedShown && !pane ? (
         <span
           aria-hidden
           data-selection-indicator={vertical ? 'surface-y' : segmented ? 'surface-x' : 'underline-x'}
@@ -356,6 +364,11 @@ export function TabBar({
                   (active
                     ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
                     : "font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
+                : pane
+                ? `relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-transparent pl-2.5 ${item.close ? 'pr-4.5' : 'pr-2.5'} group/tab transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] ` +
+                  (active && items.length > 1
+                    ? "text-[color:var(--color-text-primary)] shadow-[inset_0_-1px_0_var(--color-text-primary)]"
+                    : "text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
                 : segmented
                 ? "relative inline-flex min-h-[calc(var(--control-h-md)-8px)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip bg-transparent px-3.5 font-[var(--font-weight-emphasis)] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (selfPainted
@@ -385,7 +398,9 @@ export function TabBar({
               * count stay aligned whichever script a tab holds.
               */}
             <TabContent toolbar={toolbar} selfPainted={selfPainted} indicatorRef={toolbar ? itemRef(item.key) : undefined}>
+            {item.lead}
             <span className={toolbar ? 'max-w-50 truncate text-body-lg leading-body-lg' : reading ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
+            {item.trail}
             {item.count !== undefined ? ' ' : null}
             {item.count !== undefined ? (
               // The number is already in the `aria-label`; hiding it here stops a second
@@ -427,7 +442,10 @@ export function TabBar({
                 aria-hidden
                 data-tab-close
                 title={item.close.label}
-                className="-mr-1.5 ml-1 grid size-5 place-items-center self-center rounded-chip text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]"
+                className={cn(
+                  'grid place-items-center rounded-chip text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]',
+                  pane ? 'absolute right-0.5 top-1/2 size-4 -translate-y-1/2 opacity-0 group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100' : '-mr-1.5 ml-1 size-5 self-center',
+                )}
               >
                 <X size={ICON_SIZE.sm} />
               </span>

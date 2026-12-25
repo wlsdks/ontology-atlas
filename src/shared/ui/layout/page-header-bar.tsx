@@ -49,6 +49,7 @@ export function PageHeaderBar({
   meta,
   actions,
   door,
+  columns,
   tabsTestId,
   titleClassName,
   titleAs: Title = 'h1',
@@ -63,6 +64,11 @@ export function PageHeaderBar({
   actions?: ReactNode;
   /** What opens a surface beside the page: at the title bar's end on every page, tabs or not. */
   door?: ReactNode;
+  /**
+   * What stands over the body's columns, placed by the caller from the page's left edge, so it keeps its place
+   * whatever the page's name is. `from` is where it begins: the folder's name gives way before it.
+   */
+  columns?: { from: number; content: ReactNode };
   tabsTestId?: string;
   titleClassName?: string;
   /** `p` where the pane below already owns the page's one h1. */
@@ -86,8 +92,8 @@ export function PageHeaderBar({
   return (
     <>
       <TitleBarFrame className={className}>
-        <div ref={rowRef} data-page-header-row className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame])}>
-          <div data-page-header-crumbs className="flex shrink-0 items-baseline gap-2">
+        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame], columns && 'pr-0 md:pr-0')}>
+          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink' : 'shrink-0')}>
             {crumb ? (
               <>
                 <FolderCrumbSeat crumb={crumb} />
@@ -123,6 +129,7 @@ export function PageHeaderBar({
             </div>
           ) : null}
         </div>
+        {columns?.content}
       </TitleBarFrame>
       {place.below ? <div aria-hidden data-page-header-meta-space="" className="shrink-0" style={{ height: place.height }} /> : null}
       {tabs ? (

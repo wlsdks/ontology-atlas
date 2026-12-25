@@ -530,7 +530,6 @@
     "making": "Making the folder… {seconds}s",
     "trust": "To go on, choose Yes if Claude Code asks whether you trust this folder. No is selected at first, so Enter alone ends Claude Code.",
     "agentEnded": "Claude Code ended. Continue goes on with the conversation.",
-    "answer": "Answer in its terminal",
     "terminal": "Terminal",
     "closeTerminal": "Close this terminal",
     "elsewhere": "Other terminals",
@@ -629,6 +628,25 @@
     "notStarted": "Did not start",
     "closeAsk": "Something may be running in this terminal. Closing it ends that too.",
     "closeNow": "Close",
-    "stillRun": "{count, plural, one {# program did not end and is} other {# programs did not end and are}} still running."
+    "stillRun": "{count, plural, one {# program did not end and is} other {# programs did not end and are}} still running.",
+    "panels": {
+      "foldList": "Collapse task list",
+      "openList": "Expand task list",
+      "foldResult": "Collapse changed files and terminals",
+      "openResult": "Expand changed files and terminals"
+    },
+    "marks": {
+      "terminalFailed": "Terminal failed",
+      "terminalFinished": "Terminal finished",
+      "overlap": "Overlap {count}"
+    },
+    "programFinished": "finished",
+    "programFailed": "failed",
+    "longCommand": "A {count}-character command: read it in its terminal",
+    "longCommandChat": "A {count}-character command: read it in its conversation",
+    "vitals": {
+      "unread": "CPU, memory not read",
+      "off": "CPU, memory off"
+    }
   }
 }

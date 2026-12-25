@@ -530,7 +530,6 @@
     "making": "フォルダを作成中… {seconds}秒",
     "trust": "このフォルダを信頼するかClaude Codeに聞かれたら、続けるにはYesを選んでください。最初はNoが選ばれているので、Enterだけを押すとClaude Codeが終わります。",
     "agentEnded": "Claude Codeが終わりました。「続ける」を押すと会話を続けます。",
-    "answer": "ターミナルで答える",
     "terminal": "ターミナル",
     "closeTerminal": "このターミナルを閉じる",
     "elsewhere": "ほかのターミナル",
@@ -629,6 +628,25 @@
     "notStarted": "開始できませんでした",
     "closeAsk": "このターミナルで何かが動いているかもしれません。閉じると一緒に終わります。",
     "closeNow": "閉じる",
-    "stillRun": "プログラム{count}個が終わらず、動き続けています。"
+    "stillRun": "プログラム{count}個が終わらず、動き続けています。",
+    "panels": {
+      "foldList": "作業リストをたたむ",
+      "openList": "作業リストを開く",
+      "foldResult": "変更したファイルとターミナルをたたむ",
+      "openResult": "変更したファイルとターミナルを開く"
+    },
+    "marks": {
+      "terminalFailed": "ターミナル失敗",
+      "terminalFinished": "ターミナル終了",
+      "overlap": "重なり{count}"
+    },
+    "programFinished": "終了",
+    "programFailed": "失敗",
+    "longCommand": "{count}文字のコマンド。ターミナルで読めます",
+    "longCommandChat": "{count}文字のコマンド。会話で読めます",
+    "vitals": {
+      "unread": "CPU、メモリ未取得",
+      "off": "CPU、メモリオフ"
+    }
   }
 }

@@ -530,7 +530,6 @@
     "making": "正在创建文件夹… {seconds} 秒",
     "trust": "如果 Claude Code 询问是否信任此文件夹，要继续请选择 Yes。一开始选中的是 No，只按 Enter 会结束 Claude Code。",
     "agentEnded": "Claude Code 已结束。点“继续”会接着对话。",
-    "answer": "在终端中回答",
     "terminal": "终端",
     "closeTerminal": "关闭此终端",
     "elsewhere": "其他终端",
@@ -629,6 +628,25 @@
     "notStarted": "未能开始",
     "closeAsk": "这个终端里可能有程序正在运行。关闭后它也会结束。",
     "closeNow": "关闭",
-    "stillRun": "有 {count} 个程序没有结束，仍在运行。"
+    "stillRun": "有 {count} 个程序没有结束，仍在运行。",
+    "panels": {
+      "foldList": "收起任务列表",
+      "openList": "展开任务列表",
+      "foldResult": "收起已更改的文件和终端",
+      "openResult": "展开已更改的文件和终端"
+    },
+    "marks": {
+      "terminalFailed": "终端失败",
+      "terminalFinished": "终端已结束",
+      "overlap": "重叠 {count}"
+    },
+    "programFinished": "已结束",
+    "programFailed": "失败",
+    "longCommand": "{count} 个字符的命令，在终端中阅读",
+    "longCommandChat": "{count} 个字符的命令，在对话中阅读",
+    "vitals": {
+      "unread": "CPU、内存未读取",
+      "off": "CPU、内存已关闭"
+    }
   }
 }

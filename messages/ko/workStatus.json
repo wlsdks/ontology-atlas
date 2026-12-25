@@ -530,7 +530,6 @@
     "making": "폴더 만드는 중… {seconds}초",
     "trust": "이 폴더를 믿는지 Claude Code가 물으면, 계속하려면 Yes를 골라 주세요. 처음에는 No가 골라져 있어서 Enter만 누르면 Claude Code가 끝나요.",
     "agentEnded": "Claude Code가 끝났어요. 이어서를 누르면 대화를 계속해요.",
-    "answer": "터미널에서 답하기",
     "terminal": "터미널",
     "closeTerminal": "이 터미널 닫기",
     "elsewhere": "다른 터미널",
@@ -629,6 +628,25 @@
     "notStarted": "시작하지 못했어요",
     "closeAsk": "이 터미널에서 실행 중인 것이 있을 수 있어요. 닫으면 함께 끝나요.",
     "closeNow": "닫기",
-    "stillRun": "프로그램 {count}개가 끝나지 않고 계속 돌고 있어요."
+    "stillRun": "프로그램 {count}개가 끝나지 않고 계속 돌고 있어요.",
+    "panels": {
+      "foldList": "작업 목록 접기",
+      "openList": "작업 목록 펼치기",
+      "foldResult": "바뀐 파일과 터미널 접기",
+      "openResult": "바뀐 파일과 터미널 펼치기"
+    },
+    "marks": {
+      "terminalFailed": "터미널 실패",
+      "terminalFinished": "터미널 끝남",
+      "overlap": "겹침 {count}"
+    },
+    "programFinished": "끝남",
+    "programFailed": "실패",
+    "longCommand": "{count}자짜리 명령, 터미널에서 읽어요",
+    "longCommandChat": "{count}자짜리 명령, 대화에서 읽어요",
+    "vitals": {
+      "unread": "CPU, 메모리 읽지 않음",
+      "off": "CPU, 메모리 꺼짐"
+    }
   }
 }
