@@ -5,7 +5,13 @@ use control_tower::ProjectId;
 
 /// Which project a folder belongs to: every folder of it, its worktrees included.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Projects(Vec<(PathBuf, ProjectId)>);
+pub struct Projects(Vec<(PathBuf, Project)>);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Project {
+    id: ProjectId,
+    is_repository: bool,
+}
 
 impl Projects {
     /// `worktrees_of` gives the worktrees of the repository a folder is the top of, its main checkout
@@ -23,14 +29,16 @@ impl Projects {
             if folders.is_empty() && is_inside_another() {
                 continue;
             }
+            let is_repository = !folders.is_empty();
             let top = folders.first().unwrap_or(folder).clone();
             // One picked by a worktree's folder lies in it, whatever the list of them says.
             folders.push(folder.clone());
             let name = top.file_name().unwrap_or(top.as_os_str());
-            let project = ProjectId {
+            let id = ProjectId {
                 name: name.to_string_lossy().into_owned(),
                 key: top.to_string_lossy().into_owned(),
             };
+            let project = Project { id, is_repository };
             projects.extend(folders.into_iter().map(|folder| (folder, project.clone())));
         }
         Self(projects.into_iter().collect())
@@ -38,6 +46,16 @@ impl Projects {
 
     /// The project of the deepest folder that holds `folder`. O(folders).
     pub fn holding(&self, folder: &Path) -> Option<&ProjectId> {
+        self.deepest(folder).map(|project| &project.id)
+    }
+
+    /// The same, but only where it is a repository: Atlas's own screens show the sessions of one.
+    pub fn repository_holding(&self, folder: &Path) -> Option<&ProjectId> {
+        let project = self.deepest(folder)?;
+        project.is_repository.then_some(&project.id)
+    }
+
+    fn deepest(&self, folder: &Path) -> Option<&Project> {
         let holding = self.0.iter().filter(|(of, _)| folder.starts_with(of));
         let deepest = holding.max_by_key(|(of, _)| of.components().count());
         deepest.map(|(_, project)| project)

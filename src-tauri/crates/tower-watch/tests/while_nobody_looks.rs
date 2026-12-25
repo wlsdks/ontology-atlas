@@ -24,6 +24,7 @@ struct Claude {
     takes: Duration,
     lists: Arc<AtomicU32>,
     chosen: Arc<watch::Sender<Vec<PathBuf>>>,
+    switch: Arc<watch::Sender<Result<(), NotAsked>>>,
 }
 
 impl Claude {
@@ -34,6 +35,7 @@ impl Claude {
             takes: Duration::ZERO,
             lists: Arc::default(),
             chosen: Arc::new(watch::Sender::new(vec!["/code/shop".into()])),
+            switch: Arc::new(watch::Sender::new(Ok(()))),
         }
     }
 
@@ -54,6 +56,10 @@ impl Claude {
 impl Surroundings for Claude {
     fn settings(&self) -> Vec<PathBuf> {
         vec![self.settings.clone()]
+    }
+
+    fn may_ask(&self) -> Result<(), NotAsked> {
+        *self.switch.borrow()
     }
 
     fn lists(&self) -> Result<Vec<ToldHome>, NotAsked> {
@@ -219,5 +225,37 @@ fn with_no_folder_open_no_list_is_asked_for_and_the_reason_is_told() {
         let told = watch.standings().borrow().clone();
         let project = told.projects.holding(Path::new("/code/shop/docs"));
         assert_eq!(project.expect("the open project").name, "shop");
+    });
+}
+
+#[test]
+fn switched_off_it_tells_nothing_at_once_and_switched_on_it_looks_at_once() {
+    on_a_held_clock(async {
+        let settings = tempfile::tempdir().expect("a folder");
+        let claude = Claude::in_folder(settings.path());
+        claude.now_does(Doing::WaitsForLeave);
+        let turn = |to| {
+            claude.switch.send_modify(|switch| *switch = to);
+        };
+        turn(Err(NotAsked::NotToldYet));
+        let watch = claude.watched();
+        sleep(Duration::from_secs(2)).await;
+        assert_eq!(claude.asked(), 0);
+
+        turn(Ok(()));
+        watch.look_again(claude.now());
+        let waits = |answer: &Answer| matches!(answer.icon, IconState::NeedsYou { .. });
+        assert!(until(&watch, Duration::from_secs(1), waits).await);
+
+        turn(Err(NotAsked::SwitchedOff));
+        watch.look_again(claude.now());
+        let told = watch.standings().borrow().clone();
+        assert_eq!(told.not_asked, Some(NotAsked::SwitchedOff));
+        assert_eq!(told.answer.projects, []);
+        let asked = claude.asked();
+        sleep(Duration::from_hours(1)).await;
+        let told = watch.standings().borrow().clone();
+        assert_eq!(told.not_asked, Some(NotAsked::SwitchedOff));
+        assert_eq!(claude.asked(), asked);
     });
 }

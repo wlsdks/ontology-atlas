@@ -8,7 +8,7 @@ mod words;
 use std::path::Path;
 
 use objc2_app_kit::NSAccessibility as _;
-use objc2_foundation::{MainThreadMarker, NSLocale, NSString};
+use objc2_foundation::{MainThreadMarker, NSLocale, NSRunLoop, NSString};
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Wry};
@@ -108,11 +108,22 @@ pub(super) fn when_pointed_at(app: &AppHandle, tell: impl Fn() + Send + Sync + '
     });
 }
 
-/// Draws it, on the main thread. A menu that stands open stays as it is until it is opened again.
-pub(super) fn show(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) {
+/// Draws it, on the main thread. `false` while its menu stands open: one that is replaced closes under
+/// the pointer, so nothing is drawn before the person closed it.
+pub(super) fn show(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> bool {
+    if a_menu_stands_open() {
+        return false;
+    }
     if let Err(error) = draw(app, now, before) {
         log::warn!("menu bar: what is known could not be shown: {error}");
     }
+    true
+}
+
+/// While a menu is open the main thread runs in this mode, whichever menu of the app it is.
+fn a_menu_stands_open() -> bool {
+    let mode = NSRunLoop::currentRunLoop().currentMode();
+    mode.is_some_and(|mode| mode.to_string() == "NSEventTrackingRunLoopMode")
 }
 
 fn draw(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> tauri::Result<()> {

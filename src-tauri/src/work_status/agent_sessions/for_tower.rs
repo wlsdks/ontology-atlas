@@ -19,9 +19,7 @@ use super::{
 /// Asks for the list of every settings folder now. Nothing is run unless the person has the read of
 /// the list on.
 pub(crate) fn every_home(working_folder: &Path) -> Result<Vec<ToldHome>, NotAsked> {
-    if !list_is_on() {
-        return Err(why_not_on());
-    }
+    may_ask()?;
     let settings = config_homes();
     let place = crate::home::home_folder();
     let place = place.and_then(|home| Some((call::installed_program(&home)?, home)));
@@ -29,7 +27,7 @@ pub(crate) fn every_home(working_folder: &Path) -> Result<Vec<ToldHome>, NotAske
         // The program lies where we do not look. What a session left there is not read then, and a
         // folder that holds nothing of one has nobody.
         let unlisted = |settings: PathBuf| ToldHome {
-            sessions: (super::holds_session_files(&settings) == Ok(false)).then(Vec::new),
+            sessions: holds_nobody(&settings).then(Vec::new),
             settings,
         };
         return Ok(settings.into_iter().map(unlisted).collect());
@@ -50,29 +48,35 @@ pub(crate) fn every_home(working_folder: &Path) -> Result<Vec<ToldHome>, NotAske
             .extend(sessions.map(|sessions| (folder.to_path_buf(), sessions)));
         Ok(output)
     });
-    if !list_is_on() {
-        return Err(why_not_on());
-    }
+    may_ask()?;
     let mut printed = printed.into_inner();
     let told = settings.into_iter().map(|settings| {
         let was_asked = list.homes.iter().any(|read| read.home == settings);
         let at = printed.iter().position(|(folder, _)| *folder == settings);
         let sessions = match at {
             Some(at) => Some(printed.swap_remove(at).1),
-            // No session file: nobody runs there, and nothing was asked.
-            None => (!was_asked).then(Vec::new),
+            // Nothing was asked where no session left a file, so nobody runs there; and nothing past
+            // the most folders that are asked, which says nothing of who does.
+            None => (!was_asked && holds_nobody(&settings)).then(Vec::new),
         };
         ToldHome { settings, sessions }
     });
     Ok(told.collect())
 }
 
-fn why_not_on() -> NotAsked {
-    if switch_is_told() {
-        NotAsked::SwitchedOff
+/// Whether the person has the read of the lists on. Never waits.
+pub(crate) fn may_ask() -> Result<(), NotAsked> {
+    if list_is_on() {
+        Ok(())
+    } else if switch_is_told() {
+        Err(NotAsked::SwitchedOff)
     } else {
-        NotAsked::NotToldYet
+        Err(NotAsked::NotToldYet)
     }
+}
+
+fn holds_nobody(settings: &Path) -> bool {
+    super::holds_session_files(settings) == Ok(false)
 }
 
 /// Every session of a printed list that still runs, one in unknown words included; `None` when the
@@ -86,8 +90,11 @@ fn told_sessions(text: &str) -> Option<Vec<ToldSession>> {
     for entry in &entries {
         let (status, state) = (word(entry, "status"), word(entry, "state"));
         // A process number alone tells one that runs from a background session kept for its result.
-        if state.as_deref() == Some("stopped") || entry.get("pid").is_none_or(Value::is_null) {
-            continue;
+        let has_no_process = entry.get("pid").is_none_or(Value::is_null);
+        match state.as_deref() {
+            Some("stopped") => continue,
+            Some("done" | "failed") if has_no_process => continue,
+            _ => {}
         }
         let waiting_for = word(entry, "waitingFor");
         let said = session_state(status.as_deref(), waiting_for.as_deref(), state.as_deref());
@@ -155,11 +162,12 @@ mod tests {
     }
 
     #[test]
-    fn a_list_that_does_not_say_where_a_session_runs_is_no_list() {
+    fn a_list_that_does_not_say_which_session_runs_where_is_no_list() {
         for text in [
             "",
             "{}",
             r#"[{"pid":7,"startedAt":1,"status":"busy"}]"#,
+            r#"[{"cwd":"/code","startedAt":1,"status":"waiting"}]"#,
             r#"[{"pid":"7","cwd":"/code","startedAt":1,"status":"busy"}]"#,
         ] {
             assert_eq!(states(text), None, "{text}");

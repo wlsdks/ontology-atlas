@@ -27,6 +27,7 @@ fn agents(sessions: &[(u32, &str, Doing)]) -> Vec<Agent> {
         },
         title: None,
         doing: *doing,
+        is_from_before: false,
     };
     sessions.iter().map(agent).collect()
 }
@@ -51,7 +52,7 @@ fn standing(tower: &Tower) -> Standing {
     Standing {
         not_asked: None,
         answer: tower.answer(),
-        projects: Projects::of(&chosen, |_| vec![]),
+        projects: Projects::of(&chosen, |folder| vec![folder.to_path_buf()]),
     }
 }
 
@@ -226,6 +227,27 @@ fn what_may_wait_and_what_failed_stand_apart_from_what_works_and_rests() {
 }
 
 #[test]
+fn a_wait_outside_a_repository_is_not_sent_to_a_screen_that_does_not_show_it() {
+    let tower = tower(&[(0, &[(1, "/code/atlas", Doing::WaitsForLeave)])]);
+    let mut standing = standing(&tower);
+    standing.projects = Projects::of(&["/code/atlas".into()], |_| vec![]);
+    assert_eq!(
+        menu(&standing, "/code/atlas"),
+        "atlas: waiting for approval\n  (Answer where this session runs)\n"
+    );
+}
+
+#[test]
+fn looks_that_never_succeeded_read_as_reading_and_not_as_calm() {
+    let mut standing = not_asked(NotAsked::NotToldYet);
+    standing.not_asked = None;
+    assert_eq!(
+        menu(&standing, "/code/atlas"),
+        "(Reading Claude Code's session list…)\n"
+    );
+}
+
+#[test]
 fn calm_says_what_was_looked_at() {
     let tower = tower(&[(0, &[]), (10, &[(1, "/code/atlas", Doing::Replied)])]);
     let standing = standing(&tower);
@@ -305,6 +327,12 @@ fn a_name_keeps_both_ends_loses_hidden_signs_and_two_of_one_name_show_the_folder
     // Korean from a Mac's file system comes as separate letters.
     let apart = "\u{1112}\u{1161}\u{11ab}".repeat(24);
     assert_eq!(short(&apart), apart);
+
+    let far = [(1, "/a/x/web", Doing::Works), (2, "/b/x/web", Doing::Works)];
+    let answer = tower(&[(0, &far)]).answer();
+    let called = names(&answer.projects);
+    let called: Vec<&str> = called.values().map(String::as_str).collect();
+    assert_eq!(called, ["a/x/web", "b/x/web"]);
 
     let works = [
         (1, "/one/web", Doing::Works),

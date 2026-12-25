@@ -24,11 +24,13 @@ const GRACE: Duration = Duration::from_secs(5);
 /// A look is used as soon as it ended; past this it is given back.
 const KEPT_FOR: Duration = Duration::from_mins(1);
 
-/// What the watch is handed. All but the two clocks may take a moment: they are called on a thread
+/// What the watch is handed. All but the two clocks and `may_ask` may take a moment: they are called on a thread
 /// that may wait.
 pub trait Surroundings: Send + Sync + 'static {
     /// The settings folders of Claude Code whose sessions count, whether or not one ever ran there.
     fn settings(&self) -> Vec<PathBuf>;
+    /// Why the lists may not be asked for, where the person has them off or did not say. Never waits.
+    fn may_ask(&self) -> Result<(), NotAsked>;
     /// Asks for the list of each of them, unless the person has that off.
     fn lists(&self) -> Result<Vec<ToldHome>, NotAsked>;
     /// The folders the person chose, for documents and for code.
@@ -52,8 +54,12 @@ pub struct Standing {
 
 impl Standing {
     pub fn before_any_look() -> Self {
+        Self::of_nothing(NotAsked::NotToldYet)
+    }
+
+    fn of_nothing(why: NotAsked) -> Self {
         Self {
-            not_asked: Some(NotAsked::NotToldYet),
+            not_asked: Some(why),
             answer: Tower::default().answer(),
             projects: Projects::default(),
         }
@@ -61,10 +67,10 @@ impl Standing {
 }
 
 /// The watch, until it is dropped.
-#[derive(Debug)]
 pub struct TowerWatch {
     heard: Heard,
-    standings: watch::Receiver<Standing>,
+    tells: watch::Sender<Standing>,
+    may_ask: Box<dyn Fn() -> Result<(), NotAsked> + Send + Sync>,
     runs: JoinHandle<()>,
 }
 
@@ -74,7 +80,7 @@ impl TowerWatch {
         let around = Arc::new(around);
         let heard = Heard::default();
         let post = Post::new(settings, around.now());
-        let (tells, standings) = watch::channel(Standing::before_any_look());
+        let (tells, _) = watch::channel(Standing::before_any_look());
         let pace = Pace {
             // Each look is asked for anew. The lane's bound is exclusive, so none at all would call
             // no reading fresh.
@@ -94,22 +100,28 @@ impl TowerWatch {
             };
             Lane::start(on, pace, make)
         };
-        let runs = on.spawn(run(post, lists, around, heard.clone(), tells));
+        let gate = Arc::clone(&around);
+        let runs = on.spawn(run(post, lists, around, heard.clone(), tells.clone()));
         Self {
             heard,
-            standings,
+            tells,
+            may_ask: Box::new(move || gate.may_ask()),
             runs,
         }
     }
 
     /// What is known now, and each time that differs.
     pub fn standings(&self) -> watch::Receiver<Standing> {
-        self.standings.clone()
+        self.tells.subscribe()
     }
 
     /// Something changed that no file tells of: the person's choice to have the lists read, a folder
-    /// they opened, an account they added.
+    /// they opened, an account they added. With the lists off, what was known is told no more once
+    /// this returns.
     pub fn look_again(&self, now: Instant) {
+        if let Err(why) = (self.may_ask)() {
+            tell(&self.tells, Standing::of_nothing(why));
+        }
         self.heard.anything(now);
     }
 }
@@ -211,14 +223,26 @@ impl<S: Surroundings> Source for Lists<S> {
             .filter(|watched| watched.holds_for(&settings))
             .unwrap_or_else(|| Watched::on(settings, self.heard.clone(), Arc::clone(&self.around)));
         self.watched = Some(watched);
+        if let Err(why) = self.around.may_ask() {
+            return Ok(Look::of_nothing(why));
+        }
         let chosen = self.around.chosen();
-        let homes = if chosen.is_empty() {
-            Err(NotAsked::NoFolder)
-        } else {
-            self.around.lists()
+        if chosen.is_empty() {
+            return Ok(Look::of_nothing(NotAsked::NoFolder));
+        }
+        let mut homes = match self.around.lists() {
+            Ok(homes) => homes,
+            Err(why) => return Ok(Look::of_nothing(why)),
         };
         let projects = Projects::of(&chosen, |folder| self.around.worktrees_of(folder));
-        Ok(Look { homes, projects })
+        // A session elsewhere is none of ours, and is held no longer than this.
+        for sessions in homes.iter_mut().filter_map(|home| home.sessions.as_mut()) {
+            sessions.retain(|session| projects.holding(&session.folder).is_some());
+        }
+        Ok(Look {
+            homes: Ok(homes),
+            projects,
+        })
     }
 }
 
@@ -231,6 +255,9 @@ async fn run(
 ) {
     let mut news = heard.0.subscribe();
     loop {
+        if around.may_ask().is_err() {
+            post.switched_off(around.now());
+        }
         match post.due_at() {
             Some(due) if due <= around.now() => {}
             Some(due) => {
@@ -251,27 +278,31 @@ async fn run(
             Known::Yes(look) => Some(look),
             Known::AsOf(..) | Known::Unknown(_) => None,
         };
+        let shut = around.may_ask().err().map(Look::of_nothing);
+        let look = shut.as_ref().or(look.as_deref());
         // What was told while it was read is no change that nobody told of.
         heard.told_to(&mut post);
-        match &look {
+        match look {
             Some(look) => post.looked(look, around.moment(), began, around.now()),
             None => post.failed(around.moment(), around.now()),
         }
-        let answer = post.answer();
-        tells.send_if_modified(|told| {
-            let mut is_new = told.answer != answer;
-            told.answer = answer;
-            // A look that failed was asked for, and leaves the folders as the last one had them.
-            let not_asked = look
-                .as_ref()
-                .and_then(|look| look.homes.as_ref().err().copied());
-            is_new |= told.not_asked != not_asked;
-            told.not_asked = not_asked;
-            if let Some(look) = look.filter(|look| look.projects != told.projects) {
-                told.projects = look.projects.clone();
-                is_new = true;
-            }
-            is_new
-        });
+        let mut standing = tells.borrow().clone();
+        standing.answer = post.answer();
+        // A look that failed was asked for, and leaves the folders as the last one had them.
+        standing.not_asked = None;
+        if let Some(look) = look {
+            standing.not_asked = look.homes.as_ref().err().copied();
+            standing.projects = look.projects.clone();
+        }
+        tell(&tells, standing);
     }
+}
+
+/// Wakes nobody for what they know.
+fn tell(tells: &watch::Sender<Standing>, standing: Standing) {
+    tells.send_if_modified(|told| {
+        let is_new = *told != standing;
+        *told = standing;
+        is_new
+    });
 }

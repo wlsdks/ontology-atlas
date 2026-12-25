@@ -4,7 +4,7 @@
 //! `Aside`, which macOS draws faint: no answer may stand in one.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
 use control_tower::{Doing, IconState, Missing, Project, Row, Sentence, Standing as RowStanding};
@@ -104,8 +104,8 @@ pub(super) fn item(standing: &Standing, language: Language) -> Item {
 }
 
 /// The whole menu. `open` is the folder the window holds: only its sessions can be answered or seen
-/// there, so a press on another project's line opens what is known of it instead. `clock` writes a
-/// moment as the system does.
+/// there, and only where it is a repository, so a press on any other line opens what is known of it
+/// instead. `clock` writes a moment as the system does.
 pub(super) fn lines(
     standing: &Standing,
     open: Option<&Path>,
@@ -114,7 +114,7 @@ pub(super) fn lines(
 ) -> Vec<Line> {
     let writer = Writer {
         open: open
-            .and_then(|folder| standing.projects.holding(folder))
+            .and_then(|folder| standing.projects.repository_holding(folder))
             .map(|project| project.key.as_str()),
         names: names(&standing.answer.projects),
         language,
@@ -178,8 +178,13 @@ impl Writer<'_> {
             .get(&Strongest::Idle)
             .map_or(&[][..], Vec::as_slice);
         if first.is_empty() && works.is_empty() {
-            first.push(self.press(Phrase::Calm, Press::Work));
-            first.push(self.aside(Phrase::Scope));
+            // Calm only where all was read.
+            if answer.sentence == Sentence::Quiet {
+                first.push(self.press(Phrase::Calm, Press::Work));
+                first.push(self.aside(Phrase::Scope));
+            } else {
+                first.push(self.aside(Phrase::Reading));
+            }
         }
         let room = ROWS_AT_MOST.saturating_sub(first.len());
         // A line that says "1 more" takes the place of the one it hides.
@@ -246,8 +251,7 @@ impl Writer<'_> {
             return Line::Press(text, press);
         }
         let there = match state {
-            Strongest::Works => Phrase::SeeThere { count },
-            Strongest::Failed => Phrase::SeeThere { count },
+            Strongest::Works | Strongest::Failed => Phrase::SeeThere { count },
             _ => Phrase::AnswerThere { count },
         };
         let mut under = vec![self.aside(there)];
@@ -340,25 +344,36 @@ const fn waits(doing: Doing) -> bool {
     matches!(doing, Doing::WaitsForLeave | Doing::WaitsForAnswer)
 }
 
-/// Two projects of one name are told apart by the folder above.
+/// Two projects that would read the same are told apart by the folders above, as many as it takes.
 fn names(projects: &[Project]) -> BTreeMap<&str, String> {
+    let read_as = |project: &Project, above: usize| {
+        let folders: Vec<_> = Path::new(&project.key).iter().collect();
+        let from = folders.len().saturating_sub(above + 1);
+        let named = folders.get(from..).filter(|_| above > 0);
+        short(&named.map_or_else(
+            || project.name.clone(),
+            |folders| folders.iter().collect::<PathBuf>().display().to_string(),
+        ))
+    };
     let named = projects.iter().map(|project| {
-        let is_shared = projects
-            .iter()
-            .any(|other| other.key != project.key && other.name == project.name);
-        let above = Path::new(&project.key).parent().and_then(Path::file_name);
-        let name = match above.filter(|_| is_shared) {
-            Some(above) => format!("{}/{}", above.to_string_lossy(), project.name),
-            None => project.name.clone(),
+        let depth = Path::new(&project.key).iter().count();
+        let is_its_own = |above: &usize| {
+            let own = read_as(project, *above);
+            let mut others = projects.iter().filter(|other| other.key != project.key);
+            others.all(|other| read_as(other, *above) != own)
         };
-        (project.key.as_str(), short(&name))
+        // Where cutting hides every difference, the whole path stands.
+        let name = (0..depth)
+            .find(is_its_own)
+            .map_or_else(|| plain(&project.key), |above| read_as(project, above));
+        (project.key.as_str(), name)
     });
     named.collect()
 }
 
 /// One line of plain text, cut in its middle and never inside a syllable.
 fn short(name: &str) -> String {
-    let plain: String = name.chars().filter(|sign| !is_hidden(*sign)).collect();
+    let plain = plain(name);
     let signs: Vec<&str> = plain.graphemes(true).collect();
     if signs.len() <= NAME_AT_MOST {
         return plain;
@@ -367,6 +382,10 @@ fn short(name: &str) -> String {
     let first = signs.iter().take(start);
     let last = signs.iter().skip(signs.len() - end);
     first.chain(&["…"]).chain(last).copied().collect()
+}
+
+fn plain(name: &str) -> String {
+    name.chars().filter(|sign| !is_hidden(*sign)).collect()
 }
 
 /// A folder's name can hold signs that turn the text around or break the line.

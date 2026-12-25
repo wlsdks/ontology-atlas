@@ -70,6 +70,8 @@ pub struct Agent {
     /// What it was asked, or its session's name.
     pub title: Option<String>,
     pub doing: Doing,
+    /// Its project did not count at the reading before, so it may have done this for hours.
+    pub is_from_before: bool,
 }
 
 /// The source did not say.
@@ -113,7 +115,7 @@ impl Held {
             }
             let same = before.get(&agent.id);
             let same = same.filter(|seen| seen.agent.doing == agent.doing);
-            let begins = (!is_first_look).then_some(now);
+            let begins = (!is_first_look && !agent.is_from_before).then_some(now);
             let since_at = same.map_or(begins, |seen| seen.since_at);
             self.agents
                 .insert(agent.id.clone(), Seen { agent, since_at });

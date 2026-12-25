@@ -22,7 +22,7 @@ It has five drawings, black and clear, which macOS tints for the menu bar.
 | Trouble | a session list could not be read twice in a row, or a session failed or is in a state Atlas does not know |
 | Working | sessions work and none waits |
 | Quiet | every list was read and nothing waits, works or failed |
-| Nothing known | no list was read yet, session status is off, or no folder is open |
+| Nothing known | no list was read yet, session status is off, or you have opened no folder in Atlas yet |
 
 The tooltip and VoiceOver say the same in words, such as "Ontology Atlas, 2 sessions need you".
 
@@ -33,9 +33,9 @@ longest wait first; a list that could not be read; those that waited when their 
 those that may wait; those that failed. Below a line come those that work, and one line for all that
 are idle. Then Open Ontology Atlas and Quit Ontology Atlas.
 
-- **A press.** For the project open in the window, a line that waits opens
+- **A press.** For the repository open in the window, a line that waits opens
   [Needs you](for-you.md) and any other opens [Work](work-status.md), without loading the page again.
-  Atlas cannot answer a session of another project, so that line opens a submenu instead: it says to
+  Atlas shows no session of another project, or of a folder outside Git, so that line opens a submenu instead: it says to
   answer where the session runs, and lists the project's other sessions.
 - **Times.** "Since 3:12 PM" is written as the Mac writes times, with the weekday for another day. It
   stands only where Atlas saw the change; a session that waited already when Atlas first looked has no
@@ -44,14 +44,17 @@ are idle. Then Open Ontology Atlas and Quit Ontology Atlas.
   it last could. "No session needs you" stands only when every list was read, with what was checked
   below it.
 - **Length.** Past eight lines, projects that work fold into one. Nothing that needs you folds.
-- **An open menu** stays as it was when it opened.
+- **Names.** Two projects of one name show the folders above them, as many as tell them apart.
+- **An open menu** stays as it was, and so does the icon, until you close it.
 
 ## What it reads
 
 It asks for the session lists that Work reads, under the same switch, **Session status**: when Atlas
 starts, a second after a session's file changed, never oftener than every ten seconds, and every five
-minutes otherwise. Only sessions in folders you chose in Atlas count, and in the worktrees of their
-repositories. The state is kept in memory; no session name, id or text is.
+minutes otherwise. It asks every minute while one list cannot be read, or after sessions twice changed
+with no file telling of it, until one tells again. Only sessions in folders you chose in Atlas count, in
+those it made for you, and in the worktrees of their repositories. The state is kept in memory; no
+session name, id or text is. Switched off, the menu shows no session at once.
 [The storage rule](../../.claude/rules/surface-exceptions-workshop.md) holds the whole account, and
 [the decision](../records/decisions/2026-12-25-session-list-read-for-the-menu-bar-96bb23b0-b84f-49ad-8559-737c159a6a5f.md)
 the reason.

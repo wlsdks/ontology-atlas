@@ -4,20 +4,26 @@
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::Moment;
 use futures_util::future::{Either, select};
 use tauri::{AppHandle, Manager};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, oneshot};
+use tokio::time::timeout;
 use tower_watch::{NotAsked, Surroundings, ToldHome, TowerWatch};
 
 use super::tray::{self, Appearance};
+
+/// How soon a menu that stood open is looked at again, to be drawn anew once it is closed.
+const MENU_IS_LOOKED_AT_AGAIN: Duration = Duration::from_millis(500);
 
 /// What the root hands over, so that this module names none of the others.
 pub(crate) struct Sources {
     /// The settings folders of Claude Code whose sessions count.
     pub(crate) settings: fn() -> Vec<PathBuf>,
+    /// Why their lists may not be asked for. Never waits.
+    pub(crate) may_ask: fn() -> Result<(), NotAsked>,
     /// Asks for their lists, run in this working folder, unless the person has that off.
     pub(crate) lists: fn(&Path) -> Result<Vec<ToldHome>, NotAsked>,
     /// The folders the person chose.
@@ -36,6 +42,10 @@ pub(crate) struct Sources {
 impl Surroundings for Sources {
     fn settings(&self) -> Vec<PathBuf> {
         (self.settings)()
+    }
+
+    fn may_ask(&self) -> Result<(), NotAsked> {
+        (self.may_ask)()
     }
 
     fn lists(&self) -> Result<Vec<ToldHome>, NotAsked> {
@@ -62,19 +72,26 @@ impl Surroundings for Sources {
 
 /// Watches until Atlas ends. The menu bar shows what is known now, and each change of it.
 pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
-    let (when_switched, open_folder) = (sources.when_switched, sources.open_folder);
-    // The menu also turns on what is open in the window, and on which day it is read.
-    let looks_again = Arc::new(Notify::new());
-    let opened = Arc::clone(&looks_again);
-    (sources.when_opened)(app, Box::new(move || opened.notify_one()));
-    let pointed_at = Arc::clone(&looks_again);
-    tray::when_pointed_at(app, move || pointed_at.notify_one());
-
+    let (when_switched, when_opened) = (sources.when_switched, sources.when_opened);
+    let open_folder = sources.open_folder;
     let runtime = tauri::async_runtime::handle();
     let settings = sources.settings();
     let watch = Arc::new(TowerWatch::start(runtime.inner(), &settings, sources));
     let switched = Arc::clone(&watch);
     when_switched(Box::new(move || switched.look_again(Instant::now())));
+
+    // The menu also turns on which folder is open, and on the day it is read.
+    let draws_again = Arc::new(Notify::new());
+    let (opened, draws) = (Arc::clone(&watch), Arc::clone(&draws_again));
+    let tell = Box::new(move || {
+        // It may be a folder whose sessions did not count before.
+        opened.look_again(Instant::now());
+        draws.notify_one();
+    });
+    when_opened(app, tell);
+    let pointed_at = Arc::clone(&draws_again);
+    tray::when_pointed_at(app, move || pointed_at.notify_one());
+
     let mut standings = watch.standings();
     app.manage(watch);
     let app = app.clone();
@@ -83,20 +100,36 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
         loop {
             let standing = standings.borrow_and_update().clone();
             let now = tray::appearance(&standing, open_folder(&app).as_deref());
+            let mut waits_for_the_menu = false;
             if shown.as_ref() != Some(&now) {
-                let (shown_in, next, before) = (app.clone(), now.clone(), shown);
+                let (tells, told) = oneshot::channel();
+                let (shown_in, next, before) = (app.clone(), now.clone(), shown.clone());
                 // It fails only once the event loop has ended, and the menu bar item with it.
-                let drawn = app.run_on_main_thread(move || {
-                    tray::show(&shown_in, &next, before.as_ref());
+                let asked = app.run_on_main_thread(move || {
+                    let _ = tells.send(tray::show(&shown_in, &next, before.as_ref()));
                 });
-                if drawn.is_err() {
+                let Some(is_drawn) = asked.ok().zip(told.await.ok()).map(|((), drawn)| drawn)
+                else {
                     return;
+                };
+                if is_drawn {
+                    shown = Some(now);
+                } else {
+                    waits_for_the_menu = true;
                 }
-                shown = Some(now);
             }
             let next = pin!(standings.changed());
-            let again = pin!(looks_again.notified());
-            if let Either::Left((Err(_), _)) = select(next, again).await {
+            let again = pin!(draws_again.notified());
+            let news = select(next, again);
+            let ended = if waits_for_the_menu {
+                match timeout(MENU_IS_LOOKED_AT_AGAIN, news).await {
+                    Ok(news) => news,
+                    Err(_) => continue,
+                }
+            } else {
+                news.await
+            };
+            if let Either::Left((Err(_), _)) = ended {
                 return;
             }
         }

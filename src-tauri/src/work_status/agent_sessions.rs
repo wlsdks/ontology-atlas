@@ -52,7 +52,7 @@ use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
 pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 #[cfg(target_os = "macos")]
-pub(crate) use for_tower::every_home;
+pub(crate) use for_tower::{every_home, may_ask};
 #[cfg(target_os = "macos")]
 use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
@@ -592,21 +592,25 @@ pub(super) fn list_is_on() -> bool {
 }
 
 /// Whether the page said yet how the person has it.
+static LIST_IS_TOLD: AtomicBool = AtomicBool::new(false);
+
 #[cfg(target_os = "macos")]
 fn switch_is_told() -> bool {
-    let reader = READER.lock();
-    reader.is_ok_and(|reader| {
-        reader
-            .as_ref()
-            .is_some_and(|it| it.list_switch != Switch::default())
-    })
+    LIST_IS_TOLD.load(Ordering::SeqCst)
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
 /// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
-    LIST_IS_ON.store(on, Ordering::SeqCst);
+    let was_on = LIST_IS_ON.swap(on, Ordering::SeqCst);
+    let was_told = LIST_IS_TOLD.swap(true, Ordering::SeqCst);
+    // Before a read in flight is waited for: whoever is told holds a list of its own.
+    if (was_on != on || !was_told)
+        && let Some(tell) = ON_SWITCH.get()
+    {
+        tell();
+    }
     let Ok(mut guard) = READER.lock() else {
         return;
     };
@@ -625,10 +629,6 @@ pub(super) fn set_reading(on: bool) {
     reader.status = ReadStatus::default();
     reader.serial += 1;
     reader.pace.expect_change();
-    drop(guard);
-    if let Some(tell) = ON_SWITCH.get() {
-        tell();
-    }
 }
 
 /// Whether the person leaves the steps read on. Off forgets every step held at
@@ -846,13 +846,15 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
     };
     // A bare repository has no main checkout: its parent is any folder of the person's.
     let main = main_folder(&common).map(|folder| normalize(&folder.to_string_lossy()));
-    let linked = admin_ids_by_worktree(&common)
+    let mut linked = admin_ids_by_worktree(&common)
         .into_iter()
         .filter(|(folder, id)| {
             main.as_ref().is_some_and(|main| folder.starts_with(main))
                 || points_back(folder, &common, id)
         })
         .collect::<Vec<_>>();
+    // Git's records have no order of their own, and a caller may show the first.
+    linked.sort();
     main.map(|main| (main, MAIN_CHECKOUT_ID.to_string()))
         .into_iter()
         .chain(linked)
