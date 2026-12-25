@@ -1,9 +1,11 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import { pathsOf, rowsByChoice } from './rows-by-choice';
+
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: async () => null }));
 
 const record = (desktopRootPath: string): LocalFsHandleRecord => ({ id: desktopRootPath, desktopRootPath, name: desktopRootPath.split('/').at(-1)!, createdAt: 0, lastAccessedAt: 0, handle: {} as FileSystemDirectoryHandle });
 const [web, api, notes] = ['/dev/web/atlas', '/dev/api', '/notes'].map(record) as [LocalFsHandleRecord, LocalFsHandleRecord, LocalFsHandleRecord];
@@ -33,6 +35,7 @@ it('leaves a folder beside a project alone', () => {
 });
 
 it('keeps the older place of a project that moved in the row of its folder, which opens the new one', () => {
+  vi.stubGlobal('window', globalThis);
   const moved = { folder: '/dev', open: ['/dev/clients/web', '/dev/api'], moved: [{ from: '/dev/web', to: '/dev/clients/web' }] };
   const [row, ...others] = rowsByChoice([web, api], [moved], new Map([[web, 'grant-needed']]));
   expect(others).toEqual([]);
