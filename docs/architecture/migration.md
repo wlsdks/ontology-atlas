@@ -701,7 +701,7 @@ start at once. S32 was dropped.
 | `home` | `machine-calls` | S07, or S09's resolver if it is reopened |
 | `rfc3339` | `rfc3339-time`: it needs a library, and `iso-time` takes none | the first area that needs it (S40) |
 | `child_process` | `machine-calls` | S07, with the Git runner |
-| `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
+| `blocking` | `actor-kit`, as `run_blocking` of C4, and `command-pool` on Tauri's runtime | the first slice that needs it outside the app crate |
 | `terminal_profiles` | `machine-calls`, beside `home` | S40, before the areas that read it leave |
 | `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
 | `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
