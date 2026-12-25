@@ -569,6 +569,7 @@ pub fn run() {
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
+            app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
             update_offer::update_required_system_version,
