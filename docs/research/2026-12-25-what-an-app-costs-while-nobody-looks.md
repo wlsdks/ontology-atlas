@@ -67,10 +67,13 @@ time of the process, both from `proc_pid_rusage`. No 8 or 16 GB Mac was at hand.
 - **A wait leaves a trace: silence.** The request is written to the session's file before the question stands, then nothing until it is answered. A session that waited had last written 30 minutes before; one that
   worked had been quiet for 179 s. So silence is a reason to ask for the list and never a sign of a wait.
 - **Claude Code writes down the wait itself.** Beside its sessions it keeps `sessions/<pid>.json` for each one that runs, with `status` and `waitingFor`. Tried twice with Claude Code 2.1.358 in a virtual terminal: the file read
-  *waiting, permission prompt* 0 and 10 ms before the question was seen on the terminal, and *busy* 10 and 20 ms after *Yes* was pressed. Seven running sessions, three of them at work, wrote none of these files in a minute. A session ended by a signal
-  left its file behind. The form is not documented, so Atlas may take a write only as a reason to ask for the list. Files named `*.key` lie in the same folder and hold a secret; they are not to be opened.
+  *waiting, permission prompt* within 10 ms of the question being seen on the terminal, and *busy* 10 and 20 ms after *Yes* was pressed. In 170 s of eight real sessions nearly every write was a change of state; the rest was a name. A session ended by a
+  signal left its file behind. The form is not documented, so Atlas may take a write only as a reason to ask for the list. Files named `*.key` lie in the same folder and hold a secret; they are not to be opened.
+- **Not every wait is a person's.** In sessions whose requests a program answered, 30 waits stood for 0.24 to 0.38 s each. A list asked in that moment would call for a person whom nobody needs, so a state has to stand for a second first.
 - **Silence would have cost too much.** The first plan asked for the list 3 s, 30 s and 5 minutes after a session fell quiet. Reckoned over the records of 24 sessions and 42 helper agents of 2026-12-25, with 0.06 s for a list and at least 10 s
   between two, that is 0.58% of a core with 2 or 3 sessions at work (the median of 8 stretches of 10 minutes): over the gate of 0.5%. Asked only after a tool was called or a turn ended, it is 0.32%.
+- **Asked on a change of state it costs a tenth of that.** `session-signals` ran beside real sessions for 15 minutes: 8 lists, 0.05% of a core, with three sessions that wrote, and the longest way from a change to its list 1 s. With four more sessions that a trial's script
+  drove, 24 lists, 0.16% and 9.9 s. Lists were counted and not run, at 0.06 s each. The cost rises with the changes and ends at 0.6% for a settings folder, one list every 10 s; a busier trial came to 0.5% with a first version that waited 0.2 s.
 - **macOS tells of a write at once:** 84 of 84 were told, the median 11 ms later, the worst 112 ms with a latency of 0.1 s and 1.5 s with one of 3 s.
 
 **Not measured:** the second row (what reads for three agents without a page does not exist yet), the third with the real panel, Activity Monitor's own columns, a start at login, and a home with real folders granted.
