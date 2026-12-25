@@ -381,6 +381,81 @@ fn the_figures_of_another_sign_in_are_forgotten() {
 }
 
 #[test]
+fn figures_from_before_an_address_was_known_are_of_nobody() {
+    let desk = Desk::new();
+    let own = AccountId::Terminal;
+    let before = now();
+    let told = figures(43.0, before);
+    desk.accounts.told_usage(own, before, Some(told));
+    assert_eq!(desk.usage(own), Usage::Figures(told));
+    // Somebody signed in anew in a terminal before Atlas asked for the first time.
+    desk.accounts.told(own, &signed_in("kim@home")).unwrap();
+    assert_eq!(desk.usage(own), Usage::AfterAnswer);
+    desk.accounts.told_usage(own, before, Some(told));
+    assert_eq!(desk.usage(own), Usage::AfterAnswer);
+    let new = figures(7.0, now());
+    desk.accounts.told_usage(own, AFTER, Some(new));
+    desk.accounts.told(own, &signed_in("kim@home")).unwrap();
+    assert_eq!(desk.usage(own), Usage::Figures(new));
+}
+
+#[test]
+fn figures_wait_for_another_atlas_and_a_new_sign_in_never_shows_the_ones_before() {
+    let mut desk = Desk::new();
+    let work = AccountId::Own(desk.add("work", "sam@work"));
+    let lock = desk.at("data").join("accounts.lock");
+    let another_atlas = || lock_in_turn(&lock, Duration::ZERO).unwrap();
+    let old = figures(43.0, now());
+    let held = another_atlas();
+    let began = std::time::Instant::now();
+    for opened_at in 0..20 {
+        desk.accounts.told_usage(work, AFTER - opened_at, Some(old));
+    }
+    let took = began.elapsed();
+    assert!(took < Duration::from_secs(1), "a quit waited {took:?}");
+    drop(held);
+    assert_eq!(desk.usage(work), Usage::Figures(old));
+
+    let held = another_atlas();
+    for _ in 0..2 {
+        let told = desk.accounts.told(work, &signed_in("kim@work"));
+        assert_eq!(told, Ok(Some("sam@work".into())));
+        assert_eq!(desk.usage(work), Usage::AfterAnswer);
+        desk.accounts.told_usage(work, 1, Some(old));
+        assert_eq!(desk.usage(work), Usage::AfterAnswer);
+    }
+    // Closed before the files were free, so the next Atlas asks and tries again.
+    desk.restart();
+    drop(held);
+    desk.accounts.told(work, &signed_in("kim@work")).unwrap();
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+    desk.restart();
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+}
+
+#[test]
+fn a_new_address_is_never_kept_beside_the_figures_of_the_one_before() {
+    let mut desk = Desk::new();
+    let work = AccountId::Own(desk.add("work", "sam@work"));
+    desk.accounts
+        .told_usage(work, AFTER, Some(figures(43.0, now())));
+    let lock = desk.at("data").join("accounts.lock");
+    let held = lock_in_turn(&lock, Duration::ZERO).unwrap();
+    desk.accounts.told(work, &signed_in("kim@work")).unwrap();
+    drop(held);
+    // The figures still stand on the disk as the person takes the new address, and Atlas is closed.
+    let accepted = desk.accounts.accept(work);
+    desk.restart();
+    let row = desk.accounts.list(None).unwrap().accounts.remove(1);
+    assert_eq!(accepted, Err(Refusal::NotKnown));
+    assert_eq!(row.address.as_deref(), Some("sam@work"));
+    desk.accounts.told(work, &signed_in("kim@work")).unwrap();
+    desk.accounts.accept(work).unwrap();
+    desk.restart();
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+}
+
+#[test]
 fn a_terminal_from_before_another_sign_in_tells_no_figure_of_it() {
     let mut desk = Desk::new();
     let work = AccountId::Own(desk.add("work", "sam@work"));

@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, SystemTime};
 
 use confined_files::{
@@ -20,6 +20,13 @@ pub const MOST_ACCOUNTS: usize = 16;
 
 /// A change takes milliseconds, so an Atlas that holds the files longer stands still.
 const LONGEST_TURN: Duration = Duration::from_secs(5);
+
+/// The figures a terminal told that are not written yet.
+struct Told {
+    id: AccountId,
+    opened_at: i64,
+    figures: Option<Figures>,
+}
 
 /// What the tool said of a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -178,6 +185,16 @@ struct Memory {
     of_tasks: Vec<String>,
     /// The accounts whose last answer brought no figure.
     without_figures: Vec<AccountId>,
+    /// Waits here while another change holds the files.
+    told: Vec<Told>,
+    /// Another sign-in was seen, and the figures of the one before could not be removed yet.
+    of_another: Vec<AccountId>,
+}
+
+impl Memory {
+    fn waits(&self) -> bool {
+        !self.told.is_empty() || !self.of_another.is_empty()
+    }
 }
 
 struct TakenOff {
@@ -212,8 +229,26 @@ impl Accounts {
     /// Lets one change at a time read and write the files, of this Atlas and of any other.
     fn turn(&self) -> Result<Turn<'_>, Refusal> {
         let here = self.0.turn.lock().unwrap_or_else(PoisonError::into_inner);
+        self.turn_of_all(here, LONGEST_TURN)
+    }
+
+    /// None where another change holds the files now.
+    fn turn_at_once(&self) -> Option<Turn<'_>> {
+        let here = match self.0.turn.try_lock() {
+            Ok(here) => here,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        self.turn_of_all(here, Duration::ZERO).ok()
+    }
+
+    fn turn_of_all<'a>(
+        &self,
+        here: MutexGuard<'a, ()>,
+        longest: Duration,
+    ) -> Result<Turn<'a>, Refusal> {
         let everywhere = match self.0.lock_file.get() {
-            Some(file) => match lock_in_turn(file, LONGEST_TURN) {
+            Some(file) => match lock_in_turn(file, longest) {
                 Ok(held) => Some(held),
                 Err(error @ OwnLogRefused::HeldByAnother) => {
                     let reason = error.to_string();
@@ -253,6 +288,7 @@ impl Accounts {
 
     /// The accounts, and what a new task of `repository` opens on.
     pub fn list(&self, repository: Option<&Path>) -> Result<Listed, Refusal> {
+        self.write_what_was_told();
         let list = self.load()?;
         let usage = self.usage();
         let of_the_shell = self.memory().of_the_shell.clone();
@@ -310,10 +346,14 @@ impl Accounts {
             .usage_file
             .get()
             .map_or_default(|file| kept_usage::load(file));
-        let without = self.memory().without_figures.clone();
+        let (without, of_another) = {
+            let memory = self.memory();
+            (memory.without_figures.clone(), memory.of_another.clone())
+        };
         let now = epoch_milliseconds(SystemTime::now());
         move |id| {
             let known = kept.iter().find(|(known, _)| *known == id);
+            let known = known.filter(|_| !of_another.contains(&id));
             match known.and_then(|(_, figures)| figures.at(now)) {
                 Some(figures) => Usage::Figures(figures),
                 None if without.contains(&id) => Usage::NotGiven,
@@ -323,33 +363,84 @@ impl Accounts {
     }
 
     /// Claude Code told in a terminal opened at `opened_at` how much of `id`'s plan is used. None where an
-    /// answer brought no figure. Nothing is taken of a terminal from before another sign-in was seen.
+    /// answer brought no figure. Nothing is taken of a terminal from before another sign-in was seen. Never
+    /// waits for another change, as a quit tells the last figures of each terminal: what cannot be written
+    /// now is written at the next look, and dropped where there is none.
     pub fn told_usage(&self, id: AccountId, opened_at: i64, figures: Option<Figures>) {
+        {
+            let told = &mut self.memory().told;
+            told.retain(|one| (one.id, one.opened_at) != (id, opened_at));
+            told.push(Told {
+                id,
+                opened_at,
+                figures,
+            });
+        }
+        self.write_what_was_told();
+    }
+
+    fn write_what_was_told(&self) {
+        // Again, as one who came meanwhile found the files held by this one.
+        while self.memory().waits() {
+            let Some(_turn) = self.turn_at_once() else {
+                return;
+            };
+            let of_another = self.memory().of_another.clone();
+            if of_another
+                .into_iter()
+                .any(|id| self.remove_figures(id).is_err())
+            {
+                return;
+            }
+            // Not in the head of the loop, which would hold the memory to its end.
+            let told = std::mem::take(&mut self.memory().told);
+            for told in told {
+                self.write_figures(&told);
+            }
+        }
+    }
+
+    /// Its caller has the turn.
+    fn write_figures(&self, told: &Told) {
         let file = self.0.usage_file.get();
-        // What cannot be written now is told again at the next look.
-        let Ok(_turn) = self.turn() else { return };
-        if file.is_some_and(|file| kept_usage::is_of_before(file, id, opened_at)) {
+        let is_of_before =
+            file.is_some_and(|file| kept_usage::is_of_before(file, told.id, told.opened_at));
+        if is_of_before || self.memory().of_another.contains(&told.id) {
             return;
         }
         {
             let without = &mut self.memory().without_figures;
-            without.retain(|one| *one != id);
-            if figures.is_none() {
-                without.push(id);
+            without.retain(|one| *one != told.id);
+            if told.figures.is_none() {
+                without.push(told.id);
             }
         }
-        if let (Some(file), Some(figures)) = (file, figures) {
-            let _ = kept_usage::keep(file, id, figures);
+        if let (Some(file), Some(figures)) = (file, told.figures) {
+            let _ = kept_usage::keep(file, told.id, figures);
         }
     }
 
-    /// The figures were of another sign-in, or of an account that is gone.
-    fn forget_usage(&self, id: AccountId) {
-        self.memory().without_figures.retain(|one| *one != id);
-        if let (Some(file), Ok(_turn)) = (self.0.usage_file.get(), self.turn()) {
-            let now = epoch_milliseconds(SystemTime::now());
-            let _ = kept_usage::forget(file, id, now);
+    /// The figures were of another sign-in, or of an account that is gone. Until they could be removed they
+    /// do not show.
+    fn forget_usage(&self, id: AccountId) -> Result<(), Refusal> {
+        {
+            let mut memory = self.memory();
+            memory.without_figures.retain(|one| *one != id);
+            memory.of_another.retain(|one| *one != id);
+            memory.of_another.push(id);
         }
+        let _turn = self.turn()?;
+        self.remove_figures(id)
+    }
+
+    /// Its caller has the turn.
+    fn remove_figures(&self, id: AccountId) -> Result<(), Refusal> {
+        if let Some(file) = self.0.usage_file.get() {
+            let now = epoch_milliseconds(SystemTime::now());
+            kept_usage::forget(file, id, now)?;
+        }
+        self.memory().of_another.retain(|one| *one != id);
+        Ok(())
     }
 
     /// The account a task is to open on: None for the terminal's own.
@@ -366,11 +457,6 @@ impl Accounts {
         }
         self.is_of_a_task(&account.folder);
         Ok(Some(account))
-    }
-
-    /// Whether the person's shell decided, not Atlas, when the tool was asked last about `id`.
-    pub fn is_of_the_shell(&self, id: AccountId) -> bool {
-        self.memory().of_the_shell.contains(&id)
     }
 
     /// As the list has it now, which a task follows as long as its account is on it.
@@ -424,14 +510,20 @@ impl Accounts {
         Ok(Some(folder))
     }
 
+    /// Whether the person's shell decided, not Atlas, when the tool was asked last about `id`.
+    pub fn is_of_the_shell(&self, id: AccountId) -> bool {
+        self.memory().of_the_shell.contains(&id)
+    }
+
     /// Notes what the tool said of `id`. The first address is taken for the person's; another one
-    /// later waits for [`Self::accept`], and the address before it is the answer.
+    /// later waits for [`Self::accept`], and the address before it is the answer. An address is noted only
+    /// once the figures of the one before are gone, so what fails is tried again with the next answer.
     pub fn told(&self, id: AccountId, signed_in: &SignedIn) -> Result<Option<String>, Refusal> {
         match signed_in {
             SignedIn::AsTheShellDecides => {
                 if !self.is_of_the_shell(id) {
+                    self.forget_usage(id)?;
                     self.memory().of_the_shell.push(id);
-                    self.forget_usage(id);
                 }
             }
             SignedIn::As(_) | SignedIn::Nobody => {
@@ -442,25 +534,37 @@ impl Accounts {
         let SignedIn::As(Some(address)) = signed_in else {
             return Ok(None);
         };
-        let seen_before = {
-            let mut memory = self.memory();
-            let at = memory.seen.iter().position(|(seen, _)| *seen == id);
-            let before = at.map(|at| memory.seen.swap_remove(at).1);
-            memory.seen.push((id, address.clone()));
-            before
-        };
+        let seen_before = self.seen(id);
         let mut list = self.load()?;
-        let accepted = list.address(id);
-        let was = seen_before.or_else(|| accepted.as_deref().cloned().flatten());
-        if was.is_some_and(|was| was != *address) {
-            self.forget_usage(id);
+        // None for a folder that was found and is not on the list.
+        let accepted = list.address(id).cloned();
+        let was = seen_before.or_else(|| accepted.clone().flatten());
+        // Figures from before any address are of nobody knows whom.
+        let forgotten = if accepted.is_some() && was.as_ref() != Some(address) {
+            self.forget_usage(id)
+        } else {
+            Ok(())
+        };
+        if forgotten.is_ok() {
+            let mut memory = self.memory();
+            memory.seen.retain(|(seen, _)| *seen != id);
+            memory.seen.push((id, address.clone()));
         }
         match accepted {
-            // A folder that was found and is not on the list.
             None => Ok(None),
-            Some(Some(before)) => Ok((before != address).then(|| before.clone())),
-            Some(None) => self.accept(id).map(|()| None),
+            Some(Some(before)) => Ok((before != *address).then_some(before)),
+            Some(None) => {
+                forgotten?;
+                self.accept(id).map(|()| None)
+            }
         }
+    }
+
+    fn seen(&self, id: AccountId) -> Option<String> {
+        let memory = self.memory();
+        let mut seen = memory.seen.iter();
+        let seen = seen.find(|(seen, _)| *seen == id);
+        seen.map(|(_, address)| address.clone())
     }
 
     /// The account of the list that has this address.
@@ -471,13 +575,7 @@ impl Accounts {
 
     /// The person takes the address the tool last named for theirs.
     pub fn accept(&self, id: AccountId) -> Result<(), Refusal> {
-        let seen = {
-            let memory = self.memory();
-            let mut seen = memory.seen.iter();
-            seen.find(|(seen, _)| *seen == id)
-                .map(|(_, address)| address.clone())
-        };
-        let seen = seen.ok_or(Refusal::NotKnown)?;
+        let seen = self.seen(id).ok_or(Refusal::NotKnown)?;
         self.change(false, |list| {
             *list.address(id).ok_or(Refusal::NotListed)? = Some(seen.clone());
             Ok(())
@@ -570,7 +668,7 @@ impl Accounts {
             }
             Ok((account, opened_new_tasks))
         })?;
-        self.forget_usage(AccountId::Own(id));
+        let _ = self.forget_usage(AccountId::Own(id));
         let (account, opened_new_tasks) = taken_off;
         self.memory().taken_off.push(TakenOff {
             account,
