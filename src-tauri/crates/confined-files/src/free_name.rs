@@ -15,15 +15,19 @@ pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
     crate::directory_handles::move_new_at(&rustix::fs::CWD, &from, &to)
 }
 
-/// Renames `from` to `to`, or answers `AlreadyExists` and leaves both as they were.
+/// Renames `from` to `to`, or answers `AlreadyExists` and leaves both as they were. Windows is given
+/// the `\\?\` spelling, as `std::fs::rename` gives it: spelled plainly, a path of 260 characters or
+/// more is not found.
 #[cfg(windows)]
 pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
 
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 
-    let null_ended =
-        |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain([0]).collect() };
+    let null_ended = |path: &Path| -> Vec<u16> {
+        let spelled = crate::verbatim_path(path);
+        spelled.as_os_str().encode_wide().chain([0]).collect()
+    };
     let (from, to) = (null_ended(from), null_ended(to));
     // SAFETY: both pointers lead to UTF-16 text that ends in a zero and lives through the call. No flag
     // is given, so a name already taken is refused.
