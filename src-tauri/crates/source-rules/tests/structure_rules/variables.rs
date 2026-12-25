@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 54] = [
+pub const LISTED: [(&str, &str); 55] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -98,6 +98,7 @@ pub const LISTED: [(&str, &str); 54] = [
     ),
     ("ONTOLOGY_ATLAS_VERIFY_AI_SETTINGS", "walks the AI settings"),
     ("ONTOLOGY_ATLAS_VERIFY_APP_UPDATE", "walks the update check"),
+    ("ONTOLOGY_ATLAS_VERIFY_AT_REST", "makes no window at all"),
     (
         "ONTOLOGY_ATLAS_VERIFY_OUT_OF_SIGHT",
         "opens no visible window",

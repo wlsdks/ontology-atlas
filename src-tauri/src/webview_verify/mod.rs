@@ -16,6 +16,9 @@ const WEBVIEW_VERIFY_WINDOW_SIZE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_WINDOW_SIZE"
 /// Set by `pnpm perf:app-open`: the app runs with no visible window, Dock icon or menu bar icon and
 /// never takes the focus, so it can be measured while a person works.
 const WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_OUT_OF_SIGHT";
+/// Set by `pnpm perf:app-open -- --rest`, beside the one above: no window is made, so what Atlas costs
+/// while nobody looks can be measured.
+const WEBVIEW_VERIFY_AT_REST_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AT_REST";
 /// Updater checks can only be measured from the installed app (`.claude/rules/testing.md`).
 const WEBVIEW_VERIFY_APP_UPDATE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_APP_UPDATE";
 /// Unit tests mock `listenInstallProgress`, so only the app shows whether `app.emit`
@@ -43,6 +46,19 @@ pub(crate) fn stays_out_of_sight() -> bool {
     cfg!(target_os = "macos")
         && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
         && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()
+}
+
+/// Whether this run makes no window. No way of opening Atlas makes one later, so it is for a measured
+/// run alone.
+pub(crate) fn starts_without_a_window() -> bool {
+    stays_out_of_sight() && std::env::var_os(WEBVIEW_VERIFY_AT_REST_ENV).is_some()
+}
+
+/// Has Tauri make none of the windows its configuration names.
+pub(crate) fn make_no_window(config: &mut tauri::Config) {
+    for window in &mut config.app.windows {
+        window.create = false;
+    }
 }
 
 fn js_string_literal(value: &str) -> String {
@@ -785,6 +801,17 @@ mod tests {
             crate::vault::GrantedVault::named(&wiki_path).is_ok(),
             "the chooser's other folder"
         );
+    }
+
+    #[test]
+    fn a_start_at_rest_makes_none_of_the_apps_windows() {
+        let shipped = include_str!("../../tauri.conf.json");
+        let mut config: tauri::Config = serde_json::from_str(shipped).unwrap();
+        assert!(config.app.windows.iter().any(|window| window.create));
+
+        make_no_window(&mut config);
+
+        assert!(config.app.windows.iter().all(|window| !window.create));
     }
 
     #[test]

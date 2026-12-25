@@ -15,20 +15,21 @@ function format(value, unit) {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   if (unit === 's') return value.toFixed(2);
   if (unit === 'ms') return value.toFixed(1);
-  if (unit === '%') return value.toFixed(2);
+  if (unit === '%' || unit === 'a second') return value.toFixed(2);
   return value.toFixed(0);
 }
 
 /**
  * Prints the whole budget table for one run. `measured` maps a row id to a number, or to
  * `{ value, note }`. A row another command owns names that command; a row this command owns but
- * did not measure says why when `notes[id]` explains it. Returns the rows over their limit.
+ * did not measure says why when `notes[id]` explains it. `only` leaves out the rows it refuses.
+ * Returns the rows over their limit.
  */
-export function printBudgetTable({ command, shape, files, measured, notes = {}, gated = true }) {
+export function printBudgetTable({ command, shape, files, measured, notes = {}, gated = true, only = () => true }) {
   const over = [];
   console.log(`\n| Budget (${shape}, ${files.toLocaleString('en-US')} files) | Limit | Measured | Verdict |`);
   console.log('|---|---|---|---|');
-  for (const row of BUDGETS.rows) {
+  for (const row of BUDGETS.rows.filter(only)) {
     const limit = limitFor(row, shape, files);
     const limitText = limit === null ? '—' : `≤ ${limit} ${row.unit}`;
     const owned = row.command.split(' ').includes(command);
