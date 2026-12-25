@@ -175,6 +175,12 @@ describe('a sign-in started from the check', () => {
     fireEvent.click(screen.getByTestId('agent-doctor-fix-login'));
     fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     expect(await screen.findByTestId('agent-doctor-failure')).toBeVisible();
+
+    repairAgentCheck.mockRejectedValueOnce('repair-failed:sign-in-kept:keychain gave no answer');
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
+    await waitFor(() => expect(screen.getByTestId('agent-doctor-failure')).toHaveTextContent(ko.agentSetup.signIn.oldKept));
   });
 
   it('can be cancelled again when the first cancel did not reach it', async () => {

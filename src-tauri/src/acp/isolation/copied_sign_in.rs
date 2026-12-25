@@ -15,7 +15,8 @@ use super::keychain::{self, Lookup, look_up, sign_in_items};
 use super::signed_in_here;
 
 /// The file that says the copy was deleted, so an item found later is never deleted by a start: an
-/// older Atlas may have brought the copy back, or the person made it. It is not used either.
+/// older Atlas may have brought the copy back, or the person made it. It is not used either, and only
+/// their press of a sign-in takes it away.
 #[cfg(target_os = "macos")]
 const NO_COPY_MARK: &str = ".atlas-copies-no-sign-in";
 
@@ -85,6 +86,20 @@ pub(super) fn end_copy(config_dir: &Path, limit: Duration) -> Result<(), NotRemo
         .open(gone)
         .map(drop)
         .map_err(NotRemoved::SignIn)
+}
+
+/// Deletes the item `claude` is about to replace, when the person did not make it in Atlas. `claude`
+/// may sign an old sign-in out first, and a copy that an older Atlas brought back is the terminal's own.
+/// Only on the person's press of a sign-in, and only the one item named after Atlas's own folder.
+#[cfg(target_os = "macos")]
+pub(super) fn end_unmarked(config_dir: &Path, limit: Duration) -> Result<(), NotRemoved> {
+    if signed_in_here(config_dir) {
+        return Ok(());
+    }
+    if let Some(item) = sign_in_items(config_dir).first() {
+        keychain::delete_items(item, limit)?;
+    }
+    Ok(())
 }
 
 /// The app's start asks this too, for a person who opens no chat.

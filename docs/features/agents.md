@@ -135,7 +135,9 @@ Linux it is a file in the folder.
 folder is prepared after that, Atlas deletes that copy, and never signs it out, because it is the terminal's own. It deletes only
 the keychain item named after its own folder, or its own link to the terminal's file, and only when the person did not sign in there
 from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there, but no chat uses
-a sign-in without that file, such as a copy that an older Atlas, run once more, brought back: it asks to connect Claude. If the keychain does not let the copy go,
+a sign-in without that file, such as a copy that an older Atlas, run once more, brought back: it asks to connect Claude. The person's press of a sign-in there deletes that one first: only the
+item named after Atlas's own folder, only without that file, never signed out, because `claude` may sign the old one out before it
+stores the new, and it may be the terminal's. When it cannot be deleted, no sign-in starts and the page says so. If the keychain does not let the copy go,
 no chat starts on it, and it asks to connect Claude here.
 
 **Sign out** has a row of its own while the sign-in Atlas holds is the one its chats use. While the computer's own sign-in answers, the

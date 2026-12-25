@@ -61,7 +61,8 @@
     "waiting": "When you finish there, this moves on by itself.",
     "notFinished": "Sign-in did not finish. Claude is installed; sign in when you are ready.",
     "stop": "Cancel sign-in",
-    "stopping": "Ending the sign-in…"
+    "stopping": "Ending the sign-in…",
+    "oldKept": "Atlas could not delete an older Claude sign-in, so signing in did not start. Try again, and enter your password if macOS asks."
   },
   "error": {
     "servers": {

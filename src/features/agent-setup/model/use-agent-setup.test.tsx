@@ -490,6 +490,18 @@ describe('useAgentSetup', () => {
     expect(silent.current.phase.kind).toBe('notFinished');
   });
 
+  it('says why no sign-in started over an older one that could not be deleted', async () => {
+    const { deps } = fakeComputer(signInOnly);
+    vi.mocked(deps.signIn).mockRejectedValue('repair-failed:sign-in-kept:keychain did not delete the item');
+    vi.mocked(deps.signInState).mockResolvedValue('ended');
+    render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" deps={deps} /></IntlProvider>);
+    await settle();
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
+    await settle();
+    expect(screen.getByTestId('agent-setup-line')).toHaveTextContent(en.agentSetup.signIn.oldKept);
+    expect(screen.getByTestId('sign-in-way-plan')).toBeEnabled();
+  });
+
   it('does not wait for ever for a sign-in it found that has ended', async () => {
     const { deps } = fakeComputer({ ...signInOnly, signingIn: true });
     vi.mocked(deps.signInState).mockResolvedValue('ended');

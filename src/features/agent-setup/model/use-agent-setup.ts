@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
-import { beganDeleting, clearingErrorOf, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, isRefusal, keptAnOlderSignIn } from '@/shared/lib/agent-chat/clearing-error';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
@@ -48,11 +48,12 @@ export interface SetupProgress {
 /**
  * Where the card stands. `offer` has something to install, `signIn` only a sign-in left, `ready`
  * nothing; `waiting` is a browser sign-in in progress, `notFinished` one that ended without
- * signing in (closed, or ten minutes passed). A `waiting` names the press of this card it follows, or
+ * signing in (closed, or ten minutes passed), or, with `oldKept`, did not start. A `waiting` names the press of this card it follows, or
  * `found` for one started before this card stood, or elsewhere.
  */
 export type SetupPhase =
-  | { kind: 'checking' | 'unsupported' | 'ready' | 'offer' | 'signIn' | 'notFinished' | 'removing' }
+  | { kind: 'checking' | 'unsupported' | 'ready' | 'offer' | 'signIn' | 'removing' }
+  | { kind: 'notFinished'; oldKept?: boolean }
   | { kind: 'waiting'; attempt: number | 'found' }
   | { kind: 'installing'; progress: SetupProgress | null }
   | { kind: 'failed'; error: SetupError };
@@ -189,16 +190,16 @@ export function useAgentSetup(
     onRemovedRef.current?.(null);
     setPhase({ kind: 'waiting', attempt: mine });
     const gone = () => mine !== attempt.current || !live.current;
-    const over = async (signedIn: boolean) => {
+    const over = async (signedIn: boolean, failure: unknown = null) => {
       // The card went with its dock; the lists on other screens still have to hear.
       if (signedIn && !live.current) announceAcpRuntimesChanged(runtimeId);
       if (gone()) return;
       const state = signedIn ? 'signedIn' : await signInOutcome(() => depsRef.current.signInState(runtimeId), gone);
       if (state === 'signedIn') becomeReady();
       // Another window's press took this one's place.
-      else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
+      else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished', oldKept: keptAnOlderSignIn(failure) });
     };
-    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId, way)).then(over, () => over(false));
+    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId, way)).then((signedIn) => over(signedIn), (raw: unknown) => over(false, raw));
   }, [runtimeId, becomeReady, depsRef, onRemovedRef]);
 
   /** Follows an install to its end, whether this press started it or joined one in flight. */
