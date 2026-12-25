@@ -2,7 +2,7 @@
 title: References for the Work screen
 doc_type: research
 status: current
-area: design
+area: design-system
 date: 2026-12-25
 ---
 
