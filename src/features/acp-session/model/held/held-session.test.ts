@@ -10,7 +10,7 @@ import { createHeldSession, type HeldSessionOptions } from './held-session';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), leftRunning: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: native.invoke,
+  invoke: native.invoke, isTauri: () => false,
   Channel: class {
     onmessage: (step: unknown) => void;
     constructor(onmessage: (step: unknown) => void) {
@@ -164,6 +164,7 @@ async function opened(over: Partial<HeldSessionOptions> = {}) {
   return session;
 }
 
+type Session = ReturnType<typeof createHeldSession>;
 let app: App;
 beforeEach(() => {
   native.invoke.mockReset();
@@ -426,7 +427,7 @@ describe('a conversation the app holds', () => {
     const session = await opened();
     await session.send('Go.');
     app.rests();
-    const resting = session.rest(false);
+    const resting = session.restUnasked(false);
     expect(session.read().resting, 'the app refuses what is sent now, and its words would be lost').toBe(true);
     await resting;
   });
@@ -478,6 +479,37 @@ describe('a conversation the app holds', () => {
     await session.stop();
     expect(app.ways).toEqual(ways);
     expect(app.ended).toEqual([['talk-1', 'nothing']]);
+  });
+
+  it.each([
+    ['the screen goes', (session: Session) => session.dispose()],
+    ['the chat was idle', (session: Session) => session.restUnasked(false)],
+  ])('forces no end that nobody pressed: %s', async (_, goes) => {
+    app.listens = false;
+    const session = await opened();
+    await goes(session);
+    await settled();
+    expect(app.ways, '[R-LIFE-8] ended at once, though nobody pressed End').toEqual(['asked']);
+  });
+
+  it('forces no end of a chat it cannot read', async () => {
+    app.listens = false;
+    app.streamRefused = true;
+    await createHeldSession(wishes()).start();
+    await vi.waitFor(() => expect(app.ways).toContain('asked'));
+    await settled();
+    expect(app.ways).toEqual(['asked']);
+  });
+
+  it('forces the end of a chat at rest once the person sends to it', async () => {
+    app.listens = false;
+    const session = await opened();
+    app.works('Go.');
+    app.rests();
+    await session.restUnasked(false);
+    await session.reopen();
+    expect(app.ways).toEqual(['asked', 'asked', 'at-once']);
+    expect(app.started[1]).toMatchObject({ conversation: 'talk-1' });
   });
 
   it('follows a turn the agent begins by itself', async () => {

@@ -194,8 +194,10 @@ agent is ended in one of three ways (`End`, `acp/session/held_program.rs`). `age
 one that runs on after Q22; pressed a second time with `at-once` it ends the group, and that is refused unless the
 first was in vain. Where nobody can press End any more, KILL follows TERM after one second: a closed window, a
 conversation that failed or did not open, a turn whose Stop went unanswered, and quit, where every agent is asked
-first and all share that second. The page presses the second offer by itself when the first answers unknown: a person
-who pressed End wants it ended. From the first request on the conversation is marked as ending. It is held until its
+first and all share that second. Where a person pressed, the page presses the second offer by itself when the first
+answers unknown: who pressed End, or sent a request to an agent that is ending, wants it ended. An end that nobody
+pressed (an idle chat, a screen that went, an agent an earlier page left) is asked once and never forced from the page.
+From the first request on the conversation is marked as ending. It is held until its
 program is gone, so the person's settings still reach it, but it takes no new turn, no allow without a person and no
 page that was loaded again; when its page goes, it ends for good. A child that an agent leaves behind as it exits on
 the first request is not ended by force either, until the second or until nobody can press End. The conversations the

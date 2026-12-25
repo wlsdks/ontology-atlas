@@ -1608,8 +1608,8 @@ pass the door (S10).
   - The lists come from `agent-programs`. A chat opens for a program with a file there and for no other, so the
     file is written only after the run of the installed app that used to be asked of its list.
   - At most 40 agents run in conversations the app holds, and an end is asked first and forced only when it is
-    asked again. The page asks the second time by itself, and that is the decision: a person who pressed End
-    wants it ended. Until it has ended the conversation is held and marked as ending: no turn, no allow of the
+    asked again. The page asks the second time by itself where a person pressed, and only there: a person who
+    pressed End wants it ended. Until it has ended the conversation is held and marked as ending: no turn, no allow of the
     judge and no reloaded page takes it up, and the page that was ending it can go without leaving it to run.
   - Held, as S17a: the turn socket and the turn tools, until the first named reader. That is a bot's planner
     (S22), or a named set of facts for an agent in a conversation. The rules that only they could break wait
