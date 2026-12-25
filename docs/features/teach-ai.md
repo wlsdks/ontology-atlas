@@ -4,7 +4,7 @@ doc_type: feature
 status: current
 area: product
 routes: [/teach]
-decisions: [f09b54bb]
+decisions: [f09b54bb, c116ef7f]
 ---
 
 # Teach the AI
@@ -65,6 +65,19 @@ Before the first job the panel holds one field and nothing else.
 ## Teaching a job
 
 - **One field.** The page asks which job to teach. A sentence is enough.
+- **From a work of the organization.** **Teach the AI this work**, on a band of
+  [Organization](organization.md#the-list-by-work), opens this screen with the
+  work's name in the question and the field already filled: the name, then what is
+  settled about the work, one a line, at most four. What the sources disagree on is
+  left out and named under the field; a promise past its day and an open question
+  are left out too, and are not named. Nothing is sent before **Find what the AI doesn't know**.
+  Words that stood in the field stay, with a press that puts the work's in their
+  place; an emptied field is about any job again, and Cancel leaves nothing behind.
+- **A job taught before.** While some job names no work, the same screen offers
+  **Choose a taught job**, in the order of the tabs and with no suggestion. The
+  chosen job's file then names the work, and the job opens. **Unlink from the
+  organization's work**, under the open job's tab, takes that line away. Undo gives
+  the file back byte for byte.
 - **Made-up cases.** The agent names the job, makes up four different cases and
   does each, marked as made up. A fact or a decision nobody gave is a blank,
   never a guess; greetings, titles and other wording are the agent's to write.
@@ -186,8 +199,16 @@ exist, shows that case with no result and says so.
 
 ## What is kept
 
-One file per job, `organization/rules/<job>.md`: a title, then numbered entries,
+One file per job, `organization/rules/<job>.md`: a head with `title:` and, for a
+job that is a work of the folder, `work:` with that document's path without `.md`,
+such as `work: "organization/work/bean-order"`; then numbered entries,
 each the person's exact words with the question, who decided it, who typed it
 and the day. Only a person's press writes there, nothing is written before the
 first answer is kept, and entries are added, never rewritten. Cases, results and
 open questions are never written to the folder.
+
+The `work:` line may be typed, changed or deleted in any editor. A job names one
+work or none, and several jobs may name the same one. Names are never compared: a
+job called as a work is no link. A line whose document is gone, renamed or no work
+counts as none, and the job can be linked again; adding a rule and renaming the
+job keep the line.

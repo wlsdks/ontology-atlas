@@ -12,10 +12,19 @@
     "progress": "{done} of {of}",
     "new": "New job",
     "all": "Jobs {count}",
-    "menu": "{job} menu"
+    "menu": "{job} menu",
+    "unlink": "Unlink from the organization's work"
   },
   "first": {
     "question": "Which job should it learn?",
+    "questionFor": "{work}: how is it done?",
+    "leftOut": "Left out, because the sources disagree: {subjects}. If you know which is right, write it in.",
+    "cameFrom": "The rest comes from {work}, which you were just reading.",
+    "cameFromAll": "This comes from {work}, which you were just reading.",
+    "keptTyped": "You had already written something, so it was left as it is.",
+    "fillInstead": "Replace with {work}",
+    "already": "If you already taught this",
+    "pickJob": "Choose a taught job",
     "placeholder": "For example: write a quote when a customer asks. 200 cards cost $15.",
     "quotes": "Write quotes",
     "report": "Write the weekly report",
@@ -155,6 +164,8 @@
     "changedSince": "The file changed since, so nothing was undone.",
     "failed": "It could not be undone, and nothing was changed.",
     "renamed": "Renamed",
+    "linked": "{job} is now linked to {work}",
+    "unlinked": "{job} is no longer linked",
     "removed": "Job removed",
     "removedLine": "Removed job",
     "letGo": "Close Undo"

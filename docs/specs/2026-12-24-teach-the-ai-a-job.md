@@ -179,7 +179,7 @@ the blank itself.
 2. **Keep it right.** Rename, remove, undo. The folder list counts taught jobs: a folder that holds only jobs reads "0 documents" there.
 3. **Ask for it anywhere in the folder.** The press into the conversation, the one line, Copy the whole job, with its day since a copy goes
    stale. Codex is named on the page only after the same trial passes with it.
-4. **One world.** Teach this, the marks in Organization and Flow, Automations off the rail.
+4. **One world.** Teach a work from its band in Organization, which then opens the job; Automations off the rail.
 
 ## Complete means
 
@@ -287,3 +287,8 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   it opens on the map and has no Teach the AI, so job names there would promise a page it does not open.
 - 2026-12-25: Organization, before anything is read, lists the jobs taught in its folder, and a press opens that one. Someone who had taught a
   job and then looked at Organization saw an empty page that asked for sources, as if nothing in the folder could be used yet.
+- 2026-12-25: the first half of slice 4 is built: a job starts from a work's band in Organization, and its file then names the work. The mark in
+  Flow is dropped, because it cost a rule and no reader of the drawings missed it, and "the record's quoted lines" became the band's settled
+  answers, at most four, with what the sources disagree on left out and said. The words are put together on the page and not in Rust as
+  first planned: the rows a band shows and their labels in four languages are chosen there, and a second copy of either could disagree with
+  what the person had just read. They travel with the visit, so a reload fills an empty field again. Automations stay on the rail for now.

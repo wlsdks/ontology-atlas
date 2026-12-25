@@ -34,8 +34,9 @@ async function shop(text = 'old name') {
   };
   const ok = <Value,>(value: Value) => Promise.resolve({ kind: 'ok' as const, value });
   const calls = {
-    jobs: () => ok({ jobs: [...disk.keys()].map((jobPath) => ({ jobPath, name: disk.get(jobPath)!, lastDay: null })), notRead: [] }),
+    jobs: () => ok({ jobs: [...disk.keys()].map((jobPath) => ({ jobPath, name: disk.get(jobPath)!, lastDay: null, work: null })), notRead: [] }),
     job: (_: string, jobPath: string) => ok({ jobPath, name: disk.get(jobPath)!, rules: [], notRead: [] }),
+    linked: (_: string, path: string, work: string | null) => ok({ before: disk.get(path)!, after: `${disk.get(path)!} | ${work}` }),
     renamed: (_: string, path: string, name: string) => ok({ name, before: disk.get(path)!, after: name }),
   } as unknown as TeachCalls;
   const folder = new TeachFolder(`/shop-${shops}`, calls);
@@ -59,6 +60,23 @@ it('gives a job another name and its old one back, byte for byte', async () => {
   expect(set.disk.get(PATH)).toBe('old name');
   expect(set.folder.work(set.id)!.name).toBe('old name');
   expect(set.result.current.last).toBeNull();
+});
+
+it('says which work a job is and takes it back, byte for byte, but not over what came since', async () => {
+  const set = await shop('\uFEFFold name\r\n');
+  const work = { path: 'organization/work/quotes', title: 'Quotes for shops' };
+  await act(async () => expect(await set.result.current.link(set.id, work)).toBeNull());
+  expect(set.disk.get(PATH)).toBe(`\uFEFFold name\r\n | ${work.path}`);
+  expect(set.folder.work(set.id)!.work).toEqual(work);
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('\uFEFFold name\r\n');
+  expect(set.folder.work(set.id)!.work).toBeNull();
+
+  await act(async () => void await set.result.current.link(set.id, work));
+  set.disk.set(PATH, 'a teammate wrote');
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('a teammate wrote');
+  expect(set.folder.work(set.id)!.work).toEqual(work);
 });
 
 it('removes a job with its file, and Undo brings both back', async () => {

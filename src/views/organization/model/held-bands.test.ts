@@ -30,7 +30,7 @@ const FOLDER = overview({
   accountsDiffer: [{ slug: ORDER, says: 'fact:order day', between: ['written-said'] }],
   pastDue: [{ slug: LEAFLET, due: '2026-07-31', state: 'promised' }],
   notKnown: [{ slug: ORDER, missing: 'done_by', lastAnswerEnded: [] }],
-  workBands: [{ work: ORDER, holds: [only(ORDER)] }, { work: GROUP, holds: [only(GROUP)] }],
+  workBands: [{ work: ORDER, holds: [only(ORDER)], jobs: [] }, { work: GROUP, holds: [only(GROUP)], jobs: [] }],
   unattached: [LEAFLET, RIVAL],
 });
 const arrange = (folder: OrganizationOverview) => arrangeBands(folder, documentsBySlug(folder));
@@ -76,7 +76,7 @@ describe('the order of the bands', () => {
 
   it('adds what is new at the end of its part, and takes the order again after a reading', () => {
     const first = 'organization/work/closing';
-    const grown = { ...FOLDER, documents: [...DOCUMENTS, document(first, 'work')], workBands: [{ work: first, holds: [only(first)] }, ...FOLDER.workBands] };
+    const grown = { ...FOLDER, documents: [...DOCUMENTS, document(first, 'work')], workBands: [{ work: first, holds: [only(first)], jobs: [] }, ...FOLDER.workBands] };
     const held = arrange(FOLDER);
     expect(withNewBands(held, grown, documentsBySlug(grown)).works).toEqual([ORDER, GROUP, first]);
     const read = arrangeBands(grown, documentsBySlug(grown), held);
@@ -88,7 +88,7 @@ describe('the order of the bands', () => {
 
   it('folds more than six bands into lines', () => {
     const works = Array.from({ length: 7 }, (_, at) => document(`organization/work/w${at}`, 'work'));
-    const folder = (count: number) => overview({ documents: works.slice(0, count), workBands: works.slice(0, count).map(({ slug }) => ({ work: slug, holds: [only(slug)] })) });
+    const folder = (count: number) => overview({ documents: works.slice(0, count), workBands: works.slice(0, count).map(({ slug }) => ({ work: slug, holds: [only(slug)], jobs: [] })) });
     expect(arrange(folder(6)).folds).toBe(false);
     expect(arrange(folder(7)).folds).toBe(true);
   });

@@ -81,7 +81,7 @@ export const nothingRead = (sourcesUnread: string[] = []): OrganizationOverviewJ
 
 /** Answers the jobs taught in the folder, each with one rule. */
 export async function fakeJobs(page: Page, names: readonly string[]) {
-  const jobs = names.map((name) => ({ name, jobPath: `organization/rules/${name}.md`, lastDay: null }));
+  const jobs = names.map((name) => ({ name, jobPath: `organization/rules/${name}.md`, lastDay: null, work: null }));
   const rule = { number: 1, about: "Limit", question: null, words: "Refunds stop at 500.", decidedBy: "Owner", typedBy: "Owner", day: "2026-12-24", replaces: null, isJobSentence: true };
   await fakeOperations(page, {
     organization_jobs: () => ({ jobs, notRead: [] }),

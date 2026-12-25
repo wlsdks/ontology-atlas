@@ -122,7 +122,7 @@ export interface OrganizationOverview {
    * belongs to it (itself, its steps, then the rest). `alsoIn` names the other works a document is
    * linked with, by slug.
    */
-  workBands: { work: string; holds: { slug: string; alsoIn: string[] }[] }[];
+  workBands: { work: string; holds: { slug: string; alsoIn: string[] }[]; jobs: { path: string; title: string }[] }[];
   /** The documents with a finding that belong to no work, ordered the same way. */
   unattached: string[];
   /** Source files no claim cites and the read log does not name, in name order. */

@@ -229,6 +229,15 @@ export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 
 export const organizationSearch = screenSearch(organizationFields);
 
+/** Teach the AI's query: `work`, the path without `.md` of the work a job is started from. */
+const teachFields = {
+  work: anyText,
+};
+
+export type TeachSearch = ScreenSearch<typeof teachFields>;
+
+export const teachSearch = screenSearch(teachFields);
+
 const measuresFields = {
   goal: organizationDocumentSlug,
   measure: anyText,

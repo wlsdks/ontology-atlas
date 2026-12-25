@@ -10,8 +10,9 @@ import { replaceFile } from '@/shared/lib/vault-folder/checked-save';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
 
+import type { LinkedWork } from '@/shared/contract/organization';
 import { slugOfJob } from './job-work';
-import { hasFile, JobNameTaken, type JobRemoval, type JobRename, type TeachFolder } from './teach-folder';
+import { hasFile, JobNameTaken, type JobLink, type JobRemoval, type JobRename, type TeachFolder } from './teach-folder';
 import { lastWriteKey, useSettleFocus, useWhyNot } from './use-keep-rules';
 
 /** The files of the open folder, each written or removed only while it still is what somebody read. */
@@ -47,12 +48,12 @@ interface Removed extends JobRemoval {
   file: { path: string; text: string } | null;
 }
 
-type JobChange = JobRename | Removed;
+type JobChange = JobRename | JobLink | Removed;
 
 const isRemoval = (change: JobChange): change is Removed => 'work' in change;
 
 /**
- * Giving a job another name and taking one away. Each is undone from its notice and with Command+Z,
+ * Giving a job another name, saying which work it is, and taking one away. Each is undone from its notice and with Command+Z,
  * and a removal also from the title bar, until the next change on the page takes its place.
  */
 export function useJobActs(folder: TeachFolder, files: JobFiles) {
@@ -87,7 +88,8 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
         await folder.putBack(change);
       } else {
         if (change.file) await putThere(change.file.path, change.file.before, () => files.replace(change.file!.path, change.file!.before, change.file!.after));
-        folder.callIt(change.workId, change.from);
+        if ('link' in change) folder.tie(change.workId, change.link.from);
+        else folder.callIt(change.workId, change.from);
       }
     } catch (error) {
       const { file } = change;
@@ -119,6 +121,21 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
       return null;
     } catch (error) {
       return error instanceof JobNameTaken ? t('name.taken') : whyNot('saveFailed', error);
+    }
+  }, [files, folder, offerUndo, t, whyNot]);
+
+  /** `null` once the job's file names `work`, or none; else why not. */
+  const link = useCallback(async (workId: string, work: LinkedWork | null): Promise<string | null> => {
+    try {
+      const change = await folder.askLink(workId, work);
+      if (!change) return null;
+      await files.replace(change.file.path, change.file.after, change.file.before);
+      folder.tie(workId, work);
+      const job = folder.work(workId)?.name ?? '';
+      offerUndo(work ? t('undo.linked', { job, work: work.title }) : t('undo.unlinked', { job }), change);
+      return null;
+    } catch (error) {
+      return whyNot('saveFailed', error);
     }
   }, [files, folder, offerUndo, t, whyNot]);
 
@@ -156,7 +173,7 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     }
   }, [files, folder, offerUndo, t, whyNot]);
 
-  return { rename, lookAt, remove, undo, letGo, last, removed: last && isRemoval(last) ? last.work.name : null };
+  return { rename, link, lookAt, remove, undo, letGo, last, removed: last && isRemoval(last) ? last.work.name : null };
 }
 
 export type JobActs = ReturnType<typeof useJobActs>;
