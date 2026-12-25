@@ -371,7 +371,7 @@ fn a_renamed_folder_is_missing_until_the_binding_names_where_it_is_now() {
     let root = || authorized_source_root(&f.vault_arg(), "project");
     assert_eq!(root(), Err("harness-source-missing".into()));
     f.bind(&[("project", renamed.clone())]);
-    assert_eq!(root(), Ok(renamed.clone()));
+    assert_eq!(root(), Ok(renamed));
 }
 
 #[cfg(unix)]
