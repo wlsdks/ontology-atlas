@@ -85,7 +85,7 @@
       },
       "build_output_clear": {
         "title": "Atlas closed before it recorded how clearing build output ended",
-        "look": "Your code is as it was. Resources in Monitor shows how much is left to clear."
+        "look": "Your code is as it was. Anything left shows in Monitor, under Resources, once it has been unused for an hour."
       }
     },
     "about": "About",
