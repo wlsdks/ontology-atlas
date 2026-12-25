@@ -3,11 +3,11 @@
 //! consent, then the session's write lock, then the write itself with its reservation rule.
 //!
 //! A write handler is a function of a [`Permit`], and the only way to one is [`Permit::pass`], which
-//! `dispatch` calls for every [`WriteTool`]. A permit asked first (unless the call says
-//! `confirm: false`, a preview that changes nothing and so asks nobody), holds the write lock until
-//! `dispatch` has recorded the write, and is the only thing that makes a [`WritablePath`] or applies
-//! a plan. No write tool takes a `dryRun` argument, so there is one kind of permit and a preview is
-//! a handler that stops before it applies a plan. `clippy.toml` disallows the vault's own
+//! `dispatch` calls for every [`WriteTool`]. A permit asked first (unless the call is
+//! a preview, which changes nothing and so asks nobody: [`WriteTool::previews`]), holds the write
+//! lock until `dispatch` has recorded the write, and is the only thing that makes a
+//! [`WritablePath`] or applies a plan, which it refuses for a preview. No write tool takes a
+//! `dryRun` argument. `clippy.toml` disallows the vault's own
 //! `write_path` and `writable` and the `confined-files` writers everywhere except this file, so a
 //! handler that writes around its permit does not pass clippy, and a tool added later cannot skip a
 //! check by forgetting it. The writers other crates keep (a source binding, a meaning receipt, an
@@ -112,6 +112,7 @@ impl UnaskedVault<'_> {
 pub struct Permit<'a> {
     context: &'a CallContext<'a>,
     tool: WriteTool,
+    is_preview: bool,
     vault: VaultRoot,
     /// What a person said yes to on the card for this call; `None` when none was asked.
     approval: Option<consent::Approval>,
@@ -145,7 +146,7 @@ impl<'a> Permit<'a> {
         arguments: &Arguments,
     ) -> Result<Self, ToolError> {
         refuse_in_read_only_mode(context, tool.name())?;
-        if consent::asks_for(context, arguments)
+        if consent::asks_for(context, tool, arguments)
             && let Ok(root) = open_vault(context)
             && let Some(refusal) =
                 tools::missing_guard(tool, &UnaskedVault { root, context }, arguments)
@@ -158,6 +159,7 @@ impl<'a> Permit<'a> {
         Ok(Self {
             context,
             tool,
+            is_preview: tool.previews(arguments),
             vault: open_vault(context)?,
             approval,
             landed: Mutex::new(Vec::new()),
@@ -232,6 +234,12 @@ impl<'a> Permit<'a> {
         plan: Vec<PlanEntry>,
         reservations: Reservations<'_>,
     ) -> Result<Landed<'_>, ToolError> {
+        if self.is_preview {
+            return Err(ToolError::failed(format!(
+                "{} was called for a preview, so nothing was written. Send confirm: true to write.",
+                self.tool.name()
+            )));
+        }
         let options = ApplyOptions::new(reservations);
         let outcomes: Vec<(ConfinedPath, Option<BytesDigest>)> = plan
             .iter()

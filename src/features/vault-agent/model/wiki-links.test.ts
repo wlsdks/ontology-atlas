@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { wikiLinksOutsideCode } from './wiki-links';
+import { type OpenFence, wikiLinksOutsideCode } from './wiki-links';
 
 type Case = {
   name: string;
@@ -18,10 +18,10 @@ const table = JSON.parse(
 describe('the marks the panel draws are the marks the runner counted', () => {
   it.each(table.cases.map((entry) => [entry.name, entry] as const))('%s', (_name, { text, result }) => {
     const found = new Set<string>();
-    let inFence = false;
+    let openFence: OpenFence | null = null;
     for (const paragraph of text.split(/\n{2,}/)) {
-      const scanned = wikiLinksOutsideCode(paragraph, inFence);
-      inFence = scanned.inFence;
+      const scanned = wikiLinksOutsideCode(paragraph, openFence);
+      openFence = scanned.openFence;
       for (const link of scanned.links) {
         expect(paragraph.slice(link.start, link.end)).toBe(`[[${link.name}]]`);
         found.add(link.name.trim());

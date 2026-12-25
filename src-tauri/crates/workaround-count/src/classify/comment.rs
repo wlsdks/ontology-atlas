@@ -18,14 +18,13 @@ pub(crate) struct CommentHit {
 }
 
 pub(crate) fn hits(root: Node, source: &str) -> Vec<CommentHit> {
-    let rules = comment_rules();
     let mut out = Vec::new();
     for node in descendants(root) {
         if node.kind() != "comment" {
             continue;
         }
         let body = strip_markers(text(node, source));
-        for (id, test) in &rules {
+        for (id, test) in comment_rules() {
             let CommentTest::Directive { prefix } = test;
             let Some(rest) = body.strip_prefix(prefix.as_str()) else {
                 continue;
@@ -43,7 +42,7 @@ pub(crate) fn hits(root: Node, source: &str) -> Vec<CommentHit> {
             };
             let named = named.split(" --").next().unwrap_or("");
             out.push(CommentHit {
-                shape: id.clone(),
+                shape: id.to_owned(),
                 line: line(node),
                 rules: named
                     .split(',')

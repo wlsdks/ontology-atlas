@@ -74,7 +74,7 @@ impl ReaderLanguage {
 
 /// The page's graph under the names of one language; positions are those of `folder.concepts()` and
 /// `folder.relations()`. O(concepts + relations).
-pub(super) fn concept_graph(folder: &FolderRows, language: ReaderLanguage) -> ConceptGraph {
+pub(super) fn concept_graph(folder: &FolderRows, language: ReaderLanguage) -> ConceptGraph<'_> {
     let concepts = folder.concepts().iter().map(|concept| Concept {
         id: &concept.id,
         kind: ConceptKind::of(&concept.kind),

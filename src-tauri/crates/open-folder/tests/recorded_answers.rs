@@ -1,7 +1,8 @@
 //! The folder Rust holds is the folder the WebView's TypeScript made of the same files:
 //! `tests/goldens/*.json.gz`, recorded from it before it was deleted.
 //! The digests of `backlinks` were recorded again from Rust when a note began to list the concepts
-//! that name it in `broader` and `depends_on`, which the TypeScript left out.
+//! that name it in `broader` and `depends_on`, which the TypeScript left out, and again when a link
+//! that leads out of the vault stopped counting as one to the note of that name inside it.
 
 #![allow(
     clippy::disallowed_methods,

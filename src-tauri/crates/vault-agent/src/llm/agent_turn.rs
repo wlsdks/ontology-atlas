@@ -69,10 +69,6 @@ pub(crate) mod js_text {
         text.trim_matches(is_space)
     }
 
-    pub(crate) fn trim_start(text: &str) -> &str {
-        text.trim_start_matches(is_space)
-    }
-
     /// `text.replace(/\s+/g, ' ')`.
     pub(crate) fn collapse_space(text: &str) -> String {
         let mut out = String::with_capacity(text.len());

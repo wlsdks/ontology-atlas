@@ -53,7 +53,7 @@ pub enum EndBecause {
     StopUnanswered,
     /// The conversation did not open, or not in a mode that asks.
     NotOpened,
-    /// An answer did not reach it, and it waits for one.
+    /// An answer did not reach it, and it waits for one; or a request did not, whole.
     NotWritten,
     /// Every write is to ask, and the program goes on by an allow it was given for good.
     KeepsAnAllow,

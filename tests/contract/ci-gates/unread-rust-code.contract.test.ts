@@ -23,7 +23,6 @@ const FOR_TESTS: Record<string, string> = {
   'confined-files: from_json': 'a planted or broken census is read whole from its text',
   'confined-files: public_code': 'the errorCode of a failed write, held to the published words',
   'folder-views: is_alike': 'the recorded lists read which rows stand for several folders',
-  'folder-views: rows_under': 'the edit batches compare a patched list with one built anew',
   'machine-calls: hide_atlas': 'a listing without Atlas itself in it, which the crate holds to be a refusal',
   'machine-calls: end_after_the_list': 'a process that ends between the listing and a read of it, in the scripted source other crates test with',
   'machine-calls: hold_the_computer': 'a read of the computer that hangs, in the scripted source other crates test with',

@@ -73,6 +73,7 @@ fn a_save_by_another_program_during_a_plan_is_kept() {
             let mut folder = folder_of(&root);
             if met.file_name() == target.file_name()
                 && matches!(operation, Operation::Rename | Operation::Remove)
+                && saved != "created.md"
             {
                 in_the_gap += 1;
                 continue;
@@ -86,5 +87,5 @@ fn a_save_by_another_program_during_a_plan_is_kept() {
         }
     }
     assert!(cases > 60, "only {cases} cases ran");
-    assert_eq!(in_the_gap, 4, "one per file");
+    assert_eq!(in_the_gap, 3, "one per file that was there before");
 }

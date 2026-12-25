@@ -116,8 +116,10 @@ impl CitedFile {
 
 /// The text of a small source file the vault names, or why there is none.
 pub(crate) fn read_small_source(source: &dyn SourceFiles, path: &str) -> CitedFile {
-    if !exists_as_file(source, path) {
-        return CitedFile::Absent;
+    match source.regular_file_exists(Path::new(path)) {
+        Ok(true) => {}
+        Ok(false) => return CitedFile::Absent,
+        Err(_) => return CitedFile::NotRead,
     }
     let is_source =
         extension_of(path.rsplit('/').next().unwrap_or(path)).is_some_and(|extension| {

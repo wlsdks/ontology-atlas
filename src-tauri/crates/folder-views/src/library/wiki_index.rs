@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use answer_format::utf16;
 
-use super::composed;
 use super::recorded_date::{ReaderClock, recorded_instant_ms};
 use super::wiki_facts::{AgentFindings, SourceDoubt};
 use crate::name_order::{NameOrder, place_all};
+use vault_document::nfc;
 
 /// At or under this many pages every group is listed whole; above it each shows its newest.
 const WHOLE_LIMIT: usize = 200;
@@ -244,7 +244,7 @@ impl WikiEntry {
     ) -> Self {
         Self {
             slug: page.slug.into(),
-            title: composed(page.title).into(),
+            title: nfc(page.title).into(),
             written_at_ms: recorded_ms.filter(|&moment| clock.has_reached(moment)),
             reasons: reasons(page),
             recorded_ms,

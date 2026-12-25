@@ -5,8 +5,8 @@ use answer_format::utf16;
 use super::graph::{ConceptGraph, HeldRelation};
 use super::index_tree::IndexTree;
 use super::kinds::ConceptKind;
+use super::positions::{ByPosition, Position};
 use super::project_metrics::{members, project_at};
-use super::slots::{BySlot, Slot};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RealmLedger {
@@ -35,18 +35,20 @@ pub struct Crossing {
 /// The ledger of the realm `concept`, with its first `crossings` crossings; `None` when the index
 /// lists no such concept. O(concepts + relations + crossings log crossings).
 pub fn realm_ledger(
-    graph: &ConceptGraph,
+    graph: &ConceptGraph<'_>,
     index: &IndexTree,
     concept: u32,
     crossings: usize,
 ) -> Option<RealmLedger> {
-    let root = graph.slot_at(concept).filter(|&slot| index.lists(slot))?;
+    let root = graph
+        .position_at(concept)
+        .filter(|&position| index.lists(position))?;
     let mut ledger = RealmLedger::default();
-    let mut inside = BySlot::filled(graph.slot_count(), false);
+    let mut inside = ByPosition::filled(graph.len(), false);
     inside[root] = true;
     let mut pending = vec![(root, 0)];
-    while let Some((slot, depth)) = pending.pop() {
-        for &child in index.children(slot) {
+    while let Some((holder, depth)) = pending.pop() {
+        for &child in index.children(holder) {
             inside[child] = true;
             ledger.depth = ledger.depth.max(depth + 1);
             pending.push((child, depth + 1));
@@ -55,35 +57,32 @@ pub fn realm_ledger(
     // The index draws what two projects share under one of them; both hold it.
     if let Some(project) = project_at(graph, root) {
         let belongs = members(graph, project);
-        for &slot in graph.concepts() {
-            inside[slot] |= belongs[slot] && index.lists(slot);
+        for (position, _) in graph.concepts() {
+            inside[position] |= belongs[position] && index.lists(position);
         }
     }
-    for &slot in graph.concepts() {
-        if !inside[slot] || slot == root {
+    for (position, held) in graph.concepts() {
+        if !inside[position] || position == root {
             continue;
         }
         ledger.descendants += 1;
-        match graph.concept(slot).kind {
+        match held.kind {
             ConceptKind::Element => ledger.elements += 1,
             ConceptKind::Capability => ledger.capabilities += 1,
             ConceptKind::Domain => ledger.domains += 1,
             _ => {}
         }
     }
-    let listed = |slot: Slot| graph.position(slot).is_some();
-    let mut leaving: Vec<(u32, &HeldRelation)> = (0..)
-        .zip(graph.relations())
-        .filter(|(_, relation)| {
-            !relation.kind.is_containment()
-                && inside[relation.from] != inside[relation.to]
-                && listed(relation.from)
-                && listed(relation.to)
+    let mut leaving: Vec<&HeldRelation> = graph
+        .relations()
+        .iter()
+        .filter(|relation| {
+            !relation.kind.is_containment() && inside[relation.from] != inside[relation.to]
         })
         .collect();
     ledger.boundary = u32::try_from(leaving.len()).unwrap_or(u32::MAX);
-    let name = |slot: Slot| &*graph.concept(slot).name;
-    leaving.sort_by(|(_, left), (_, right)| {
+    let name = |concept: Position| graph.concept(concept).name;
+    leaving.sort_by(|left, right| {
         left.kind
             .cmp(&right.kind)
             .then_with(|| utf16::compare(name(left.from), name(right.from)))
@@ -91,28 +90,28 @@ pub fn realm_ledger(
             .then_with(|| utf16::compare(&id_text(graph, left), &id_text(graph, right)))
     });
     leaving.truncate(crossings);
-    let nearest = nearest_domain_slots(graph);
+    let nearest = nearest_domain_positions(graph);
     ledger.crossings = leaving
         .into_iter()
-        .filter_map(|(position, relation)| {
+        .map(|relation| {
             let outside = if inside[relation.from] {
                 relation.to
             } else {
                 relation.from
             };
-            Some(Crossing {
-                relation: position,
-                outside: graph.position(outside)?,
-                jump: graph.position(nearest[outside].unwrap_or(outside))?,
-            })
+            Crossing {
+                relation: relation.listed_at,
+                outside: outside.number(),
+                jump: nearest[outside].unwrap_or(outside).number(),
+            }
         })
         .collect();
     Some(ledger)
 }
 
 /// `<from>--<kind>--><to>`, the id a screen gives a relation.
-fn id_text(graph: &ConceptGraph, relation: &HeldRelation) -> String {
-    let id = |slot: Slot| &*graph.concept(slot).id;
+fn id_text(graph: &ConceptGraph<'_>, relation: &HeldRelation) -> String {
+    let id = |concept: Position| graph.concept(concept).id;
     format!(
         "{}--{}-->{}",
         id(relation.from),
@@ -122,35 +121,33 @@ fn id_text(graph: &ConceptGraph, relation: &HeldRelation) -> String {
 }
 
 /// The domain each concept sits in, itself for a domain, by position. O(concepts).
-pub fn nearest_domains(graph: &ConceptGraph) -> Vec<Option<u32>> {
-    let nearest = nearest_domain_slots(graph);
-    graph
-        .concepts()
+pub fn nearest_domains(graph: &ConceptGraph<'_>) -> Vec<Option<u32>> {
+    nearest_domain_positions(graph)
         .iter()
-        .map(|&slot| nearest[slot].and_then(|domain| graph.position(domain)))
+        .map(|(_, domain)| domain.map(Position::number))
         .collect()
 }
 
-fn nearest_domain_slots(graph: &ConceptGraph) -> BySlot<Option<Slot>> {
-    let mut nearest = BySlot::filled(graph.slot_count(), None);
-    let mut answered = BySlot::filled(graph.slot_count(), false);
+fn nearest_domain_positions(graph: &ConceptGraph<'_>) -> ByPosition<Option<Position>> {
+    let mut nearest = ByPosition::filled(graph.len(), None);
+    let mut answered = ByPosition::filled(graph.len(), false);
     let mut path = Vec::new();
-    for &start in graph.concepts() {
+    for (start, _) in graph.concepts() {
         let mut current = Some(start);
         // Marked on the way up, so a circle without a domain ends where it began, with none.
-        while let Some(slot) = current.filter(|&slot| !answered[slot]) {
-            answered[slot] = true;
-            path.push(slot);
-            if graph.concept(slot).kind == ConceptKind::Domain {
-                nearest[slot] = Some(slot);
-                current = Some(slot);
+        while let Some(position) = current.filter(|&position| !answered[position]) {
+            answered[position] = true;
+            path.push(position);
+            if graph.concept(position).kind == ConceptKind::Domain {
+                nearest[position] = Some(position);
+                current = Some(position);
                 break;
             }
-            current = graph.container(slot);
+            current = graph.container(position);
         }
-        let domain = current.and_then(|slot| nearest[slot]);
-        for slot in path.drain(..) {
-            nearest[slot] = domain;
+        let domain = current.and_then(|position| nearest[position]);
+        for position in path.drain(..) {
+            nearest[position] = domain;
         }
     }
     nearest

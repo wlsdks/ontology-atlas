@@ -23,6 +23,7 @@ use crate::query::relation_set::RelationSet;
 use crate::query::request::QueryRequest;
 use crate::query::walks::dependency_cycles::CycleRow;
 use crate::query::walks::dependency_order::BlockedRow;
+use crate::query::wanted_rows::WantedRows;
 
 #[derive(Serialize)]
 pub struct HealthCheck {
@@ -344,11 +345,15 @@ pub fn health<'a>(
         .filter(|group| is_actionable(graph, group))
         .count();
     let ignored = groups.len() - actionable;
-    let recommended = recommend(graph, None, question.recommendation_limit);
+    let recommended = recommend(
+        graph,
+        None,
+        WantedRows::first(question.recommendation_limit),
+    );
     let dependency_types = default_types();
     let cycles = dependency_view::cycles(
         graph,
-        question.cycle_limit,
+        WantedRows::first(question.cycle_limit),
         question.max_hops,
         &dependency_types,
         "types",

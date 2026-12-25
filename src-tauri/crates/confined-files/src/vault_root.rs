@@ -11,8 +11,8 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use crate::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 use crate::literal_path::{literal_path, plain_path};
 use crate::markdown_walk::{
-    list_markdown_files, list_markdown_files_and_others, list_markdown_files_noting_folders,
-    unlisted,
+    RawSourceListing, list_markdown_files, list_markdown_files_and_others,
+    list_markdown_files_noting_folders, unlisted,
 };
 use crate::memory_folder::{HeldFile, held_at, held_file};
 use crate::plain_file;
@@ -409,9 +409,9 @@ impl VaultRoot {
 
     /// Every file under `sources/` as `sources/<path>`, for a check that asks whether a cited raw
     /// source is there. Nothing is opened.
-    pub fn raw_source_paths(&self) -> Vec<String> {
+    pub fn raw_source_paths(&self) -> RawSourceListing {
         if self.is_replaced() {
-            return Vec::new();
+            return RawSourceListing::unread();
         }
         crate::markdown_walk::list_raw_source_paths(&self.root)
     }
@@ -678,6 +678,32 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
+    #[test]
+    fn sources_that_cannot_be_read_are_no_list_of_the_files_there() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (folder, root) = vault();
+        assert_eq!(
+            root.raw_source_paths().whole(),
+            Some(Vec::new()),
+            "none yet"
+        );
+        let kept = folder.path().join("sources/kept");
+        std::fs::create_dir_all(&kept).expect("folders");
+        std::fs::write(folder.path().join("sources/a.md"), "").expect("a file");
+        std::fs::write(kept.join("b.md"), "").expect("a file");
+        let set = |mode| {
+            std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(mode)).expect("mode");
+        };
+        set(0o000);
+        let listing = root.raw_source_paths();
+        set(0o700);
+        assert_eq!(listing.paths, ["sources/a.md"]);
+        assert_eq!(listing.whole(), None);
+        let all = ["sources/a.md", "sources/kept/b.md"].map(String::from);
+        assert_eq!(root.raw_source_paths().whole(), Some(all.to_vec()));
+    }
+
     fn vault() -> (tempfile::TempDir, VaultRoot) {
         let directory = tempfile::tempdir().expect("temp dir");
         let canonical = real_path(directory.path()).expect("real");
@@ -725,7 +751,7 @@ mod tests {
         assert!(root.markdown_listing().notice().missed_a_folder());
         assert!(root.markdown_files_and_others(&mut |_| {}).is_err());
         assert!(root.raw_source_markdown_files().is_empty());
-        assert!(root.raw_source_paths().is_empty());
+        assert_eq!(root.raw_source_paths().whole(), None);
         assert!(root.list_names("", 9).is_err());
         assert!(root.read_top_file(".ontology-atlasignore").is_err());
         // The server is given a path a person typed, which may be a link and may change.

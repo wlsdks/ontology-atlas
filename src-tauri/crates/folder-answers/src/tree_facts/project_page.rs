@@ -2,8 +2,7 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
 use folder_views::{
-    ConceptGraph, ConceptKind, NameOrder, capabilities_under, degrees, domain_census,
-    project_metrics,
+    ConceptGraph, ConceptKind, NameOrder, capabilities_under, domain_census, project_metrics,
 };
 use serde::Serialize;
 #[cfg(feature = "typescript")]
@@ -123,7 +122,7 @@ fn own_relations(folder: &FolderRows, project: &str) -> u32 {
 fn composition(
     folder: &FolderRows,
     language: ReaderLanguage,
-    graph: &ConceptGraph,
+    graph: &ConceptGraph<'_>,
     project: &str,
 ) -> Vec<DomainFacts> {
     let concepts = folder.concepts();
@@ -143,7 +142,7 @@ fn composition(
         .map(|row| ConceptKind::of(&row.kind))
         .collect();
     let containers = graph.containers();
-    let degrees = degrees(graph);
+    let degrees = graph.degrees();
     let shown = |concept: u32| {
         let row = concepts.get(concept as usize);
         row.map_or("", |row| language.concept_name(row))

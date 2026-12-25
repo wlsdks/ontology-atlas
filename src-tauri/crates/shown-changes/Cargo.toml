@@ -28,7 +28,6 @@ connected-code = { path = "../connected-code" }
 git-calls = { path = "../git-calls" }
 hardened-git = { path = "../hardened-git" }
 vault-document = { path = "../vault-document" }
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", optional = true }
 unicode-segmentation = "1"

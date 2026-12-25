@@ -4,7 +4,9 @@
 //! `src/features/vault-agent/model/wiki-links.ts` finds the same marks to draw them; `citations.json`
 //! holds both.
 
-use super::js_text::{split_blank_line_runs, trim, trim_start};
+use answer_format::code_fence::{CodeFences, FencedLine, outside_code_spans};
+
+use super::js_text::{split_blank_line_runs, trim};
 use super::protocol::{CitedParagraph, Grounding};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,10 +59,9 @@ pub(crate) fn extract_citations(text: &str, read_slugs: &[String]) -> CitationRe
 
     let mut dropped: Vec<String> = Vec::new();
     let mut paragraphs = Vec::new();
-    let mut in_fence = false;
+    let mut fences = CodeFences::default();
     for block in split_blank_line_runs(text) {
-        let (links, fence_after) = wiki_links_outside_code(block, in_fence);
-        in_fence = fence_after;
+        let links = wiki_links_outside_code(block, &mut fences);
         let trimmed = trim(block);
         if trimmed.is_empty() {
             continue;
@@ -112,68 +113,20 @@ pub(crate) fn extract_citations(text: &str, read_slugs: &[String]) -> CitationRe
     }
 }
 
-/// Every `[[name]]` outside code in one paragraph, in order, and whether a fence is open after
-/// it. A line starting with ``` opens or closes a fence; a run of n backticks opens a span the
+/// Every `[[name]]` outside code in one paragraph, in order; `fences` has read what stands above it.
+/// A run of n backticks opens a span the
 /// next run of exactly n backticks on that line closes. O(length + backtick runs² per line).
-pub(crate) fn wiki_links_outside_code(paragraph: &str, in_fence: bool) -> (Vec<&str>, bool) {
+pub(crate) fn wiki_links_outside_code<'a>(
+    paragraph: &'a str,
+    fences: &mut CodeFences,
+) -> Vec<&'a str> {
     let mut links = Vec::new();
-    let mut fence = in_fence;
     for line in paragraph.split('\n') {
-        if trim_start(line).starts_with("```") {
-            fence = !fence;
-        } else if !fence {
-            for (from, to) in segments_outside_spans(line) {
-                links.extend(wiki_links(line.get(from..to).unwrap_or_default()));
+        if fences.read(line) == FencedLine::Outside {
+            for text in outside_code_spans(line) {
+                links.extend(wiki_links(line.get(text).unwrap_or_default()));
             }
         }
     }
-    (links, fence)
-}
-
-fn backtick_run_at(bytes: &[u8], at: usize) -> usize {
-    bytes
-        .get(at..)
-        .unwrap_or_default()
-        .iter()
-        .take_while(|byte| **byte == b'`')
-        .count()
-}
-
-/// The byte ranges of one line that lie outside backtick code spans.
-fn segments_outside_spans(line: &str) -> Vec<(usize, usize)> {
-    let bytes = line.as_bytes();
-    let mut segments = Vec::new();
-    let mut segment_start = 0;
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes.get(at) != Some(&b'`') {
-            at += 1;
-            continue;
-        }
-        let run = backtick_run_at(bytes, at);
-        let mut close = at + run;
-        let mut closed = None;
-        while close < bytes.len() {
-            if bytes.get(close) != Some(&b'`') {
-                close += 1;
-                continue;
-            }
-            let close_run = backtick_run_at(bytes, close);
-            if close_run == run {
-                closed = Some(close + close_run);
-                break;
-            }
-            close += close_run;
-        }
-        match closed {
-            Some(end) => {
-                segments.push((segment_start, at));
-                segment_start = end;
-                at = end;
-            }
-            None => at += run,
-        }
-    }
-    segments.push((segment_start, bytes.len()));
-    segments
+    links
 }

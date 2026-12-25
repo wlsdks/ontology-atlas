@@ -13,7 +13,7 @@ use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use repository_survey::Survey;
 use source_reads::ReadsUnder;
 use source_scan::{FolderPlacementError, place_folder};
-use vault_document::{Issue, LoadedDocument, ReferenceIndex};
+use vault_document::{FileReadError, Issue, LoadedDocument, ReferenceIndex};
 use vault_validation::{
     EvidenceDrift, EvidenceHistory, ProblemList, SummaryFreshness, ValidationFrame, collect_issues,
     evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
@@ -130,14 +130,12 @@ fn make_checks(
     measured_against: Option<MeasuredAgainst<'_>>,
     place: &CheckPlace<'_>,
     raw_sources: Vec<(String, Issue)>,
-) -> Checks {
-    // Each check below asks for the bodies it needs; with the cache keeping no text, each would
-    // read every capability file again.
-    let remembering: Vec<LoadedDocument> = documents
+) -> Result<Checks, FileReadError> {
+    let with_bodies = documents
         .iter()
-        .map(LoadedDocument::remembering_its_body)
-        .collect();
-    let documents = remembering.as_slice();
+        .map(LoadedDocument::with_its_body)
+        .collect::<Result<Vec<_>, _>>()?;
+    let documents = with_bodies.as_slice();
     let index = ReferenceIndex::new(documents);
     let measured = source.zip(measured_against).map(|(source, against)| {
         measure_with_gate(documents, against.survey, against.reads, source)
@@ -167,12 +165,12 @@ fn make_checks(
     } else {
         path_drift_unchecked(place.unchecked_root.clone())
     };
-    Checks {
+    Ok(Checks {
         coverage,
         finalize_gate,
         list: Arc::new(list),
         path_drift: drift,
-    }
+    })
 }
 
 /// The checks of `documents`, kept by the session while nothing they read changed. A census is
@@ -199,7 +197,7 @@ fn checks_of(
             }),
             place,
             raw_source_issues(root),
-        )));
+        )?));
     }
     let survey = disk.map(|_| survey_from_disk(context, target, &[]));
     let asked = ChecksAsked {
@@ -213,7 +211,7 @@ fn checks_of(
         survey,
         raw_sources: raw_source_issues(root),
     };
-    Ok(context
+    let checks = context
         .kept_checks()
         .checks(documents, asked, |asked: &ChecksAsked| {
             let probing = disk.map(|disk| ProbedSource::new(disk));
@@ -228,10 +226,11 @@ fn checks_of(
                 measured_against,
                 place,
                 asked.raw_sources.clone(),
-            );
+            )?;
             let probes = probing.map_or_else(SourceProbes::none, ProbedSource::into_probes);
-            (checks, probes)
-        }))
+            Ok::<_, FileReadError>((checks, probes))
+        })?;
+    Ok(checks)
 }
 
 pub fn build_report(
@@ -304,4 +303,29 @@ pub fn build_report(
         },
         list: Arc::clone(&checks.list),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use vault_document::{DocumentCache, LoadedVault};
+
+    use super::*;
+
+    #[test]
+    fn a_note_that_cannot_be_read_again_fails_the_checks_and_is_not_judged_empty() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let note = folder.path().join("pay.md");
+        std::fs::write(&note, "---\nkind: capability\ntitle: Pay\n---\n\nPays.\n").expect("write");
+        let root = VaultRoot::open(folder.path()).expect("a vault");
+        let vault = LoadedVault::load(&root, &DocumentCache::new()).expect("load");
+        std::fs::remove_file(&note).expect("remove");
+        let place = CheckPlace {
+            named: false,
+            repo_root_missing: false,
+            label: "",
+            unchecked_root: String::new(),
+        };
+        let checked = make_checks(vault.documents(), None, None, &place, Vec::new());
+        assert!(matches!(checked, Err(FileReadError::Changed { .. })));
+    }
 }

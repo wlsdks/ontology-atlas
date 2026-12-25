@@ -242,7 +242,7 @@ fn is_read_already_or_unlisted(vault: &VaultRoot, relative: &str) -> bool {
 /// What the person has not brought in yet: no name already in `sources/`, and no note that is a
 /// concept. O(files in `sources/`), and at most one note read per candidate.
 fn not_yet_held(vault: &VaultRoot, vault_path: &str, candidates: &mut Vec<SourceCandidate>) {
-    let held = vault.raw_source_paths();
+    let held = vault.raw_source_paths().paths;
     let held: HashSet<&str> = held
         .iter()
         .map(|path| path.rsplit('/').next().unwrap_or(path))

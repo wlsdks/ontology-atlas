@@ -412,6 +412,44 @@
         "grounding": "grounded",
         "droppedCitations": []
       }
+    },
+    {
+      "name": "tilde-fence-is-code",
+      "text": "~~~\n[[gone]]\n```\n[[gone]]\n~~~\nAfter [[capabilities/checkout]].",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "~~~\n[[gone]]\n```\n[[gone]]\n~~~\nAfter [[capabilities/checkout]].",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "longer-fence-shows-a-shorter-one",
+      "text": "````md\n```\n[[gone]]\n```\n[[gone]]\n````\nAfter [[capabilities/checkout]].",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "````md\n```\n[[gone]]\n```\n[[gone]]\n````\nAfter [[capabilities/checkout]].",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
     }
   ]
 }

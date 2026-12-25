@@ -17,6 +17,9 @@ use crate::slug_list::SlugList;
 /// The slug a reference is looked up as: slugs come from the file walk in NFC, so a reference typed
 /// in another form names the same document.
 pub fn nfc(text: &str) -> Cow<'_, str> {
+    if text.is_ascii() {
+        return Cow::Borrowed(text);
+    }
     ComposingNormalizerBorrowed::new_nfc().normalize(text)
 }
 
@@ -169,6 +172,20 @@ impl<'a, T: Copy> ReferenceIndex<'a, T> {
             Resolution::Named(target, _) => vec![target],
             Resolution::Ambiguous(targets, _) => targets.to_vec(),
             Resolution::Unnamed => Vec::new(),
+        }
+    }
+
+    /// Whether two references may name one document. Two spellings of a name no document has are the
+    /// same only when they are written the same.
+    pub fn may_name_the_same(&self, left: &str, right: &str) -> bool
+    where
+        T: PartialEq,
+    {
+        left == right || {
+            let named = self.candidates(right);
+            self.candidates(left)
+                .iter()
+                .any(|target| named.contains(target))
         }
     }
 

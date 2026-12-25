@@ -11,9 +11,9 @@
 //! whole answer. The `_meta` hint carries no authority; it lets the app bind the card to the call.
 //!
 //! A preview changes nothing, so it asks nothing: pausing it would train people to click through the
-//! card that matters. A call that says `confirm: false` is that preview, and [`ask_before_writing`]
-//! returns for it without a question. A call that leaves `confirm` out asks, because a tool
-//! decides for itself what no `confirm` means.
+//! card that matters. [`WriteTool::previews`] says which calls are one, and [`ask_before_writing`]
+//! returns for them without a question. The permit of a preview applies no plan, so a handler that
+//! read the call otherwise writes nothing instead of writing what nobody was asked about.
 
 mod consent_refusal;
 mod person_answer;
@@ -76,8 +76,8 @@ pub struct Approval {
 }
 
 /// Whether a person is asked before this call writes: the vault asks, and the call is no preview.
-pub fn asks_for(context: &CallContext<'_>, arguments: &Arguments) -> bool {
-    context.config().modes.write_consent && !arguments.asks_for_preview()
+pub fn asks_for(context: &CallContext<'_>, tool: WriteTool, arguments: &Arguments) -> bool {
+    context.config().modes.write_consent && !tool.previews(arguments)
 }
 
 /// Asks a person, if this vault asks, whether `tool` may do what `arguments` say. `Ok(Some)` is a
@@ -97,7 +97,7 @@ fn ask_within(
     arguments: &Arguments,
     window: Duration,
 ) -> Result<Option<Approval>, ToolError> {
-    if !asks_for(context, arguments) {
+    if !asks_for(context, tool, arguments) {
         return Ok(None);
     }
     if !context.can_ask_client() {

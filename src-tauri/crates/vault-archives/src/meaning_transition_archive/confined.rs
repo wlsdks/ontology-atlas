@@ -65,12 +65,6 @@ pub(super) fn publish_confined(
     publish_in_open_parent(&parent, &name, bytes, limit)
 }
 
-/// The vault-open sweep removes a leftover only under a name it recognises.
-#[cfg(any(unix, test))]
-pub(super) fn temporary_name() -> String {
-    confined_files::next_create_temporary_name()
-}
-
 #[cfg(unix)]
 pub(super) fn publish_in_open_parent(
     parent: &fs::File,
@@ -78,52 +72,24 @@ pub(super) fn publish_in_open_parent(
     bytes: &[u8],
     limit: usize,
 ) -> Result<bool, String> {
-    use confined_files::directory_handles::{create_new_file_at, link_at, remove_file_at};
-    use std::os::unix::fs::MetadataExt;
     if bytes.len() > limit {
         return Err("archive payload exceeds byte budget".into());
     }
-    let temporary_name =
-        std::ffi::CString::new(temporary_name()).map_err(|error| error.to_string())?;
-    let mut temporary = create_new_file_at(parent, temporary_name.as_c_str(), 0o600)
-        .map_err(|error| error.to_string())?;
-    let result = (|| {
-        temporary
-            .write_all(bytes)
-            .map_err(|error| error.to_string())?;
-        temporary.sync_all().map_err(|error| error.to_string())?;
-        if temporary
-            .metadata()
-            .map_err(|error| error.to_string())?
-            .nlink()
-            != 1
-        {
-            return Err("meaning transition temporary identity changed".into());
-        }
-        match link_at(parent, &temporary_name, name) {
-            Ok(()) => {
-                parent.sync_all().map_err(|error| error.to_string())?;
-                Ok(true)
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                existing_matches(parent, name, bytes, limit)
-            }
-            Err(error) => Err(error.to_string()),
-        }
-    })();
-    #[cfg(all(test, unix))]
-    after_the_link();
-    // A member once linked is published, so a temporary that cannot be removed now fails nothing:
-    // it is left to the vault-open sweep, and the readers do not count its link.
-    if let Err(error) = remove_file_at(parent, &temporary_name) {
-        log::warn!("could not remove a meaning transition temporary: {error}");
+    let published = confined_files::folder_entries::create_first_free_entry_with(
+        parent,
+        [name.to_owned()],
+        0o600,
+        |file| file.write_all(bytes),
+    )?;
+    match published {
+        Some(_) => Ok(true),
+        None => existing_matches(parent, name, bytes, limit),
     }
-    result
 }
 
 /// The links of the file `metadata` describes, opened in `parent`, besides any Atlas temporary in
-/// `parent` itself: a publication whose temporary could not be removed leaves that name for the
-/// vault-open sweep. Every other link counts, so a member also named elsewhere stays refused.
+/// `parent` itself: a publication that linked its temporary, and could not remove it, left that name
+/// for the vault-open sweep. Every other link counts, so a member also named elsewhere stays refused.
 #[cfg(unix)]
 fn links_besides_leftovers(parent: &fs::File, metadata: &fs::Metadata) -> Result<u64, String> {
     use confined_files::directory_handles::{entry_facts_at, entry_names};
@@ -141,26 +107,6 @@ fn links_besides_leftovers(parent: &fs::File, metadata: &fs::Metadata) -> Result
         leftovers += u64::from(is_leftover);
     }
     Ok(links.saturating_sub(leftovers))
-}
-
-#[cfg(all(test, unix))]
-thread_local! {
-    /// A test's change made once a member is linked and before its temporary is removed.
-    static AFTER_THE_LINK: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
-        const { std::cell::Cell::new(None) };
-}
-
-/// Makes `change` once, on this thread, between the next link and its temporary's removal.
-#[cfg(all(test, unix))]
-pub(super) fn on_the_next_link(change: impl FnOnce() + 'static) {
-    AFTER_THE_LINK.set(Some(Box::new(change)));
-}
-
-#[cfg(all(test, unix))]
-fn after_the_link() {
-    if let Some(change) = AFTER_THE_LINK.take() {
-        change();
-    }
 }
 
 #[cfg(unix)]

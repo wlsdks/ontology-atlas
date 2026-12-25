@@ -3,7 +3,6 @@
 //! Package names and manifests decide which roots and aliases are safe to read, never what
 //! anything means.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use confined_files::{EntryKind, SourceFiles};
@@ -19,7 +18,6 @@ const PATTERN_LIMIT: usize = 64;
 const PATTERN_MAX_SEGMENTS: usize = 24;
 const PATTERN_MAX_GLOBSTARS: usize = 2;
 const PATTERN_MAX_WILDCARDS: usize = 16;
-const PATTERN_MATCH_STATE_LIMIT: usize = 250_000;
 /// No repository nests packages this deep; the cap keeps the walk short.
 const DISCOVERY_DEEPEST_FOLDER: usize = 63;
 
@@ -42,10 +40,72 @@ pub struct WorkspaceDiscovery {
     pub gaps: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+/// A declared pattern, such as `packages/*`: `**` for any number of folders, `*` inside one name.
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Pattern {
-    text: String,
+    /// One per folder name; none for the repository itself.
+    segments: Vec<String>,
     exclude: bool,
+}
+
+/// How much of a pattern the folders entered so far have used: a bit for each segment the next
+/// folder may match, and one past the last when the whole pattern is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Progress(u32);
+
+const _: () = assert!(PATTERN_MAX_SEGMENTS < u32::BITS as usize);
+
+impl Pattern {
+    fn is_literal(&self) -> bool {
+        !self.segments.iter().any(|segment| segment.contains('*'))
+    }
+
+    fn start(&self) -> Progress {
+        self.past_empty_globstars(1)
+    }
+
+    fn enter(&self, progress: Progress, folder: &str) -> Progress {
+        let mut next = 0;
+        for (index, segment) in self.segments.iter().enumerate() {
+            if progress.0 & (1 << index) == 0 {
+                continue;
+            }
+            if segment == "**" {
+                next |= 1 << index;
+            } else if segment_matches(segment, folder) {
+                next |= 1 << (index + 1);
+            }
+        }
+        self.past_empty_globstars(next)
+    }
+
+    /// `**` also stands for no folder at all.
+    fn past_empty_globstars(&self, mut reached: u32) -> Progress {
+        for (index, segment) in self.segments.iter().enumerate() {
+            if segment == "**" && reached & (1 << index) != 0 {
+                reached |= 1 << (index + 1);
+            }
+        }
+        Progress(reached)
+    }
+
+    fn is_matched_at(&self, progress: Progress) -> bool {
+        progress.0 & (1 << self.segments.len()) != 0
+    }
+
+    /// Whether a folder further down can still match.
+    fn goes_on_at(&self, progress: Progress) -> bool {
+        progress.0 & !(1 << self.segments.len()) != 0
+    }
+
+    /// Whether `path`, `/`-separated with `.` for the repository itself, matches.
+    fn matches(&self, path: &str) -> bool {
+        let folders = path.split('/').filter(|folder| *folder != ".");
+        let progress = folders.fold(self.start(), |progress, folder| {
+            self.enter(progress, folder)
+        });
+        self.is_matched_at(progress)
+    }
 }
 
 /// A package the repository declares as part of its workspace, below the root.
@@ -89,61 +149,25 @@ pub fn discover_workspace_packages(
     }
     let (included, excluded): (Vec<&Pattern>, Vec<&Pattern>) =
         patterns.iter().partition(|pattern| !pattern.exclude);
-    let (mut candidates, is_cut) = package_directories(facts, ignore);
+    let (mut packages, is_cut) = package_directories(facts, ignore, &included);
     // A package declared by its whole path is looked up below, search or not.
-    if is_cut
-        && included
-            .iter()
-            .any(|declaration| declaration.text.contains('*'))
-    {
+    if is_cut && !included.iter().all(|pattern| pattern.is_literal()) {
         gaps.push(format!(
             "it looks through {DISCOVERY_MAX_ENTRIES} folder entries and there are more"
         ));
     }
-    for declaration in &included {
-        if let Some(literal) = declared_literal_package(facts, ignore, &declaration.text)
-            && !candidates
-                .iter()
-                .any(|candidate| candidate.path == literal.path)
+    for pattern in &included {
+        if let Some(literal) = declared_literal_package(facts, ignore, pattern)
+            && !packages.iter().any(|package| package.path == literal.path)
         {
-            candidates.push(literal);
+            packages.push(literal);
         }
     }
-    let mut budget = MatchBudget::of(PATTERN_MATCH_STATE_LIMIT);
-    let mut packages: Vec<Candidate> = Vec::new();
-    'candidates: for candidate in candidates {
-        let mut matches_an_include = false;
-        for declaration in &included {
-            matches_an_include = pattern_matches(&declaration.text, &candidate.path, &mut budget);
-            if budget.exhausted {
-                break 'candidates;
-            }
-            if matches_an_include {
-                break;
-            }
-        }
-        if !matches_an_include {
-            continue;
-        }
-        let mut is_excluded = false;
-        for declaration in &excluded {
-            if pattern_matches(&declaration.text, &candidate.path, &mut budget) {
-                is_excluded = true;
-            }
-            if budget.exhausted {
-                break 'candidates;
-            }
-            if is_excluded {
-                break;
-            }
-        }
-        if !is_excluded {
-            packages.push(candidate);
-        }
-    }
-    if budget.exhausted {
-        gaps.push("its patterns match too many ways to try them all".to_string());
-    }
+    packages.retain(|package| {
+        !excluded
+            .iter()
+            .any(|pattern| pattern.matches(&package.path))
+    });
     packages.sort_by(|left, right| answer_format::collation::compare_text(&left.path, &right.path));
     if packages.len() > PACKAGE_LIMIT {
         gaps.push(format!(
@@ -171,9 +195,11 @@ fn read_declarations(facts: &PathFacts<'_>) -> (bool, Vec<Pattern>, Vec<String>)
     let mut gaps: Vec<String> = Vec::new();
     let mut has_declaration = false;
     let pnpm = facts.root().join("pnpm-workspace.yaml");
-    if facts.kind(&pnpm).is_some() {
+    if facts.kind(&pnpm).is_some()
+        && let Some(patterns) = read_pnpm_patterns(facts.files(), &pnpm, &mut gaps)
+    {
         has_declaration = true;
-        raw.extend(read_pnpm_patterns(facts.files(), &pnpm, &mut gaps));
+        raw.extend(patterns);
     }
     let package = facts.root().join("package.json");
     if facts.kind(&package).is_some()
@@ -191,7 +217,7 @@ fn read_declarations(facts: &PathFacts<'_>) -> (bool, Vec<Pattern>, Vec<String>)
     let mut patterns = Vec::new();
     for text in raw {
         match normalize_pattern(&text) {
-            Ok((text, exclude)) => patterns.push(Pattern { text, exclude }),
+            Ok(pattern) => patterns.push(pattern),
             Err(PatternRefusal::TooWide) => {
                 gaps.push(format!("the pattern {} is too wide", quoted(&text)));
             }
@@ -201,53 +227,60 @@ fn read_declarations(facts: &PathFacts<'_>) -> (bool, Vec<Pattern>, Vec<String>)
     (has_declaration, patterns, gaps)
 }
 
-fn read_pnpm_patterns(files: &dyn SourceFiles, path: &Path, gaps: &mut Vec<String>) -> Vec<String> {
+/// The `packages` of a `pnpm-workspace.yaml`, `None` when it has none: a repository may keep the
+/// file for its settings alone.
+fn read_pnpm_patterns(
+    files: &dyn SourceFiles,
+    path: &Path,
+    gaps: &mut Vec<String>,
+) -> Option<Vec<String>> {
     let Ok(text) = files.read_text(path) else {
-        return Vec::new();
+        gaps.push("pnpm-workspace.yaml could not be read".to_string());
+        return Some(Vec::new());
     };
     if text.len() > MANIFEST_MAX_BYTES {
         gaps.push(format!(
             "pnpm-workspace.yaml is over {MANIFEST_MAX_BYTES} bytes"
         ));
-        return Vec::new();
+        return Some(Vec::new());
     }
+    let mut lines = text.lines();
+    let on_key_line = lines.find_map(packages_value)?;
     let mut patterns = Vec::new();
-    let mut in_packages = false;
-    for line in text.lines() {
-        if is_key_line(line, Some("packages")) {
-            in_packages = true;
-            continue;
+    if on_key_line.is_empty() {
+        let items = lines
+            .take_while(|line| !starts_a_key(line))
+            .filter_map(|line| line.trim_start().strip_prefix('-'));
+        patterns.extend(items.map(|item| unquote(strip_comment(item.trim())).to_string()));
+    } else if let Some(first) = on_key_line.strip_prefix('[') {
+        for line in std::iter::once(first).chain(lines.map(strip_comment)) {
+            let (items, closes) = match line.split_once(']') {
+                Some((items, _)) => (items, true),
+                None => (line, false),
+            };
+            patterns.extend(items.split(',').map(|item| unquote(item).to_string()));
+            if closes {
+                break;
+            }
         }
-        if !in_packages {
-            continue;
-        }
-        if is_key_line(line, None) {
-            break;
-        }
-        let Some(item) = line.trim_start().strip_prefix('-') else {
-            continue;
-        };
-        let value = unquote(strip_comment(item.trim()));
-        if !value.is_empty() {
-            patterns.push(value.to_string());
-        }
+    } else {
+        gaps.push("the packages of pnpm-workspace.yaml are not a list".to_string());
     }
-    patterns
+    patterns.retain(|pattern| !pattern.is_empty());
+    Some(patterns)
 }
 
-/// A line that starts a top-level YAML key: `packages:` when `only` names it, any `key:` when not.
-fn is_key_line(line: &str, only: Option<&str>) -> bool {
-    if line.starts_with(|character: char| character.is_whitespace()) || line.is_empty() {
-        return false;
-    }
-    let content = strip_comment(line).trim_end();
-    let Some(key) = content.strip_suffix(':') else {
-        return false;
-    };
-    match only {
-        Some(name) => key == name,
-        None => !key.contains(':'),
-    }
+/// What follows `packages:` on a line that starts that top-level key.
+fn packages_value(line: &str) -> Option<&str> {
+    let (key, value) = strip_comment(line).split_once(':')?;
+    let is_top_level = !key.starts_with(char::is_whitespace);
+    (is_top_level && unquote(key) == "packages").then(|| value.trim())
+}
+
+/// Whether a line starts a top-level YAML key.
+fn starts_a_key(line: &str) -> bool {
+    !line.starts_with(|first: char| first.is_whitespace() || matches!(first, '-' | '#'))
+        && strip_comment(line).contains(':')
 }
 
 /// The text before the first `#`.
@@ -306,8 +339,7 @@ fn quoted(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default()
 }
 
-/// `(pattern, is an exclusion)`.
-fn normalize_pattern(value: &str) -> Result<(String, bool), PatternRefusal> {
+fn normalize_pattern(value: &str) -> Result<Pattern, PatternRefusal> {
     let raw = value.trim();
     let exclude = raw.starts_with('!');
     let body = raw.strip_prefix('!').unwrap_or(raw).replace('\\', "/");
@@ -345,17 +377,20 @@ fn normalize_pattern(value: &str) -> Result<(String, bool), PatternRefusal> {
     {
         return Err(PatternRefusal::TooWide);
     }
-    let text = if kept.is_empty() {
-        ".".to_string()
-    } else {
-        kept.join("/")
-    };
-    Ok((text, exclude))
+    Ok(Pattern {
+        segments: kept.into_iter().map(str::to_string).collect(),
+        exclude,
+    })
 }
 
-/// Every folder below the root holding a `package.json`, found in a bounded walk, and whether the
-/// walk stopped before its end.
-fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> (Vec<Candidate>, bool) {
+/// The folders matching one of `patterns` that hold a `package.json`, and whether the search stopped
+/// before its end. Only folders a pattern can still lead through are listed, so a large folder no
+/// pattern names costs nothing.
+fn package_directories(
+    facts: &PathFacts<'_>,
+    ignore: &IgnoredNames,
+    patterns: &[&Pattern],
+) -> (Vec<Candidate>, bool) {
     let mut candidates = Vec::new();
     let mut note_package = |directory: &Path| {
         let manifest = directory.join("package.json");
@@ -366,7 +401,17 @@ fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> (Vec<Can
             });
         }
     };
-    note_package(facts.root());
+    let at_root: Vec<Progress> = patterns.iter().map(|pattern| pattern.start()).collect();
+    let is_match = |reached: &[Progress]| {
+        let mut both = patterns.iter().zip(reached);
+        both.any(|(pattern, progress)| pattern.is_matched_at(*progress))
+    };
+    if is_match(&at_root) {
+        note_package(facts.root());
+    }
+    // What each pattern has reached at the folder being listed, below what it had at each folder
+    // above it.
+    let mut reached_above = vec![at_root];
     let report = walk_sorted(
         facts.files(),
         facts.root(),
@@ -380,8 +425,24 @@ fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> (Vec<Can
                 && !entry.name.starts_with('.')
         },
         &mut |entry| {
-            note_package(entry.path);
-            Flow::Continue
+            reached_above.truncate(entry.depth + 1);
+            let above = reached_above.last().map_or(&[][..], Vec::as_slice);
+            let reached: Vec<Progress> = patterns
+                .iter()
+                .zip(above)
+                .map(|(pattern, progress)| pattern.enter(*progress, entry.name))
+                .collect();
+            if is_match(&reached) {
+                note_package(entry.path);
+            }
+            let mut both = patterns.iter().zip(&reached);
+            let goes_on = both.any(|(pattern, progress)| pattern.goes_on_at(*progress));
+            reached_above.push(reached);
+            if goes_on {
+                Flow::Continue
+            } else {
+                Flow::PassOver
+            }
         },
     );
     (candidates, report.is_cut)
@@ -390,31 +451,24 @@ fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> (Vec<Can
 fn declared_literal_package(
     facts: &PathFacts<'_>,
     ignore: &IgnoredNames,
-    pattern: &str,
+    pattern: &Pattern,
 ) -> Option<Candidate> {
-    if pattern.contains('*') {
+    if !pattern.is_literal() || pattern.segments.iter().any(|segment| ignore.has(segment)) {
         return None;
     }
-    let segments: Vec<&str> = if pattern == "." {
-        Vec::new()
+    let path = if pattern.segments.is_empty() {
+        ".".to_string()
     } else {
-        pattern.split('/').collect()
+        pattern.segments.join("/")
     };
-    if segments.iter().any(|segment| ignore.has(segment)) {
-        return None;
-    }
-    let package_root = if pattern == "." {
-        facts.root().to_path_buf()
-    } else {
-        resolve_below(facts.root(), pattern)
-    };
+    let package_root = resolve_below(facts.root(), &path);
     if !facts.is_own_directory(&package_root) && package_root != facts.root() {
         return None;
     }
     let manifest = package_root.join("package.json");
     facts.kind(&manifest)?;
     Some(Candidate {
-        path: pattern.to_string(),
+        path,
         name: read_package_name(facts, &manifest),
     })
 }
@@ -488,108 +542,32 @@ fn path_slug(value: &str) -> String {
     slug
 }
 
-/// How many steps a pattern match may still take.
-struct MatchBudget {
-    remaining: usize,
-    exhausted: bool,
-}
-
-impl MatchBudget {
-    fn of(limit: usize) -> Self {
-        Self {
-            remaining: limit,
-            exhausted: false,
-        }
-    }
-}
-
-/// Whether `candidate` (a `/`-separated path) matches `pattern`, with `**` for any number of
-/// folders and `*` inside one name. Stops, saying so in `budget`, after too many steps.
-fn pattern_matches(pattern: &str, candidate: &str, budget: &mut MatchBudget) -> bool {
-    let pattern_segments: Vec<&str> = if pattern == "." {
-        Vec::new()
-    } else {
-        pattern.split('/').collect()
-    };
-    let path_segments: Vec<&str> = if candidate == "." {
-        Vec::new()
-    } else {
-        candidate.split('/').collect()
-    };
-    let mut states = close_globstars(BTreeSet::from([0]), &pattern_segments);
-    for path_segment in path_segments {
-        let mut next = BTreeSet::new();
-        for index in &states {
-            if budget.remaining == 0 {
-                budget.exhausted = true;
-                return false;
-            }
-            budget.remaining -= 1;
-            match pattern_segments.get(*index) {
-                Some(&"**") => {
-                    next.insert(*index);
-                }
-                Some(segment) if segment_matches(segment, path_segment) => {
-                    next.insert(index + 1);
-                }
-                _ => {}
-            }
-        }
-        states = close_globstars(next, &pattern_segments);
-        if states.is_empty() {
-            return false;
-        }
-    }
-    states.contains(&pattern_segments.len())
-}
-
-fn close_globstars(mut states: BTreeSet<usize>, pattern_segments: &[&str]) -> BTreeSet<usize> {
-    for (index, segment) in pattern_segments.iter().enumerate() {
-        if *segment == "**" && states.contains(&index) {
-            states.insert(index + 1);
-        }
-    }
-    states
-}
-
 /// One name against one pattern segment, `*` standing for any run of characters.
 fn segment_matches(pattern: &str, value: &str) -> bool {
-    if !pattern.contains('*') {
+    let Some((start, rest)) = pattern.split_once('*') else {
         return pattern == value;
-    }
-    let mut cursor = 0usize;
-    let mut saw_fragment = false;
-    let mut final_end = 0usize;
-    for fragment in pattern.split('*') {
-        if fragment.is_empty() {
-            continue;
-        }
-        let Some(found) = value.get(cursor..).and_then(|rest| rest.find(fragment)) else {
-            return false;
-        };
-        let found = cursor + found;
-        if !saw_fragment && !pattern.starts_with('*') && found != 0 {
-            return false;
-        }
-        saw_fragment = true;
-        cursor = found + fragment.len();
-        final_end = cursor;
-    }
-    pattern.ends_with('*')
-        || if saw_fragment {
-            final_end == value.len()
-        } else {
-            value.is_empty()
-        }
+    };
+    let (middle, end) = rest.rsplit_once('*').unwrap_or(("", rest));
+    let Some(mut left) = value
+        .strip_prefix(start)
+        .and_then(|left| left.strip_suffix(end))
+    else {
+        return false;
+    };
+    middle.split('*').all(|fragment| {
+        let found = left.split_once(fragment);
+        left = found.map_or("", |(_, after)| after);
+        found.is_some()
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::planted_tree::PlantedTree;
 
     fn matches(pattern: &str, candidate: &str) -> bool {
-        let mut budget = MatchBudget::of(1000);
-        pattern_matches(pattern, candidate, &mut budget)
+        normalize_pattern(pattern).is_ok_and(|pattern| pattern.matches(candidate))
     }
 
     #[test]
@@ -601,6 +579,9 @@ mod tests {
         assert!(!matches("apps/web-*", "apps/api"));
         assert!(matches(".", "."));
         assert!(matches("**/pkg", "pkg"));
+        assert!(matches("*-config", "eslint-config-base-config"));
+        assert!(matches("a*b*c", "a-b-b-c"));
+        assert!(!matches("a*ab", "ab"));
     }
 
     #[test]
@@ -613,7 +594,10 @@ mod tests {
         assert_eq!(normalize_pattern("a/**/b/**/c/**/d"), too_wide);
         assert_eq!(
             normalize_pattern("!./apps\\legacy/"),
-            Ok(("apps/legacy".to_string(), true))
+            Ok(Pattern {
+                segments: vec!["apps".to_string(), "legacy".to_string()],
+                exclude: true,
+            })
         );
     }
 
@@ -635,5 +619,45 @@ mod tests {
         ]);
         let named: Vec<_> = slugs.iter().map(|package| package.slug.as_str()).collect();
         assert_eq!(named, ["packages-ui", "apps-ui", "cli-tool"]);
+    }
+
+    fn discover(planted: &[(&str, &str)]) -> WorkspaceDiscovery {
+        let tree = PlantedTree::new(planted);
+        let source = tree.source();
+        discover_workspace_packages(&PathFacts::new(&source), &IgnoredNames::defaults())
+    }
+
+    fn paths(discovery: &WorkspaceDiscovery) -> Vec<&str> {
+        let packages = discovery.packages.iter();
+        packages.map(|package| package.path.as_str()).collect()
+    }
+
+    #[test]
+    fn a_folder_no_pattern_names_never_hides_the_packages_after_it() {
+        let names: Vec<String> = (0..=DISCOVERY_MAX_ENTRIES)
+            .map(|number| format!("apps/a/{number}.txt"))
+            .collect();
+        let mut planted: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), "")).collect();
+        planted.push(("pnpm-workspace.yaml", "packages:\n  - packages/*\n"));
+        planted.push(("packages/z/package.json", "{}"));
+        let found = discover(&planted);
+        assert_eq!(paths(&found), ["packages/z"]);
+        assert!(found.gaps.is_empty(), "{:?}", found.gaps);
+    }
+
+    #[test]
+    fn a_pnpm_file_declares_packages_only_when_it_lists_them_in_either_form() {
+        let packages = [("a/one/package.json", "{}"), ("a/two/package.json", "{}")];
+        let with = |text| discover(&[&packages[..], &[("pnpm-workspace.yaml", text)]].concat());
+        let settings = with("onlyBuiltDependencies:\n  - esbuild\n");
+        assert!(!settings.has_declaration, "{settings:?}");
+        for text in [
+            "packages: [\"a/*\", '!a/two']\n",
+            "packages: [ # ours\n  a/*,\n  '!a/two', # old\n]\ncatalog:\n  x: 1\n",
+            "\"packages\":\n- a/*\n# old\n- '!a/two'\ncatalog:\n- a/two\n",
+        ] {
+            assert_eq!(paths(&with(text)), ["a/one"], "{text}");
+        }
+        assert_eq!(with("packages: a/*\n").gaps.len(), 1);
     }
 }

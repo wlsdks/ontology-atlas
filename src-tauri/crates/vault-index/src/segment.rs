@@ -1,8 +1,10 @@
 //! The one segmentation used both to index a file and to read a query. Index-time and query-time
 //! rules that live in two places drift silently, so nothing else in the crate splits text.
 
+use crate::passage::nfc;
+
 /// Bump with any change to the rules below; a different value discards every index.
-pub(crate) const SEGMENTATION_VERSION: u32 = 1;
+pub(crate) const SEGMENTATION_VERSION: u32 = 2;
 
 /// Longer runs are encoded data (base64, hashes), not words anyone types.
 const MAX_WORD_BYTES: usize = 64;
@@ -58,8 +60,10 @@ pub(crate) fn for_each_token(text: &str, mut emit: impl FnMut(&str)) {
     flush_word(&mut word, &mut emit);
 }
 
+/// The text is read composed (NFC): a Mac can hand over a Hangul name in its separate letters, and
+/// the query is typed in syllables.
 pub(crate) fn segment_into(text: &str, out: &mut String) {
-    for_each_token(text, |token| {
+    for_each_token(&nfc(text), |token| {
         if !out.is_empty() {
             out.push(' ');
         }
@@ -161,6 +165,13 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_text_in_separate_letters_has_the_tokens_of_the_composed_one() {
+        let decomposed = "\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab} Cafe\u{301}";
+        assert_eq!(tokens(decomposed), tokens("\u{c8fc}\u{bb38} Caf\u{e9}"));
+        assert_eq!(match_expression(decomposed), match_expression("주문 Café"));
+    }
+
     /// Changing what the rules emit without bumping `SEGMENTATION_VERSION` would leave old indexes
     /// answering with tokens no new query produces.
     #[test]
@@ -169,7 +180,7 @@ mod tests {
         assert_eq!(
             (SEGMENTATION_VERSION, tokens(sample).as_str()),
             (
-                1,
+                2,
                 "atlas 지도 도에 에서 mcp 서버 ー カタ タカ カナ 漢字 école x1"
             )
         );

@@ -13,10 +13,15 @@ use crate::error::ToolError;
 /// A source file over this many bytes is generated or data, never read as code.
 const SURVEY_FILE_BYTES: usize = 1024 * 1024;
 
-/// The folder the vault lies in below `root`, `/`-separated; `None` when the vault is the root or
-/// outside it.
-fn vault_below(root: &std::path::Path, vault_root: &std::path::Path) -> Option<String> {
-    let below = vault_root.strip_prefix(root).ok()?;
+/// The folder the vault lies in below `root`, a real path, `/`-separated; `None` when the vault is
+/// the root or outside it. A vault opened through a symbolic link lies where the link leads.
+pub fn vault_below(root: &std::path::Path, vault_root: &std::path::Path) -> Option<String> {
+    let real = confined_files::real_path(vault_root).ok();
+    let below = real
+        .as_deref()
+        .unwrap_or(vault_root)
+        .strip_prefix(root)
+        .ok()?;
     let parts: Vec<String> = below
         .components()
         .map(|part| part.as_os_str().to_string_lossy().into_owned())
@@ -63,6 +68,19 @@ pub fn survey_from_disk(
     context.survey_cache().survey(
         target.source_root(),
         &files,
+        &asked_of(context, target, ignore),
+    )
+}
+
+/// The kept survey of the target when it is still true, for a call that can do without one.
+pub fn survey_if_current(
+    context: &CallContext<'_>,
+    target: &ScanTarget,
+    ignore: &[String],
+) -> Option<Arc<Survey>> {
+    context.survey_cache().survey_if_current(
+        target.source_root(),
+        &target.source_with_limit(SURVEY_FILE_BYTES),
         &asked_of(context, target, ignore),
     )
 }

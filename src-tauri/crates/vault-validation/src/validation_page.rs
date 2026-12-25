@@ -308,6 +308,13 @@ struct Split {
     guidance: String,
 }
 
+/// The guidance of a code's first finding, and whether each later one has carried the same.
+struct Shared<'a> {
+    guidance: &'a str,
+    findings: usize,
+    is_same: bool,
+}
+
 /// Every problem file with the guidance a code repeats taken out of its findings, and that guidance
 /// once per code. A code gets a remedy when two or more of its findings exist and all carry the
 /// same guidance after their first sentence, with the node's own slug written as `<slug>`; a code
@@ -334,28 +341,22 @@ fn split_repeated_remedies(problems: &[Problem]) -> (Vec<Problem>, HashMap<&'sta
                 .collect()
         })
         .collect();
-    let mut total: HashMap<&'static str, usize> = HashMap::new();
-    let mut shared: HashMap<&'static str, Vec<(String, usize)>> = HashMap::new();
+    let mut shared: HashMap<&'static str, Shared<'_>> = HashMap::new();
     for (row, parts) in problems.iter().zip(&split) {
         for (issue, part) in row.issues.iter().zip(parts) {
-            *total.entry(issue.code).or_default() += 1;
-            if part.guidance.is_empty() {
-                continue;
-            }
-            let seen = shared.entry(issue.code).or_default();
-            match seen.iter_mut().find(|(held, _)| *held == part.guidance) {
-                Some((_, count)) => *count += 1,
-                None => seen.push((part.guidance.clone(), 1)),
-            }
+            let of_code = shared.entry(issue.code).or_insert(Shared {
+                guidance: &part.guidance,
+                findings: 0,
+                is_same: true,
+            });
+            of_code.findings += 1;
+            of_code.is_same &= of_code.guidance == part.guidance;
         }
     }
     let mut remedies: HashMap<&'static str, String> = HashMap::new();
-    for (code, seen) in &shared {
-        if let [(guidance, count)] = seen.as_slice()
-            && *count >= 2
-            && total.get(code) == Some(count)
-        {
-            remedies.insert(code, guidance.replace(OWN_SLUG, "<slug>"));
+    for (code, of_code) in &shared {
+        if of_code.is_same && of_code.findings >= 2 && !of_code.guidance.is_empty() {
+            remedies.insert(code, of_code.guidance.replace(OWN_SLUG, "<slug>"));
         }
     }
     let kept = problems

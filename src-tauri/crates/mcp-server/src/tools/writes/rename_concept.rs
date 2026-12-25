@@ -6,7 +6,7 @@ use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
     CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
-    edit_text, plan_redirect, replace_body,
+    edit_text, keep_links_of_moved_note, plan_redirect, replace_body,
 };
 
 use super::answer_fields::{Fields, output};
@@ -283,7 +283,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             record: WriteRecord::Nothing,
         });
     }
-    let mut next_text = source.raw.clone();
+    let mut next_text = keep_links_of_moved_note(&source.raw, &disk_old, &new_slug);
     if source
         .document
         .frontmatter()
@@ -559,7 +559,7 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     let slug = call.slug.as_str();
     let new_kind = &call.new_kind;
     let view = VaultView::read(permit)?;
-    let canonical_old = view.resolve(slug)?;
+    let canonical_old = view.references().slug_of(slug)?;
     require_not_reserved(
         view.document(canonical_old.as_deref().unwrap_or(slug)),
         "rename_concept",
@@ -663,7 +663,8 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     if declared.is_none_or(|held| answer_format::whitespace::trim(held) == canonical_old) {
         changes.push(KeyChange::set("slug", Setting::text(&canonical_new)));
     }
-    let mut next_text = edit_frontmatter(&source.raw, &changes).map_err(edit_refusal)?;
+    let kept_links = keep_links_of_moved_note(&source.raw, &canonical_old, &canonical_new);
+    let mut next_text = edit_frontmatter(&kept_links, &changes).map_err(edit_refusal)?;
     next_text = edit_text(&next_text, "domain", next_domain.next)
         .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;
     if let Some(body) = next_body.text() {

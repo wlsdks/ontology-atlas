@@ -7,9 +7,11 @@ use answer_format::whitespace::trim;
 use indexmap::IndexMap;
 use vault_document::frontmatter::{Frontmatter, Scalar, Value, javascript_number};
 
+use vault_document::tail_of;
+
 use crate::dates::moment;
 use crate::graph::locale_names;
-use crate::note::{excerpt, tail};
+use crate::note::excerpt;
 use crate::rows::{DocumentRow, MapPosition, ProjectRow, ProjectTimeline};
 
 const PROJECTS_FOLDER: &str = "projects/";
@@ -37,7 +39,7 @@ fn project_row(note: &DocumentRow) -> Option<ProjectRow> {
     let file_name = note
         .slug
         .strip_prefix(PROJECTS_FOLDER)
-        .unwrap_or_else(|| tail(&note.slug));
+        .unwrap_or_else(|| tail_of(&note.slug));
     let slug = stated(frontmatter, "slug").unwrap_or(file_name);
     if slug.is_empty() {
         return None;

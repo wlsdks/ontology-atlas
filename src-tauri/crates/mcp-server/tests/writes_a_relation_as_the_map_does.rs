@@ -13,6 +13,7 @@ mod support;
 use serde::Deserialize;
 use serde_json::json;
 use support::vault::Vault;
+use vault_document::{Names, ReferenceIndex};
 use vault_edit::{EditorRelation, editor_relation_change};
 
 #[derive(Deserialize)]
@@ -80,7 +81,13 @@ fn a_relation_drawn_on_the_map_leaves_the_bytes_add_relations_leaves() {
             .collect();
         let before = texts[0].1.clone();
 
+        let names = notes.iter().map(|note| Names {
+            slug: note.slug.as_str().into(),
+            declared: None,
+            target: note.slug.as_str(),
+        });
         let by_hand = editor_relation_change(
+            &ReferenceIndex::of_names(names),
             &before,
             None,
             EditorRelation {

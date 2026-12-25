@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use answer_format::whitespace::{collapse_whitespace, is_whitespace, trim};
 use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
@@ -50,12 +51,12 @@ pub(crate) fn details_of(body: &str) -> NoteDetails {
 /// Every heading outside fenced code: a `# comment` in a snippet is none.
 fn headings(body: &str) -> Vec<NoteHeading> {
     let mut anchors = Anchors::default();
-    let mut in_code = false;
+    let mut fences = CodeFences::default();
     let mut found = Vec::new();
     for line in body.split('\n') {
-        if line.starts_with("```") {
-            in_code = !in_code;
-        } else if !in_code && let Some((depth, text)) = heading(line) {
+        if fences.read(line) == FencedLine::Outside
+            && let Some((depth, text)) = heading(line)
+        {
             found.push(NoteHeading {
                 depth,
                 text: text.to_string(),

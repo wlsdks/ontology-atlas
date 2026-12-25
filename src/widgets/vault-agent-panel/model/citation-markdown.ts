@@ -1,4 +1,4 @@
-import { wikiLinksOutsideCode, type CitedParagraph } from '@/features/vault-agent';
+import { wikiLinksOutsideCode, type CitedParagraph, type OpenFence } from '@/features/vault-agent';
 
 import { conceptTitle, type ConceptName } from './concept-names';
 
@@ -32,11 +32,11 @@ export function citedSlugsOf(paragraphs: readonly CitedParagraph[]): ReadonlySet
  * `[[name]]` inside code stays as written. O(text + citations per link).
  */
 export function answerMarkdown(paragraphs: readonly CitedParagraph[], names: ReadonlyMap<string, ConceptName>): string {
-  let inFence = false;
+  let openFence: OpenFence | null = null;
   return paragraphs
     .map((paragraph) => {
-      const scanned = wikiLinksOutsideCode(paragraph.text, inFence);
-      inFence = scanned.inFence;
+      const scanned = wikiLinksOutsideCode(paragraph.text, openFence);
+      openFence = scanned.openFence;
       let out = '';
       let from = 0;
       for (const link of scanned.links) {

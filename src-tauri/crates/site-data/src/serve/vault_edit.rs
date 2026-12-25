@@ -24,7 +24,7 @@ use std::path::Path;
 
 use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use serde::{Deserialize, Serialize};
-use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
+use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault, ReferenceIndex};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNode, EditorRelation, FieldPatch, KeyChange,
     NodeFields, NodeUids, PreviewRefusal, Setting, editor_alongside, editor_as_own_note,
@@ -340,7 +340,17 @@ pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
     editor_check_patch(&fields_of(&asked.text), &changes)
         .map_err(|refusal| editor_identity_error(&refusal))?;
     let along = alongside(asked.relation.as_ref(), asked.heading.as_ref());
-    let after = editor_alongside(editor_edit_frontmatter(&asked.text, &changes), &along)
+    let read = asked
+        .relation
+        .is_some()
+        .then(|| documents_of(&asked.files))
+        .transpose()?;
+    let documents = read
+        .as_ref()
+        .map_or(&[][..], |(_folder, documents)| documents);
+    let notes = ReferenceIndex::new(documents);
+    let edited = editor_edit_frontmatter(&asked.text, &changes);
+    let after = editor_alongside(&notes, edited, &along)
         .map_err(|refusal| format!("edit-refused: {refusal}"))?;
     let mut saved = Saved::default();
     if after == asked.text {

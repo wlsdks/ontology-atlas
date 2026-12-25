@@ -159,9 +159,9 @@ fn a_press_deletes_an_unmarked_file_of_atlas_alone() {
         computer.sign_in_here();
         let dir = computer.folder().dir();
         std::fs::remove_file(dir.join(".atlas-signed-in-here")).unwrap();
-        for settled in ["settings.json", ".atlas-copies-no-sign-in"] {
-            std::fs::write(dir.join(settled), "{}").unwrap();
-        }
+        let settings = super::super::isolated_claude_settings();
+        std::fs::write(dir.join("settings.json"), settings).unwrap();
+        std::fs::write(dir.join(".atlas-copies-no-sign-in"), "{}").unwrap();
         (computer, dir)
     };
 

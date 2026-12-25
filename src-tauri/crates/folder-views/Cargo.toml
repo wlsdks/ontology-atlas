@@ -1,7 +1,7 @@
 [package]
 name = "folder-views"
 version = "0.1.0"
-description = "The lists a folder is read as: the map's index, its censuses, the documents tree, related notes, the wiki index and the Sources table, each made whole once and then changed only where a saved file changed it"
+description = "The lists a folder is read as: the map's index, its censuses, the documents tree, related notes, the wiki index and the Sources table, each made whole from the folder's rows"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -19,8 +19,6 @@ doctest = false
 answer-format = { path = "../answer-format" }
 # A note's frontmatter, as the folder's reader holds it.
 vault-document = { path = "../vault-document" }
-# A wiki page's title is shown and ordered composed (NFC); the same pin as the other crates.
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [dev-dependencies]
 # Collators with every language's tables, for the recorded orders and the timings; tests and examples

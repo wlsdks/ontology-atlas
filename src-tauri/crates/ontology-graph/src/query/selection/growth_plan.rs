@@ -14,6 +14,7 @@ use crate::query::operation_defaults::GROWTH_PLAN_LIMIT;
 use crate::query::query_error::QueryError;
 use crate::query::request::QueryRequest;
 use crate::query::walks::row_page::RowPage;
+use crate::query::wanted_rows::WantedRows;
 
 /// The reads the vault's own uncertainty sections ask for. `no_bodies` says no body was looked at
 /// (the vault holds no node, or the answer is a brief that never reads bodies), so an empty list is
@@ -131,11 +132,12 @@ pub fn growth_plan_with_limit<'a>(
     bodies: BodiesLookedAt,
 ) -> Result<GrowthPlanAnswer<'a>, QueryError> {
     let outside = &request.selection.outside;
-    let recommendations = RecommendRelationsAnswer::of(recommend(graph, None, limit), limit);
-    let external = external_elements(graph, &outside.ignore_patterns, limit);
-    let dangling = dangling_references(graph, limit);
-    let unassigned = unassigned_nodes(graph, limit);
-    let empty = empty_domains(graph, limit);
+    let wanted = WantedRows::first(limit);
+    let recommendations = RecommendRelationsAnswer::of(recommend(graph, None, wanted), limit);
+    let external = external_elements(graph, &outside.ignore_patterns, wanted);
+    let dangling = dangling_references(graph, wanted);
+    let unassigned = unassigned_nodes(graph, wanted);
+    let empty = empty_domains(graph, wanted);
     let next_reads = NextReads::of(
         bodies == BodiesLookedAt::Yes && !graph.nodes().is_empty(),
         outside.next_reads.as_deref(),

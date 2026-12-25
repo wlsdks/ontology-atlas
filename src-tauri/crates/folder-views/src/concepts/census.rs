@@ -4,8 +4,8 @@ use std::cmp::Reverse;
 
 use super::graph::ConceptGraph;
 use super::kinds::ConceptKind;
+use super::positions::{ByPosition, Position};
 use super::project_metrics::{project_at, project_metrics};
-use super::slots::{BySlot, Slot};
 use crate::name_order::NameOrder;
 
 /// The one count behind every "N concepts, M relations".
@@ -16,13 +16,10 @@ pub struct MapCensus {
 }
 
 /// O(concepts + relations).
-pub fn map_census(graph: &ConceptGraph) -> MapCensus {
-    let drawn = |slot: Slot| {
-        let concept = graph.concept(slot);
-        concept.position.is_some() && concept.kind.is_on_map()
-    };
+pub fn map_census(graph: &ConceptGraph<'_>) -> MapCensus {
+    let drawn = |concept: Position| graph.concept(concept).kind.is_on_map();
     MapCensus {
-        concepts: count(graph.concepts().iter().filter(|&&slot| drawn(slot))),
+        concepts: count(graph.concepts().filter(|(_, held)| held.kind.is_on_map())),
         relations: count(
             graph
                 .relations()
@@ -78,66 +75,62 @@ impl Holding {
 /// belongs to it, whichever other project holds it too. O(concepts + rows log rows), and O(concepts
 /// + relations) per project.
 pub fn domain_census(
-    graph: &ConceptGraph,
+    graph: &ConceptGraph<'_>,
     names: NameOrder,
     kinds: &[ConceptKind],
 ) -> Vec<CensusRow> {
     let holdings = holdings(graph);
-    let mut rows: Vec<(Slot, CensusRow)> = graph
+    let mut rows: Vec<(Position, CensusRow)> = graph
         .concepts()
-        .iter()
-        .zip(0..)
-        .filter_map(|(&slot, concept)| {
-            let kind = graph.concept(slot).kind;
-            kinds.contains(&kind).then(|| {
-                let own = Holding::of(kind);
-                let (holding, itself) = match project_at(graph, slot) {
-                    Some(project) => {
-                        let held = project_metrics(graph, project);
-                        let holding = Holding {
-                            domains: held.domains,
-                            capabilities: held.capabilities,
-                            elements: held.elements,
-                        };
-                        // Another note can give a project's address another kind, outside itself.
-                        let belongs = graph
-                            .concept(slot)
-                            .projects
-                            .iter()
-                            .any(|id| **id == *project);
-                        (holding, if belongs { own } else { Holding::default() })
-                    }
-                    None => (holdings[slot], own),
-                };
-                let row = CensusRow {
-                    concept,
-                    domains: holding.domains - itself.domains,
-                    capabilities: holding.capabilities - itself.capabilities,
-                    elements: holding.elements - itself.elements,
-                };
-                (slot, row)
-            })
+        .filter(|(_, held)| kinds.contains(&held.kind))
+        .map(|(position, held)| {
+            let own = Holding::of(held.kind);
+            let (holding, itself) = match project_at(graph, position) {
+                Some(project) => {
+                    let metrics = project_metrics(graph, project);
+                    let holding = Holding {
+                        domains: metrics.domains,
+                        capabilities: metrics.capabilities,
+                        elements: metrics.elements,
+                    };
+                    // Another note can give a project's address another kind, outside itself.
+                    let belongs = graph
+                        .project(project)
+                        .is_some_and(|number| held.projects.contains(&number));
+                    (holding, if belongs { own } else { Holding::default() })
+                }
+                None => (holdings[position], own),
+            };
+            let row = CensusRow {
+                concept: position.number(),
+                domains: holding.domains - itself.domains,
+                capabilities: holding.capabilities - itself.capabilities,
+                elements: holding.elements - itself.elements,
+            };
+            (position, row)
         })
         .collect();
     names.sort_between(
         &mut rows,
         |(_, row)| Reverse(row.total()),
-        |(slot, _)| &graph.concept(slot).name,
-        |(_, row)| row.concept,
+        |(position, _)| graph.concept(position).name,
+        |(position, _)| position,
     );
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
 /// What each concept holds, itself included: leaves hand their counts up, and the concepts of a
 /// circle each hold the whole circle.
-fn holdings(graph: &ConceptGraph) -> BySlot<Holding> {
-    let mut holdings = BySlot::filled(graph.slot_count(), Holding::default());
-    let mut waiting: BySlot<u32> = BySlot::filled(graph.slot_count(), 0);
-    for &slot in graph.concepts() {
-        holdings[slot] = Holding::of(graph.concept(slot).kind);
-        waiting[slot] = count(graph.contained(slot).iter());
-    }
-    for &leaf in graph.concepts() {
+fn holdings(graph: &ConceptGraph<'_>) -> ByPosition<Holding> {
+    let mut holdings: ByPosition<Holding> = graph
+        .concepts()
+        .map(|(_, held)| Holding::of(held.kind))
+        .collect();
+    let mut waiting: ByPosition<u32> = graph
+        .concepts()
+        .map(|(position, _)| count(graph.contained(position).iter()))
+        .collect();
+    for (leaf, _) in graph.concepts() {
         if !graph.contained(leaf).is_empty() {
             continue;
         }
@@ -152,7 +145,7 @@ fn holdings(graph: &ConceptGraph) -> BySlot<Holding> {
             done = parent;
         }
     }
-    for &start in graph.concepts() {
+    for (start, _) in graph.concepts() {
         if waiting[start] == 0 {
             continue;
         }
@@ -173,8 +166,8 @@ fn holdings(graph: &ConceptGraph) -> BySlot<Holding> {
 }
 
 /// The capabilities a concept holds, the nearest first. O(what it holds).
-pub fn capabilities_under(graph: &ConceptGraph, concept: u32) -> Vec<u32> {
-    let Some(start) = graph.slot_at(concept) else {
+pub fn capabilities_under(graph: &ConceptGraph<'_>, concept: u32) -> Vec<u32> {
+    let Some(start) = graph.position_at(concept) else {
         return Vec::new();
     };
     let mut found = Vec::new();
@@ -183,30 +176,16 @@ pub fn capabilities_under(graph: &ConceptGraph, concept: u32) -> Vec<u32> {
     while !level.is_empty() {
         level = level
             .iter()
-            .flat_map(|&slot| graph.contained(slot))
+            .flat_map(|&holder| graph.contained(holder))
             .copied()
-            .filter(|&slot| slot != start)
+            .filter(|&held| held != start)
             .collect();
         found.extend(
             level
                 .iter()
-                .map(|&slot| graph.concept(slot))
-                .filter(|held| held.kind == ConceptKind::Capability)
-                .filter_map(|held| held.position),
+                .filter(|&&held| graph.concept(held).kind == ConceptKind::Capability)
+                .map(|held| held.number()),
         );
     }
     found
-}
-
-/// How many relations touch each concept, by position; one from a concept to itself counts once.
-/// O(concepts + relations).
-pub fn degrees(graph: &ConceptGraph) -> Vec<u32> {
-    let mut degrees: BySlot<u32> = BySlot::filled(graph.slot_count(), 0);
-    for relation in graph.relations() {
-        degrees[relation.from] += 1;
-        if relation.to != relation.from {
-            degrees[relation.to] += 1;
-        }
-    }
-    graph.concepts().iter().map(|&slot| degrees[slot]).collect()
 }

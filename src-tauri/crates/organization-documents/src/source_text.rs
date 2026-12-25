@@ -4,17 +4,14 @@
 use std::collections::{BTreeSet, HashMap};
 
 use confined_files::{RawSourcePath, VaultRoot};
-use icu_normalizer::ComposingNormalizerBorrowed;
-use raw_source_text::{
-    MAX_UNIT_LIMIT, PartStop, SOURCE_MAX_BYTES, SourceFormat, UnitWindow, read_units,
-    read_whole_source,
-};
+use raw_source_text::{PartStop, SOURCE_MAX_BYTES, SourceFormat, read_whole_source};
 use rayon::prelude::*;
+use vault_document::nfc;
 
 /// A source path as the folder compares it: composed (NFC). macOS lists a Korean file name
 /// decomposed, while a claim's `source:` and a typed log line are composed.
 pub(crate) fn composed_path(path: &str) -> std::borrow::Cow<'_, str> {
-    ComposingNormalizerBorrowed::new_nfc().normalize(path)
+    nfc(path)
 }
 
 /// A source as the quote check sees it.
@@ -92,7 +89,7 @@ pub fn without_empty_cells(squashed: &str) -> String {
 /// `text` in NFC with every run of whitespace one space and none at either end. Linear in the
 /// length of `text`.
 pub fn squash(text: &str) -> String {
-    let composed = ComposingNormalizerBorrowed::new_nfc().normalize(text);
+    let composed = nfc(text);
     let mut squashed = String::with_capacity(composed.len());
     for word in composed.split_whitespace() {
         if !squashed.is_empty() {
@@ -157,32 +154,12 @@ fn html_words(bytes: &[u8], extension: &str) -> String {
     squash(&lines.join("\n"))
 }
 
-/// The text of every unit of a DOCX or XLSX, one window at a time, and where its reading stopped,
-/// or why it could not be read.
+/// The text of every unit of a DOCX or XLSX and where its reading stopped, or why it could not be
+/// read.
 fn joined_units(bytes: &[u8], extension: &str, workbook: bool) -> Result<UnitsText, String> {
-    let mut text = String::new();
-    let mut stops: Vec<PartStop>;
-    let mut window = UnitWindow {
-        from: 1,
-        limit: MAX_UNIT_LIMIT,
-        sheet: None,
-    };
-    loop {
-        let units = match read_units(bytes, extension, &window) {
-            Ok(units) => units,
-            Err(error) => return Err(error.to_string()),
-        };
-        for unit in &units.units {
-            text.push_str(&unit.text);
-            text.push('\n');
-        }
-        stops = units.stops;
-        match units.next {
-            Some(next) if units.truncated && next > window.from => window.from = next,
-            _ => break,
-        }
-    }
-    let squashed = squash(&text);
+    let whole = read_whole_source(bytes, extension).map_err(|error| error.to_string())?;
+    let lines: Vec<&str> = whole.units.iter().map(|unit| unit.text.as_str()).collect();
+    let squashed = squash(&lines.join("\n"));
     Ok(UnitsText {
         text: if workbook {
             without_empty_cells(&squashed)
@@ -190,7 +167,7 @@ fn joined_units(bytes: &[u8], extension: &str, workbook: bool) -> Result<UnitsTe
             squashed
         },
         workbook,
-        stops,
+        stops: whole.stops,
     })
 }
 

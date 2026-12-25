@@ -5,7 +5,7 @@
 //! writing the wrong bytes.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -13,7 +13,7 @@ use std::sync::{Mutex, MutexGuard};
 use confined_files::fault_points::{Operation, flush, perform, perform_read, write_whole};
 use sha2::{Digest, Sha256};
 
-use crate::durable_write::write_durably;
+use crate::durable_write::{create_empty, open_to_append, write_durably};
 use crate::undo_error::UndoError;
 
 /// A pack past this size is left alone and the next copy starts a new one.
@@ -210,11 +210,6 @@ impl ContentStore {
                 pack += 1;
                 path = self.dir.join(pack_name(pack));
             }
-            let open_to_append = |path: &Path| {
-                perform(Operation::Create, path, || {
-                    OpenOptions::new().create(true).append(true).open(path)
-                })
-            };
             let file = open_to_append(&path)?;
             let end = file.metadata()?.len();
             let index_path = self.dir.join(INDEX_FILE);
@@ -352,7 +347,7 @@ impl ContentStore {
         packs.appender = None;
         let pack = self.last_pack() + 1;
         let path = self.dir.join(pack_name(pack));
-        let mut file = perform(Operation::Create, &path, || File::create(&path))?;
+        let mut file = create_empty(&path)?;
         let mut index_text = String::new();
         let mut index = HashMap::with_capacity(old.len());
         let mut end = 0;

@@ -6,12 +6,12 @@ use organization_documents::{DocumentType, is_organization_document, is_taught_j
 use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contract};
 
 use crate::graph::kind_of;
-use crate::named_by::nfc;
-use crate::note::tail;
 use crate::rows::{
     ConceptRow, DocumentRow, FolderContents, FolderKind, FolderShape, SourceFileRow,
 };
 use crate::splices::position;
+use vault_document::nfc;
+use vault_document::tail_of;
 
 const WIKI_DIR: &str = "wiki";
 /// The vault's own README names a kind and is no concept.
@@ -93,7 +93,7 @@ fn is_under(slug: &str, folder: &str) -> bool {
 /// The folder's furniture (`_template.md`) or a note that says what it is: prose about a company in a
 /// folder called `organization` makes no organization folder.
 fn is_organization_note(note: &DocumentRow) -> bool {
-    tail(&note.slug).starts_with('_')
+    tail_of(&note.slug).starts_with('_')
         || ["type", "kind"].iter().any(|key| {
             note.frontmatter
                 .text(key)

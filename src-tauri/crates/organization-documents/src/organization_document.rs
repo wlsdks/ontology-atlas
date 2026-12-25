@@ -8,6 +8,8 @@ use saphyr::{LoadableYamlNode, MarkedYaml, Scalar, YamlData};
 use saphyr_parser::{Event, Parser, Span};
 use vault_document::{Document, RawShape};
 
+use answer_format::code_fence::{CodeFences, FencedLine};
+
 use crate::shape::{MY_READING, OPEN_QUESTIONS, SECTIONS};
 
 /// The largest frontmatter read: a real document's is a few kilobytes.
@@ -367,9 +369,20 @@ fn scalar_text(scalar: &Scalar<'_>) -> FieldValue {
     }
 }
 
-/// The text under `## My reading` of any file, read or not as a document.
-pub fn my_reading_of(text: &str) -> String {
-    text_to_the_end_under(text, MY_READING)
+/// Whether an agent's write leaves a person's own section as it is on disk. The section is compared
+/// below its heading and below the first line that spells it, in code or not: a fence that
+/// was never closed makes code of all below it, and what a person wrote there is still theirs.
+pub(crate) fn keeps_the_end_under(heading: &str, on_disk: &str, written: &str) -> bool {
+    let below_the_spelling = |text: &str| {
+        let document = Document::from_text(text);
+        let body = document.body();
+        let lines = body.lines().map(str::trim_end);
+        let is_above = |line: &&str| line.strip_prefix("## ").map(str::trim) != Some(heading);
+        let below: Vec<&str> = lines.skip_while(is_above).skip(1).collect();
+        below.join("\n")
+    };
+    text_to_the_end_under(on_disk, heading) == text_to_the_end_under(written, heading)
+        && below_the_spelling(on_disk).trim_end() == below_the_spelling(written).trim_end()
 }
 
 /// The body of any file from its first `## <heading>` line to the end, LF line ends, trailing
@@ -383,11 +396,9 @@ pub(crate) fn text_to_the_end_under(text: &str, heading: &str) -> String {
 
 /// The lines after the first `## <heading>` line, to the end.
 fn section_to_the_end(body: &str, heading: &str) -> String {
-    let heading_line = format!("## {heading}");
     let mut text = String::new();
-    for line in body
-        .lines()
-        .skip_while(|line| *line != heading_line)
+    for (line, _) in lines_with_headings(body)
+        .skip_while(|(_, found)| *found != Some(heading))
         .skip(1)
     {
         text.push_str(line);
@@ -396,9 +407,20 @@ fn section_to_the_end(body: &str, heading: &str) -> String {
     text
 }
 
+/// Each line of `body`, with the heading it is when it is a `## ` line outside fenced code.
+pub(crate) fn lines_with_headings(body: &str) -> impl Iterator<Item = (&str, Option<&str>)> {
+    let mut fences = CodeFences::default();
+    body.lines().map(move |line| {
+        let heading = (fences.read(line) == FencedLine::Outside)
+            .then(|| line.strip_prefix("## "))
+            .flatten();
+        (line, heading.map(str::trim))
+    })
+}
+
 fn headings(body: &str) -> Vec<String> {
     let mut headings = Vec::new();
-    for heading in body.lines().filter_map(|line| line.strip_prefix("## ")) {
+    for heading in lines_with_headings(body).filter_map(|(_, heading)| heading) {
         headings.push(heading.to_string());
         if heading == MY_READING {
             break;
@@ -410,18 +432,16 @@ fn headings(body: &str) -> Vec<String> {
 /// The lines under `## <name>`: for My reading, everything to the end of the file; for another
 /// section, up to the next of the three section headings.
 fn section(body: &str, name: &str) -> String {
-    let heading = format!("## {name}");
-    let mut lines = body.lines().skip_while(|line| *line != heading);
+    let mut lines = lines_with_headings(body).skip_while(|(_, heading)| *heading != Some(name));
     if lines.next().is_none() {
         return String::new();
     }
     let runs_to_the_end = name == MY_READING;
-    let is_section_heading = |line: &str| {
-        line.strip_prefix("## ")
-            .is_some_and(|heading| SECTIONS.contains(&heading))
+    let is_in_section = |heading: Option<&str>| {
+        runs_to_the_end || heading.is_none_or(|heading| !SECTIONS.contains(&heading))
     };
     let mut text = String::new();
-    for line in lines.take_while(|line| runs_to_the_end || !is_section_heading(line)) {
+    for (line, _) in lines.take_while(|(_, heading)| is_in_section(*heading)) {
         text.push_str(line);
         text.push('\n');
     }
@@ -541,7 +561,10 @@ mod tests {
             ["Summary", "Open questions", "My reading"]
         );
         assert_eq!(document.my_reading, "Mine.\n\n## Later\nAfter the meeting.");
-        assert_eq!(my_reading_of(&text), document.my_reading);
+        assert_eq!(
+            text_to_the_end_under(&text, MY_READING),
+            document.my_reading
+        );
         let open = DOCUMENT.replace(
             "- Is there a form?\n",
             "- Is there a form?\n## Aside\n- Who keeps the form?\n",

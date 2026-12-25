@@ -65,32 +65,58 @@ pub(crate) fn mask(text: &str) -> String {
 /// `text`, typed by the person whose job it is, with only identity and card numbers masked.
 pub(crate) fn mask_own_words(text: &str) -> String {
     mask_numbers(&without_hidden(text), |text, before| {
-        let chain = Chain::read(text);
-        // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.
-        let is_account = chain.groups == [14] && names_an_account(before);
-        if is_account {
-            return None;
-        }
-        let is_named = chain.groups == [3, 2, 4] && names_any(before, &US_IDENTITY_WORDS);
-        identity(text, before, &chain)
-            .or_else(|| is_named.then_some((chain.length, REGISTRATION_MASK)))
-            .or_else(|| card(text, &chain))
+        Chain::readings(text)
+            .iter()
+            .find_map(|chain| own_number(text, before, chain))
     })
 }
 
-/// `text` without the characters that show nothing and change nothing a reader of these languages
-/// sees: zero-width spaces, soft hyphens, marks of direction, tags and the marks that choose a rare
-/// form of a character. A joiner and U+FE0F stay, since emoji are built with them.
+/// The number `text` starts with, whose first digits are `chain`, of the kinds masked in a person's
+/// own words.
+fn own_number(text: &str, before: &str, chain: &Chain) -> Option<Found> {
+    // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.
+    if chain.groups == [14] && names_an_account(before) {
+        return None;
+    }
+    let is_named = chain.groups == [3, 2, 4] && names_any(before, &US_IDENTITY_WORDS);
+    identity(text, before, chain)
+        .or_else(|| is_named.then_some((chain.length, REGISTRATION_MASK)))
+        .or_else(|| card(text, chain))
+}
+
+/// Whether `character` shows nothing and changes nothing a reader of these languages sees: a
+/// zero-width space, a soft hyphen, a mark of direction, a tag, or a mark that chooses a rare form.
+fn is_hidden(character: char) -> bool {
+    matches!(
+        character,
+        '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}' | '\u{200E}' | '\u{200F}'
+            | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}'
+            | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}' | '\u{E0100}'..='\u{E01EF}'
+    )
+}
+
+/// `text` without its hidden characters. U+FE0F and a joiner between two letters or signs of
+/// another script stay, since emoji and some scripts are written with them; a joiner beside a digit
+/// or an ASCII character shows nothing, and would hide a number from the masks.
 pub(crate) fn without_hidden(text: &str) -> String {
-    let is_hidden = |character: char| {
-        matches!(
-            character,
-            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}' | '\u{200E}' | '\u{200F}'
-                | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}'
-                | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}' | '\u{E0100}'..='\u{E01EF}'
-        )
+    let is_other_script = |beside: Option<char>| {
+        beside.is_some_and(|character| !character.is_ascii() && !character.is_numeric())
     };
-    text.replace(is_hidden, "")
+    let mut shown = String::with_capacity(text.len());
+    let mut characters = text
+        .chars()
+        .filter(|&character| !is_hidden(character))
+        .peekable();
+    while let Some(character) = characters.next() {
+        let is_joiner = matches!(character, '\u{200C}' | '\u{200D}');
+        if !is_joiner
+            || (is_other_script(shown.chars().next_back())
+                && is_other_script(characters.peek().copied()))
+        {
+            shown.push(character);
+        }
+    }
+    shown
 }
 
 /// Whether a character may stand in an address written in ASCII.
@@ -248,14 +274,20 @@ type Found = (usize, &'static str);
 
 /// The number of any kind that `text` starts with. `before` is the text up to it.
 fn number_at(text: &str, before: &str) -> Option<Found> {
-    let chain = Chain::read(text);
+    Chain::readings(text)
+        .iter()
+        .find_map(|chain| number_of(text, before, chain))
+}
+
+/// [`number_at`], when the first digits of `text` are `chain`.
+fn number_of(text: &str, before: &str, chain: &Chain) -> Option<Found> {
     let is_us_identity = chain.groups == [3, 2, 4]
         && (!goes_on_a_code(before) || names_any(before, &US_IDENTITY_WORDS));
-    identity(text, before, &chain)
+    identity(text, before, chain)
         .or_else(|| is_us_identity.then_some((chain.length, REGISTRATION_MASK)))
         .or_else(|| Some((phone_length(text)?, PHONE_MASK)))
-        .or_else(|| Some((long_card_length(text, &chain)?, CARD_MASK)))
-        .or_else(|| card(text, &chain))
+        .or_else(|| Some((long_card_length(text, chain)?, CARD_MASK)))
+        .or_else(|| card(text, chain))
         .or_else(|| {
             let is_card = |(digits, _): &(Vec<u32>, usize)| is_card_number(digits);
             let (_, length) = joined(text, &[4; 4], |character| character == '.')
@@ -413,6 +445,7 @@ fn is_dash(character: char) -> bool {
 const CHAIN_DIGITS_MAX: usize = 20;
 
 /// Groups of digits joined by single dashes, spaces around them allowed.
+#[derive(Clone)]
 struct Chain {
     digits: Vec<u32>,
     groups: Vec<usize>,
@@ -421,8 +454,19 @@ struct Chain {
 }
 
 impl Chain {
+    /// What the first digits of `text` can be, the longest first. A dash with a space beside it may
+    /// join two groups of one number or part two numbers, so the digits before each such dash are a
+    /// reading too.
+    fn readings(text: &str) -> Vec<Self> {
+        let mut ended_at_a_spaced_dash = Vec::new();
+        let whole = Self::read(text, &mut ended_at_a_spaced_dash);
+        std::iter::once(whole)
+            .chain(ended_at_a_spaced_dash.into_iter().rev())
+            .collect()
+    }
+
     /// Nothing for more digits than any number has.
-    fn read(text: &str) -> Self {
+    fn read(text: &str, ended_at_a_spaced_dash: &mut Vec<Self>) -> Self {
         let mut chain = Self {
             digits: Vec::new(),
             groups: Vec::new(),
@@ -453,7 +497,11 @@ impl Chain {
             let Some(after) = dash.strip_prefix(is_dash) else {
                 return chain;
             };
-            rest = Reader(after.strip_prefix(' ').unwrap_or(after));
+            let next = after.strip_prefix(' ').unwrap_or(after);
+            if dash.len() < rest.0.len() || next.len() < after.len() {
+                ended_at_a_spaced_dash.push(chain.clone());
+            }
+            rest = Reader(next);
         }
     }
 
@@ -857,6 +905,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_joiner_that_makes_an_emoji_or_a_word_stays() {
+        for text in [
+            "\u{1F468}\u{200D}\u{1F469}",
+            "\u{645}\u{6CC}\u{200C}\u{62E}",
+        ] {
+            assert_eq!(without_hidden(text), text);
+        }
+    }
+
+    #[test]
     fn a_phone_number_and_an_address_are_masked_and_the_words_around_them_stay() {
         for number in [
             "010-1234-5678",
@@ -866,6 +924,8 @@ mod tests {
             "010 - 1234 - 5678",
             "010\u{2013}1234\u{2013}5678",
             "\u{FF10}\u{FF11}\u{FF10}-1234-5678",
+            "010-12\u{200D}34-56\u{200C}78",
+            "010-\u{200D}\u{200C}1234-5678",
             "011-123-4567",
             "02-123-4567",
             "(02) 1234-5678",
@@ -992,6 +1052,41 @@ mod tests {
             ("bank\n110123456789", "bank\n110123456789"),
         ] {
             assert_eq!(mask(typed), masked, "{typed}");
+        }
+    }
+
+    #[test]
+    fn digits_after_a_spaced_dash_hide_no_number_before_it() {
+        for (typed, masked) in [
+            (
+                "900101-1234567 - 010-1234-5678",
+                "******-******* - ***-****-****",
+            ),
+            ("4111-1111-1111-1111 - 12/27", "****-****-****-**** - 12/27"),
+            (
+                "123-45-6789 - 010-1234-5678",
+                "******-******* - ***-****-****",
+            ),
+            (
+                "900101 - 1234567 - 2026-12-24",
+                "******-******* - 2026-12-24",
+            ),
+        ] {
+            assert_eq!(mask(typed), masked);
+        }
+        for (typed, masked) in [
+            (
+                "900101-1234567 - 010-1234-5678",
+                "******-******* - 010-1234-5678",
+            ),
+            ("900101-1234567 - 3", "******-******* - 3"),
+            ("4111-1111-1111-1111 - 12/27", "****-****-****-**** - 12/27"),
+        ] {
+            assert_eq!(mask_own_words(typed), masked);
+        }
+        for kept in ["2026-12-24 - 2026-12-25", "1200 - 1500", "3-4 - 5-6"] {
+            assert_eq!(mask(kept), kept);
+            assert_eq!(mask_own_words(kept), kept);
         }
     }
 

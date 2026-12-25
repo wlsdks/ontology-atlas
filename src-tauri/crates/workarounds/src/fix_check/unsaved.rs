@@ -76,62 +76,12 @@ pub(crate) fn uncommitted(
         }
     }
     found.ignored.sort_by_key(|path| path.ends_with('/'));
-    for path in edited_unseen(&pinned, worktree)? {
+    for path in pinned.edits_hidden_from_status(worktree)? {
         changed.extend_from_slice(&[b" M ", path.as_bytes(), b"\0"].concat());
     }
     new.extend_from_slice(&changed);
     (found.kept, found.left_out) = changed_paths(&new);
     Ok(found)
-}
-
-/// The files that differ from the index and that Git was told not to look at (`git update-index
-/// --assume-unchanged`, `--skip-worktree`), so that no status names them.
-fn edited_unseen(pinned: &Pinned<'_>, worktree: &Path) -> Result<Vec<String>, String> {
-    let listed = pinned.git(LocalRun::Read, &["ls-files", "-z", "-v", "--stage"])?;
-    let listed = String::from_utf8_lossy(&listed);
-    let mut edited = Vec::new();
-    let mut to_compare = Vec::new();
-    for entry in listed.split('\0') {
-        // `<tag> <mode> <id> <stage>\t<path>`; the tag of these is `S` or a small letter.
-        let Some((facts, path)) = entry.split_once('\t') else {
-            continue;
-        };
-        let mut facts = facts.split(' ');
-        let is_unseen = facts
-            .next()
-            .is_some_and(|tag| tag == "S" || tag.starts_with(|c: char| c.is_ascii_lowercase()));
-        if !is_unseen {
-            continue;
-        }
-        let id = facts.nth(1).unwrap_or_default();
-        let on_disk = worktree.join(path);
-        match fs::symlink_metadata(&on_disk) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Ok(facts) if facts.is_file() && !path.contains('\n') => {
-                to_compare.push((path, id, on_disk.to_string_lossy().into_owned()));
-            }
-            _ => edited.push(path.to_string()),
-        }
-    }
-    if to_compare.is_empty() {
-        return Ok(edited);
-    }
-    let asked: String = to_compare
-        .iter()
-        .map(|(_, _, on_disk)| format!("{on_disk}\n"))
-        .collect();
-    let hash = ["hash-object", "--no-filters", "--stdin-paths"];
-    let ids = pinned.read_from(&hash, asked.as_bytes())?;
-    let ids = String::from_utf8_lossy(&ids);
-    let compared = to_compare
-        .iter()
-        .zip(ids.lines().chain(std::iter::repeat("")));
-    edited.extend(
-        compared
-            .filter(|((_, id, _), now)| id != now)
-            .map(|((path, _, _), _)| (*path).to_string()),
-    );
-    Ok(edited)
 }
 
 /// The files of a check's worktree that are neither as its base holds them nor as Atlas copied them

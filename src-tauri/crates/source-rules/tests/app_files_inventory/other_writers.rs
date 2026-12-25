@@ -3,7 +3,9 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 82] = [
+pub const PASSES_ON: [&str; 89] = [
+    "agent_undo::durable_write::create_empty",
+    "agent_undo::durable_write::open_to_append",
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -13,6 +15,7 @@ pub const PASSES_ON: [&str; 82] = [
     "confined_files::durable_write::write_file_durably",
     "confined_files::durable_write::write_file_durably_with",
     "confined_files::format_folders::mark_opened",
+    "confined_files::free_name::rename_to_free_name",
     "confined_files::held_folder::HeldFolder::create_file_checked",
     "confined_files::held_folder::HeldFolder::create_file_with",
     "confined_files::held_folder::HeldFolder::create_first_free_with",
@@ -44,6 +47,7 @@ pub const PASSES_ON: [&str; 82] = [
     "hardened_git::index_copy::OpenIndex::write_to",
     "agent_setup::install::node::download_with_progress",
     "agent_setup::install::setup::effects::AppEffects::download",
+    "agent_setup::isolation::keep_settings",
     "agent_setup::isolation::link_credentials",
     "vault_agent::agent_setup::stable_copy::fill_temp",
     "vault_agent::agent_setup::stable_copy::replace",
@@ -54,8 +58,9 @@ pub const PASSES_ON: [&str; 82] = [
     "confined_files::folder_entries::create_first_free_entry_with",
     "confined_files::folder_entries::publish_entry_with_guard",
     "confined_files::folder_entries::write_entry_atomically_with_guard",
+    "confined_files::directory_handles::claim_then_rename_at",
     "confined_files::directory_handles::create_new_file_at",
-    "confined_files::directory_handles::link_at",
+    "confined_files::directory_handles::rename_over_claimed_at",
     "confined_files::directory_handles::link_then_remove_at",
     "confined_files::directory_handles::move_new_at",
     "git_review::held_text::aside::make_link",
@@ -79,6 +84,8 @@ pub const PASSES_ON: [&str; 82] = [
     "granted_vault::write::write_noting_conflict",
     "granted_vault::write::write_vault_bytes_after_validation",
     "granted_vault::write::write_vault_bytes_blocking",
+    "granted_vault::write::write_moved_vault_text_file",
+    "granted_vault::write::write_text_for_person",
     "granted_vault::write::write_vault_text_file_checked",
     "vault_index::lifecycle::create_private_file",
     "vault_index::lifecycle::discard_file",

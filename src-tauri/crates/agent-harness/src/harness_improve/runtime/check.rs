@@ -15,7 +15,7 @@ use super::roots::repo_roots;
 use super::schedule::{PROBE_MS, SESSION_IDLE_MS, Trigger, running_holds};
 use super::store::{DAY_MS, RepoState, Store, Waiting};
 use super::{Runtime, set_progress};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -604,13 +604,17 @@ fn read(
         .map(|file| (row_id(salt, file), file))
         .collect();
     let mut boundary = Boundary::new(&*env.fs, &found);
+    let measured_before: HashMap<&str, &SessionRow> = ledger
+        .sessions
+        .iter()
+        .map(|row| (row.id_hash.as_str(), row))
+        .collect();
     let mut to_read: Vec<&(String, &FoundFile)> = present
         .iter()
         .filter(|(id, found)| {
             let idle = found.file.changed_at_ms.saturating_add(SESSION_IDLE_MS) <= now;
-            let unchanged = ledger.sessions.iter().any(|row| {
-                &row.id_hash == id
-                    && row.size == found.file.size
+            let unchanged = measured_before.get(id.as_str()).is_some_and(|row| {
+                row.size == found.file.size
                     && row.changed_at_ms == found.file.changed_at_ms
                     && measured_now(row)
             });
@@ -801,10 +805,16 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         return CheckEnd::Skipped;
     };
     let now = env.clock.now_ms();
-    for row in read.rows {
-        ledger.sessions.retain(|old| old.id_hash != row.id_hash);
-        ledger.sessions.push(row);
-    }
+    let mut measured_again = HashSet::with_capacity(read.rows.len());
+    let mut rows = read.rows;
+    // Of two readings of one session the later stays.
+    rows.reverse();
+    rows.retain(|row| measured_again.insert(row.id_hash.clone()));
+    rows.reverse();
+    ledger
+        .sessions
+        .retain(|old| !measured_again.contains(&old.id_hash));
+    ledger.sessions.append(&mut rows);
     for row in &mut ledger.sessions {
         row.gone = !read.present.contains(&row.id_hash);
     }

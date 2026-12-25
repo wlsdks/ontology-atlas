@@ -7,6 +7,8 @@
 mod mentions_ranking;
 mod zero_rows_hint;
 
+use std::cell::LazyCell;
+
 use answer_format::collation::compare_text;
 use answer_format::pagination::Pagination;
 use serde::Serialize;
@@ -14,7 +16,7 @@ use vault_document::frontmatter::Value;
 use vault_document::schema::KNOWN_KINDS;
 use vault_document::{
     FilterError, KindCensus, LoadedDocument, QueryFilter, ReferenceIndex, SUMMARY_MAX_CHARS,
-    VaultWalk, count_vault_issues, kind_census, vault_walk,
+    VaultWalk, count_vault_issues, is_in_domain, kind_census, vault_walk,
 };
 
 use self::mentions_ranking::Found;
@@ -52,11 +54,12 @@ pub struct VaultCounts {
 
 impl VaultCounts {
     fn of(documents: &[LoadedDocument]) -> Self {
-        let counted = count_vault_issues(documents, &ReferenceIndex::new(documents));
+        let index = ReferenceIndex::new(documents);
+        let counted = count_vault_issues(documents, &index);
         Self {
             errors: counted.errors,
             warnings: counted.warnings,
-            census: kind_census(documents),
+            census: kind_census(documents, &index),
         }
     }
 }
@@ -149,18 +152,19 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         .try_of(documents, || Ok::<_, ToolError>(VaultCounts::of(documents)))?;
     let (errors, warnings) = (counts.errors, counts.warnings);
 
+    let index = LazyCell::new(|| ReferenceIndex::new(documents));
     let narrowed: Vec<&LoadedDocument> = documents
         .iter()
-        .filter(|document| {
-            mentions.is_some() || document.frontmatter().truthy("kind").is_some()
-        })
+        .filter(|document| mentions.is_some() || document.frontmatter().truthy("kind").is_some())
         .filter(|document| kind.is_none_or(|wanted| has_kind(document, wanted)))
         .filter(|document| {
-            domain.as_deref().is_none_or(|wanted| {
-                matches!(document.frontmatter().get("domain"), Some(Value::Text(actual)) if actual == wanted)
-            })
+            domain
+                .as_deref()
+                .is_none_or(|wanted| is_in_domain(document, wanted, &index))
         })
-        .filter(|document| since.is_none_or(|after| document.modified_ms().is_some_and(|mtime| mtime > after)))
+        .filter(|document| {
+            since.is_none_or(|after| document.modified_ms().is_some_and(|mtime| mtime > after))
+        })
         .collect();
     let mut selected: Vec<&LoadedDocument> = narrowed
         .iter()
@@ -168,7 +172,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         .filter(|document| {
             filter
                 .as_ref()
-                .is_none_or(|filter| filter.matches(document))
+                .is_none_or(|filter| filter.matches(document, &index))
         })
         .collect();
     // The best mention first; without `mentions`, the slug order alone.
@@ -237,14 +241,19 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     // mention when it found no node among those the filter kept, else the filter.
     let growth_hint = if ranked.is_empty() {
         match (&mentions, &filter) {
-            (Some(text), None) => Some(zero_rows_hint::for_mentions(text, &narrowed)),
-            (Some(text), Some(_)) if !selected.is_empty() => {
-                Some(zero_rows_hint::for_mentions(text, &narrowed))
+            (Some(text), narrowing) if narrowing.is_none() || !selected.is_empty() => {
+                let every: Vec<&LoadedDocument> = documents.iter().collect();
+                let elsewhere: Vec<&LoadedDocument> =
+                    mentions_ranking::rank(documents, &every, text)?
+                        .into_iter()
+                        .map(|(document, _)| document)
+                        .collect();
+                Some(zero_rows_hint::for_mentions(text, &elsewhere, &every))
             }
             (_, Some(filter)) => filter_text
                 .as_deref()
-                .map(|text| zero_rows_hint::for_filter(filter, text, documents)),
-            (None, None) => None,
+                .map(|text| zero_rows_hint::for_filter(filter, text, documents, &index)),
+            (_, None) => None,
         }
     } else {
         None

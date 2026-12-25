@@ -20,8 +20,6 @@ confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }
 # A node's frontmatter, as the vault parses it.
 vault-document = { path = "../vault-document" }
-# Paths are compared composed (NFC), the one spelling a Windows, macOS and Linux checkout share.
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # A stored binding keeps its keys in the order they were written, so a write that touches one
 # project's binding never reorders another's.
 indexmap = { version = "2", features = ["serde"] }

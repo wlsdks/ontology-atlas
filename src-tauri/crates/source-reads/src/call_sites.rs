@@ -1,20 +1,23 @@
 //! Where product code calls `name(`: each call line outside a declaration line, a comment, a
-//! doctest (`>>> f(x)`) or a Python docstring, at most `limit` (the rest only counted), so a symbol
+//! doctest (`>>> f(x)`) or a Python docstring, the first few (the rest only counted), so a symbol
 //! read can show the guard its caller puts around it. An example in a docstring is no caller, and
 //! showing it as one hides the docstring's own rule behind it.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
+use rayon::prelude::*;
 use regex::Regex;
 use repository_survey::js_regex;
 
 use crate::name_scans::calls_name;
-use crate::product_index::ProductIndex;
+use crate::product_index::{ProductFile, ProductIndex};
 
 static NOT_CODE: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r"^\s*(?:\/\/|#|\*|\/\*|>>>|\.\.\.\s)"));
 
+#[derive(Debug, Default)]
 pub struct CallSites {
     pub sites: Vec<(String, usize)>,
     pub total: usize,
@@ -113,52 +116,85 @@ impl NextQuote {
     }
 }
 
-pub fn call_sites_of(products: &ProductIndex, name: &str, limit: usize) -> CallSites {
-    let mut sites = Vec::new();
-    let mut total = 0;
-    for file in &products.files {
-        let text = products.text_of(&file.path);
-        if !text.contains(name) {
+/// The most sites kept of one name; the rest are only counted.
+pub const SITES_KEPT: usize = 8;
+
+/// Where each of `names` is called, in the order of `names`. Every product file is read once.
+pub fn call_sites_of(products: &ProductIndex, names: &[String]) -> Vec<CallSites> {
+    let calls_by_file: Vec<Vec<Vec<usize>>> = products
+        .files
+        .par_iter()
+        .map(|file| call_lines_in(file, &products.text_of(&file.path), names))
+        .collect();
+    let mut found: Vec<CallSites> = names.iter().map(|_| CallSites::default()).collect();
+    for (file, calls) in products.files.iter().zip(calls_by_file) {
+        for (sites, lines) in found.iter_mut().zip(calls) {
+            sites.total += lines.len();
+            let room = SITES_KEPT - sites.sites.len();
+            sites.sites.extend(
+                lines
+                    .into_iter()
+                    .take(room)
+                    .map(|line| (file.path.clone(), line)),
+            );
+        }
+    }
+    found
+}
+
+/// The lines of one file that call each of `names`; empty when it names none of them.
+fn call_lines_in(file: &ProductFile, text: &str, names: &[String]) -> Vec<Vec<usize>> {
+    let in_text: Vec<(usize, &str)> = names
+        .iter()
+        .map(String::as_str)
+        .enumerate()
+        .filter(|(_, name)| text.contains(name))
+        .collect();
+    if in_text.is_empty() {
+        return Vec::new();
+    }
+    let mut calls = vec![Vec::new(); names.len()];
+    let declared: HashSet<usize> = file
+        .declarations
+        .iter()
+        .map(|declaration| declaration.line)
+        .collect();
+    let python = file.path.ends_with(".py") || file.path.ends_with(".pyi");
+    let mut quote: Option<&'static str> = None;
+    for (line_number, raw) in (1..).zip(js_lines_for_call_sites(text)) {
+        let line = if python {
+            let (code, held) = code_outside_docstring(raw, quote);
+            quote = held;
+            Cow::Owned(code)
+        } else {
+            Cow::Borrowed(raw)
+        };
+        if declared.contains(&line_number) {
             continue;
         }
-        let declared: HashSet<usize> = file
-            .declarations
+        let mut called = in_text
             .iter()
-            .map(|declaration| declaration.line)
-            .collect();
-        let python = file.path.ends_with(".py") || file.path.ends_with(".pyi");
-        let mut quote: Option<&'static str> = None;
-        for (index, raw) in js_lines_for_call_sites(&text).into_iter().enumerate() {
-            let line = if python {
-                let (code, held) = code_outside_docstring(raw, quote);
-                quote = held;
-                code
-            } else {
-                raw.to_string()
-            };
-            if declared.contains(&(index + 1)) || !calls_name(&line, name) {
-                continue;
-            }
-            if NOT_CODE.is_match(&line) {
-                continue;
-            }
-            total += 1;
-            if sites.len() < limit {
-                sites.push((file.path.clone(), index + 1));
+            .filter(|(_, name)| calls_name(&line, name))
+            .peekable();
+        if called.peek().is_none() || NOT_CODE.is_match(&line) {
+            continue;
+        }
+        for (index, _) in called {
+            if let Some(lines) = calls.get_mut(*index) {
+                lines.push(line_number);
             }
         }
     }
-    CallSites { sites, total }
+    calls
 }
 
 /// `text.split(/\r?\n/)`, the one place a line ends at `\n` or `\r\n` only. Every other reader
 /// here ends a line at a lone `\r` too (`source_lines::complete_lines`), as a read quotes lines;
 /// the script server finds call sites with this split, and a caller's line number must be the one
 /// it reports, so a file with lone `\r` ends is one long line here by parity.
-fn js_lines_for_call_sites(text: &str) -> Vec<&str> {
+fn js_lines_for_call_sites(text: &str) -> impl Iterator<Item = &str> {
     text.split('\n')
         .map(|line| line.strip_suffix('\r').unwrap_or(line))
-        .collect()
 }
 
 #[cfg(test)]

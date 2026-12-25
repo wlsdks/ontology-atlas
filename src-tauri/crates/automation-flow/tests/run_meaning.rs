@@ -48,6 +48,56 @@ fn a_send_asks_first_only_when_every_way_to_it_passes_an_ask_me() {
     assert!(!post_asks_first(&swapped));
 }
 
+const FORK: &str = "  - id: fork\n    kind: branch\n    test: list-empty\n    subject: ${think}\n";
+const EACH: &str = "  - id: each\n    kind: for-each\n    over: ${think}\n    cap: 5\n";
+
+/// Whether the send on the No way of the one branch asks first, and the For each it runs in.
+fn post_after_the_branch(blocks: &[&str], lines: &[&str]) -> (bool, Option<String>) {
+    let automation = judge(file(blocks, lines, &["think"]), ORGANIZATION).unwrap();
+    let parts = sentence_parts(&automation);
+    let ways = parts.branches.iter().flat_map(|branch| &branch.no);
+    let sent = ways.into_iter().find_map(|part| match part {
+        WayPart::Sent {
+            asks_first,
+            for_each,
+            ..
+        } => Some((*asks_first, for_each.as_ref().map(ToString::to_string))),
+        _ => None,
+    });
+    sent.unwrap()
+}
+
+#[test]
+fn a_send_after_a_branch_keeps_the_ask_me_and_the_for_each_before_it() {
+    let asked = [
+        "go -> r",
+        "r -> think",
+        "think -> ask",
+        "ask -> fork",
+        "fork.no -> post",
+    ];
+    assert_eq!(
+        post_after_the_branch(&[START, READ, AI_THINK, ASK, FORK, POST], &asked),
+        (true, None)
+    );
+    let skipped = [&asked[..], &["think -> fork"]].concat();
+    assert_eq!(
+        post_after_the_branch(&[START, READ, AI_THINK, ASK, FORK, POST], &skipped),
+        (false, None)
+    );
+    let in_each = [
+        "go -> r",
+        "r -> think",
+        "think -> each",
+        "each.body -> fork",
+        "fork.no -> post",
+    ];
+    assert_eq!(
+        post_after_the_branch(&[START, READ, AI_THINK, EACH, FORK, POST], &in_each),
+        (false, Some("each".to_string()))
+    );
+}
+
 const AI_THINK: &str = "  - id: think\n    kind: ai-step\n    title: Think\n    result: list\n";
 
 fn refusals_of(text: &str) -> Vec<Refusal> {

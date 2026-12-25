@@ -1,52 +1,83 @@
 //! Where a Rust module path leads: the file of this repository that holds `crate::a::b`,
 //! `self::`, `super::`, the package's own crate name, or a bare first segment that is a module
-//! next to the source root. A path that is none of these names a crate outside the repository.
+//! next to the source root. A path that is none of these names another crate. `crate::` starts at
+//! the source folder of the nearest package above the file, so each member of a Cargo workspace is
+//! read from its own.
 //!
 //! Resolution is by file layout (`a.rs` or `a/mod.rs`), never by compiling: macro expansion,
 //! `cfg` evaluation and symbol resolution are not inferred.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use crate::import_edges::{Findings, ImportKind, ImportUsage, UnresolvedReason};
-use crate::path_facts::{PathFacts, resolve_below};
+use crate::path_facts::{PathFacts, relative_slash, resolve_below};
 use crate::rust_dependencies::{RustDependencies, RustDependency, UsePath};
 use crate::source_walk::IgnoredNames;
+
+const MANIFEST_MAX_BYTES: usize = 256 * 1024;
 
 /// Crates the compiler ships; importing one is not a dependency worth listing.
 const BUILTIN_CRATE_ROOTS: [&str; 5] = ["alloc", "core", "proc_macro", "std", "test"];
 
-/// The package's own crate name from `<root>/Cargo.toml`, as the code spells it elsewhere (a
-/// `-` is `_`), so `use my_crate::x` inside the package is local.
-pub fn read_root_package_name(facts: &PathFacts<'_>, max_bytes: usize) -> Option<String> {
-    let path = facts.root().join("Cargo.toml");
+/// The Cargo package a file belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CargoPackage {
+    folder: PathBuf,
+    /// Its crate as code spells it (a `-` is `_`), so `use my_crate::x` inside it is local; `None`
+    /// when its manifest does not say it in a form this reader follows.
+    crate_name: Option<String>,
+}
+
+/// The package the manifest in `folder` declares; `None` without a manifest, and for one that only
+/// lists the members of a workspace.
+fn package_in(facts: &PathFacts<'_>, folder: &Path) -> Option<CargoPackage> {
+    let path = folder.join("Cargo.toml");
     if !facts.is_own_file(&path) {
         return None;
     }
-    let text = facts.files().read_text(&path).ok()?;
-    if text.len() > max_bytes {
-        return None;
+    let unnamed = CargoPackage {
+        folder: folder.to_path_buf(),
+        crate_name: None,
+    };
+    let Ok(text) = facts.files().read_text(&path) else {
+        return Some(unnamed);
+    };
+    if text.len() > MANIFEST_MAX_BYTES {
+        return Some(unnamed);
     }
-    let mut in_package = false;
-    for line in text.split('\n') {
-        let line = line.strip_suffix('\r').unwrap_or(line);
+    let mut table = "";
+    let mut has_package = false;
+    let (mut package_name, mut library_name) = (None, None);
+    for line in text.lines() {
         let trimmed = line.trim();
-        if let Some(table) = table_name(trimmed) {
-            in_package = table == "package";
+        if let Some(name) = table_name(trimmed) {
+            table = name;
+            has_package |= table == "package";
             continue;
         }
-        if !in_package {
-            continue;
-        }
-        if let Some(name) = string_assignment(trimmed, "name")
-            && !name.is_empty()
-            && name.chars().all(|character| {
-                character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
-            })
-        {
-            return Some(name.to_string());
+        let name = match table {
+            "package" => &mut package_name,
+            "lib" => &mut library_name,
+            _ => continue,
+        };
+        if name.is_none() {
+            *name = string_assignment(trimmed, "name").filter(|name| {
+                !name.is_empty()
+                    && name.chars().all(|character| {
+                        character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
+                    })
+            });
         }
     }
-    None
+    has_package.then(|| CargoPackage {
+        crate_name: library_name
+            .or(package_name)
+            .map(|name| name.replace('-', "_")),
+        ..unnamed
+    })
 }
 
 fn table_name(line: &str) -> Option<&str> {
@@ -70,7 +101,8 @@ fn string_assignment<'line>(line: &'line str, key: &str) -> Option<&'line str> {
 
 pub struct RustResolver<'facts, 'files> {
     facts: &'facts PathFacts<'files>,
-    package_name: Option<String>,
+    /// The nearest package at or above each folder asked about.
+    packages: RefCell<HashMap<PathBuf, Option<Rc<CargoPackage>>>>,
 }
 
 enum UsePlacement {
@@ -80,10 +112,10 @@ enum UsePlacement {
 }
 
 impl<'facts, 'files> RustResolver<'facts, 'files> {
-    pub fn new(facts: &'facts PathFacts<'files>, package_name: Option<String>) -> Self {
+    pub fn new(facts: &'facts PathFacts<'files>) -> Self {
         Self {
             facts,
-            package_name,
+            packages: RefCell::default(),
         }
     }
 
@@ -216,7 +248,8 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
         if !segments.iter().all(valid) {
             return UsePlacement::Unresolved(UnresolvedReason::UnsupportedStaticForm);
         }
-        let source_root = self.source_root(file);
+        let package = self.package_of(file);
+        let source_root = self.source_root(package.as_deref(), file);
         let crate_root = self.crate_root_file(&source_root, file);
         let found = |target: Option<PathBuf>| match target {
             Some(target) => UsePlacement::Local(target),
@@ -229,7 +262,7 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
                 Some(&crate_root),
             )),
             "self" => found(self.module_segments(
-                &child_module_directory(file),
+                &self.child_module_directory(file),
                 segments.get(1..).unwrap_or_default(),
                 Some(file),
             )),
@@ -242,20 +275,19 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
                     return UsePlacement::Unresolved(UnresolvedReason::AliasNotFound);
                 };
                 found(self.module_segments(
-                    &child_module_directory(&parent),
+                    &self.child_module_directory(&parent),
                     segments.get(levels..).unwrap_or_default(),
                     Some(&parent),
                 ))
             }
-            own if self
-                .package_name
-                .as_ref()
-                .is_some_and(|name| own == name.replace('-', "_")) =>
+            _ if let Some(package) = &package
+                && package.crate_name.as_ref() == Some(prefix) =>
             {
+                let library = package.folder.join("src");
                 found(self.module_segments(
-                    &source_root,
+                    &library,
                     segments.get(1..).unwrap_or_default(),
-                    Some(&crate_root),
+                    Some(&self.crate_root_file(&library, file)),
                 ))
             }
             _ => match self.module_segments(&source_root, segments, None) {
@@ -266,7 +298,7 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
     }
 
     fn module_declaration(&self, file: &Path, name: &str) -> Option<PathBuf> {
-        let base = child_module_directory(file);
+        let base = self.child_module_directory(file);
         self.first_file(&[
             resolve_below(&base, &format!("{name}.rs")),
             resolve_below(&base, &format!("{name}/mod.rs")),
@@ -306,17 +338,68 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
         }
     }
 
-    fn source_root(&self, file: &Path) -> PathBuf {
-        let under_src = self
-            .facts
-            .relative(file)
-            .is_some_and(|relative| relative.starts_with("src/"));
-        if under_src {
-            self.facts.root().join("src")
+    /// The folder a file's child modules live in: its own for `mod.rs` and for the file a crate
+    /// starts at, else a folder named like the file.
+    fn child_module_directory(&self, file: &Path) -> PathBuf {
+        let parent = file.parent().unwrap_or(file);
+        let is_folder_module = file.file_name().is_some_and(|name| name == "mod.rs");
+        if is_folder_module || self.is_crate_root(file) {
+            parent.to_path_buf()
         } else {
-            file.parent()
-                .unwrap_or_else(|| self.facts.root())
-                .to_path_buf()
+            file.with_extension("")
+        }
+    }
+
+    /// Whether a crate starts at `file`: a library or program, or one of the files Cargo builds as
+    /// a crate of its own.
+    fn is_crate_root(&self, file: &Path) -> bool {
+        let package = self.package_of(file);
+        let home = package
+            .as_ref()
+            .map_or_else(|| self.facts.root(), |package| &package.folder);
+        let below = relative_slash(home, file).unwrap_or_default();
+        matches!(
+            below.split('/').collect::<Vec<_>>().as_slice(),
+            [.., "lib.rs" | "main.rs"]
+                | ["build.rs"]
+                | ["tests" | "examples" | "benches", _]
+                | ["src", "bin", _]
+        )
+    }
+
+    fn package_of(&self, file: &Path) -> Option<Rc<CargoPackage>> {
+        let mut passed: Vec<&Path> = Vec::new();
+        let mut found = None;
+        let folders = file.ancestors().skip(1);
+        for folder in folders.take_while(|folder| folder.starts_with(self.facts.root())) {
+            if let Some(known) = self.packages.borrow().get(folder) {
+                found.clone_from(known);
+                break;
+            }
+            passed.push(folder);
+            found = package_in(self.facts, folder).map(Rc::new);
+            if found.is_some() {
+                break;
+            }
+        }
+        let mut packages = self.packages.borrow_mut();
+        packages.extend(
+            passed
+                .into_iter()
+                .map(|folder| (folder.to_path_buf(), found.clone())),
+        );
+        found
+    }
+
+    /// Where `crate::` starts for `file`: its package's `src`, or its own folder for a test, an
+    /// example or a build script, each of which is a crate of its own.
+    fn source_root(&self, package: Option<&CargoPackage>, file: &Path) -> PathBuf {
+        let root = self.facts.root();
+        let sources = package.map_or(root, |package| &package.folder).join("src");
+        if file.starts_with(&sources) {
+            sources
+        } else {
+            file.parent().unwrap_or(root).to_path_buf()
         }
     }
 
@@ -330,35 +413,26 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
         file.to_path_buf()
     }
 
+    /// The file of the module `levels` above the one `file` holds, as either layout writes it:
+    /// `a.rs` beside the folder `a`, or `a/mod.rs` in it.
     fn ancestor_module_file(&self, file: &Path, levels: usize) -> Option<PathBuf> {
         let mut current = file.to_path_buf();
         for _ in 0..levels {
-            let parent_directory = current.parent()?.to_path_buf();
-            let file_name = current.file_name()?.to_string_lossy().into_owned();
-            let candidates: Vec<PathBuf> =
-                if matches!(file_name.as_str(), "lib.rs" | "main.rs" | "mod.rs") {
-                    let directory_name = parent_directory
-                        .file_name()
-                        .map_or_default(|name| name.to_string_lossy().into_owned());
-                    let grandparent = parent_directory
-                        .parent()
-                        .unwrap_or(&parent_directory)
-                        .to_path_buf();
-                    vec![
-                        with_suffix(&parent_directory, ".rs"),
-                        grandparent.join(format!("{directory_name}.rs")),
-                        grandparent.join("mod.rs"),
-                        grandparent.join("lib.rs"),
-                        grandparent.join("main.rs"),
-                    ]
-                } else {
-                    vec![
-                        parent_directory.join("mod.rs"),
-                        parent_directory.join("lib.rs"),
-                        parent_directory.join("main.rs"),
-                    ]
-                };
-            current = self.first_file(&candidates)?;
+            if self.is_crate_root(&current) {
+                return None;
+            }
+            let folder = current.parent()?;
+            let parent_folder = if current.file_name()? == "mod.rs" {
+                folder.parent()?
+            } else {
+                folder
+            };
+            current = self.first_file(&[
+                with_suffix(parent_folder, ".rs"),
+                parent_folder.join("mod.rs"),
+                parent_folder.join("lib.rs"),
+                parent_folder.join("main.rs"),
+            ])?;
         }
         Some(current)
     }
@@ -391,20 +465,6 @@ fn is_absolute_literal(literal: &str) -> bool {
         )
 }
 
-/// The folder a file's child modules live in: its own for `mod.rs`, `lib.rs` and `main.rs`, else
-/// a folder named like the file.
-fn child_module_directory(file: &Path) -> PathBuf {
-    let name = file
-        .file_name()
-        .map_or_default(|name| name.to_string_lossy().into_owned());
-    let parent = file.parent().unwrap_or(file);
-    if matches!(name.as_str(), "mod.rs" | "lib.rs" | "main.rs") {
-        parent.to_path_buf()
-    } else {
-        parent.join(name.strip_suffix(".rs").unwrap_or(&name))
-    }
-}
-
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut text = path.as_os_str().to_os_string();
     text.push(suffix);
@@ -426,8 +486,7 @@ mod tests {
         let root = tree.root().to_path_buf();
         let source = tree.source();
         let facts = PathFacts::new(&source);
-        let package = read_root_package_name(&facts, 256 * 1024);
-        let resolver = RustResolver::new(&facts, package);
+        let resolver = RustResolver::new(&facts);
         let text = files
             .iter()
             .find(|(name, _)| *name == from)
@@ -496,5 +555,50 @@ mod tests {
             ]
         );
         assert!(lib.edges.is_empty());
+    }
+
+    #[test]
+    fn each_member_of_a_workspace_is_read_from_its_own_source_folder() {
+        let member = "[package]\nname = \"my-foo\"\n[lib]\nname = \"foo\"\n";
+        let files = [
+            ("crates/foo/Cargo.toml", member),
+            ("crates/foo/src/lib.rs", ""),
+            ("crates/foo/src/x.rs", ""),
+            ("crates/foo/src/a.rs", "pub mod b;\n"),
+            ("crates/foo/src/a/x.rs", ""),
+            (
+                "crates/foo/src/a/b.rs",
+                "use crate::x::Thing;\nuse super::Other;\nuse foo::x::Thing;\n",
+            ),
+            (
+                "crates/foo/tests/x.rs",
+                "mod support;\nuse foo::x::Thing;\nuse support::plant;\n",
+            ),
+            ("crates/foo/tests/support/mod.rs", ""),
+        ];
+        let targets = |from: &str| -> Vec<String> {
+            let found = scan(
+                &files,
+                from,
+                Some("[workspace]\nmembers = [\"crates/*\"]\n"),
+            );
+            found.edges.into_iter().map(|edge| edge.to).collect()
+        };
+        assert_eq!(
+            targets("crates/foo/src/a/b.rs"),
+            [
+                "crates/foo/src/x.rs",
+                "crates/foo/src/a.rs",
+                "crates/foo/src/x.rs"
+            ]
+        );
+        assert_eq!(
+            targets("crates/foo/tests/x.rs"),
+            [
+                "crates/foo/tests/support/mod.rs",
+                "crates/foo/src/x.rs",
+                "crates/foo/tests/support/mod.rs"
+            ]
+        );
     }
 }

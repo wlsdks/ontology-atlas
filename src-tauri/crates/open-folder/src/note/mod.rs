@@ -13,18 +13,13 @@ use answer_format::whitespace::{is_whitespace, trim};
 use vault_document::schema::{folder_for_kind, review_currentness};
 use vault_document::{
     Document, RawShape, body_findings, first_heading, lead_paragraph, named_files, nfc,
-    recorded_titles,
+    recorded_titles, tail_of,
 };
 
 use crate::rows::DocumentRow;
 
 pub use excerpt::excerpt;
 pub use prose::DefinitionPlace;
-
-/// The last part of a slug or a path.
-pub(crate) fn tail(slug: &str) -> &str {
-    slug.rsplit_once('/').map_or(slug, |(_, tail)| tail)
-}
 
 /// Whether the line that gives the title is the one that cannot be read: what is left of it, such
 /// as `[unclosed`, is no name, so the note goes by its file name.
@@ -47,13 +42,13 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let slug: Arc<str> = path.strip_suffix(".md").unwrap_or(path).into();
 
     let title: Arc<str> = if title_line_is_broken(&document) {
-        tail(&slug).into()
+        tail_of(&slug).into()
     } else {
         match frontmatter.text("title").filter(|title| !title.is_empty()) {
             Some(title) => title.into(),
             None => first_heading(&body)
                 .filter(|heading| !heading.is_empty())
-                .unwrap_or_else(|| tail(&slug))
+                .unwrap_or_else(|| tail_of(&slug))
                 .into(),
         }
     };

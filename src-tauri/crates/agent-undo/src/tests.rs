@@ -1701,6 +1701,35 @@ fn a_store_forgotten_while_a_turn_starts_goes_when_that_turn_ends() {
     assert!(!dir.exists());
 }
 
+/// A note may be its owner's alone, and the store holds copies of it.
+#[cfg(unix)]
+#[test]
+fn every_file_of_the_store_is_its_owners_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new(&[("a.md", "private\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("private", false).unwrap().turn_id;
+    fs::write(fixture.vault.join("a.md"), "changed\n").unwrap();
+    store
+        .end_turn("private", &turn, false, AgentWindow::Unknown)
+        .unwrap();
+
+    let mut folders = vec![fixture.stores.join(vault_index::vault_key(&fixture.vault))];
+    let mut files = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap().map(Result::unwrap) {
+            if entry.file_type().unwrap().is_dir() {
+                folders.push(entry.path());
+                continue;
+            }
+            files += 1;
+            let mode = entry.metadata().unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600, "{:?} is {mode:o}", entry.path());
+        }
+    }
+    assert!(files >= 4, "only {files} files");
+}
+
 /// A write cut short by a crash leaves its temporary file; the store removes every one another
 /// process left when it is first used, and keeps the files it names.
 #[test]

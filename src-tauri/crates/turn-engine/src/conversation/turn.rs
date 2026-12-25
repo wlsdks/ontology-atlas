@@ -304,7 +304,13 @@ impl Conversation {
                     }
                 };
                 self.drop_echo(&trouble);
-                self.end_turn(outcome, Phase::Failed { trouble });
+                if trouble == Trouble::NotWritten {
+                    // A request half written is acted on once the program reads again, after the
+                    // person was told that it failed and may have sent it anew.
+                    self.end_unreached_program();
+                } else {
+                    self.end_turn(outcome, Phase::Failed { trouble });
+                }
             }
         }
     }

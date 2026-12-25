@@ -50,7 +50,7 @@ impl KeptConcept {
 }
 
 struct KeptPages<F> {
-    known_sources: HashSet<String>,
+    known_sources: Option<HashSet<String>>,
     concepts: Vec<KeptConcept>,
     /// By the page's slug: the read its check was made from, and the check. The reads are the
     /// document cache's own, never copies that remember their bodies, so no page text is kept.
@@ -62,7 +62,7 @@ struct KeptPages<F> {
 impl<F> Default for KeptPages<F> {
     fn default() -> Self {
         Self {
-            known_sources: HashSet::new(),
+            known_sources: None,
             concepts: Vec::new(),
             pages: HashMap::new(),
             folder: None,
@@ -72,8 +72,12 @@ impl<F> Default for KeptPages<F> {
 
 impl<F> KeptPages<F> {
     /// Whether checks made against these were made against `known_sources` and `concepts`.
-    fn asked_alike(&self, known_sources: &HashSet<String>, concepts: &[ConceptEntry<'_>]) -> bool {
-        self.known_sources == *known_sources
+    fn asked_alike(
+        &self,
+        known_sources: Option<&HashSet<String>>,
+        concepts: &[ConceptEntry<'_>],
+    ) -> bool {
+        self.known_sources.as_ref() == known_sources
             && self.concepts.len() == concepts.len()
             && self
                 .concepts
@@ -109,7 +113,7 @@ impl<F> KeptPageChecks<F> {
     pub fn judged<E>(
         &self,
         pages: &[&LoadedDocument],
-        known_sources: &HashSet<String>,
+        known_sources: Option<&HashSet<String>>,
         concepts: &[ConceptEntry<'_>],
         mut judge_page: impl FnMut(&LoadedDocument) -> Result<PageJudgement, E>,
         judge_folder: impl FnOnce(&[Arc<PageCheck>]) -> F,
@@ -119,7 +123,7 @@ impl<F> KeptPageChecks<F> {
             std::mem::take(&mut *self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         if !kept.asked_alike(known_sources, concepts) {
             kept = KeptPages {
-                known_sources: known_sources.clone(),
+                known_sources: known_sources.cloned(),
                 concepts: concepts.iter().map(KeptConcept::of).collect(),
                 ..KeptPages::default()
             };
@@ -206,7 +210,7 @@ mod tests {
             let pages: Vec<_> = read.documents().iter().collect();
             kept.judged::<Infallible>(
                 &pages,
-                &HashSet::new(),
+                Some(&HashSet::new()),
                 &[],
                 |_| Ok(first.take().unwrap_or_else(|| judgement(true))),
                 |_| (),

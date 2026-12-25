@@ -82,13 +82,6 @@ pub fn next_unguessable_temporary_name(file_name: &str) -> String {
     )
 }
 
-/// A fresh create-only name, as [`next_atomic_temporary_name`] picks one.
-pub fn next_create_temporary_name() -> String {
-    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    create_temporary_name(std::process::id(), clock_nonce(), sequence)
-}
-
 fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
@@ -170,9 +163,6 @@ mod tests {
         }
         let create = create_temporary_name(41, 0x18f, 3);
         assert!(is_atlas_temporary(&create), "{create}");
-        let first = next_create_temporary_name();
-        assert!(is_atlas_temporary(&first), "{first}");
-        assert_ne!(first, next_create_temporary_name());
         assert_ne!(
             next_atomic_temporary_name("a.md"),
             next_atomic_temporary_name("a.md")

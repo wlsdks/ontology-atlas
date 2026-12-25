@@ -9,12 +9,13 @@
 //! dated answer ends, from its start or the dated answer before: nothing marks where, inside a
 //! paragraph, an answer begins. Fenced code holds no passage.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use answer_format::whitespace::trim;
 use confined_files::VaultRoot;
 use serde::Serialize;
 
 use crate::answer_stamp::answer_stamps;
-use crate::body_findings::{is_fence_line, is_title_line, section_heading};
+use crate::body_findings::{is_title_line, section_heading};
 use crate::document::{Document, RawShape};
 use crate::recorded_unknowns::concept_files;
 use crate::section_items::{FoldedLine, fold_line, is_thematic_break, item_text};
@@ -116,23 +117,20 @@ fn passages_outside(
     let mut passages = Vec::new();
     let mut block: Vec<FoldedLine> = Vec::new();
     let mut previous: Vec<FoldedLine> = Vec::new();
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     let mut questions = questions.iter().peekable();
     for (offset, raw) in body.split('\n').enumerate() {
         let line = first_line + offset;
         let text = unquoted(trim(raw));
         while questions.next_if(|asked| asked.last_line < line).is_some() {}
-        let is_fence = is_fence_line(text);
-        if is_fence {
-            fenced = !fenced;
-        }
+        let is_fenced = fences.read(text) != FencedLine::Outside;
         let is_asked = questions.peek().is_some_and(|asked| asked.line <= line);
-        let ends_all = is_fence
+        let ends_all = is_fenced
             || is_asked
             || section_heading(text).is_some()
             || is_title_line(text)
             || is_thematic_break(text);
-        if fenced || ends_all {
+        if ends_all {
             close_block(&mut block, &mut previous, &mut passages);
             previous.clear();
             continue;

@@ -90,20 +90,20 @@
       "expected": 47
     },
     {
-      "name": "an empty quoted block item still scopes",
+      "name": "an empty quoted block item is no glob, so the rule is always loaded",
       "files": {
         "CLAUDE.md": "# Project\n\nRead the docs.\n",
         ".claude/rules/a.md": "---\npaths:\n  - \"\"\n---\nx\n"
       },
-      "expected": 26
+      "expected": 50
     },
     {
-      "name": "CRLF frontmatter is not read, so the rule is always loaded",
+      "name": "CRLF frontmatter is read, so the rule is scoped",
       "files": {
         "CLAUDE.md": "# Project\n\nRead the docs.\n",
         ".claude/rules/a.md": "---\r\npaths:\r\n  - src/**\r\n---\r\nx\r\n"
       },
-      "expected": 59
+      "expected": 26
     },
     {
       "name": "paths outside the frontmatter do not scope",
@@ -193,13 +193,13 @@
       "expected": 61
     },
     {
-      "name": "a dash followed only by whitespace still scopes",
+      "name": "a dash followed only by whitespace is no glob",
       "files": {
         "CLAUDE.md": "# Project\n\nRead the docs.\n",
         ".claude/rules/a.md": "---\npaths:\n  - \n---\nx\n",
         ".claude/rules/b.md": "---\npaths:\n  -\t\n---\nx\n"
       },
-      "expected": 26
+      "expected": 70
     },
     {
       "name": "a linked rule is not listed",

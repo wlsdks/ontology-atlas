@@ -10,6 +10,7 @@ use crate::operations::{FetchState, KeptReason};
 use agents_at_work::git_read::read_first_line;
 use agents_at_work::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use agents_at_work::worktrees_listed::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
+use git_calls::hidden_edits::edits_hidden_from_status;
 use git_calls::runner::{LocalReadFailure, lone_local_git_read};
 use git_calls::worktree_places::{admin_ids_by_worktree, resolve_as_far_as_it_exists as normalize};
 use hardened_git::{
@@ -516,8 +517,8 @@ impl Census {
         (!paths.is_empty()).then_some(KeptReason::HoldsWorktree { paths, more })
     }
 
-    /// Why a worktree without a commit of its own stays: who works there or what is not committed
-    /// goes before `otherwise`.
+    /// Why a worktree without a commit of its own stays: who works there, what is not committed, or
+    /// that Git did not say, goes before `otherwise`.
     fn without_work(&self, worktree: &Path, otherwise: KeptReason) -> KeptReason {
         if !worktree.exists() {
             return KeptReason::FolderGone;
@@ -525,9 +526,9 @@ impl Census {
         let path = normalize(&worktree.to_string_lossy());
         self.held(&path)
             .or_else(|| {
-                self.files(&path, &[])
-                    .err()
-                    .filter(|reason| *reason == KeptReason::Uncommitted)
+                self.files(&path, &[]).err().filter(|reason| {
+                    matches!(reason, KeptReason::Uncommitted | KeptReason::GitStopped)
+                })
             })
             .unwrap_or(otherwise)
     }
@@ -616,7 +617,7 @@ impl Census {
             is_changed,
             ignored,
             ..
-        } = FilesNow::read(worktree).ok_or(KeptReason::Uncommitted)?;
+        } = FilesNow::read(worktree).ok_or(KeptReason::GitStopped)?;
         if is_changed && self.on(Guard::Uncommitted) {
             return Err(KeptReason::Uncommitted);
         }
@@ -721,7 +722,7 @@ fn submodules(worktree: &Path) -> Option<Vec<PathBuf>> {
     )
 }
 
-/// What `git status` says of a worktree's files.
+/// What Git says of a worktree's files, with the edits it was told not to look at.
 pub(super) struct FilesNow {
     is_changed: bool,
     /// A file of the commit is not there.
@@ -761,6 +762,9 @@ impl FilesNow {
                 now.is_missing_any |= code.ends_with("D ");
             }
         }
+        now.is_changed |= !edits_hidden_from_status(worktree, &[], worktree)
+            .ok()?
+            .is_empty();
         now.ignored.sort();
         Some(now)
     }

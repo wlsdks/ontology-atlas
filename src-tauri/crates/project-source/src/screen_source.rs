@@ -115,13 +115,18 @@ pub fn declared_source(
         }
     }
     let documents: Vec<&LoadedDocument> = documents.iter().collect();
+    let claims =
+        derive_screen_claims(project_slug, &documents, &scope.loose).unwrap_or_else(|_| {
+            unread.push(project_slug.to_string());
+            Vec::new()
+        });
     DeclaredSource {
         graph: if unread.is_empty() {
             DeclaredGraph::Hashed(project_graph_hash(project_slug, &documents))
         } else {
             DeclaredGraph::NotesUnread(unread)
         },
-        claims: derive_screen_claims(project_slug, &documents, &scope.loose),
+        claims,
     }
 }
 

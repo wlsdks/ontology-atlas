@@ -9,13 +9,13 @@
 use answer_format::json::RawJson;
 use serde::Serialize;
 
-use super::graph_summary::{DegreeRow, top_hubs};
 use super::growth_candidates::DanglingReferenceRow;
 use super::growth_plan::{BodiesLookedAt, GrowthPlanAnswer, GrowthSummary, growth_plan_with_limit};
 use super::health::{HealthAnswer, HealthCheck, HealthQuestion, health};
 use super::outside_checks::{AttentionAction, OutsideChecks};
 use super::proposed_action::ProposedAction;
 use crate::compiled_graph::CompiledGraph;
+use crate::query::hub_ranking::{DegreeRow, top_hubs};
 use crate::query::name_counts::kind_counts;
 use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::WORKSPACE_BRIEF_LIMIT;

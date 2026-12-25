@@ -2,6 +2,8 @@
 //! chain of known read-only programs whose every path stays inside the code folder or the vault
 //! and names nothing the one-file rule would ask about. Anything it cannot read for certain asks.
 
+use confined_files::composed_name;
+use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
 use super::placement::{
@@ -286,9 +288,9 @@ pub(crate) fn is_read_only_lookup(
     command: &str,
 ) -> bool {
     if command.chars().count() > COMMAND_MAX_CHARS
-        || command
-            .chars()
-            .any(|c| is_hidden_or_control(c) || matches!(c, '$' | '`' | '\\'))
+        || command.chars().any(|c| {
+            is_hidden_or_control(c) || is_unsplit_space(c) || matches!(c, '$' | '`' | '\\')
+        })
     {
         return false;
     }
@@ -312,6 +314,11 @@ pub(crate) fn is_read_only_lookup(
         return false;
     };
     !stages.is_empty() && stages.iter().all(|stage| stage_reads(&roots, base, stage))
+}
+
+/// A space that no shell ends a word at, so that `a\u{A0}b` names one file.
+fn is_unsplit_space(c: char) -> bool {
+    c.is_whitespace() && c != ' '
 }
 
 /// Splits at `|`, `||`, `&&` and `;` outside quotes. None for an unbalanced quote, a background
@@ -340,7 +347,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 quote = Some(c);
                 current.get_or_insert_with(empty_word);
             }
-            c if c.is_whitespace() => finish(&mut current, &mut stages),
+            ' ' => finish(&mut current, &mut stages),
             '|' | ';' => {
                 if chars.peek() == Some(&c) {
                     chars.next();
@@ -553,12 +560,11 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
             .map(|part| part.as_os_str().to_string_lossy().into_owned())
             .collect()
     });
-    let glob = |name: &str| name.contains(['*', '?', '[']);
     if names.iter().any(|name| !ordinary_name(name)) {
         return false;
     }
     if expands
-        && names.iter().filter(|name| glob(name)).any(|name| {
+        && names.iter().filter(|name| is_wildcard(name)).any(|name| {
             name.starts_with('.')
                 || secret_word_in_file_name(&name.replace(['*', '?', '[', ']'], "."))
         })
@@ -567,7 +573,10 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
     }
     let literal: PathBuf = {
         let mut kept = root.clone();
-        for name in names.iter().take_while(|name| !expands || !glob(name)) {
+        for name in names
+            .iter()
+            .take_while(|name| !expands || !is_wildcard(name))
+        {
             kept.push(name);
         }
         kept
@@ -576,6 +585,9 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
         return false;
     };
     if !roots.iter().any(|root| resolved.starts_with(root)) {
+        return false;
+    }
+    if expands && !every_expansion_stays_inside(roots, root, &names) {
         return false;
     }
     let is_folder = resolved.is_dir();
@@ -622,3 +634,109 @@ fn normalize(path: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 #[cfg(unix)]
 mod tests;
+
+/// More matches than this are a sweep over the project, not a look around.
+const EXPANSION_MAX_MATCHES: usize = 10_000;
+
+fn is_wildcard(name: &str) -> bool {
+    name.contains(['*', '?', '['])
+}
+
+/// Whether every path the shell may put in place of `names`, below `root`, leads into `roots`. It
+/// looks for the links that leave them, since a wildcard names a link without spelling it.
+fn every_expansion_stays_inside(roots: &[PathBuf], root: &Path, names: &[String]) -> bool {
+    let leads_inside = |path: &Path| {
+        resolve_for_comparison(path)
+            .is_some_and(|resolved| roots.iter().any(|root| resolved.starts_with(root)))
+    };
+    let mut matched_paths = vec![root.to_path_buf()];
+    for name in names {
+        if !is_wildcard(name) {
+            for path in &mut matched_paths {
+                path.push(name);
+            }
+            if !matched_paths.iter().all(|path| leads_inside(path)) {
+                return false;
+            }
+            continue;
+        }
+        // zsh walks every folder below `**`.
+        if name.contains("**") {
+            return false;
+        }
+        let mut matched_entries = Vec::new();
+        for folder in &matched_paths {
+            let entries = match std::fs::read_dir(folder) {
+                Ok(entries) => entries,
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) =>
+                {
+                    continue;
+                }
+                Err(_) => return false,
+            };
+            for entry in entries {
+                let Ok(entry) = entry else { return false };
+                if !may_match(name, &entry.file_name().to_string_lossy()) {
+                    continue;
+                }
+                let path = entry.path();
+                let may_be_a_link = entry.file_type().map_or(true, |kind| kind.is_symlink());
+                if matched_entries.len() == EXPANSION_MAX_MATCHES
+                    || may_be_a_link && !leads_inside(&path)
+                {
+                    return false;
+                }
+                matched_entries.push(path);
+            }
+        }
+        matched_paths = matched_entries;
+    }
+    true
+}
+
+/// Whether a shell may expand `pattern` to `name`, whatever its options say of case and of names that
+/// start with a dot. Shells read `[…]` in their own ways, so a pattern that holds one may match anything. A letter outside ASCII is compared in every way one reads it: as
+/// it is written, composed (zsh on a Mac), and by its bytes (any shell in the C locale).
+fn may_match(pattern: &str, name: &str) -> bool {
+    if pattern.contains('[') {
+        return true;
+    }
+    let (pattern, name) = (&*pattern.to_lowercase(), &*name.to_lowercase());
+    if pattern.is_ascii() && name.is_ascii() {
+        return matches_letters(pattern.chars(), name.chars());
+    }
+    let as_letters = |text: &str| text.bytes().map(char::from).collect::<String>();
+    matches_letters(pattern.chars(), name.chars())
+        || matches_letters(composed_name(pattern).chars(), composed_name(name).chars())
+        || matches_letters(as_letters(pattern).chars(), as_letters(name).chars())
+}
+
+/// Whether `pattern`, of letters, `*` and `?`, matches the whole of `name`.
+fn matches_letters(pattern: impl Iterator<Item = char>, name: impl Iterator<Item = char>) -> bool {
+    let name: Vec<char> = name.collect();
+    // `matches[n]`: the pattern read so far matches the first `n` characters of the name.
+    let mut matches: Vec<bool> = std::iter::once(true)
+        .chain(name.iter().map(|_| false))
+        .collect();
+    for symbol in pattern {
+        matches = match symbol {
+            '*' => matches
+                .iter()
+                .scan(false, |reached, matched| {
+                    *reached |= matched;
+                    Some(*reached)
+                })
+                .collect(),
+            _ => std::iter::once(false)
+                .chain(
+                    matches
+                        .iter()
+                        .zip(&name)
+                        .map(|(matched, letter)| *matched && (symbol == '?' || symbol == *letter)),
+                )
+                .collect(),
+        };
+    }
+    matches.last().is_some_and(|matched| *matched)
+}

@@ -3,12 +3,13 @@
 //! and (when the folder's sources are known) present. Pure and linear: one parse, one pass per
 //! section, one lookup per citation.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use std::collections::{HashMap, HashSet};
 
 use answer_format::whitespace::trim;
-use icu_normalizer::ComposingNormalizerBorrowed;
 use vault_document::Document;
 use vault_document::frontmatter::{Frontmatter, Value};
+use vault_document::nfc;
 
 use crate::concept_index::{ConceptIndex, Named};
 use crate::page_links::page_links;
@@ -57,11 +58,6 @@ pub struct PageCheck {
     pub links: Vec<(String, usize)>,
 }
 
-fn is_fence(line: &str) -> bool {
-    let rest = line.trim_start_matches(answer_format::whitespace::is_whitespace);
-    rest.starts_with("```") || rest.starts_with("~~~")
-}
-
 /// Sources a page names, as [`recorded_path`] reads each: a list, or one non-blank text.
 fn declared_sources(frontmatter: &Frontmatter) -> Vec<String> {
     match frontmatter.get("sources") {
@@ -87,16 +83,12 @@ struct Section {
     line: usize,
 }
 
-/// Level-2 headings in order. The line that opens a fence is skipped; the one that closes it is
-/// read as an ordinary line.
+/// Level-2 headings outside fenced code, in order.
 fn read_sections(lines: &[&str], offset: usize) -> Vec<Section> {
     let mut found = Vec::new();
-    let mut in_fence = false;
+    let mut fences = CodeFences::default();
     for (index, line) in lines.iter().enumerate() {
-        if is_fence(line) {
-            in_fence = !in_fence;
-        }
-        if in_fence {
+        if fences.read(line) != FencedLine::Outside {
             continue;
         }
         let Some(rest) = line.strip_prefix("##") else {
@@ -135,15 +127,12 @@ fn section_bullets(
         .get(at + 1)
         .map_or(usize::MAX, |next| next.line - offset - 1);
     let mut bullets: Vec<Bullet> = Vec::new();
-    let mut in_fence = false;
+    let mut fences = CodeFences::default();
     let mut index = start;
     while index < lines.len() && index <= end {
         let line = lines.get(index).copied().unwrap_or_default();
         index += 1;
-        if is_fence(line) {
-            in_fence = !in_fence;
-        }
-        if in_fence {
+        if fences.read(line) != FencedLine::Outside {
             continue;
         }
         let indented = line
@@ -174,9 +163,7 @@ fn section_bullets(
 /// A path a page records or cites, as every list of the folder's files names it: trimmed and
 /// composed, since a page written on macOS may spell Hangul decomposed.
 pub fn recorded_path(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(trim(text))
-        .into_owned()
+    nfc(trim(text)).into_owned()
 }
 
 fn describes_problems(entries: &[String], concepts: &ConceptIndex<'_>) -> Vec<Problem> {
@@ -402,11 +389,9 @@ fn unread_marks(body: &str, body_lines: &[&str], frontmatter_lines: usize) -> Ve
     }
     // A fenced line is left blank, so no mark is read in it or across it.
     let mut unfenced = String::with_capacity(body.len());
-    let mut in_fence = false;
+    let mut fences = CodeFences::default();
     for line in body_lines {
-        let fence = is_fence(line);
-        in_fence ^= fence;
-        if !fence && !in_fence {
+        if fences.read(line) == FencedLine::Outside {
             unfenced.push_str(line);
         }
         unfenced.push('\n');

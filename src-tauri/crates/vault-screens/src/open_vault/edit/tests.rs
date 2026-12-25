@@ -496,6 +496,30 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
     assert!(case_only.starts_with("case-only-rename: "), "{case_only}");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_renamed_note_keeps_who_may_read_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::with(&[("elements/search.md", &node("search", "element"))]);
+    let mode = |name: &str| {
+        let facts = std::fs::metadata(folder.root.join(name)).expect("the file");
+        facts.permissions().mode() & 0o7777
+    };
+    let private = std::fs::Permissions::from_mode(0o600);
+    std::fs::set_permissions(folder.root.join("elements/search.md"), private).expect("a mode");
+    block_on(save_rename(
+        &HeldFolders::default(),
+        folder.path(),
+        "elements/search".into(),
+        "elements/lookup".into(),
+        Vec::new(),
+        folder.seen("elements/search"),
+        None,
+    ))
+    .expect("renames");
+    assert_eq!(mode("elements/lookup.md"), 0o600);
+}
+
 #[test]
 fn a_kind_change_in_place_moves_each_referrer_s_entry() {
     let folder = Folder::with(&[

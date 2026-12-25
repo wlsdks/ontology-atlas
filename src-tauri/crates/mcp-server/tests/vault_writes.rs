@@ -213,6 +213,63 @@ fn a_rename_moves_the_file_and_every_reference_to_it_and_answers_with_the_keys_t
     assert!(other.contains("[[minutes]]"), "{other}");
 }
 
+/// Links written from the note's own folder still lead to a note that moved to another folder, also
+/// while a third note has the same last name.
+#[test]
+fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder() {
+    let mut vault = Vault::start();
+    let note = |kind: &str, slug: &str, body: &str| {
+        format!("---\nkind: {kind}\nslug: {slug}\ntitle: {slug}\n---\n\n{body}\n")
+    };
+    for (kind, slug, body) in [
+        ("capability", "capabilities/cart", "Then [Pay](pay.md)."),
+        ("element", "elements/cart", "The stored rows."),
+        (
+            "domain",
+            "domains/shop",
+            "[Cart](../capabilities/cart.md#pay) [rows](../elements/cart.md)",
+        ),
+        (
+            "capability",
+            "capabilities/pay",
+            "[Cart](./cart.md) and [again](cart.md)",
+        ),
+    ] {
+        vault.plant(&format!("{slug}.md"), &note(kind, slug, body));
+    }
+    let answer = vault.call(
+        "rename_concept",
+        r#"{"oldSlug":"capabilities/cart","newSlug":"elements/basket","confirm":true}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let basket = vault.file("elements/basket.md").expect("the moved note");
+    assert!(basket.contains("[Pay](../capabilities/pay.md)"), "{basket}");
+    let shop = vault.file("domains/shop.md").expect("the domain");
+    assert!(
+        shop.contains("[Cart](../elements/basket.md#pay) [rows](../elements/cart.md)"),
+        "{shop}"
+    );
+    let pay = vault.file("capabilities/pay.md").expect("the capability");
+    assert!(
+        pay.contains("[Cart](../elements/basket.md) and [again](../elements/basket.md)"),
+        "{pay}"
+    );
+    let answer = vault.call(
+        "rename_concept",
+        r#"{"oldSlug":"elements/basket","newSlug":"domains/basket","newKind":"domain","confirm":true}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let basket = vault.file("domains/basket.md").expect("the moved note");
+    assert!(basket.contains("[Pay](../capabilities/pay.md)"), "{basket}");
+    let answer = vault.call(
+        "rename_concept",
+        r#"{"oldSlug":"domains/basket","newSlug":"basket","newKind":"element","domain":"domains/shop","confirm":true}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let basket = vault.file("basket.md").expect("the moved note");
+    assert!(basket.contains("[Pay](capabilities/pay.md)"), "{basket}");
+}
+
 /// A file already named like a Windows device is a file to look after, not one to refuse: a rename
 /// reaches it as a referrer, and it can be renamed and deleted. Only a new file takes the name
 /// `nul` or `aux` from nobody.

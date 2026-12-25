@@ -6,6 +6,7 @@
 //! the starter body comes from ([`crate::starter_body`]) is what tells a filled slot from an empty
 //! one.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -146,25 +147,20 @@ pub(crate) fn is_title_line(line: &str) -> bool {
         .is_some_and(is_whitespace)
 }
 
-/// A trimmed line that opens or closes fenced code; a `##` between two of them is no heading.
-pub(crate) fn is_fence_line(line: &str) -> bool {
-    line.starts_with("```") || line.starts_with("~~~")
-}
-
 fn parse_sections(body: &str) -> BodySections {
     let mut lead = Vec::new();
     let mut sections: Vec<Section> = Vec::new();
     let mut in_section = false;
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for raw in body.split('\n') {
         let line = trim(raw);
-        if is_fence_line(line) {
-            fenced = !fenced;
-            continue;
-        }
-        if fenced {
-            push_line(&mut lead, &mut sections, in_section, line);
-            continue;
+        match fences.read(line) {
+            FencedLine::Mark => continue,
+            FencedLine::Code => {
+                push_line(&mut lead, &mut sections, in_section, line);
+                continue;
+            }
+            FencedLine::Outside => {}
         }
         if let Some(heading) = section_heading(line) {
             sections.push(Section {

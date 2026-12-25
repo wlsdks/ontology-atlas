@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::classify::is_test_folder;
 use crate::{FixVerdict, NotRunReason, WorkaroundFinding};
 
 /// The word that opens the checking conversation's result line.
@@ -67,9 +68,7 @@ pub fn check_kind(path: &str) -> Option<CheckKind> {
     let test_name = name.split('.').any(|part| matches!(part, "test" | "spec"))
         || name.ends_with("_test.rs")
         || name.ends_with("_tests.rs");
-    let test_folder = folders
-        .iter()
-        .any(|folder| matches!(*folder, "tests" | "__tests__"));
+    let test_folder = folders.iter().any(|folder| is_test_folder(folder));
     (test_name || test_folder).then_some(CheckKind::Test)
 }
 
@@ -88,6 +87,19 @@ pub fn parse_check_line(text: &str) -> Option<CheckLine> {
     (!parsed.check.trim().is_empty()).then_some(parsed)
 }
 
+/// Whether `command` holds `word` and not only as part of a longer one, as `a` is part of `vitest`.
+fn names_whole(command: &str, word: &str) -> bool {
+    let continues = |character: char| character.is_alphanumeric() || "_-".contains(character);
+    !word.is_empty()
+        && command.match_indices(word).any(|(at, _)| {
+            let before = command.get(..at).and_then(|head| head.chars().next_back());
+            let after = command
+                .get(at + word.len()..)
+                .and_then(|tail| tail.chars().next());
+            !before.is_some_and(continues) && !after.is_some_and(continues)
+        })
+}
+
 /// Whether the line's command runs a check the fix added: it names one of the test files by path
 /// or file name, or, when the fix changed lint configuration or rules, it runs a linter.
 pub fn names_a_check(line: &CheckLine, check_files: &[String]) -> bool {
@@ -99,7 +111,7 @@ pub fn names_a_check(line: &CheckLine, check_files: &[String]) -> bool {
             _ => {
                 line.check.contains(file.as_str())
                     || line.check.contains(name)
-                    || (!stem.is_empty() && line.check.contains(stem))
+                    || names_whole(&line.check, stem)
             }
         }
     })
@@ -470,6 +482,18 @@ mod tests {
             &checked(CheckOutcome::Fail, CheckOutcome::Pass),
             &files
         ));
+    }
+
+    #[test]
+    fn a_short_test_name_is_not_named_by_a_command_that_only_holds_its_letters() {
+        let files = vec!["src/a.test.ts".to_string()];
+        let running = |check: &str| CheckLine {
+            check: check.to_string(),
+            old: CheckOutcome::Fail,
+            new: CheckOutcome::Pass,
+        };
+        assert!(names_a_check(&running("pnpm vitest run a"), &files));
+        assert!(!names_a_check(&running("cargo build"), &files));
     }
 
     #[test]

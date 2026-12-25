@@ -173,11 +173,20 @@ fn continuity_excluded(relative: &str, target: Option<&str>, archive_prefix: Opt
     target == Some(relative) || archive_prefix.is_some_and(|prefix| relative.starts_with(prefix))
 }
 
+/// The files of a repository without the target and the archive, all from one look.
+struct ContinuityObservation {
+    fingerprint: String,
+    is_truncated: bool,
+    /// Whether Git lists any of them as changed.
+    is_dirty: bool,
+    files: Vec<String>,
+}
+
 fn git_continuity_observation(
     repo_root: &Path,
     target: Option<&str>,
     archive_prefix: Option<&str>,
-) -> Result<(String, bool, Vec<String>), String> {
+) -> Result<ContinuityObservation, String> {
     let listing = run_source_git(
         repo_root,
         &[
@@ -239,15 +248,16 @@ fn git_continuity_observation(
             dirty_paths.contains(relative),
         )?;
     }
-    for row in visible_status {
-        inventory.hasher.update(&row);
+    for row in &visible_status {
+        inventory.hasher.update(row);
         inventory.hasher.update([0]);
     }
-    Ok((
-        format!("sha256:{}", lower_hex(&inventory.hasher.finalize())),
-        inventory.truncated,
-        inventory.files,
-    ))
+    Ok(ContinuityObservation {
+        fingerprint: format!("sha256:{}", lower_hex(&inventory.hasher.finalize())),
+        is_truncated: inventory.truncated,
+        is_dirty: !visible_status.is_empty(),
+        files: inventory.files,
+    })
 }
 
 #[tauri::command(async)]
@@ -287,37 +297,21 @@ pub fn inspect_project_source_continuity(
             }
             value
         });
-        let (fingerprint, truncated, files) = git_continuity_observation(
+        let ContinuityObservation {
+            fingerprint,
+            is_truncated,
+            is_dirty,
+            files,
+        } = git_continuity_observation(
             &repo_root,
             relative_target.as_deref(),
             relative_archive.as_deref(),
         )?;
-        if truncated {
+        if is_truncated {
             return Err("meaning transition continuity inventory is truncated".into());
         }
         let head = run_source_git(&repo_root, &["rev-parse", "HEAD"])?;
         let revision = String::from_utf8_lossy(&head).trim().to_string();
-        let status = run_source_git(
-            &repo_root,
-            &[
-                "status",
-                "--porcelain=v1",
-                "--no-renames",
-                "-z",
-                "--untracked-files=all",
-            ],
-        )?;
-        let visible_dirty = status
-            .split(|byte| *byte == 0)
-            .filter(|row| !row.is_empty())
-            .any(|row| {
-                let relative = status_path(row).unwrap_or_default();
-                !continuity_excluded(
-                    &relative,
-                    relative_target.as_deref(),
-                    relative_archive.as_deref(),
-                )
-            });
         let canonical = repo_root.to_string_lossy().to_string();
         Ok(ProjectSourceContinuityInspection {
             source: ProjectSourceInspection {
@@ -326,7 +320,7 @@ pub fn inspect_project_source_continuity(
                 kind: "git".into(),
                 revision,
                 fingerprint,
-                dirty: Some(visible_dirty),
+                dirty: Some(is_dirty),
                 truncated: false,
                 files,
             },

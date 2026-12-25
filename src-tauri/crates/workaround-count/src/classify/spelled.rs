@@ -19,7 +19,7 @@ impl Spelled {
                 .iter()
                 .any(|name| source.contains(name)),
             catches: spells_a_catch(source),
-            comments: comment_rules().iter().any(|(_, test)| {
+            comments: comment_rules().any(|(_, test)| {
                 let CommentTest::Directive { prefix } = test;
                 source.contains(prefix.as_str())
             }),

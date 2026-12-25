@@ -157,8 +157,9 @@ fn add_relation(
     };
     require_why_fits(member(members, "why"), &format!("{at}why"), refused_whole)?;
     let view = VaultView::read(permit)?;
-    let canonical_from = view.resolve(from)?;
-    let canonical_to = view.resolve(to)?;
+    let references = view.references();
+    let canonical_from = references.slug_of(from)?;
+    let canonical_to = references.slug_of(to)?;
     let from_kind = kind_of(&view, Some(canonical_from.as_deref().unwrap_or(from)));
     let to_kind = kind_of(&view, Some(canonical_to.as_deref().unwrap_or(to)));
     let typed = (requested == "contains")
@@ -200,7 +201,6 @@ fn add_relation(
     }
     known.matched(&guard);
     let fields = NodeFields::from_frontmatter(opened.source.document.frontmatter());
-    let resolver = view.references();
     let found = known.tokens_of(&guard);
     let unchanged = |notice: Option<&String>| {
         Fields::new()
@@ -225,7 +225,7 @@ fn add_relation(
     let refused = |refusal: EditRefusal| entry_refusal(&canonical_from, &refusal);
     let mut removed_note = None;
     let (text, wrote_notice) = if key == "domain" {
-        if exists(&fields, "domain", &canonical_to, &resolver) {
+        if exists(&fields, "domain", &canonical_to, &references) {
             return Ok(RelationRow {
                 row: unchanged(None),
                 from: canonical_from,
@@ -244,8 +244,8 @@ fn add_relation(
             None,
         )
     } else {
-        let already = exists(&fields, key, &canonical_to, &resolver)
-            || (typed.is_some() && exists(&fields, "contains", &canonical_to, &resolver));
+        let already = exists(&fields, key, &canonical_to, &references)
+            || (typed.is_some() && exists(&fields, "contains", &canonical_to, &references));
         if already {
             return Ok(RelationRow {
                 row: unchanged(notice.as_ref()),
@@ -264,11 +264,11 @@ fn add_relation(
             remove: None,
             add: Some(&canonical_to),
         };
-        let mut text = edit_relation(raw, key, &edit, &resolver).map_err(refused)?;
+        let mut text = edit_relation(raw, key, &edit, &references).map_err(refused)?;
         if let Some(why) = &why {
-            let held = notes_about(&opened.source.document, &canonical_to, &resolver);
+            let held = notes_about(&opened.source.document, &canonical_to, &references);
             if let Some(replaced) = replaced_note(&held, &canonical_to, why) {
-                let before = notes_about(&known.found.document, &canonical_to, &resolver);
+                let before = notes_about(&known.found.document, &canonical_to, &references);
                 // A note an earlier row of this call wrote is the caller's own, while nobody else
                 // has changed the file since the call read it.
                 let is_the_calls = known.ours.is_some() && texts_of(&before) != texts_of(&held);

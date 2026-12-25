@@ -313,8 +313,12 @@ fn depth_message(
     let surveyed = survey
         .as_deref()
         .filter(|survey| !survey.collection.units.is_empty());
+    let with_bodies = documents
+        .iter()
+        .map(LoadedDocument::with_its_body)
+        .collect::<Result<Vec<_>, _>>()?;
     let depth = measure_build_depth(&BuildDepthInput {
-        documents,
+        documents: &with_bodies,
         survey: surveyed,
         reads: reads.as_ref(),
         source: surveyed.and(source),
@@ -578,7 +582,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     };
     let graph = call
         .compiled_graph()
-        .read(call)
+        .of(view.documents())
         .map_err(|error| ToolError::failed(error.to_string()))?;
     let validation = ValidationCounts {
         error_files: report.list.summary.error_files,
@@ -586,7 +590,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         path_drifts: report.frame.path_drift.drifts.len(),
     };
     let structure = structure_readiness(&graph, validation);
-    let context = project_meaning_context(call, &graph, &documents, &slug, Some(&project_body));
+    let context = project_meaning_context(call, &graph, &documents, &slug, Some(&project_body))?;
     let inventory = match (&context.graph_hash, &context.inventory) {
         (Some(_), Ok(inventory)) => inventory,
         (_, Err(unavailable)) => {
@@ -767,7 +771,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let after = after
             .as_ref()
             .map_or(documents.as_slice(), VaultView::documents);
-        let fresh = project_meaning_context(call, &graph, after, &slug, Some(&stored_body));
+        let fresh = project_meaning_context(call, &graph, after, &slug, Some(&stored_body))?;
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
         read_meaning_assessment(

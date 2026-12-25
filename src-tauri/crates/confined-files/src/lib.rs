@@ -34,6 +34,7 @@ pub mod fault_points;
 #[cfg(unix)]
 pub mod folder_entries;
 mod format_folders;
+mod free_name;
 #[cfg(windows)]
 mod held_folder;
 mod held_profile;
@@ -95,7 +96,7 @@ pub use format_folders::{
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
 pub use literal_path::verbatim_path;
-pub use markdown_walk::utf16_order;
+pub use markdown_walk::{RawSourceListing, utf16_order};
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
@@ -152,7 +153,7 @@ pub use stored_record::{
 };
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
-    next_create_temporary_name, next_unguessable_temporary_name,
+    next_unguessable_temporary_name,
 };
 pub use vault_root::{
     ConfinedPath, MarkdownListing, SlugError, TOP_FILE_MAX_BYTES, VaultRoot, WritablePath,

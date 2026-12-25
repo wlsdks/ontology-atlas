@@ -1,11 +1,12 @@
 //! Which source lines decide something: a condition, a branch, a throw or a literal default, and
 //! the literal constants a file declares at module level. A symbol's context is ranked by them.
 
+use answer_format::whitespace::is_whitespace;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use repository_survey::{is_js_space, js_regex};
+use repository_survey::js_regex;
 
 use crate::source_lines::Lines;
 
@@ -56,7 +57,7 @@ fn has_ternary(line: &str) -> bool {
     let space = |index: Option<usize>| {
         index
             .and_then(|index| characters.get(index))
-            .is_some_and(|character| is_js_space(*character))
+            .is_some_and(|character| is_whitespace(*character))
     };
     let mut colon: Option<usize> = None;
     for index in (1..characters.len()).rev() {
@@ -146,7 +147,7 @@ pub fn constants_of(lines: Lines<'_>) -> HashMap<String, usize> {
             continue;
         }
         if let Some(name) = CONSTANT
-            .captures(line.trim_matches(is_js_space))
+            .captures(line.trim_matches(is_whitespace))
             .and_then(|found| found.get(1))
         {
             constants

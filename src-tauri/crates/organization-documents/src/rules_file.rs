@@ -11,8 +11,8 @@ use std::io;
 
 use atlas_contract::{Count, wire};
 use confined_files::VaultRoot;
-use icu_normalizer::ComposingNormalizerBorrowed;
 use vault_document::Document;
+use vault_document::nfc;
 
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
@@ -816,7 +816,7 @@ fn free_path(
 /// The person's words with every kind of line break one `\n`, composed (NFC), without control
 /// characters, spaces at a line's end, or empty lines around them.
 fn words_of(typed: &str) -> String {
-    let composed = ComposingNormalizerBorrowed::new_nfc().normalize(typed);
+    let composed = nfc(typed);
     let unified = composed.replace("\r\n", "\n").replace(
         ['\r', '\u{B}', '\u{C}', '\u{85}', '\u{2028}', '\u{2029}'],
         "\n",

@@ -234,12 +234,63 @@ pub fn get_current_branch(repo_root: &Path) -> Result<Option<String>, String> {
 /// full ref: a local branch named `origin/x` makes Git shorten the remote one to `remotes/origin/x`.
 pub fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, String> {
     let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"])?;
-    Ok(full.map(|full| {
-        full.strip_prefix("refs/remotes/")
-            .or_else(|| full.strip_prefix("refs/heads/"))
-            .unwrap_or(&full)
-            .to_string()
-    }))
+    Ok(full.as_deref().map(short_upstream))
+}
+
+fn short_upstream(full: &str) -> String {
+    full.strip_prefix("refs/remotes/")
+        .or_else(|| full.strip_prefix("refs/heads/"))
+        .unwrap_or(full)
+        .to_string()
+}
+
+/// Where a branch stands, all from one run of Git.
+#[derive(Debug, PartialEq, Eq)]
+pub struct CheckedOutBranch {
+    pub head: String,
+    pub short_head: String,
+    /// As [`get_upstream_ref`] names it.
+    pub upstream: Option<String>,
+    /// As of the last fetch. `None` without an upstream.
+    pub ahead: Option<usize>,
+    pub behind: Option<usize>,
+}
+
+impl CheckedOutBranch {
+    /// `None` when Git lists no branch spelled as `branch`, a full ref: it has no commit, or a disk
+    /// that ignores case checked it out by another spelling. Git also lists `feat/x` for `feat`.
+    pub fn read(repo_root: &Path, branch: &str) -> Result<Option<Self>, String> {
+        let row = "--format=%(refname)%00%(objectname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)";
+        let listed = run_git(repo_root, &["for-each-ref", row, branch])?;
+        if !listed.success {
+            let said = first_nonempty_line(&listed.stderr);
+            return Err(coded("git-command-failed", said.unwrap_or_default()));
+        }
+        Ok(listed
+            .stdout
+            .lines()
+            .filter_map(|row| row.split_once('\0'))
+            .find(|(listed_ref, _)| *listed_ref == branch)
+            .and_then(|(_, facts)| Self::of_facts(facts)))
+    }
+
+    fn of_facts(facts: &str) -> Option<Self> {
+        let [head, short_head, upstream, track] = facts.split('\0').collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        let follows = !upstream.is_empty() && track != "gone";
+        let count = |word: &str| {
+            let told = track.split(", ").find_map(|part| part.strip_prefix(word));
+            told.map_or(Some(0), |count| count.trim().parse().ok())
+        };
+        Some(Self {
+            head: head.to_string(),
+            short_head: short_head.to_string(),
+            upstream: follows.then(|| short_upstream(upstream)),
+            ahead: follows.then(|| count("ahead")).flatten(),
+            behind: follows.then(|| count("behind")).flatten(),
+        })
+    }
 }
 
 /// As of the last fetch, so the screen needs a separate Fetch to refresh them. A vanished upstream
@@ -262,7 +313,7 @@ pub fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
         return Ok(Some(hash.to_string()));
     }
     // Before its first commit a branch is checked out that no list of branches holds.
-    if let Some(branch) = answer(repo_root, &["symbolic-ref", "-q", "HEAD"])? {
+    if let Some(branch) = checked_out_ref(repo_root)? {
         let same = ["for-each-ref", "--format=%(refname)", &branch];
         let same = run_git(repo_root, &same)?;
         if same.success && !same.stdout.lines().any(|name| name == branch) {
@@ -291,9 +342,13 @@ pub fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, Strin
     Ok(OperationInProgress::in_git_dir(Path::new(git_dir)))
 }
 
-/// `git symbolic-ref -q HEAD` fails exactly then.
+/// The full ref of the branch `HEAD` is on, with or without a commit; `None` on a detached head.
+pub fn checked_out_ref(repo_root: &Path) -> Result<Option<String>, String> {
+    answer(repo_root, &["symbolic-ref", "-q", "HEAD"])
+}
+
 pub fn is_head_detached(repo_root: &Path) -> Result<bool, String> {
-    Ok(!run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])?.success)
+    Ok(checked_out_ref(repo_root)?.is_none())
 }
 
 pub fn get_head_short_hash(repo_root: &Path) -> Result<Option<String>, String> {

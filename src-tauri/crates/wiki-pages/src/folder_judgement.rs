@@ -26,8 +26,7 @@ struct Entry<'a> {
     slug: &'a str,
     links: &'a [(String, usize)],
     sources: HashSet<&'a str>,
-    /// The sources in the page's own order, the first being the primary.
-    ordered_sources: &'a [String],
+    /// The first source the page lists.
     primary: Option<&'a str>,
 }
 
@@ -61,7 +60,6 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
             slug: page.path.strip_suffix(".md").unwrap_or(page.path),
             links: page.links,
             sources: page.sources.iter().map(String::as_str).collect(),
-            ordered_sources: page.sources,
             primary: page.sources.first().map(String::as_str),
         })
         .collect();
@@ -120,15 +118,13 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
         let listing = listed_by.get(primary).map_or(&[][..], Vec::as_slice);
         let mut partners = listing.len().saturating_sub(1);
         let mut lists: Vec<&[usize]> = vec![listing];
-        for source in entry.ordered_sources {
+        for &source in &entry.sources {
             if source == primary {
                 continue;
             }
-            let written = primary_of
-                .get(source.as_str())
-                .map_or(&[][..], Vec::as_slice);
+            let written = primary_of.get(source).map_or(&[][..], Vec::as_slice);
             let own = primary_listing
-                .get(&(source.as_str(), primary))
+                .get(&(source, primary))
                 .copied()
                 .unwrap_or(0);
             partners = (partners + written.len()).saturating_sub(own);
@@ -298,6 +294,23 @@ mod tests {
             ]
         );
         assert_eq!(found[0][0].line, Some(12));
+    }
+
+    #[test]
+    fn a_source_listed_twice_counts_its_pages_once() {
+        let listed =
+            |sources: &[&str]| -> Vec<String> { sources.iter().map(ToString::to_string).collect() };
+        let once = listed(&["sources/a.md", "sources/b.md"]);
+        let twice = listed(&["sources/a.md", "sources/b.md", "sources/b.md"]);
+        let of_b = listed(&["sources/b.md"]);
+        let told = |first: &[String]| {
+            let others: Vec<String> = (0..12).map(|page| format!("wiki/b{page}.md")).collect();
+            let pages: Vec<FolderPage<'_>> = std::iter::once(page("wiki/a.md", first, &[]))
+                .chain(others.iter().map(|path| page(path, &of_b, &[])))
+                .collect();
+            judge_folder(&pages).swap_remove(0)
+        };
+        assert_eq!(told(&twice), told(&once));
     }
 
     #[test]

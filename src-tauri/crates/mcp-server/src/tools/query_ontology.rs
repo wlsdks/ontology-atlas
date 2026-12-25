@@ -355,12 +355,10 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             })?;
         graph = project_graph;
         // The project's scope is judged in the whole graph, as `health` judges it.
-        brief_meaning = project.as_deref().map(|slug| {
-            (
-                slug.to_string(),
-                project_meaning_context(context, &whole, documents, slug, None),
-            )
-        });
+        if let Some(slug) = &project {
+            let meaning = project_meaning_context(context, &whole, documents, slug, None)?;
+            brief_meaning = Some((slug.clone(), meaning));
+        }
         request.project = project;
     }
     let mut answer = ontology_graph::run_query(&graph, &request)

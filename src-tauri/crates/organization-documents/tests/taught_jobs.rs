@@ -951,3 +951,30 @@ fn only_a_work_document_of_the_folder_is_a_work() {
         assert_eq!(works.work(path), None, "{path}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_read_log_that_cannot_be_read_is_a_problem_and_calls_no_source_unread() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = Folder::new();
+    folder.plant("sources/minutes.md", "Minutes.\n");
+    folder.plant("organization/_log.md", "- read sources/minutes.md\n");
+    let log = folder.root().path().join("organization/_log.md");
+    std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&log).is_ok() {
+        return; // Root reads every file.
+    }
+    let read = read_folder(&folder.root());
+    let today = organization_documents::organization_today(
+        &read,
+        &day("2026-12-24"),
+        Some("2026-12-23"),
+        None,
+    );
+    assert_eq!(today.calm, None, "what arrived is not known");
+    let shown = serde_json::to_value(overview(&read, &day("2026-12-24"))).unwrap();
+    assert_eq!(shown["sourcesUnread"], serde_json::json!([]));
+    assert_eq!(shown["problems"][0]["where"], "organization/_log");
+    assert_eq!(shown["problems"][0]["code"], "unreadable");
+}

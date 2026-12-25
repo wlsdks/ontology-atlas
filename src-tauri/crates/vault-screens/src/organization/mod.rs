@@ -481,7 +481,7 @@ pub async fn organization_log_read(
     }
     let vault = open(&root_path)?;
     let prepared = run_on(Pool::Folder, move || {
-        let listed: BTreeSet<String> = vault.raw_source_paths().into_iter().collect();
+        let listed: BTreeSet<String> = vault.raw_source_paths().paths.into_iter().collect();
         let sources: BTreeSet<String> = sources
             .iter()
             .map(|source| composed_name(source).into_owned())

@@ -2,7 +2,7 @@
 //! should become nodes, references that point at nothing, nodes that belong to no domain, domains
 //! with nothing in them, capabilities that never reach code, and bridge nodes that group nothing.
 //!
-//! Every group counts all its candidates and writes only the first `limit`, so a vault of fifty
+//! Every group counts all its candidates and writes only the ones wanted, so a vault of fifty
 //! thousand dangling references costs a count, not fifty thousand rows.
 
 use std::collections::HashSet;
@@ -12,7 +12,7 @@ use serde::Serialize;
 use vault_document::frontmatter::Value;
 use vault_document::starter_body::starter_body;
 
-use super::ignored_references::is_ignored;
+use super::ignored_references::IgnoredReferences;
 use super::proposed_action::{ConceptRow, ProposedAction};
 use super::reference_repair::{near_match_slug, suggested_slug, title_from_reference};
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
@@ -21,6 +21,7 @@ use crate::query::domain_lookup::named_domain;
 use crate::query::node_mask::NodeMask;
 use crate::query::node_summary::NodeSummary;
 use crate::query::walks::row_page::RowPage;
+use crate::query::wanted_rows::WantedRows;
 
 /// A candidate that names one node and says why.
 #[derive(Serialize)]
@@ -91,8 +92,9 @@ impl<'a> ExternalElements<'a> {
 pub fn external_elements<'a>(
     graph: &'a CompiledGraph,
     ignore_patterns: &[String],
-    limit: usize,
+    wanted: WantedRows<'_>,
 ) -> ExternalElements<'a> {
+    let ignored_references = IgnoredReferences::of(ignore_patterns);
     let mut ignored = 0;
     let mut kept: Vec<EdgeId> = Vec::new();
     for id in graph.edge_ids() {
@@ -100,15 +102,14 @@ pub fn external_elements<'a>(
         if !edge.is_external() || edge.via != "elements" {
             continue;
         }
-        if is_ignored(ignore_patterns, &edge.reference) {
+        if ignored_references.cover(&edge.reference) {
             ignored += 1;
         } else {
             kept.push(id);
         }
     }
-    let rows = kept
-        .iter()
-        .take(limit)
+    let rows = wanted
+        .of(&kept, |id| graph.edge(*id).from)
         .map(|id| {
             let edge = graph.edge(*id);
             let source = graph.node(edge.from);
@@ -141,7 +142,7 @@ pub fn external_elements<'a>(
         })
         .collect();
     ExternalElements {
-        group: RowPage::new(kept.len(), limit, rows),
+        group: RowPage::partial(kept.len(), rows),
         ignored: Some(ignored).filter(|count| *count > 0),
     }
 }
@@ -187,17 +188,16 @@ pub struct DanglingReferenceRow<'a> {
 
 /// References that name no node and are not code. A near match gets `didYouMean` and no proposal
 /// to create a node, so following the proposal never makes a duplicate.
-pub fn dangling_references(
-    graph: &CompiledGraph,
-    limit: usize,
-) -> RowPage<DanglingReferenceRow<'_>> {
+pub fn dangling_references<'a>(
+    graph: &'a CompiledGraph,
+    wanted: WantedRows<'_>,
+) -> RowPage<DanglingReferenceRow<'a>> {
     let dangling: Vec<EdgeId> = graph
         .edge_ids()
         .filter(|id| graph.edge(*id).is_dangling())
         .collect();
-    let rows = dangling
-        .iter()
-        .take(limit)
+    let rows = wanted
+        .of(&dangling, |id| graph.edge(*id).from)
         .map(|id| {
             let edge = graph.edge(*id);
             let from = graph.node(edge.from).slug();
@@ -245,7 +245,7 @@ pub fn dangling_references(
             }
         })
         .collect();
-    RowPage::new(dangling.len(), limit, rows)
+    RowPage::partial(dangling.len(), rows)
 }
 
 fn concept_kind(kind: &str) -> &'static str {
@@ -257,15 +257,17 @@ fn concept_kind(kind: &str) -> &'static str {
 }
 
 /// Capabilities and elements with no domain of their own and nothing containing them.
-pub fn unassigned_nodes(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCandidate<'_>> {
+pub fn unassigned_nodes<'a>(
+    graph: &'a CompiledGraph,
+    wanted: WantedRows<'_>,
+) -> RowPage<NodeCandidate<'a>> {
     let unassigned: Vec<NodeId> = graph
         .node_ids()
         .filter(|id| matches!(graph.node(*id).kind(), "capability" | "element"))
         .filter(|id| named_domain(graph, *id).is_none() && !has_parent(graph, *id))
         .collect();
-    let rows = unassigned
-        .iter()
-        .take(limit)
+    let rows = wanted
+        .of(&unassigned, |id| *id)
         .map(|id| {
             NodeCandidate::about(
                 graph,
@@ -279,11 +281,14 @@ pub fn unassigned_nodes(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCand
             )
         })
         .collect();
-    RowPage::new(unassigned.len(), limit, rows)
+    RowPage::partial(unassigned.len(), rows)
 }
 
 /// Domains that contain no capability and no element.
-pub fn empty_domains(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCandidate<'_>> {
+pub fn empty_domains<'a>(
+    graph: &'a CompiledGraph,
+    wanted: WantedRows<'_>,
+) -> RowPage<NodeCandidate<'a>> {
     let empty: Vec<NodeId> = graph
         .node_ids()
         .filter(|id| graph.node(*id).kind() == "domain")
@@ -293,9 +298,8 @@ pub fn empty_domains(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCandida
                 .any(|link| matches!(graph.node(link.next).kind(), "capability" | "element"))
         })
         .collect();
-    let rows = empty
-        .iter()
-        .take(limit)
+    let rows = wanted
+        .of(&empty, |id| *id)
         .map(|id| {
             NodeCandidate::about(
                 graph,
@@ -309,15 +313,15 @@ pub fn empty_domains(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCandida
             )
         })
         .collect();
-    RowPage::new(empty.len(), limit, rows)
+    RowPage::partial(empty.len(), rows)
 }
 
 /// Capabilities that never reach code: no canonical `path:` entry point and no `elements:` link
 /// to a node. Reported, never refused, so a behaviour can be named before its file is attached.
-pub fn capabilities_without_evidence(
-    graph: &CompiledGraph,
-    limit: usize,
-) -> RowPage<NodeCandidate<'_>> {
+pub fn capabilities_without_evidence<'a>(
+    graph: &'a CompiledGraph,
+    wanted: WantedRows<'_>,
+) -> RowPage<NodeCandidate<'a>> {
     let with_elements: HashSet<NodeId> = graph
         .edge_ids()
         .map(|id| graph.edge(id))
@@ -329,9 +333,8 @@ pub fn capabilities_without_evidence(
         .filter(|id| graph.node(*id).kind() == "capability")
         .filter(|id| graph.node(*id).path().is_none() && !with_elements.contains(id))
         .collect();
-    let rows = bare
-        .iter()
-        .take(limit)
+    let rows = wanted
+        .of(&bare, |id| *id)
         .map(|id| {
             NodeCandidate::about(
                 graph,
@@ -345,7 +348,7 @@ pub fn capabilities_without_evidence(
             )
         })
         .collect();
-    RowPage::new(bare.len(), limit, rows)
+    RowPage::partial(bare.len(), rows)
 }
 
 /// Whether a body is still the template `add_concepts` writes: it holds the template's prose
@@ -369,7 +372,7 @@ pub(super) fn is_starter_body(kind: &str, title: &str, body: &str) -> bool {
 pub fn unearned_nodes<'a>(
     graph: &'a CompiledGraph,
     starter_bodies: &NodeMask,
-    limit: usize,
+    wanted: WantedRows<'_>,
 ) -> RowPage<NodeCandidate<'a>> {
     let mut found: Vec<(NodeId, Option<NodeId>)> = Vec::new();
     for id in graph.node_ids() {
@@ -385,9 +388,8 @@ pub fn unearned_nodes<'a>(
             found.push((id, same_kind_parent));
         }
     }
-    let rows = found
-        .iter()
-        .take(limit)
+    let rows = wanted
+        .of(&found, |(id, _)| *id)
         .map(|(id, parent)| {
             let slug = graph.node(*id).slug();
             let reason = match parent {
@@ -402,5 +404,5 @@ pub fn unearned_nodes<'a>(
             NodeCandidate::about(graph, *id, "retire_unearned_node", 0.55, reason)
         })
         .collect();
-    RowPage::new(found.len(), limit, rows)
+    RowPage::partial(found.len(), rows)
 }

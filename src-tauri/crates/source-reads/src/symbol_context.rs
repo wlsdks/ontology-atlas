@@ -17,12 +17,12 @@ use std::sync::LazyLock;
 use regex::Regex;
 use repository_survey::js_regex;
 
-use crate::call_sites::call_sites_of;
+use crate::call_sites::SITES_KEPT;
 use crate::callees::{CalleeContext, callees_of};
 use crate::deciding_lines::{
     called_in_conditions, callee_bonus, constants_of, decides_line, deciding_count,
 };
-use crate::declaration_span::{Ends, declaration_end, enclosing_class};
+use crate::declaration_span::{Ends, declaration_end, enclosing_class, last_name};
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
 use crate::name_scans::returns_named;
 use crate::opened_file::OpenedFile;
@@ -39,7 +39,8 @@ use crate::source_row::{
 pub const CONTEXT_BYTES: i64 = 6 * 1024;
 const PART_LINES: usize = 60;
 const MAX_CALLERS: usize = 2;
-const CALLER_SITES: usize = 8;
+/// The callers a deciding line names.
+const CALLERS_NAMED: usize = 4;
 const GUARD_WINDOW: usize = 12;
 const WHOLE_CALLER: usize = 40;
 const OWNER_HEADER: usize = 30;
@@ -443,12 +444,6 @@ pub fn symbol_context(
         constants: RefCell::new(HashMap::new()),
     };
     let body_decides = deciding_count(lines_between(lines, declaration.line, body_end)) > 0;
-    let own_name = declaration
-        .name
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_string();
 
     // The owner: its header (a class docstring, fields with defaults) and its constructors.
     let owner = owner_of(lines, declarations, declaration);
@@ -519,10 +514,12 @@ pub fn symbol_context(
     }
 
     // The callers: the guard around each call, or the whole caller when it is short.
-    let found_sites = call_sites_of(environment.products(), &own_name, CALLER_SITES);
+    let found_sites = environment.call_sites(last_name(&declaration.name));
+    let mut sites_in_own_body = 0;
     let mut caller_rows: Vec<CallerRow> = Vec::new();
     for (site_path, site_line) in &found_sites.sites {
         if site_path == path && *site_line >= declaration.line && *site_line <= body_end {
+            sites_in_own_body += 1;
             continue;
         }
         let Some(file) = builder.open(site_path) else {
@@ -532,6 +529,7 @@ pub fn symbol_context(
             continue;
         };
         if site_path == path && caller.line == declaration.line {
+            sites_in_own_body += 1;
             continue;
         }
         let key = format!("{site_path}\0{}", caller.line);
@@ -556,7 +554,7 @@ pub fn symbol_context(
         .collect();
     if !caller_rows.is_empty()
         && caller_rows.len() <= MAX_CALLERS
-        && found_sites.total <= CALLER_SITES
+        && found_sites.total <= SITES_KEPT
     {
         for row in &caller_rows {
             let start = row.caller.line;
@@ -930,17 +928,19 @@ pub fn symbol_context(
     {
         let named: Vec<String> = caller_sites
             .iter()
-            .take(4)
+            .take(CALLERS_NAMED)
             .map(|row| format!("{} ({}:L{})", row.name, row.path, row.line))
             .collect();
         let first = caller_sites.first();
-        let more = if found_sites.total > caller_sites.len() {
-            format!(
-                " and {} more call sites",
-                found_sites.total - caller_sites.len()
-            )
-        } else {
-            String::new()
+        let sites_told: usize = caller_rows
+            .iter()
+            .take(CALLERS_NAMED)
+            .map(|row| row.sites.len())
+            .sum();
+        let more = match found_sites.total - sites_in_own_body - sites_told {
+            0 => String::new(),
+            1 => " and 1 more call site".to_string(),
+            untold => format!(" and {untold} more call sites"),
         };
         deciding = first.map(|first| {
             format!(

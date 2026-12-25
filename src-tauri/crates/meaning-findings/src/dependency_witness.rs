@@ -92,35 +92,44 @@ enum WitnessRead {
         below_root: PathBuf,
         text: String,
     },
-    TooLarge {
+    NotRead {
         path: String,
+        why: String,
     },
 }
 
 impl WitnessRead {
     fn path(&self) -> &str {
         match self {
-            Self::Text { path, .. } | Self::TooLarge { path } => path,
+            Self::Text { path, .. } | Self::NotRead { path, .. } => path,
         }
     }
 }
 
 fn read_witness(source: &dyn SourceFiles, place: &RepositoryPath) -> Option<WitnessRead> {
     let absolute = source.root().join(&place.below_root);
-    if source.kind(&absolute).ok()? != Some(EntryKind::File) {
-        return None;
-    }
     let path = place.written.as_str();
-    match source.read_text(&absolute) {
+    let read = match source.kind(&absolute) {
+        Ok(Some(EntryKind::File)) => source.read_text(&absolute),
+        Ok(_) => return None,
+        Err(refused) => Err(refused),
+    };
+    match read {
         Ok(text) => Some(WitnessRead::Text {
             path: path.to_string(),
             below_root: place.below_root.clone(),
             text: text.into_owned(),
         }),
-        Err(SourceReadError::Refused(Refusal::FileOverSizeLimit)) => Some(WitnessRead::TooLarge {
+        Err(SourceReadError::Refused(refusal)) => Some(WitnessRead::NotRead {
             path: path.to_string(),
+            why: if refusal == Refusal::FileOverSizeLimit {
+                let mebibytes = WITNESS_TEXT_MAX_BYTES / 1024 / 1024;
+                format!("is larger than {mebibytes} MiB")
+            } else {
+                "could not be read".to_string()
+            },
         }),
-        Err(_) => None,
+        Err(SourceReadError::Absent) => None,
     }
 }
 
@@ -169,10 +178,12 @@ fn file_stem(path: &str) -> &str {
 }
 
 /// The names an import of `path` carries: `src/shared/nav.ts` is `nav`; a module root answers to
-/// its folder too (`src/export/mod.rs` is `use crate::export`, `pkg/__init__.py` is `import pkg`).
+/// its folder too (`src/export/mod.rs` is `use crate::export`, `pkg/__init__.py` is `import pkg`),
+/// and so does any Go file, since a Go import names the folder.
 fn witness_names_for(path: &str) -> Vec<String> {
     let stem = file_stem(path);
-    if !MODULE_ROOT_NAMES.contains(&stem) {
+    let is_named_by_folder = MODULE_ROOT_NAMES.contains(&stem) || path.ends_with(".go");
+    if !is_named_by_folder {
         return vec![stem.to_string()];
     }
     let folder = path
@@ -283,15 +294,9 @@ fn witnesses(
 }
 
 fn unjudged_message(slug: &str, target: &str, unread: &[String]) -> String {
-    let mebibytes = WITNESS_TEXT_MAX_BYTES / 1024 / 1024;
-    let named = unread
-        .iter()
-        .map(|path| format!("`{path}`"))
-        .collect::<Vec<_>>()
-        .join(" and ");
-    let verb = if unread.len() > 1 { "are" } else { "is" };
     format!(
-        "\"{slug}\" declares a dependency on \"{target}\", but {named} {verb} larger than {mebibytes} MiB, so the edge is not judged"
+        "\"{slug}\" declares a dependency on \"{target}\", but {}, so the edge is not judged",
+        unread.join(" and ")
     )
 }
 
@@ -376,10 +381,11 @@ pub fn dependency_witness_findings(
         }
         let mut unread: Vec<String> = Vec::new();
         for at in &reads {
-            if let Some(WitnessRead::TooLarge { path }) = opened.get(*at)
-                && !unread.contains(path)
-            {
-                unread.push(path.clone());
+            if let Some(WitnessRead::NotRead { path, why }) = opened.get(*at) {
+                let reason = format!("`{path}` {why}");
+                if !unread.contains(&reason) {
+                    unread.push(reason);
+                }
             }
         }
         let own_path = opened.first().map_or("", WitnessRead::path);
@@ -424,6 +430,10 @@ mod tests {
         assert_eq!(witness_names_for("src/export/mod.rs"), ["mod", "export"]);
         assert_eq!(witness_names_for("src/shared/nav.ts"), ["nav"]);
         assert_eq!(
+            witness_names_for("internal/order/service.go"),
+            ["service", "order"]
+        );
+        assert_eq!(
             words_of_specifier("./order/placement.ts"),
             ["", "", "order", "placement"]
         );
@@ -436,11 +446,16 @@ mod tests {
     /// The dependencies of `app/src/screen.ts` on `app/src/pay.ts` that nothing witnesses, with
     /// `why` as the note of the relation. The file that wires them is `app/wiring/w.ts`, and one
     /// outside the repository wires them too.
+    fn unwitnessed(why: &str) -> Vec<&'static str> {
+        unwitnessed_when(why, |_| ())
+    }
+
+    /// The same once `change` has touched the repository.
     #[expect(
         clippy::disallowed_methods,
         reason = "the test plants the repository the notes are about"
     )]
-    fn unwitnessed(why: &str) -> Vec<&'static str> {
+    fn unwitnessed_when(why: &str, change: impl Fn(&Path)) -> Vec<&'static str> {
         let base = tempfile::tempdir().expect("temp dir");
         let real = base.path().canonicalize().expect("real path");
         let write = |name: &str, text: &str| {
@@ -464,6 +479,7 @@ mod tests {
             "---\nkind: capability\npath: app/src/pay.ts\n---\n",
         );
         let repository = real.join("repository");
+        change(&repository);
         let root = ScanRoots::new(repository.clone(), repository.clone())
             .expect("roots")
             .allow(&repository, "rootPath")
@@ -476,7 +492,7 @@ mod tests {
             .iter()
             .find(|document| document.slug() == "screen")
             .expect("the screen's note");
-        dependency_witness_findings(
+        let codes = dependency_witness_findings(
             screen,
             &DiskSource::new(&root, 1024 * 1024),
             &cited,
@@ -484,7 +500,39 @@ mod tests {
         )
         .iter()
         .map(|finding| finding.code)
-        .collect()
+        .collect();
+        // A folder a test closed is opened, or its files outlive the test.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+
+            let open = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(real.join("repository/app/wiring"), open).expect("open");
+        }
+        codes
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test closes a file it planted"
+    )]
+    fn a_file_that_cannot_be_opened_leaves_the_edge_unjudged_and_is_no_proof_against_it() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        for closed in ["app/wiring/w.ts", "app/wiring"] {
+            let close = |repository: &Path| {
+                let closed = repository.join(closed);
+                std::fs::set_permissions(closed, std::fs::Permissions::from_mode(0o000))
+                    .expect("close");
+            };
+            assert_eq!(
+                unwitnessed_when("Wired in `app/wiring/w.ts`.", close),
+                ["dependency-unjudged"],
+                "{closed}"
+            );
+        }
     }
 
     #[test]

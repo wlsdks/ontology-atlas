@@ -65,7 +65,7 @@ pub use breadth_map::{
     UnitRow, build_breadth_map, render_breadth_map,
 };
 pub use git_ignored_paths::git_ignored_paths;
-pub use js_pattern::{is_js_space, js_regex, js_trim_end};
+pub use js_pattern::{js_regex, js_trim_end};
 pub use source_class::{SourceClass, UnreadReason, is_generated, names_written_code};
 pub use survey_areas::AreaLocator;
 pub use survey_cache::{SurveyAsked, SurveyCache};

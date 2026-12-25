@@ -91,8 +91,11 @@ pub(crate) fn framed(raw: &str) -> Result<String, EditRefusal> {
         RawShape::Unclosed => Err(EditRefusal::Unclosed),
         RawShape::Empty => Ok("---\n---\n\n".to_string()),
         RawShape::Plain => {
-            let body = document.body();
-            Ok(format!("---\n---\n\n{}", body.trim_start_matches('\n')))
+            let ending = document.line_ending();
+            let unmarked = raw.trim_start_matches('\u{FEFF}');
+            let (mark, _) = raw.split_at(raw.len() - unmarked.len());
+            let text = unmarked.trim_start_matches(['\r', '\n']);
+            Ok(format!("{mark}---{ending}---{ending}{ending}{text}"))
         }
     }
 }
@@ -266,6 +269,14 @@ mod tests {
         )
         .expect("edits");
         assert_eq!(edited, "---\nkind: domain\n---\n\n# Notes\n\ntext\n");
+        let windows = edit_frontmatter(
+            "\u{FEFF}# Notes\r\n\r\ntext\r\n",
+            &[KeyChange::set("kind", Setting::text("domain"))],
+        );
+        assert_eq!(
+            windows.as_deref(),
+            Ok("\u{FEFF}---\r\nkind: domain\r\n---\r\n\r\n# Notes\r\n\r\ntext\r\n")
+        );
         assert_eq!(
             edit_frontmatter("---\nkind: domain\n", &[KeyChange::remove("kind")]),
             Err(EditRefusal::Unclosed)

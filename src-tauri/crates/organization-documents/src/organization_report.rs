@@ -17,8 +17,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
+use vault_document::nfc;
 
 use crate::document_judgement::{Claim, MeasureClaim};
 use crate::folder_read::FolderRead;
@@ -252,9 +252,7 @@ fn same_file_key(path: &str) -> String {
     while let Some(rest) = path.strip_prefix("./") {
         path = rest;
     }
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(path)
-        .to_lowercase()
+    nfc(path).to_lowercase()
 }
 
 /// The files a `said` or `seen` claim cites, ruled out or set aside or not, by
@@ -273,8 +271,7 @@ fn spoken_sources(folder: &FolderRead) -> HashSet<String> {
 /// Words as compared for the own-words rule: composed (NFC), lower-cased, and only letters and
 /// digits, so spacing and punctuation never count.
 pub(crate) fn bare_words(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(text)
+    nfc(text)
         .to_lowercase()
         .chars()
         .filter(|character| character.is_alphanumeric())

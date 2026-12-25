@@ -18,6 +18,7 @@
 //! | Who is a node: mint, check, merge? | `identity.rs` |
 //! | Which key holds a relation and when does a stored reference name a node? | `relation_keys.rs` |
 //! | What moves when a node is renamed, merged or changes kind? | `backlink_rewrite.rs` |
+//! | Which note does a link written from a folder lead to? | `relative_links.rs` |
 //! | Is a file reserved for a person? | `reservation.rs` |
 //! | How does the app's editor save, and where does it differ from an agent's write? | `editor.rs` |
 //! | What slug does the app's editor give a title? | `editor_slug.rs` |
@@ -42,6 +43,7 @@ mod new_node;
 mod node_fields;
 mod patch_preview;
 mod relation_keys;
+mod relative_links;
 mod reservation;
 mod serialized_frontmatter;
 mod setting;
@@ -83,6 +85,7 @@ pub use relation_keys::{
     NameResolver, RelationEdit, WRITE_RELATION_TYPES, edit_relation, exists, notes_about,
     relation_key, typed_containment,
 };
+pub use relative_links::keep_links_of_moved_note;
 pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;
 pub use setting::Setting;

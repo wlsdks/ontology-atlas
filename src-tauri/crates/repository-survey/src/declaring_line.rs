@@ -2,7 +2,7 @@
 //! `function` or `func`. Plain substring tests, not a pattern built from the name, because a name
 //! comes from the repository and a 200,000-byte route would not compile as a pattern.
 
-use crate::js_pattern::is_js_space;
+use answer_format::whitespace::is_whitespace;
 
 const KEYWORDS: [&str; 4] = ["class", "def", "function", "func"];
 const QUOTES: [u8; 3] = *b"\"'`";
@@ -58,7 +58,7 @@ fn keyword_then_space(line: &str) -> Vec<bool> {
     for (at, character) in line.char_indices() {
         chained = chained || ends_with_keyword(line, bytes, at);
         let next = at + character.len_utf8();
-        chained = chained && is_js_space(character);
+        chained = chained && is_whitespace(character);
         if let Some(slot) = spaced.get_mut(next) {
             *slot = chained;
         }

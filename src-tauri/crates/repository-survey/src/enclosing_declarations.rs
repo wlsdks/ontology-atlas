@@ -5,11 +5,13 @@
 //! function. A text scan, as the survey's other readers: a brace inside a string can misjudge a
 //! line.
 
+use answer_format::whitespace::is_whitespace;
 use std::sync::LazyLock;
 
 use regex::Regex;
+use source_scan::rust_impl_subject;
 
-use crate::js_pattern::{is_js_space, js_regex, js_trim_end};
+use crate::js_pattern::{js_regex, js_trim_end};
 use crate::operator_language::OperatorLanguage;
 
 static GO_FUNC: LazyLock<Regex> = LazyLock::new(|| {
@@ -34,12 +36,16 @@ static JS_METHOD_HEAD: LazyLock<Regex> = LazyLock::new(|| {
 static JS_CLASS: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(r"^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)")
 });
+/// What may stand before a Rust item's own word.
+const RS_MODIFIERS: &str =
+    r#"(?:pub(?:\([^)]*\))?\s+)?(?:(?:default|const|async|unsafe|extern(?:\s+"[^"]*")?)\s+)*"#;
 static RS_FN: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)"));
-static RS_IMPL: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r"^impl(?:<[^>]*>)?\s+(?:[\w:]+\s+for\s+)?([A-Za-z_]\w*)"));
-static RS_TOP_ITEM: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r"^(?:pub\s+)?(?:fn|struct|enum|mod|trait)\b"));
+    LazyLock::new(|| js_regex(&format!(r"^\s*{RS_MODIFIERS}fn\s+([A-Za-z_]\w*)")));
+static RS_TOP_ITEM: LazyLock<Regex> = LazyLock::new(|| {
+    js_regex(&format!(
+        r"^{RS_MODIFIERS}(?:fn|struct|enum|union|mod|trait|type|static)\b"
+    ))
+});
 static RS_ATTRIBUTE_OR_COMMENT: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^\s*(?:#\[|//)"));
 static RUST_TEST_ATTRIBUTE: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r"^\s*#\[(?:(?:[\w:]+::)?test\b|cfg\(test\))"));
@@ -152,8 +158,11 @@ fn rust_declarations(lines: &[String]) -> Enclosures {
     let mut implementing: Option<String> = None;
     let mut test_attribute = false;
     for line in lines {
-        if let Some(head) = RS_IMPL.captures(line) {
-            implementing = head.get(1).map(|name| name.as_str().to_string());
+        let subject = Some(line)
+            .filter(|line| line.starts_with("impl") || line.starts_with("unsafe impl"))
+            .and_then(|line| rust_impl_subject(line));
+        if let Some(subject) = subject {
+            implementing = Some(subject.to_string());
         } else if RS_TOP_ITEM.is_match(line) {
             implementing = None;
         }
@@ -176,7 +185,7 @@ fn python_declarations(lines: &[String]) -> Enclosures {
     // Each open block: its indent, the function it is or sits in, and the nearest class.
     let mut open: Vec<(usize, Option<usize>, Option<String>)> = Vec::new();
     for line in lines {
-        if line.trim_matches(is_js_space).is_empty() {
+        if line.trim_matches(is_whitespace).is_empty() {
             found
                 .at_line
                 .push(open.last().and_then(|(_, definition, _)| *definition));
@@ -299,6 +308,22 @@ mod tests {
         assert!(found.at(3).is_some_and(|(_, held)| held.test));
         assert_eq!(name_at(&found, 6).as_deref(), Some("free"));
         assert!(found.at(6).is_some_and(|(_, held)| !held.test));
+    }
+
+    #[test]
+    fn a_rust_line_sits_in_a_function_whatever_stands_before_its_name() {
+        let text = "\
+fn first() {}
+impl<T: Into<String>> From<T> for Pump {
+    pub(crate) const unsafe fn drains() {}
+}
+pub(crate) struct Tank;
+pub const fn full() {}
+extern \"C\" fn called() {}";
+        let found = enclosing_declarations(&lines(text), OperatorLanguage::Rust);
+        assert_eq!(name_at(&found, 2).as_deref(), Some("Pump.drains"));
+        assert_eq!(name_at(&found, 5).as_deref(), Some("full"));
+        assert_eq!(name_at(&found, 6).as_deref(), Some("called"));
     }
 
     #[test]

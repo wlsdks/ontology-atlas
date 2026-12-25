@@ -4,7 +4,7 @@
 //! `contains`, `relates`); `isA` is stored under `broader:`, which no agent tool writes.
 
 use answer_format::whitespace::trim;
-use vault_document::Document;
+use vault_document::{Document, ReferenceIndex, Resolution};
 
 use crate::document_edit::EditRefusal;
 use crate::editor_slug::editor_slug;
@@ -40,10 +40,20 @@ fn last_segment(name: &str) -> &str {
     name.rsplit('/').next().unwrap_or(name)
 }
 
-/// Whether a stored name means `target`: the same path, or a bare name whose slug is the target's
+/// Whether a stored name leads to `target`: as the map reads it among `notes`, and by its spelling
+/// when no note has the name.
+fn names_target(notes: &ReferenceIndex<'_>, name: &str, target: &str) -> bool {
+    match notes.lookup(name) {
+        Resolution::Named(note, _) => note == target || notes.resolve(target) == Some(note),
+        Resolution::Ambiguous(..) => false,
+        Resolution::Unnamed => is_spelled_as(name, target),
+    }
+}
+
+/// Whether `name` is the same path as `target`, or a bare name whose slug is the target's
 /// last segment. Two different full paths never alias, or removing `elements/search` would also
 /// strip `capabilities/search`.
-fn names_target(name: &str, target: &str) -> bool {
+fn is_spelled_as(name: &str, target: &str) -> bool {
     let name = without_folder_prefix(name);
     let target = without_folder_prefix(target);
     if name == target {
@@ -56,8 +66,11 @@ fn names_target(name: &str, target: &str) -> bool {
 }
 
 /// The resolver `relation_keys` matches stored names with: a name meaning `target` resolves to it.
-fn resolver_for(target: &str) -> impl Fn(&str) -> Option<String> + '_ {
-    move |name: &str| names_target(name, target).then(|| target.to_string())
+fn resolver_for<'a>(
+    notes: &'a ReferenceIndex<'_>,
+    target: &'a str,
+) -> impl Fn(&str) -> Option<String> + 'a {
+    move |name: &str| names_target(notes, name, target).then(|| target.to_string())
 }
 
 /// The key a relation is written under; `contains` takes the typed list when the kinds have one.
@@ -102,8 +115,13 @@ fn source_kind(text: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-fn without_target(text: &str, keys: &[&str], target: &str) -> Result<String, EditRefusal> {
-    let resolver = resolver_for(target);
+fn without_target(
+    notes: &ReferenceIndex<'_>,
+    text: &str,
+    keys: &[&str],
+    target: &str,
+) -> Result<String, EditRefusal> {
+    let resolver = resolver_for(notes, target);
     let edit = RelationEdit {
         remove: Some(target),
         add: None,
@@ -113,9 +131,13 @@ fn without_target(text: &str, keys: &[&str], target: &str) -> Result<String, Edi
     })
 }
 
-fn without_notes_about(text: &str, target: &str) -> Result<String, EditRefusal> {
+fn without_notes_about(
+    notes: &ReferenceIndex<'_>,
+    text: &str,
+    target: &str,
+) -> Result<String, EditRefusal> {
     let keep = |name: &str| {
-        if names_target(name, target) {
+        if names_target(notes, name, target) {
             Kept::Gone
         } else {
             Kept::Same
@@ -125,9 +147,10 @@ fn without_notes_about(text: &str, target: &str) -> Result<String, EditRefusal> 
 }
 
 /// `raw` with the relation `to` written and, when `from` names another relation, that one taken
-/// away. `why` becomes the note about the target, written where a note about it already stands.
+/// away. A stored name is read among `notes`, the vault's. `why` becomes the note about the target, written where a note about it already stands.
 /// An unknown relation type changes nothing.
 pub fn editor_relation_change(
+    notes: &ReferenceIndex<'_>,
     raw: &str,
     from: Option<EditorRelation<'_>>,
     to: EditorRelation<'_>,
@@ -140,13 +163,13 @@ pub fn editor_relation_change(
     };
     let mut text = raw.to_string();
     if let Some(from) = from {
-        let same = from.relation == to.relation && names_target(from.target, to.target);
+        let same = from.relation == to.relation && names_target(notes, from.target, to.target);
         if !same {
             let keys = read_keys(from.relation, kind, from.target_kind.or(to.target_kind));
-            text = without_target(&text, &keys, from.target)?;
+            text = without_target(notes, &text, &keys, from.target)?;
         }
     }
-    let resolver = resolver_for(to.target);
+    let resolver = resolver_for(notes, to.target);
     let fields = fields_of(&text);
     let already = read_keys(to.relation, kind, to.target_kind)
         .iter()
@@ -159,9 +182,9 @@ pub fn editor_relation_change(
         text = edit_relation(&text, key, &edit, &resolver)?;
     }
     if let Some(from) = from
-        && !names_target(from.target, to.target)
+        && !names_target(notes, from.target, to.target)
     {
-        text = without_notes_about(&text, from.target)?;
+        text = without_notes_about(notes, &text, from.target)?;
     }
     let why = trim(why);
     if !why.is_empty() {
@@ -178,6 +201,7 @@ pub fn editor_relation_change(
 
 /// `raw` without the relation, and without the notes about its target once no list names it.
 pub fn editor_relation_removal(
+    notes: &ReferenceIndex<'_>,
     raw: &str,
     relation: EditorRelation<'_>,
 ) -> Result<String, EditRefusal> {
@@ -186,8 +210,8 @@ pub fn editor_relation_removal(
     if keys.is_empty() {
         return Ok(raw.to_string());
     }
-    let text = without_target(raw, &keys, relation.target)?;
-    let resolver = resolver_for(relation.target);
+    let text = without_target(notes, raw, &keys, relation.target)?;
+    let resolver = resolver_for(notes, relation.target);
     let fields = fields_of(&text);
     let still_named = RELATION_LISTS
         .iter()
@@ -195,15 +219,53 @@ pub fn editor_relation_removal(
     if still_named {
         Ok(text)
     } else {
-        without_notes_about(&text, relation.target)
+        without_notes_about(notes, &text, relation.target)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vault_document::Names;
 
     const SOURCE: &str = "---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nslug: capabilities/pay\nkind: capability\ntitle: Pay\nelements: []\n---\n\nPay.\n";
+
+    /// A vault without a note, where a name is only its spelling.
+    fn nowhere() -> ReferenceIndex<'static> {
+        ReferenceIndex::new(&[])
+    }
+
+    #[test]
+    fn a_stored_name_is_read_as_the_map_reads_it() {
+        let names = [
+            ("shop/pay-by-card", "capabilities/card-payment"),
+            ("capabilities/seat", "capabilities/seat"),
+            ("elements/seat", "elements/seat"),
+        ];
+        let notes = ReferenceIndex::of_names(names.map(|(slug, declared)| Names {
+            slug: slug.into(),
+            declared: Some(declared.into()),
+            target: slug,
+        }));
+        let source = SOURCE.replace("elements: []", "relates: [capabilities/card-payment, seat]");
+        let removed = |target: &str| {
+            editor_relation_removal(&notes, &source, relation("relates", target, "capability"))
+                .expect("removed")
+        };
+        assert_eq!(
+            removed("shop/pay-by-card"),
+            source.replace("capabilities/card-payment, seat", "seat")
+        );
+        assert_eq!(removed("capabilities/seat"), source, "either seat");
+        let again = editor_relation_change(
+            &notes,
+            &source,
+            None,
+            relation("relates", "shop/pay-by-card", "capability"),
+            "",
+        );
+        assert_eq!(again.expect("there already"), source);
+    }
 
     fn relation<'a>(relation: &'a str, target: &'a str, kind: &'a str) -> EditorRelation<'a> {
         EditorRelation {
@@ -216,6 +278,7 @@ mod tests {
     #[test]
     fn a_new_dependency_is_written_with_its_reason() {
         let text = editor_relation_change(
+            &nowhere(),
             SOURCE,
             None,
             relation("dependsOn", "capabilities/card", "capability"),
@@ -234,6 +297,7 @@ mod tests {
     #[test]
     fn contains_goes_to_the_typed_list_and_retyping_moves_the_edge() {
         let contained = editor_relation_change(
+            &nowhere(),
             SOURCE,
             None,
             relation("contains", "elements/form", "element"),
@@ -245,6 +309,7 @@ mod tests {
             "{contained}"
         );
         let retyped = editor_relation_change(
+            &nowhere(),
             &contained,
             Some(relation("contains", "elements/form", "element")),
             relation("relates", "elements/form", "element"),
@@ -262,6 +327,7 @@ mod tests {
     #[test]
     fn a_removal_takes_the_note_only_once_nothing_names_the_target() {
         let both = editor_relation_change(
+            &nowhere(),
             SOURCE,
             None,
             relation("dependsOn", "capabilities/card", "capability"),
@@ -269,6 +335,7 @@ mod tests {
         )
         .and_then(|text| {
             editor_relation_change(
+                &nowhere(),
                 &text,
                 None,
                 relation("relates", "capabilities/card", "capability"),
@@ -277,12 +344,14 @@ mod tests {
         })
         .expect("written");
         let one_left = editor_relation_removal(
+            &nowhere(),
             &both,
             relation("dependsOn", "capabilities/card", "capability"),
         )
         .expect("removed");
         assert!(one_left.contains("Why."), "{one_left}");
         let none_left = editor_relation_removal(
+            &nowhere(),
             &one_left,
             relation("relates", "capabilities/card", "capability"),
         )
@@ -300,6 +369,7 @@ mod tests {
             "relates: [capabilities/library-workspace]\nrelation_notes: {",
         );
         let removed = editor_relation_removal(
+            &nowhere(),
             &with_relates,
             relation("relates", "capabilities/library-workspace", "capability"),
         )
@@ -310,6 +380,7 @@ mod tests {
     #[test]
     fn removing_the_only_dependency_takes_its_only_reason_and_keeps_the_kind_s_list() {
         let removed = editor_relation_removal(
+            &nowhere(),
             WIKI_PAGES,
             relation("dependsOn", "elements/frontmatter-parser", "element"),
         )
@@ -325,11 +396,11 @@ mod tests {
 
     #[test]
     fn a_bare_name_means_the_target_but_another_folder_does_not() {
-        assert!(names_target("card", "capabilities/card"));
-        assert!(names_target(
+        assert!(is_spelled_as("card", "capabilities/card"));
+        assert!(is_spelled_as(
             "ontology/capabilities/card",
             "capabilities/card"
         ));
-        assert!(!names_target("elements/card", "capabilities/card"));
+        assert!(!is_spelled_as("elements/card", "capabilities/card"));
     }
 }

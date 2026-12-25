@@ -303,6 +303,7 @@ const FAMILY: [(&str, &[&str]); 59] = [
             "answer-format",
             "confined-files",
             "memchr",
+            "rayon",
             "regex",
             "repository-survey",
             "serde_json",
@@ -380,6 +381,7 @@ const FAMILY: [(&str, &[&str]); 59] = [
     (
         "organization-documents",
         &[
+            "answer-format",
             // What the page is told of a taught job.
             "atlas-contract",
             "confined-files",

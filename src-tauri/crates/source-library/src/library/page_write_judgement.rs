@@ -191,14 +191,13 @@ impl PageFolder for DiskFolder<'_> {
         }
     }
 
-    fn source_paths(&mut self) -> Result<HashSet<String>, Self::Error> {
-        Ok(match self.held_sources {
-            Some(held) => held
-                .iter()
-                .map(|path| composed_name(path).into_owned())
-                .collect(),
-            None => self.vault.raw_source_paths().into_iter().collect(),
-        })
+    fn source_paths(&mut self) -> Result<Option<HashSet<String>>, Self::Error> {
+        let Some(held) = self.held_sources else {
+            let whole = self.vault.raw_source_paths().whole();
+            return Ok(whole.map(HashSet::from_iter));
+        };
+        let held = held.iter().map(|path| composed_name(path).into_owned());
+        Ok(Some(held.collect()))
     }
 
     fn concepts(&mut self) -> Result<Vec<ConceptRecord>, Self::Error> {

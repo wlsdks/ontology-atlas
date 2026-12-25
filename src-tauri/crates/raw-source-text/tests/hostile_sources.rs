@@ -137,6 +137,54 @@ fn an_entry_that_lies_about_its_size_is_refused() {
     assert!(shown.starts_with("source-damaged: "), "{shown}");
 }
 
+/// Where the first entry of `archive` is described: its record in the central directory.
+fn central_record(archive: &[u8]) -> usize {
+    archive
+        .windows(4)
+        .position(|bytes| bytes == 0x0201_4b50_u32.to_le_bytes())
+        .expect("a central directory")
+}
+
+#[test]
+fn an_encrypted_entry_is_refused_as_encrypted_and_not_as_damaged() {
+    let mut locked = zip_of(&[entry("word/document.xml", b"<w:document/>")]);
+    let flags = central_record(&locked) + 8;
+    locked[flags] |= 1;
+    let refused = read(&locked, "docx").expect_err("encrypted");
+    assert!(
+        matches!(refused, UnitsError::Archive(ArchiveFault::Encrypted { .. })),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_stored_entry_that_is_not_as_long_as_it_says_is_refused_not_cut() {
+    let stored = Entry {
+        stored: true,
+        ..entry("word/document.xml", b"<w:document/>")
+    };
+    let mut past_the_file = zip_of(&[stored]);
+    let sizes = central_record(&past_the_file) + 20;
+    let too_long = four_bytes(past_the_file.len()).to_le_bytes();
+    past_the_file[sizes..sizes + 4].copy_from_slice(&too_long);
+    past_the_file[sizes + 4..sizes + 8].copy_from_slice(&too_long);
+    let two_sizes = zip_of(&[Entry {
+        stored: true,
+        declared: Some(7),
+        ..entry("word/document.xml", b"<w:document/>")
+    }]);
+    for damaged in [past_the_file, two_sizes] {
+        let refused = read(&damaged, "docx").expect_err("damaged");
+        assert!(
+            matches!(
+                refused,
+                UnitsError::Archive(ArchiveFault::DamagedEntry { .. })
+            ),
+            "{refused}"
+        );
+    }
+}
+
 #[test]
 fn an_archive_cut_short_or_not_an_archive_names_what_is_wrong() {
     let whole = zip_of(&[entry("word/document.xml", b"<w:document/>")]);
@@ -600,4 +648,42 @@ fn a_part_path_the_file_wrote_is_not_repeated_in_a_note() {
         note.starts_with("Reading a worksheet part stopped"),
         "{note}"
     );
+}
+
+#[test]
+fn the_cells_of_an_html_row_do_not_run_together() {
+    let html = b"<table><tr><th>Name</th><th>Price</th></tr>\n<tr><td>Fee</td><td>5&nbsp;&euro;</td></tr></table><!-- <p>old</p> -->";
+    let units = read(html, "html").expect("units");
+    let texts: Vec<&str> = units.units.iter().map(|unit| unit.text.as_str()).collect();
+    assert_eq!(texts, ["Name\tPrice", "Fee\t5\u{a0}\u{20ac}"]);
+}
+
+#[test]
+fn a_file_that_is_not_utf8_says_so() {
+    let korean_as_excel_saves_it = b"\xC0\xCC\xB8\xA7,1\n";
+    for extension in ["csv", "txt", "html"] {
+        let units = read(korean_as_excel_saves_it, extension).expect("units");
+        let note = units.note.expect("a note");
+        assert!(note.contains("not UTF-8"), "{extension}: {note}");
+        assert_eq!(read(b"a,1\n", extension).expect("units").note, None);
+    }
+}
+
+#[test]
+fn a_cell_reads_as_it_is_shown_without_how_it_is_pronounced() {
+    let word = "<r><t>\u{6771}\u{4eac}</t></r><rPh sb=\"0\" eb=\"2\"><t>\u{30c8}\u{30a6}</t></rPh>";
+    let shared = format!("<sst><si>{word}<r><t>!</t></r></si></sst>");
+    let sheet = format!(
+        "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"inlineStr\"><is>{word}<r><t>?</t></r></is></c></row></sheetData></worksheet>"
+    );
+    let bytes = zip_of(&[
+        entry(
+            "xl/workbook.xml",
+            b"<workbook><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        ),
+        entry("xl/sharedStrings.xml", shared.as_bytes()),
+        entry("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ]);
+    let units = read(&bytes, "xlsx").expect("units");
+    assert_eq!(units.units[0].text, "\u{6771}\u{4eac}! | \u{6771}\u{4eac}?");
 }

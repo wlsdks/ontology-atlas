@@ -229,7 +229,7 @@ impl OpenFolder {
                         }
                     }
                     let notice = &folder.rows.notice;
-                    if !notice.walk_truncated {
+                    if !notice.walk_truncated && !folder.has_unlisted_folders {
                         let retain = folder
                             .rows
                             .notes

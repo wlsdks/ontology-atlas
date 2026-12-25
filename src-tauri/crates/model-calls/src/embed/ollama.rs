@@ -2,7 +2,7 @@
 // a model is a cloud model, and a pull of an allow-listed model. None carries folder
 // content; the pull still writes `model-download` lines because it starts a download.
 
-use super::super::cloud_model::{has_remote_marker, is_cloud_name};
+use super::super::cloud_model::{Shown, has_remote_marker, is_cloud_name, shown_placement};
 use super::audit::{self, Download, RunEnd};
 use super::transport::Request;
 use super::{EmbedError, LocalRunner, PULLABLE_MODELS};
@@ -81,19 +81,12 @@ pub(super) fn refuse_remote_model(
         pin: runner.endpoint.pin(),
         deadline,
     })?;
-    match status {
-        200..=299 => {
-            let shown: Value =
-                serde_json::from_str(&text).map_err(|_| EmbedError::ResponseInvalid("not-json"))?;
-            if has_remote_marker(&shown, 0) {
-                Err(EmbedError::ModelRemote)
-            } else {
-                Ok(())
-            }
-        }
-        300..=399 => Err(EmbedError::Redirected(status)),
-        404 | 405 => Ok(()),
-        _ => Err(EmbedError::Http(status)),
+    match (shown_placement(status, &text), status) {
+        (Shown::OnThisComputer, _) => Ok(()),
+        (Shown::Remote, _) => Err(EmbedError::ModelRemote),
+        (Shown::Unconfirmed, 200..=299) => Err(EmbedError::ResponseInvalid("not-json")),
+        (Shown::Unconfirmed, 300..=399) => Err(EmbedError::Redirected(status)),
+        (Shown::Unconfirmed, _) => Err(EmbedError::Http(status)),
     }
 }
 

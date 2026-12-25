@@ -58,12 +58,35 @@ fn names(node: &NamingNode<'_>, names: &RowNames<'_>) -> bool {
                     * 2
                     >= names.members.len().max(2)
         }
-        AbilityKind::Executable => {
-            let folder = row.path.rsplit_once('/').map_or(".", |(folder, _)| folder);
-            node.body.as_str().contains(folder)
-        }
+        AbilityKind::Executable => names_the_place_of(&row.path, node.body.as_str(), &node.tokens),
         _ => false,
     }
+}
+
+/// Whether `body` says where the executable at `path` is: its folder, or the file itself when the
+/// folder is the root or `src`, which says nothing of one program. A folder of one word is said
+/// only in code or as a path, since `server` is a word of any sentence.
+fn names_the_place_of(path: &str, body: &str, tokens: &HashSet<String>) -> bool {
+    match path.rsplit_once('/') {
+        None | Some(("src", _)) => has_path(body, path),
+        Some((folder, _)) if folder.contains('/') => has_path(body, folder),
+        Some((folder, _)) => tokens.contains(folder) || has_path(body, &format!("{folder}/")),
+    }
+}
+
+/// Whether `text` holds `path` and not only a longer path or name `path` is a part of.
+fn has_path(text: &str, path: &str) -> bool {
+    let is_of_a_name = |character: char| character.is_alphanumeric() || "_-".contains(character);
+    text.match_indices(path).any(|(at, _)| {
+        let (before, rest) = text.split_at(at);
+        let before = before.strip_suffix("./").unwrap_or(before);
+        let starts = !before.ends_with(|last| is_of_a_name(last) || last == '/');
+        let ends = path.ends_with('/')
+            || !rest
+                .get(path.len()..)
+                .is_some_and(|after| after.starts_with(is_of_a_name));
+        starts && ends
+    })
 }
 
 /// The rows the project's lines exclude, by index into `abilities`.
@@ -188,6 +211,19 @@ mod tests {
     use crate::name_matching::folds;
     use confined_files::VaultRoot;
     use vault_document::{DocumentCache, LoadedVault};
+
+    #[test]
+    fn a_program_is_named_by_its_own_place_and_not_by_any_dot_or_source_cite() {
+        let says = |path: &str, body: &str| names_the_place_of(path, body, &code_tokens(body));
+        assert!(!says("main.go", "Sends invoices."));
+        assert!(says("main.go", "Starts in `main.go`."));
+        assert!(!says("src/main.rs", "Decided at `src/order.rs:L3`."));
+        assert!(says("src/main.rs", "Starts at `src/main.rs:L3`."));
+        assert!(says("tools/cli/main.go", "Everything in tools/cli is one."));
+        assert!(!says("tools/cli/main.go", "See tools/client for more."));
+        assert!(!says("server/main.go", "The server answers."));
+        assert!(says("server/main.go", "The program in `server` answers."));
+    }
 
     #[test]
     #[expect(

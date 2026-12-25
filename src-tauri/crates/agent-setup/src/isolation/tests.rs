@@ -207,6 +207,35 @@ fn an_isolated_codex_session_gets_a_sandbox_floor_not_an_inherited_config() {
     );
 }
 
+/// Another conversation with the same agent may be reading the file at that moment.
+#[cfg(unix)]
+#[test]
+fn a_second_start_leaves_settings_that_are_right_and_replaces_wrong_ones_whole() {
+    use std::os::unix::fs::MetadataExt;
+    let base = crate::test_folder::TestFolder::new("acp-settings-kept");
+    let app_data = base.join("appdata");
+    let start = || prepare_isolated_config("claude-acp", &app_data, None).unwrap();
+    let file = start().join("settings.json");
+    let version = || {
+        let facts = std::fs::symlink_metadata(&file).unwrap();
+        (facts.ino(), facts.mtime(), facts.mtime_nsec())
+    };
+    let first = version();
+    start();
+    assert_eq!(version(), first);
+
+    std::fs::write(&file, "{}").unwrap();
+    let mut open_by_the_agent = std::fs::File::open(&file).unwrap();
+    start();
+    let mut read_by_the_agent = String::new();
+    std::io::Read::read_to_string(&mut open_by_the_agent, &mut read_by_the_agent).unwrap();
+    assert_eq!(read_by_the_agent, "{}", "the open file was emptied");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        isolated_claude_settings()
+    );
+}
+
 /// The terminal's sign-in belongs to the terminal: a start neither links nor copies it, and takes down
 /// the link an earlier version made without touching what it points at.
 #[test]

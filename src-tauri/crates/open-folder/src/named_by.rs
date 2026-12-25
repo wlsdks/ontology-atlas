@@ -6,22 +6,14 @@ use std::sync::Arc;
 
 use answer_format::utf16;
 use answer_format::whitespace::trim;
-use icu_normalizer::ComposingNormalizerBorrowed;
 use vault_document::schema::GRAPH_ARRAY_KEYS;
 
 use crate::keyed_lists::KeyedLists;
 use crate::message::KeyedSplice;
-use crate::note::tail;
 use crate::order;
 use crate::rows::DocumentRow;
 use crate::splices::RowKey;
-
-pub(crate) fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
-    if text.is_ascii() {
-        return text.into();
-    }
-    ComposingNormalizerBorrowed::new_nfc().normalize(text)
-}
+use vault_document::{nfc, tail_of};
 
 /// The slugs a note's relations name, as written.
 fn references(note: &DocumentRow) -> impl Iterator<Item = &str> {
@@ -65,10 +57,11 @@ struct Slugs {
 impl Slugs {
     fn insert(&mut self, slug: &Arc<str>) {
         if self.all.insert(slug.clone()) {
-            match self.by_tail.get_mut(tail(slug)) {
+            match self.by_tail.get_mut(tail_of(slug)) {
                 Some(slugs) => slugs.push(slug.clone()),
                 None => {
-                    self.by_tail.insert(tail(slug).into(), vec![slug.clone()]);
+                    self.by_tail
+                        .insert(tail_of(slug).into(), vec![slug.clone()]);
                 }
             }
         }
@@ -76,23 +69,23 @@ impl Slugs {
 
     fn remove(&mut self, slug: &str) {
         if self.all.remove(slug)
-            && let Some(slugs) = self.by_tail.get_mut(tail(slug))
+            && let Some(slugs) = self.by_tail.get_mut(tail_of(slug))
         {
             slugs.retain(|held| **held != *slug);
             if slugs.is_empty() {
-                self.by_tail.remove(tail(slug));
+                self.by_tail.remove(tail_of(slug));
             }
         }
     }
 
     fn named(&self, reference: &str) -> Option<&Arc<str>> {
         let slug = slug_of(reference);
-        self.all
-            .get(&*slug)
-            .or_else(|| match self.by_tail.get(tail(&slug)).map(Vec::as_slice) {
+        self.all.get(&*slug).or_else(
+            || match self.by_tail.get(tail_of(&slug)).map(Vec::as_slice) {
                 Some([only]) => Some(only),
                 _ => None,
-            })
+            },
+        )
     }
 
     /// The slugs `note` names: what its body links to, whether a note is there or not, then what
@@ -182,7 +175,7 @@ impl NamedBy {
             .iter()
             .filter(|edit| edit.before.is_none() || edit.after.is_none())
             .filter_map(NoteEdit::slug)
-            .map(|slug| tail(slug))
+            .map(|slug| tail_of(slug))
             .collect();
         let repointed: Vec<&Arc<DocumentRow>> = if moved_tails.is_empty() {
             Vec::new()
@@ -190,7 +183,7 @@ impl NamedBy {
             held.iter()
                 .filter(|note| {
                     references(note)
-                        .any(|reference| moved_tails.contains(tail(&slug_of(reference))))
+                        .any(|reference| moved_tails.contains(tail_of(&slug_of(reference))))
                         && !edited.contains(&note.slug)
                 })
                 .collect()

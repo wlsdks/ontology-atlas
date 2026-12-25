@@ -7,12 +7,13 @@
 //! [`STATEMENT_LINES`] lines, so a hostile file costs one pass. A statement or name cut at a cap
 //! marks the file's bindings `incomplete`.
 
+use answer_format::whitespace::is_whitespace;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use answer_format::utf16;
 use regex::Regex;
-use repository_survey::{is_js_space, js_regex};
+use repository_survey::js_regex;
 
 use crate::posix_path::{basename, dirname, extname, join, normalize};
 use crate::source_lines::Lines;
@@ -229,7 +230,7 @@ fn rs_spec(segments: &[&str]) -> Option<Spec> {
 }
 
 fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_whitespace)
 }
 
 static WHITESPACE_RUN: LazyLock<Regex> = LazyLock::new(|| js_regex(r"\s+"));
@@ -429,14 +430,15 @@ fn read_js(path: &str, lines: &[&str], imports: &mut Imports) {
             index += 1;
             continue;
         }
-        let trimmed = line.trim_start_matches(is_js_space);
+        let trimmed = line.trim_start_matches(is_whitespace);
         if JS_IMPORT_START.is_match(trimmed) {
             let found = statement(
                 lines,
                 index,
                 |held, first| {
                     JS_FROM.is_match(held)
-                        || (first && JS_BARE_IMPORT.is_match(held.trim_start_matches(is_js_space)))
+                        || (first
+                            && JS_BARE_IMPORT.is_match(held.trim_start_matches(is_whitespace)))
                         || SEMICOLON_END.is_match(held)
                 },
                 STATEMENT_LINES,
@@ -472,7 +474,14 @@ fn read_js(path: &str, lines: &[&str], imports: &mut Imports) {
     }
 }
 
-fn read_python(path: &str, lines: &[&str], imports: &mut Imports) {
+/// Reads the imports of `source_lines`. A `#` starts a comment wherever it stands: no import
+/// statement holds a text it could be part of.
+fn read_python(path: &str, source_lines: &[&str], imports: &mut Imports) {
+    let lines: Vec<&str> = source_lines
+        .iter()
+        .map(|line| line.split('#').next().unwrap_or(line))
+        .collect();
+    let lines = lines.as_slice();
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         if utf16::len(line) > LINE_CHARS {
@@ -710,5 +719,16 @@ mod tests {
         let rust = SourceLines::new("use crate::ledger::{balance, total as sum};\n");
         let imports = read_imports("src/lib.rs", rust.lines());
         assert!(imports.names.contains_key("balance") && imports.names.contains_key("sum"));
+    }
+
+    #[test]
+    fn a_comment_beside_a_python_import_is_no_part_of_the_name() {
+        let python = SourceLines::new(
+            "from .a import one  # noqa: F401\nfrom .b import (  # (ours)\n    two,  # old, kept\n    three as four,\n)\n",
+        );
+        let imports = read_imports("pkg/mod.py", python.lines());
+        let mut names: Vec<&str> = imports.names.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["four", "one", "two"]);
     }
 }

@@ -7,6 +7,7 @@
 //! says. The tree is walked with an explicit stack, so a file that nests classes ten thousand
 //! deep costs the stack of a flat one.
 
+use answer_format::whitespace::is_whitespace;
 use tree_sitter::Node;
 
 use crate::bounded_parse::{ParseLimits, ParseRefusal, ParsedSource, parse_bounded};
@@ -58,6 +59,8 @@ impl DeclarationKind {
 pub struct Declaration {
     /// 1-based.
     pub line: usize,
+    /// The line its text ends on.
+    pub last_line: usize,
     pub kind: DeclarationKind,
     pub name: String,
     pub signature: String,
@@ -112,6 +115,7 @@ pub fn outline_parsed(parsed: &ParsedSource<'_>) -> Outline {
             let line = at.start_position().row;
             outline.declarations.push(Declaration {
                 line: line + 1,
+                last_line: last_row(at) + 1,
                 kind,
                 name,
                 signature: outline_signature(lines.get(line).copied().unwrap_or("")),
@@ -123,6 +127,13 @@ pub fn outline_parsed(parsed: &ParsedSource<'_>) -> Outline {
     finish(outline)
 }
 
+/// The last row that holds text of `node`: one that ends with a line break ends on the row before.
+fn last_row(node: Node<'_>) -> usize {
+    let end = node.end_position();
+    let ends_with_break = end.column == 0 && end.row > node.start_position().row;
+    end.row - usize::from(ends_with_break)
+}
+
 fn finish(mut outline: Outline) -> Outline {
     outline
         .declarations
@@ -130,27 +141,10 @@ fn finish(mut outline: Outline) -> Outline {
     outline
 }
 
-/// Whether ECMAScript's `trim` removes `character`: its white space and line terminators, which
-/// include the byte-order mark (U+FEFF) and leave out the next-line control (U+0085) that Rust's
-/// `trim` removes.
-fn is_js_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200A}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202F}'
-                | '\u{205F}'
-                | '\u{3000}'
-                | '\u{FEFF}'
-    )
-}
-
 /// The signature of a declaration: its own line as JavaScript's `trim()` leaves it, cut to at most
 /// [`SIGNATURE_UNITS`] UTF-16 units and not through a surrogate pair.
 pub fn outline_signature(line: &str) -> String {
-    answer_format::utf16::prefix(line.trim_matches(is_js_space), SIGNATURE_UNITS).to_string()
+    answer_format::utf16::prefix(line.trim_matches(is_whitespace), SIGNATURE_UNITS).to_string()
 }
 
 fn children(node: Node<'_>) -> Vec<Node<'_>> {
@@ -495,6 +489,64 @@ fn rust<'tree>(
     }
 }
 
+/// What follows `impl` and its generics in the first line of a Rust `impl` block; `None` for any
+/// other line.
+fn after_impl_keyword(line: &str) -> Option<&str> {
+    let line = line.trim_start();
+    let after = line
+        .strip_prefix("unsafe ")
+        .map_or(line, str::trim_start)
+        .strip_prefix("impl")?;
+    if !after.starts_with(['<', ' ']) {
+        return None;
+    }
+    let after = after.trim_start();
+    if !after.starts_with('<') {
+        return Some(after);
+    }
+    let mut depth = 0usize;
+    let mut before = ' ';
+    for (index, character) in after.char_indices() {
+        match character {
+            '<' => depth += 1,
+            // The arrow of `Fn() -> T` closes nothing.
+            '>' if before != '-' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return after.get(index + 1..).map(str::trim_start);
+        }
+        before = character;
+    }
+    None
+}
+
+/// The type a Rust `impl` block adds to, given its first line: `Cart` for
+/// `impl<T> fmt::Display for shop::Cart<T> {`.
+pub fn rust_impl_subject(line: &str) -> Option<&str> {
+    after_impl_keyword(line).map(rust_subject_of)
+}
+
+/// The type an outline's Rust declaration adds to, given its name: `Cart` for `Cart`, `Cart<T>` and
+/// `fmt::Display for shop::Cart<T>`.
+pub fn rust_subject_of(name: &str) -> &str {
+    let name = name.split(" where ").next().unwrap_or(name);
+    let subject = name
+        .rsplit_once(" for ")
+        .map_or(name, |(_, subject)| subject);
+    let borrowed = subject.trim_start_matches('&');
+    let without_lifetime = borrowed
+        .strip_prefix('\'')
+        .and_then(|rest| rest.split_once(' '))
+        .map_or(borrowed, |(_, rest)| rest);
+    let named = without_lifetime
+        .trim_start_matches("mut ")
+        .trim_start_matches("dyn ");
+    let ends = |character: char| !(":._".contains(character) || character.is_alphanumeric());
+    let path = named.split(ends).next().unwrap_or(named);
+    path.rsplit("::").next().unwrap_or(path)
+}
+
 /// `Display for Foo` for `impl<T> Display for Foo<T> {`: what the impl is for, as it is written.
 fn rust_impl_name(parsed: &ParsedSource<'_>, node: Node<'_>) -> String {
     let header_end = node
@@ -505,32 +557,7 @@ fn rust_impl_name(parsed: &ParsedSource<'_>, node: Node<'_>) -> String {
         .get(node.start_byte()..header_end)
         .unwrap_or("")
         .trim();
-    let after_keyword = header
-        .strip_prefix("unsafe")
-        .map_or(header, str::trim_start)
-        .strip_prefix("impl")
-        .unwrap_or(header)
-        .trim_start();
-    let without_generics = if after_keyword.starts_with('<') {
-        let mut depth = 0usize;
-        let mut end = 0usize;
-        for (index, character) in after_keyword.char_indices() {
-            match character {
-                '<' => depth += 1,
-                '>' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        end = index + 1;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        after_keyword.get(end..).unwrap_or("").trim_start()
-    } else {
-        after_keyword
-    };
+    let without_generics = after_impl_keyword(header).unwrap_or(header);
     without_generics
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -851,5 +878,25 @@ const LIMIT: u32 = 3;
         let outline = outline_text(SourceLanguage::JavaScript, &source).expect("parsed");
         assert_eq!(outline.declarations.len(), OUTLINE_DECLARATION_LIMIT);
         assert!(outline.truncated);
+    }
+
+    #[test]
+    fn an_impl_names_the_type_it_adds_to() {
+        for (line, subject) in [
+            ("impl Cart {", Some("Cart")),
+            (
+                "unsafe impl<T: Into<String>> Send for Cart<T> {",
+                Some("Cart"),
+            ),
+            (
+                "impl<F: Fn() -> u8> From<F> for shop::Cart<F> where F: Copy {",
+                Some("Cart"),
+            ),
+            ("impl Read for &'a mut Cart<'a> {", Some("Cart")),
+            ("impl dyn Shop {", Some("Shop")),
+            ("implement();", None),
+        ] {
+            assert_eq!(rust_impl_subject(line), subject, "{line}");
+        }
     }
 }

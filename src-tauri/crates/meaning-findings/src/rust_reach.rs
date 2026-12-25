@@ -290,24 +290,24 @@ fn public_names(text: &str) -> HashSet<String> {
 }
 
 /// `path` as the crate it starts in and the segments below that crate, for a consumer at `from`.
-fn resolve<'a>(path: &'a [String], from: &'a RustPlace) -> Option<(&'a str, Vec<&'a str>)> {
+/// A consumer outside `src` (a test, an example, `build.rs`) has no place: it is a crate of its own,
+/// so its `crate`, `self` and `super` name nothing another file declares.
+fn resolve<'a>(path: &'a [String], from: Option<&'a RustPlace>) -> Option<(&'a str, Vec<&'a str>)> {
     let (first, rest) = path.split_first()?;
-    let below = |module: &'a [String], rest: &'a [String]| -> Vec<&'a str> {
-        module.iter().chain(rest).map(String::as_str).collect()
+    let in_crate_of = |from: &'a RustPlace, module: &'a [String], rest: &'a [String]| {
+        (
+            from.crate_root.name.as_str(),
+            module.iter().chain(rest).map(String::as_str).collect(),
+        )
     };
     match first.as_str() {
-        "crate" => Some((from.crate_root.name.as_str(), below(&[], rest))),
-        "self" => Some((from.crate_root.name.as_str(), below(&from.module, rest))),
+        "crate" => from.map(|from| in_crate_of(from, &[], rest)),
+        "self" => from.map(|from| in_crate_of(from, &from.module, rest)),
         "super" => {
-            let mut climbs = 1;
-            while rest.get(climbs - 1).is_some_and(|part| part == "super") {
-                climbs += 1;
-            }
+            let from = from?;
+            let climbs = 1 + rest.iter().take_while(|part| *part == "super").count();
             let module = from.module.get(..from.module.len().checked_sub(climbs)?)?;
-            Some((
-                from.crate_root.name.as_str(),
-                below(module, rest.get(climbs - 1..).unwrap_or_default()),
-            ))
+            Some(in_crate_of(from, module, rest.get(climbs - 1..)?))
         }
         name => Some((name, rest.iter().map(String::as_str).collect())),
     }
@@ -356,17 +356,17 @@ pub fn reaches(
     let Some(target) = cache.place_of(source, &provider_parts) else {
         return false;
     };
-    let Some(from) = cache.place_of(source, &consumer_parts) else {
+    if cache.crate_of(source, &consumer_parts).is_none() {
         return false;
-    };
+    }
+    let from = cache.place_of(source, &consumer_parts);
     let paths = cache
         .paths
         .entry(consumer.to_path_buf())
-        .or_insert_with(|| written_paths(text))
-        .clone();
+        .or_insert_with(|| written_paths(text));
     let names_into_crate: Vec<Vec<&str>> = paths
         .iter()
-        .filter_map(|path| resolve(path, &from))
+        .filter_map(|path| resolve(path, from.as_ref()))
         .filter(|(name, _)| *name == target.crate_root.name)
         .map(|(_, below)| below)
         .collect();
@@ -505,6 +505,14 @@ mod tests {
             "crates/server/src/tools/connect.rs",
             "use probe_kit::inspect_project_source;\n// probe_kit::Receipt is only mentioned\n",
         );
+        write(
+            "crates/probe-kit/tests/probes.rs",
+            "use probe_kit::inspect_project_source;\nuse crate::receipts::Receipt;\n",
+        );
+        write(
+            "crates/server/build.rs",
+            "fn main() { probe_kit::inspect_project_source(); }\n",
+        );
         let root = ScanRoots::new(real.clone(), real.clone())
             .expect("roots")
             .allow(&real, "rootPath")
@@ -566,5 +574,18 @@ mod tests {
             "crates/probe-kit/src/source_probe.rs",
             "crates/server/src/tools/connect.rs"
         ));
+    }
+
+    #[test]
+    fn a_test_and_a_build_script_reach_what_they_name_and_their_own_crate_is_not_the_library() {
+        let (_base, source) = crate_tree();
+        let probe = "crates/probe-kit/src/source_probe.rs";
+        let test = "crates/probe-kit/tests/probes.rs";
+        assert!(reaches_on_disk(&source, test, probe));
+        assert!(reaches_on_disk(&source, "crates/server/build.rs", probe));
+        assert!(
+            !reaches_on_disk(&source, test, "crates/probe-kit/src/receipts.rs"),
+            "`crate::` in a test is the test"
+        );
     }
 }

@@ -2,11 +2,11 @@
 //! lines, so a key written here and one written there never differ in spelling.
 //!
 //! A text is quoted when reading it back unquoted would change it: a character the reader treats
-//! as syntax, an edge space, or a text that reads as a number or a boolean.
+//! as syntax, an edge space, a text that reads as a number or a boolean, or one that opens a block.
 
 use answer_format::number;
 use answer_format::whitespace::is_whitespace;
-use vault_document::frontmatter::javascript_number;
+use vault_document::frontmatter::{is_block_indicator, javascript_number};
 
 use crate::setting::Setting;
 
@@ -26,7 +26,7 @@ fn reads_as_another_type(text: &str) -> bool {
 }
 
 fn needs_quote(text: &str) -> bool {
-    has_syntax_or_edge_space(text) || reads_as_another_type(text)
+    has_syntax_or_edge_space(text) || reads_as_another_type(text) || is_block_indicator(text)
 }
 
 /// Backslashes first, or a `\\` inside the text loses a layer on every read.
@@ -136,6 +136,9 @@ mod tests {
             (" edge", "title: \" edge\""),
             ("say \"hi\"\tnow", "title: \"say \\\"hi\\\"\\tnow\""),
             ("back\\slash:", "title: \"back\\\\slash:\""),
+            (">2", "title: \">2\""),
+            (">", "title: \">\""),
+            (">2 items", "title: >2 items"),
         ] {
             assert_eq!(written("title", &Setting::text(text)), line, "{text}");
         }

@@ -67,17 +67,17 @@ pub struct PlanAnswer<'a> {
     #[serde(rename = "indexesUsed")]
     indexes_used: Vec<&'static str>,
     estimate: CostEstimate,
-    warnings: Vec<String>,
+    /// Always empty: a plan has nothing to warn of, and clients read the field.
+    warnings: [&'static str; 0],
     execution: ExecutionAdvice,
 }
 
 /// What reading a call for one family of operations gives: the arguments as the operation will
-/// take them, the structures it would use, the cost, and the warnings.
+/// take them, the structures it would use, and the cost.
 struct Reading {
     arguments: PlannedArguments,
     indexes: Vec<&'static str>,
     estimate: CostEstimate,
-    warnings: Vec<String>,
 }
 
 /// The relations a call names, as the names an agent writes them in, sorted.
@@ -169,7 +169,6 @@ fn read_neighbors(graph: &CompiledGraph, request: &QueryRequest) -> Result<Readi
             result_upper_bound: rows.min(limit),
             cost_class: CostClass::of(number::of_count(rows)),
         },
-        warnings: Vec::new(),
     })
 }
 
@@ -218,7 +217,6 @@ fn read_paths(
             result_upper_bound: 1.0,
             cost_class,
         },
-        warnings: Vec::new(),
     })
 }
 
@@ -267,7 +265,6 @@ fn read_expansion(
             cost_class: CostClass::of(number::of_count(traversal.edge_scans)),
             frontier_by_depth: traversal.frontier_by_depth,
         },
-        warnings: Vec::new(),
     })
 }
 
@@ -301,7 +298,6 @@ fn read_match_nodes(graph: &CompiledGraph, request: &QueryRequest) -> Result<Rea
             result_upper_bound: total.min(limit),
             cost_class: CostClass::of(number::of_count(nodes)),
         },
-        warnings: Vec::new(),
     })
 }
 
@@ -355,7 +351,6 @@ fn read_whole_graph(
             edge_scans: edges,
             cost_class: CostClass::of(number::of_count(nodes + edges)),
         },
-        warnings: Vec::new(),
     })
 }
 
@@ -403,12 +398,7 @@ pub fn query_plan<'a>(
     indexes.sort_unstable();
     indexes.dedup();
     let suggested = SuggestedCall::of(target.name(), &reading.arguments);
-    let execution = ExecutionAdvice::of(
-        target,
-        reading.estimate.cost_class(),
-        &reading.warnings,
-        suggested,
-    );
+    let execution = ExecutionAdvice::of(target, reading.estimate.cost_class(), suggested);
     Ok(PlanAnswer {
         operation: "query_plan",
         target_operation: target.name(),
@@ -422,7 +412,7 @@ pub fn query_plan<'a>(
         normalized: reading.arguments,
         indexes_used: indexes,
         estimate: reading.estimate,
-        warnings: reading.warnings,
+        warnings: [],
         execution,
     })
 }

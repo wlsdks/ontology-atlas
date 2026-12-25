@@ -1,4 +1,4 @@
-//! What each note counts as, kept per note so that a saved one changes only its own counts.
+//! What each note counts as, and what the folder counts as by them.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use answer_format::key_order::in_object_order;
 use answer_format::whitespace::trim;
 use vault_document::frontmatter::{Frontmatter, Value};
+use vault_document::tail_of;
 
 use super::Document;
 use crate::concepts::ConceptKind;
-use crate::splice::{self, Splice};
 
 /// The two halves of the documents list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -132,7 +132,7 @@ impl Traits {
             is_on_map: place == Place::Elsewhere && is_map_kind,
             is_drawn: place == Place::Organization
                 && !slug.starts_with("organization/rules/")
-                && !slug.rsplit('/').next().unwrap_or(slug).starts_with('_')
+                && !tail_of(slug).starts_with('_')
                 && frontmatter
                     .text("type")
                     .is_some_and(|kind| ORGANIZATION_TYPES.contains(&kind)),
@@ -160,8 +160,7 @@ fn collection_of(slug: &str, path: &str, frontmatter: &Frontmatter) -> Collectio
     }
 }
 
-/// The folder's notes, counted. A change costs O(changed) and, when notes arrive or leave, one move
-/// per note.
+/// The folder's notes, counted.
 #[derive(Debug, Default)]
 pub struct FolderDocuments {
     notes: Vec<Traits>,
@@ -179,48 +178,29 @@ struct Counts {
 }
 
 impl Counts {
-    /// Each count the note takes part in.
-    fn of(&mut self, note: Traits) -> impl Iterator<Item = &mut u32> {
-        [
-            (note.collection == Collection::Ontology, &mut self.ontology),
-            (note.counts_as_concept, &mut self.concepts),
-            (note.is_on_map, &mut self.on_map),
-            (note.place == Place::Wiki, &mut self.wiki),
-            (note.place == Place::Organization, &mut self.organization),
-            (note.is_drawn, &mut self.drawn),
-        ]
-        .into_iter()
-        .filter_map(|(counts, count)| counts.then_some(count))
+    fn add(&mut self, note: Traits) {
+        self.ontology += u32::from(note.collection == Collection::Ontology);
+        self.concepts += u32::from(note.counts_as_concept);
+        self.on_map += u32::from(note.is_on_map);
+        self.wiki += u32::from(note.place == Place::Wiki);
+        self.organization += u32::from(note.place == Place::Organization);
+        self.drawn += u32::from(note.is_drawn);
     }
 }
 
 impl FolderDocuments {
+    /// O(notes).
     pub fn new<'a, Text: 'a>(documents: impl IntoIterator<Item = Document<'a, Text>>) -> Self {
-        let mut folder = Self::default();
-        folder.update(vec![Splice {
-            position: 0,
-            removed: 0,
-            rows: documents.into_iter().collect(),
-        }]);
-        folder
-    }
-
-    /// Follows a change of the folder's notes.
-    pub fn update<Text>(&mut self, splices: Vec<Splice<Document<'_, Text>>>) {
-        let counts = &mut self.counts;
-        let splices = splices
+        let mut counts = Counts::default();
+        let notes = documents
             .into_iter()
-            .map(|splice| {
-                splice.map(|note| {
-                    let traits = Traits::of(note.slug, note.path, note.frontmatter);
-                    counts.of(traits).for_each(|count| *count += 1);
-                    traits
-                })
+            .map(|note| {
+                let traits = Traits::of(note.slug, note.path, note.frontmatter);
+                counts.add(traits);
+                traits
             })
             .collect();
-        for gone in splice::apply(&mut self.notes, splices) {
-            self.counts.of(gone).for_each(|count| *count -= 1);
-        }
+        Self { notes, counts }
     }
 
     pub fn contents(&self) -> FolderContents {

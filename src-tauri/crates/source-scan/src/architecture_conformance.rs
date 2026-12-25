@@ -180,9 +180,9 @@ fn rule_for(profile: &ArchitectureProfile, from_role: &str, to_role: &str) -> De
     reason = "kept whole until the function-size follow-up splits it"
 )]
 /// Measures the edges of `scan` against `profile`.
-pub fn evaluate_architecture_conformance(
-    profile: &ArchitectureProfile,
-    scan: &ImportScan,
+pub fn evaluate_architecture_conformance<'a>(
+    profile: &'a ArchitectureProfile,
+    scan: &'a ImportScan,
 ) -> Conformance {
     let mut matcher = Matcher::new();
     let mut files_by_role: BTreeMap<&str, BTreeSet<String>> = profile
@@ -199,6 +199,8 @@ pub fn evaluate_architecture_conformance(
         usage_tally.add(edge.import_usage);
     }
 
+    // The one role that owns a file; `None` when none or several do.
+    let mut only_role: HashMap<&str, Option<&str>> = HashMap::new();
     for edge in &scan.edges {
         // Rules govern scoped sources; unmodeled targets remain unknown.
         let in_scope = matcher.any(&edge.from, &profile.scope_paths)
@@ -206,21 +208,21 @@ pub fn evaluate_architecture_conformance(
         if !in_scope || matcher.any(&edge.to, &profile.exclude_paths) {
             continue;
         }
-        let roles_of = |matcher: &mut Matcher, path: &str| -> Vec<&str> {
-            profile
-                .roles
-                .iter()
-                .filter(|role| matcher.any(path, &role.paths))
-                .map(|role| role.id.as_str())
-                .collect()
+        let mut only_role_of = |path: &'a str| -> Option<&'a str> {
+            *only_role.entry(path).or_insert_with(|| {
+                let mut owning = profile
+                    .roles
+                    .iter()
+                    .filter(|role| matcher.any(path, &role.paths));
+                let role = owning.next()?;
+                owning.next().is_none().then_some(role.id.as_str())
+            })
         };
-        let from_roles = roles_of(&mut matcher, &edge.from);
-        let to_roles = roles_of(&mut matcher, &edge.to);
-        let ([from_role], [to_role]) = (from_roles.as_slice(), to_roles.as_slice()) else {
+        let (Some(from_role), Some(to_role)) = (only_role_of(&edge.from), only_role_of(&edge.to))
+        else {
             unmapped += 1;
             continue;
         };
-        let (from_role, to_role) = (*from_role, *to_role);
         let from_path = normalize_path(&edge.from);
         let to_path = normalize_path(&edge.to);
         if let Some(files) = files_by_role.get_mut(from_role) {
@@ -454,10 +456,10 @@ pub fn build_architecture_brief<'a>(
 ) -> ArchitectureBrief<'a> {
     let conformance = evaluate_architecture_conformance(profile, scan);
     let mut next_actions = Vec::new();
-    if !conformance.violations.is_empty() {
+    if conformance.violation_count > 0 {
         next_actions.push(NextAction::InspectViolations {
             id: "inspect_violations",
-            count: conformance.violations.len(),
+            count: conformance.violation_count,
         });
     }
     if conformance.status == ConformanceStatus::Unknown {
@@ -750,5 +752,21 @@ mod tests {
         );
         assert_eq!(unruled.status, ConformanceStatus::Unknown);
         assert_eq!(unruled.unknown.unruled_edges, 1);
+    }
+
+    #[test]
+    fn the_next_step_counts_every_violation_not_only_those_listed() {
+        let edges = vec![("src/data/c.ts", "src/ui/a.ts", ImportUsage::Value); 300];
+        let layers = layers();
+        let brief = build_architecture_brief(&layers, &scan(&edges, true), None);
+        assert_eq!(brief.conformance.violations.len(), VIOLATION_SAMPLE_LIMIT);
+        assert!(
+            matches!(
+                brief.next_actions.first(),
+                Some(NextAction::InspectViolations { count: 300, .. })
+            ),
+            "{:?}",
+            brief.next_actions.first()
+        );
     }
 }

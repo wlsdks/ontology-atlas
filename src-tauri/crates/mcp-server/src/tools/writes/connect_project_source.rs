@@ -196,7 +196,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         ));
     };
     let slug = selection.project_slug.as_str();
-    let claims = derive_witness_claims(slug, &selection.scope.documents);
+    let claims = derive_witness_claims(slug, &selection.scope.documents)?;
     let measured =
         measure_source(context, slug, graph_hash, &selection.root, &claims).map_err(|error| {
             ToolError::failed(format!(

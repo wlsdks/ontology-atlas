@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, PROMISED_TO, Reading, only_answer};
-use crate::shape::{Basis, Day, DocumentType, ENDED, HELD_BY, IN, is_date};
+use crate::shape::{Basis, Day, DocumentType, HELD_BY, IN, is_date};
 
 const PART_OF: &str = "part_of";
 const PULLS_AGAINST: &str = "pulls_against";
@@ -353,13 +353,6 @@ impl<'a> Reading<'a> {
             pulls,
         }
     }
-
-    /// The standing `ended` answer of document `at`.
-    fn ended(&self, at: usize) -> Option<String> {
-        self.standing_answers(at, ENDED)
-            .first()
-            .map(ToString::to_string)
-    }
 }
 
 /// The goal documents and the pulls between them.
@@ -564,7 +557,7 @@ pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart
                 title: reading.title_of(slug).to_string(),
                 unit: only_answer(&reading.standing(at, IN)).map(str::to_string),
                 holder: only_answer(&reading.standing(at, HELD_BY)).map(str::to_string),
-                ended: reading.ended(at),
+                ended: reading.ended(at).map(str::to_string),
                 ask: reading.asks.get(slug).map_or(0, Vec::len),
                 differ: holds.iter().filter(|holding| holding.differs).count(),
                 past_due: late.iter().max().map(|most| PastDuePromises {
@@ -613,7 +606,7 @@ pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart
                     .first()
                     .map(ToString::to_string),
                 part_of_differs: differs.contains(&(slug, PART_OF)),
-                ended: reading.ended(at),
+                ended: reading.ended(at).map(str::to_string),
                 holds,
                 seats: own_seats.len(),
                 differ,
@@ -894,7 +887,7 @@ mod tests {
     }
 
     #[test]
-    fn ended_is_the_standing_ended_answer_on_a_unit_or_a_seat_and_not_a_ruled_out_one() {
+    fn ended_is_a_standing_answer_whose_day_has_come_on_a_unit_or_a_seat() {
         let found = chart(vec![
             document(OFFICE, "Office", &[written("ended", "2026-03-01")]),
             document(FINANCE, "Finance", &[written("ended", "unknown")]),
@@ -908,6 +901,12 @@ mod tests {
             ),
         ]);
         assert_eq!(unit(&found, OFFICE).ended.as_deref(), Some("2026-03-01"));
+        let to_end = chart(vec![document(
+            OFFICE,
+            "Office",
+            &[written("ended", "2999-01-01")],
+        )]);
+        assert_eq!(unit(&to_end, OFFICE).ended, None);
         assert_eq!(unit(&found, TEAM).ended, None);
         assert_eq!(seat(&found, FINANCE).ended.as_deref(), Some("unknown"));
         assert_eq!(seat(&found, CLERK).ended, None);

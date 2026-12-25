@@ -24,10 +24,10 @@ use regex::{Captures, Regex};
 use vault_document::schema::{
     Currentness, REVIEWED_DIGEST_KEY, is_node_uid, review_currentness, review_digest,
 };
-use vault_document::{Document, LoadedDocument, RawShape};
+use vault_document::{Document, LoadedDocument, RawShape, ReferenceIndex, tail_of};
 
 use crate::backlink_rewrite::{
-    KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten, tail,
+    KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten,
 };
 use crate::document_edit::{
     EditRefusal, KeyChange, apply, edit_frontmatter, new_file, replace_body,
@@ -41,6 +41,7 @@ use crate::key_patch::patch_frontmatter;
 use crate::new_node::{NewNode, new_node_fields};
 use crate::node_fields::NodeFields;
 use crate::node_fields::stored_setting;
+use crate::relative_links::{keep_links_of_moved_note, relative_link, resolved_link};
 use crate::setting::Setting;
 use crate::source_document::SourceDocument;
 use crate::text_shape::in_shape_of;
@@ -282,7 +283,7 @@ pub fn editor_kind_change(raw: &str, changes: &[KeyChange]) -> Option<String> {
 
 /// The renamed note at its new address: `slug:` follows when it held the old address, as an
 /// agent's rename leaves it; any other value is an alias and stays. `changes` apply in the same
-/// text.
+/// text, and the links it writes from its folder lead where they led.
 pub fn editor_moved_self(
     raw: &str,
     old_slug: &str,
@@ -297,10 +298,11 @@ pub fn editor_moved_self(
     if declared.as_deref() == Some(old_slug) {
         all.push(KeyChange::set("slug", Setting::text(new_slug)));
     }
+    let relinked = keep_links_of_moved_note(raw, old_slug, new_slug);
     if all.is_empty() {
-        return raw.to_string();
+        return relinked;
     }
-    editor_edit_frontmatter(raw, &all)
+    editor_edit_frontmatter(&relinked, &all)
 }
 
 static WIKI_LINK: LazyLock<Regex> = LazyLock::new(|| {
@@ -313,50 +315,6 @@ static MARKDOWN_LINK: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 const NESTED_FOLDER: &str = "ontology/";
-
-fn folder_of(slug: &str) -> &str {
-    slug.rfind('/')
-        .map_or("", |at| slug.get(..at).unwrap_or_default())
-}
-
-/// The slug a Markdown link `target` in the note `referrer` points at, resolved from its folder.
-fn resolved_link(target: &str, referrer: &str) -> String {
-    let relative = target.strip_prefix("./").unwrap_or(target);
-    let folder = folder_of(referrer);
-    let joined = if folder.is_empty() {
-        relative.to_string()
-    } else {
-        format!("{folder}/{relative}")
-    };
-    let mut stack: Vec<&str> = Vec::new();
-    for part in joined.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                stack.pop();
-            }
-            other => stack.push(other),
-        }
-    }
-    let path = stack.join("/");
-    path.strip_suffix(".md").unwrap_or(&path).to_string()
-}
-
-/// The link from the note `referrer` to the note `to`, relative to the referrer's folder.
-fn relative_link(referrer: &str, to: &str) -> String {
-    let from: Vec<&str> = folder_of(referrer)
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    let parts: Vec<&str> = to.split('/').collect();
-    let mut common = 0;
-    while common < from.len() && common + 1 < parts.len() && from.get(common) == parts.get(common) {
-        common += 1;
-    }
-    let ups = std::iter::repeat_n("..", from.len() - common);
-    let rest = parts.get(common..).unwrap_or_default().iter().copied();
-    format!("{}.md", ups.chain(rest).collect::<Vec<_>>().join("/"))
-}
 
 fn is_web_address(target: &str) -> bool {
     let lower = target.get(..8).unwrap_or(target).to_ascii_lowercase();
@@ -404,7 +362,7 @@ fn editor_moved_links(body: &str, referrer: &str, names: &Names<'_>) -> Option<S
         let mut pieces = target.split('#');
         let file = pieces.next().unwrap_or_default();
         let anchor = pieces.next().unwrap_or_default();
-        if resolved_link(file, referrer) != names.from {
+        if resolved_link(file, referrer).as_deref() != Some(names.from) {
             return whole.to_string();
         }
         changed = true;
@@ -449,16 +407,16 @@ pub fn editor_plan_redirect(
     if !renaming && target_kind.is_none() {
         return plan;
     }
-    let from_tail = tail(from);
+    let from_tail = tail_of(from);
     let tail_owners = documents
         .iter()
-        .filter(|document| tail(document.slug()) == from_tail)
+        .filter(|document| tail_of(document.slug()) == from_tail)
         .count();
     let names = Names {
         from,
         to,
         from_tail,
-        to_tail: tail(to),
+        to_tail: tail_of(to),
         can_rewrite_tail: tail_owners == 1
             && documents.iter().any(|document| document.slug() == from),
     };
@@ -473,12 +431,7 @@ pub fn editor_plan_redirect(
         if slug == from || slug == to {
             continue;
         }
-        let links_by_tail = renaming
-            && document
-                .body()
-                .map_or(true, |body| body.contains(from_tail));
-        if !links_by_tail && !references_anything(document, &names, renaming, target_kind.is_some())
-        {
+        if !references_anything(document, &names, renaming, target_kind.is_some()) {
             continue;
         }
         let Ok(source) = SourceDocument::read(document.file(), slug) else {
@@ -673,20 +626,28 @@ static TITLE_HEADING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^ {0,3}#\s+(.+?)(?:\s+#+)?\s*$").expect("the heading pattern"));
 
 /// `raw` with its title heading, the first line of the body that is not blank, renamed from
-/// `previous` to `next`; unchanged when that line is no heading or names something else.
+/// `previous` to `next`; unchanged when that line is no heading or names something else. The line
+/// keeps its ending.
 pub fn editor_rename_heading(raw: &str, previous: &str, next: &str) -> String {
-    let head = FRONTMATTER_BLOCK.find(raw).map_or(0, |found| found.end());
-    let (frontmatter, body) = raw.split_at(head);
-    let mut lines: Vec<&str> = body.split('\n').collect();
-    let Some(first) = lines.iter_mut().find(|line| !trim(line).is_empty()) else {
+    let text = raw.strip_prefix(BYTE_ORDER_MARK).unwrap_or(raw);
+    let frontmatter_end = FRONTMATTER_BLOCK.find(text).map_or(0, |found| found.end());
+    let (_, body) = text.split_at(frontmatter_end);
+    let blank_lines_len: usize = body
+        .split_inclusive('\n')
+        .take_while(|line| trim(line).is_empty())
+        .map(str::len)
+        .sum();
+    let (before_heading, from_heading) = raw.split_at(raw.len() - body.len() + blank_lines_len);
+    let line = from_heading.split('\n').next().unwrap_or(from_heading);
+    let heading = line.strip_suffix('\r').unwrap_or(line);
+    let is_previous_title = TITLE_HEADING
+        .captures(heading)
+        .is_some_and(|found| trim(&found[1]) == trim(previous));
+    if !is_previous_title {
         return raw.to_string();
-    };
-    let renamed = match TITLE_HEADING.captures(first) {
-        Some(heading) if trim(&heading[1]) == trim(previous) => format!("# {}", trim(next)),
-        _ => return raw.to_string(),
-    };
-    *first = &renamed;
-    format!("{frontmatter}{}", lines.join("\n"))
+    }
+    let (_, after_heading) = from_heading.split_at(heading.len());
+    format!("{before_heading}# {}{after_heading}", trim(next))
 }
 
 /// What a key edit may carry besides its keys: a relation the meaning editor changes and the
@@ -701,13 +662,15 @@ pub struct EditorAlongside<'a> {
 
 /// `text`, already given its key edits, with what `alongside` asks: a relation written (and the
 /// one it replaces taken away) or, with no new side, the old one removed; then the heading renamed.
+/// `notes` are the vault's, needed only for a relation.
 pub fn editor_alongside(
+    notes: &ReferenceIndex<'_>,
     text: String,
     alongside: &EditorAlongside<'_>,
 ) -> Result<String, EditRefusal> {
     let text = match (alongside.relation_from, alongside.relation_to) {
-        (from, Some(to)) => editor_relation_change(&text, from, to, alongside.why)?,
-        (Some(from), None) => editor_relation_removal(&text, from)?,
+        (from, Some(to)) => editor_relation_change(notes, &text, from, to, alongside.why)?,
+        (Some(from), None) => editor_relation_removal(notes, &text, from)?,
         (None, None) => text,
     };
     Ok(match alongside.heading {

@@ -52,8 +52,9 @@ pub trait PageFolder {
     fn is_one_folder(&mut self, name: &str, other: &str) -> Option<bool>;
     /// The page's text now; `None` when no file is there.
     fn page_text(&mut self, path: &str) -> Result<Option<String>, Self::Error>;
-    /// Every raw source path of the folder, so a citation naming a missing file is reported.
-    fn source_paths(&mut self) -> Result<HashSet<String>, Self::Error>;
+    /// Every raw source path of the folder, so a citation naming a missing file is reported; `None`
+    /// when not all of them could be listed.
+    fn source_paths(&mut self) -> Result<Option<HashSet<String>>, Self::Error>;
     /// Every document of the folder, wiki pages included, so a `describes:` entry naming no concept
     /// is reported.
     fn concepts(&mut self) -> Result<Vec<ConceptRecord>, Self::Error>;
@@ -164,7 +165,7 @@ pub fn judge_page_write<F: PageFolder>(
     let known = if cited_sources(&text).is_empty() {
         None
     } else {
-        Some(folder.source_paths()?)
+        folder.source_paths()?
     };
     let describes_any = Document::from_text(&text)
         .frontmatter()
@@ -221,13 +222,10 @@ mod tests {
             self.asked.push("page");
             Ok(self.page.clone())
         }
-        fn source_paths(&mut self) -> Result<HashSet<String>, ()> {
+        fn source_paths(&mut self) -> Result<Option<HashSet<String>>, ()> {
             self.asked.push("sources");
-            Ok(self
-                .sources
-                .iter()
-                .map(|path| (*path).to_string())
-                .collect())
+            let paths = self.sources.iter().map(|path| (*path).to_string());
+            Ok(Some(paths.collect()))
         }
         fn concepts(&mut self) -> Result<Vec<ConceptRecord>, ()> {
             self.asked.push("concepts");
@@ -577,7 +575,7 @@ mod tests {
             fn page_text(&mut self, _: &str) -> Result<Option<String>, Self::Error> {
                 Err("page")
             }
-            fn source_paths(&mut self) -> Result<HashSet<String>, Self::Error> {
+            fn source_paths(&mut self) -> Result<Option<HashSet<String>>, Self::Error> {
                 Err("sources")
             }
             fn concepts(&mut self) -> Result<Vec<ConceptRecord>, Self::Error> {

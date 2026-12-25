@@ -18,7 +18,7 @@ use super::relation_types::{
 };
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, require_why_fits};
-use super::vault_view::VaultView;
+use super::vault_view::{ReferenceNames, VaultView};
 use super::write_aftermath::post_write_maintenance;
 use super::write_gates::{PreviewState, require_not_reserved};
 use super::write_guard::{NODE, Replaced, SentGuard, joined, revision_of};
@@ -89,8 +89,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let guard = SentGuard::of(arguments, NODE)?;
     let requested = relation_type(Some(&Setting::text(&requested_text)), "type")?;
     let view = VaultView::read(permit)?;
-    let canonical_from = view.resolve(&from)?;
-    let canonical_to = view.resolve(&to)?;
+    let references = view.references();
+    let canonical_from = references.slug_of(&from)?;
+    let canonical_to = references.slug_of(&to)?;
     require_not_reserved(
         view.document(canonical_from.as_deref().unwrap_or(&from)),
         "remove_relation",
@@ -104,14 +105,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let opened = OpenedNode::open(permit, &view, &canonical_from)?;
     guard.check(permit, &canonical_from, None, opened.file(), &opened.source)?;
     let fields = NodeFields::from_frontmatter(opened.source.document.frontmatter());
-    let resolver = view.references();
     let to_kind = kind_of(&view, Some(&canonical_to));
     let relation = stored_containment_type(
         &fields,
         requested,
         to_kind.as_deref(),
         &canonical_to,
-        &resolver,
+        &references,
     );
     let key = key_of(&relation);
     let notice = containment_notice(
@@ -120,8 +120,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         fields.text("kind"),
         to_kind.as_deref(),
     );
-    let present = exists(&fields, key, &canonical_to, &resolver);
-    let gone = notes_about(&opened.source.document, &canonical_to, &resolver);
+    let present = exists(&fields, key, &canonical_to, &references);
+    let gone = notes_about(&opened.source.document, &canonical_to, &references);
     let rationale = texts_of(&gone);
     let raw = &opened.source.raw;
     let edited = || -> Result<PatchedFrontmatter, EditRefusal> {
@@ -139,7 +139,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 remove: Some(&canonical_to),
                 add: None,
             };
-            edit_relation(raw, key, &edit, &resolver)
+            edit_relation(raw, key, &edit, &references)
         }?;
         notes_edited_last(raw, &text, |text| edit_notes(text, &keep, None))
     };
@@ -304,13 +304,13 @@ struct Edges {
 impl Edges {
     fn of(
         view: &VaultView<'_>,
+        references: &ReferenceNames<'_>,
         call: &Replacement,
         source: &SourceDocument,
         (old, new): (String, String),
     ) -> Self {
         let document = &source.document;
         let fields = NodeFields::from_frontmatter(document.frontmatter());
-        let resolver = view.references();
         let from_kind = fields.text("kind");
         let new_kind = kind_of(view, Some(&new));
         let old_kind = kind_of(view, Some(&old));
@@ -319,7 +319,7 @@ impl Edges {
             call.old_requested,
             old_kind.as_deref(),
             &old,
-            &resolver,
+            references,
         );
         let new_type = (call.new_requested == "contains")
             .then(|| typed_containment(from_kind, new_kind.as_deref()))
@@ -334,12 +334,12 @@ impl Edges {
         );
         let (old_key, new_key) = (key_of(&old_type), key_of(&new_type));
         let same_node = old == new;
-        let old_notes = notes_about(document, &old, &resolver);
+        let old_notes = notes_about(document, &old, references);
         let why = call.why.clone().or_else(|| texts_of(&old_notes));
         let place = if same_node {
             note_to_set(&old_notes, &new).cloned()
         } else {
-            note_to_set(&notes_about(document, &new, &resolver), &new).cloned()
+            note_to_set(&notes_about(document, &new, references), &new).cloned()
         };
         let gone_notes: Vec<HeldNote> = old_notes
             .iter()
@@ -350,7 +350,7 @@ impl Edges {
             })
             .cloned()
             .collect();
-        let new_exists = exists(&fields, new_key, &new, &resolver);
+        let new_exists = exists(&fields, new_key, &new, references);
         let loses_domain = new_key == "domain"
             && old_key != "domain"
             && !new_exists
@@ -358,7 +358,7 @@ impl Edges {
                 .text("domain")
                 .is_some_and(|held| !trim(held).is_empty());
         Self {
-            old_exists: exists(&fields, old_key, &old, &resolver),
+            old_exists: exists(&fields, old_key, &old, references),
             old,
             new,
             old_type,
@@ -453,14 +453,23 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .ok()
         .filter(|call| call.confirm)?;
     let view = VaultView::before_asking(vault)?;
-    let resolved = |name: &str| view.resolve(name).ok().flatten();
+    let references = view.references();
+    let resolved = |name: &str| references.slug_of(name).ok().flatten();
     let from = resolved(&call.from)?;
     let ends = (resolved(&call.old_to)?, resolved(&call.new_to)?);
     let source = vault.source(&from)?;
-    let edges = Edges::of(&view, &call, &source, ends);
+    let edges = Edges::of(&view, &references, &call, &source, ends);
     call.guard
         .missing(&from, edges.replaced().as_ref(), &source)
         .filter(|_| edges.old_exists)
+}
+
+fn relation_row(to: &str, relation: &str) -> Setting {
+    Fields::new()
+        .with_text("to", to)
+        .with_text("type", relation)
+        .with_text("key", key_of(relation))
+        .into_setting()
 }
 
 fn replace_relation(
@@ -471,9 +480,10 @@ fn replace_relation(
     let call = read_replacement(arguments, replacement)?;
     let guard = call.guard;
     let view = VaultView::read(permit)?;
-    let canonical_from = view.resolve(&call.from)?;
-    let canonical_old = view.resolve(&call.old_to)?;
-    let canonical_new = view.resolve(&call.new_to)?;
+    let references = view.references();
+    let canonical_from = references.slug_of(&call.from)?;
+    let canonical_old = references.slug_of(&call.old_to)?;
+    let canonical_new = references.slug_of(&call.new_to)?;
     require_not_reserved(
         view.document(canonical_from.as_deref().unwrap_or(&call.from)),
         "remove_relation",
@@ -490,7 +500,13 @@ fn replace_relation(
     };
     let opened = OpenedNode::open(permit, &view, &canonical_from)?;
     guard.check(permit, &canonical_from, None, opened.file(), &opened.source)?;
-    let edges = Edges::of(&view, &call, &opened.source, (canonical_old, canonical_new));
+    let edges = Edges::of(
+        &view,
+        &references,
+        &call,
+        &opened.source,
+        (canonical_old, canonical_new),
+    );
     let Edges {
         old,
         new,
@@ -515,16 +531,9 @@ fn replace_relation(
             "why is required and must be nonblank when converting a relation to depends_on ({canonical_from} --{old_type}--> {old} carries no relation note to inherit). One sentence: why does the source depend on the target?"
         )));
     }
-    let edited = edges.written(&opened.source.raw, call.why.as_deref(), &view.references());
+    let edited = edges.written(&opened.source.raw, call.why.as_deref(), &references);
     let taken = edited.as_ref().map_or(&[][..], |edited| &edited.taken);
     let comments = comments_notice(&canonical_from, taken)?;
-    let relation_row = |to: &str, relation: &str| {
-        Fields::new()
-            .with_text("to", to)
-            .with_text("type", relation)
-            .with_text("key", key_of(relation))
-            .into_setting()
-    };
     let build =
         |ok: bool, dry: bool, changed: bool, left: Option<Setting>, after: Option<Setting>| {
             preview_fields(PreviewState::of(dry, true, Vec::new()))

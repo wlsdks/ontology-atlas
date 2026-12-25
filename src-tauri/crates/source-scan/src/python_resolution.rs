@@ -1,12 +1,14 @@
 //! Where a Python module leads: the file of this repository that `a.b` names (`a/b.py`, else
-//! `a/b/__init__.py`), searched in the root and in each source folder's first segment, or a
-//! library outside it.
+//! `a/b/__init__.py`), or a library outside it. It is searched in the root, in each source folder's
+//! first segment, and then in the folders above the importing file that are not packages
+//! themselves, the nearest first: where the interpreter starts for `backend/app/main.py` is
+//! `backend`.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::import_edges::{Findings, ImportKind, UnresolvedReason};
+use crate::import_edges::{Findings, ImportKind, ImportUsage, UnresolvedReason};
 use crate::path_facts::PathFacts;
 use crate::python_imports::PythonImport;
 use crate::source_walk::{IgnoredNames, list_sorted};
@@ -29,8 +31,10 @@ pub fn discover_root_packages(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> V
 pub struct PythonResolver<'facts, 'files> {
     facts: &'facts PathFacts<'files>,
     search_roots: Vec<PathBuf>,
-    memo: RefCell<HashMap<String, Option<String>>>,
-    seen_edges: RefCell<HashSet<(String, String)>>,
+    /// What each module names for the files of a folder.
+    memo: RefCell<HashMap<(PathBuf, String), Option<String>>>,
+    /// Where each edge already found lies in the findings.
+    seen_edges: RefCell<HashMap<(String, String), usize>>,
 }
 
 impl<'facts, 'files> PythonResolver<'facts, 'files> {
@@ -57,20 +61,26 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
         }
     }
 
-    /// The root-relative file a dotted module names; `None` for an empty or relative one.
-    fn module_file(&self, module: &str) -> Option<String> {
+    /// The root-relative file a dotted module names in a file of `folder`; `None` for an empty or
+    /// relative one.
+    fn module_file(&self, module: &str, folder: &Path) -> Option<String> {
         if module.is_empty() || module.starts_with('.') {
             return None;
         }
-        if let Some(known) = self.memo.borrow().get(module) {
+        let key = (folder.to_path_buf(), module.to_string());
+        if let Some(known) = self.memo.borrow().get(&key) {
             return known.clone();
         }
         let parts: Vec<&str> = module.split('.').collect();
         let mut found = None;
-        for search_root in &self.search_roots {
+        let above = folder
+            .ancestors()
+            .take_while(|above| above.starts_with(self.facts.root()))
+            .filter(|above| !self.facts.is_own_file(&above.join("__init__.py")));
+        for search_root in self.search_roots.iter().map(PathBuf::as_path).chain(above) {
             let base = parts
                 .iter()
-                .fold(search_root.clone(), |path, part| path.join(part));
+                .fold(search_root.to_path_buf(), |path, part| path.join(part));
             let file = with_suffix(&base, ".py");
             let entry = base.join("__init__.py");
             let hit = if self.facts.is_own_file(&file) {
@@ -85,9 +95,7 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
                 break;
             }
         }
-        self.memo
-            .borrow_mut()
-            .insert(module.to_string(), found.clone());
+        self.memo.borrow_mut().insert(key, found.clone());
         found
     }
 
@@ -103,7 +111,8 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
             findings.could_not_place(from, &import.module, UnresolvedReason::RelativeNotFound);
             return;
         };
-        let base = self.module_file(&module);
+        let folder = file.parent().unwrap_or_else(|| self.facts.root());
+        let base = self.module_file(&module, folder);
         let targets: Vec<String> = if import.names.is_empty() {
             base.into_iter().collect()
         } else {
@@ -111,7 +120,7 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
                 .names
                 .iter()
                 .filter_map(|name| {
-                    self.module_file(&format!("{module}.{name}"))
+                    self.module_file(&format!("{module}.{name}"), folder)
                         .or_else(|| base.clone())
                 })
                 .collect()
@@ -121,18 +130,24 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
                 if ignore.hides(&target) {
                     continue;
                 }
-                if self
-                    .seen_edges
-                    .borrow_mut()
-                    .insert((from.to_string(), target.clone()))
-                {
+                let mut seen_edges = self.seen_edges.borrow_mut();
+                let key = (from.to_string(), target.clone());
+                if let Some(at) = seen_edges.get(&key) {
+                    // One import that runs makes the dependency real, whatever else is only typed.
+                    if let Some(edge) = findings.edges.get_mut(*at)
+                        && import.usage == ImportUsage::Value
+                    {
+                        edge.import_usage = ImportUsage::Value;
+                    }
+                } else {
+                    seen_edges.insert(key, findings.edges.len());
                     findings.edge(from, &target, ImportKind::Static, import.usage);
                 }
             }
             return;
         }
         let top_level = module.split('.').next().unwrap_or("");
-        if self.module_file(top_level).is_some() {
+        if self.module_file(top_level, folder).is_some() {
             findings.could_not_place(from, &import.module, UnresolvedReason::AliasNotFound);
         } else {
             findings.leads_outside(from, &import.module);
@@ -176,7 +191,6 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::import_edges::ImportUsage;
     use crate::planted_tree::PlantedTree;
     use crate::python_imports::PythonImport;
 
@@ -230,5 +244,51 @@ mod tests {
             too_high.unresolved[0].reason,
             UnresolvedReason::RelativeNotFound
         );
+    }
+
+    #[test]
+    fn an_application_below_the_root_finds_its_own_package_and_not_a_module_beside_the_file() {
+        let files = [
+            ("backend/app/__init__.py", ""),
+            ("backend/app/main.py", ""),
+            ("backend/app/core.py", ""),
+            ("backend/app/logging.py", ""),
+        ];
+        let own = place(&files, "backend/app/main.py", "app.core", &[]);
+        assert_eq!(own.edges[0].to, "backend/app/core.py");
+        let library = place(&files, "backend/app/main.py", "logging", &[]);
+        assert_eq!(library.external[0].spec, "logging");
+    }
+
+    #[test]
+    fn an_import_that_runs_counts_over_one_for_types_only() {
+        let tree = PlantedTree::new(&[("pkg/__init__.py", ""), ("pkg/x.py", "")]);
+        let source = tree.source();
+        let facts = PathFacts::new(&source);
+        let resolver = PythonResolver::new(&facts, &[]);
+        let mut findings = Findings::default();
+        for usage in [
+            ImportUsage::TypeOnly,
+            ImportUsage::Value,
+            ImportUsage::TypeOnly,
+        ] {
+            resolver.place(
+                &mut findings,
+                &IgnoredNames::defaults(),
+                &tree.root().join("pkg/a.py"),
+                "pkg/a.py",
+                &PythonImport {
+                    module: "pkg.x".to_string(),
+                    names: Vec::new(),
+                    usage,
+                },
+            );
+        }
+        let usages: Vec<_> = findings
+            .edges
+            .iter()
+            .map(|edge| edge.import_usage)
+            .collect();
+        assert_eq!(usages, [ImportUsage::Value]);
     }
 }

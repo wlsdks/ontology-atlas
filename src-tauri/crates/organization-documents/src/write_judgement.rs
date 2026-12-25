@@ -12,13 +12,13 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
-use crate::deliverable_file::{DELIVERABLES_DIR, MINE, is_deliverable_path, mine_of};
+use crate::deliverable_file::{DELIVERABLES_DIR, MINE, is_deliverable_path};
 use crate::document_judgement::{MEASURE_REFUSALS, Problem, cited_sources, judge_document};
 use crate::folder_read::{FolderRead, folder_types};
 use crate::order_judgement::{WorkClaims, order_problems};
-use crate::organization_document::{OrganizationDocument, RawClaim, my_reading_of};
+use crate::organization_document::{OrganizationDocument, RawClaim, keeps_the_end_under};
 use crate::shape::{
-    DocumentType, JUDGED, MeasureWord, ORGANIZATION_DIR, RULED_OUT, SAMPLE, UNIT,
+    DocumentType, JUDGED, MY_READING, MeasureWord, ORGANIZATION_DIR, RULED_OUT, SAMPLE, UNIT,
     type_of_document_slug,
 };
 use crate::source_text::SourceText;
@@ -114,10 +114,8 @@ pub fn judge_write(
             "only a person adds or removes ruled_out",
         ));
     }
-    let disk_reading = on_disk
-        .as_ref()
-        .map_or_default(|(text, _)| my_reading_of(text));
-    if my_reading_of(text) != disk_reading {
+    let disk_text = on_disk.as_ref().map_or("", |(text, _)| *text);
+    if !keeps_the_end_under(MY_READING, disk_text, text) {
         refused.push(Problem::new(
             slug,
             "reading-changed",
@@ -245,12 +243,12 @@ fn measure_shape_problem(
 /// shape read as a codebase map.
 fn judge_deliverable_write(path: &str, text: &str, current: CurrentFile<'_>) -> WriteJudgement {
     let on_disk = match current {
-        CurrentFile::Absent => String::new(),
-        CurrentFile::Text(current) => mine_of(current),
+        CurrentFile::Absent => "",
+        CurrentFile::Text(current) => current,
         CurrentFile::Unreadable(reason) => return refused_unreadable(path, reason),
     };
     let mut refused = Vec::new();
-    if mine_of(text) != on_disk {
+    if !keeps_the_end_under(MINE, on_disk, text) {
         refused.push(Problem::new(
             path,
             "mine-changed",
@@ -419,6 +417,18 @@ mod tests {
             codes(PATH, &later, CurrentFile::Text(&later)),
             (vec![], vec![])
         );
+        let spaced = mine.replace("## My reading\n", "## My reading \n");
+        assert_ne!(spaced, mine);
+        assert_eq!(
+            codes(
+                PATH,
+                &document(None, "", "above 500"),
+                CurrentFile::Text(&spaced)
+            )
+            .0,
+            ["reading-changed"],
+            "a space after the heading leaves the section the person's"
+        );
         let changed_after_the_sub_heading = later.replace("After the call.", "Rewritten.");
         assert_eq!(
             codes(
@@ -444,6 +454,25 @@ mod tests {
             codes(PATH, &forward, CurrentFile::Absent),
             (vec![], vec!["target-missing".into()])
         );
+    }
+
+    #[test]
+    fn a_fence_that_is_never_closed_leaves_no_persons_text_open_to_an_agent() {
+        let judged = |path: &str, on_disk: &str, written: &str| {
+            codes(path, written, CurrentFile::Text(on_disk)).0
+        };
+        for fence in ["```\nlog line\n", "- a step\n\n      ```\n"] {
+            let week = format!("## One\n{fence}\n## Mine\nMy own note.\n");
+            assert_eq!(
+                judged("deliverables/week.md", &week, "## One\nRewritten.\n"),
+                ["mine-changed"]
+            );
+            let kept = format!("{week}\n").replace("## One", "## First");
+            assert_eq!(judged("deliverables/week.md", &week, &kept), NONE);
+            let document = document(None, &format!("{fence}\n## My reading\nMine.\n"), "");
+            let rewritten = document.replace("Mine.", "Not theirs.");
+            assert_eq!(judged(PATH, &document, &rewritten), ["reading-changed"]);
+        }
     }
 
     #[test]

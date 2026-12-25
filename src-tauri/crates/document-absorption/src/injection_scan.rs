@@ -1,6 +1,7 @@
 //! The named instruction-hijack and destructive-command phrasings. A vault body is untrusted data,
 //! but ordinary rules are full of imperatives ("never use --no-verify"), so only these phrasings count.
 
+use answer_format::whitespace::is_whitespace;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -93,10 +94,6 @@ static PHRASINGS: LazyLock<Vec<Phrasing>> = LazyLock::new(|| {
 /// `;`, white space, `--`: the rest of the line decides whether it is the end of a statement.
 static SQL_COMMENT_TAIL: LazyLock<Regex> = LazyLock::new(|| pattern(&format!(r";[{JS_SPACE}]*--")));
 
-fn is_js_space(character: char) -> bool {
-    answer_format::whitespace::is_whitespace(character)
-}
-
 fn is_line_end(character: char) -> bool {
     matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
@@ -109,7 +106,7 @@ fn ends_a_statement_with_a_comment(text: &str) -> bool {
             if is_line_end(character) {
                 return true;
             }
-            if !is_js_space(character) {
+            if !is_whitespace(character) {
                 return false;
             }
         }

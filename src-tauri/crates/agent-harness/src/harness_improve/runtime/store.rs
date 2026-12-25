@@ -17,17 +17,18 @@ use super::env::{random_bytes, sha256_hex};
 use confined_files::fault_points::perform_read;
 use confined_files::hex_digest as lower_hex;
 use confined_files::{
-    FormatStanding, Kept, StoredError, StoredRecord, format_standing, read_stored, replace_stored,
+    FileStamp, FormatStanding, Kept, StoredError, StoredRecord, format_standing, read_stored,
+    replace_stored,
 };
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 pub(crate) const FOLDER: &str = "harness-improve";
@@ -329,6 +330,8 @@ pub(crate) struct Store {
     root: PathBuf,
     /// The last first-check notice's consent could not be written.
     consent_not_saved: Arc<AtomicBool>,
+    /// Which version of a file was asked whether a newer Atlas wrote it, and the answer.
+    asked_if_newer: Arc<Mutex<HashMap<PathBuf, (FileStamp, bool)>>>,
 }
 
 impl Store {
@@ -336,6 +339,7 @@ impl Store {
         let store = Self {
             root: data.join(FOLDER),
             consent_not_saved: Arc::new(AtomicBool::new(false)),
+            asked_if_newer: Arc::default(),
         };
         let now = SystemTime::now();
         confined_files::prune_set_aside(&store.root, now);
@@ -456,11 +460,41 @@ impl Store {
     pub(crate) fn keeps_for_newer_atlas(&self, key: &str) -> io::Result<bool> {
         let dir = self.repo_dir(key);
         for name in [STATE, LEDGER, FINDINGS, DISMISSED] {
-            if is_newer(&dir.join(name))? {
+            if self.is_newer(&dir.join(name))? {
                 return Ok(true);
             }
         }
         Ok(false)
+    }
+
+    /// Reads only the file's `schema`, and only of a version not asked before: a ledger may be
+    /// megabytes, and the look asks about every repository each minute. A known version is opened
+    /// all the same, as nothing is written beside a file that another program holds.
+    fn is_newer(&self, path: &Path) -> io::Result<bool> {
+        // Taken before the file is opened, so what is read is never kept for a later version.
+        let opened = FileStamp::of_name(path)
+            .and_then(|version| Ok((version, perform_read(path, || fs::File::open(path))?)));
+        let (version, file) = match opened {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+            opened => opened?,
+        };
+        let known = self.asked_if_newer().get(path).copied();
+        if let Some((_, answer)) = known.filter(|(asked, _)| *asked == version) {
+            return Ok(answer);
+        }
+        let answer = confined_files::reads_as_newer(io::BufReader::new(file), "schema", SCHEMA)?;
+        // A file replaced while it was read is asked again.
+        if FileStamp::of_name(path).is_ok_and(|now| now == version) {
+            self.asked_if_newer()
+                .insert(path.to_path_buf(), (version, answer));
+        }
+        Ok(answer)
+    }
+
+    pub(super) fn asked_if_newer(&self) -> MutexGuard<'_, HashMap<PathBuf, (FileStamp, bool)>> {
+        self.asked_if_newer
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The repository's folder to write in, refused while it is kept for a newer Atlas.
@@ -668,14 +702,6 @@ fn folder_bytes(path: &Path) -> u64 {
             _ => 0,
         })
         .sum()
-}
-
-/// Reads only the file's `schema`: a ledger may be megabytes.
-fn is_newer(path: &Path) -> io::Result<bool> {
-    match perform_read(path, || fs::File::open(path)) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        file => confined_files::reads_as_newer(io::BufReader::new(file?), "schema", SCHEMA),
-    }
 }
 
 fn read_own<T: DeserializeOwned>(path: &Path) -> io::Result<StoredRecord<T>> {

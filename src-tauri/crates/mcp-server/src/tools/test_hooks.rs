@@ -186,7 +186,7 @@ pub fn write_through_checkpoint(
                 note: None,
             })
     };
-    if arguments.asks_for_preview() {
+    if permit.tool().previews(arguments) {
         let output = ToolOutput::json(&Written { written: false })?;
         return Ok(WriteDone {
             output,

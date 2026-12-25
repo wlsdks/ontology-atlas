@@ -315,7 +315,9 @@ fn judge_pages(
     paths: Option<&[String]>,
 ) -> Result<Arc<Vec<Verdict>>, ToolError> {
     let read = read_vault(context)?;
-    let known_sources: HashSet<String> = read.root.raw_source_paths().into_iter().collect();
+    // Of sources that could not all be listed, none is told as missing.
+    let known_sources: Option<HashSet<String>> =
+        read.root.raw_source_paths().whole().map(HashSet::from_iter);
     let documents = read.vault.documents();
     let entries: Vec<ConceptEntry<'_>> = documents
         .iter()
@@ -334,7 +336,7 @@ fn judge_pages(
         Ok(PageJudgement {
             check: check_page(
                 &String::from_utf8_lossy(&bytes),
-                Some(&known_sources),
+                known_sources.as_ref(),
                 Some(concepts),
             ),
             from_the_read: page.was_read_from(&bytes),
@@ -350,7 +352,7 @@ fn judge_pages(
         .collect();
     let folder_verdicts = context.kept_page_checks().judged(
         &pages,
-        &known_sources,
+        known_sources.as_ref(),
         &entries,
         read_page,
         |checks| folder_verdicts(&pages, checks),
@@ -384,7 +386,8 @@ fn judge_pages(
             });
             continue;
         };
-        match folder_verdicts.iter().find(|held| held.path == *path) {
+        let file = format!("{slug}.md");
+        match folder_verdicts.iter().find(|held| held.path == file) {
             Some(held) => verdicts.push(Verdict {
                 path: held.path.clone(),
                 own: held.own.clone(),

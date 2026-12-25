@@ -6,6 +6,10 @@
 //! ([`crate::tools`]) name it. `tests/` and the unit test below hold the list equal to the surface:
 //! a tool the generated registry calls a write tool and this list lacks fails the build's tests.
 
+use serde_json::value::RawValue;
+
+use crate::arguments::Arguments;
+
 /// A tool that changes the vault, retired names included: a retired tool still answers and still
 /// writes, so it passes the same checkpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,6 +73,31 @@ impl WriteTool {
             Self::FinalizeProjectMeaning => "finalize_project_meaning",
             #[cfg(feature = "test-hooks")]
             Self::TestWrite => "__test_write",
+        }
+    }
+
+    /// Whether this call only shows what the tool would do: it changes nothing, so no one is asked,
+    /// and its permit applies no plan. A call with any other `confirm` is no preview here, so what
+    /// a tool makes of it is asked about first.
+    pub fn previews(self, arguments: &Arguments) -> bool {
+        let confirm = arguments.get("confirm").map(RawValue::get);
+        match self {
+            Self::RemoveRelation
+            | Self::RenameConcept
+            | Self::MergeConcepts
+            | Self::DeleteConcept
+            | Self::AbsorbDocument
+            | Self::DisconnectProjectSource => matches!(confirm, None | Some("false")),
+            // A person's yes stands for a `confirm` this tool was not sent, so leaving it out asks.
+            Self::ConnectProjectSource => confirm == Some("false"),
+            Self::AddConcept
+            | Self::AddConcepts
+            | Self::AddRelation
+            | Self::AddRelations
+            | Self::PatchConcept
+            | Self::FinalizeProjectMeaning => false,
+            #[cfg(feature = "test-hooks")]
+            Self::TestWrite => confirm == Some("false"),
         }
     }
 

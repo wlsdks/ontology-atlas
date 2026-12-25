@@ -277,26 +277,77 @@ pub async fn write_vault_text_file_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        Ok(crate::undo_store::person_write(
+        Ok(write_text_for_person(
             &root_path,
             &relative_path,
-            || {
-                let noted = std::cell::Cell::new(None);
-                let done = write_noting_conflict(
-                    &root_path.clone(),
-                    &relative_path.clone(),
-                    content.as_bytes(),
-                    None,
-                    over.as_over(),
-                    || {},
-                    &noted,
-                );
-                checked(&noted, done)
-            },
+            &content,
+            None,
+            &over,
         ))
     })
     .await
     .map_err(CheckedWriteError::Other)?
+}
+
+/// Makes the new file of a renamed note with the permission bits of the old one, which stays for the caller to remove.
+pub async fn write_moved_vault_text_file(
+    root_path: String,
+    old_relative_path: String,
+    new_relative_path: String,
+    content: String,
+) -> Result<(), CheckedWriteError> {
+    run_blocking(move || {
+        #[cfg(unix)]
+        let old_permission_bits = permission_bits_of(&root_path, &old_relative_path)?;
+        #[cfg(not(unix))]
+        let old_permission_bits = {
+            let _ = old_relative_path;
+            None
+        };
+        Ok(write_text_for_person(
+            &root_path,
+            &new_relative_path,
+            &content,
+            old_permission_bits,
+            &SaveOver::NewFile,
+        ))
+    })
+    .await
+    .map_err(CheckedWriteError::Other)?
+}
+
+/// The permission bits of the file there, `None` when there is none.
+#[cfg(unix)]
+fn permission_bits_of(root_path: &str, relative_path: &str) -> Result<Option<u32>, String> {
+    use std::os::unix::fs::PermissionsExt;
+    let file = canonical_root(root_path)?.join(normalize_relative_path(relative_path)?);
+    match fs::symlink_metadata(file) {
+        Ok(facts) => Ok(facts.is_file().then(|| facts.permissions().mode() & 0o777)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn write_text_for_person(
+    root_path: &str,
+    relative_path: &str,
+    content: &str,
+    mode: Option<u32>,
+    over: &SaveOver,
+) -> Result<(), CheckedWriteError> {
+    crate::undo_store::person_write(root_path, relative_path, || {
+        let noted = std::cell::Cell::new(None);
+        let done = write_noting_conflict(
+            root_path,
+            relative_path,
+            content.as_bytes(),
+            mode,
+            over.as_over(),
+            || {},
+            &noted,
+        );
+        checked(&noted, done)
+    })
 }
 
 #[cfg(test)]

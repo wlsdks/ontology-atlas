@@ -13,8 +13,8 @@ mod closed_promise;
 
 use std::collections::{BTreeSet, HashMap};
 
-use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::{Deserialize, Serialize};
+use vault_document::nfc;
 
 use crate::document_judgement::Problem;
 use crate::folder_read::{FolderRead, ReadDocument};
@@ -310,9 +310,7 @@ pub struct NewDocument {
 /// lowercased and joined by hyphens, cut at a word within [`SLUG_MAX_CHARS`]; `None` when the title
 /// has no letter or digit. The file is then named for what it is in the language it was typed in.
 pub(crate) fn slug_of_title(title: &str) -> Option<String> {
-    let composed = ComposingNormalizerBorrowed::new_nfc()
-        .normalize(&title.to_lowercase())
-        .into_owned();
+    let composed = nfc(&title.to_lowercase()).into_owned();
     let mut slug = String::new();
     let mut length = 0;
     for word in composed
