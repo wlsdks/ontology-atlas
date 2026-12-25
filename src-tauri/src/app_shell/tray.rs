@@ -80,15 +80,20 @@ pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
         .tooltip(&nothing_yet.item.spoken)
         .menu(&menu(app.handle(), &nothing_yet.lines)?)
         .show_menu_on_left_click(true)
-        .on_menu_event(|app, event| match event.id().0.as_str() {
-            NATIVE_TRAY_OPEN_ID => show_main_window(app),
-            NATIVE_TRAY_NEEDS_YOU_ID => show_page(app, OwnPage::NeedsYou),
-            NATIVE_TRAY_WORK_ID => show_page(app, OwnPage::Work),
-            NATIVE_TRAY_QUIT_ID => ask_to_quit(app),
-            _ => {}
-        })
+        .on_menu_event(|app, event| pressed(app, event.id().0.as_str()))
         .build(app)?;
     Ok(())
+}
+
+/// Answers a line of the menu, and no other id: every menu of the app reports here.
+fn pressed(app: &AppHandle, id: &str) {
+    match id {
+        NATIVE_TRAY_OPEN_ID => show_main_window(app),
+        NATIVE_TRAY_NEEDS_YOU_ID => show_page(app, OwnPage::NeedsYou),
+        NATIVE_TRAY_WORK_ID => show_page(app, OwnPage::Work),
+        NATIVE_TRAY_QUIT_ID => ask_to_quit(app),
+        _ => {}
+    }
 }
 
 /// Has `tell` called when the pointer comes to the item, so before a click can open its menu.
