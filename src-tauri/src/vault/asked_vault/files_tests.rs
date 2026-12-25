@@ -51,16 +51,13 @@ fn a_feature_reads_a_granted_folder_by_the_names_in_it_alone() {
     opened.unwrap().read_to_string(&mut csv).unwrap();
     assert_eq!(csv, "a,b");
 
-    let outside = vault.join("plan.md");
-    let outside = outside.to_str().unwrap();
     for nowhere in ["gone.md", ".env", "deep/secret.md", "../plan.md", "deep"] {
         assert_eq!(files.read_text(nowhere), Ok(None), "{nowhere}");
     }
     for nowhere in ["gone.md", ".env", "deep/secret.md", "../plan.md"] {
         assert!(files.open_file(nowhere).unwrap().is_none(), "{nowhere}");
     }
-    let by_path = VaultFiles::read_text(&files, outside);
-    assert!(matches!(by_path, Ok(None | Some(_))), "{by_path:?}");
+    assert_eq!(files.read_text(vault.join("plan.md").to_str().unwrap()), Ok(None), "a path is no name");
     std::fs::write(vault.join("plan.md"), [0xff]).unwrap();
     assert_eq!(files.read_text("plan.md"), Err(VaultRefused::Unreadable));
 }
@@ -69,7 +66,7 @@ fn a_feature_reads_a_granted_folder_by_the_names_in_it_alone() {
 fn a_folder_nobody_granted_gives_no_files() {
     let vault = TestFolder::canonical("vault-files-ungranted");
     let _scope = EnforcedScope::granting(&[]);
-    let refused = AskedVault::from(&*vault).files().err();
+    let refused = AskedVault::from(vault.as_path()).files().err();
     assert_eq!(refused, Some(VaultRefused::NotGranted));
 }
 

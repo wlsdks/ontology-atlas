@@ -112,7 +112,7 @@ impl VaultFiles {
 
     /// Where `name` leads, when that is in the folder and not hidden.
     fn real(&self, name: &str) -> Result<Option<PathBuf>, VaultRefused> {
-        if names_hidden_or_credential_file(name) {
+        if Path::new(name).has_root() || names_hidden_or_credential_file(name) {
             return Ok(None);
         }
         let Some(named) = self.root.confined_file(Path::new(name)) else {
