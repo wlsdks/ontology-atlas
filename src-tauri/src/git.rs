@@ -120,6 +120,8 @@ pub(crate) use changed::{Changed, changed};
 pub(crate) use git_calls::source_run::run_source_git;
 /// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.
 pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes};
+/// How a local run is meant: a read, or a write.
+pub(crate) use runner::LocalRun;
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
 /// How a quit ends the runs it cannot wait for.
@@ -135,8 +137,6 @@ pub(crate) use runner::hardened_repository;
 pub(crate) use runner::lone_local_git_read;
 /// One read's text within the caller's budget, or why there is none.
 pub(crate) use runner::{LocalReadFailure, local_git_read, repeated_local_git_read};
-/// How a local run is meant: a read, or a write.
-pub(crate) use runner::LocalRun;
 /// Which part of a change Atlas is at, for who stops one.
 pub(crate) use running::Part;
 /// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.

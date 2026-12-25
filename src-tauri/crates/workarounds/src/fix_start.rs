@@ -71,6 +71,25 @@ impl Starter<'_> {
     }
 }
 
+/// One press with nobody else there, for tests of what hears its words.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn pressed_in(
+    starts: &FixStarts,
+    fixes_root: PathBuf,
+    vault_root: &str,
+    place_id: &str,
+    shape: &str,
+) -> Result<FixStarted, String> {
+    let starter = Starter {
+        turns: Turns::shared_with_nobody(),
+        starts,
+        verdicts: &FixVerdicts::default(),
+        counted: &CountCache::default(),
+        fixes_root,
+    };
+    starter.start(vault_root, place_id, shape)
+}
+
 /// The task of a fix that stands already, for a conversation that knows nothing of it.
 pub(super) fn task_again(
     starts: &FixStarts,

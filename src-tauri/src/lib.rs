@@ -19,6 +19,7 @@ use ::confined_files::directory_handles;
 use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
+use agent_hosting::{acp, connectors};
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source};
 #[cfg(test)]
@@ -46,7 +47,6 @@ use test_git_settings as _;
 #[cfg(all(test, unix))]
 use test_git_settings as test_program;
 
-mod acp;
 #[cfg(test)]
 #[cfg(unix)]
 mod act_crash_tests;
@@ -55,11 +55,12 @@ mod automations;
 mod blocking;
 mod child_process;
 mod compositions;
-mod connectors;
 mod features;
 mod git;
 mod gray_area;
 mod harness_conflicts;
+#[cfg(test)]
+mod keychain_scan;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -117,6 +118,9 @@ const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
 // One that has the crate's `test-hooks` would look for the Git of a test.
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!git_calls::GIT_STANDS_IN);
+// One that has the crate's `test-hooks` would say that a sign-in is gone while the keychain keeps it.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!acp::isolation::KEYCHAIN_STANDS_IN);
 
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
@@ -302,6 +306,7 @@ pub fn run() {
     secrets::refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
     git_calls::refuse_the_git_of_a_test();
+    acp::isolation::refuse_the_keychain_of_a_test();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
@@ -1267,8 +1272,8 @@ mod shutdown_tests {
     /// the code; `blocking`'s own test proves what the hold does.
     #[test]
     fn a_quit_waits_for_the_clean_up_of_every_install() {
-        let commands = include_str!("acp/install/setup/commands.rs");
-        let runtime = include_str!("acp/runtime.rs");
+        let commands = include_str!("../crates/agent-hosting/src/acp/install/setup/commands.rs");
+        let runtime = include_str!("../crates/agent-hosting/src/acp/runtime.rs");
         for (file, name) in [
             (commands, "acp_setup_run"),
             (runtime, "acp_install_node"),

@@ -32,7 +32,7 @@ pub(crate) use fetch::Get;
 /// Every TLS client in the process needs it once, the updater's too.
 pub(crate) use http::install_tls_provider;
 /// What ends a [`Get`] early, who receives its answer as it comes, and why it failed.
-pub(crate) use http::{Failure, Flow, Receive, Stop};
+pub(crate) use http::{Flow, Receive, Stop};
 
 /// The updater plugin has no TLS of its own: its HTTPS is the feature this crate names on the
 /// reqwest both link. This stops compiling when a plugin release links another reqwest, whose

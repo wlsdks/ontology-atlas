@@ -16,9 +16,6 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
-use crate::acp::conversations::tests::scenes::{
-    answer_scene, choice_scene, end_scene, prompt_scene, start_scene,
-};
 use crate::acp::session::AcpSessions;
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
@@ -32,6 +29,10 @@ use crate::work_status::dev_server_stop::tests::stop_scene;
 use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 use crate::workarounds::operations;
+
+mod conversations;
+
+use conversations::{answer_scene, choice_scene, end_scene, prompt_scene, start_scene};
 
 /// One thing an act can change, ready to be offered.
 pub(crate) struct Scene {
