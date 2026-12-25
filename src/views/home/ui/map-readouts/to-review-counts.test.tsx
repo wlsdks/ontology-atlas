@@ -22,6 +22,7 @@ const world = vi.hoisted(() => ({ evidence: null as unknown }));
 const rows = vi.hoisted(() => ({ reading: false, rows: [] as { slug: string; reason: string }[] }));
 vi.mock("@/features/vault-ontology/model/use-review-rows", () => ({ useReviewRows: () => ({ reading: rows.reading, rows: rows.rows }) }));
 vi.mock("@/features/vault-ontology/model/use-map-evidence-states", () => ({ useMapEvidenceStates: () => world.evidence }));
+vi.mock("@/features/vault-ontology/model/use-code-folders", () => ({ useCodeFolders: () => null }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => vi.fn(),

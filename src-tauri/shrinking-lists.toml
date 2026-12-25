@@ -351,6 +351,7 @@ shell_commands = [
   "agent_accounts_take_off",
   "agent_accounts_use_in_project",
   "agent_sign_in",
+  "concept_code_file_pick",
   "log_webview_error",
   "open_external_url",
   "quit_question_answered",
