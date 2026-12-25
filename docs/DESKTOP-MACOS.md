@@ -603,9 +603,9 @@ split like the macOS build and signature (records (63), (64) and (65) in
   updater key: a program links to the glibc of the system it is built on, so
   glibc 2.35 is the oldest the release supports. It embeds the static musl MCP
   program the `.mcpb` carries, seeds Tauri's AppImage tool cache with
-  linuxdeploy, AppRun, the gtk, gstreamer and appimage plugins and the AppImage
-  runtime, each pinned by SHA-256 (the bundler would fetch them from moving
-  addresses), runs `pnpm tauri build --bundles appimage,deb,rpm -- --locked`, then packs
+  linuxdeploy, AppRun, the appimage plugin and the AppImage runtime, each pinned
+  by SHA-256 at the place the installed Tauri CLI looks (it would download them
+  itself otherwise, and the build fails if it did), runs `pnpm tauri build --bundles appimage,deb,rpm -- --locked`, then packs
   the AppImage again with the same pinned plugin and runtime without
   libwayland's client, cursor and egl libraries: bundled, they stop a host with
   a newer Mesa from creating an EGL display (Fedora 45 aborts with
