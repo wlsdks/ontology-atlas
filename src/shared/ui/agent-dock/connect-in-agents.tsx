@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
-import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
+import { signInOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 
 import { buttonVariants } from '../controls/button';
 import { Link } from '../routing/link';
@@ -10,7 +10,7 @@ import { Link } from '../routing/link';
 export function ConnectInAgents({ runtimeId, className = buttonVariants({ size: 'md' }) }: { runtimeId: string; className?: string }) {
   const t = useTranslations('agentSetup.inAgents');
   return (
-    <Link {...AGENTS_CHAT_ADDRESS} onClick={() => selectOnAgentsPage(runtimeId)} data-testid="connect-in-agents" className={className}>
+    <Link {...AGENTS_CHAT_ADDRESS} onClick={() => signInOnAgentsPage(runtimeId)} data-testid="connect-in-agents" className={className}>
       {t('open')}
     </Link>
   );

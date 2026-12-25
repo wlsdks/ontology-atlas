@@ -81,7 +81,7 @@ pub(crate) fn mask_own_words(text: &str) -> String {
 /// `text` without the characters that show nothing and change nothing a reader of these languages
 /// sees: zero-width spaces, soft hyphens, marks of direction, tags and the marks that choose a rare
 /// form of a character. A joiner and U+FE0F stay, since emoji are built with them.
-fn without_hidden(text: &str) -> String {
+pub(crate) fn without_hidden(text: &str) -> String {
     let is_hidden = |character: char| {
         matches!(
             character,

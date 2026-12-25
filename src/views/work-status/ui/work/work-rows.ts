@@ -1,6 +1,6 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { agentTerminalOf, isLeftFromBefore, runsAgent, type AgentDoing } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, type AgentDoing, runsAgent } from '../../model/work/work-desk';
 import type { Monitor } from '../../model/monitor-view';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 
@@ -21,20 +21,18 @@ export interface WorkRows {
 
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
 
-/** Claude Code runs in the folder of a task that Atlas opened nothing for since it started: a second one would meet it. */
-export const runsElsewhere = (task: StartedTask, session: ListRow | null): boolean => session?.agent.tool === 'claudeCode' && session.endedAtMs === null && isLeftFromBefore(task);
+/** Claude Code runs in the task's folder and Atlas did not open it: a second one there would meet it in one conversation. */
+export const runsElsewhere = (task: StartedTask, session: ListRow | null): boolean => session?.agent.tool === 'claudeCode' && session.endedAtMs === null && hasEnded(task);
 
 /**
  * What a task's agent does. Before Claude Code's own list names its session, it loads or asks whether to trust
  * the folder; where that list is not read, or the session left it again, only its program is known to run.
  */
-export function agentDoingOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, begun: ReadonlySet<string>, { root, worktrees, sessionList }: Pick<Monitor, 'root' | 'worktrees' | 'sessionList'>): AgentDoing {
+export function agentDoingOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, begun: ReadonlySet<string>, sessionList: Monitor['sessionList']): AgentDoing {
   if (!task.terminals.some(runsAgent)) return 'rests';
   if (session?.agent.isListed) return session.agent.state === 'working' ? 'works' : 'rests';
   const isListRead = sessionList === 'read' || sessionList === 'noSession';
-  // Monitor reads one repository, so of another one's task it says nothing.
-  const isReadHere = task.repository === root || worktrees.some(({ path }) => trimSlash(path) === trimSlash(task.folder));
-  return isListRead && isReadHere && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
+  return isListRead && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
 }
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
@@ -46,7 +44,7 @@ const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) 
  * newest start to the oldest, so a row's place says nothing that changes while its agent works.
  * `endedAtMs` is when each task's agent was seen to end: one that has just ended no longer waits.
  */
-export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, worktrees, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'worktrees' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
+export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inTasks, worktrees, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'inTasks' | 'worktrees' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
   const folderOf = new Map(worktrees.map(({ id, path }) => [id, trimSlash(path)]));
   const inFolder = new Map<string, ListRow[]>();
   const listed = listRowsOf(board, sessions);
@@ -54,9 +52,11 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, wor
     const folder = row.agent.worktreeId === null ? null : (folderOf.get(row.agent.worktreeId) ?? row.agent.folder);
     if (folder) inFolder.set(trimSlash(folder), [...(inFolder.get(trimSlash(folder)) ?? []), row]);
   }
+  const elsewhere = listRowsOf(inTasks.board, inTasks.sessions);
   const ofTask = new Set<ListRow>();
   const rows: WorkRow[] = tasks.map((task) => {
-    const here = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.hosted === null && row.agent.tool !== 'atlas');
+    const inRepository = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.hosted === null && row.agent.tool !== 'atlas');
+    const here = inRepository.length > 0 ? inRepository : elsewhere.filter((row) => row.agent.worktreeId === task.id);
     here.forEach((row) => ofTask.add(row));
     // The board puts who needs the person first and an ended session last.
     const hasJustEnded = nowMs < (endedAtMs[task.id] ?? -Infinity) + READ_BEFORE_END_MS;

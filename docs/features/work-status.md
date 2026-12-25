@@ -8,11 +8,12 @@ routes: [/work-status]
 
 # Work status
 
-**Monitor** answers, for one Git repository in the installed app: which agent
+**Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
-busy, and what is not merged yet. It has been Monitor since 2026-12-22 on a
-codebase folder's rail (`g w`), and was Running, Agents and Workshop before; the
-route, the code and these documents keep the name Work status. A contract test
+busy, and what is not merged yet. On a Mac it is also where a person hands a task
+to Claude Code. It has been Work since 2026-12-25 on a codebase folder's rail
+(`g w`), and was Monitor, Running, Agents and Workshop before; the route and the
+code keep the name Work status, and this document calls the four tabs Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -22,6 +23,22 @@ rules for a waiting row come from
 [the Running spec](../specs/2026-12-21-running-tab.md), and the reads from
 [the first spec](../specs/2026-11-21-work-status-destination.md) and
 [the live round](../specs/2026-11-25-work-status-live.md).
+
+## Tasks handed to an agent
+
+On a Mac the address with no view opens the tasks instead of the Sessions tab
+([the spec](../specs/2026-12-24-start-work.md)). A person says what to do; Atlas
+makes a folder and a branch for it and starts Claude Code there in a terminal.
+The list holds each task with the agents started elsewhere, and says which one
+needs the person. After Atlas quits, a task stays listed, and **Continue** opens
+Claude Code again in its folder; the words promise the earlier conversation only
+where one is known. A folder that is not at its place may have been moved or
+deleted, which Git cannot tell apart: the path is shown to put it back at, and
+the branch that holds the commits. With no folder open, the
+[first screen](./first-run.md) counts the tasks and leads here.
+
+On Linux and Windows the Sessions tab stays, with a line that tasks start on a
+Mac only.
 
 ## Four tabs, one computer
 
@@ -175,6 +192,11 @@ session list, and on macOS Monitor reads it:
   Atlas could not read which programs run. A switch that did not reach the app is
   sent again before each ask, and until then the read counts as failed. Where the list is never
   read, on Windows and Linux, the answer stays `unsupported`.
+- **Whose.** Sessions in the repository's worktrees. In a build with Work, also
+  those in the folder of a task Atlas started whose terminal is open here,
+  whichever project is shown: Work alone draws them, on the task's own row.
+  Rust takes the folders from its own list; the page sends none
+  ([the decision](../records/decisions/2026-12-25-work-reads-its-own-tasks-in-any-project-96a5599f-9c14-49cf-92c5-775b32cf7c8e.md)).
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A
@@ -333,7 +355,10 @@ checked, or that a clear failed or freed nothing. Another amount, or **Off**, en
 Whole folders go only once the first step ended by itself and 30 seconds gave its space time to show.
 When Atlas can clear no more and less than half the amount is free, the free figure is amber, **Disk 61 GB
 left** stands in the toolbar on every tab in place of the ports, and one system notice goes out; the next only after
-the amount was free again. The notice follows **Show in Notification Center** in Settings.
+the amount was free again. The notice follows **Show in Notification Center** in Settings. The app says the same in a
+message with **Show**, once the person looks at the window, since macOS shows no banner over the app in front.
+Switching the rule on where none was on sends a notice too (**Build cache auto-clear is on**): macOS keeps back the first
+notice an app ever sends and asks whether to allow them, and that question must not cost the one about the disk.
 A clear of its own is told in a message on whatever screen is open (**Build cache auto-cleared: 4 GB more free**, with
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
 toolbar figure stands under a tenth of the disk.
@@ -412,7 +437,7 @@ and one for the file names, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
 The choices are kept in the app's storage, the app holds each one too and reads
 nothing a switch covers until the page has sent it, and
-Settings › Monitor has the same switches.
+Settings › Work has the same switches.
 
 | Switched off | What stays |
 |---|---|

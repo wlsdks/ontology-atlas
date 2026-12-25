@@ -1,7 +1,7 @@
 {
   "workspace": {
     "aria": "Agents and models views",
-    "agents": "Chat agents",
+    "agents": "Agents",
     "mcp": "MCP",
     "models": "Models"
   },
@@ -14,7 +14,7 @@
       "loginUnconfirmed": "Sign-in not confirmed",
       "noInAppChat": "No in-app chat · connect over MCP",
       "noAcp": "No in-app chat",
-      "signIn": "Sign-in needed",
+      "signIn": "Not signed in",
       "checking": "Checking",
       "cantDetect": "Can't detect",
       "install": "Not installed",
@@ -26,7 +26,6 @@
     "chatAction": {
       "chat": "Open chat",
       "signInGuide": "How to sign in",
-      "install": "Install",
       "installGuide": "How to install",
       "check": "Check and fix",
       "chatName": "Open chat with {agent}"
@@ -59,9 +58,6 @@
       "copyConfig": "Copy config",
       "copyConfigName": "Copy config: paste it into {agent}'s {path}",
       "copyCommand": "Copy command"
-    },
-    "line": {
-      "found": "Found on this computer"
     },
     "server": {
       "title": "This folder's MCP server",
@@ -213,77 +209,36 @@
     }
   },
   "chat": {
-    "lede": "Choose the agent you talk to beside the map, and get it ready.",
     "listLabel": "Coding agents",
-    "here": "On this computer",
-    "available": "Available to install",
-    "notHere": "Not available for chat here yet",
-    "hereEmpty": "No agent found on this computer yet",
     "detecting": "Looking for agents on this computer…",
     "empty": {
       "title": "No agent to chat with yet",
       "body": "Atlas can install Claude and sign you in from here. If you already have an agent, look again."
     },
     "website": "Website",
-    "stepsTitle": "Getting ready to chat",
-    "steps": {
-      "install": "Install",
-      "signIn": "Sign in",
-      "chat": "Chat"
-    },
-    "stepState": {
-      "done": "done",
-      "current": "you are here",
-      "todo": "still to come"
-    },
     "signedIn": "Signed in",
-    "mcpTitle": "In its own terminal",
     "toMcp": "Open MCP connection",
-    "nextEyebrow": "Next",
     "next": {
-      "chat": {
-        "title": "Ready to chat",
-        "body": "Open the chat panel beside the map and work on this folder."
-      },
       "loginUnconfirmed": {
-        "title": "Sign-in not confirmed",
         "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause."
       },
-      "checking": {
-        "title": "Checking the sign-in",
-        "body": "The next step shows here in a moment."
-      },
       "signInTerminal": {
-        "title": "Sign in from the terminal",
         "body": "{agent} uses the terminal's sign-in. Run the command below, then press Find agents again."
       },
       "signInGuide": {
-        "title": "Sign in",
         "body": "Sign in as {agent}'s guide says, then press Find agents again."
       },
-      "installHere": {
-        "title": "Install into the app's folder",
-        "body": "The pinned command shows before anything runs. Nothing else on this computer changes."
-      },
       "installGuide": {
-        "title": "Install",
         "body": "Install as {agent}'s guide says, then press Find agents again."
       },
       "cantDetect": {
-        "title": "Could not tell whether it runs",
         "body": "Read the install guide, or press Find agents again if it is already installed."
       },
       "needsNode": {
-        "title": "Needs Node.js",
         "body": "Check and fix installs Node.js into the app's folder and checks the download's hash."
       },
       "needsUv": {
-        "title": "Needs uv",
         "body": "Check and fix shows what is missing and fixes what the app can, in place."
-      },
-      "detecting": {
-        "title": "Looking on this computer",
-        "body": "The next step shows here in a moment."
       },
       "noChat": {
         "title": "No in-app chat yet",
@@ -293,30 +248,31 @@
     "command": "Command to run in the terminal",
     "copyCommand": "Copy",
     "copyCommandName": "Copy command: {command}",
-    "factsTitle": "This agent",
     "details": "Details",
     "facts": {
-      "launch": "Runs as",
-      "program": "Program",
-      "adapter": "Adapter",
+      "adapter": "Connector",
       "guard": "Write check",
       "license": "License",
       "proprietary": "Proprietary",
       "verified": "Verified in Atlas",
-      "npx": "npm package (npx)",
-      "uvx": "Python package (uvx)",
-      "binary": "Executable",
       "notFound": "Not found on this computer",
       "guardOn": "Goes through the app's permission check",
       "guardOff": "Runs outside the app's permission check",
-      "verifiedYes": "Verified",
       "verifiedNo": "Not verified yet",
       "none": "None"
     },
-    "mcpBody": "The agent reads and writes this folder's concepts from its own terminal, separately from the in-app chat.",
     "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says.",
-    "showNotHere": "{count, plural, one {Show # agent you cannot chat with yet} other {Show # agents you cannot chat with yet}}",
-    "hideNotHere": "Hide agents you cannot chat with yet"
+    "ownSignIn": "Its own sign-in",
+    "terminalSignIn": "The terminal's sign-in",
+    "needsAccount": "You need a paid Claude plan or an Anthropic Console account.",
+    "pickWay": "Choosing one opens your browser",
+    "waiting": "Finish signing in in your browser",
+    "waitingNext": "This moves on by itself",
+    "stop": "Stop",
+    "others": "{count, plural, one {# other agent} other {# other agents}}",
+    "hideOthers": "Hide other agents",
+    "more": "More for {agent}'s chat",
+    "errorDetails": "Error details"
   },
   "mcp": {
     "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",
@@ -359,7 +315,7 @@
     "usedInMany": "Used in {count, plural, one {# project} other {# projects}}",
     "computer": "Terminal account",
     "menu": "More for {name}",
-    "chatRow": "Chat beside the map",
+    "chatRow": "Chat by the map",
     "chatOwn": "Signed in separately",
     "program": "Program",
     "change": "Change",

@@ -17,7 +17,7 @@ use vault_document::Document;
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
 };
-use crate::masking::mask_own_words;
+use crate::masking::{mask_own_words, without_hidden};
 use crate::organization_document::OrganizationDocument;
 use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
@@ -252,6 +252,24 @@ impl RulesFile {
         }
     }
 
+    /// Every standing entry and who decided it, for the clipboard, under the reader's own names for
+    /// the lines. Who typed an entry stays in the file.
+    pub fn copy_text(&self, names: &CopyNames<'_>) -> String {
+        let sections: Vec<String> = self
+            .standing()
+            .map(|entry| {
+                let lines = [
+                    (names.question, entry.question.as_deref()),
+                    (names.decided_by, Some(&*entry.decided_by)),
+                    (names.day, Some(&*entry.day)),
+                ];
+                section_text(entry, &lines)
+            })
+            .collect();
+        // It goes to another AI, which would read what the person cannot see.
+        without_hidden(&format!("# {}\n\n{}", self.title, sections.join("\n")))
+    }
+
     /// The entries no later section replaces, in file order. Two that differ both stand.
     pub fn standing(&self) -> impl Iterator<Item = &JobEntry> {
         let retired: BTreeSet<u32> = self
@@ -354,8 +372,16 @@ impl<'a> SectionLines<'a> {
     }
 }
 
-/// The section of `entry`, without the entry it replaces.
-fn section_text(entry: &JobEntry) -> String {
+/// What the lines under an entry are called in a copy.
+#[derive(Debug, Clone, Copy)]
+pub struct CopyNames<'a> {
+    pub question: &'a str,
+    pub decided_by: &'a str,
+    pub day: &'a str,
+}
+
+/// The heading and words of `entry`, then each of `lines` that has a value.
+fn section_text(entry: &JobEntry, lines: &[(&str, Option<&str>)]) -> String {
     let mut text = format!("## {}. {}\n\n", entry.number, entry.about);
     for line in entry.words.lines() {
         text.push_str(if line.is_empty() { ">" } else { "> " });
@@ -363,13 +389,7 @@ fn section_text(entry: &JobEntry) -> String {
         text.push('\n');
     }
     text.push('\n');
-    let fields = [
-        (QUESTION, entry.question.as_deref()),
-        (DECIDED_BY, Some(&*entry.decided_by)),
-        (TYPED_BY, Some(&*entry.typed_by)),
-        (DAY, Some(&*entry.day)),
-    ];
-    for (name, value) in fields {
+    for (name, value) in lines {
         if let Some(value) = value {
             text.push_str(&format!("- {name}: {value}\n"));
         }
@@ -832,7 +852,13 @@ fn append(
         after.push_str(line_ending);
     }
     after.push_str(line_ending);
-    let mut section = section_text(&entry);
+    let fields = [
+        (QUESTION, entry.question.as_deref()),
+        (DECIDED_BY, Some(&*entry.decided_by)),
+        (TYPED_BY, Some(&*entry.typed_by)),
+        (DAY, Some(&*entry.day)),
+    ];
+    let mut section = section_text(&entry, &fields);
     if let Some(replaced) = entry.replaces {
         section.push_str(&format!("{REPLACES_LINE}{replaced}\n"));
     }

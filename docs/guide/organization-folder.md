@@ -51,7 +51,9 @@ offers **Undo**.
 ## The screens
 
 On **Teach the AI** you tell your agent a job in a sentence, answer what it does
-not know and have it do that job. **Today** says what to check first; when a
+not know and have it do that job. For work held in a file, **Hand over in a
+conversation** opens your agent beside the job's rules, and **Copy all rules**
+takes them to an AI elsewhere. **Today** says what to check first; when a
 promise there has been kept or dropped, **Record the outcome** takes your word for it in one sentence. **Map**, **Flow** and **Organization** show
 who decides, does and promises what, and how a piece of work really runs.
 **Measures** shows whether each goal's number moved. **Deliverables** holds what

@@ -20,10 +20,11 @@ export const startedWorkLink: StartedWorkLink = {
   start: (box, { repositoryPath, message, branch }, { cols, rows }) =>
     command('started_work_start', { task: box, repositoryPath, message, branch, cols, rows }),
   list: () => command('started_work_list'),
+  lost: () => command('started_work_lost'),
+  rename: (task, name) => command('started_work_rename', { task, name }),
   continueTask: (task, { cols, rows }) => command('started_work_continue', { task, cols, rows }),
   openTerminal: (task, { cols, rows }) => command('started_work_open_terminal', { task, cols, rows }),
   end: (task) => command('started_work_end', { task }),
-  rename: (task, name) => command('started_work_rename', { task, name }),
   takeOff: (task) => command('started_work_take_off', { task }),
 };
 

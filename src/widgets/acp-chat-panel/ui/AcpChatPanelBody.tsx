@@ -130,12 +130,14 @@ export function AcpChatPanelBody({
   runtimeLabel,
   vaultRoot,
   beforeComposer = null,
+  emptyNote = null,
   systemPromptAppendix = null,
   noticeActions = null,
   mcpServers,
   sessionEnabled = true,
   resumeLatest,
   resumeFirst,
+  standsApart = false,
   putAway = false,
   leftAtRest,
   onWorkEnded,
@@ -267,6 +269,7 @@ export function AcpChatPanelBody({
     approvalSettleMs: reducedMotion ? 0 : MOTION.settle.duration * 1000,
     resumeLatest,
     resumeFirst: resumeFirst?.sessionId ?? null,
+    standsApart,
     putAway,
     leftAtRest,
     onWorkEnded,
@@ -778,7 +781,9 @@ export function AcpChatPanelBody({
   });
   const tailMounted = tail.kind === 'unanswered' || (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
-  const emptyStage = events.length === 0 && !asksOwnSignIn && !connecting && !connectStopped && !folderBusy;
+  const isStageClear = !asksOwnSignIn && !connecting && !connectStopped && !folderBusy;
+  const emptyStage = events.length === 0 && isStageClear;
+  const isUnsaid = events.every((event) => event.kind === 'notice') && isStageClear;
   const mappingOnStage = emptyStage && mapping.run === null;
   const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
   const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
@@ -859,7 +864,9 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {emptyStage ? (
+        {isUnsaid && emptyNote ? (
+          <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
+        ) : emptyStage ? (
           <EmptyState
             t={t}
             nextStep={mappingOnStage ? mappingRow : null}

@@ -1344,7 +1344,8 @@ pass the door (S10).
     no bound.
 - 2026-12-25: the second slice of S15 is built: whether an agent's write waits for a card is one rule in the
   new crate `agent-writes`. The built-in agent's turn asks it directly, so the first slice's "the gate is still
-  decided in the page" no longer holds; for a hosted agent the page asks through the query `vault_agent_write`.
+  decided in the page" no longer holds; for a hosted agent the page asks through a query
+  (`vault_agent_write`, since S16 `agent_request_verdict`).
   It differs from the plan: the crate is not `turn-judge` and knows no mandate, and hosted agents get the
   rule before S16. The page still lets three requests of a hosted agent through by itself (the crate's header
   names them) and still reads the setting and the undo state. Not built: `turn-judge`, the actor, the
@@ -1384,3 +1385,28 @@ pass the door (S10).
   - The documents said, from reading the adapter's source, that Codex may write in `read-only` without a card.
     It did not in any run.
   - `CODEX_RUNS_WITHOUT_ASKING` stays off: a fix that ran in `workspace-write` could be narrowed only by a stop.
+- 2026-12-25: the first slice of S16 is built: the page answers no request of a hosted agent by a rule of its
+  own. The three it still let through (a read in the vault, a look into the code folder, an edit in a fix's own
+  worktree) are in `agent-writes`, and the page asks one operation, `agent_request_verdict`, in place of two
+  commands and a query.
+  - Rust places the files itself, from the session. The page used to carry that answer from one question to
+    the next.
+  - A request is judged as it comes, where only a read in the open folder is answered, and again when its turn
+    comes, because what the turn has removed may have changed by then.
+    So a read of a code folder that was connected while it waited goes without a card.
+  - An independent review found nothing newly allowed beyond that, and three gaps older than the slice, now
+    closed: a vault that is not the session's own, a second file an edit lists, and a path deep in a read's
+    arguments each ask. One is left: the `repoRoot` of an Atlas read is not judged, so such a read can tell
+    which of the vault's `path:` lines exist below another folder.
+  - The page still reads the setting and the undo state, and a screen's own rule still runs first. Not built:
+    `turn-judge` and the mandate, the conversation actor, the protocol runner and its switch.
+- 2026-12-25: the protocol runner's core is built, and nothing uses it yet: `ProtocolClient` in `turn-engine`, a
+  state machine that reads no pipe and is told the time. It writes and reads in each of the page client's 15
+  recordings what the page did, and over the 38 recordings of real programs every question gets one answer or is
+  taken back.
+  - It differs from the page in three ways. A request too long to read is answered, which the page never could,
+    because the reader ended the program first. An Allow pressed after a cancel is dropped by the client itself
+    and not by its caller. Choosing a program's own setting is there, which Claude needs for its model.
+  - What a program says its own way stands in two places, `question.rs` and the `ModeHabits` its adapter fills.
+    The list of modes that ask is still the page's and moves with the adapters.
+  - Not built: the process it speaks to, the actor above it, and the switch.

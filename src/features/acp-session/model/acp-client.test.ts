@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { HostedVerdict } from '@/shared/contract/acp';
+
 import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
+import { atlasToolMode } from './permissions/atlas-tool-policy';
 import type { AcpPermissionRequest } from './permissions/permission-request';
+import { ASKS } from './permissions/request-verdict';
 
 /** A fake channel that can carry lines. Measures the protocol with no real process. */
 function fakeTransport() {
@@ -172,8 +176,11 @@ function outcomeOf(sent: Array<Record<string, unknown>>, id: number) {
   return (answer?.result as { outcome?: { outcome?: string; optionId?: string } })?.outcome;
 }
 
-const insideVault = async () => 'allow-inside-vault' as const;
-const alwaysAsk = async () => 'ask' as const;
+const READS: HostedVerdict = { kind: 'reads', place: 'open-folder' };
+const alwaysReads = async () => READS;
+const alwaysAsk = async () => ASKS;
+/** Passes whatever the client names as Atlas's own read, so a test of it measures the name. */
+const readsByName = async (request: AcpPermissionRequest) => (atlasToolMode(request.toolName, 'atlas-vault') === 'read' ? READS : ASKS);
 
 /** A request with the options claude-agent-acp 0.117.1 builds for an MCP tool; none carries `_meta`. */
 function claudeRequest(id: number, toolCall: Record<string, unknown>) {
@@ -224,28 +231,26 @@ describe('ACP client: answers only what we declared', () => {
 });
 
 describe('ACP client: permission policy', () => {
-  it('judges a shell command by its command text, and hands the card that verdict', async () => {
+  it('asks the rule with the whole request, and leaves a look into the code folder to its turn', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
-    const verdict = vi.fn(alwaysAsk);
-    const commandVerdict = vi.fn(async () => 'allow-inside-code-folder' as const);
-    createAcpClient(t.transport, { verdict, commandVerdict, askUser });
+    const verdict = vi.fn(async () => ({ kind: 'reads', place: 'code-folder' }) as const);
+    createAcpClient(t.transport, { verdict, askUser });
 
     const shell = permissionRequest('/code', 10, 'execute');
     shell.params.toolCall.rawInput = { command: 'ls -la /code', description: 'List files' } as never;
     t.emit(shell);
     await vi.waitFor(() => expect(outcomeOf(t.sent, 10)).toBeTruthy());
 
-    expect(commandVerdict).toHaveBeenCalledWith('ls -la /code', null);
-    expect(verdict).not.toHaveBeenCalled();
-    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-code-folder' }), expect.any(AbortSignal));
+    expect(verdict).toHaveBeenCalledWith(expect.objectContaining({ toolKind: 'execute', rawInput: { command: 'ls -la /code', description: 'List files' } }));
+    expect(askUser).toHaveBeenCalledTimes(1);
   });
 
   it('allows in-vault **reads** on behalf of the app (asking every time would make conversation impossible)', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
     const autoAllowed = vi.fn();
-    createAcpClient(t.transport, { verdict: insideVault, askUser, onAutoAllowed: autoAllowed });
+    createAcpClient(t.transport, { verdict: alwaysReads, askUser, onAutoAllowed: autoAllowed });
 
     t.emit(permissionRequest('/vault/notes.md', 7, 'read'));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toBeTruthy());
@@ -255,26 +260,11 @@ describe('ACP client: permission policy', () => {
     expect(autoAllowed).toHaveBeenCalledWith(expect.objectContaining({ filePath: '/vault/notes.md' }));
   });
 
-  it('still allows an in-vault read under a dot folder, and hands the edit card the hidden verdict', async () => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, { verdict: async () => 'allow-inside-vault-hidden' as const, askUser });
-
-    t.emit(permissionRequest('/vault/.claude/settings.json', 8, 'read'));
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 8)).toEqual({ outcome: 'selected', optionId: 'allow' }));
-    expect(askUser).not.toHaveBeenCalled();
-
-    t.emit(permissionRequest('/vault/.claude/settings.json', 9, 'edit'));
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 9)).toBeTruthy());
-    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-vault-hidden' }), expect.any(AbortSignal));
-  });
-
   it('allows a read by our server on behalf of the app when it carries a vault-relative path; `read_source` is called as `sources/…`', async () => {
-    // Rust judges absolute paths only, so vault-relative `sources/...` reads need this allowance.
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
     const autoAllowed = vi.fn();
-    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser, onAutoAllowed: autoAllowed });
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: readsByName, askUser, onAutoAllowed: autoAllowed });
 
     const request = permissionRequest('sources/change-request-CR3.docx', 7, 'read');
     (request.params as Record<string, unknown>).toolCall = { toolCallId: 'tool-1', title: 'read_source', kind: 'read', rawInput: { path: 'sources/change-request-CR3.docx' } };
@@ -289,15 +279,6 @@ describe('ACP client: permission policy', () => {
       toolName: 'mcp__atlas-vault__read_source',
       filePath: 'sources/change-request-CR3.docx',
     }));
-
-    // A relative path that climbs out is not "inside by construction": it asks.
-    const climb = permissionRequest('../secrets.env', 8, 'read');
-    (climb.params as Record<string, unknown>).toolCall = { toolCallId: 'tool-2', title: 'read_source', kind: 'read', rawInput: { path: '../secrets.env' } };
-    (climb.params.options[2] as { _meta: { permission: { changes: Array<Record<string, unknown>> } } })._meta.permission.changes[0].targets = [
-      { type: 'tool', toolName: 'mcp__atlas-vault__read_source' },
-    ];
-    t.emit(climb);
-    await vi.waitFor(() => expect(askUser).toHaveBeenCalledTimes(1));
   });
 
   // claude-agent-acp 0.117.1 titles an MCP call for a person and sends its name in `name` and `_meta`.
@@ -307,7 +288,7 @@ describe('ACP client: permission policy', () => {
   ])('answers our own read without a card when only %s names the tool', async (_field, named) => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser });
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: readsByName, askUser });
 
     t.emit(claudeRequest(7, { ...named, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: { limit: 1 } }));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toEqual({ outcome: 'selected', optionId: 'allow-once' }));
@@ -317,7 +298,7 @@ describe('ACP client: permission policy', () => {
   it('asks about our own write as an ontology write, and about a command that only titles itself as our read', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser });
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: readsByName, askUser });
 
     t.emit(claudeRequest(7, {
       name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', kind: 'other', rawInput: { slug: 'capabilities/auth' },
@@ -348,35 +329,25 @@ describe('ACP client: permission policy', () => {
   ])('asks about %s instead of taking it for our read', async (_what, toolCall) => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser });
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: readsByName, askUser });
     t.emit(claudeRequest(9, toolCall));
     await vi.waitFor(() => expect(askUser).toHaveBeenCalledTimes(1));
     expect(outcomeOf(t.sent, 9)).not.toEqual({ outcome: 'selected', optionId: 'allow-once' });
   });
 
-  it('asks about **edits** even inside the vault, since a safe path does not mean the change was seen', async () => {
+  it.each([
+    ['a write the rule lets through', { kind: 'applies', target: 'auth.md', removes: null }],
+    ["an edit of a fix's own copy", { kind: 'edits-fix', target: 'auth.md' }],
+  ] as const)('asks the screen about %s, since the setting and undo decide on it', async (_what, ruled) => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, { verdict: insideVault, askUser });
+    createAcpClient(t.transport, { verdict: async () => ruled, askUser });
 
     t.emit(permissionRequest('/vault/capabilities/auth.md', 7, 'edit'));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toBeTruthy());
 
     expect(askUser).toHaveBeenCalledTimes(1);
     expect(outcomeOf(t.sent, 7)).toEqual({ outcome: 'selected', optionId: 'reject' });
-  });
-
-  it('asks about a tool with no stated kind even inside the vault; the unknown falls to the closed side', async () => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, { verdict: insideVault, askUser });
-
-    const request = permissionRequest('/vault/notes.md', 7);
-    (request.params.toolCall as Record<string, unknown>).kind = undefined;
-    t.emit(request);
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toBeTruthy());
-
-    expect(askUser).toHaveBeenCalledTimes(1);
   });
 
   it('**still sends the answer** when the judgment fails, so the other side never waits forever', async () => {
@@ -434,7 +405,7 @@ describe('ACP client: permission policy', () => {
     let cancelled = false;
     const askUser = vi.fn(async () => 'allow');
     const onAutoAllowed = vi.fn();
-    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: insideVault, askUser, onAutoAllowed, cancelRequested: () => cancelled });
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysReads, askUser, onAutoAllowed, cancelRequested: () => cancelled });
     t.emit(permissionRequest('/vault/notes.md', 22, 'read'));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 22)).toBeTruthy());
     expect(outcomeOf(t.sent, 22)).toEqual({ outcome: 'selected', optionId: 'allow' });
@@ -447,18 +418,18 @@ describe('ACP client: permission policy', () => {
     expect(askUser).not.toHaveBeenCalled();
   });
 
-  it('answers cancelled when the turn is cancelled while the path verdict is still pending', async () => {
+  it('answers cancelled when the turn is cancelled while the verdict is still pending', async () => {
     const t = fakeTransport();
     let cancelled = false;
-    let resolveVerdict: (verdict: 'allow-inside-vault') => void = () => undefined;
-    const verdict = vi.fn(() => new Promise<'allow-inside-vault'>((resolve) => { resolveVerdict = resolve; }));
+    let resolveVerdict: (verdict: HostedVerdict) => void = () => undefined;
+    const verdict = vi.fn(() => new Promise<HostedVerdict>((resolve) => { resolveVerdict = resolve; }));
     const onAutoAllowed = vi.fn();
     createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict, askUser: async () => 'allow', onAutoAllowed, cancelRequested: () => cancelled });
     t.emit(permissionRequest('/vault/notes.md', 24, 'read'));
     await vi.waitFor(() => expect(verdict).toHaveBeenCalled());
 
     cancelled = true;
-    resolveVerdict('allow-inside-vault');
+    resolveVerdict(READS);
     await vi.waitFor(() => expect(outcomeOf(t.sent, 24)).toBeTruthy());
     expect(outcomeOf(t.sent, 24)).toEqual({ outcome: 'cancelled' });
     expect(onAutoAllowed).not.toHaveBeenCalled();
@@ -496,25 +467,6 @@ describe('ACP client: permission policy', () => {
     t.emit(permissionRequest('/outside/notes.md'));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toBeTruthy());
     expect(outcomeOf(t.sent, 7)).toMatchObject({ optionId: 'reject' });
-  });
-
-  it('asks when the path is unknown; what cannot be judged does not pass', async () => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async () => null);
-    // Without a path the answer is meaningless, even one saying inside the vault.
-    createAcpClient(t.transport, {
-      verdict: async (filePath) => (filePath ? 'allow-inside-vault' : 'ask'),
-      askUser,
-    });
-
-    // A read: the same request with its path is allowed without asking, so only the missing path asks.
-    const request = permissionRequest('/vault/notes.md', 11, 'read') as {
-      params: { toolCall: { rawInput: Record<string, unknown> } };
-    };
-    request.params.toolCall.rawInput = {}; // no path
-    t.emit(request);
-
-    await vi.waitFor(() => expect(askUser).toHaveBeenCalled());
   });
 
   it('answers with a cancel when there is not even a reject option (no answer would stall the other side)', async () => {

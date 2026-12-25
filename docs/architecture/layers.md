@@ -80,7 +80,8 @@ became bound to its front end (SOURCE systems S20).
 The picture is the target. Not built, with the slice that brings each: `turn-judge` (S16), `agent-programs`
 (S17), `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
-S09. `turn-engine` holds the wire types of the agent protocol and its reader so far, and no conversation.
+S09. `turn-engine` holds the wire types of the agent protocol, its reader and the client that speaks it so far, and
+no conversation.
 
 One request, top to bottom:
 
@@ -104,7 +105,7 @@ One request, top to bottom:
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
 | `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
-| `agent-writes` | rule | conversations | whether an agent's read or write goes without a card, one line for each tool; the budget of removals; built | a file, the setting Ask before every write, the state of a turn's undo; the three requests of a hosted agent the page still answers: a read in the vault, a lookup in the code folder, an edit in a fix's own worktree |
+| `agent-writes` | rule | conversations | whether an agent's read or write goes without a card, one line for each tool; the budget of removals; built | a file, the setting Ask before every write, the state of a turn's undo; where a path leads, which the session's holder tells it |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
 | `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |

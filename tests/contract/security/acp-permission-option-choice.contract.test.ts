@@ -203,15 +203,15 @@ function outcomeOf(sent: Array<Record<string, unknown>>, id: number) {
   return (answer?.result as { outcome?: { outcome?: string; optionId?: string } })?.outcome;
 }
 
-const insideVault = async () => 'allow-inside-vault' as const;
-const alwaysAsk = async () => 'ask' as const;
+const alwaysReads = async () => ({ kind: 'reads', place: 'open-folder' }) as const;
+const alwaysAsk = async () => ({ kind: 'asks' }) as const;
 
 describe('permission options — the app picks the one that ends with this call', () => {
   it.each(CASES)('$tool', async ({ options, expected }) => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
     createAcpClient(t.transport, {
-      verdict: insideVault,
+      verdict: alwaysReads,
       askUser,
       vaultMcpServerName: 'atlas-vault',
     });
@@ -272,7 +272,6 @@ describe('auto-approve — the same one option, and never one the array lacks', 
     ...edit('/vault/capabilities/refund.md'),
     ...toPermissionRequest({ toolCall: { toolCallId: 'call-3', kind: 'edit', title: 'Edit',
       rawInput: { file_path: '/vault/capabilities/refund.md' } }, options }),
-    pathVerdict: 'allow-inside-vault' as const,
   });
 
   it.each(CASES)('$tool — answers a vault edit with the allow_once id', async ({ options, expected }) => {

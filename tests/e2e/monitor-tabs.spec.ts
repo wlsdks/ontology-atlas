@@ -48,9 +48,20 @@ test.describe("Monitor's tabs", () => {
     await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
   });
 
+  test("opens Work in place of Sessions on a Mac, and leads from there to the computer", async ({ page }) => {
+    await openMonitorFour(page, { view: "timeline" });
+    await tab(page, "sessions").click();
+    await expect(page.getByTestId("work-list")).toBeVisible();
+    await expect(page.getByTestId("work-elsewhere")).toContainText("3");
+    await expect(page.getByTestId("monitor-row")).toHaveCount(0);
+    await page.getByTestId("work-computer").click();
+    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
+    await page.goBack();
+    await expect(page.getByTestId("work-list")).toBeVisible();
+  });
+
   test("marks one session, carries it to the next tab and lets it go", async ({ page }) => {
-    await openMonitorFour(page);
-    await tab(page, "worktrees").click();
+    await openMonitorFour(page, { view: "worktrees" });
     const entries = await historyLength(page);
     await sessionButton(page, "feat-export-csv").click();
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
@@ -194,15 +205,15 @@ test.describe("Monitor's toolbar", () => {
   failOnConsoleNoise();
 
   for (const locale of ["en", "ko"] as const) {
-    test(`stands CPU, memory and ports in the same place on every tab (${locale})`, async ({ page }) => {
+    test(`stands CPU, memory and ports in the same place on every tab with figures (${locale})`, async ({ page }) => {
       const four = monitorFour(Date.now());
       const [first] = four.load.ports!;
       const twoPorts = [first!, { ...first!, ports: [5173] }];
-      await openWorkStatus(page, four.rows, four.activity, { width: 1512, height: 900, locale, sessions: four.sessions, load: { ...sampleWith(four.load, { cpuCores: 10.9 }), ports: twoPorts }, pulse: four.pulse });
+      await openWorkStatus(page, four.rows, four.activity, { width: 1512, height: 900, view: "timeline", locale, sessions: four.sessions, load: { ...sampleWith(four.load, { cpuCores: 10.9 }), ports: twoPorts }, pulse: four.pulse });
       for (const width of [1512, 1040]) {
         await page.setViewportSize({ width, height: 800 });
         const right = new Set<number>();
-        for (const key of TABS) {
+        for (const key of TABS.slice(1)) {
           await tab(page, key).click();
           await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/10\.9\s*\/\s*12/);
           await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/41\s*\/\s*64/);
@@ -219,11 +230,10 @@ test.describe("Monitor's toolbar", () => {
   // How much room is left over differs with the figures: the wide one fills the bar at 1040.
   for (const cpuCores of [5.6, 10.9]) {
     test(`gives up the pill's age, then its name, and leaves no hole where they stood (${cpuCores} cores)`, async ({ page }) => {
-      const four = await openMonitorFour(page);
+      const four = await openMonitorFour(page, { view: "worktrees" });
       const [first] = four.load.ports!;
       await setLoad(page, { ...sampleWith(four.load, { cpuCores }), ports: [first!, { ...first!, ports: [5173] }] });
       await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(`${cpuCores}`, { timeout: 15_000 });
-      await tab(page, "worktrees").click();
       const pill = page.getByTestId("monitor-waiting-pill");
       await expect(pill).toBeVisible();
       const name = pill.getByText("Date format");
@@ -282,7 +292,7 @@ test.describe("Monitor's toolbar", () => {
   });
 
   test("follows each sample, marks an overload, and opens Resources from a figure or a port", async ({ page }) => {
-    const four = await openMonitorFour(page);
+    const four = await openMonitorFour(page, { view: "worktrees" });
     await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34}));
     const cpu = vitals(page).locator('[data-vital="cpu"]');
     await expect(cpu).toContainText("11.6Overloaded", { timeout: 15_000 });
@@ -295,14 +305,14 @@ test.describe("Monitor's toolbar", () => {
 
     await page.getByTestId("monitor-open-resources").click();
     expect(query(page)).toBe("?view=resources");
-    await tab(page, "sessions").click();
+    await tab(page, "worktrees").click();
     await vitals(page).getByRole("button", { name: ":3000" }).click();
     await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
     expect(query(page), "the port is not in the address").toBe("?view=resources");
   });
 
   test("leaves with its switch and comes back with the next sample", async ({ page }) => {
-    await openMonitorFour(page);
+    await openMonitorFour(page, { view: "worktrees" });
     const cpu = vitals(page).locator('[data-vital="cpu"]');
     await expect(cpu).toContainText(/4\.5\s*\/\s*12/);
     const load = page.getByTestId("work-status-read-load");

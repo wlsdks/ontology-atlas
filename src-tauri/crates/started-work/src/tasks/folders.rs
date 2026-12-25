@@ -6,8 +6,9 @@ use confined_files::is_same_folder;
 use uuid::Uuid;
 
 use super::{StartedWork, Task};
-use crate::answers::{Phase, Refusal};
-use crate::project::{Checkout, is_something_at};
+use crate::answers::{Phase, Place, Refusal};
+use crate::place::{is_same_place, seen_in};
+use crate::project::Checkout;
 use crate::terminals;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +34,8 @@ pub enum Standing {
     /// Its folder is being made, or its start failed or was cut off before Git had written the files.
     NotMade,
     Gone,
+    /// Git or the disk does not say, or something else stands in its place.
+    Unknown,
     At {
         folder: PathBuf,
         /// Where the branch began, as long as Git or this run of Atlas knows.
@@ -78,17 +81,20 @@ impl StartedWork {
             tasks: tasks.collect(),
             main_line,
             top: checkout.top.clone(),
-            shared: checkout.shared.clone(),
+            shared: checkout.shared().to_path_buf(),
         })
     }
 }
 
-/// A task of an earlier run is known by the checkout it was started through alone.
+/// A task of an earlier run is known by the checkout it was started through, and once that is gone by
+/// its own folder.
 fn is_of(task: &Task, checkout: &Checkout) -> bool {
     let mut folders = checkout.folders.iter();
-    is_same_folder(&task.shared, &checkout.shared)
+    is_same_folder(&task.shared, checkout.shared())
         || is_same_folder(&task.repository, &checkout.top)
-        || folders.any(|one| is_same_folder(&one.path, &task.repository))
+        || folders.any(|one| {
+            is_same_folder(&one.path, &task.repository) || is_same_place(&one.path, &task.folder)
+        })
 }
 
 impl Known {
@@ -106,17 +112,24 @@ impl Known {
         if self.phase != Phase::Ready {
             return Standing::NotMade;
         }
-        let Some(listed) = checkout.worktree_of(&self.folder, &self.branch) else {
-            return Standing::Gone;
+        let seen = seen_in(checkout, &self.folder, &self.branch);
+        let folder = match seen.place {
+            Place::There => seen.own_path.unwrap_or(self.folder),
+            // Its files are read where they are now, though Claude Code cannot go on there.
+            Place::Moved { to } => match seen_in(checkout, &to, &self.branch).place {
+                Place::There => to,
+                Place::Unfinished => return Standing::NotMade,
+                _ => return Standing::Unknown,
+            },
+            Place::Gone { .. } => return Standing::Gone,
+            Place::Unfinished => return Standing::NotMade,
+            Place::NotItsCheckout
+            | Place::Unknown
+            | Place::RepositoryNotFound
+            | Place::NotGranted => return Standing::Unknown,
         };
-        if listed.is_unfinished {
-            return Standing::NotMade;
-        }
-        if !is_something_at(&listed.path) {
-            return Standing::Gone;
-        }
         Standing::At {
-            folder: listed.path.clone(),
+            folder,
             began_at: self
                 .commit
                 .or_else(|| checkout.git.first_commit_of(&self.branch)),

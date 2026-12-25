@@ -2,9 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale } from 'use-intl';
 
 import {
-  acpCommandVerdict,
   acpFixAgentStart,
-  acpPermissionVerdict,
   listenToAcpSession,
   prepareAcpAdapter,
   sendAcpLine,
@@ -28,6 +26,7 @@ import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from '.
 import { orderSessionsByRecency } from './session-recency';
 import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
+import { requestVerdict } from './permissions/request-verdict';
 import { applyCurrentMode, askingChoices, isInAskingMode, modeAsks, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
@@ -89,8 +88,11 @@ export interface UseAcpSessionOptions {
   /**
    * With `resumeLatest`: the conversation the first start opens instead of the latest. One the agent
    * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
+   * Without it: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: string | null;
+  /** Its conversations are never the folder's latest for another panel. */
+  standsApart?: boolean;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
@@ -169,6 +171,7 @@ export function useAcpSession({
   systemPromptAppendix = null,
   resumeLatest = false,
   resumeFirst = null,
+  standsApart = false,
   putAway = false,
   leftAtRest = false,
   onWorkEnded,
@@ -292,6 +295,7 @@ export function useAcpSession({
   const freshRequestedRef = useRef(false);
   const resumeLatestRef = useRef(resumeLatest);
   const resumeFirstRef = useRef(resumeFirst);
+  const standsApartRef = useLatestRef(standsApart);
   useEffect(() => {
     resumeLatestRef.current = resumeLatest;
     resumeFirstRef.current = resumeFirst;
@@ -602,6 +606,7 @@ export function useAcpSession({
     runtimeId,
     vaultRoot,
     mcpServers,
+    acpSessionRef,
     approvalSettleMs,
     generationRef,
     statusRef,
@@ -775,8 +780,7 @@ export function useAcpSession({
         tellsModeChanges: tellsModeChanges(runtimeId),
         // Pass the name only when wired, or someone else's `atlas-vault` server would inherit the auto-allow.
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
-        verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
-        commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
+        verdict: (request) => requestVerdict(request, { acpSessionId, vaultRoot, atlasServer: hasVaultMcp ? VAULT_MCP_SERVER_NAME : null }),
         askUser,
         onUnstatedChangeRefused: () => updateEvents(withUnstatedChangeNotice),
         onProtocolNotice: (message) => keepDiagnostic(message),
@@ -803,6 +807,7 @@ export function useAcpSession({
         resumeIdRef,
         resumeLatestRef,
         resumeFirstRef,
+        standsApartRef,
         freshRequestedRef,
         disposedRef,
         systemPromptAppendixRef,
@@ -886,6 +891,7 @@ export function useAcpSession({
       if (!stale()) startingRef.current = false;
     }
   }, [
+    standsApartRef,
     agentRests,
     applyUpdate,
     askUser,

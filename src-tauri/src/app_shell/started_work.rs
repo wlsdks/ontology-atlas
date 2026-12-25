@@ -5,7 +5,9 @@ use std::path::Path;
 
 use act_door::Turns;
 use serde::Serialize;
-use started_work::{Ask, EndAnswer, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork};
+use started_work::{
+    Ask, EndAnswer, LostLine, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork,
+};
 use tauri::State;
 use uuid::Uuid;
 
@@ -72,6 +74,24 @@ pub(crate) async fn started_work_list(
 }
 
 #[tauri::command]
+pub(crate) async fn started_work_lost(
+    work: State<'_, StartedWork>,
+) -> Result<Told<Vec<LostLine>>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.lost().into())).await
+}
+
+#[tauri::command]
+pub(crate) async fn started_work_rename(
+    work: State<'_, StartedWork>,
+    task: Uuid,
+    name: String,
+) -> Result<Told<()>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.rename(task, &name).into())).await
+}
+
+#[tauri::command]
 pub(crate) async fn started_work_continue(
     work: State<'_, StartedWork>,
     task: Uuid,
@@ -109,16 +129,6 @@ pub(crate) async fn started_work_take_off(
 ) -> Result<Told<()>, String> {
     let work = work.inner().clone();
     run_blocking(move || Ok(work.take_off(task).into())).await
-}
-
-#[tauri::command]
-pub(crate) async fn started_work_rename(
-    work: State<'_, StartedWork>,
-    task: Uuid,
-    name: String,
-) -> Result<Told<()>, String> {
-    let work = work.inner().clone();
-    run_blocking(move || Ok(work.rename(task, &name).into())).await
 }
 
 #[cfg(test)]

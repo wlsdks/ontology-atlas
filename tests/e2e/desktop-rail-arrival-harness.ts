@@ -1570,6 +1570,10 @@ export async function installDesktopRailRuntime(
           }
           // No Claude Code session is seen: Git's bar then says nothing about an agent.
           case "git_agents_here":
+          // No task was started here.
+          case "started_work_list":
+          case "started_work_lost":
+            return Promise.resolve({ is: "done", value: [] });
           case "work_status_set_agent_sessions_read":
             return slow(null);
           case "quit_words_held":

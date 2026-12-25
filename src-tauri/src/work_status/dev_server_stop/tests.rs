@@ -36,6 +36,10 @@ impl AtlasAgents for Mutex<Vec<HostedAgent>> {
     fn ended_lately(&self) -> Vec<ProcessKey> {
         vec![]
     }
+
+    fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+        vec![]
+    }
 }
 
 /// One dev server, whose end is a file, since the machine is a scripted one.

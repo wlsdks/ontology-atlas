@@ -79,7 +79,7 @@
     "section": {
       "screen": "General",
       "map": "Map",
-      "workshop": "Monitor",
+      "workshop": "Work",
       "library": "Wiki",
       "notify": "Notifications",
       "agents": "Agents",
@@ -91,7 +91,7 @@
     "sectionPurpose": {
       "screen": "Language, the folder to start with, view mode, text size and icons.",
       "map": "The map’s view, background, movement speed, expanding and the path you walked.",
-      "workshop": "What Monitor reads on this computer.",
+      "workshop": "What Work reads on this computer.",
       "library": "Which model writes the Wiki’s pages.",
       "notify": "What agents show and tell you while they work.",
       "agents": "The agent and model new work starts on, how agents write documents, plus coding agents, models and MCP.",
@@ -123,8 +123,7 @@
     "notifyGroupMap": "On the map",
     "notifyGroupInbox": "Inbox on the map (bell icon)",
     "runtimes": {
-      "diskNote": "Starting a chat gives Atlas its own settings folder for that agent inside the app, so your own settings for it are left alone. Claude signs in there once, separately from your terminal, and keeps that sign-in itself. Codex uses the sign-in from your terminal through a link to its file, not a copy.",
-      "hintLabel": "What starting a chat creates"
+      "diskNote": "Starting a chat gives Atlas its own settings folder for that agent inside the app, so your own settings for it are left alone. Claude signs in there once, separately from your terminal, and keeps that sign-in itself. Codex uses the sign-in from your terminal through a link to its file, not a copy."
     },
     "scope": {
       "computer": "This computer",

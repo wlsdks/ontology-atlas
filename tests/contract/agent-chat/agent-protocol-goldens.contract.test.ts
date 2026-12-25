@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { CLAUDE_AFTER_THE_ANSWER, CLAUDE_HISTORY, CODEX_HISTORY } from '../../fixtures/acp-session-load';
 import { createLibraryBridge } from '../../helpers/library-bridge';
+import { ASKS } from '../../../src/features/acp-session/model/permissions/request-verdict';
+import type { HostedVerdict } from '../../../src/shared/contract/acp';
 import { LONGEST_LINE_BYTES, Trace, type Json } from './agent-protocol-trace';
 
 /**
@@ -23,6 +25,7 @@ const CONNECTORS = [
   { name: 'tickets', command: '/opt/tickets/server', args: ['--stdio'], env: [{ name: 'TICKETS_TOKEN', __atlasSecretRef: 'connector:tickets:env:0' }] },
   { type: 'http', name: 'designs', url: 'https://designs.example/mcp', headers: [{ name: 'X-Team', value: 'atlas' }] },
 ];
+const READS: HostedVerdict = { kind: 'reads', place: 'open-folder' };
 const OPTIONS = [
   { optionId: 'allow-once', name: 'Yes', kind: 'allow_once' },
   { optionId: 'allow-with-updates', name: "Yes, and don't ask again", kind: 'allow_always' },
@@ -160,6 +163,7 @@ const CONVERSATIONS: Record<string, () => Promise<Trace>> = {
     const READ = 'mcp__atlas-vault__list_concepts';
     const claude = (id: number, toolCall: Json) => trace.say(asks(id, { toolCallId: `toolu_${id}`, status: 'pending', content: [], ...toolCall }));
     // What names Atlas's own read, each allowed without a card.
+    trace.verdict = READS;
     await claude(1, { name: READ, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: { limit: 1 } });
     await claude(2, { _meta: { claudeCode: { toolName: READ } }, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: { limit: 1 } });
     const targeted = (toolName: string) => [OPTIONS[2]!, OPTIONS[0]!, {
@@ -167,6 +171,7 @@ const CONVERSATIONS: Record<string, () => Promise<Trace>> = {
     }];
     await trace.say(asks(3, { toolCallId: 'toolu_3', title: 'read_source', kind: 'read', rawInput: { path: 'sources/a.docx' } }, targeted('mcp__atlas-vault__read_source')));
     // What only looks like it, each a card.
+    trace.verdict = ASKS;
     await claude(4, { name: 'Bash', title: READ, kind: 'execute', rawInput: { command: READ } });
     await claude(5, { title: READ, kind: 'execute', rawInput: { command: READ, cwd: ROOT } });
     await claude(6, { name: 'Bash', title: READ, kind: 'execute', rawInput: { command: 'rm -rf build' }, _meta: { claudeCode: { toolName: READ } } });
@@ -174,12 +179,12 @@ const CONVERSATIONS: Record<string, () => Promise<Trace>> = {
     await trace.say(asks(8, { toolCallId: 'toolu_8', title: 'read_source', kind: 'read', rawInput: { path: '../secrets.txt' } }, targeted('mcp__atlas-vault__read_source')));
     await claude(9, { name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', kind: 'other', rawInput: { slug: 'capabilities/auth' } });
     // Another program's read and edit of a file inside the folder: the first is allowed.
-    trace.verdict = 'allow-inside-vault';
+    trace.verdict = READS;
     await claude(10, { name: 'Read', title: 'Read notes.md', kind: 'read', rawInput: { file_path: `${ROOT}/notes.md` } });
+    trace.verdict = ASKS;
     await claude(11, { name: 'Edit', title: 'Edit notes.md', kind: 'edit', rawInput: { file_path: `${ROOT}/notes.md` } });
     await claude(12, { title: 'Read notes.md', rawInput: { file_path: `${ROOT}/notes.md` } });
     // A `_meta` holding, beside what decides, a number or a depth that a strict reader refuses.
-    trace.verdict = 'ask';
     const raw = (id: number, toolCall: string, options: string) => trace.say(`{"jsonrpc":"2.0","id":${id},"method":"session/request_permission","params":{"sessionId":"s1","toolCall":${toolCall},"options":${options}}}`);
     const plain = JSON.stringify(OPTIONS);
     const PROJECT = '"claudeCode":{"mcpServer":{"source":" project "}}';
@@ -207,7 +212,9 @@ const CONVERSATIONS: Record<string, () => Promise<Trace>> = {
     await trace.say(told('call-1', 'atlas-vault', 'patch_concept'));
     await trace.say(approval(81, 'call-1'));
     await trace.say(told('call-2', 'atlas-vault', 'list_concepts'));
+    trace.verdict = READS;
     await trace.say(approval(82, 'call-2'));
+    trace.verdict = ASKS;
     await trace.say(told('call-3', 'tickets', 'close_ticket'));
     await trace.say(approval(83, 'call-3'));
     // Nobody told of this call, so the page cannot say what would be allowed.
