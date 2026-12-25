@@ -6,7 +6,7 @@
 //! asked of a copy. The lock of the copy is taken already: `git` then passes the refresh over, which
 //! would compare every touched file a second time for an index nobody reads again.
 
-use std::fs::{self, DirBuilder, File};
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -80,18 +80,27 @@ impl Drop for IndexCopy {
 /// A new folder that nobody else on the computer may look into: an index names every file.
 fn new_folder(within: &Path) -> io::Result<PathBuf> {
     static MADE: AtomicU32 = AtomicU32::new(0);
-    let mut builder = DirBuilder::new();
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     loop {
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let folder = within.join(format!("atlas-git-index-{}-{made}", std::process::id()));
-        match builder.create(&folder) {
+        match create_private(&folder) {
             // Of an earlier process with this number, which was ended in the middle of a run.
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             made => return made.map(|()| folder),
         }
     }
+}
+
+#[cfg(unix)]
+fn create_private(folder: &Path) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new().mode(0o700).create(folder)
+}
+
+/// A Windows folder takes the access list of the folder above it, which is the person's own.
+#[cfg(windows)]
+fn create_private(folder: &Path) -> io::Result<()> {
+    fs::create_dir(folder)
 }
 
 /// Whether the run may look at files on disk and then write the index: a `diff`, unless its words
