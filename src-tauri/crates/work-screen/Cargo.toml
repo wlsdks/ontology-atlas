@@ -41,6 +41,7 @@ confined-files = { path = "../confined-files" }
 connected-code = { path = "../connected-code" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
 session-reading = { path = "../session-reading" }
 worktree-cleanup = { path = "../worktree-cleanup" }
 worktree-conflicts = { path = "../worktree-conflicts" }

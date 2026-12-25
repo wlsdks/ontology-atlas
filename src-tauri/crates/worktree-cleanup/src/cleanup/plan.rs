@@ -14,6 +14,7 @@ use git_calls::runner::lone_local_git_read;
 use git_calls::worktree_places::{admin_ids_by_worktree, resolve_as_far_as_it_exists as normalize};
 use hardened_git::{
     ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, found_inside,
+    worktree_listing,
 };
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -132,6 +133,10 @@ fn read(cwd: &Path, args: &[&str]) -> Option<String> {
     lone_local_git_read(cwd, args).ok()
 }
 
+fn listed_worktrees(cwd: &Path) -> Option<String> {
+    worktree_listing(|args| lone_local_git_read(cwd, args)).ok()
+}
+
 fn trimmed(cwd: &Path, args: &[&str]) -> Option<String> {
     read(cwd, args)
         .map(|text| text.trim().to_string())
@@ -165,7 +170,7 @@ impl Census {
         fetch: FetchState,
     ) -> Result<Self, &'static str> {
         let common_dir = common_dir_of(root).ok_or("unreadable")?;
-        let listing = read(root, &["worktree", "list", "--porcelain", "-z"]).ok_or("unreadable")?;
+        let listing = listed_worktrees(root).ok_or("unreadable")?;
         let admin_ids = admin_ids_by_worktree(&common_dir);
         let entries: Vec<(PorcelainEntry, Option<String>)> = parse_porcelain(&listing)
             .into_iter()
@@ -767,7 +772,7 @@ pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &[Stri
         && OperationInProgress::in_git_dir(&worktree.git_dir).is_none()
         && FilesNow::read(&worktree.path)
             .is_some_and(|now| !now.is_changed && now.ignored == ignored)
-        && read(&worktree.path, &["worktree", "list", "--porcelain", "-z"]).is_some_and(|listed| {
+        && listed_worktrees(&worktree.path).is_some_and(|listed| {
             let path = normalize(&worktree.path.to_string_lossy());
             places_inside(&path, parse_porcelain(&listed).iter()).is_empty()
         })
@@ -776,10 +781,9 @@ pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &[Stri
 /// Whether a worktree is on `branch`, or an operation in one gives it back when it ends. One that
 /// cannot be told is in use.
 pub(super) fn is_branch_in_use(root: &Path, branch: &str) -> bool {
-    let asked = ["worktree", "list", "--porcelain", "-z"];
     let held =
         common_dir_of(root).and_then(|common_dir| branches_held_in_any(&common_dir, None).ok());
-    let (Some(listed), Some(held)) = (read(root, &asked), held) else {
+    let (Some(listed), Some(held)) = (listed_worktrees(root), held) else {
         return true;
     };
     held.contains(branch)

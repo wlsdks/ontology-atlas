@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use act_door::Turn;
-use hardened_git::{GitInvocation, GitOutput, Purpose, run_git};
+use hardened_git::{GitInvocation, GitOutput, Purpose, run_git, worktree_listing};
 
 /// The branch work is measured from, and the full name of the reference it is read at.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,7 +98,7 @@ pub(crate) struct ListedFolder {
 
 /// `None` when Git did not answer.
 pub(crate) fn listed_folders(git: &Git) -> Option<Vec<ListedFolder>> {
-    let listing = git.text(&["worktree", "list", "--porcelain", "-z"])?;
+    let listing = worktree_listing(|args| git.text(args).ok_or(())).ok()?;
     Some(folders_of(&listing))
 }
 
