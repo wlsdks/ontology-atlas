@@ -18,6 +18,8 @@ doctest = false
 # The answer is typed as it crosses to the page.
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
+# Hides a secret that stands in a file whose name says nothing of it.
+secret-text = { path = "../secret-text" }
 # Which files changed, from which commit, by the same runs of Git the counts come from.
 task-changes = { path = "../task-changes" }
 

@@ -951,6 +951,7 @@ version = "0.1.0"
 dependencies = [
  "atlas-contract",
  "confined-files",
+ "secret-text",
  "serde_json",
  "task-changes",
  "tempfile",

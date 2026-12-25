@@ -1,6 +1,10 @@
 //! What a command, a target or prose hides: secrets by the name, the option or the shape that gives
 //! them away. Read from the text alone, which may be a shell line, a script or a sentence.
 
+mod file_line;
+
+pub use file_line::{patch_without_secrets, without_secrets};
+
 /// What a secret-named value is shown as.
 pub const MASK: &str = "••••";
 
@@ -258,6 +262,17 @@ fn ends_value(byte: u8) -> bool {
 /// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`, `eyJ…`, and
 /// what `SECRET_OPTIONS` lists. O(length) but for an `@` looked for within `PASSWORD_MAX_BYTES`.
 pub fn mask_secrets(text: &str) -> String {
+    mask(text, Named::Masked)
+}
+
+/// What becomes of a value that only its name or its option calls secret.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Named {
+    Masked,
+    Left,
+}
+
+fn mask(text: &str, named: Named) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
@@ -276,9 +291,14 @@ pub fn mask_secrets(text: &str) -> String {
             }
             let name = &text[index..end];
             programs.note(name);
-            token_shaped(bytes, index, name)
-                .or_else(|| option_value(bytes, index, name, &programs, &mut quotes))
-                .or_else(|| named_value(text, end, name, &mut quotes))
+            let by_name = |quotes: &mut Quotes| {
+                option_value(bytes, index, name, &programs, quotes)
+                    .or_else(|| named_value(text, end, name, quotes))
+            };
+            token_shaped(bytes, index, name).or_else(|| match named {
+                Named::Masked => by_name(&mut quotes),
+                Named::Left => None,
+            })
         } else {
             None
         };
