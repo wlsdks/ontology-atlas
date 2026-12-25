@@ -1,4 +1,3 @@
-import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import type { FieldLight } from '@/shared/lib/work-status/tauri-work-status-field';
 
 import type { MonitorSession } from '../../../model/monitor-view';
@@ -7,17 +6,11 @@ import type { MonitorSession } from '../../../model/monitor-view';
 export interface MarkPart {
   /** `null`: not committed in a worktree that no session, or more than one, works in. */
   session: MonitorSession | null;
-  /** The file, and the worktree it is not committed in; `null` for one only read. */
   path: string;
-  worktreeId: string | null;
-  uncommitted: boolean;
-  /** The newest act; `null` when Git gave no time. */
+  /** The worktree it is not committed in. */
+  worktreeId: string;
+  /** When it was last written; `null` when Git gave no time. */
   atMs: number | null;
-  /** When the session last opened it with a step, to read or to change; `null` for a file only found uncommitted. */
-  openedAtMs: number | null;
-  readAtMs: number | null;
-  /** When the uncommitted file was last written. */
-  changedAtMs: number | null;
 }
 
 /** One lit dot. */
@@ -29,8 +22,7 @@ export interface Mark {
   twice: boolean;
 }
 
-const newest = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.max(a, b));
-const byAct = (a: MarkPart, b: MarkPart) => (b.atMs ?? -Infinity) - (a.atMs ?? -Infinity) || Number(b.uncommitted) - Number(a.uncommitted);
+const byAct = (a: MarkPart, b: MarkPart) => (b.atMs ?? -Infinity) - (a.atMs ?? -Infinity);
 
 /** The one session of each worktree: those still at work before those that ended, `null` when two share it. */
 export function ownersOf(sessions: readonly MonitorSession[]): ReadonlyMap<string, MonitorSession | null> {
@@ -52,60 +44,23 @@ export function lightAlike(a: readonly MonitorSession[], b: readonly MonitorSess
   return a.length === b.length && a.every((session, index) => factsOf(session) === factsOf(b[index]!));
 }
 
-function sessionsByPid(sessions: readonly MonitorSession[]): ReadonlyMap<number, MonitorSession> {
-  const byPid = new Map<number, MonitorSession>();
-  for (const session of sessions) {
-    // By key, which an ended session keeps while its program is gone.
-    const pid = pidOfAgentKey(session.agent.key);
-    if (pid !== null && (session.endedAtMs === null || !byPid.has(pid))) byPid.set(pid, session);
-  }
-  return byPid;
-}
-
-/** One light's parts, one a session: its steps and its worktree's uncommitted file as one act. */
-function partsOf(light: FieldLight, owners: ReadonlyMap<string, MonitorSession | null>, byPid: ReadonlyMap<number, MonitorSession>, withSteps: boolean): MarkPart[] {
-  const parts = new Map<string, MarkPart>();
-  for (const hand of withSteps ? light.hands : []) {
-    const session = byPid.get(hand.pid);
-    if (!session) continue;
-    const held = parts.get(session.key);
-    const openedAtMs = newest(held?.openedAtMs ?? null, newest(hand.readAtMs, hand.changedAtMs));
-    parts.set(session.key, { session, path: light.path, worktreeId: null, uncommitted: false, atMs: openedAtMs, openedAtMs, readAtMs: newest(held?.readAtMs ?? null, hand.readAtMs), changedAtMs: null });
-  }
-  for (const { worktreeId, changedAtMs } of light.uncommitted) {
-    const session = owners.get(worktreeId) ?? null;
-    const key = session?.key ?? `worktree:${worktreeId}`;
-    const held = parts.get(key);
-    parts.set(key, { session, path: light.path, worktreeId, uncommitted: true, atMs: newest(held?.atMs ?? null, changedAtMs), openedAtMs: held?.openedAtMs ?? null, readAtMs: held?.readAtMs ?? null, changedAtMs });
-  }
-  return [...parts.values()];
-}
-
-/**
- * The lit dots, oldest act first so the newest is drawn last. A step of a program no session row
- * stands for lights nothing; without steps only uncommitted files are lit. O(lights log lights).
- */
-export function marksOf(lights: Iterable<FieldLight>, sessions: readonly MonitorSession[], withSteps: boolean): Mark[] {
+/** The lit dots, oldest change first so the newest is drawn last. O(lights log lights). */
+export function marksOf(lights: Iterable<FieldLight>, sessions: readonly MonitorSession[]): Mark[] {
   const owners = ownersOf(sessions);
-  const byPid = sessionsByPid(sessions);
   const marks = new Map<number, { parts: MarkPart[]; twice: boolean }>();
-  for (const light of lights) {
-    const parts = partsOf(light, owners, byPid, withSteps);
-    if (parts.length === 0) continue;
-    const held = marks.get(light.dot);
-    marks.set(light.dot, { parts: [...(held?.parts ?? []), ...parts], twice: (held?.twice ?? false) || light.uncommitted.length > 1 });
+  for (const { dot, path, uncommitted } of lights) {
+    if (uncommitted.length === 0) continue;
+    const parts = uncommitted.map(({ worktreeId, changedAtMs }) => ({ session: owners.get(worktreeId) ?? null, path, worktreeId, atMs: changedAtMs }));
+    const held = marks.get(dot);
+    marks.set(dot, { parts: [...(held?.parts ?? []), ...parts], twice: (held?.twice ?? false) || uncommitted.length > 1 });
   }
   return [...marks]
     .map(([dot, { parts, twice }]) => ({ dot, parts: parts.toSorted(byAct), twice }))
     .sort((a, b) => (a.parts[0]!.atMs ?? -Infinity) - (b.parts[0]!.atMs ?? -Infinity));
 }
 
-/** How many lit files were only read, and how many are not committed: many files may share a dot. O(marks). */
-export function litFiles(marks: readonly Mark[]): { read: number; changed: number } {
-  const parts = marks.flatMap(mark => mark.parts);
-  const changed = new Set(parts.filter(part => part.uncommitted).map(part => part.path));
-  return { read: new Set(parts.map(part => part.path)).size - changed.size, changed: changed.size };
-}
+/** How many files are lit: many may share a dot. O(marks). */
+export const litFiles = (marks: readonly Mark[]): number => new Set(marks.flatMap(mark => mark.parts.map(part => part.path))).size;
 
 /** The marks of one session alone; a ring says nothing about one session, so none is kept. */
 export function onlyOf(marks: readonly Mark[], key: string | null): readonly Mark[] {

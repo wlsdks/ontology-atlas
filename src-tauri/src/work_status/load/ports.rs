@@ -50,8 +50,6 @@ pub(crate) struct PortRow {
     pub(crate) name: Option<PlainText>,
     /// The file name of the script it runs; none when it has none to show.
     pub(crate) script: Option<PlainText>,
-    /// How many processes the row stands for; more than one is never a session's and has no Stop.
-    pub(crate) processes: u32,
     /// The name of its working folder, after the name of one above it when that tells more; empty
     /// when there is none to show.
     pub(crate) folder: Vec<PlainText>,
@@ -59,7 +57,8 @@ pub(crate) struct PortRow {
     pub(crate) started_at: Option<i64>,
     /// Its processes' own memory; none when not read of each.
     pub(crate) memory_bytes: Option<u64>,
-    /// The process a stop names, with the start and the ports of this row; none: no Stop for it.
+    /// The process a stop names, with the start and the ports of this row; none: no Stop for it, as
+    /// for every row of more than one process.
     pub(crate) stop_pid: Option<u32>,
 }
 
@@ -287,7 +286,6 @@ pub(super) fn port_rows(
                 script: server
                     .script(facts.load)
                     .and_then(|script| names.shown(script, FILE_NAME_MAX)),
-                processes: u32::try_from(sharers.len()).unwrap_or(u32::MAX),
                 folder: folder.map_or_else(Vec::new, |folder| names.names(folder)),
                 started_at: process.fact.started_at,
                 memory_bytes: sharers

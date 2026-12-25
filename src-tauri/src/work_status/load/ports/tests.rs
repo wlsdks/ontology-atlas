@@ -39,10 +39,6 @@ fn told(rows: &[PortRow]) -> Vec<String> {
                 .as_ref()
                 .or(row.name.as_ref())
                 .map_or_else(|| format!("{:?}", row.tool), |name| name.text().to_string());
-            let count = match row.processes {
-                1 => String::new(),
-                more => format!(" ×{more}"),
-            };
             let folder: Vec<&str> = row.folder.iter().map(PlainText::text).collect();
             let whose = match row.holder {
                 PortHolder::Session { pid } => format!("session {pid}"),
@@ -57,7 +53,7 @@ fn told(rows: &[PortRow]) -> Vec<String> {
                 ""
             };
             format!(
-                "{} | {what}{count} | {} | {whose}{stop}",
+                "{} | {what} | {} | {whose}{stop}",
                 ports.join(" "),
                 folder.join("/")
             )
@@ -286,7 +282,7 @@ fn alike() -> FakeMac {
 fn processes_of_one_script_and_folder_started_together_share_a_row() {
     let mut mac = alike();
     let shared = rows(&mut mac, &[], &[]);
-    assert_eq!(told(&shared), ["3576 3577 | serve.mjs ×2 | base | outside"]);
+    assert_eq!(told(&shared), ["3576 3577 | serve.mjs | base | outside"]);
     assert_eq!(shared[0].started_at, Some(EPOCH_SECONDS - 100), "the older");
     assert_eq!(shared[0].memory_bytes, Some(128 * MIB));
     for (apart_seconds, count) in [(60, 1), (61, 2)] {
@@ -302,7 +298,7 @@ fn processes_of_one_script_and_folder_started_together_share_a_row() {
     assert_eq!(
         told(&rows(&mut mac, &[], &[])),
         [
-            "3576 3577 | serve.mjs ×2 | base | outside",
+            "3576 3577 | serve.mjs | base | outside",
             "3578 | serve.mjs | base | outside",
         ]
     );
@@ -330,7 +326,6 @@ fn processes_that_differ_or_were_not_read_never_share_a_row() {
         apply(&mut mac);
         let rows = rows(&mut mac, &[], &[]);
         assert_eq!(rows.len(), 2, "{change}");
-        assert!(rows.iter().all(|row| row.processes == 1), "{change}");
     }
     assert_eq!(rows(&mut alike(), &[], &[]).len(), 1);
 }
@@ -349,7 +344,7 @@ fn processes_share_a_row_only_under_one_holder_that_is_no_session() {
     };
     assert_eq!(
         told(&rows(&mut under([30, 30]), &[], &[])),
-        ["3576 3577 | serve.mjs ×2 | base | agent outside"]
+        ["3576 3577 | serve.mjs | base | agent outside"]
     );
     for (parents, sent) in [([30, 35], &[][..]), ([30, 1], &[]), ([30, 30], &[30])] {
         assert_eq!(rows(&mut under(parents), &[], sent).len(), 2, "{parents:?}");

@@ -23,6 +23,7 @@ use crate::vault::{GrantedVault, SourceRefusal, resolve_binding_metadata};
 
 pub(super) mod last_work;
 pub(super) mod prs;
+pub(super) mod since_look;
 pub(super) mod source_chat;
 
 #[cfg(test)]
@@ -213,6 +214,16 @@ pub(super) fn read_bounded_git_within(
         bytes: printed.bytes,
         truncated,
     })
+}
+/// The code Git ended with, for a question it answers by that alone.
+fn exit_code_of_git(root: &Path, args: &[&str], deadline: Duration) -> Result<i32, String> {
+    let mut command = git_command(root, args).map_err(|_| "unreadable")?;
+    command.env("GIT_NO_REPLACE_OBJECTS", "1");
+    let ended = run_up_to(command, deadline, 1024).map_err(|_| "unreadable")?;
+    ended
+        .status
+        .and_then(|status| status.code())
+        .ok_or_else(|| "unreadable".into())
 }
 pub(super) fn text_git(root: &Path, args: &[&str]) -> Result<String, String> {
     let out = read_bounded_git(root, args, 4096)?;
@@ -525,6 +536,23 @@ fn parse_nul_git_history(
     }
     Ok((commits, reasons))
 }
+/// A shallow clone's oldest commit names no parent, so Git lists every file it holds as added. Which
+/// of them it changed is not known, so none is told and the read says it is partial.
+fn leave_out_cut_commit(
+    identity: &Identity,
+    parsed: &mut [ParsedCommit],
+    reasons: &mut Vec<String>,
+) -> bool {
+    let Some(oldest) = parsed.iter_mut().find(|commit| commit.parent.is_none()) else {
+        return false;
+    };
+    if !super::releases::is_shallow(identity) {
+        return false;
+    }
+    oldest.commit.paths.clear();
+    reasons.push("history-cut".into());
+    true
+}
 fn net_paths(root: &Path, base: Option<&str>, tip: &str) -> Option<Vec<String>> {
     let empty = if base.is_none() {
         text_git(root, &["hash-object", "-t", "tree", "--stdin"]).ok()?
@@ -631,13 +659,17 @@ fn measure_identity(
     ) else {
         return ChangeBriefing::unavailable("unreadable");
     };
-    let Ok((parsed, reasons)) = parse_nul_git_history(&out.bytes, out.truncated, start, end) else {
+    let Ok((mut parsed, mut reasons)) =
+        parse_nul_git_history(&out.bytes, out.truncated, start, end)
+    else {
         return ChangeBriefing::unavailable("unreadable");
     };
+    let is_cut = leave_out_cut_commit(&before, &mut parsed, &mut reasons);
     let base = parsed.last().and_then(|c| c.parent.clone());
     let tip = parsed.first().map(|c| c.commit.hash.clone());
     let net = tip
         .as_ref()
+        .filter(|_| !is_cut)
         .and_then(|tip| net_paths(&before.root, base.as_deref(), tip));
     after_read();
     if resolve().ok().as_ref() != Some(&before) {
@@ -749,11 +781,12 @@ pub(super) fn measure_span(
     ) else {
         return ChangeBriefing::unavailable("unreadable");
     };
-    let Ok((parsed, reasons)) =
+    let Ok((mut parsed, mut reasons)) =
         parse_nul_git_history(&out.bytes, out.truncated, i64::MIN, i64::MAX)
     else {
         return ChangeBriefing::unavailable("unreadable");
     };
+    let is_cut = leave_out_cut_commit(&before, &mut parsed, &mut reasons);
     let span_base = match parsed.last() {
         Some(oldest) => oldest.parent.clone(),
         None => base.map(str::to_owned),
@@ -761,6 +794,7 @@ pub(super) fn measure_span(
     let span_tip = parsed.first().map(|c| c.commit.hash.clone());
     let net = span_tip
         .as_ref()
+        .filter(|_| !is_cut)
         .and_then(|tip| net_paths(&before.root, span_base.as_deref(), tip));
     after_read();
     let after = resolve().ok();

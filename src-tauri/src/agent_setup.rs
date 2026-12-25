@@ -114,6 +114,14 @@ pub fn mcp_bundled_server(app: tauri::AppHandle) -> BundledServer {
     })
 }
 
+/// The program as agents are given it; `None` where this build has none.
+pub(crate) fn program_for_agents(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let bundled = resolve_bundled_binary().ok()?;
+    is_built(&bundled)
+        .then(|| path_for_agents(app, bundled).ok())
+        .flatten()
+}
+
 /// The copy Connect installed in this run: both screens that ask on mount share one install, and
 /// later asks skip comparing the two programs again.
 #[cfg(target_os = "linux")]

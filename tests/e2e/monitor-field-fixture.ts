@@ -160,38 +160,38 @@ export function layOut(paths: readonly string[], width: number, height: number, 
   return { read: { status: "read", generation, files: total, filesPerDot, folders, leaves, positions, leftOut: [] }, dotOf, namesOf };
 }
 
-/** One lit file: who opened it how many seconds ago, and the worktrees it is not committed in. */
-export interface Lit { path: string; opened?: [pid: number, agoS: number][]; uncommitted?: [worktreeId: string, agoS: number][] }
+/** One lit file: the worktrees it is not committed in, and how many seconds ago each changed it. */
+export interface Lit { path: string; uncommitted: [worktreeId: string, agoS: number][] }
 
 export const lightsOf = (laid: LaidOut, lit: readonly Lit[], nowMs: number, serial = 1, more: Partial<FieldLightsRead> = {}): FieldLightsRead => ({
   generation: laid.read.generation, serial, whole: true, gone: [], more: 0, leftOut: [],
-  lights: lit.flatMap(({ path, opened = [], uncommitted = [] }): FieldLight[] => {
+  lights: lit.flatMap(({ path, uncommitted }): FieldLight[] => {
     const dot = laid.dotOf.get(path);
     return dot === undefined ? [] : [{
       dot, path, isNew: false, isFolder: false,
-      hands: opened.map(([pid, agoS]) => ({ pid, subagent: null, readAtMs: nowMs - agoS * 1000, changedAtMs: null })),
       uncommitted: uncommitted.map(([worktreeId, agoS]) => ({ worktreeId, changedAtMs: nowMs - agoS * 1000 })),
     }];
   }),
   ...more,
 });
 
-/** What the four sessions of the pictures have lit: runs of files in a few folders each, and seven files in two worktrees. */
-export function workOf(paths: readonly string[], who: readonly { pid: number; worktreeId: string }[]): Lit[] {
+/** What two sessions have not committed: runs of files in a few folders each, and seven files in two worktrees. */
+export function workOf(paths: readonly string[], who: readonly { worktreeId: string }[]): Lit[] {
   const under = (folder: string) => paths.filter((path) => path.startsWith(folder));
   const lit = new Map<string, Lit>();
   const touch = (path: string | undefined, add: (lit: Lit) => void) => {
     if (!path) return;
-    const held = lit.get(path) ?? { path, opened: [], uncommitted: [] };
+    const held = lit.get(path) ?? { path, uncommitted: [] };
     add(held);
     lit.set(path, held);
   };
   const scatter = (session: number, folder: string, count: number, from: number, isUncommitted: (index: number) => boolean, agoS: (index: number) => number) => {
     const files = under(folder);
-    const { pid, worktreeId } = who[session]!;
+    const { worktreeId } = who[session]!;
     for (let index = 0; index < count; index += 1) {
+      if (!isUncommitted(index)) continue;
       const path = files[(from + index * 7 + (index % 3) * 11) % files.length];
-      touch(path, (held) => { if (!isUncommitted(index)) held.opened!.push([pid, agoS(index)]); else if (held.uncommitted!.length === 0) held.uncommitted!.push([worktreeId, agoS(index)]); });
+      touch(path, (held) => { if (held.uncommitted.length === 0) held.uncommitted.push([worktreeId, agoS(index)]); });
     }
   };
   const often = (nth: number) => (index: number) => index % nth === 0;
@@ -207,20 +207,6 @@ export function workOf(paths: readonly string[], who: readonly { pid: number; wo
   scatter(1, "words/", 14, 3, often(1), since(180, 35));
   scatter(1, "docs/", 16, 1200, often(2), since(150, 45));
   scatter(1, "tests/screens/", 7, 60, often(3), since(300, 50));
-  scatter(2, "app/panels/notes/", 22, 12, () => false, since(75, 30));
-  scatter(2, "engine/src/", 9, 90, () => false, since(120, 60));
-  scatter(3, "docs/guides/", 7, 20, () => false, since(100, 70));
-  scatter(3, "app/core/queue/", 6, 60, () => false, since(140, 60));
-  const now = (session: number, path: string | undefined, agoS: number) => touch(path, (held) => held.opened!.unshift([who[session]!.pid, agoS]));
-  const canvas = under("app/panels/canvas/");
-  [[61, 31], [75, 34], [77, 40], [92, 44], [94, 52]].forEach(([at, agoS]) => now(0, canvas[at!], agoS!));
-  const stock = under("app/screens/stock/");
-  [[20, 38], [52, 47]].forEach(([at, agoS]) => now(0, stock[at!], agoS!));
-  now(1, under("app/core/dates/")[30], 12);
-  now(1, under("app/core/money/")[17], 26);
-  now(1, under("app/panels/tray/")[33], 41);
-  now(2, under("engine/src/sync/")[70], 88);
-  now(3, under("app/screens/start/")[44], 94);
   const both = [under("app/screens/review/")[31], ...["en", "ja", "zh"].flatMap((folder) => [under(`words/${folder}/`)[41], under(`words/${folder}/`)[52]])];
   both.forEach((path, index) => touch(path, (held) => { held.uncommitted = [[who[0]!.worktreeId, 380 + index * 9], [who[1]!.worktreeId, 35 + index * 60]]; }));
   return [...lit.values()];

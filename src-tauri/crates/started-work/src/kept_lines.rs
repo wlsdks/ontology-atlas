@@ -69,7 +69,7 @@ impl KeptLine {
 
     /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
     /// began stay.
-    fn over(mut self, standing: Self) -> Self {
+    pub(crate) fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
         for conversation in standing.conversations {
             if !self.conversations.contains(&conversation) {
@@ -170,6 +170,16 @@ impl KeptLines {
 
     pub(crate) fn has(&self, first: Uuid) -> bool {
         is_something_at(&self.file(first))
+    }
+
+    /// Removes the line and answers with what stood in it.
+    pub(crate) fn take_out(&self, first: Uuid) -> Result<Option<KeptLine>, StoredError> {
+        let standing = match self.read(first)? {
+            StoredRecord::Own(line) => Some(line.into_inner()),
+            _ => None,
+        };
+        self.remove(first)?;
+        Ok(standing)
     }
 
     /// With what was set aside of the line and what a write cut short left of it.

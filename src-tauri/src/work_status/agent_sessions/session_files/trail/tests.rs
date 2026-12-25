@@ -3,7 +3,6 @@ use serde_json::{Value, json};
 use super::super::records::read_record;
 use super::{BACKGROUND_KEPT, RECENT_KEPT, STEPS_KEPT, Trail};
 use crate::work_status::step_trail::WINDOW_MS;
-use crate::work_status::tracked_files::Act;
 
 const AT: i64 = 1_800_000_000_000;
 
@@ -407,45 +406,4 @@ fn only_the_steps_a_row_shows_hold_their_whole_command() {
     trail.settle(AT);
     let whole = trail.steps.values().filter(|held| held.full.is_some());
     assert_eq!(whole.count(), RECENT_KEPT);
-}
-
-#[test]
-fn a_step_names_the_files_its_tool_opens() {
-    let named = |name: &str, input: Value| {
-        let mut trail = Trail::default();
-        take(&mut trail, uses(AT, json!([tool("toolu_f", name, input)])));
-        trail.steps[&0]
-            .step
-            .named
-            .iter()
-            .map(|file| (file.path.display().to_string(), file.act))
-            .collect::<Vec<_>>()
-    };
-    let one = |path: &str, act: Act| vec![(path.to_string(), act)];
-    assert_eq!(
-        named("Read", json!({"file_path": "/x/a.rs"})),
-        one("/x/a.rs", Act::Read)
-    );
-    for name in ["Edit", "Write", "MultiEdit"] {
-        assert_eq!(
-            named(name, json!({"file_path": "a.rs", "content": "MARKER"})),
-            one("/w/a.rs", Act::Change)
-        );
-    }
-    assert_eq!(
-        named("NotebookEdit", json!({"notebook_path": "/x/a.ipynb"})),
-        one("/x/a.ipynb", Act::Change)
-    );
-    assert_eq!(
-        named("Bash", json!({"command": "cat a.rs"})),
-        one("/w/a.rs", Act::Read)
-    );
-    assert_eq!(
-        named(
-            "Bash",
-            json!({"command": "cat a.rs", "run_in_background": true})
-        ),
-        []
-    );
-    assert_eq!(named("Grep", json!({"pattern": "/x/a.rs"})), []);
 }

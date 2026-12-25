@@ -51,9 +51,11 @@ export const isReadFailure = (status: BriefingStatus | null): status is (typeof 
 
 /**
  * What a partial read says above the digest: how many of the newest changes it counted when a
- * commit or byte limit cut it, `limited` for any other cause, or null for a complete read.
+ * commit or byte limit cut it, `history-cut` where the clone lacks what its oldest commit changed,
+ * `limited` for any other cause, or null for a complete read.
  */
-export function digestPartialCount(data: Pick<ChangeBriefing, 'status' | 'partialReasons' | 'commits'> | null): number | 'limited' | null {
+export function digestPartialCount(data: Pick<ChangeBriefing, 'status' | 'partialReasons' | 'commits'> | null): number | 'limited' | 'history-cut' | null {
   if (data?.status !== 'partial') return null;
+  if (data.partialReasons.length > 0 && data.partialReasons.every(reason => reason === 'history-cut')) return 'history-cut';
   return data.partialReasons.some(reason => reason === 'commit-limit' || reason === 'byte-limit') ? data.commits.length : 'limited';
 }

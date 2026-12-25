@@ -27,10 +27,26 @@ not-found screen.
 
 ## What stands where
 
-The page reads as a mail program does. The jobs are tabs under the title, last
-used first; a tab out of sight shows an amber dot while its job asks something
+The page reads as a mail program does. The jobs are tabs under the title,
+in order of name, and the one used last is open; a tab out of sight shows an amber dot while its job asks something
 and how far it is while it works. From seven jobs, or when the tabs do not fit, a
-menu finds one by name. In the panel stand:
+menu finds one by name.
+
+**A job at rest**, with nothing handed over yet, is one panel cut into three
+parts under one another, as high as what it holds:
+
+- **What was first described,** large; a press corrects it in its place.
+- **The field for a received text,** with the focus on arrival, and the press that
+  hands it over. A text that could not be handed over stays, and the page says so.
+  A press beside the field opens the job's conversation, for a file.
+- **The rules,** newest first, with **Add a rule**. A job without rules offers
+  **Find what the AI doesn't know** instead: the agent makes cases up from the
+  job's sentence, as it does for a new job, inside this job and under its name.
+  It can be stopped, says when no answer came and tries again; handing a text over
+  ends it.
+
+With the first case, made up or real, or the conversation, the panel grows to the
+foot of the window and its parts give way to these:
 
 - **The cases, at the left.** The field for a received text is on top; each case
   is one row with its first words and its state. One case is open at a time, and
@@ -134,7 +150,7 @@ Before the first job the panel holds one field and nothing else.
   the typed words, and what was still to be done waits for a press. A file somebody
   changed or made there since is left alone, and the page says so.
 - **Coming back.** The last job used is open with its rules on the page and its
-  field ready. Opening another folder stops what the page was doing here, while a turn of a
+  field ready, at rest when no result is held. Opening another folder stops what the page was doing here, while a turn of a
   conversation goes on; until Atlas
   quits, every typed word, case and result waits for the return, with a press that
   does the cases left. Quitting asks first while typed words or a job that was

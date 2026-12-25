@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import { sessionOf } from '../../../model/monitor.fixture';
-import { lightOf, openedBy } from './field.fixture';
+import { changedIn, lightOf } from './field.fixture';
 import { lightAlike, litFiles, marksOf, onlyOf, ownersOf } from './field-marks';
 
 const session = (number: number, worktreeId: string, patch: Partial<RunningAgent> = {}) => sessionOf(number, { pid: 100 + number, worktreeId, ...patch });
@@ -32,67 +32,47 @@ describe('lightAlike', () => {
 });
 
 describe('marksOf', () => {
-  it('lights nothing for a program no session row stands for', () => {
-    expect(marksOf([lightOf(4, { hands: [openedBy(999, 10)] })], both, true)).toEqual([]);
-  });
-
-  it('keeps the lights of a session whose program ended', () => {
-    const atWork = session(1, 'a');
-    const ended = { ...atWork, agent: { ...atWork.agent, pid: null }, endedAtMs: 60 };
-    expect(colours(marksOf([lightOf(4, { hands: [openedBy(101, 50)] })], [ended], true))).toEqual([[1]]);
-  });
-
-  it('colours a dot by its newest act and draws the newest dot last', () => {
+  it('colours a dot by its newest change and draws the newest dot last', () => {
     const marks = marksOf([
-      lightOf(4, { hands: [openedBy(101, 50), openedBy(102, 90)] }),
-      lightOf(5, { hands: [openedBy(101, 60)] }),
-    ], both, true);
+      lightOf(4, { uncommitted: [changedIn('a', 50), changedIn('b', 90)] }),
+      lightOf(5, { uncommitted: [changedIn('a', 60)] }),
+    ], both);
     expect(marks.map(mark => mark.dot)).toEqual([5, 4]);
     expect(colours(marks)).toEqual([[1], [2, 1]]);
   });
 
   it('lights an uncommitted file grey when its worktree has no session or more than one', () => {
-    const changed = (worktreeId: string) => [lightOf(4, { uncommitted: [{ worktreeId, changedAtMs: 10 }] })];
-    expect(colours(marksOf(changed('gone'), both, true))).toEqual([[null]]);
-    expect(colours(marksOf(changed('a'), [...both, session(3, 'a')], true))).toEqual([[null]]);
-    expect(colours(marksOf(changed('a'), both, true))).toEqual([[1]]);
-  });
-
-  it('keeps only uncommitted files, without their readers, while steps are not read', () => {
-    const marks = marksOf([
-      lightOf(4, { hands: [openedBy(101, 50)] }),
-      lightOf(5, { hands: [openedBy(102, 90)], uncommitted: [{ worktreeId: 'a', changedAtMs: 10 }] }),
-    ], both, false);
-    expect(marks.map(mark => mark.dot)).toEqual([5]);
-    expect(colours(marks)).toEqual([[1]]);
+    const changed = (worktreeId: string) => [lightOf(4, { uncommitted: [changedIn(worktreeId, 10)] })];
+    expect(colours(marksOf(changed('gone'), both))).toEqual([[null]]);
+    expect(colours(marksOf(changed('a'), [...both, session(3, 'a')]))).toEqual([[null]]);
+    expect(colours(marksOf(changed('a'), both))).toEqual([[1]]);
   });
 
   it('rings a file two worktrees changed, and no two files that share a dot', () => {
-    const [a, b] = [{ worktreeId: 'a', changedAtMs: 10 }, { worktreeId: 'b', changedAtMs: 20 }];
-    expect(marksOf([lightOf(4, { uncommitted: [a, b] })], both, true)[0]!.twice).toBe(true);
-    expect(marksOf([lightOf(4, { uncommitted: [a] }), lightOf(4, { path: 'other.ts', uncommitted: [b] })], both, true)[0]!.twice).toBe(false);
+    const [a, b] = [changedIn('a', 10), changedIn('b', 20)];
+    expect(marksOf([lightOf(4, { uncommitted: [a, b] })], both)[0]!.twice).toBe(true);
+    expect(marksOf([lightOf(4, { uncommitted: [a] }), lightOf(4, { path: 'other.ts', uncommitted: [b] })], both)[0]!.twice).toBe(false);
   });
 });
 
 describe('litFiles', () => {
-  it('counts each file once, whoever opened it, and none that lights nothing', () => {
+  it('counts each file once, in however many worktrees it changed and however many share a dot', () => {
     const marks = marksOf([
-      lightOf(4, { path: 'a', hands: [openedBy(101, 50), openedBy(102, 90)] }),
-      lightOf(4, { path: 'b', hands: [openedBy(101, 50)], uncommitted: [{ worktreeId: 'a', changedAtMs: 10 }, { worktreeId: 'b', changedAtMs: 20 }] }),
-      lightOf(5, { path: 'c', hands: [openedBy(999, 50)] }),
-    ], both, true);
-    expect(litFiles(marks)).toEqual({ read: 1, changed: 1 });
+      lightOf(4, { path: 'a', uncommitted: [changedIn('a', 50)] }),
+      lightOf(4, { path: 'b', uncommitted: [changedIn('a', 10), changedIn('b', 20)] }),
+    ], both);
+    expect(litFiles(marks)).toBe(2);
   });
 });
 
 describe('onlyOf', () => {
   it('leaves one session its own part of a shared dot, without the ring', () => {
     const marks = marksOf([
-      lightOf(4, { uncommitted: [{ worktreeId: 'a', changedAtMs: 10 }, { worktreeId: 'b', changedAtMs: 20 }] }),
-      lightOf(5, { hands: [openedBy(102, 90)] }),
-    ], both, true);
+      lightOf(4, { uncommitted: [changedIn('a', 10), changedIn('b', 20)] }),
+      lightOf(5, { uncommitted: [changedIn('b', 90)] }),
+    ], both);
     const alone = onlyOf(marks, both[0]!.key);
-    expect(alone).toMatchObject([{ dot: 4, twice: false, parts: [{ uncommitted: true }] }]);
+    expect(alone).toMatchObject([{ dot: 4, twice: false }]);
     expect(colours([...alone])).toEqual([[1]]);
   });
 });

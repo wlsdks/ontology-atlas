@@ -18,6 +18,9 @@ const TREE = {
   'src-tauri/src/dock.rs': 'use crate::{git, shell};\n',
   'src-tauri/src/library.rs': 'const SAMPLE: &str = "../../samples/shop.json";\nuse mac_calls::pid;\n',
   'src-tauri/src/git.rs': 'mod runner;\n',
+  'src-tauri/src/work.rs': 'mod list;\nmod list_tests;\nmod plan;\n',
+  'src-tauri/src/work/list_tests.rs': 'use crate::tool_list::allowed;\n',
+  'src-tauri/src/work/plan/steps.rs': 'use crate::shell::window;\n',
   'src-tauri/crates/mac-calls/Cargo.toml': crate('mac-calls'),
   'src-tauri/crates/mac-calls/src/lib.rs': '#[cfg(target_os = "macos")]\npub fn pid() {}\n',
   'src-tauri/crates/mac-calls/src/names.rs': 'pub fn name() {}\n',
@@ -48,13 +51,14 @@ describe('the Rust tests of a local run', () => {
   });
 
   it('keep the direct users of a changed file that holds macOS code, whose pull request may see no Mac', () => {
-    assert.deepEqual(rustCommands(['src-tauri/src/shell/window.rs']), ['pnpm rust:test -p ontology-atlas dock:: shell:: tray::']);
+    assert.deepEqual(rustCommands(['src-tauri/src/shell/window.rs']), ['pnpm rust:test -p ontology-atlas dock:: shell:: tray:: work::plan::'], 'of `work`, the one part that uses it');
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/lib.rs']), ['pnpm rust:test -p mac-calls -p upper', 'pnpm rust:test -p ontology-atlas library::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/names.rs']), ['pnpm rust:test -p mac-calls'], 'a file of that crate without macOS code');
   });
 
   it('are the modules that compile in a data file of a crate, with their direct users', () => {
-    assert.deepEqual(rustCommands(['src-tauri/crates/plain/surface/tools.json']), ['pnpm rust:test -p plain', 'pnpm rust:test -p ontology-atlas chat:: tool_list::']);
+    assert.deepEqual(rustCommands(['src-tauri/crates/plain/surface/tools.json']), ['pnpm rust:test -p plain', 'pnpm rust:test -p ontology-atlas chat::turn:: tool_list:: work::list:: work::list_tests::'], 'a file of tests under either name it can have');
+    for (const command of rustCommands(['src-tauri/crates/plain/surface/tools.json'])) assert.ok(parseRustStep(command), command);
     assert.deepEqual(rustCommands(['src-tauri/crates/plain/surface/notes.json']), ['pnpm rust:test -p plain']);
   });
 

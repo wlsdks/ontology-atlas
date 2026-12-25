@@ -12,6 +12,9 @@
 const BUNDLE_SERVER_DIR = 'server';
 const MCP_PROGRAM_NAME = 'ontology-atlas-mcp';
 
+/** What a copy of the program must carry: Atlas's licence and those of the crates inside it. */
+export const BUNDLE_LICENCE_FILES = Object.freeze(['LICENSE', 'NOTICE.md', 'public/third-party-licenses.txt']);
+
 const PLATFORM_OF_TRIPLE = Object.freeze({
   'aarch64-apple-darwin': 'darwin',
   'x86_64-apple-darwin': 'darwin',

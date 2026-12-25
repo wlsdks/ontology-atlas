@@ -25,7 +25,7 @@ export { useGitAnswer, useOpenFolderRoot, type GitQuestion } from './model/git-a
 export { useFileConcepts } from './model/use-file-concepts';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
-export { cutHistories, HistoryCutNote } from './ui/HistoryCutNote';
+export { cutHistories, FETCH_THE_REST_IN_COPY, HistoryCutNote } from './ui/HistoryCutNote';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export {
   useOpenVaultRevisionState,
