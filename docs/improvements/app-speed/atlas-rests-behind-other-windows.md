@@ -21,8 +21,8 @@ While its window has no focus, the page asks to be told when solid windows of ot
 every point of it or no longer do. Rust looks, once a second and four times while it is hidden, and
 answers only what is new (`src-tauri/src/app_shell/covered_window.rs`). After ten hidden seconds the
 page says so where every screen already looks (`src/shared/lib/desktop-shell/tauri-covered-window.ts`).
-It moves again at once when one edge shows. The last picture stays, so
-nothing is blank. No title or content of another window is read.
+It moves again at once when one edge shows. The last picture stays, so nothing is blank. No title or
+content of another window is read.
 
 ## What it saved
 
@@ -39,8 +39,9 @@ One look costs 0.07 ms of processor time with 11 windows open.
 
 ## What we compared it with
 
-Asking from the page four times a second: 0.85% of one core, most of it carrying the answers. Hiding the web view itself: it would be blank for a moment on return. Resting at once: coming back
-reads everything again, 2 to 3 s of processor time, a loss for a person who steps between two windows.
+Asking from the page four times a second: 0.85% of one core, most of it carrying the answers. Hiding
+the web view itself: it would be blank for a moment on return. Resting at once: coming back reads
+everything again, 2 to 4 s of processor time, a loss for a person who steps between two windows.
 
 ## What it can miss, and when to go back
 
