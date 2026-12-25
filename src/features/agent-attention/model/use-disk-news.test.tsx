@@ -16,6 +16,7 @@ vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>(
 let gainedBytes = 0;
 let freeBytes: number | null = null;
 let isAnswering = true;
+let isOn = true;
 let told: unknown[] = [];
 let isLooking = true;
 beforeEach(() => {
@@ -23,13 +24,14 @@ beforeEach(() => {
   told = [];
   gainedBytes = 0;
   freeBytes = null;
+  isOn = true;
   router.latestLocation.search = {};
   vi.spyOn(document, 'hasFocus').mockImplementation(() => isLooking);
   isLooking = true;
   tauri.isTauri.mockReturnValue(true);
   tauri.invoke.mockImplementation(invokeOf({ build_output_rule_news: () => {
     if (!isAnswering) throw new Error('no answer');
-    return { shortFreeBytes: freeBytes, gainedBytes };
+    return { isOn, shortFreeBytes: freeBytes, gainedBytes };
   }, attention_notify: (notice) => {
     told.push(notice);
     return null;
@@ -76,6 +78,34 @@ it('sends none while the person keeps notices off', async () => {
   mount();
   await minutes(3);
   expect(notices()).toEqual([]);
+});
+
+it('has the system ask for its permission as the rule goes on, not when the disk runs out', async () => {
+  mount();
+  await minutes(1);
+  expect(notices(), 'on before this page').toEqual([]);
+  isOn = false;
+  await minutes(1);
+  isOn = true;
+  await minutes(5);
+  expect(notices()).toEqual([{ title: '빌드 캐시 자동 비우기를 켰어요', body: '더 비울 수 있는 것이 없으면 여기로 알려 드려요.' }]);
+});
+
+it('says in the app too that the disk runs out, once the person looks', async () => {
+  const short = () => screen.queryAllByText(/더 비울 빌드 캐시가 없어요/).map(message => message.textContent);
+  window.localStorage.setItem('atlas.feature.agentAttention.systemNotification', 'off');
+  isLooking = false;
+  freeBytes = 61_900_000_000;
+  mount();
+  await minutes(3);
+  expect(short()).toEqual([]);
+  isLooking = true;
+  await act(() => vi.advanceTimersByTimeAsync(11_000));
+  expect(short()).toEqual(['디스크 61 GB 남음: 더 비울 빌드 캐시가 없어요']);
+  fireEvent.click(screen.getByRole('button', { name: '보기' }));
+  expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { view: 'resources' } }));
+  await minutes(5);
+  expect(short(), 'once').toEqual([]);
 });
 
 const GB = 1_000_000_000;
