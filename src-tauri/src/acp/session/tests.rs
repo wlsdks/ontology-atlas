@@ -60,7 +60,7 @@ use super::kept_allows::KeptAllows;
 #[cfg(unix)]
 use super::placement::connected_code_folder;
 use super::placement::place_in_session;
-use super::registry::{NewSession, Registered, WindowPage};
+use super::registry::{NewSession, Registered, Takes, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;
 use crate::acp;
@@ -835,6 +835,25 @@ fn an_agent_that_starts_while_the_app_quits_is_refused_and_waited_for() {
         "the other runs no program"
     );
     assert_eq!(looks.may_run(), Err("app-quits".to_string()));
+}
+
+#[test]
+fn the_two_events_of_a_quit_wait_for_a_start_within_one_limit() {
+    let sessions = AcpSessions::default();
+    let stuck = sessions.begin_start("claude-acp", PathBuf::from("/vault"));
+    assert_eq!(stuck.may_run(), Ok(()));
+    assert!(sessions.drain_keys().unwrap().is_empty());
+
+    let limit = Duration::from_secs(20);
+    let first_event = Instant::now().checked_sub(limit).unwrap();
+    sessions.map().unwrap().takes = Takes::NoneSince(first_event);
+    let second_event = Instant::now();
+    assert!(sessions.drain_keys().unwrap().is_empty());
+    assert!(!sessions.starts_are_over(limit), "it runs still");
+    assert!(
+        second_event.elapsed() < limit,
+        "it was given its time again"
+    );
 }
 
 /// The real stdout reader records an agent's request before it hands the line to the page, so

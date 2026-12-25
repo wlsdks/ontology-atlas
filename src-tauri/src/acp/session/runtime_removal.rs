@@ -27,7 +27,7 @@ impl Start<'_> {
     /// Asked right before the program runs: from here a quit waits for this start.
     pub(super) fn may_run(&self) -> Result<(), String> {
         let mut registry = self.sessions.registry_or_broken();
-        if registry.takes == Takes::None {
+        if registry.takes != Takes::Agents {
             return Err(APP_QUITS.to_string());
         }
         if let Some(start) = registry.starting.get_mut(&self.id) {

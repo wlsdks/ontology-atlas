@@ -218,24 +218,32 @@ impl AcpSessions {
         Ok(())
     }
 
-    /// Hands over every session to end as the app quits, and takes none from here on.
+    /// Hands over every session to end as the app quits, and takes none from here on. A quit passes here
+    /// at each of its events.
     pub(super) fn drain_keys(&self) -> Result<Vec<ProcessKey>, String> {
         let mut registry = self.map()?;
-        registry.takes = Takes::None;
+        if registry.takes == Takes::Agents {
+            registry.takes = Takes::NoneSince(Instant::now());
+        }
         let drained = registry.sessions.drain();
         Ok(drained.map(|(_, handle)| handle.key).collect())
     }
 
-    /// Waits until no start has a program left that only it could end. Whether that was within `limit`.
+    /// Waits until no start has a program left that only it could end. Whether that was within `limit`
+    /// of when the app began to quit, however many of its events ask.
     pub(super) fn starts_are_over(&self, limit: Duration) -> bool {
         let has_a_program = |registry: &mut Registry| {
             let mut starting = registry.starting.values();
             starting.any(|start| start.program == ProgramOfStart::MayRun)
         };
         let registry = self.registry_or_broken();
+        let left = match registry.takes {
+            Takes::Agents => limit,
+            Takes::NoneSince(quits) => limit.saturating_sub(quits.elapsed()),
+        };
         let waited = self
             .hold_over
-            .wait_timeout_while(registry, limit, has_a_program);
+            .wait_timeout_while(registry, left, has_a_program);
         !waited.unwrap_or_else(PoisonError::into_inner).1.timed_out()
     }
 }

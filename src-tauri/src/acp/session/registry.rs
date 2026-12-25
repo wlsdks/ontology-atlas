@@ -31,12 +31,12 @@ pub(super) struct Registry {
 }
 
 /// Whether an agent may still start.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Takes {
     #[default]
     Agents,
-    /// The app quits and has ended its agents: nothing would end one that comes now.
-    None,
+    /// The app quits and has ended its agents since then: nothing would end one that comes now.
+    NoneSince(Instant),
 }
 
 /// The app quit while the agent started.
@@ -310,7 +310,7 @@ impl AcpSessions {
         } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         let mut registry = self.map()?;
-        if registry.takes == Takes::None {
+        if registry.takes != Takes::Agents {
             return Err(APP_QUITS.to_string());
         }
         drop(tauri::async_runtime::spawn(write_lines(stdin, queued)));
