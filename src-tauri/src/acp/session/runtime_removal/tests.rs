@@ -15,7 +15,7 @@ fn register(sessions: &AcpSessions, id: &str, runtime_id: &str, pid: u32) {
         fix: None,
     };
     sessions
-        .insert_session(id.to_string(), session, std::io::sink())
+        .insert_session(id.to_string(), session, tokio::io::sink())
         .expect("a registered session");
 }
 
