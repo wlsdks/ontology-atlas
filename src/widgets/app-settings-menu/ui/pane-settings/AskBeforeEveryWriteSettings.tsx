@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { tellAsking } from '@/features/acp-session';
+import { tellAsking } from '@/shared/lib/agent-chat/tell-asking';
 import {
   useAskBeforeEveryWrite,
   writeAskBeforeEveryWrite,

@@ -1,10 +1,9 @@
 import type { ConversationItem, ConversationShown, RowId } from '@/shared/contract/conversations';
 import { prepareAcpAdapter } from '@/shared/lib/agent-chat/tauri-acp';
+import { tellAsking } from '@/shared/lib/agent-chat/tell-asking';
 import { openStream } from '@/shared/lib/atlas-client/open-stream';
-import { call } from '@/shared/lib/atlas-client/call';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
@@ -468,9 +467,4 @@ export function createHeldSession(first: HeldSessionOptions) {
     wasToldRunning: leftRunning.wasTold,
     isAtRest: () => !turns.current() && (held?.present?.view.cards.length ?? 0) === 0,
   };
-}
-
-/** The person's setting, which the app asks by from the next request on. */
-export async function tellAsking(): Promise<void> {
-  await call('agents_asking', { everyWrite: readAskBeforeEveryWrite() });
 }
