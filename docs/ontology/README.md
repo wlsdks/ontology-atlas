@@ -54,7 +54,11 @@ node. Ask the vault itself: `query_ontology({ "operation": "overview" })`.
   than derived, which in this folder is the architecture profile.
 - Agents write through the MCP server (`add_concepts`, `patch_concept`,
   `rename_concept`, …), which stamps provenance and runs the construction
-  gates.
+  gates. Without the server an agent may still correct the words of an entry
+  that exists, in the commit that changes the code they describe.
+- A commit that changes the file an entry's `path:` names is asked to look at
+  that entry (`.githooks/commit-msg-map.mjs`); `pnpm map:looks` lists the
+  entries whose file changed after the last look.
 
 ## What a section is for
 

@@ -137,7 +137,7 @@ added by one press that shows it, beside the hooks that are there and never in p
 |---|---|---|
 | 20 looks in a row, all named as still true | words are waved through: in November 5 of 20 such entries were wrong, and then 20 clean ones have a chance of 1 in 300 | from then on the step asks for the sentence that was checked, copied into the message |
 | an entry named as still true is corrected later while its file did not change in between, twice in the last 20 | "still true" was said wrongly | the same |
-| 20 more looks with the sentence asked for, and either sign again | asking does not help here | the step turns itself off, the list of entries behind stays, and Needs you says so once |
+| 20 more looks with the sentence asked for, and nothing corrected | the map is right, or asking does not help here | the next commit is asked to add one file that turns the step off everywhere, the list of entries behind stays, and Needs you says so once |
 | a cited file landed with neither | the step was passed over, or the commit came from elsewhere | the entry stands in the list as behind |
 
 At this repository's pace 20 looks are less than a day of work.
@@ -357,3 +357,5 @@ Rules alone and no model in the first version was recommended with this plan; th
 - 2026-12-25, 18:47: the owner decided that the agent at work corrects the entry too.
 - 2026-12-25, 19:45: the owner ruled out the five-day trial. Twelve changes by agents took its place the same evening. The line in the agent rules became a step before the commit, with signs read from Git that tighten it or turn it off.
 - 2026-12-25, 20:00: the loop's clock went out, to agree with *Atlas at rest* and the owner's word that the background costs almost nothing. It moves on signals only, and what they miss is listed.
+- 2026-12-25, 20:50: the commit step was built for this repository (`.githooks/commit-msg-map.mjs`, `pnpm map:looks`). Four reviews changed three things: a commit counts as one look however many entries it
+  meets; a commit that cannot wait says `not read: <slug>`, which counts for neither sign; and the step is turned off by a file a reviewer sees, not in silence.
