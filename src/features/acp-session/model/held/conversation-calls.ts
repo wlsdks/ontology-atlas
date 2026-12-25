@@ -22,7 +22,16 @@ function endedOf<Name extends keyof Acts>(pressed: Awaited<ReturnType<typeof off
 export const askAgent = async (input: Sent<AgentPromptInput>) => endedOf(await offerAndPress('agent_prompt', input));
 export const answerRequest = async (input: Sent<RequestAnswerInput>) => endedOf(await offerAndPress('request_answer', input));
 export const chooseForAgent = async (input: Sent<AgentChoiceInput>) => endedOf(await offerAndPress('agent_choice', input));
-export const endConversation = async (conversation: string, keeps: AgentEndInput['keeps'] = 'nothing') => endedOf(await offerAndPress('agent_end', { conversation, keeps }));
+
+/**
+ * An agent that goes on after it was asked to end is ended at once: no screen has a place yet where a
+ * person could wait for it or say so.
+ */
+export async function endConversation(conversation: string, keeps: AgentEndInput['keeps'] = 'nothing'): Promise<Ended<null>> {
+  const end = async (how: AgentEndInput['how']) => endedOf(await offerAndPress('agent_end', { conversation, keeps, how }));
+  const asked = await end('asked');
+  return asked.kind === 'refused' && asked.code === null ? end('at-once') : asked;
+}
 
 export type StartOffered = { kind: 'offered'; conversation: string; begin: () => Promise<Ended<null>> } | { kind: 'refused'; code: string };
 

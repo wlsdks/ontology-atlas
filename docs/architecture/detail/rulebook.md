@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 149 enforced, 6 ratcheted, 59 planned, 17 review, 45 withdrawn
+276 rows: 150 enforced, 6 ratcheted, 58 planned, 17 review, 45 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ from its rows:
 | CFG | 4 | 0 | 5 | 0 | 0 | 9 |
 | TEST | 9 | 0 | 0 | 3 | 3 | 15 |
 | ERR | 9 | 0 | 2 | 1 | 1 | 13 |
-| LIFE | 4 | 0 | 2 | 2 | 0 | 8 |
+| LIFE | 5 | 0 | 1 | 2 | 0 | 8 |
 | OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
 | STATE | 2 | 0 | 4 | 0 | 0 | 6 |
@@ -264,9 +264,9 @@ commit.
 | R-LIFE-3 | [lifecycle.md 4](lifecycle.md) | review: a leftover is cleaned by the owner of its file, and which one is missing shows only in a crash | none: held by review | review | new |
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types` of the family lint file); type (`Start` has no defaults) | "[R-LIFE-5] a family crate may start a program of its own" | enforced for every crate but the app, by a planted one (`source-rules/tests/family_boundary.rs`); in the app crate held by review | new, then touched |
-| R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `source-rules/tests/structure_rules.rs`); `End` and the program that ignores TERM planned, S17 | new |
+| R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `source-rules/tests/structure_rules.rs`); `End` and the program that ignores TERM too (`acp/session/agent_process/tests.rs`, `acp/conversations/tests.rs`) | new |
 | R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | enforced for `starting` (`src-tauri/src/vault/operations/vault_activity_log_tests.rs`) and for an act's `app-closing` (`act-door/tests/door/quit.rs`) | new |
-| R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_end` again" | planned, S17 |  |
+| R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_end` again" | enforced for the act (`acp/session/agent_process/tests.rs`, `acp/conversations/tests.rs`); planned, S17: the page presses the second offer by itself until a screen says that an agent runs on |  |
 
 ### Observability ([observability.md](observability.md))
 

@@ -1,6 +1,6 @@
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'unknown';
+type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'tooMany' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
@@ -39,6 +39,8 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
   // authentication). Install precedes launch: for the same ENOENT their next steps differ.
   const kind: AcpTroubleKind = detail === AGENT_EXITED
     ? 'exited'
+    : detail === 'agent-too-many'
+    ? 'tooMany'
     : detail.startsWith(MODE_FAILED)
     ? 'mode'
     : detail.startsWith(NEW_CHAT_MODE_FAILED)

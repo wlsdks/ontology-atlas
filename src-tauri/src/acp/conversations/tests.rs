@@ -15,11 +15,12 @@ use tokio::runtime::Builder;
 use turn_engine::{FromProgram, ProgramEnd, RefusedBecause, Standing};
 
 use super::facts::CheckDocument;
-use super::held::locked;
+use super::held::{MOST_AGENTS, locked};
 use super::start::add_to;
 use super::{Conversations, DocumentCheck, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
-use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked, Programs, Sent};
+use crate::acp::session::agent_process::Tree;
+use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked, Programs, Sent};
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
 use crate::vault::{EnforcedScope, begin_turn, initialize_undo_store, store_of};
@@ -51,6 +52,10 @@ struct StandIn {
     written: mpsc::Sender<Value>,
     listeners: mpsc::Sender<(String, Listener)>,
     ended: Arc<Mutex<Vec<String>>>,
+    /// How each of `ended` was.
+    ways: Arc<Mutex<Vec<End>>>,
+    /// It goes on when it is only asked to end.
+    does_not_listen: Arc<AtomicBool>,
     leaves: Arc<Mutex<Option<Mark>>>,
 }
 
@@ -116,10 +121,12 @@ impl Programs for StandIn {
         })
     }
 
-    fn end(&self, session: &str) -> Result<(), String> {
+    fn end(&self, session: &str, how: End) -> Result<Tree, String> {
         self.ended.lock().unwrap().push(session.to_string());
+        self.ways.lock().unwrap().push(how);
         self.reached(Reach::End);
-        Ok(())
+        let goes_on = how == End::Asked && self.does_not_listen.load(Ordering::Relaxed);
+        Ok(if goes_on { Tree::StillRuns } else { Tree::Gone })
     }
 }
 
@@ -158,6 +165,8 @@ impl App {
             written: says,
             listeners: listens,
             ended: Arc::default(),
+            ways: Arc::default(),
+            does_not_listen: Arc::default(),
             leaves: Arc::default(),
         };
         let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
@@ -625,7 +634,7 @@ fn a_program_that_did_not_start_or_ended_leaves_the_conversation_to_be_started_a
 fn an_end_keeps_what_was_said_or_nothing_and_a_closed_window_keeps_nothing() {
     let mut app = App::new("end");
     let talk = app.opens(&app.start_asked());
-    let end = |keeps: &str| json!({ "conversation": talk, "keeps": keeps });
+    let end = |keeps: &str| json!({ "conversation": talk, "keeps": keeps, "how": "asked" });
     app.act("agent_end", &end("what-was-said")).unwrap();
     assert_eq!(*app.programs.ended.lock().unwrap(), ["program-1"]);
     assert!(app.conversations.get(&talk).is_some());
@@ -642,6 +651,50 @@ fn an_end_keeps_what_was_said_or_nothing_and_a_closed_window_keeps_nothing() {
     app.conversations.window_closed("main");
     assert!(app.conversations.get(&another).is_none());
     assert!(!app.conversations.hold(SESSION));
+}
+
+/// [Q16] Each agent is some hundred megabytes, so one past the limit is refused by name.
+#[test]
+fn no_more_agents_start_than_may_run_and_one_that_ended_makes_room() {
+    let mut app = App::new("too-many");
+    let talk = app.opens(&app.start_asked());
+    let places: Vec<_> = (1..MOST_AGENTS)
+        .map(|_| app.conversations.take_a_place().unwrap())
+        .collect();
+    let asked = app.start_asked();
+    assert_eq!(app.act("agent_start", &asked), refused("agent-too-many"));
+    assert_eq!(app.conversations.all().len(), 1, "it left a conversation");
+    assert_eq!(app.programs.started.load(Ordering::SeqCst), 1);
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    app.act("agent_end", &end).unwrap();
+    app.opens(&asked);
+    drop(places);
+}
+
+/// [R-LIFE-8] The person's End asks. By force it ends only what was asked, still runs, and is ended again.
+#[test]
+fn an_agent_that_does_not_listen_is_told_to_run_still_and_ends_at_once_only_when_asked_again() {
+    let mut app = App::new("does-not-listen");
+    let talk = app.opens(&app.start_asked());
+    let end = |how: &str| json!({ "conversation": talk, "keeps": "nothing", "how": how });
+    assert_eq!(
+        app.act("agent_end", &end("at-once")),
+        refused("agent-not-asked-yet")
+    );
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let (_, told) = app.told("agent_end", &end("asked")).unwrap();
+    assert_eq!(
+        told["kind"], "unknown",
+        "[R-LIFE-8] an agent that still runs was told as ended"
+    );
+    let held = app.conversations.get(&talk);
+    assert!(held.is_some(), "nobody could end it again");
+    assert_eq!(*locked(&app.programs.ways), [End::Asked]);
+
+    let (_, told) = app.told("agent_end", &end("at-once")).unwrap();
+    assert_eq!(told["kind"], "done");
+    assert_eq!(locked(&app.programs.ways)[..2], [End::Asked, End::AtOnce]);
+    assert!(app.conversations.get(&talk).is_none());
 }
 
 #[test]
@@ -711,7 +764,7 @@ fn an_agent_can_be_ended_on_a_disk_without_room_for_the_line() {
         .unwrap_err();
     app.act(
         "agent_end",
-        &json!({ "conversation": talk, "keeps": "what-was-said" }),
+        &json!({ "conversation": talk, "keeps": "what-was-said", "how": "asked" }),
     )
     .unwrap();
     assert_eq!(*app.programs.ended.lock().unwrap(), ["program-1"]);

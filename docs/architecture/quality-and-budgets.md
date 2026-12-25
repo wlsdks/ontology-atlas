@@ -125,7 +125,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q13** | the act log | one file. A start that finds it past 1 MiB cuts it to its newest 768 KiB, about 3,500 lines of 220 bytes, and keeps every older line that has no ending or that a newer Atlas wrote. It is never cut while acts run. Four times Cleanup's old trimmed log (256 KiB). When agents act often enough to pass this within one run of the app (Q55), it is cut then too | S10 |
 | **Q14** | an offer | valid for 10 minutes, and only while its targets still verify (Cleanup's rule from the start) | S10 |
 | **Q15** | reading a session file of any size | at most N16's caps per read; a 100 MB file costs one 256 KiB tail read | S05c (kept) |
-| **Q16** | hosted agents at once | at most 40; the 41st start is refused with a named code | S17 |
+| **Q16** | hosted agents at once | at most 40; the 41st start is refused with a named code (`agent-too-many`; the conversations the page itself holds are not counted) | S17 |
 | **Q17** | threads | 0 per outside agent; 0 dedicated threads per conversation in the app process (today N9); 3 in each keeper | S16, S20 |
 | **Q18** | what a keeper holds for the engine | at most 1 MiB of inbound lines the engine has not acknowledged, or one whole line if larger (N21); at the cap it stops reading the agent's output and drops nothing. *Proposed; only with a keeper*: one sixteenth of the longest line an agent may send | S20 |
 | **Q19** | a terminal session's memory | 10 MiB each, 410 MiB for 40 (core spec budget 3, unchanged) | the terminal track |
@@ -384,7 +384,7 @@ to the old handler list: part of the probe of assumption A2.
 | lc-3 | wait between TERM and KILL for Atlas's own program with an effect | 2 s (*proposed*, equal to Q22) | budget |
 | lc-4 | Windows: a job object per started program in place of `taskkill /T /F` | built (`src-tauri/crates/machine-calls/src/job.rs`) | S27 |
 | lc-5 | unbounded `.output()`, `.status()` and `wait_with_output()` in the app crate | 0 since 2026-12-23 (13 before, a lower bound) | lint: `src-tauri/clippy.toml` |
-| lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | planned: S17, with `agent_end` |
+| lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | built for `agent_end`; quit and the page's own client keep 1 s |
 
 ### 8.6 [detail/observability.md](detail/observability.md)
 

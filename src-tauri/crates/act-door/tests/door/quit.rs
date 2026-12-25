@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use act_door::{Claim, Drained};
 use atlas_contract::DoorCode;
-use serde_json::json;
 
 use crate::{Atlas, RUNTIME, endings, not_done};
 

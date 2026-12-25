@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use act_door::{Door, Record, StreamOwner};
@@ -13,7 +13,8 @@ use super::facts::CheckDocument;
 use super::operations::{AgentConversation, ConversationItem};
 use super::switch::Switch;
 use super::undo::UndoOfTurns;
-use crate::acp::session::held_program::Programs;
+use crate::acp::session::agent_process::Tree;
+use crate::acp::session::held_program::{End, Programs};
 use crate::acp::session::hosted_agents::HostedAgents;
 
 /// What holding a conversation needs of the app.
@@ -35,6 +36,8 @@ struct Shared {
     /// `None` where no app stands behind it, and no conversation can be begun.
     needs: Option<NeedsOfConversations>,
     held: Mutex<HashMap<String, Arc<HeldConversation>>>,
+    /// Programs asked for that no conversation speaks to yet.
+    starting: AtomicUsize,
     asking: Mutex<Asking>,
     /// How often a window of each label was closed.
     closings: Mutex<HashMap<String, u32>>,
@@ -83,6 +86,8 @@ pub(super) struct RunningProgram {
     pub(super) session: String,
     /// Set before Atlas ends it, so its end is told as asked for.
     pub(super) was_asked: Arc<AtomicBool>,
+    /// It was asked to end, and still ran.
+    pub(super) went_on: Arc<AtomicBool>,
 }
 
 pub(super) fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -100,10 +105,12 @@ impl ProgramNow {
 }
 
 impl RunningProgram {
-    /// Blocks until it is gone.
-    pub(super) fn end(&self, programs: &dyn Programs) -> Result<(), String> {
+    pub(super) fn end(&self, programs: &dyn Programs, how: End) -> Result<Tree, String> {
         self.was_asked.store(true, Ordering::Release);
-        programs.end(&self.session)
+        let became = programs.end(&self.session, how)?;
+        self.went_on
+            .store(became == Tree::StillRuns, Ordering::Release);
+        Ok(became)
     }
 }
 
@@ -131,6 +138,11 @@ pub(super) fn recorded(conversation: &str, runtime_id: &str, vault: &str) -> Rec
 }
 
 impl HeldConversation {
+    pub(super) fn went_on(&self) -> bool {
+        let program = self.program.get();
+        program.is_some_and(|program| program.went_on.load(Ordering::Acquire))
+    }
+
     pub(super) fn program_seen(&self) -> ProgramSeen {
         ProgramSeen {
             program: self.program.get().map(|program| program.session),
@@ -155,7 +167,33 @@ pub(super) fn show(shown: &StreamOwner<AgentConversation>, item: ConversationIte
     }
 }
 
+/// How many agents may run in conversations the app holds, each a few programs of some hundred megabytes.
+pub(super) const MOST_AGENTS: usize = 40;
+
+/// The place of a program that starts, until a conversation speaks to it.
+pub(super) struct TakenPlace(Conversations);
+
+impl Drop for TakenPlace {
+    fn drop(&mut self) {
+        self.0.0.starting.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 impl Conversations {
+    /// `None` where as many run as may.
+    pub(super) fn take_a_place(&self) -> Option<TakenPlace> {
+        // Counted and taken under one lock, or two starts would take the last place.
+        let held = locked(&self.0.held);
+        let runs =
+            |held: &&Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
+        let running = held.values().filter(runs).count();
+        if running + self.0.starting.load(Ordering::Relaxed) >= MOST_AGENTS {
+            return None;
+        }
+        self.0.starting.fetch_add(1, Ordering::Relaxed);
+        Some(TakenPlace(self.clone()))
+    }
+
     pub(crate) fn begun_with(needs: NeedsOfConversations) -> Self {
         Self::of_needs(Some(needs))
     }
@@ -164,6 +202,7 @@ impl Conversations {
         Self(Arc::new(Shared {
             needs,
             held: Mutex::default(),
+            starting: AtomicUsize::new(0),
             // Until the page tells the person's setting, every write asks.
             asking: Mutex::new(Asking::EveryWrite),
             closings: Mutex::default(),

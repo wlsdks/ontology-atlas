@@ -13,6 +13,10 @@ const GRACEFUL_EXIT_WAIT: Duration = Duration::from_millis(1_000);
 #[cfg(unix)]
 const OWNED_TREE_WAIT: Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
 
+/// How long a tree has to end by itself where a person may still say that it ends at once.
+#[cfg(unix)]
+const ASKED_EXIT_WAIT: Duration = Duration::from_secs(2);
+
 /// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
 fn process_group_is_running(leader: ProcessKey) -> Result<bool, String> {
@@ -182,15 +186,56 @@ mod held_jobs {
     }
 }
 
+/// What became of a tree that was asked to end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Tree {
+    Gone,
+    StillRuns,
+}
+
 #[cfg(unix)]
-fn kill_at(deadline: std::time::Instant, target: ProcessKey) -> Result<(), String> {
+fn wait_until_gone(deadline: std::time::Instant, target: ProcessKey) -> Result<Tree, String> {
     while std::time::Instant::now() < deadline {
         if !process_group_is_running(target)? {
-            return Ok(());
+            return Ok(Tree::Gone);
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    signal_group_or_leader(target, machine_calls::signal::Signal::KILL)
+    Ok(Tree::StillRuns)
+}
+
+#[cfg(unix)]
+fn kill_at(deadline: std::time::Instant, target: ProcessKey) -> Result<(), String> {
+    match wait_until_gone(deadline, target)? {
+        Tree::Gone => Ok(()),
+        Tree::StillRuns => signal_group_or_leader(target, machine_calls::signal::Signal::KILL),
+    }
+}
+
+/// SIGTERM unless it had one, up to two seconds, and nothing more: what still runs is told. Windows has no
+/// such request for a program without a window, so there it is [`terminate_tree`].
+pub(crate) fn ask_tree(target: ProcessKey) -> Result<Tree, String> {
+    #[cfg(unix)]
+    {
+        ask_to_end(target)?;
+        wait_until_gone(std::time::Instant::now() + ASKED_EXIT_WAIT, target)
+    }
+    #[cfg(not(unix))]
+    {
+        terminate_tree(target).map(|()| Tree::Gone)
+    }
+}
+
+/// Ends a tree that [`ask_tree`] asked in vain.
+pub(crate) fn kill_tree(target: ProcessKey) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        kill_at(std::time::Instant::now(), target)
+    }
+    #[cfg(not(unix))]
+    {
+        terminate_tree(target)
+    }
 }
 
 /// [`terminate_tree`] for each, all within the second one of them may take: the app waits for this
