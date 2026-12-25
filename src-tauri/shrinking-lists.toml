@@ -383,6 +383,7 @@ shell_commands = [
   "terminal_runs_program",
   "terminal_write",
   "terminals_list",
+  "window_covered",
 ]
 
 kept_names = [
@@ -639,7 +640,9 @@ unowned_reads = [
   "session files: ontology_atlas::harness_improve::memory::folders",
   "session files: ontology_atlas::harness_improve::runtime::check",
   "session files: ontology_atlas::work_status::agent_sessions",
-  "session files: ontology_atlas::work_status::agent_sessions::session_files::homes",
+  "session files: ontology_atlas::work_status::agent_sessions::homes",
+  # It is told the names of changed files and opens none.
+  "session files: session_signals::watch",
 ]
 
 waits = [

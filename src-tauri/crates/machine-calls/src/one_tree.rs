@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::process_key::ProcessKey;
-use crate::processes::{KernelProcesses, Listed, ProcessRecord, Processes, Unlisted};
+use crate::processes::{
+    KernelProcesses, Listed, ProcessRecord, Processes, SessionTerminal, Unlisted,
+};
 use crate::resources::{ComputerUse, ProgramArguments, Resources, Unmeasured, Usage};
 
 /// Lists the tree of process `root` and what `keeps_beside` lets in, so no other program can be
@@ -54,8 +56,8 @@ impl Processes for OneTree {
         KernelProcesses.login_parent(pid)
     }
 
-    fn on_terminal(&self, device: u32) -> Vec<u32> {
-        KernelProcesses.on_terminal(device)
+    fn on_terminal(&self, terminal: SessionTerminal) -> Vec<u32> {
+        KernelProcesses.on_terminal(terminal)
     }
 
     fn leads_session(&self, pid: u32) -> bool {

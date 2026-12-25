@@ -91,6 +91,11 @@ describe('what a press leaves open', () => {
     expect(await press(await offered())).toEqual({ kind: 'failed', failure: isFull });
   });
 
+  it.each(['act-on-record', 'act-cut-off'] as const)('is unknown where an earlier Atlas had the press: %s', async (code) => {
+    app({ press: () => ({ refused: { code, class: 'changed', retry: { kind: 'never' } } }) });
+    expect(await press(await offered()), '[R-STATE-2] a press that may have run was told as a refusal').toEqual({ kind: 'unknown' });
+  });
+
   it('is a refusal where only the offer was asked, as an offer changes nothing', async () => {
     native.invoke.mockRejectedValueOnce('command not found');
     expect(await offer('shelf_label', { book: 'Emma' })).toMatchObject({ kind: 'failed', failure: { code: 'bridge-broken' } });

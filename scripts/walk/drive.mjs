@@ -242,6 +242,12 @@ export const STEPS = {
     const now = JSON.parse(await drive.send("place", { chars: state }));
     return { ...now, seenByPage: (await drive.page("return document.visibilityState")) === "visible" };
   },
+  /** What the menu bar would show; with `open`, `needs-you`, `work` or `quit` that line is pressed first. */
+  menubar: async (drive, line) => {
+    if (line) await drive.send("menu-bar", { chars: line });
+    const looks = path.join(drive.control, "menu-bar");
+    return existsSync(looks) ? readFileSync(looks, "utf8") : "nothing yet";
+  },
   /** Counts the page's calls, the Git programs and the CPU of a quiet while. */
   idle: (drive, seconds) => countIdle(drive, Number(seconds || 300)),
   /** What the app would have shown outside its window: file panels, Finder, notifications. */

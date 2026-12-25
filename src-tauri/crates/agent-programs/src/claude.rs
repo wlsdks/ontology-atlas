@@ -4,14 +4,19 @@ use agent_protocol::{Meta, PermissionRequest, SessionId, ToolCall, Unknown};
 use atlas_contract::{Fraction, Moment};
 use serde_json::Value;
 
-use crate::Program;
 use crate::conversation::{Adapter, LimitUse, Limits, OpensIn, RunningTurn, ToldWork, WorkWord};
 use crate::modes::{ModeHabits, ModeNews};
 use crate::requests::{Requests, TitleIs};
+use crate::{Program, SignsIn};
 
 pub(crate) const PROGRAM: Program = Program {
     id: "claude-acp",
     name: "Claude",
+    provider: "Anthropic",
+    command: "claude",
+    signs_in: SignsIn::InAtlas,
+    settings_make_it_ask: true,
+    reads_servers_from: None,
     adapter: Adapter {
         modes: ModeHabits {
             news: ModeNews::BeforeTheAnswer,

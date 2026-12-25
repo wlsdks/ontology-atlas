@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use agent_accounts::Account;
+use terminal_host::asks::AsksChanged;
 use terminal_host::{
     ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal, Size,
     State, StatusLine, Terminals,
@@ -20,6 +21,13 @@ pub(crate) struct At<'a> {
     pub(crate) folder: &'a Path,
     /// None for the terminal's own.
     pub(crate) account: Option<&'a Account>,
+}
+
+/// Whom Claude Code tells how much of the plan is used, and what it asks.
+#[derive(Default)]
+pub(crate) struct Told {
+    pub(crate) status_line: Option<StatusLine>,
+    pub(crate) asks: Option<AsksChanged>,
 }
 
 /// What Claude Code is started for.
@@ -92,14 +100,14 @@ pub(crate) fn open_agent(
     session: Uuid,
     message: String,
     conversation: Conversation,
-    status_line: Option<StatusLine>,
+    told: Told,
 ) -> Result<String, UnopenedAgent> {
     let start = match conversation {
         Conversation::First => ClaudeStart::First { session, message },
         Conversation::Continue => ClaudeStart::Continue { session, message },
         Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
     };
-    open(host, place, size, Program::Claude(start), status_line)
+    open(host, place, size, Program::Claude(start), told)
 }
 
 pub(crate) fn open_shell(
@@ -107,7 +115,7 @@ pub(crate) fn open_shell(
     place: At<'_>,
     size: Size,
 ) -> Result<String, UnopenedAgent> {
-    open(host, place, size, Program::Shell, None)
+    open(host, place, size, Program::Shell, Told::default())
 }
 
 fn open(
@@ -115,15 +123,15 @@ fn open(
     place: At<'_>,
     size: Size,
     program: Program,
-    status_line: Option<StatusLine>,
+    told: Told,
 ) -> Result<String, UnopenedAgent> {
     let opening = Opening {
         folder: place.folder.to_path_buf(),
         size,
         program,
         account: place.account.map(|account| account.folder.clone().into()),
-        status_line,
-        asks: None,
+        status_line: told.status_line,
+        asks: told.asks,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {

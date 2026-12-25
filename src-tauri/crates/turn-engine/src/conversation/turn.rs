@@ -193,7 +193,7 @@ impl Conversation {
     /// Sends the request of a turn that waited for the mode, once the mode is settled.
     pub(super) fn send_when_held(&mut self, now: Instant) {
         let waits = |turn: &Turn| turn.progress == Progress::WaitingForMode;
-        if self.modes.is_setting_back() || !self.turn.as_ref().is_some_and(waits) {
+        if self.is_changing_mode() || !self.turn.as_ref().is_some_and(waits) {
             return;
         }
         if !self.is_asking_now() {

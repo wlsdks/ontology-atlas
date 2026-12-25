@@ -19,7 +19,11 @@ mod begun;
 #[cfg(target_os = "macos")]
 mod call;
 mod for_git;
+#[cfg(target_os = "macos")]
+mod for_tower;
 mod held_list;
+#[cfg(unix)]
+mod homes;
 mod pace;
 pub(super) mod parse;
 pub(crate) mod plain_text;
@@ -30,10 +34,10 @@ mod session_files;
 mod tests;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 use std::sync::TryLockError;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
@@ -50,20 +54,24 @@ use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
 pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 #[cfg(target_os = "macos")]
+pub(crate) use for_tower::{every_home, may_ask};
+#[cfg(target_os = "macos")]
 use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
+#[cfg(target_os = "macos")]
+pub(crate) use homes::config_homes;
+#[cfg(unix)]
+pub(crate) use homes::holds_conversation;
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
-pub(crate) use session_files::holds_conversation;
-#[cfg(target_os = "macos")]
-use session_files::{Follower, Target, config_homes};
+use session_files::{Follower, Target};
 
 /// No task has an account on this system.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(unix))]
 pub(crate) fn holds_conversation(_: &Path, _: &Path, _: &[uuid::Uuid]) -> bool {
     false
 }
@@ -573,16 +581,40 @@ pub(super) fn now_ms() -> i64 {
     ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
+/// Who else has to know when the person switches the read of the list.
+static ON_SWITCH: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Has `tell` called after each switch of the read. The first to ask is the only one.
+#[cfg(target_os = "macos")]
+pub(crate) fn when_switched(tell: Box<dyn Fn() + Send + Sync>) {
+    ON_SWITCH.set(tell).ok();
+}
+
 /// Whether the person has the read of the list on, so an ask may look for its sessions.
 pub(super) fn list_is_on() -> bool {
     LIST_IS_ON.load(Ordering::SeqCst)
+}
+
+/// Whether the page said yet how the person has it.
+static LIST_IS_TOLD: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "macos")]
+fn switch_is_told() -> bool {
+    LIST_IS_TOLD.load(Ordering::SeqCst)
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
 /// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
-    LIST_IS_ON.store(on, Ordering::SeqCst);
+    let was_on = LIST_IS_ON.swap(on, Ordering::SeqCst);
+    let was_told = LIST_IS_TOLD.swap(true, Ordering::SeqCst);
+    // Before a read in flight is waited for: whoever is told holds a list of its own.
+    if (was_on != on || !was_told)
+        && let Some(tell) = ON_SWITCH.get()
+    {
+        tell();
+    }
     let Ok(mut guard) = READER.lock() else {
         return;
     };
@@ -818,13 +850,15 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
     };
     // A bare repository has no main checkout: its parent is any folder of the person's.
     let main = main_folder(&common).map(|folder| normalize(&folder.to_string_lossy()));
-    let linked = admin_ids_by_worktree(&common)
+    let mut linked = admin_ids_by_worktree(&common)
         .into_iter()
         .filter(|(folder, id)| {
             main.as_ref().is_some_and(|main| folder.starts_with(main))
                 || points_back(folder, &common, id)
         })
         .collect::<Vec<_>>();
+    // Git's records have no order of their own, and a caller may show the first.
+    linked.sort();
     main.map(|main| (main, MAIN_CHECKOUT_ID.to_string()))
         .into_iter()
         .chain(linked)

@@ -146,7 +146,9 @@ hunks skip it:
   input, is a finding; so is a new dependency, action, or install-time script
   without a pin and a reason. Keep the planted input for the lead, and end
   each security finding with the defect class a public commit or pull request
-  may name until the fixed build ships.
+  may name until the fixed build ships. When the diff changes the source of a
+  crate `pnpm rust:faults` guards, run it (`-- <base> --head=<branch>`): a fault
+  that no test notices and that shows a secret or damages a note is a finding.
 
 ## Report
 

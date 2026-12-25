@@ -190,14 +190,31 @@ the app, where a new start of a program is held by review.
 ## 7. Ending a program
 
 **R-LIFE-6. How a program is ended depends on whose it is.** Built is that a signal names a process key. A hosted
-agent is still killed one second after TERM, whoever asked; the row for it, and `End`, come with S17. At quit every
-agent is asked first and all share that one second.
+agent is ended in one of three ways (`End`, `acp/session/held_program.rs`). `agent_end` asks, and answers unknown for
+one that runs on after Q22; pressed a second time with `at-once` it ends the group, and that is refused unless the
+first was in vain. Where nobody can press End any more, KILL follows TERM after one second: a closed window, a
+conversation that failed or did not open, a turn whose Stop went unanswered, and quit, where every agent is asked
+first and all share that second. Where a person pressed, the page presses the second offer by itself when the first
+answers unknown: who pressed End, or sent a request to an agent that is ending, wants it ended. An end that nobody
+pressed (an idle chat, a screen that went, an agent an earlier page left) is asked once and never forced from the page.
+From the first request on the conversation is marked as ending. It is held until its
+program is gone, so the person's settings still reach it, but it takes no new turn, no allow without a person and no
+page that was loaded again; when its page goes, it ends for good. A child that an agent leaves behind as it exits on
+the first request is not ended by force either, until the second or until nobody can press End. The conversations the
+page itself holds keep the one second.
+
+*A page that crashes.* What a page was ending is ended for good when that page starts to load again (`on_page_load`,
+`page_gone`), when its window closes or when Atlas quits. The crash itself is heard on macOS only: there Tauri's
+runtime loads the page again by itself, which comes to the same place. A handler of our own
+(`on_web_content_process_terminate`) would take that reload away. On Windows and Linux neither Tauri 2.13.1 nor wry
+0.58.2 tells of it, so an agent that ignores TERM is held there, with no new request, until one of the three. This is
+read in their source and was not tried with a crashed page.
 
 | Whose | At its deadline or when asked | Never |
 |---|---|---|
 | **Atlas's own read-only helper** (a Git read, a probe, a list call) | KILL to its group, at once. It holds nothing worth saving | |
 | **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its `settled` has read the result | a silent retry |
-| **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`) or a failed conversation actor: the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and `agent_end` is offered again: its second offer, made because the first settled `Unsettled(TimedOut)`, ends the group at once, names the programs still running and says unsaved work in them is lost. It is one act with two offers. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
+| **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`): the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and `agent_end` is offered again: its second offer, made because the first settled `Unsettled(TimedOut)`, ends the group at once, names the programs still running and says unsaved work in them is lost. It is one act with two offers. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
 | **A program Atlas did not start** | TERM to that one process, by process key, after the act's verify step | a signal to a group; a KILL; a bare process id |
 
 **R-LIFE-8. A hosted agent is never force-ended while a person can still act.** At each of the

@@ -20,19 +20,20 @@ use crate::asks::{Answer, Answered, Ask, AsksChanged};
 use crate::request::Request;
 
 const SOCKET: &str = "asks";
+const HOOK_SHELL: &str = "/bin/zsh";
 
 /// How long the hook waits, in seconds. Claude Code ends one of its own after ten minutes, and the
 /// person may be away for longer; the question stands on the terminal meanwhile and after.
 const HOOK_WAITS: u64 = 24 * 60 * 60;
 
-/// The system's own zsh, as it can speak to a socket itself: one program for each request, and Claude
+/// Read by zsh, as it can speak to a socket itself: one program for each request, and Claude
 /// Code's shell is not needed. It says nothing for a request of an agent beside the main conversation,
 /// even while Atlas hangs: Claude Code draws that question only once every hook of it ended. The name
 /// may stand in what a tool is given too, and then the question is on the terminal alone. It goes to the
 /// folder first, as `zsocket` finds no name with a Korean letter in it. It ends well whatever happens, or
 /// Claude Code would tell the person of a hook that failed.
 const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; zmodload zsh/net/socket || exit 0
-atlas_asked=$(</dev/stdin); case $atlas_asked in (*'"agent_id":'*) exit 0 ;; esac
+atlas_asked=$(/bin/cat); case $atlas_asked in (*'"agent_id":'*) exit 0 ;; esac
 cd -q -- "$1" && zsocket asks || exit 0; print -rn -u $REPLY -- "$atlas_asked"; IFS= read -r -u $REPLY atlas_answer && print -r -- "$atlas_answer"; exit 0"#;
 
 /// Of one terminal. Claude Code asks for a few at once at most, as for two web pages.
@@ -50,7 +51,7 @@ pub(crate) fn hooks(folder: &Path) -> Option<Value> {
     // Without a matcher: one that names a tool would change how Claude Code plans.
     Some(json!({ "PermissionRequest": [{ "hooks": [{
         "type": "command",
-        "command": "/bin/zsh",
+        "command": HOOK_SHELL,
         "args": ["-fc", HOOK, "atlas", folder.to_str()?],
         "timeout": HOOK_WAITS,
     }] }] }))
@@ -166,7 +167,10 @@ pub(crate) struct AskDoor {
 }
 
 impl AskDoor {
+    /// An error as well where the computer has no zsh, as many of Linux: a hook that cannot start would
+    /// be told to the person as one that failed.
     pub(crate) fn open(folder: &Path, changed: AsksChanged) -> io::Result<Self> {
+        std::fs::metadata(HOOK_SHELL)?;
         let listener = UnixListener::bind(folder.join(SOCKET))?;
         listener.set_nonblocking(true)?;
         let (end, ended) = UnixStream::pair()?;

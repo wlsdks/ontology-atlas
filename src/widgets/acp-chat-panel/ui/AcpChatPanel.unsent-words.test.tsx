@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -33,7 +34,7 @@ async function starts(at: number, opening: 'session/new' | 'session/load') {
 }
 
 async function opened(keepKey?: string) {
-  const panelOf = (at: { runtimeId?: string; vaultRoot?: string }) => (
+  const panelOf = (at: { runtimeId?: string; vaultRoot?: string; isBoxElsewhere?: boolean }) => (
     <>
       <AcpChatPanelKeeper />
       <AcpChatPanel runtimeId="claude-acp" runtimeLabel="An agent" vaultRoot="/vault" resumeLatest={false} keepKey={keepKey} {...at} />
@@ -42,7 +43,7 @@ async function opened(keepKey?: string) {
   const view = render(panelOf({}));
   await starts(1, 'session/new');
   await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
-  return { shows: (at: { runtimeId?: string; vaultRoot?: string }) => view.rerender(panelOf(at)) };
+  return { shows: (at: { runtimeId?: string; vaultRoot?: string; isBoxElsewhere?: boolean }) => view.rerender(panelOf(at)) };
 }
 
 /** Opens a past chat, the way to another one that stays open while an agent starts. */
@@ -206,4 +207,57 @@ it.each([['another agent', { runtimeId: 'codex-acp' }], ['another folder', { vau
   await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
   expect(count('session/prompt')).toBe(0);
   expect(box().value).toBe(WORDS);
+});
+
+describe('a message that returns as its screen closes', () => {
+  const KEY = 'library:/vault:claude-acp';
+
+  /** A screen that closes by itself, as another press or a change of address closes it. */
+  async function openedScreen() {
+    let close = () => {};
+    let reopen = () => {};
+    function Closing() {
+      const [isOpen, setIsOpen] = useState(true);
+      useEffect(() => {
+        close = () => setIsOpen(false);
+        reopen = () => setIsOpen(true);
+      }, []);
+      return isOpen ? <AcpChatPanel runtimeId="claude-acp" runtimeLabel="An agent" vaultRoot="/vault" resumeLatest={false} keepKey={KEY} /> : null;
+    }
+    render(<><AcpChatPanelKeeper /><Closing /></>);
+    await starts(1, 'session/new');
+    await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
+    return { close: () => close(), reopen: () => act(() => reopen()) };
+  }
+
+  it('is in the box when the screen opens again', async () => {
+    writeAskBeforeEveryWrite(true);
+    const { close, reopen } = await openedScreen();
+    writeRule.keptAllow = 'goes-unasked';
+    bridge.refuseStart = 'sign-in-needed';
+    // The words come back in the same drawing in which the screen goes.
+    const stopHearing = keptPanels.subscribe(() => {
+      if (keptPanels.read().some(({ handed }) => handed.length > 0)) close();
+    });
+    press();
+    await waitFor(() => expect(screen.queryByTestId('acp-chat-panel')).toBeNull());
+    stopHearing();
+    bridge.refuseStart = null;
+    writeRule.keptAllow = 'none';
+    reopen();
+    await waitFor(() => expect(box().value).toBe(WORDS));
+    expect(count('session/prompt')).toBe(0);
+  });
+});
+
+it('a message that returns while another chat of the dock has the box is there once the box is back', async () => {
+  writeAskBeforeEveryWrite(true);
+  const { shows } = await opened('library:/vault:claude-acp');
+  writeRule.keptAllow = 'goes-unasked';
+  bridge.refuseStart = 'sign-in-needed';
+  press();
+  shows({ isBoxElsewhere: true });
+  await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'error'));
+  shows({ isBoxElsewhere: false });
+  await waitFor(() => expect(box().value).toBe(WORDS));
 });

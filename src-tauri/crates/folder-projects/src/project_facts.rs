@@ -4,7 +4,7 @@ use confined_files::{EntryKind, ProbeEntry};
 use folder_answers::picked_folder::MAP_PLACES;
 
 use crate::answer::Worked;
-use crate::asking::Disk;
+use crate::asking::{AskedOnce, Disk};
 use crate::git_files::{Addresses, LogSays, Sign, addresses_in, later, read_log};
 use crate::names::{holds_a_map, language_of};
 
@@ -41,6 +41,7 @@ pub(crate) fn read_facts<D: Disk + ?Sized>(
     git: Option<&str>,
     now_ms: i64,
 ) -> Read {
+    let disk = &AskedOnce::of(disk);
     let listed = |path: &str| disk.list(path).unwrap_or_default();
     let top = listed(folder);
     let sources: Vec<ProbeEntry> = SOURCE_FOLDERS

@@ -56,6 +56,6 @@ pub(crate) fn end_scene(door: Door) -> Scene {
     scene(
         door,
         Reach::End,
-        |app| json!({ "conversation": app.opens(&app.start_asked()), "keeps": "nothing" }),
+        |app| json!({ "conversation": app.opens(&app.start_asked()), "keeps": "nothing", "how": "asked" }),
     )
 }

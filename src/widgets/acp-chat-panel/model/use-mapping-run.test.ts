@@ -49,6 +49,8 @@ function harness(readQueue: Array<MappingFigures | null | Promise<MappingFigures
     limited: false,
     folderFiles: {} as object | null,
     folderRoot: FOLDER as string | null,
+    /** Held while the agent begins anew before it takes a request. */
+    beginsAnew: null as Promise<void> | null,
   };
   let completion: ((result: AcpTurnCompletion) => Promise<void>) | null = null;
   let driver: MappingRunDriver | null = null;
@@ -69,7 +71,13 @@ function harness(readQueue: Array<MappingFigures | null | Promise<MappingFigures
       return state.status;
     },
     lastTurnUpdateAt: null,
-    send: async (text: string, line: string) => {
+    send: async (text: string, line: string, take: () => boolean) => {
+      if (state.beginsAnew) {
+        state.status = 'starting';
+        await state.beginsAnew;
+        state.status = 'ready';
+      }
+      if (!take()) return;
       sent.push(text);
       shown.push(line);
       state.status = 'thinking';
@@ -424,6 +432,20 @@ describe('no phase of the driver waits without an end', () => {
     await run.settle();
     expect(mapping()).toMatchObject({ phase: 'stopped', stopReason: 'agentError' });
     expect(run.sent).toHaveLength(1);
+  });
+
+  it('sends nothing once Stop came while the agent began anew for the request', async () => {
+    const run = harness([one(96), one(72)]);
+    let isReady = () => {};
+    run.state.beginsAnew = new Promise((ready) => { isReady = ready; });
+    await run.press();
+    expect(run.sent).toEqual([]);
+    act(() => run.hook.result.current.stop());
+    expect(mapping()).toMatchObject({ phase: 'stopped', stopReason: 'press' });
+    isReady();
+    await run.settle();
+    expect(run.sent).toEqual([]);
+    expect(run.stopRequest).not.toHaveBeenCalled();
   });
 
   it('ends the request itself when Stop finds a turn the session no longer runs', async () => {

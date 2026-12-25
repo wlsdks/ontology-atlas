@@ -1,9 +1,8 @@
 //! Begins a conversation, and gives one whose program ended a new one.
 
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use act_door::{Became, StreamOwner};
+use act_door::StreamOwner;
 use agent_programs::adapter_of;
 use agent_protocol::ModeId;
 use serde_json::{Map, Value};
@@ -14,13 +13,13 @@ use turn_engine::{Beginning, HeldIn, HolderRemark, Standing, hold};
 use super::Conversations;
 use super::facts::FactsOf;
 use super::held::{
-    HeldConversation, Known, NeedsOfConversations, ProgramNow, RunningProgram, locked,
+    HeldConversation, Known, NeedsOfConversations, ProgramNow, RunningProgram, TakenPlace, locked,
 };
 use super::host::{AppHost, Writer};
-use super::operations::{ConversationItem, ConversationShown, EndKeeps, ProgramShown};
+use super::operations::{ConversationItem, ConversationShown, ProgramShown};
 use super::undo::UndoOfTurns;
 use crate::acp::launch::codex_config::VaultServer;
-use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked};
+use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked};
 
 /// Which conversation a start is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +39,8 @@ pub(super) enum NotStarted {
     /// The app itself is not there to start one.
     NoApp,
     AlreadyRuns,
+    /// As many run as may.
+    NoPlace,
     /// The conversation says why.
     ProgramFailed,
 }
@@ -54,14 +55,18 @@ impl Conversations {
         beginning: Beginning,
     ) -> Result<(), NotStarted> {
         let needs = self.needs().ok_or(NotStarted::NoApp)?;
-        let conversation = self.get(&place.id).unwrap_or_else(|| {
+        let held = self.get(&place.id);
+        let runs =
+            |held: &Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
+        if held.as_ref().is_some_and(runs) {
+            return Err(NotStarted::AlreadyRuns);
+        }
+        let taken = self.take_a_place().ok_or(NotStarted::NoPlace)?;
+        let conversation = held.unwrap_or_else(|| {
             let begun = Arc::new(self.begun(needs, place));
             self.keep_asking(Arc::clone(&begun));
             begun
         });
-        if locked(&conversation.known).standing != Standing::NoProgram {
-            return Err(NotStarted::AlreadyRuns);
-        }
         let asked = ProgramAsked {
             window: place.window.clone(),
             runtime_id: place.runtime_id.clone(),
@@ -75,7 +80,7 @@ impl Conversations {
             conversation.show(ConversationItem::NotStarted { why });
             NotStarted::ProgramFailed
         })?;
-        speak(needs, &conversation, started, beginning)?;
+        speak(needs, &conversation, started, beginning, taken)?;
         // The setting may have gone on while it started.
         self.end_if_it_keeps_an_allow(&conversation);
         Ok(())
@@ -126,6 +131,16 @@ impl Conversations {
 }
 
 impl Conversations {
+    fn end_failed(&self, id: &str) {
+        let program = self.let_go(id).and_then(|failed| failed.program.get());
+        let ended = program
+            .zip(self.needs())
+            .map(|(program, needs)| program.end(needs.programs.as_ref(), End::ForGood));
+        if let Some(Err(error)) = ended {
+            log::warn!("the agent of a conversation that failed kept running: {error}");
+        }
+    }
+
     /// A conversation whose task failed answers nobody: it is let go, which its page is told, and its
     /// program ends with it.
     pub(super) fn watch(&self, conversation: String, task: JoinHandle<()>) {
@@ -133,10 +148,8 @@ impl Conversations {
         drop(tauri::async_runtime::spawn(async move {
             let Err(failed) = task.await else { return };
             log::error!("the task of a conversation failed: {failed}");
-            let end = move || conversations.end(&conversation, EndKeeps::Nothing);
-            if let Ok(Became::Unknown) = tauri::async_runtime::spawn_blocking(end).await {
-                log::warn!("the agent of a conversation that failed kept running");
-            }
+            let end = move || conversations.end_failed(&conversation);
+            drop(tauri::async_runtime::spawn_blocking(end).await);
         }));
     }
 }
@@ -147,10 +160,13 @@ fn speak(
     conversation: &Arc<HeldConversation>,
     started: HeldProgram,
     mut beginning: Beginning,
+    taken: TakenPlace,
 ) -> Result<(), NotStarted> {
     let running = RunningProgram {
         session: started.session.clone(),
-        was_asked: Arc::new(AtomicBool::new(false)),
+        was_asked: Arc::default(),
+        is_ending: Arc::default(),
+        went_on: Arc::default(),
     };
     if conversation.fix_id.is_some() {
         match started.fix {
@@ -166,6 +182,7 @@ fn speak(
     }
     // Before the conversation says so itself, or a second start would find none.
     locked(&conversation.known).standing = Standing::Starting;
+    drop(taken);
     // Before the conversation is told: its first line goes to this program.
     conversation.program.set(running.clone());
     let program = ProgramShown {
@@ -174,7 +191,7 @@ fn speak(
     };
     conversation.show(ConversationItem::Program { program });
     let Ok(Ok(lines)) = block_on(conversation.handle.open(beginning)) else {
-        if let Err(error) = running.end(needs.programs.as_ref()) {
+        if let Err(error) = running.end(needs.programs.as_ref(), End::ForGood) {
             log::warn!("an agent nobody speaks to kept running: {error}");
         }
         return Err(NotStarted::AlreadyRuns);

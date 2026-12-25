@@ -170,6 +170,12 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
     );
+    compositions::task_asks::operations::register(
+        catalogue,
+        &compositions::task_asks::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+        ),
+    );
 }
 
 fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
@@ -283,7 +289,12 @@ pub fn run() {
     }
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
     #[cfg(target_os = "linux")]
-    app_shell::webkit_graphics::avoid_a_blank_window_on_nvidia();
+    if app_shell::webkit_graphics::would_paint_a_blank_window() {
+        system_calls::environment::set_before_any_thread(
+            app_shell::webkit_graphics::WEBKIT_DMABUF_ENV,
+            "1",
+        );
+    }
     // Before the first webview, which reads these settings once.
     #[cfg(target_os = "macos")]
     system_calls::macos::typed_text::keep_typed_text_as_typed();
@@ -426,6 +437,7 @@ pub fn run() {
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 let conversations = acp::conversations::Conversations::of(webview.app_handle());
                 agent_undo::end_open_turns(|session| conversations.hold(session));
+                conversations.page_gone(webview.label());
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -499,6 +511,30 @@ pub fn run() {
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
+                if let Ok(data_folder) = app.path().app_data_dir() {
+                    app_shell::control_tower::watch_from_now_on(
+                        app.handle(),
+                        app_shell::control_tower::Sources {
+                            settings: work_status::config_homes,
+                            may_ask: work_status::may_ask,
+                            lists: work_status::every_home,
+                            chosen: vault::chosen_folders,
+                            worktrees_of: |folder| {
+                                let worktrees = work_status::worktree_folders(folder).into_iter();
+                                worktrees.map(|(folder, _)| folder).collect()
+                            },
+                            when_switched: work_status::when_switched,
+                            open_folder: |app| {
+                                app.state::<open_vault::HeldFolders>()
+                                    .folder_of(MAIN_WINDOW_LABEL)
+                            },
+                            when_opened: |app, tell| {
+                                app.state::<open_vault::HeldFolders>().when_changed(tell);
+                            },
+                            data_folder,
+                        },
+                    );
+                }
             }
 
             #[cfg(desktop)]
@@ -568,6 +604,7 @@ pub fn run() {
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
+            app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
             update_offer::update_required_system_version,

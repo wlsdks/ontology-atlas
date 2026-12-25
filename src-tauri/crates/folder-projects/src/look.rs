@@ -12,7 +12,7 @@ use folder_answers::picked_folder::MAP_PLACES;
 
 use crate::answer::{Ended, Facts, Found, Look, Project, Stage};
 use crate::apart::tell_apart;
-use crate::asking::{Asker, Disk, NoAnswer, folders_above};
+use crate::asking::{AskedOnce, Asker, Disk, NoAnswer, Standing, folders_above};
 use crate::git_files::{LeadsTo, leads_to, repository_of};
 use crate::kept::{Sight, Sighting};
 use crate::names::NamesIn;
@@ -90,14 +90,11 @@ impl Disk for Unopened {
     fn list_at(&self, _: &str) -> std::io::Result<Vec<confined_files::ProbeEntry>> {
         Err(ErrorKind::NotFound.into())
     }
-    fn kind_at(&self, _: &str) -> std::io::Result<Option<EntryKind>> {
+    fn standing_at(&self, _: &str) -> std::io::Result<Option<Standing>> {
         Ok(None)
     }
     fn ends_at(&self, _: &str, _: u64, _: u64) -> std::io::Result<confined_files::ProbedEnds> {
         Err(ErrorKind::NotFound.into())
-    }
-    fn is_cloud_at(&self, _: &str) -> bool {
-        false
     }
 }
 
@@ -223,6 +220,7 @@ enum Seen {
 }
 
 fn seen_in<D: Disk + ?Sized>(disk: &D, top: &Path, folder: &str) -> Seen {
+    let disk = &AskedOnce::of(disk);
     // Listing a folder that is only in the cloud would download it.
     if disk.is_only_in_the_cloud(folder) {
         return Seen::InTheCloud;
@@ -698,23 +696,23 @@ mod tests {
             };
             Ok(names.into_iter().map(entry).collect())
         }
-        fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>> {
+        fn standing_at(&self, path: &str) -> io::Result<Option<Standing>> {
             if path == "broken" {
                 return Err(io::ErrorKind::Other.into());
             }
             let is_file = path.ends_with("HEAD");
-            Ok(Some(if is_file {
-                EntryKind::File
-            } else {
-                EntryKind::Directory
+            Ok(Some(Standing {
+                kind: if is_file {
+                    EntryKind::File
+                } else {
+                    EntryKind::Directory
+                },
+                is_in_the_cloud: Self::IN_THE_CLOUD.contains(&path),
             }))
         }
         fn ends_at(&self, file: &str, _: u64, _: u64) -> io::Result<ProbedEnds> {
             Self::assert_is_not_downloaded(file);
             Err(io::ErrorKind::NotFound.into())
-        }
-        fn is_cloud_at(&self, path: &str) -> bool {
-            Self::IN_THE_CLOUD.contains(&path)
         }
     }
 

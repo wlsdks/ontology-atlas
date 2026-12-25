@@ -71,9 +71,13 @@ pub enum DoorCode {
     UnknownOperation,
     InvalidInput,
     DeadlinePassed,
-    /// The door holds no such offer: it ran out, its answer was forgotten, or another start of Atlas
-    /// made it. So it never says whether anything was changed.
+    /// The door holds no such offer: it ran out, its answer was forgotten, or an earlier start of Atlas
+    /// made it and nobody pressed it. So it never says whether anything was changed.
     OfferExpired,
+    /// An earlier start of Atlas was pressed, and its act log says how each change it began ended.
+    ActOnRecord,
+    /// An earlier start of Atlas was pressed, and nobody can tell how a change it began ended.
+    ActCutOff,
     /// The second read of the target differs from what the offer rested on.
     TargetChanged,
     /// A change that holds one of the same claims is not over.
@@ -96,6 +100,8 @@ impl FailureCode for DoorCode {
             Self::InvalidInput => "invalid-input",
             Self::DeadlinePassed => "deadline-passed",
             Self::OfferExpired => "offer-expired",
+            Self::ActOnRecord => "act-on-record",
+            Self::ActCutOff => "act-cut-off",
             Self::TargetChanged => "target-changed",
             Self::Busy => "act-busy",
             Self::CannotRecord => "cannot-record",
@@ -109,7 +115,9 @@ impl FailureCode for DoorCode {
     fn class(&self) -> FailureClass {
         match self {
             Self::UnknownOperation | Self::InvalidInput => FailureClass::Invalid,
-            Self::OfferExpired | Self::TargetChanged => FailureClass::Changed,
+            Self::OfferExpired | Self::ActOnRecord | Self::ActCutOff | Self::TargetChanged => {
+                FailureClass::Changed
+            }
             Self::DeadlinePassed | Self::Busy => FailureClass::NotNow,
             Self::CannotRecord | Self::CannotLockRecord | Self::AnotherAtlas | Self::AppClosing => {
                 FailureClass::Outside

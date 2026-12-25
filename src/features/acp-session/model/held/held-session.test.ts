@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentStartInput, Card, Change, ConversationItem, ConversationShown, EndKeeps, Phase, RequestAnswerInput, RowBody } from '@/shared/contract/conversations';
+import type { AgentStartInput, Card, Change, ConversationItem, ConversationShown, EndHow, EndKeeps, Phase, RequestAnswerInput, RowBody } from '@/shared/contract/conversations';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
@@ -10,7 +10,7 @@ import { createHeldSession, type HeldSessionOptions } from './held-session';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), leftRunning: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: native.invoke,
+  invoke: native.invoke, isTauri: () => false,
   Channel: class {
     onmessage: (step: unknown) => void;
     constructor(onmessage: (step: unknown) => void) {
@@ -40,6 +40,11 @@ const refusedWith = <Code extends string>(code: Code) => ({ kind: 'not-done' as 
 class App {
   started: AgentStartInput[] = [];
   ended: Array<[string, EndKeeps]> = [];
+  ways: EndHow[] = [];
+  /** Whether the agent ends when it is asked to. */
+  listens = true;
+  /** Nobody can tell that it ended, even when it was ended at once. */
+  runsOn = false;
   prompts: string[] = [];
   answers: RequestAnswerInput[] = [];
   stopped: number[] = [];
@@ -47,6 +52,9 @@ class App {
   onPrompt: (text: string) => void = (text) => this.works(text);
   answersWith: 'done' | 'request-not-undoable' = 'done';
   startEnds: 'done' | 'unknown' = 'done';
+  promptEnds: 'done' | 'prompt-not-open' = 'done';
+  /** When the app tells that the agent rests, for a request that is refused because it does. */
+  tellsRest: 'never' | 'before-the-refusal' | 'after-the-refusal' = 'never';
   private tell: ((item: ConversationItem) => void) | null = null;
   /** The app's name for a turn it did not tell of yet. */
   turnTaken: number | null = null;
@@ -56,6 +64,7 @@ class App {
 
   constructor() {
     let ending: [string, EndKeeps] = ['', 'nothing'];
+    let way: EndHow = 'asked';
     let asked: RequestAnswerInput;
     let text = '';
     native.invoke.mockImplementation(invokeOf({
@@ -71,8 +80,10 @@ class App {
         },
       },
       agent_end: {
-        offer: ({ conversation, keeps }) => ((ending = [conversation, keeps]), { shown: null }),
+        offer: ({ conversation, keeps, how }) => ((ending = [conversation, keeps]), (way = how), { shown: null }),
         press: () => {
+          this.ways.push(way);
+          if (this.runsOn || (way === 'asked' && !this.listens)) return [{ kind: 'unknown' }];
           this.ended.push(ending);
           this.phase({ kind: 'at-rest' });
           return [{ kind: 'done', did: null }];
@@ -81,6 +92,11 @@ class App {
       agent_prompt: {
         offer: (input) => ((text = input.text), { shown: null }),
         press: () => {
+          if (this.promptEnds !== 'done') {
+            if (this.tellsRest === 'before-the-refusal') this.phase({ kind: 'at-rest' });
+            if (this.tellsRest === 'after-the-refusal') setTimeout(() => this.phase({ kind: 'at-rest' }), 0);
+            return [refusedWith(this.promptEnds)];
+          }
           this.prompts.push(text);
           this.onPrompt(text);
           return [{ kind: 'done', did: { turn: this.turnTaken ?? this.turn } }];
@@ -156,6 +172,7 @@ async function opened(over: Partial<HeldSessionOptions> = {}) {
   return session;
 }
 
+type Session = ReturnType<typeof createHeldSession>;
 let app: App;
 beforeEach(() => {
   native.invoke.mockReset();
@@ -221,7 +238,71 @@ describe('a conversation the app holds', () => {
     captured();
     expect(await sent).toBe(false);
     expect(app.prompts).toEqual([]);
-    expect(session.read()).toMatchObject({ status: 'ready', events: [], turnStopping: false });
+    expect(session.read()).toMatchObject({ status: 'ready', error: null, events: [{ kind: 'user', text: 'Go.' }], turnStopping: false });
+  });
+
+  it('keeps the words of a request the app refused, and says why until the next one goes', async () => {
+    const session = await opened();
+    app.promptEnds = 'prompt-not-open';
+    expect(await session.send('What breaks?')).toBe(false);
+    expect(session.read(), 'the box is empty by now: these words are nowhere else').toMatchObject({ status: 'error', error: 'prompt-not-open', events: [{ kind: 'user', text: 'What breaks?', fromPerson: true }] });
+    app.promptEnds = 'done';
+    expect(await session.send('What breaks?')).toBe(true);
+    expect(session.read()).toMatchObject({ status: 'thinking', error: null, events: [{ kind: 'user' }] });
+    expect(session.read().events).toHaveLength(1);
+  });
+
+  describe.each(['before-the-refusal', 'after-the-refusal'] as const)('a request refused because its agent rests, told %s', (tellsRest) => {
+    it('goes back to whoever wrote it, and goes out once when the agent is back', async () => {
+      const session = await opened();
+      await session.send('First.');
+      app.rests();
+      Object.assign(app, { promptEnds: 'prompt-not-open', tellsRest });
+      const giveBack = vi.fn();
+      expect(await session.send('What breaks?', undefined, undefined, () => true, giveBack)).toBe(false);
+      expect(giveBack).toHaveBeenCalledOnce();
+      const waits = { resting: true, error: null, events: [{ kind: 'user', text: 'First.' }] };
+      expect(session.read(), 'its writer has the words, so no row says that they went').toMatchObject(waits);
+      await settled();
+      expect(session.read()).toMatchObject({ ...waits, status: 'idle' });
+      app.promptEnds = 'done';
+      await session.reopen();
+      app.phase({ kind: 'starting' });
+      app.opens();
+      expect(await session.send('What breaks?', undefined, undefined, () => true, giveBack)).toBe(true);
+      expect(giveBack).toHaveBeenCalledOnce();
+      expect(app.prompts).toEqual(['First.', 'What breaks?']);
+      expect(session.read().events).toMatchObject([{ text: 'First.' }, { text: 'What breaks?' }]);
+    });
+
+    it('stays in the transcript with why it did not go, where nobody takes it back', async () => {
+      const session = await opened();
+      Object.assign(app, { promptEnds: 'prompt-not-open', tellsRest });
+      expect(await session.send('What breaks?')).toBe(false);
+      await settled();
+      expect(session.read()).toMatchObject({ status: 'error', resting: false, error: 'prompt-not-open', events: [{ kind: 'user', text: 'What breaks?' }] });
+    });
+  });
+
+  it('does not say that it rests while a request is on its way, so no second one starts the agent again', async () => {
+    let captured: () => void = () => {};
+    const session = await opened({ captureTaskBaseline: () => new Promise((resolve) => { captured = () => resolve(null as never); }) });
+    app.promptEnds = 'prompt-not-open';
+    const giveBack = vi.fn();
+    const sent = session.send('What breaks?', undefined, undefined, () => true, giveBack);
+    app.phase({ kind: 'at-rest' });
+    expect(session.read()).toMatchObject({ status: 'thinking', resting: false });
+    captured();
+    expect(await sent).toBe(false);
+    expect(giveBack).toHaveBeenCalledOnce();
+    expect(session.read()).toMatchObject({ status: 'idle', resting: true, events: [] });
+  });
+
+  it('keeps the words of a request that was on its way when the agent was stopped', async () => {
+    const session = await opened({ captureTaskBaseline: () => new Promise(() => {}) });
+    void session.send('What breaks?');
+    await session.stop();
+    expect(session.read()).toMatchObject({ status: 'idle', events: [{ kind: 'user', text: 'What breaks?' }] });
   });
 
   it('stops the turn the person saw', async () => {
@@ -395,6 +476,16 @@ describe('a conversation the app holds', () => {
     expect(session.read().status).toBe('ready');
   });
 
+  it('says that it rests from the moment its agent is asked to, so a request waits for the next one', async () => {
+    app.listens = false;
+    const session = await opened();
+    await session.send('Go.');
+    app.rests();
+    const resting = session.restUnasked(false);
+    expect(session.read().resting, 'the app refuses what is sent now, and its words would be lost').toBe(true);
+    await resting;
+  });
+
   it('opens another conversation, or a blank one, and lets go of this one', async () => {
     const session = await opened();
     await session.send('Go.');
@@ -434,6 +525,84 @@ describe('a conversation the app holds', () => {
     await session.stop();
     expect(session.read()).toMatchObject({ status: 'idle', events: [{ kind: 'user' }, { kind: 'tool', status: 'interrupted' }] });
     expect(ended).toHaveBeenCalledWith(true);
+  });
+
+  it.each([[true, ['asked']], [false, ['asked', 'at-once']]] as const)('asks the agent to end first, and at once only where it goes on (listens: %s)', async (listens, ways) => {
+    app.listens = listens;
+    const session = await opened();
+    await session.stop();
+    expect(app.ways).toEqual(ways);
+    expect(app.ended).toEqual([['talk-1', 'nothing']]);
+  });
+
+  it.each([
+    ['the screen goes', (session: Session) => session.dispose()],
+    ['the chat was idle', (session: Session) => session.restUnasked(false)],
+  ])('forces no end that nobody pressed: %s', async (_, goes) => {
+    app.listens = false;
+    const session = await opened();
+    await goes(session);
+    await settled();
+    expect(app.ways, '[R-LIFE-8] ended at once, though nobody pressed End').toEqual(['asked']);
+  });
+
+  it.each([
+    ['stopped', (session: Session) => session.stop().then(() => session.start())],
+    ['left for another conversation', (session: Session) => session.switchSession('S9')],
+    ['begun again', (session: Session) => session.reopen()],
+  ])('starts nothing beside an agent that did not end, says so, and ends it first when the person tries again: %s', async (_, goes) => {
+    const session = await opened();
+    app.works('Go.');
+    app.rests();
+    app.runsOn = true;
+    await goes(session);
+    expect(app.started, 'a second agent beside the one that still runs').toHaveLength(1);
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-still-runs', resting: false });
+    await session.retry();
+    expect(app.started).toHaveLength(1);
+    expect(session.read().error).toBe('agent-still-runs');
+    app.runsOn = false;
+    await session.retry();
+    expect(app.ended).toHaveLength(1);
+    expect(app.started).toHaveLength(2);
+  });
+
+  it('says at once that a stopped agent did not end', async () => {
+    const session = await opened();
+    app.runsOn = true;
+    await session.stop();
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-still-runs' });
+  });
+
+  it('starts again after an agent that ended by itself, though its end was not known', async () => {
+    const session = await opened();
+    app.works('Go.');
+    app.rests();
+    app.runsOn = true;
+    await session.reopen();
+    app.phase({ kind: 'at-rest' });
+    await session.retry();
+    expect(app.started).toHaveLength(2);
+  });
+
+  it('forces no end of a chat it cannot read', async () => {
+    app.listens = false;
+    app.streamRefused = true;
+    await createHeldSession(wishes()).start();
+    await vi.waitFor(() => expect(app.ways).toContain('asked'));
+    await settled();
+    expect(app.ways).toEqual(['asked']);
+  });
+
+  it('forces the end of a chat at rest once the person sends to it', async () => {
+    app.listens = false;
+    const session = await opened();
+    app.works('Go.');
+    app.rests();
+    await session.restUnasked(false);
+    await session.reopen();
+    expect(app.ways).toEqual(['asked', 'asked', 'at-once']);
+    expect(app.started[1]).toMatchObject({ conversation: 'talk-1' });
   });
 
   it('follows a turn the agent begins by itself', async () => {
