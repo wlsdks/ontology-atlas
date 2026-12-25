@@ -7,11 +7,13 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+mod address;
 #[cfg(target_os = "macos")]
 mod asking;
 #[cfg(target_os = "macos")]
 mod line;
 
+pub use address::address_in;
 #[cfg(target_os = "macos")]
 pub use asking::SignIns;
 

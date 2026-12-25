@@ -3,13 +3,11 @@
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::address::{address_in, first_object};
 use super::{Answered, Question, SignIn, Tool};
 use crate::claude_line::{CLAUDE_ON_AN_ACCOUNT, TAKE_CHOSEN_FOLDER};
 use crate::composed_folder::is_the_same;
 use crate::own_claude::{OF_THE_SHELL, ON_THE_PATH, whose};
-
-/// An address is no longer than this, whatever a tool says.
-const LONGEST_ADDRESS: usize = 320;
 
 /// Claude Code's own list of changes: before 2.1.317 `auth status` could end in the middle of a
 /// renewal and lose the sign-in.
@@ -148,7 +146,6 @@ struct ClaudeStatus {
     auth_method: Option<String>,
     api_provider: Option<String>,
     api_key_source: Option<String>,
-    email: Option<String>,
     config_directory: Option<String>,
 }
 
@@ -177,13 +174,8 @@ fn sign_in(
 }
 
 fn claude_sign_in(told: &str, key: Option<&str>, asked_in: Option<AskedIn<'_>>) -> Option<SignIn> {
-    // An alias may print a line of its own first.
-    let object = told.get(told.find('{')?..)?;
-    let status: ClaudeStatus = serde_json::Deserializer::from_str(object)
-        .into_iter()
-        .next()?
-        .ok()?;
-    let address = status.email.filter(|address| is_an_address(address));
+    let status: ClaudeStatus = first_object(told)?;
+    let address = address_in(told);
     // What opens as `claude` may start something else that names a folder.
     match (&status.config_directory, asked_in) {
         (Some(folder), Some(asked)) if !is_the_same(folder, asked.folder.as_ref()) => {
@@ -211,15 +203,6 @@ fn claude_sign_in(told: &str, key: Option<&str>, asked_in: Option<AskedIn<'_>>) 
         // A key the Console sign-in made is a sign-in too, and has another source.
         _ => SignIn::SignedIn { address },
     })
-}
-
-fn is_an_address(text: &str) -> bool {
-    let is_odd = |letter: char| {
-        letter.is_control()
-            || letter.is_whitespace()
-            || matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}')
-    };
-    text.contains('@') && text.len() <= LONGEST_ADDRESS && !text.contains(is_odd)
 }
 
 #[cfg(test)]
