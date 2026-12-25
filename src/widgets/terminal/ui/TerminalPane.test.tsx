@@ -491,8 +491,9 @@ describe('on Linux', () => {
     await typed('\x03\x02');
     expect(outside).not.toHaveBeenCalled();
     key(target, { key: 'B', code: 'KeyB', ...CONTROL_SHIFT, keyCode: 66 });
+    key(target, { key: 'B', code: 'KeyB', ...CONTROL_SHIFT, altKey: true, keyCode: 66 });
     window.removeEventListener('keydown', outside);
-    expect(outside, 'with Shift it is the app\u2019s').toHaveBeenCalledOnce();
+    expect(outside, 'with Shift it is for the app').toHaveBeenCalledTimes(2);
     await typed('\x03\x02');
   });
 

@@ -19,9 +19,9 @@ export interface ShiftEnterRule extends IDisposable {
 /**
  * Shift+Enter sends a newline key the program can tell from Enter, through `shiftEnterBytes`. The program's
  * keyboard-protocol flags are read from its output with the library's parser hooks, so it is attached
- * before any output. Holds the terminal's one custom key handler.
+ * before any output. Holds the terminal's one custom key handler, so it also leaves out what `isForTheApp`.
  */
-export function attachShiftEnter(terminal: Terminal): ShiftEnterRule {
+export function attachShiftEnter(terminal: Terminal, isForTheApp: (event: KeyboardEvent) => boolean): ShiftEnterRule {
   let stacks = NO_KEYBOARD_FLAGS;
   const screen = () => terminal.buffer.active.type;
   const flagHandlers = KEYBOARD_FLAG_PREFIXES.map((prefix) =>
@@ -37,7 +37,7 @@ export function attachShiftEnter(terminal: Terminal): ShiftEnterRule {
     return false;
   });
   terminal.attachCustomKeyEventHandler((event) => {
-    if (!isShiftEnter(event)) return true;
+    if (!isShiftEnter(event)) return !isForTheApp(event);
     if (event.type === 'keydown') {
       event.preventDefault();
       terminal.input(shiftEnterBytes(currentKeyboardFlags(stacks, screen())), true);
