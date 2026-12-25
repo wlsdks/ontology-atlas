@@ -1,5 +1,5 @@
 /**
- * TypeScript copy of the discovery rules Rust walks with (`src-tauri/src/library/discovery_rules.rs`).
+ * TypeScript copy of the discovery rules Rust walks with (`src-tauri/crates/source-library/src/library/discovery_rules.rs`).
  * The installed app never runs it: only the faked app runtime answers the discovery call from it
  * (`desktop-rail-arrival-harness.ts`), and `source-discovery-rules.contract.test.ts` holds it equal
  * to Rust. Metadata only; secrets never reach the list (`.claude/rules/local-first.md`): an

@@ -12,7 +12,8 @@
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` with what stands below it
-//! lends the first, the root the two modules of the second, and no other module writes their names.
+//! lends the first, the root the two modules of the second, and no other module writes their names. The
+//! root lends the two modules of `source-library` too.
 
 use std::collections::BTreeSet;
 
@@ -39,12 +40,17 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 2] = [
+const LENT: [(&str, Option<&str>, &str); 3] = [
     ("git_calls", Some("git"), "`crate::git`"),
     (
         "connected_code",
         None,
         "`crate::harness_source` or `crate::code_reader`",
+    ),
+    (
+        "source_library",
+        None,
+        "`crate::library` or `crate::project_source`",
     ),
 ];
 

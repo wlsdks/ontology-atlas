@@ -9,10 +9,10 @@ import {
   discoverySkipReason,
   discoveryVaultOwns,
 } from '../../e2e/source-discovery-rules';
-import offered from '../../../src-tauri/src/library/source_discovery/fixtures/offered-sources.json';
+import offered from '../../../src-tauri/crates/source-library/src/library/source_discovery/fixtures/offered-sources.json';
 import discoveryCases from '../../fixtures/source-discovery-cases.json';
 
-/** The TypeScript rules judge the shared table as the Rust walk does (`tests.rs` under `src-tauri/src/library/`). */
+/** The TypeScript rules judge the shared table as the Rust walk does (`tests.rs` under `src-tauri/crates/source-library/src/library/`). */
 describe('discovery proposes ordinary project documents', () => {
   it.each(['Requirements.pdf', 'quarter plan.docx', 'numbers.xlsx', 'deck.pptx', 'notes.txt'])(
     'accepts %s',

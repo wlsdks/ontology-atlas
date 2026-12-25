@@ -27,12 +27,12 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
   {
-    file: 'library/source_picker.rs',
+    file: '../crates/source-library/src/library/source_picker.rs',
     fn: 'pick_source_files',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
   {
-    file: 'library/note_vault.rs',
+    file: '../crates/source-library/src/library/note_vault.rs',
     fn: 'pick_note_vault',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
@@ -67,9 +67,9 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'automations/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
   { file: 'open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
   { file: 'open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
-  { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
-  { file: 'library/note_vault.rs', fn: 'stop_note_vault_scan', because: 'sets one flag' },
-  { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
+  { file: '../crates/source-library/src/library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
+  { file: '../crates/source-library/src/library/note_vault.rs', fn: 'stop_note_vault_scan', because: 'sets one flag' },
+  { file: '../crates/source-library/src/library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
   { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
   { file: 'llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
   { file: 'llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
@@ -102,7 +102,7 @@ const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
  * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
  */
 const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = [
-  { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
+  { file: '../crates/source-library/src/library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_parse', because: 'parses one record text' },

@@ -433,6 +433,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `git-calls` | area | repository | `src-tauri/crates/git-calls` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
+| `source-library` | area | library | `src-tauri/crates/source-library` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
 | `site-data` | program | vault | `src-tauri/crates/site-data` |
@@ -1138,7 +1139,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   view independently of first-run guidance and preserves the previous reader selection
   while the narrow index stands aside. This is separate from ACP agent permissions
   and from the MCP-mirrored ontology tool catalogue.
-- `src-tauri/src/library/` owns the native half, one file per job: hashing
+- `src-tauri/crates/source-library/src/library/` owns the native half, one file per job: hashing
   (`file_hashing.rs`), the native picker (`source_picker.rs`), the record of offered files and
   the check that an offered file is unchanged before it is copied (`source_offer.rs`), the
   file and folder name rules (`discovery_rules.rs`), metadata-only discovery
