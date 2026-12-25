@@ -50,7 +50,7 @@ here: the same offer names the old path, and its press replaces it. Cancelling t
 
 ## Last work
 
-Merged opens on the last work that changed code (`src/views/change-briefing/ui/last-work/`, read by
+The last section of Merged is the last work that changed code (`src/views/change-briefing/ui/last-work/`, read by
 `last_work` in `src-tauri/src/git/briefing/last_work.rs`). On a branch ahead of the integration branch
 it is every commit the branch adds; on the integration branch, the newest first-parent commit or merge
 that changed a code file. Works of documents, tests, generated files or data alone are passed over and
@@ -88,7 +88,7 @@ counted in the sentence under the title. With several connected code folders the
   says how many more there are. It writes nothing, asks no network and runs no program the repository
   names.
 - Outside Git the section is absent. When Git or the connected code folder cannot be read, one line
-  says so, and the merged changes below stand as they do without the section. A clone cut at the work says that
+  says so, and the merged changes above stand as they do without the section. A clone cut at the work says that
   the earlier commits are missing instead of listing the whole repository.
 
 ## To review
@@ -233,7 +233,8 @@ and the digest's place says the example has no Git history.
 
 ## Digest
 
-The digest, under **Merged**, opens on the most recent day that has changes. When today
+The digest leads **Merged**. Once a visit was kept it opens on **Since you last looked** (below); before that, and where
+no bookmark can be read, on the most recent day that has changes. When today
 has none, it reads widening windows back from today (7, 31 and 366 days, then
 the whole history) and opens the day of the newest change it finds. The digest
 is built only from local history; it makes no agent, model or network request.
@@ -249,7 +250,7 @@ concepts and files each touched, and what to review or update. So the page
 reads from the plain story down to the raw commits.
 
 - **Story.** One number, the changes merged in the period, with the count of
-  distinct files they touched. Beside it a line saying what the page is for, then
+  distinct files they touched. Beside it a line saying what the page is for (left out of Since you last looked), then
   the period in sentences built only from the read: how many changes touched
   code behind which concepts on the map (up to three named, the rest
   counted), how many edited concept documents of the open folder, how many
@@ -264,15 +265,6 @@ reads from the plain story down to the raw commits.
   are named and the rest, including titles without a type, summed as Other. A
   type with no plain word shows as written. The line is not drawn when under
   half the titles carry a type.
-- **On the map.** One card per concept the period's changes touched, by the rule
-  Last work uses, the busiest first, five before Show more. A card
-  names the concept, the domain its document names, its change count and its
-  three newest changes in plain titles (the type and label removed), then two
-  next steps: Show on the map and Open document. Pressing a listed change
-  selects it in Every change with its detail open. A last card holds the
-  changes that touched only code no concept cites, with See every change,
-  which moves focus to the selected group. Without an ontology folder, or when
-  every change only edited concept documents, the section is not drawn.
 - **Worth a look.** Cards of equal height, each leading with its reason, then
   the kind of work and the plain title, number and time, and up to three
   recorded concepts it touches, linking to the map. Pressing a card selects that
@@ -284,6 +276,15 @@ reads from the plain story down to the raw commits.
   30 files and three times the period's median, most first. Ties go to the newest.
   With none qualifying the strip is not drawn. Size is a file count, never an
   importance claim.
+- **On the map.** One card per concept the period's changes touched, by the rule
+  Last work uses, the busiest first, five before Show more. A card
+  names the concept, the domain its document names, its change count and its
+  three newest changes in plain titles (the type and label removed), then two
+  next steps: Show on the map and Open document. Pressing a listed change
+  selects it in Every change with its detail open. A last card holds the
+  changes that touched only code no concept cites, with See every change,
+  which moves focus to the selected group. Without an ontology folder, or when
+  every change only edited concept documents, the section is not drawn.
 - **Every change.** The developer layer: every change in the period, under a
   caption saying how it is grouped. First, when they were merged. A day draws
   its 24 hours with one tick per change at its local commit minute; ticks too
@@ -316,7 +317,8 @@ reads from the plain story down to the raw commits.
   returns focus to that row with the same group and change selected.
 
 A read cut short by the change or size limit says how many of the newest
-changes were counted; any other limited read says only that it is limited. An empty
+changes were counted. In a clone of the newest commits alone, the oldest one has nothing to be compared with, so its files are
+not counted and a line says so; any other limited read says only that it is limited. An empty
 period keeps the band with a quiet zero and the line saying what the page is for; below it, centred in
 the remaining height, the shared empty stage says nothing was merged and, when
 history holds a newer change, offers the latest changes. While history is read, the waiting mark stands in the centre of the
@@ -330,6 +332,29 @@ folder without `.git` says it is not a Git repository and offers Choose Git repo
 Neither is called a repository without commits. By release, a release list that could not be
 read is the same stage. A repository with no commits and invalid dates keep their one-line
 notice.
+
+## Since you last looked
+
+A person who comes back asks what was merged meanwhile. This period lists the first-parent changes after the newest commit
+that was on screen at their last look, whatever their dates, and the Merged tab carries their number. Commits Atlas made itself
+are not counted, and zero and unknown both show the plain tab, because this computer cannot know that the remote is quiet.
+
+- **Where the list starts.** Rust keeps the bookmark and finds the list (`merged_since`,
+  `src-tauri/src/git/briefing/since_look.rs`; [`ARCHITECTURE.md`](../ARCHITECTURE.md) says where the bookmark lies). The page
+  tells it the newest commit of the list drawn, ten seconds after the first pointer move, key press or scroll in the window in
+  use (`src/views/change-briefing/model/use-look-kept.ts`), and again every ten minutes while somebody stays on any part of
+  Merged. The start does not move during a visit, so merges fetched meanwhile join the list, but not while one of its commits
+  is being read. A new visit begins 30 minutes after the last kept time.
+  The three durations are ours and unmeasured.
+- **Back one look.** The arrows go to the look before and return. A period the person picks holds until the next visit, and
+  reading a day or a week does not move the bookmark.
+- **The last fetch.** A line gives its age, also above a full list, since anything merged later is not on this computer; it
+  opens Git when the folder lies in the repository read. Without a remote there is no line. Merged never fetches.
+- **Nothing new** is one sentence with **Go to the latest changes**, and Last work follows directly.
+- **A commit that left the branch**, as after a forced push, or lies outside a shallow clone: a sentence says which, and the
+  changes dated from that day are read instead, without a number on the tab.
+- **First visit:** the most recent day, and once the look is kept, a line saying what Merged opens on next time. A repository
+  picked with Change repository has no bookmark. Without an integration branch each checked-out branch has its own.
 
 ## By release
 

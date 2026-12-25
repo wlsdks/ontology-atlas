@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
+
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import type { LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git';
 import { mergedWork } from './atlas-commits';
 import type { BriefingPeriod } from './briefing-model';
@@ -35,16 +38,18 @@ const laterStart = (look: SinceLook): LaterStart | null => (look.kind === 'read'
  * Which period Merged shows. It opens on what was merged since the last look, and a period the person
  * picks holds until their next visit, which begins where Rust says the list now starts.
  */
-export function useMergedPeriod(root: string | null, project: string | null, memory: string) {
+export function useMergedPeriod(root: string | null, project: string | null, memory: string, isHeld: boolean) {
+  /* No other screen need ask Git of this folder, so what was kept from the last visit here may be old. */
+  useEffect(() => { lookAtGitAgain(); }, []);
   const [pick, setPick] = useArrivalMemory<Pick | null>(`${memory}:merged-period`, null);
-  const latest = useSinceLook(root, project, 'latest');
+  const latest = useSinceLook(root, project, 'latest', isHeld);
   const start = laterStart(latest);
   const visit = start === null ? FIRST_VISIT : String(start.at);
   const held = pick?.visit === visit ? pick : null;
   const opensOn: MergedPeriod = start === null ? 'day' : 'since';
   const period = held?.period === 'since' && start === null ? 'day' : held?.period ?? opensOn;
   const which = period === 'since' ? held?.which ?? 'latest' : 'latest';
-  const before = useSinceLook(root, which === 'before' ? project : null, 'before');
+  const before = useSinceLook(root, which === 'before' ? project : null, 'before', isHeld);
   const beforeStart = laterStart(before);
 
   let since: SincePeriod | null = null;
@@ -63,8 +68,9 @@ export function useMergedPeriod(root: string | null, project: string | null, mem
     canSince: start !== null,
     /** The changes this computer holds that were not on screen yet; 0 also where that is unknown. */
     newCount: news && isCounted ? mergedWork(news.commits).length : 0,
-    /** The branch as read on a visit no earlier one was kept for. */
-    firstLook: latest.kind === 'read' && start === null ? latest.look : null,
+    /** Names the branch's bookmark. */
+    line: latest.kind === 'read' ? latest.look.line : null,
+    isFirstVisit: latest.kind === 'read' && start === null,
     choose: (next: MergedPeriod) => setPick({ visit, period: next, which: 'latest' }),
     turn: (next: WhichLook) => setPick({ visit, period: 'since', which: next }),
   };

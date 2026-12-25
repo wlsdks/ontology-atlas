@@ -215,6 +215,16 @@ pub(super) fn read_bounded_git_within(
         truncated,
     })
 }
+/// The code Git ended with, for a question it answers by that alone.
+fn exit_code_of_git(root: &Path, args: &[&str], deadline: Duration) -> Result<i32, String> {
+    let mut command = git_command(root, args).map_err(|_| "unreadable")?;
+    command.env("GIT_NO_REPLACE_OBJECTS", "1");
+    let ended = run_up_to(command, deadline, 1024).map_err(|_| "unreadable")?;
+    ended
+        .status
+        .and_then(|status| status.code())
+        .ok_or_else(|| "unreadable".into())
+}
 pub(super) fn text_git(root: &Path, args: &[&str]) -> Result<String, String> {
     let out = read_bounded_git(root, args, 4096)?;
     if out.truncated {

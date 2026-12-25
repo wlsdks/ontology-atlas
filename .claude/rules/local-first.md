@@ -7,13 +7,13 @@
 
 1. **Start without a gate.** `pnpm desktop:dev` opens a usable first screen;
    no login or access check.
-2. **Choose a folder and continue.** The app opens a Markdown folder into the
+2. **Choose a folder.** The app opens a Markdown folder into the
    map and editing; the website opens none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
      preferences, the app's index;
-   - each folder's last map place, lost without harm;
+   - each folder's last place: map, Merged; lost without harm;
    - agent chats, which Remove and Reconnect keep;
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with

@@ -220,7 +220,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const latestKey = JSON.stringify([root, readProject, today]);
   const latestDay = latest?.key === latestKey ? latest.day : undefined;
   const anchor = chosenAnchor ?? latestDay ?? today;
-  const merged = useMergedPeriod(root, vault.handle && !sourceChoice ? readProject : null, memory);
+  const merged = useMergedPeriod(root, vault.handle && !sourceChoice ? readProject : null, memory, view === 'originals');
   const { period, choose: setPeriod } = merged;
   const since = byRelease ? null : merged.since;
   const isDeciding = !byRelease && merged.isDeciding;
@@ -470,6 +470,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     setRows({ ...rows, [kind]: rows[kind] + 40 });
     intent.focus(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[before], { preventScroll: true });
   }
+  const isHistoryCut = digestPartialCount(data) === 'history-cut';
   const validData = data && (data.status === 'measured' || data.status === 'partial');
   /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
   const status = resolving ? 'loading' : byRelease ? releaseStatus(root, releases) : briefingStatus({ root, hasRange: Boolean(range), error, loading, data });
@@ -485,10 +486,10 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     return () => { cancelled = true; };
   }, [seekingLatest, root, readProject, today, latestKey]);
   const isNothingNew = since !== null && data !== null && summaryStatus === 'empty';
-  /* The list whose newest commit the person is taken to have seen: the latest look's, or any day on a first visit. */
-  const lookInView = since?.which === 'latest' ? since.look : byRelease ? null : merged.firstLook;
-  const isListDrawn = tab === 'merged' && view === 'digest' && Boolean(validData) && !loading && !seekingLatest;
-  const isLookKept = useLookKept(lookInView && vaultPath && isListDrawn ? { vaultPath, line: lookInView.line, tip: lookInView.tip } : null);
+  /* The person is taken to have seen the newest commit of the list drawn: the latest look's, or any day's on a first visit. */
+  const tellsNews = !byRelease && (since ? since.which === 'latest' : merged.isFirstVisit);
+  const isListDrawn = view === 'digest' && Boolean(validData) && !loading && !seekingLatest && (digest !== null || summaryStatus === 'empty');
+  const isLookKept = useLookKept(tab === 'merged' && vaultPath && merged.line ? { vaultPath, line: merged.line, tip: tellsNews && isListDrawn ? data?.head ?? null : null } : null);
   const [pullRepository, setPullRepository] = useState<{ scope: string; repository: string | null } | null>(null);
   const wantsPullLinks = Boolean(digest?.groups.some(group => group.changes.some(change => change.number !== null)));
   useEffect(() => {
@@ -641,7 +642,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
         <h2 data-testid="change-digest-title" className={hasTabs ? 'sr-only' : 'text-title font-[var(--font-weight-strong)]'}>{t('digestTitle')}</h2>
         {periodBar}
         {since && <SinceLines since={since} isEmpty={isNothingNew} opensGit={isRepositoryOf(since.look.sourceRoot, vaultPath)} />}
-        {!byRelease && merged.firstLook && <p role="status" data-testid="since-first" className="min-h-5 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{isLookKept ? t('since.first') : null}</p>}
+        {!byRelease && merged.isFirstVisit && <p role="status" data-testid="since-first" className="min-h-5 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{isLookKept ? t('since.first') : null}</p>}
       </div>}
       {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} newerGrants={status === 'sourceUngrantedNewer'} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
@@ -665,7 +666,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} saysPurpose={!since} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
         conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
-      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
+      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{isHistoryCut ? digestCopy('partialHistoryCut') : t('partial')}</p>}
       {view === 'digest' && !sourceMissing && !isDeciding && digestStatus !== 'loading' && hasTabs && !sourceChoice ? <LastWorkSection last={lastWork} saysCodeUnreached={recheck.unreached.length > 0} asked={askedConcepts} onReview={reviewConcept} /> : null}
     </div>
     {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 pt-5 px-8">
@@ -694,7 +695,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
         {(status === 'readError' || status === 'stale' || status === 'gitRefused') && <Button variant="outline" onClick={refresh}>{t('retry')}</Button>}
       </section>}
       {validData && <>
-        {data.status === 'partial' && section !== 'prs' && <div role="status" className="space-y-1 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-[color:var(--color-status-warning)]"><p>{t('partial')}</p><p className="text-body">{t('limit', { limit: data.limit })}</p></div>}
+        {data.status === 'partial' && section !== 'prs' && <div role="status" className="space-y-1 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-[color:var(--color-status-warning)]">{isHistoryCut ? <p>{digestCopy('partialHistoryCut')}</p> : <><p>{t('partial')}</p><p className="text-body">{t('limit', { limit: data.limit })}</p></>}</div>}
         <div hidden={section !== 'prs'}><PublicPullInventory data={data} memory={scopeKey} onActivity={setPublicRead} onFiles={() => openOriginalFiles('prs')} /></div>
         {data.commits.length > 0 && <>
           <div hidden={section !== 'commits' || commitExplain}><CommitInventory data={data} opened={openedCommit ?? null} backLabel={viewUnder === 'digest' ? digestCopy('backToSummary') : review('backToCommits')} onOpen={openChange} onBack={steps.leave} onFiles={() => openOriginalFiles('commit')} onExplain={() => { setCommitExplainStarted(true); setCommitExplain(true); changeMode('summary'); }} /></div>

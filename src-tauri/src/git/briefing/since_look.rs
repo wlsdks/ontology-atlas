@@ -8,7 +8,7 @@ use atlas_contract::{Budget, Halt, Late, Moment, wire};
 use sha2::{Digest, Sha256};
 
 use super::last_work::UnreadWork;
-use super::{Identity, READ_DEADLINE, identity, picked_identity, read_bounded_git_within};
+use super::{Identity, READ_DEADLINE, exit_code_of_git, identity, picked_identity, text_git};
 use crate::git::enclosing::{Enclosing, enclosing};
 use crate::git::incoming::{LastFetch, last_fetch_of};
 use crate::git::releases::is_shallow;
@@ -29,7 +29,7 @@ pub(crate) enum WhichLook {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct MergedSinceLook {
     pub(crate) source_root: String,
-    /// `null` where the repository has no integration branch, and the checked-out commit is read.
+    /// The integration branch, else the one checked out; `null` where a commit is checked out alone.
     pub(crate) branch: Option<String>,
     /// Names the bookmark of this repository's branch, to be sent back with the commit seen.
     pub(crate) line: String,
@@ -81,8 +81,9 @@ pub(crate) fn merged_since(
     let read = history_of(vault, project)
         .map_err(Halt::Refused)
         .and_then(|identity| {
-            let looks = looks_at(vault, &line_key(&identity));
-            since(identity, looks, which, budget)
+            let branch = branch_of(&identity);
+            let looks = looks_at(vault, &line_key(&identity, branch.as_deref()));
+            since(identity, branch, looks, which, budget)
         });
     match read {
         Ok(since) => Ok(MergedSinceRead::Read { since }),
@@ -93,11 +94,12 @@ pub(crate) fn merged_since(
 
 fn since(
     identity: Identity,
+    branch: Option<String>,
     looks: Option<Looks>,
     which: WhichLook,
     budget: &Budget,
 ) -> Result<MergedSinceLook, Halt<UnreadWork>> {
-    let line = line_key(&identity);
+    let line = line_key(&identity, branch.as_deref());
     let has_before = looks.as_ref().is_some_and(|looks| looks.earlier.is_some());
     let from = looks.and_then(|looks| match which {
         WhichLook::Latest => looks.base,
@@ -107,15 +109,12 @@ fn since(
         Some(look) => start_of(&identity, look, budget)?,
         None => LookStart::First,
     };
-    let fetched = identity
-        .line
-        .as_deref()
-        .map_or(Fetched::NoRemote, |branch| {
-            Fetched::from(last_fetch_of(&identity.root, branch))
-        });
+    let fetched = branch.as_deref().map_or(Fetched::NoRemote, |branch| {
+        Fetched::from(last_fetch_of(&identity.root, branch))
+    });
     Ok(MergedSinceLook {
         source_root: identity.root.to_string_lossy().into_owned(),
-        branch: identity.line,
+        branch,
         line,
         tip: identity.head,
         start,
@@ -136,11 +135,22 @@ fn history_of(vault: &GrantedVault, project: &str) -> Result<Identity, UnreadWor
     }
 }
 
-fn line_key(identity: &Identity) -> String {
+fn branch_of(identity: &Identity) -> Option<String> {
+    identity.line.clone().or_else(|| {
+        text_git(
+            &identity.root,
+            &["symbolic-ref", "--quiet", "--short", "HEAD"],
+        )
+        .ok()
+        .filter(|name| !name.is_empty())
+    })
+}
+
+fn line_key(identity: &Identity, branch: Option<&str>) -> String {
     let named = format!(
         "{}\0{}",
         identity.root.to_string_lossy(),
-        identity.line.as_deref().unwrap_or_default()
+        branch.unwrap_or_default()
     );
     lower_hex(&Sha256::digest(named))
 }
@@ -169,17 +179,24 @@ fn start_of(
     })
 }
 
-/// A commit Git does not hold is no ancestor either.
+/// A commit Git does not hold is no ancestor either; a question Git could not answer is a failure.
 fn is_ancestor(
     root: &Path,
     commit: &str,
     tip: &str,
     budget: &Budget,
 ) -> Result<bool, Halt<UnreadWork>> {
-    let args = ["merge-base", "--is-ancestor", commit, tip];
-    let answered = read_bounded_git_within(root, &args, 1024, budget.at_most(READ_DEADLINE)?);
-    budget.left()?;
-    Ok(answered.is_ok())
+    let ask = |args: &[&str]| -> Result<i32, Halt<UnreadWork>> {
+        let ended = exit_code_of_git(root, args, budget.at_most(READ_DEADLINE)?);
+        budget.left()?;
+        ended.map_err(|_| Halt::Refused(UnreadWork::Unreadable))
+    };
+    match ask(&["merge-base", "--is-ancestor", commit, tip])? {
+        0 => Ok(true),
+        1 => Ok(false),
+        _ if ask(&["cat-file", "-e", commit])? == 1 => Ok(false),
+        _ => Err(Halt::Refused(UnreadWork::Unreadable)),
+    }
 }
 
 /// Stands for the span from `base` to the tip `identity` read. It holds no secret: the page may read

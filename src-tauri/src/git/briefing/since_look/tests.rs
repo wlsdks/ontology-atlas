@@ -62,7 +62,9 @@ impl Repositories {
         grant_source_root(&root);
         let identity = picked_identity(&root.to_string_lossy()).unwrap();
         let budget = Budget::of(Duration::from_secs(30));
-        since(identity, Some(last_seen(tip)), WhichLook::Latest, &budget).unwrap()
+        let branch = branch_of(&identity);
+        let looks = Some(last_seen(tip));
+        since(identity, branch, looks, WhichLook::Latest, &budget).unwrap()
     }
 }
 
@@ -134,6 +136,30 @@ fn a_commit_the_branch_lost_is_told_from_one_the_clone_never_had() {
     fixture.clone(&["--depth", "2"]);
     let cut = fixture.since("copy", &first);
     assert!(matches!(cut.start, LookStart::Cut { .. }), "{cut:?}");
+}
+
+#[test]
+fn a_question_git_cannot_answer_is_no_lost_commit() {
+    let fixture = Repositories::new();
+    let seen = fixture.git("remote", &["rev-parse", "HEAD"]);
+    let budget = Budget::of(Duration::from_secs(30));
+    let nowhere = fixture.root.join("nowhere");
+    let asked = is_ancestor(&nowhere, &seen, &seen, &budget);
+    assert!(matches!(asked, Err(Halt::Refused(UnreadWork::Unreadable))));
+}
+
+#[test]
+fn without_an_integration_branch_each_branch_has_its_own_bookmark() {
+    let _scope = EnforcedScope::granting(&[]);
+    let fixture = Repositories::new();
+    let seen = fixture.git("remote", &["rev-parse", "HEAD"]);
+    fixture.git("remote", &["branch", "-m", "topic-a"]);
+    let first = fixture.since("remote", &seen);
+    fixture.git("remote", &["switch", "-qc", "topic-b"]);
+    let second = fixture.since("remote", &seen);
+    assert_eq!(first.branch.as_deref(), Some("topic-a"));
+    assert_eq!(second.branch.as_deref(), Some("topic-b"));
+    assert_ne!(first.line, second.line);
 }
 
 #[test]

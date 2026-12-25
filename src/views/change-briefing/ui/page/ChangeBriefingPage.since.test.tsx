@@ -1,4 +1,5 @@
 import { choosePeriod, openChanges, type ChangesOptions } from '@/tests/helpers/change-briefing-page-harness';
+import type { OperationFakes } from '@/tests/helpers/fake-operations';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,8 @@ const LOOKED = ago(70 * HOUR);
 const TIP = 'c'.repeat(40);
 const BASE = 'b'.repeat(40);
 const OLDER = 'd'.repeat(40);
+/** The commit the days are read at in the fake, which may be older than the one the bookmark is read at. */
+const DRAWN = 'a'.repeat(40);
 
 const kept = (base = BASE, at = LOOKED): LookStart => ({ kind: 'kept', at, snapshot: `after-${base}`, base });
 
@@ -31,7 +34,7 @@ const WEEKEND = span(Array.from({ length: 7 }, (_, at) => commit(at + 1)));
 async function open(read: (which: WhichLook) => MergedSinceLook, spans: Record<string, unknown> = { [BASE]: WEEKEND }, options: ChangesOptions = {}) {
   const marks: unknown[] = [];
   const page = await openChanges({
-    operations: { merged_since: ({ which }) => ({ kind: 'read', since: read(which) }) },
+    operations: bookmark(read),
     wrap: (invoke) => async (command, args) => {
       if (command === 'last_place_write') { marks.push(args); return undefined; }
       if (!command.endsWith('_release_span')) return invoke(command, args);
@@ -44,6 +47,8 @@ async function open(read: (which: WhichLook) => MergedSinceLook, spans: Record<s
   return { page, marks };
 }
 
+const bookmark = (read: (which: WhichLook) => MergedSinceLook): OperationFakes => ({ merged_since: ({ which }) => ({ kind: 'read', since: read(which) }) });
+
 const mergedTab = () => screen.getByTestId('changes-tab-merged');
 const range = () => screen.getByTestId('briefing-range').textContent;
 const periods = () => screen.getAllByRole('option').map((option) => option.textContent);
@@ -51,11 +56,12 @@ const periods = () => screen.getAllByRole('option').map((option) => option.textC
 /** Somebody moves the pointer over the drawn list and stays past the time that counts as a look. */
 async function stayAndMove() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   fireEvent.pointerMove(window);
   await act(() => vi.advanceTimersByTimeAsync(LOOKED_AFTER_MS * 2));
 }
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Merged since the last look', () => {
   it('opens on every change after the commit last seen, says how many on its tab, and reads no dates', async () => {
@@ -130,7 +136,7 @@ describe('Merged since the last look', () => {
     let release = () => {};
     const newer = { ...now, tip: 'e'.repeat(40), start: { ...kept(), snapshot: 'newer' } as LookStart };
     await openChanges({
-      operations: { merged_since: () => ({ kind: 'read', since: now }) },
+      operations: bookmark(() => now),
       wrap: (invoke) => async (command, args) => {
         if (!command.endsWith('_release_span')) return invoke(command, args);
         if (args.snapshot !== 'newer') return WEEKEND;
@@ -144,6 +150,40 @@ describe('Merged since the last look', () => {
     await act(async () => undefined);
     expect(screen.getByTestId('change-digest-headline')).toHaveTextContent(/^7/);
     await act(async () => release());
+    await waitFor(() => expect(screen.getByTestId('change-digest-headline')).toHaveTextContent(/^8/));
+  });
+
+  it('asks again where the branch moved between the two reads, without a failure', async () => {
+    let asked = 0;
+    await openChanges({
+      operations: bookmark(() => { asked += 1; return look({ ...kept(), snapshot: asked === 1 ? 'old' : 'new' } as LookStart); }),
+      wrap: (invoke) => async (command, args) => {
+        if (!command.endsWith('_release_span')) return invoke(command, args);
+        return args.snapshot === 'old' ? { ...span([]), status: 'stale' } : WEEKEND;
+      },
+    });
+    expect(await screen.findByTestId('change-digest-headline')).toHaveTextContent(/^7/);
+    expect(screen.queryByTestId('briefing-status')).toBeNull();
+  });
+
+  it('leaves the commits being read in place when newer ones arrive', async () => {
+    let now = look(kept());
+    const read: unknown[] = [];
+    await openChanges({
+      operations: bookmark(() => now),
+      wrap: (invoke) => async (command, args) => {
+        if (!command.endsWith('_release_span')) return invoke(command, args);
+        read.push(args.snapshot);
+        return args.snapshot === 'newer' ? span([...WEEKEND.commits, commit(9)]) : WEEKEND;
+      },
+    });
+    await screen.findByTestId('change-digest-headline');
+    fireEvent.click(screen.getByTestId('change-originals'));
+    now = { ...now, tip: 'e'.repeat(40), start: { ...kept(), snapshot: 'newer' } as LookStart };
+    act(() => { lookAtGitAgain(); });
+    await act(async () => undefined);
+    expect(read).not.toContain('newer');
+    fireEvent.click(screen.getByTestId('change-back-to-summary'));
     await waitFor(() => expect(screen.getByTestId('change-digest-headline')).toHaveTextContent(/^8/));
   });
 
@@ -167,7 +207,7 @@ describe('Merged before any look was kept', () => {
     expect(screen.getByTestId('since-first')).toBeEmptyDOMElement();
     await stayAndMove();
     expect(screen.getByTestId('since-first')).toHaveTextContent('Next time, Merged opens on what was merged after this visit.');
-    expect(marks).toEqual([{ rootPath: expect.any(String), record: { line: 'l'.repeat(64), tip: TIP } }]);
+    expect(marks).toEqual([{ rootPath: expect.any(String), record: { line: 'l'.repeat(64), tip: DRAWN } }]);
   });
 
   it('reads the days as before where no bookmark can be read', async () => {

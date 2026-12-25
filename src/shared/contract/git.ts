@@ -144,7 +144,7 @@ projectSlug: string, which: WhichLook, };
 
 export type MergedSinceLook = { sourceRoot: string,
 /**
- * `null` where the repository has no integration branch, and the checked-out commit is read.
+ * The integration branch, else the one checked out; `null` where a commit is checked out alone.
  */
 branch: string | null,
 /**

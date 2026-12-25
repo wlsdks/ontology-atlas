@@ -33,38 +33,58 @@ export type SinceLook =
 const NONE: SinceLook = { kind: 'none' };
 const READING: SinceLook = { kind: 'reading' };
 
+/** The span as read, by the commits it was read between. */
+interface ReadSpan {
+  key: string;
+  list: string;
+  tip: string;
+  data: ChangeBriefing | null;
+}
+
+async function readSpan(root: string, project: string, which: WhichLook, vaultPath: string, span: { snapshot: string; base: string; tip: string }) {
+  const data = await gitReleaseSpan(root, project, span.snapshot, span.base, span.tip);
+  if (data?.status !== 'stale') return { data, tip: span.tip };
+  /* The branch moved after the bookmark was read: the same list is asked for as it stands now. */
+  const { value } = await mergedSince(vaultPath, project, which).ask();
+  const start = value.kind === 'read' && value.since.start.kind === 'kept' ? value.since.start : null;
+  if (value.kind !== 'read' || start === null || start.base !== span.base) return { data, tip: span.tip };
+  return { data: await gitReleaseSpan(root, project, start.snapshot, start.base, value.since.tip), tip: value.since.tip };
+}
+
 /**
  * What was merged since the person last looked, asked again whenever Git may have moved. `project` is
- * `null` where Merged reads a repository picked beside the folder, which has no bookmark.
+ * `null` where Merged reads a repository picked beside the folder, which has no bookmark. `isHeld`
+ * leaves the list as it stands while one of its changes is read.
  */
-export function useSinceLook(root: string | null, project: string | null, which: WhichLook): SinceLook {
+export function useSinceLook(root: string | null, project: string | null, which: WhichLook, isHeld: boolean): SinceLook {
   const vaultPath = useOpenFolderRoot();
   const question = useMemo(() => (vaultPath === null || root === null || project === null ? null : mergedSince(vaultPath, project, which)), [vaultPath, root, project, which]);
   const { value, status } = useGitAnswer(question);
   const look = value?.kind === 'read' ? value.since : null;
-  const start = look?.start.kind === 'kept' ? look.start : null;
+  const { snapshot, base } = look?.start.kind === 'kept' ? look.start : {};
   const [attempt, setAttempt] = useState(0);
-  const { snapshot, base } = start ?? {};
   const tip = look?.tip;
   const key = snapshot && base && tip ? JSON.stringify([root, project, snapshot, base, tip, attempt]) : null;
   const list = JSON.stringify([root, project, base, attempt]);
-  const [read, setRead] = useState<{ key: string; list: string; look: MergedSinceLook; data: ChangeBriefing | null } | null>(null);
+  const [read, setRead] = useState<ReadSpan | null>(null);
+  /* Newer merges join the list once they are read; until then it stands whole, with the tip it was read at. */
+  const stands = read !== null && read.list === list && read.data !== null;
+  const waits = isHeld && stands;
   useEffect(() => {
-    if (key === null || look === null || root === null || project === null || !snapshot || !base || !tip) return;
+    if (key === null || waits || vaultPath === null || root === null || project === null || !snapshot || !base || !tip) return;
     let cancelled = false;
-    void gitReleaseSpan(root, project, snapshot, base, tip).then(
-      (data) => { if (!cancelled) setRead({ key, list, look, data }); },
-      () => { if (!cancelled) setRead({ key, list, look, data: null }); },
+    void readSpan(root, project, which, vaultPath, { snapshot, base, tip }).then(
+      (span) => { if (!cancelled) setRead({ key, list, ...span }); },
+      () => { if (!cancelled) setRead({ key, list, tip, data: null }); },
     );
     return () => { cancelled = true; };
-  }, [key, list, look, root, project, snapshot, base, tip]);
+  }, [key, list, waits, vaultPath, root, project, which, snapshot, base, tip]);
   if (question === null) return NONE;
   if (!look) return value === null && status !== 'unreadable' ? READING : NONE;
-  /* Newer merges join the list once they are read; until then it stands whole, with the tip it was read at. */
-  const current = key !== null && read !== null && (read.key === key || (read.list === list && read.data !== null)) ? read : null;
+  const current = key !== null && read !== null && (read.key === key || stands) ? read : null;
   return {
     kind: 'read',
-    look: current === null || current.key === key ? look : current.look,
+    look,
     changes: key === null ? null : { data: current?.data ?? null, error: current !== null && current.data === null, loading: current === null },
     refresh: () => { lookAtGitAgain(); setAttempt((count) => count + 1); },
   };

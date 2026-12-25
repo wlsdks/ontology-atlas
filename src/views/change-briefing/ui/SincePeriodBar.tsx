@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
+import { FETCH_THE_REST_IN_COPY } from '@/features/vault-ontology';
 import type { Fetched } from '@/shared/contract/git';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
@@ -45,9 +46,10 @@ export function SinceLines({ since, isEmpty, opensGit }: { since: SincePeriod; i
   const format = useFormatter();
   const { start, look } = since;
   const branch = look.branch ?? look.tip.slice(0, 8);
+  const day = format.dateTime(new Date(start.at), { weekday: 'short', month: 'short', day: 'numeric' });
   return <div className="space-y-1.5">
     {start.kind !== 'kept' && <p data-testid="since-lost" className={`max-w-[72ch] text-[color:var(--color-text-secondary)] ${LINE}`}>
-      {t(start.kind, { branch, day: format.dateTime(new Date(start.at), { weekday: 'short', month: 'short', day: 'numeric' }) })}
+      {start.kind === 'gone' ? t('gone', { branch, day }) : t.rich('cut', { day, ...FETCH_THE_REST_IN_COPY })}
     </p>}
     {isEmpty && <p role="status" data-testid="since-none" className="pt-1 text-body-lg text-[color:var(--color-text-primary)] [word-break:keep-all]">{t('none', { branch })}</p>}
     <FetchLine fetched={look.fetched} branch={branch} link={opensGit ? <Link to="/$locale/git/" data-testid="since-fetch-in-git" className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', underline: 'rest', hoverInk: 'strong' })}>{t('fetchInGit')}</Link> : null} />
