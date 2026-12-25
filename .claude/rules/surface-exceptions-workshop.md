@@ -185,7 +185,7 @@ Another tool's output, another folder or a clear while Atlas is closed needs a r
 
 ## Workshop: what a started task changed
 
-The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS only. The read is built, the pane is not:
+The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS only:
 
 | | |
 |---|---|
