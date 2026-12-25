@@ -209,7 +209,8 @@ interface PassClaim {
 
 export function useRoundsRunner(): SchedulesRunnerValue {
   const vault = useLocalVault("agentConfigStatus", "handle", "manifest", "restoreAttempted", "status");
-  const { markSelfWrite, unmarkSelfWrite } = vault;
+  // Taken out here: a callback that named `vault` would keep an earlier folder's documents in memory.
+  const { markSelfWrite, restoreAttempted, unmarkSelfWrite } = vault;
   /** This page was made anew for a folder that has not opened yet, and may be away for now. */
   const awaitsFolderRef = useRef(windowReturns()?.hadFolder === true);
   const locale = useLocale();
@@ -985,13 +986,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   useLayoutEffect(() => {
     if (rootPath) awaitsFolderRef.current = false;
     // No folder is open: none has schedules here, unless the one this page returns to has yet to open.
-    const isRead = rootPath ? state !== null : vault.restoreAttempted && !awaitsFolderRef.current;
+    const isRead = rootPath ? state !== null : restoreAttempted && !awaitsFolderRef.current;
     const times = [...(state?.rounds ?? []), ...mapChecks]
       .filter((round) => round.enabled && allowedNow(round))
       .map((round) => Date.parse(round.nextDueAt))
       .filter(Number.isFinite);
     knowForClosedWindow({ schedules: isRead ? { isRunning: running !== null, nextAt: times.length > 0 ? Math.min(...times) : null } : null });
-  }, [allowedNow, mapChecks, rootPath, running, state, vault.restoreAttempted]);
+  }, [allowedNow, mapChecks, rootPath, running, state, restoreAttempted]);
   useEffect(() => () => knowForClosedWindow({ schedules: null }), []);
 
   // A run held by an answer starts as the answer ends, not at the next minute.
