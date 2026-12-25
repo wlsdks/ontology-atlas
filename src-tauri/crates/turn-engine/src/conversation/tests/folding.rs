@@ -198,6 +198,10 @@ fn opened_by(seed: u64) -> (Chat, Dice) {
 
 /// The page folds the same changes to the same view (`conversation-fold.contract.test.ts`).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the golden lies in the source tree, not in a person's folder"
+)]
 fn the_page_is_held_to_the_same_fold() {
     let mut plays = String::new();
     for seed in 1..=6 {

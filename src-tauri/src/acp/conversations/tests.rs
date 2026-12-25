@@ -550,8 +550,8 @@ fn a_conversation_whose_task_fails_is_let_go_and_its_program_ended() {
     let mut app = App::new("failed-task");
     let talk = app.opens(&app.start_asked());
     let fails = async { panic!("planted") };
-    let task = tauri::async_runtime::handle().inner().spawn(fails);
-    app.conversations.watch(talk.clone(), task);
+    let failing = tauri::async_runtime::handle().inner().spawn(fails);
+    app.conversations.watch(talk.clone(), failing);
     until("its program ended", || {
         let ended = app.programs.ended.lock().unwrap();
         ended.iter().any(|session| session == "program-1")
