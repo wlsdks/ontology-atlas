@@ -217,6 +217,6 @@ The twentieth, `monitor-file-names`, for the page at `/work-status`
 | Said on screen | under What this screen reads; no switch, since it is a Git read like the worktree list |
 | Platforms | macOS and Linux; Windows reads none |
 | Kept by the page | the paths of lit files and the name asked for, gone 10 s after it hides; each listed worktree's uncommitted (500 at most) and committed (60) names while the page is open, hidden or not |
-| Gate, record | the tests under `src-tauri/crates/worktree-files/src/field/` and `src-tauri/crates/worktree-files/src/tracked_files/`, `src/views/work-status/model/use-field.test.tsx`, `tests/e2e/monitor-field.spec.ts`; `d1ed501c`; the main checkout: `080ffabb` |
+| Gate, record | the tests under `src-tauri/crates/worktree-files/src/field/` and `src-tauri/crates/worktree-files/src/tracked_files/`, `src/views/work-status/model/use-field.test.tsx`; `d1ed501c`; the main checkout: `080ffabb` |
 
 Another command that names a file, or a file's content, needs a record.

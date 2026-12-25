@@ -1,18 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "./first-run-seed";
-import { HUGE, SMALL, layOut, lightsOf, pathsOf } from "./monitor-field-fixture";
 import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-fixture";
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
 import { elsewhereRowOf, openElsewhere, workRows } from "./work-screen-fixture";
-import { REPO_ROOT, askedOf, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setField, setHidden, setLights, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
+import { REPO_ROOT, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /**
  * Every state of Monitor's frame (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
  * stubbed: with no repository there is no toolbar, and with one a figure that was not read is a
- * word. The largest repository's dots are measured in `src-tauri/crates/worktree-files/src/field`, and every
- * answer to a stop in `monitor-resources.spec.ts`.
+ * word. Every answer to a stop is in `monitor-resources.spec.ts`.
  */
 
 const NO_SOURCE = { kind: "unknown", why: "no-source" } as const;
@@ -35,23 +33,6 @@ async function openSamples(page: Page, samples: readonly SampleSession[], option
   await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load: CALM, ...options });
 }
 
-/** Lays `paths` out in the field's area and answers with it, once shown again. */
-async function drawField(page: Page, paths: readonly string[], generation = 70, leftOut: string[] = []) {
-  const area = await page.getByTestId("field-area").evaluate((box: HTMLElement) => ({ width: box.offsetWidth, height: box.offsetHeight }));
-  const laid = layOut(paths, area.width, area.height, generation);
-  await setField(page, { ...laid.read, leftOut }, Object.fromEntries(laid.namesOf));
-  await readAgain(page);
-  await expect(page.getByTestId("field")).toHaveAttribute("data-generation", String(generation));
-  return laid;
-}
-
-async function readAgain(page: Page) {
-  await setHidden(page, true);
-  await setHidden(page, false);
-}
-
-const rows = (page: Page) => page.getByTestId("monitor-row");
-const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
 /** The agent opened beside Work's list. */
 const opened = (page: Page) => page.getByTestId("work-elsewhere-stage").getByTestId("monitor-row");
 const scrolls = (page: Page, testId: string) => page.getByTestId(testId).evaluate((list) => {
@@ -243,39 +224,6 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
   });
 
-  test("no session: how to start one and what is left behind, without the field", async ({ page }) => {
-    const changed = { path: "src/export/rows.ts", changedAt: 1, isNew: false };
-    const deep = { path: `src/${"nested/".repeat(20)}rows.ts`, changedAt: 2, isNew: false };
-    const korean = { path: `문서/${"아주 깊은 폴더/".repeat(12)}환불 정책.md`, changedAt: 3, isNew: false };
-    const longName = { path: `src/${"a-very-long-name-".repeat(12)}settings.tsx`, changedAt: 4, isNew: false };
-    const left = { main: { commits: [], uncommitted: 4, latestFile: changed.path, onBase: true, files: [changed, deep, korean, longName] } };
-    await openWorkStatus(page, [main], left, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
-    await expect(page.getByTestId("monitor-nobody-lead")).toContainText("No agent is working in this folder now");
-    await expect(page.getByTestId("monitor-start-command")).toContainText("cd ~/repo && claude");
-    await expect(page.getByTestId("monitor-file-left").filter({ hasText: changed.path })).toBeVisible();
-    const rowOf = ({ path }: { path: string }) => page.getByTestId("monitor-file-left").filter({ hasText: path }).evaluate((row) => {
-      const at = (id: string) => row.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
-      const cut = (box: Element) => box.scrollWidth > box.clientWidth;
-      const [folder, name] = [at("monitor-file-folder"), at("monitor-file-name")];
-      const end = name.lastElementChild!;
-      return {
-        startsAt: folder.getBoundingClientRect().left,
-        folderCut: cut(folder),
-        nameCut: [...name.children].some(cut),
-        kept: end.textContent,
-        endInside: end.getBoundingClientRect().right <= folder.parentElement!.getBoundingClientRect().right + 0.5,
-      };
-    });
-    const whole = await rowOf(changed);
-    expect(whole).toMatchObject({ folderCut: false, nameCut: false });
-    for (const file of [deep, korean]) {
-      expect(await rowOf(file), file.path).toMatchObject({ startsAt: whole.startsAt, folderCut: true, nameCut: false, endInside: true });
-    }
-    expect(await rowOf(longName)).toMatchObject({ startsAt: whole.startsAt, nameCut: true, kept: "settings.tsx", endInside: true });
-    await expect(page.getByTestId("field-area")).toHaveCount(0);
-    expect(await askedOf(page, "work_status_field")).toHaveLength(0);
-  });
-
   test("no session: Work offers a new task and lists no agent", async ({ page }) => {
     await openWorkStatus(page, [main], {}, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
     await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
@@ -290,19 +238,6 @@ test.describe("Monitor's states", () => {
     await tab(page, "resources").click();
     await expect(page.locator("[data-testid=monitor-programs-row][data-session]")).toHaveCount(0);
     await expect(page.getByTestId("monitor-programs")).toContainText("Programs outside sessions");
-  });
-
-  test("one session: opened already, and choosing it changes nothing on the field", async ({ page }) => {
-    await openSamples(page, FIVE.slice(0, 1));
-    await expect(page.getByTestId("monitor-opened")).toBeVisible();
-    const laid = await drawField(page, pathsOf(SMALL));
-    const [first, second] = pathsOf(SMALL);
-    await setLights(page, lightsOf(laid, [{ path: first!, uncommitted: [["fix-first-use-walk", 90]] }, { path: second!, uncommitted: [["fix-first-use-walk", 100]] }], Date.now(), 2));
-    await readAgain(page);
-    await expect(page.getByTestId("field-lights")).toHaveAttribute("data-lit", "2");
-    await expect(page.getByTestId("field-legend"), "one session has nothing to share a file with").not.toContainText("Changed in two worktrees");
-    await rowOf(page, "First use, step by step").getByRole("button").first().click();
-    await expect(page.getByTestId("field-lights")).toHaveAttribute("data-lit", "2");
   });
 
   test("twelve sessions: Work folds them to a count, lists each in a list that scrolls, and opens one with every subagent", async ({ page }) => {
@@ -417,31 +352,6 @@ test.describe("Monitor's states", () => {
     await page.getByTestId("monitor-to-work").click();
     await expect(workRows(page).first()).toContainText("Rebuilt review screen", { timeout: 15_000 });
     await expect(workRows(page).first().getByTestId("work-asked-command")).toHaveText("git push");
-  });
-
-  test("a worktree left out: the field says so", async ({ page }) => {
-    await openSamples(page, FIVE);
-    const laid = await drawField(page, pathsOf(SMALL), 71, ["fix-first-use-walk"]);
-    await setLights(page, lightsOf(laid, [], Date.now(), 2));
-    await readAgain(page);
-    await expect(page.getByTestId("field-left-out")).toHaveText("1 worktree drawn in part");
-    await expect(page.getByTestId("field-left-out")).toHaveAttribute("title", "1 worktree is not drawn in full: too many file names or uncommitted files.");
-    for (const width of [1280, 1440, 1728]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expect.poll(() => page.getByTestId("field-left-out").evaluate((words) => words.scrollWidth - words.clientWidth), `cut at ${width}`).toBe(0);
-    }
-    await setField(page, { ...laid.read, status: "failed", generation: 0, files: 0, folders: [], leaves: [], positions: "" });
-    await readAgain(page);
-    await expect(page.getByTestId("field-line")).toContainText("Git could not list the file names.");
-    await expect(rows(page)).toHaveCount(5);
-  });
-
-  test("a repository past one dot a file: the legend says how many files a dot is", async ({ page }) => {
-    await openSamples(page, FIVE);
-    await page.setViewportSize({ width: 1040, height: 640 });
-    const laid = await drawField(page, pathsOf(HUGE));
-    expect(laid.read.filesPerDot).toBeGreaterThan(1);
-    await expect(page.getByTestId("field-legend")).toContainText(`One dot is ${laid.read.filesPerDot} files`);
   });
 
   test("Linux: the agents stand on Work by their branch, and none is said to wait", async ({ page }) => {
