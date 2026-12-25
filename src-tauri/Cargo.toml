@@ -72,6 +72,7 @@ members = [
   "crates/terminal-host",
   "crates/started-work",
   "crates/task-changes",
+  "crates/control-tower",
   "crates/model-calls",
   "crates/changed-file",
 ]

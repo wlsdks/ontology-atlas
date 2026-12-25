@@ -1156,6 +1156,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "control-tower"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+]
+
+[[package]]
 name = "cookie"
 version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
