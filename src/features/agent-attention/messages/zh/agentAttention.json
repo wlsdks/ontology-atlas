@@ -25,9 +25,14 @@
       "title": "Atlas 通知已送达",
       "body": "智能体需要你时，Atlas 会这样提醒你。"
     },
+    "diskRuleOn": {
+      "title": "已开启构建缓存自动清理",
+      "body": "没有可清理的内容时，会在这里通知你。"
+    },
     "diskShort": {
       "title": "磁盘剩余 {free} GB",
-      "body": "Atlas 已无法再清除更多内容，构建可能很快会停止。"
+      "body": "Atlas 已无法再清除更多内容，构建可能很快会停止。",
+      "message": "磁盘剩余 {free} GB：没有可清理的构建缓存了"
     },
     "diskCleared": {
       "message": "已自动清除构建缓存，多出 {size} GB",
