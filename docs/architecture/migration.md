@@ -1384,3 +1384,13 @@ pass the door (S10).
   - The documents said, from reading the adapter's source, that Codex may write in `read-only` without a card.
     It did not in any run.
   - `CODEX_RUNS_WITHOUT_ASKING` stays off: a fix that ran in `workspace-write` could be narrowed only by a stop.
+- 2026-12-25: the first slice of S16 is built: the page answers no request of a hosted agent by a rule of its
+  own. The three it still let through (a read in the vault, a look into the code folder, an edit in a fix's own
+  worktree) are in `agent-writes`, and the page asks one operation, `agent_request_verdict`, in place of two
+  commands and a query.
+  - Rust places the files itself, from the session. The page used to carry that answer from one question to
+    the next.
+  - A request is judged as it comes, where only a read in the open folder is answered, and again when its turn
+    comes, because what the turn has removed may have changed by then.
+  - The page still reads the setting and the undo state, and a screen's own rule still runs first. Not built:
+    `turn-judge` and the mandate, the conversation actor, the protocol runner and its switch.
