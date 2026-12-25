@@ -379,6 +379,10 @@ takes none.
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
 
+*What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
+does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without
+it the crate's tests stop before the first one. `family_boundary.rs` refuses an area that lacks it.
+
 *Why this order.* Nothing leaves before what it stands on: `granted-vault`; the thin edges; `git-calls` and `connected-code`; then the
 areas on them, two at a time, since each edits the same shared lists; `agent-hosting`, `gray-area` and `vault-screens`; `automations`.
 Then the cuts inside. `model-calls` was first because the others stand on it, not for its gain.
