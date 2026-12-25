@@ -102,7 +102,7 @@ impl GrantedVault {
     /// path. Windows has no `openat`: a junction swapped in after the path was resolved, which is when
     /// `after_check` runs, is refused by the handle.
     #[cfg(windows)]
-    pub(crate) fn hold_folder(
+    pub fn hold_folder(
         &self,
         relative: &str,
         after_check: impl FnOnce(),

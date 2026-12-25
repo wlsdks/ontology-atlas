@@ -44,9 +44,12 @@ mod removal;
 mod remove_entry;
 mod save_over;
 mod scope;
-#[expect(
-    unsafe_code,
-    reason = "the one module that makes system calls with no safe wrapper"
+#[cfg_attr(
+    any(test, target_os = "macos", windows),
+    expect(
+        unsafe_code,
+        reason = "the one module that makes system calls with no safe wrapper"
+    )
 )]
 mod system_calls;
 mod temporary_files;

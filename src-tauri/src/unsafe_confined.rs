@@ -294,10 +294,12 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
     let (_, root) = sources.iter().find(|(file, _)| file == "lib.rs").unwrap();
     let root = without_spaces(root);
     assert!(root.contains("#![deny(unsafe_code)]"), "[R-DOC-4]");
-    let opened = root
-        .split_once("#[expect(unsafe_code,")
-        .expect("[R-DOC-4]")
-        .1;
+    let (before, opened) = root.split_once("expect(unsafe_code,").expect("[R-DOC-4]");
+    let (_, attribute) = before.rsplit_once("#[").expect("[R-DOC-4]");
+    assert!(
+        attribute.is_empty() || attribute.starts_with("cfg_attr("),
+        "[R-DOC-4] the lint is opened by `{attribute}`"
+    );
     let (_, module) = opened.split_once(")]").unwrap();
     assert!(module.starts_with("modsystem_calls;"), "[R-DOC-4]");
     let file_of = |site: &String| site.split(':').next().unwrap().to_string();
