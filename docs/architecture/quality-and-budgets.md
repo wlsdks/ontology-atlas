@@ -173,7 +173,7 @@ slice measures it first and may lower the number, never raise it without a line 
 
 Each starts in the slice that first lowers it. A count nobody has moved is not a gate, and one that is no
 gate yet is a plan. Those that are one compare a committed list of names with the code. What the lists hold
-now is not repeated here; the numbers are those at the start. `commands`, `modules` and `edges` take no new
+now is not repeated here; the numbers are those at the start. `commands`, `modules`, `edges` and `area_edges` take no new
 line (`pnpm architecture:check`, against the merge base), but for a command that takes a repository's turn.
 
 | Id | Count | At the start | Target | First lowered by |
@@ -194,6 +194,7 @@ line (`pnpm architecture:check`, against the merge base), but for a command that
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
 | **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |
 | **R16** | withdrawn: merged into R11, which counts the same modules in the same file | | | |
+| **R17** | the edges between the area crates, those still to leave the app included, in `area_edges` of the same file | 35 on 2026-12-25, one of them between crates that stand | no target: what is left keeps the areas side by side. An edge that is not listed fails; so does a listed one that two standing crates no longer have, and a test that takes a crate which stands on its own | S40 |
 
 **Why one ratchet for the app crate, and no rebuild budget.** *Problem:* the review asked whether
 two counts each solve an Atlas problem the other does not. *Alternatives:* keep R11, R16 and Q38;

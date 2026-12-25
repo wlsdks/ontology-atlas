@@ -348,6 +348,9 @@ kind. The walk of an open folder and the writes in it, the long spelling of a Wi
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window and
 finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
 
+**Which area crate may stand on which** is `area_edges` in `src-tauri/shrinking-lists.toml` (R17). It was written once, with the
+edges of the crates still to leave, and lets the areas leave side by side. Where the table above has an edge that the list does not, the list holds.
+
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
 

@@ -1,8 +1,9 @@
 # What the app crate still holds from before the catalogue. `crates/source-rules/tests/structure_rules.rs`
 # fails for what the code has and no list names, with what to do instead, and for a line whose code is
 # gone, with the command that takes it off here. It cannot tell a line typed here from an old one, so
-# `pnpm architecture:check` compares `commands`, `modules` and `edges` with the merge base and refuses a
-# line that joined. On the other lists a new line is the reviewer's to judge: `pnpm review:facts` shows it.
+# `pnpm architecture:check` compares `commands`, `modules`, `edges` and `area_edges` with the merge base and
+# refuses a line that joined. On the other lists a new line is the reviewer's to judge: `pnpm review:facts`
+# shows it.
 #
 #   commands   R1: the names `generate_handler!` in `src/lib.rs` answers, without those of
 #              `src/app_shell/`. One command may still join: a change of a repository, which takes its
@@ -16,6 +17,9 @@
 #              R-SER-1: types that crossed to the page before `#[wire(…)]`, each with its module and its old spelling
 #   modules    R11: the top-level modules, without `app_shell`, `transports` and `compositions`
 #   edges      R11: `a -> b` where the shipped code of module `a` names module `b`
+#   area_edges R17: `a -> b` where the area crate `a` may stand on the area crate `b`, also for crates that
+#              have not left the app crate yet, by their working names. `family_boundary.rs` holds it; a line
+#              whose edge is gone is taken off by hand
 #   unowned_reads
 #              R4: the modules of every shipped crate that list processes, run `git status` or open an
 #              agent program's session folder, which one fact owner is to do for all
@@ -558,6 +562,44 @@ edges = [
   "workarounds -> blocking",
   "workarounds -> git",
   "workarounds -> lower_hex",
+]
+
+area_edges = [
+  "agent-harness -> connected-code",
+  "agent-harness -> git-calls",
+  "agent-harness -> granted-vault",
+  "agent-hosting -> connected-code",
+  "agent-hosting -> git-calls",
+  "agent-hosting -> granted-vault",
+  "agent-hosting -> model-calls",
+  "agent-hosting -> workarounds",
+  "automations -> agent-harness",
+  "automations -> git-calls",
+  "automations -> granted-vault",
+  "automations -> vault-screens",
+  "connected-code -> granted-vault",
+  "git-calls -> granted-vault",
+  "git-review -> connected-code",
+  "git-review -> git-calls",
+  "git-review -> granted-vault",
+  "git-review -> model-calls",
+  "granted-vault -> model-calls",
+  "gray-area -> git-calls",
+  "gray-area -> git-review",
+  "gray-area -> granted-vault",
+  "source-library -> git-calls",
+  "source-library -> granted-vault",
+  "vault-agent -> git-calls",
+  "vault-agent -> granted-vault",
+  "vault-agent -> model-calls",
+  "vault-archives -> granted-vault",
+  "vault-screens -> git-calls",
+  "vault-screens -> git-review",
+  "vault-screens -> granted-vault",
+  "work-screen -> connected-code",
+  "work-screen -> git-calls",
+  "work-screen -> granted-vault",
+  "workarounds -> git-calls",
 ]
 
 unowned_reads = [
