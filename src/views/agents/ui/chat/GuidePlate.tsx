@@ -16,11 +16,12 @@ import { RowMenu } from './RowMenu';
 
 /**
  * An agent that installs and signs in by its own guide or a terminal: its chats use the sign-in its program has. `signIn` is what
- * that program just said; without it the list's own detection speaks.
+ * that program just said, and `isSignedOut` whether that was "nobody"; without it the list's own detection speaks.
  */
-export function GuidePlate({ entry, signIn, onAskAgain, onChecked, onOpenChat }: {
+export function GuidePlate({ entry, signIn, isSignedOut, onAskAgain, onChecked, onOpenChat }: {
   entry: ChatAgentEntry;
   signIn: SignInWords | null;
+  isSignedOut: boolean;
   /** Asks its program once more who is signed in; null where that is not asked. */
   onAskAgain: (() => void) | null;
   onChecked: () => void;
@@ -55,7 +56,9 @@ export function GuidePlate({ entry, signIn, onAskAgain, onChecked, onOpenChat }:
   }
 
   const asking = lane.reason === 'checking' || lane.reason === 'detecting';
-  const signedOut = lane.reason === 'signIn';
+  // A chat may lack Node.js as well; its own row says that, and the sign-in in a terminal does not wait for it.
+  const chatIsSignedOut = lane.reason === 'signIn';
+  const signedOut = chatIsSignedOut || isSignedOut;
   const { command } = authRepairOf(runtime.id);
   const state = (() => {
     if (signedOut) return t('accounts.signedOut');
@@ -64,7 +67,7 @@ export function GuidePlate({ entry, signIn, onAskAgain, onChecked, onOpenChat }:
     return lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${lane.reason}`);
   })();
   const chat = (() => {
-    if (signedOut) return t('chat.guideFirst', { agent: entry.label });
+    if (chatIsSignedOut) return t('chat.guideFirst', { agent: entry.label });
     if (asking) return <Asking>{t(`board.chat.${lane.reason}`)}</Asking>;
     if (lane.action === 'check') return t(lane.reason === 'needsNode' ? 'chat.next.needsNode.body' : 'chat.next.needsUv.body');
     return lane.reason === 'loginUnconfirmed' ? t('chat.next.loginUnconfirmed.body') : t('accounts.chatSentence.same', { agent: entry.label });

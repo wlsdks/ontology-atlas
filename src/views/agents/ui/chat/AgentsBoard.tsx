@@ -83,6 +83,7 @@ export function AgentsBoard({ list, finding, mcpClients, above, onOpenChat, onOp
               key={entry.id}
               entry={entry}
               signIn={codex ? words.signIn(codex.signIn, null, 'codex') : null}
+              isSignedOut={codex?.signIn.is === 'signedOut'}
               onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
               onChecked={afresh}
               onOpenChat={onOpenChat}
