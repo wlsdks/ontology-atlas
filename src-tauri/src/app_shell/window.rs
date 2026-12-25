@@ -261,6 +261,9 @@ fn sanitize_window_geometry(
 
 pub(crate) fn show_main_window(app: &AppHandle) {
     if stays_out_of_sight() {
+        if super::closed_window::brings_back(app) {
+            crate::prepare_main_window(app);
+        }
         #[cfg(target_os = "macos")]
         show_main_window_unseen(app);
         return;
@@ -268,6 +271,9 @@ pub(crate) fn show_main_window(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = app.show();
 
+    if super::closed_window::brings_back(app) {
+        crate::prepare_main_window(app);
+    }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = window.unminimize();
         let _ = window.show();

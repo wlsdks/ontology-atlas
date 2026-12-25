@@ -451,6 +451,7 @@ pub fn run() {
         .manage(source_search::SourceSearches::default())
         .manage(transports::page::PageStreams::default())
         .manage(workarounds::count::CountCache::default())
+        .manage(app_shell::closed_window::ClosedWindow::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
@@ -600,30 +601,7 @@ pub fn run() {
                     "enabled"
                 }
             ));
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                // Its presence at setup separates a restored window from the config default.
-                let saved = if verify_webview {
-                    None
-                } else {
-                    read_saved_window_state(app.handle())
-                };
-                let source = match (verify_webview, saved.is_some()) {
-                    (true, _) => GEOMETRY_SOURCE_HARNESS,
-                    (false, true) => GEOMETRY_SOURCE_RESTORED,
-                    (false, false) => GEOMETRY_SOURCE_DEFAULT,
-                };
-                fit_main_window_to_display(&window, saved, source);
-            }
-            place_main_window_buttons(app.handle());
-
-            #[cfg(target_os = "macos")]
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                let diagnostic_default_pacing = map_entry_diagnostic::default_pacing_from_env();
-                map_entry_diagnostic::write_pacing_metadata(diagnostic_default_pacing);
-                if !diagnostic_default_pacing {
-                    disable_webview_frame_rate_cap(&window);
-                }
-            }
+            prepare_main_window(app.handle());
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
@@ -992,8 +970,9 @@ pub fn run() {
         app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
     }
     app.run(|app_handle, event| {
+        let stays = app_shell::closed_window::stays();
         let door = app_handle.state::<act_door::Door>();
-        let cut_short = shut_down(shutdown_for(&event), &door, || {
+        let cut_short = shut_down(shutdown_for(&event, stays), &door, || {
             // First, so that a delete under way ends before its next file and not with the drain's limit.
             work_status::build_output::stop_on_exit(app_handle);
             llm::end_requests_of(None);
@@ -1031,8 +1010,15 @@ enum Shutdown {
     StopAgentsAndFinishWork,
 }
 
-fn shutdown_for(event: &RunEvent) -> Shutdown {
+/// Whether this is only the last window going, which nobody asked the app to end for.
+const fn is_only_the_window(event: &RunEvent) -> bool {
+    matches!(event, RunEvent::ExitRequested { code: None, .. })
+}
+
+/// `stays` says that closing the window leaves the app running.
+fn shutdown_for(event: &RunEvent, stays: bool) -> Shutdown {
     match event {
+        _ if stays && is_only_the_window(event) => Shutdown::None,
         RunEvent::ExitRequested { .. } => Shutdown::StopAgents,
         RunEvent::Exit => Shutdown::StopAgentsAndFinishWork,
         _ => Shutdown::None,
@@ -1126,8 +1112,43 @@ fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) 
     }
 }
 
+/// Fits a window that was just made to its display, before it is shown.
+pub(crate) fn prepare_main_window(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    let is_measured = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
+    // Its presence separates a restored window from the config default.
+    let saved = if is_measured {
+        None
+    } else {
+        read_saved_window_state(app)
+    };
+    let source = match (is_measured, saved.is_some()) {
+        (true, _) => GEOMETRY_SOURCE_HARNESS,
+        (false, true) => GEOMETRY_SOURCE_RESTORED,
+        (false, false) => GEOMETRY_SOURCE_DEFAULT,
+    };
+    fit_main_window_to_display(&window, saved, source);
+    place_main_window_buttons(app);
+
+    #[cfg(target_os = "macos")]
+    {
+        let diagnostic_default_pacing = map_entry_diagnostic::default_pacing_from_env();
+        map_entry_diagnostic::write_pacing_metadata(diagnostic_default_pacing);
+        if !diagnostic_default_pacing {
+            disable_webview_frame_rate_cap(&window);
+        }
+    }
+}
+
 fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
     match event {
+        RunEvent::ExitRequested { ref api, .. }
+            if app_shell::closed_window::stays() && is_only_the_window(&event) =>
+        {
+            api.prevent_exit();
+        }
         RunEvent::Ready => {
             show_main_window(app_handle);
             apply_verify_window_size(app_handle);
@@ -1150,13 +1171,18 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 | tauri::WindowEvent::ThemeChanged(_),
             ..
         } if label == MAIN_WINDOW_LABEL => place_main_window_buttons(app_handle),
-        // Closing the one window ends the app.
+        // Closing the one window ends the app, or gives its page back.
         RunEvent::WindowEvent {
             label,
             event: tauri::WindowEvent::CloseRequested { api, .. },
             ..
         } if label == MAIN_WINDOW_LABEL => {
-            if !app_shell::quit::may_end_now(app_handle) {
+            let stands = if app_shell::closed_window::stays() {
+                app_shell::closed_window::hides(app_handle)
+            } else {
+                !app_shell::quit::may_end_now(app_handle)
+            };
+            if stands {
                 api.prevent_close();
             }
         }
@@ -1177,6 +1203,12 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             acp::conversations::Conversations::of(app_handle).window_closed(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
+            if app_shell::closed_window::stays() && label == MAIN_WINDOW_LABEL {
+                app_handle
+                    .state::<app_shell::quit::QuitQuestion>()
+                    .forget_page();
+                app_shell::closed_window::page_went(app_handle);
+            }
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
@@ -1215,16 +1247,20 @@ mod shutdown_tests {
     #[test]
     fn exit_stops_agents_and_waits_for_running_work() {
         assert_eq!(
-            shutdown_for(&RunEvent::Exit),
+            shutdown_for(&RunEvent::Exit, true),
             Shutdown::StopAgentsAndFinishWork
         );
-        assert_eq!(shutdown_for(&RunEvent::Ready), Shutdown::None);
+        assert_eq!(shutdown_for(&RunEvent::Ready, false), Shutdown::None);
         let mut stopped = false;
         assert!(!crate::blocking::is_closing());
         assert_eq!(
-            shut_down(shutdown_for(&RunEvent::Exit), &Door::default(), || {
-                stopped = true;
-            }),
+            shut_down(
+                shutdown_for(&RunEvent::Exit, true),
+                &Door::default(),
+                || {
+                    stopped = true;
+                }
+            ),
             CutShort::NOTHING
         );
         assert!(stopped);
@@ -1234,13 +1270,28 @@ mod shutdown_tests {
         );
     }
 
+    /// An `ExitRequested` cannot be made in a test, so what it is told apart by stands in the code.
+    #[test]
+    fn an_exit_ends_the_app_whether_or_not_it_outlives_its_window() {
+        for stays in [true, false] {
+            assert_eq!(
+                shutdown_for(&RunEvent::Exit, stays),
+                Shutdown::StopAgentsAndFinishWork
+            );
+        }
+    }
+
     #[test]
     fn a_non_exit_event_leaves_work_running() {
         let mut stopped = false;
         assert_eq!(
-            shut_down(shutdown_for(&RunEvent::Ready), &Door::default(), || {
-                stopped = true;
-            }),
+            shut_down(
+                shutdown_for(&RunEvent::Ready, false),
+                &Door::default(),
+                || {
+                    stopped = true;
+                }
+            ),
             CutShort::NOTHING
         );
         assert!(!stopped);
@@ -1257,7 +1308,7 @@ mod shutdown_tests {
         let lines = code.lines().map(str::trim);
         let code: String = lines.filter(|line| !line.starts_with("//")).collect();
         let first = [
-            "shutdown_for(&event), &door, || {",
+            "shutdown_for(&event, stays), &door, || {",
             "work_status::build_output::stop_on_exit(app_handle);",
         ];
         assert!(
@@ -1296,7 +1347,11 @@ mod shutdown_tests {
         let (code, _) = include_str!("lib.rs")
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
-        assert!(!code.contains("prevent_exit"));
+        // But for the one event that is no quit, which `shutdown_for` lets pass.
+        assert_eq!(code.matches("prevent_exit").count(), 1);
+        let only = "RunEvent::ExitRequested{refapi,..}ifapp_shell::closed_window::stays()&&is_only_the_window(&event)=>{api.prevent_exit();}";
+        let code: String = code.split_whitespace().collect();
+        assert!(code.contains(only));
         assert_eq!(code.matches("setups.stop_all()").count(), 1);
     }
 
@@ -1309,9 +1364,8 @@ mod shutdown_tests {
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
         let code: String = code.split_whitespace().collect();
-        let the_apps_door =
-            ".run(|app_handle,event|{letdoor=app_handle.state::<act_door::Door>();letcut_short=";
-        let call = ["shut_down(", "shutdown_for(&event),&door,"].concat();
+        let the_apps_door = ".run(|app_handle,event|{letstays=app_shell::closed_window::stays();letdoor=app_handle.state::<act_door::Door>();letcut_short=";
+        let call = ["shut_down(", "shutdown_for(&event,stays),&door,"].concat();
         assert!(
             code.contains(&[the_apps_door, &call].concat()),
             "the event loop no longer hands each event to the shutdown step"

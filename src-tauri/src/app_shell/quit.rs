@@ -108,6 +108,11 @@ impl QuitQuestion {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Whether the page holds words or runs something that would end with it.
+    pub(crate) fn holds(&self) -> bool {
+        self.standing().holds_words
+    }
+
     /// A page that loads again holds no words and shows no question.
     pub(crate) fn forget_page(&self) {
         let mut standing = self.standing();
@@ -153,8 +158,15 @@ pub(crate) fn may_end_now(app: &AppHandle) -> bool {
 
 /// The page holds words that end with the app, or no longer does.
 #[tauri::command]
-pub(crate) fn quit_words_held(quit: State<'_, QuitQuestion>, held: bool) {
+pub(crate) fn quit_words_held<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    quit: State<'_, QuitQuestion>,
+    held: bool,
+) {
     quit.standing().holds_words = held;
+    if !held {
+        super::closed_window::nothing_held(&app);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
@@ -293,13 +305,15 @@ mod tests {
     fn words_hold_a_quit_until_the_page_lets_them_go() {
         let app = tauri::test::mock_app();
         app.manage(QuitQuestion::default());
+        app.manage(super::super::closed_window::ClosedWindow::default());
         let press = || {
             let quit = app.state::<QuitQuestion>();
             quit.standing().press(Instant::now())
         };
-        quit_words_held(app.state(), true);
+        let tell = |held| quit_words_held(app.handle().clone(), app.state(), held);
+        tell(true);
         assert_eq!(press(), Press::Ask(1));
-        quit_words_held(app.state(), false);
+        tell(false);
         assert_eq!(press(), Press::Quit);
     }
 
@@ -322,7 +336,7 @@ mod tests {
         for road in [
             ".menu(app_shell::quit::app_menu)",
             ".on_menu_event(app_shell::quit::answer_menu)",
-            "if!app_shell::quit::may_end_now(app_handle){api.prevent_close();}",
+            "letstands=ifapp_shell::closed_window::stays(){app_shell::closed_window::hides(app_handle)}else{!app_shell::quit::may_end_now(app_handle)};ifstands{api.prevent_close();}",
             ".state::<app_shell::quit::QuitQuestion>().forget_page()",
         ] {
             assert!(app.contains(road), "{road} is gone from the app");
