@@ -148,12 +148,6 @@ impl Model {
     }
 }
 
-impl Drop for Talk {
-    fn drop(&mut self) {
-        self.desk.terminals.end(&self.id).unwrap_or_default();
-    }
-}
-
 struct Talk {
     desk: Desk,
     screen: Screen,

@@ -1748,7 +1748,7 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     let stays = format!(
-        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"pid=$$=\\r\\n\";\nsleep 60;\n"
+        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"shell=\", getppid, \"=\\r\\npid=$$=\\r\\n\";\nsleep 60;\n"
     );
     desk.program("claude", &stays);
     desk.starts_with("trap '' HUP TERM");
@@ -1774,9 +1774,9 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     assert!(folder.exists());
     let still_run = desk.terminals.end_all();
     let is_left = folder.exists();
-    let pid = value("pid=").unwrap();
+    // Its shell first, which goes on to another one otherwise.
     std::process::Command::new("/bin/kill")
-        .args(["-9", &pid])
+        .args(["-9", &value("shell=").unwrap(), &value("pid=").unwrap()])
         .status()
         .unwrap();
     assert!(still_run.is_some_and(|count| count > 0), "it ended");
@@ -1842,7 +1842,6 @@ fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
     assert!(desk.terminals.asks().is_empty());
     assert_eq!(answered(second), Answered::NotWaiting);
     screen.wait_for("two: typed");
-    desk.terminals.end(&id).unwrap();
 }
 
 #[test]
@@ -1872,14 +1871,11 @@ fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
     let desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
-    let claude = desk.open(Program::Claude(a_start()));
-    desk.watch(&claude).wait_for("not handed over");
+    let screen = desk.watch(&desk.open(Program::Claude(a_start())));
+    screen.wait_for("not handed over");
     let (id, screen) = desk.shell();
     desk.run(&id, "echo \"[${ATLAS_SETTINGS-none}]\"");
     screen.wait_for("[none]");
-    for one in [claude, id] {
-        desk.terminals.end(&one).unwrap();
-    }
 }
 
 mod real_claude_code;
