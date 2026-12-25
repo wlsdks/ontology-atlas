@@ -562,7 +562,7 @@
       "timedOut": "The folder was not ready within 2 minutes, so Atlas stopped. Your text is still here.",
       "stopped": "You ended this while it was starting. Your text is still here.",
       "repositoryBusy": "Another change of this repository was still going on after 30 seconds, so nothing was made. Your text is still here.",
-      "folderGone": "The folder of this task is gone. Take it off the list and start a new task.",
+      "folderGone": "The folder of this task is not at its place. It may have been moved or deleted. Put it back to go on, or take the task off the list.",
       "busy": "The folder or Claude Code is still being prepared. Try again in a moment.",
       "agentRuns": "Claude Code already runs in another terminal of this task. Go on in that tab.",
       "unknown": "This task is no longer on the list. Its folder and branch are still there, so start a new task.",
@@ -630,8 +630,8 @@
     "nameTooLong": "A name can hold {max} characters. This one has {count}.",
     "stayedListed": "Could not be taken off",
     "place": {
-      "gone": "The folder of this task is gone. What was committed is still on its branch, and stays there when you take the task off the list.",
-      "goneWithBranch": "The folder and the branch of this task are both gone. You can take it off the list.",
+      "gone": "The folder is not at its place. It may have been moved or deleted. If it was moved, put it back at the path below and this task can go on. What was committed is on the branch below.",
+      "goneWithBranch": "The folder is not at its place, and its branch is gone too. The folder may have been moved or deleted. If nothing of it is needed, take the task off the list.",
       "moved": "The folder of this task was moved. The conversation can go on only in the first place. Run this command in a terminal to move the folder back.",
       "replaced": "Git no longer counts what is at this place as the folder of this task. Atlas changed nothing in it. Take the task off the list and start a new one.",
       "unfinished": "The folder was not finished, so files may be missing. Take the task off the list and start a new one.",
@@ -640,7 +640,7 @@
       "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue."
     },
     "placeWord": {
-      "gone": "Folder gone",
+      "gone": "Folder not in place",
       "moved": "Folder moved",
       "replaced": "Not its folder any more",
       "unfinished": "Folder not finished",

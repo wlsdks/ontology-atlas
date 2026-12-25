@@ -24,8 +24,9 @@ export function usePlaceWords(): (task: Pick<StartedTask, 'repository' | 'folder
   const t = useTranslations('workStatus.startWork');
   return ({ repository, folder, branch }, place) => {
     switch (place.is) {
+      // Git lists a folder moved by hand as it lists a deleted one, so the words hold for both.
       case 'gone':
-        return { short: t('placeWord.gone'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.gone'), lines: [branch] } : { text: t('place.goneWithBranch'), lines: [] }) };
+        return { short: t('placeWord.gone'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.gone'), lines: [folder, branch] } : { text: t('place.goneWithBranch'), lines: [folder] }) };
       case 'moved':
         return { short: t('placeWord.moved'), text: t('place.moved'), lines: [`git -C ${quoted(repository)} worktree move ${quoted(place.to)} ${quoted(folder)}`], next: 'copy' };
       case 'notItsCheckout':

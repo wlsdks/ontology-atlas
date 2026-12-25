@@ -338,6 +338,17 @@ it('says in the row that a task could not be taken off', async () => {
   expect(screen.getByTestId('work-resting')).toHaveTextContent(words.fail.lineStays);
 });
 
+it('says of a missing folder that it may have been moved, where it belongs and what holds the commits, and goes on once it is back', async () => {
+  await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
+  const said = screen.getByTestId('work-resting');
+  expect(said).toHaveTextContent(/moved or deleted/);
+  expect([...said.querySelectorAll('pre')].map((line) => line.textContent).join('\n')).toBe('/sample/refund-notes\nrefund-notes');
+  cleanup();
+  await drawKept({ place: { is: 'there' } });
+  expect(screen.getByTestId('work-continue')).toBeVisible();
+  expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
+});
+
 it('says nothing of a folder that is gone when its task is taken off', async () => {
   await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
   fireEvent.click(screen.getByTestId('work-take-off-lost'));
