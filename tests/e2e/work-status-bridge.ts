@@ -9,6 +9,7 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
+import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
 
@@ -128,6 +129,8 @@ export interface BridgeCalls {
 export type CommandLineAnswer = Pick<CommandLineRead, "line" | "push">;
 
 export interface OpenOptions {
+  /** The system Rust answers for; macOS by default. On Linux it tells each agent's program and worktree, and no session list, step, file pulse or load, so those options count for nothing. */
+  system?: "macos" | "linux";
   /** The first answer of the file-change pulse; `null` answers as a system without one. */
   pulse?: FilePulseRead | null;
   /** The first load sample; `{ kind: "unknown", why: "no-source" }` answers as a system without load. */
@@ -140,6 +143,8 @@ export interface OpenOptions {
   buildOutput?: BuildOutputRead;
   /** What the session list says from the first read. */
   sessions?: AgentSessionRow[];
+  /** The tasks started in Atlas, as `started_work_list` answers them; none by default. */
+  tasks?: StartedTask[];
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -161,6 +166,8 @@ interface InitArgs {
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
   buildOutput: BuildOutputRead;
   sessions: AgentSessionRow[];
+  sessionStatus: AgentSessionsReadStatus;
+  tasks: StartedTask[];
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
@@ -173,24 +180,27 @@ interface InitArgs {
  * calls this alone before it.
  */
 export async function installWorkStatusBridge(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
+  const isLinux = options.system === "linux";
   const args: InitArgs = {
     readStatus: options.readStatus ?? "ready",
     initial: rows,
     reads: activity,
-    pulse: options.pulse !== undefined ? options.pulse : { worktrees: {} },
-    load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
+    pulse: isLinux ? null : options.pulse !== undefined ? options.pulse : { worktrees: {} },
+    load: isLinux ? { kind: "unknown", why: "no-source" } : options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
-    sessions: options.sessions ?? [],
+    sessions: isLinux ? [] : (options.sessions ?? []),
+    sessionStatus: isLinux ? "unsupported" : "read",
+    tasks: options.tasks ?? [],
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
-    monitor: monitorAnswers(),
+    monitor: { ...monitorAnswers(), ...(isLinux ? { trail: null } : null) },
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionStatus, tasks, root, commandLines, over, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
-    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
+    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
@@ -390,9 +400,25 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
     };
 
+    /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
+    const startedWork: Record<string, (args: Args) => unknown> = {
+      started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
+      started_work_preview: ({ branch }) => ({
+        is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
+        from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
+      }),
+      terminal_attach: () => 1,
+      terminal_detach: () => null,
+      terminal_resize: () => null,
+      terminal_drawn: () => null,
+      // Whether quitting must ask here first, for terminals that run and words not sent.
+      quit_words_held: () => null,
+    };
+
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
+      if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
@@ -524,6 +550,15 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.getByTestId("work-status-choose").click();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
+}
+
+/** Goes to one of the views beside Work. On macOS Work has no tabs, so its own way there is the line of this computer. */
+export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
+  const tab = page.getByTestId(`monitor-tab-${view}`);
+  await tab.or(page.getByTestId("work-computer")).click();
+  await tab.click();
+  // The tab bar moves the focus to the selected tab as it draws it, so what follows waits for that.
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 export const setRows = (page: Page, next: Row[]) =>
@@ -832,7 +867,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
   return { rows, activity, sessions, load, pulse, pushFolder: `${root}/.claude/worktrees/${idOf(PUSH_BRANCH)}` };
 }
 
-/** Opens Running on picture D's data with the waiting agent an outside Claude Code in iTerm. */
+/** Opens Work on picture D's data with the waiting agent an outside Claude Code in iTerm. */
 export async function openPictureD(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
   const picture = pictureD(options.nowMs ?? Date.now(), { asks: "outside", root: options.root });
   await openWorkStatus(page, picture.rows, picture.activity, { width: 1440, height: 900, ...options, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
@@ -912,7 +947,7 @@ export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   };
 }
 
-/** Opens Monitor on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
+/** Opens Work on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
 export async function openMonitorFour(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
   const four = monitorFour(options.nowMs ?? Date.now(), options.root);
   await openWorkStatus(page, four.rows, four.activity, { width: 1440, height: 900, ...options, sessions: four.sessions, load: four.load, pulse: four.pulse });

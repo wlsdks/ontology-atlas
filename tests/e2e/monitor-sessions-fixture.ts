@@ -1,7 +1,7 @@
 import { mainRow, row, stepsAt, subagentAt, REPO_ROOT, type Activity, type Row, type StepFixture, type SubagentFixture } from "./work-status-bridge";
 import type { AgentSessionRow, AgentSessionState, TerminalProgram } from "../../src/shared/contract/work-status";
 
-/** One session in a worktree of its own, for Monitor's Sessions tab. */
+/** One session in a worktree of its own, for Work. */
 export interface SampleSession {
   branch: string;
   pid: number;

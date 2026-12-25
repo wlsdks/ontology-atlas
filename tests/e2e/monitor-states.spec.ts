@@ -5,11 +5,12 @@ import { HUGE, SMALL, layOut, lightsOf, pathsOf } from "./monitor-field-fixture"
 import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-fixture";
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
-import { REPO_ROOT, askedOf, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openWorkStatus, setField, setHidden, setLights, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
+import { elsewhereRowOf, openElsewhere, workRows } from "./work-screen-fixture";
+import { REPO_ROOT, askedOf, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setField, setHidden, setLights, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /**
- * Every state of Monitor's frame (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
- * stubbed: with no repository there is no toolbar, and with one a figure that was not read is a
+ * Every state of Work and the views beside it (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
+ * stubbed, on Linux with the Sessions tab in place of Work: with no repository there is no toolbar, and with one a figure that was not read is a
  * word. The largest repository's dots are measured in `src-tauri/src/work_status/field`, and every
  * answer to a stop in `monitor-resources.spec.ts`.
  */
@@ -28,7 +29,7 @@ async function openFour(page: Page, options: OpenOptions = {}) {
   return four;
 }
 
-/** Opens Monitor on invented sessions of the approved pictures' repository. */
+/** Opens Work on invented sessions of the approved pictures' repository. */
 async function openSamples(page: Page, samples: readonly SampleSession[], options: OpenOptions = {}) {
   const world = monitorWorld(Date.now(), samples);
   await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load: CALM, ...options });
@@ -53,7 +54,7 @@ const rows = (page: Page) => page.getByTestId("monitor-row");
 const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const pill = (page: Page) => page.getByTestId("monitor-waiting-pill");
 
-test.describe("Monitor's states", () => {
+test.describe("Work's states", () => {
   failOnConsoleNoise();
 
   test("no folder: the choice alone, with no toolbar", async ({ page }) => {
@@ -81,7 +82,7 @@ test.describe("Monitor's states", () => {
 
   test("reading: the labels stand without a figure", async ({ page }) => {
     await openFour(page);
-    await expect(vitals(page)).toContainText(A_FIGURE);
+    await expect(page.getByTestId("work-computer")).toContainText(A_FIGURE);
     // Another folder is chosen and its first read has not answered.
     await page.evaluate((other) => {
       const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
@@ -92,8 +93,10 @@ test.describe("Monitor's states", () => {
       };
     }, `${REPO_ROOT}-two`);
     await page.getByTestId("work-status-choose").click();
-    await expect(vitals(page)).toHaveText("CPUMemoryPorts");
+    await expect(page.getByTestId("work-computer")).toHaveText("This computer");
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
+    await openView(page, "resources");
+    await expect(vitals(page)).toHaveText("CPUMemoryPorts");
     await expect(tab(page, "sessions"), "no count is known yet").toHaveText("Sessions");
     await tab(page, "worktrees").click();
     await expect(page.getByTestId("monitor-worktrees")).toHaveText("Reading");
@@ -101,6 +104,8 @@ test.describe("Monitor's states", () => {
 
   test("a failed read: words, one spoken line, and the figures return with the next sample", async ({ page }) => {
     const four = await openFour(page, { load: failedLoad });
+    await expect(page.getByTestId("work-computer")).toHaveText("This computerCPU not readMemory not read");
+    await openView(page, "worktrees");
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
     await setLoad(page, four.load);
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/4\.5\s*\/\s*12/, { timeout: 15_000 });
@@ -109,6 +114,7 @@ test.describe("Monitor's states", () => {
   test("a sample without ports: only the ports say so", async ({ page }) => {
     const { load } = monitorFour(Date.now());
     await openFour(page, { load: { ...load, ports: null } });
+    await openView(page, "worktrees");
     await expect(vitals(page).locator('[data-vital="ports"]')).toHaveText("Ports not read");
     await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/24\s*\/\s*32/);
   });
@@ -116,11 +122,13 @@ test.describe("Monitor's states", () => {
   test("no port: a read zero is a figure", async ({ page }) => {
     const { load } = monitorFour(Date.now());
     await openFour(page, { load: { ...load, ports: [] } });
+    await openView(page, "worktrees");
     await expect(vitals(page).getByRole("button", { name: "Ports 0" })).toBeVisible();
   });
 
   test("the session list off: the page says so and the figures stand", async ({ page }) => {
     await openFour(page);
+    await openView(page, "worktrees");
     await page.getByTestId("work-status-reads-open").click();
     await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "Off" }).click();
     await page.keyboard.press("Escape");
@@ -131,6 +139,7 @@ test.describe("Monitor's states", () => {
 
   test("hidden, then back: the last figures stay with their age and the ports go", async ({ page }) => {
     const four = await openFour(page);
+    await openView(page, "worktrees");
     await expect(vitals(page).locator('[data-vital="cpu"]')).toHaveAttribute("data-vital-state", "read");
     await setHidden(page, true);
     await page.evaluate(() => {
@@ -152,25 +161,25 @@ test.describe("Monitor's states", () => {
     const { rows, activity } = monitorFour(Date.now());
     const unread = { ...activity["feat-chart-colors"], uncommitted: null as unknown as number };
     await openFour(page);
-    await tab(page, "worktrees").click();
+    await openView(page, "worktrees");
     const line = (id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
     await expect(line("feat-export-csv")).toHaveAttribute("data-left", "files");
     await expect(line("feat-export-csv")).toContainText("2 not committed");
     await expect(line("feat-export-csv"), "files left do not hide the last commit").toContainText("last commit 15 min ago");
-    await expect(line("feat-export-csv"), "the same time as on Sessions").toContainText(/running (\d+ s|1 min)/);
+    await expect(line("feat-export-csv"), "the same time as on Work").toContainText(/running (\d+ s|1 min)/);
     await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
     await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");
     await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Clean up merged");
 
     await page.goto("about:blank");
     await openWorkStatus(page, rows, { ...activity, "feat-chart-colors": unread }, { width: 1440, height: 900 });
-    await tab(page, "worktrees").click();
+    await openView(page, "worktrees");
     await expect(page.getByTestId("worktree-group-unfinished").locator('[data-worktree-id="feat-chart-colors"]')).toContainText("Not read");
   });
 
   test("only the main checkout: one line says so", async ({ page }) => {
     await openWorkStatus(page, [main], {}, { width: 1440, height: 900 });
-    await tab(page, "worktrees").click();
+    await openView(page, "worktrees");
     await expect(page.getByTestId("monitor-only-main")).toHaveText("Only the main checkout is here");
     await expect(page.getByTestId("work-status-cleanup")).toHaveCount(0);
   });
@@ -189,7 +198,7 @@ test.describe("Monitor's states", () => {
 
   test("Linux: Timeline and Resources say what is not read, and Worktrees is whole", async ({ page }) => {
     const { rows } = monitorFour(Date.now());
-    await openFour(page, { load: NO_SOURCE, pulse: null });
+    await openFour(page, { system: "linux" });
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
     expect(await vitals(page).textContent()).not.toMatch(A_FIGURE);
     for (const key of ["timeline", "resources"]) {
@@ -204,7 +213,7 @@ test.describe("Monitor's states", () => {
 
   test("Linux with load switched off: still says what Atlas reads there, never that turning it on would help", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("atlas.workStatus.loadRead", "off"));
-    await openFour(page, { load: NO_SOURCE, pulse: null });
+    await openFour(page, { system: "linux" });
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
     await expect(page.getByText("On Linux, Atlas reads which agent works in which worktree")).toBeVisible();
     for (const key of ["timeline", "resources"]) {
@@ -236,13 +245,13 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
   });
 
-  test("no session: how to start one and what is left behind, without the field, and this computer on its own", async ({ page }) => {
+  test("Linux, no session: how to start one and what is left behind, without the field", async ({ page }) => {
     const changed = { path: "src/export/rows.ts", changedAt: 1, isNew: false };
     const deep = { path: `src/${"nested/".repeat(20)}rows.ts`, changedAt: 2, isNew: false };
     const korean = { path: `문서/${"아주 깊은 폴더/".repeat(12)}환불 정책.md`, changedAt: 3, isNew: false };
     const longName = { path: `src/${"a-very-long-name-".repeat(12)}settings.tsx`, changedAt: 4, isNew: false };
     const left = { main: { commits: [], uncommitted: 4, latestFile: changed.path, onBase: true, files: [changed, deep, korean, longName] } };
-    await openWorkStatus(page, [main], left, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
+    await openWorkStatus(page, [main], left, { width: 1440, height: 900, system: "linux" });
     await expect(page.getByTestId("monitor-nobody-lead")).toContainText("No agent is working in this folder now");
     await expect(page.getByTestId("monitor-start-command")).toContainText("cd ~/repo && claude");
     await expect(page.getByTestId("monitor-file-left").filter({ hasText: changed.path })).toBeVisible();
@@ -267,6 +276,14 @@ test.describe("Monitor's states", () => {
     expect(await rowOf(longName)).toMatchObject({ startsAt: whole.startsAt, nameCut: true, kept: "settings.tsx", endInside: true });
     await expect(page.getByTestId("field-area")).toHaveCount(0);
     expect(await askedOf(page, "work_status_field")).toHaveLength(0);
+  });
+
+  test("no session: the box for a new task has the focus, and this computer stands on its own", async ({ page }) => {
+    await openWorkStatus(page, [main], {}, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
+    await expect(page.getByTestId("work-box-text")).toBeFocused();
+    await expect(workRows(page)).toHaveCount(0);
+    await expect(page.getByTestId("work-elsewhere")).toHaveCount(0);
+    await openView(page, "resources");
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(A_FIGURE);
     await tab(page, "timeline").click();
     await expect(page.getByTestId("timeline-watch")).toHaveCount(1);
@@ -275,46 +292,54 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("monitor-programs")).toContainText("Programs outside sessions");
   });
 
-  test("one session: opened already, and choosing it changes nothing on the field", async ({ page }) => {
-    await openSamples(page, FIVE.slice(0, 1));
+  test("Linux, one session: opened already, and choosing it changes nothing on the field", async ({ page }) => {
+    await openSamples(page, FIVE.slice(0, 1), { system: "linux" });
     await expect(page.getByTestId("monitor-opened")).toBeVisible();
     const laid = await drawField(page, pathsOf(SMALL));
     const [first, second] = pathsOf(SMALL);
-    await setLights(page, lightsOf(laid, [{ path: first!, opened: [[501, 90]] }, { path: second!, uncommitted: [["fix-first-use-walk", 100]] }], Date.now(), 2));
+    await setLights(page, lightsOf(laid, [{ path: first!, uncommitted: [["fix-first-use-walk", 90]] }, { path: second!, uncommitted: [["fix-first-use-walk", 100]] }], Date.now(), 2));
     await readAgain(page);
     await expect(page.getByTestId("field-lights")).toHaveAttribute("data-lit", "2");
     await expect(page.getByTestId("field-legend"), "one session has nothing to share a file with").not.toContainText("Changed in two worktrees");
-    await rowOf(page, "First use, step by step").getByRole("button").first().click();
+    await rowOf(page, "fix/first-use-walk").getByRole("button").first().click();
     await expect(page.getByTestId("field-lights")).toHaveAttribute("data-lit", "2");
   });
 
-  test("twelve sessions: two lines a row, subagents as a count, and the lists scroll", async ({ page }) => {
-    await openSamples(page, TWELVE, { load: TWELVE_LOADED });
+  const scrolls = (page: Page, testId: string) => page.getByTestId(testId).evaluate((list) => {
+    list.scrollTop = 9_999;
+    return list.scrollTop > 0 && list.scrollHeight > list.clientHeight;
+  });
+
+  test("Linux, twelve sessions: every row stands, few in colour, and the list scrolls", async ({ page }) => {
+    await openSamples(page, TWELVE, { system: "linux" });
     await expect(rows(page)).toHaveCount(12);
-    await expect(rowOf(page, "Move the layout to Rust")).toContainText("8");
-    await expect(page.getByTestId("monitor-subagent")).toHaveCount(0);
-    const scrolls = (testId: string) => page.getByTestId(testId).evaluate((list) => {
-      list.scrollTop = 9_999;
-      return list.scrollTop > 0 && list.scrollHeight > list.clientHeight;
-    });
     // From session 6 on a tile keeps its number and gives its colour up.
     expect(await rows(page).locator("[data-session-number]").evaluateAll((tiles) => new Set(tiles.map((tile) => getComputedStyle(tile).backgroundColor)).size)).toBeLessThanOrEqual(6);
     await page.setViewportSize({ width: 1440, height: 560 });
-    expect(await scrolls("monitor-session-scroll")).toBe(true);
-    await page.setViewportSize({ width: 1440, height: 420 });
-    await tab(page, "timeline").click();
-    await expect(page.getByTestId("timeline-watch")).toHaveCount(13);
-    expect(await scrolls("timeline-watch-list")).toBe(true);
+    expect(await scrolls(page, "monitor-session-scroll")).toBe(true);
   });
 
-  test("waiting: the longest as a card, the next as a row, and the pill on the other tabs alone", async ({ page }) => {
+  test("twelve sessions: the folded agents scroll in their own list, and so do Timeline's", async ({ page }) => {
+    await openSamples(page, TWELVE, { load: TWELVE_LOADED, height: 640 });
+    await expect(page.getByTestId("work-elsewhere")).toHaveText(/12$/);
+    await page.getByTestId("work-elsewhere").click();
+    await expect(page.getByTestId("work-elsewhere-list").getByRole("button")).toHaveCount(12);
+    expect(await scrolls(page, "work-elsewhere-list")).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await openView(page, "timeline");
+    await expect(page.getByTestId("timeline-watch")).toHaveCount(13);
+    expect(await scrolls(page, "timeline-watch-list")).toBe(true);
+  });
+
+  test("waiting: the longest as a card, the next as a row, and the pill beside Work alone", async ({ page }) => {
     await openSamples(page, waitingSample(waitingSample(FIVE, 503, ["git", "push"], 300), 504, ["pnpm", "build"], 60));
-    await expect(rows(page).first()).toContainText("Rebuilt review screen");
-    await expect(rows(page).nth(1)).toContainText("Panel redesign");
-    await expect(rows(page).first()).toContainText("git push");
+    await expect(workRows(page).first()).toContainText("Rebuilt review screen");
+    await expect(workRows(page).nth(1)).toContainText("Panel redesign");
+    await expect(workRows(page).first().getByTestId("running-ask-command")).toHaveText("git push");
+    await expect(page.getByTestId("running-ask-command")).toHaveCount(1);
     await expect(pill(page)).toHaveCount(0);
-    for (const key of ["timeline", "resources", "worktrees"]) {
-      await tab(page, key).click();
+    for (const key of ["timeline", "resources", "worktrees"] as const) {
+      await openView(page, key);
       await expect(pill(page)).toContainText("Rebuilt review screen");
       await expect(pill(page)).toContainText("+1");
     }
@@ -324,10 +349,11 @@ test.describe("Monitor's states", () => {
     const failed = withSample(FIVE, 502, { state: "failed", subagents: [], steps: [{ words: ["pnpm", "test"], kind: "test", startedAgoS: 400, endedAgoS: 240, failed: true }] });
     const quiet = withSample(failed, 503, { subagents: [], steps: [{ words: ["sleep", "3600"], startedAgoS: 1_200, endedAgoS: null }] });
     await openSamples(page, withSample(quiet, 505, { state: "replied" }));
-    await expect(rowOf(page, "A long session name")).toContainText("failed · 4 min ago");
-    await expect(rowOf(page, "Rebuilt review screen")).toContainText("quiet");
-    await expect(rowOf(page, "Read the session list")).toContainText("finished 4 min ago");
-    await expect(rowOf(page, "Read the session list")).toContainText("3 files not committed");
+    await openElsewhere(page, "Read the session list");
+    await expect(elsewhereRowOf(page, "A long session name")).toContainText("failed · 4 min ago");
+    await expect(elsewhereRowOf(page, "Rebuilt review screen")).toContainText("quiet");
+    await expect(elsewhereRowOf(page, "Read the session list")).toContainText("finished 4 min ago");
+    await expect(page.getByTestId("work-elsewhere-stage")).toContainText("3 files not committed");
   });
 
   test("loaded, then overloaded: Resources names the cause, and red comes only with the second", async ({ page }) => {
@@ -366,42 +392,37 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("monitor-load-turn-on")).toBeVisible();
   });
 
-  test("steps off: rows name programs, and the field says what it shows instead", async ({ page }) => {
+  test("steps off: an agent names its programs, and Timeline keeps its tool uses", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("atlas.workStatus.stepsRead", "off"));
     await openSamples(page, FIVE);
-    await expect(rowOf(page, "First use, step by step")).toContainText("Running Node.js");
-    await expect(page.getByTestId("field")).toContainText("Only files not committed: Atlas does not read what each agent is doing.");
-    await tab(page, "timeline").click();
+    await openElsewhere(page, "First use, step by step");
+    await expect(page.getByTestId("work-elsewhere-stage")).toContainText("Running Node.js");
+    await openView(page, "timeline");
     await expect(page.getByTestId("timeline-chart")).toBeVisible();
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
     await expect(page.getByTestId("timeline-failure")).toHaveCount(0);
     await expect(page.getByTestId("timeline-chart")).toContainText("Tool uses");
   });
 
-  test("session status off: the agents stay by their worktree, with no wait, and one line turns it on", async ({ page }) => {
+  test("session status off: the agents stay by their worktree, with no wait, and the wait comes once it is on", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("atlas.workStatus.sessionListRead", "off"));
     await openSamples(page, waitingSample(FIVE, 503, ["git", "push"], 300));
-    await expect(rows(page)).toHaveCount(5);
-    await expect(rowOf(page, "feat/rebuilt-review")).toBeVisible();
-    await expect(rowOf(page, "Rebuilt review screen")).toHaveCount(0);
-    await expect(page.getByTestId("monitor-list-line")).toContainText("Session status off");
-    await page.getByTestId("monitor-list-turn-on").click();
-    // The list moves no row under the pointer, so the card waits for it to leave.
-    await page.mouse.move(2, 890);
-    await expect(rowOf(page, "Rebuilt review screen")).toContainText("git push", { timeout: 15_000 });
+    await page.getByTestId("work-elsewhere").click();
+    await expect(elsewhereRowOf(page, "feat/rebuilt-review")).toBeVisible();
+    await expect(page.getByTestId("work-elsewhere-list").getByRole("button")).toHaveCount(5);
+    await expect(workRows(page)).toHaveCount(0);
+    await openView(page, "worktrees");
+    await expect(pill(page)).toHaveCount(0);
+    await page.getByTestId("work-status-reads-open").click();
+    await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "On" }).click();
+    await page.keyboard.press("Escape");
+    await expect(pill(page)).toContainText("Rebuilt review screen", { timeout: 15_000 });
+    await tab(page, "sessions").click();
+    await expect(workRows(page).first().getByTestId("running-ask-command")).toHaveText("git push");
   });
 
-  test("a short session file, a worktree left out, or no file names: the field says which", async ({ page }) => {
-    await openSamples(page, FIVE);
-    const whole = await drawField(page, pathsOf(SMALL));
-    await setLights(page, lightsOf(whole, [], Date.now(), 1));
-    const since = (knownSinceMs: number, serial: number) => setTrail(page, { serial, whole: true, gone: [], hands: FIVE.map(({ pid }) => ({ pid, subagent: null, knownSinceMs, firstSeq: 0, steps: [] })) });
-    await since(Date.now() - 60_000, 9);
-    await readAgain(page);
-    await expect(page.getByTestId("field-legend")).toContainText("steps known from ");
-    await since(Date.now() - 900_000, 10);
-    await readAgain(page);
-    await expect(page.getByTestId("field-legend")).not.toContainText("steps known from ");
+  test("Linux, a worktree left out or no file names: the field says which", async ({ page }) => {
+    await openSamples(page, FIVE, { system: "linux" });
     const laid = await drawField(page, pathsOf(SMALL), 71, ["fix-first-use-walk"]);
     await setLights(page, lightsOf(laid, [], Date.now(), 2));
     await readAgain(page);
@@ -417,8 +438,8 @@ test.describe("Monitor's states", () => {
     await expect(rows(page)).toHaveCount(5);
   });
 
-  test("a repository past one dot a file: the legend says how many files a dot is", async ({ page }) => {
-    await openSamples(page, FIVE);
+  test("Linux, a repository past one dot a file: the legend says how many files a dot is", async ({ page }) => {
+    await openSamples(page, FIVE, { system: "linux" });
     await page.setViewportSize({ width: 1040, height: 640 });
     const laid = await drawField(page, pathsOf(HUGE));
     expect(laid.read.filesPerDot).toBeGreaterThan(1);
@@ -426,7 +447,7 @@ test.describe("Monitor's states", () => {
   });
 
   test("Linux: the agents stand by worktree under what is not read, and the field shows no step", async ({ page }) => {
-    await openFour(page, { load: NO_SOURCE, pulse: null });
+    await openFour(page, { system: "linux" });
     await expect(page.getByTestId("monitor-session-list")).toContainText("On Linux, Atlas reads which agent works in which worktree");
     await expect(rows(page)).toHaveCount(4);
     await expect(page.getByTestId("field-legend")).not.toContainText("Last minute");
@@ -435,7 +456,7 @@ test.describe("Monitor's states", () => {
   test("another session list answer: a session that stops waiting leaves its card", async ({ page }) => {
     const waiting = waitingSample(FIVE, 503, ["git", "push"], 300);
     await openSamples(page, waiting);
-    await tab(page, "worktrees").click();
+    await openView(page, "worktrees");
     await expect(pill(page)).toBeVisible();
     await setSessions(page, FIVE.map((sample) => sessionOf(Date.now(), sample)));
     await expect(pill(page)).toHaveCount(0, { timeout: 15_000 });

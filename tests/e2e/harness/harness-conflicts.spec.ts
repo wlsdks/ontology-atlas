@@ -240,12 +240,13 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toHaveCount(0);
   });
 
-  test("Monitor marks its Worktrees tab from the first tab on, and the count there opens Conflicts", async ({ page }) => {
+  test("Work's views mark Worktrees from any tab, and the count there opens Conflicts", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/" });
+    await page.getByTestId("work-computer").click({ timeout: 30_000 });
     const worktrees = page.getByTestId("monitor-tab-worktrees");
     await expect(worktrees).toHaveAccessibleName("Worktrees, 1 conflict", { timeout: 30_000 });
     await expect(worktrees.locator("[data-tab-warning]")).toBeVisible();
-    await shot(page, "monitor-first-tab");
+    await shot(page, "resources-tab");
     await worktrees.click();
     const link = page.getByTestId("work-status-conflicts");
     await expect(link).toHaveText("1 conflict", { timeout: 30_000 });
@@ -255,7 +256,7 @@ test.describe("harness conflicts", () => {
     await expect(title(page)).toContainText("1 pair of branches collides");
   });
 
-  test("Monitor's Worktrees tab says nothing when no pair collides", async ({ page }) => {
+  test("the Worktrees tab says nothing when no pair collides", async ({ page }) => {
     await open(page, read(), { path: "/en/work-status/?view=worktrees" });
     await expect(page.getByTestId("monitor-worktrees")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);

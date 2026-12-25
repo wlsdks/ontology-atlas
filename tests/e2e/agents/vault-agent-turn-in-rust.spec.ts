@@ -9,6 +9,7 @@ import { CODE_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "../co
 import { HARNESS_VAULT_ROOT } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
 import { FIVE, monitorWorld } from "../monitor-sessions-fixture";
+import { elsewhereRowOf, workRowOf } from "../work-screen-fixture";
 import { installWorkStatusBridge } from "../work-status-bridge";
 
 /*
@@ -183,7 +184,7 @@ test("a turn left on another screen goes on, and its card is found from Needs yo
   await expect(page.getByTestId("agent-turn")).toHaveCount(1);
 });
 
-test.describe("Monitor", () => {
+test.describe("Work", () => {
   test.use({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
 
   for (const locale of ["en", "ko"] as const) {
@@ -202,24 +203,30 @@ test.describe("Monitor", () => {
         await input.press("Enter");
       };
       const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}-${locale}.png`), animations: "disabled" });
-      const row = page.getByTestId("monitor-row").filter({ hasText: "Anthropic" });
+      const elsewhere = page.getByTestId("work-elsewhere");
+      const stage = page.getByTestId("work-elsewhere-stage");
       await ask();
       await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
       await page.getByTestId("app-nav-rail-item-workStatus").click();
-      await expect(page.getByTestId("monitor-row")).toHaveCount(3);
-      await expect(row).toHaveAttribute("data-state", "working");
-      await shot("monitor-running");
-      await row.getByTestId("monitor-stop").click();
-      await expect(row).toHaveCount(0);
+      await expect(elsewhere).toHaveText(/3$/);
+      await elsewhere.click();
+      await elsewhereRowOf(page, "Anthropic").click();
+      await expect(stage.getByTestId("monitor-row")).toHaveAttribute("data-state", "working");
+      await shot("work-running");
+      await stage.getByTestId("monitor-stop").click();
+      await expect(elsewhereRowOf(page, "Anthropic")).toHaveCount(0);
+      await expect(stage).toHaveCount(0);
       expect((await agentTurnPlayerState(page)).cancelled).toBe(1);
 
       await page.getByTestId("app-nav-rail-item-map").click();
       await ask();
       await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
       await page.getByTestId("app-nav-rail-item-workStatus").click();
-      await expect(row).toHaveAttribute("data-group", "needsYou");
-      await expect(row.getByTestId("monitor-stop")).toHaveCount(0);
-      await shot("monitor-card");
+      const row = workRowOf(page, "Anthropic");
+      await expect(row).toHaveAttribute("data-waits", "true");
+      await expect(row.getByTestId("running-ask-open-there")).toBeVisible();
+      await expect(page.getByTestId("monitor-stop")).toHaveCount(0);
+      await shot("work-card");
       await page.getByTestId("app-nav-rail-item-forYou").click();
       await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toContainText("Anthropic");
       await page.locator('[data-testid="for-you-row"][data-row-kind="ask"]').click();

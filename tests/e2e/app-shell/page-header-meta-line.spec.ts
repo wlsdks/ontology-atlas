@@ -1,19 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
-import { main, openWorkStatus } from '../work-status-bridge';
+import { main, openView, openWorkStatus } from '../work-status-bridge';
 
 /**
  * A page header's meta stands on the bar's row while everything fits there at its natural width;
  * past that width it moves to a line directly under the bar. Nothing is hidden and nothing shrinks:
- * the toolbar's actions stay inside the window and the meta's words stay whole. Monitor's meta is
- * its Choose repository button; a planted fact beside it carries the long case.
+ * the toolbar's actions stay inside the window and the meta's words stay whole. The meta of
+ * the views beside Work is their Choose repository button; a planted fact beside it carries the long case.
  */
 
 const LONG_FACT = 'ontology-atlas-workshop-control-tower-integration-repository, read from its own folder a moment ago';
 const meta = (page: Page) => page.locator('[data-page-header-meta]');
 
-/** Opens Monitor and stands `fact` beside its own meta, as a page with a longer one would. */
+/** Opens Work's Worktrees and stands `fact` beside its own meta, as a page with a longer one would. */
 async function openWithMeta(page: Page, fact: string, width: number) {
   await openWorkStatus(page, [main], {}, { width, height: 800, locale: 'ko' });
+  await openView(page, 'worktrees');
   await expect(page.getByTestId('monitor-vitals')).toBeVisible({ timeout: 60_000 });
   await meta(page).evaluate((element, text) => {
     const planted = document.createElement('span');
