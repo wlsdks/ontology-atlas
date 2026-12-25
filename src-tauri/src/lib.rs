@@ -514,6 +514,8 @@ pub fn run() {
             app_shell::started_work::started_work_continue,
             app_shell::started_work::started_work_open_terminal,
             app_shell::started_work::started_work_end,
+            app_shell::started_work::started_work_set_aside,
+            app_shell::started_work::started_work_put_back,
             app_shell::started_work::started_work_take_off,
             app_shell::started_work::started_work_lost,
             app_shell::started_work::started_work_rename,

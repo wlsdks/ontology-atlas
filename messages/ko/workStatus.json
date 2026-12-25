@@ -181,16 +181,15 @@
       "endedUnchecked": ":{port} 서버는 꺼졌어요. 이 서버가 켠 프로그램이 포트를 아직 쓰는지는 확인하지 못했어요.",
       "sentUnchecked": ":{port} 서버에 꺼 달라고 했어요. 꺼졌는지는 확인하지 못했어요.",
       "memory": "약 {memory} 돌려받아요.",
-      "step": "세션 {number}번이 지금 실행 중인 것: {command}",
+      "step": "세션 {number}번이 지금 실행 중인 것: <code>{command}</code>",
       "stopping": "끄는 중…",
       "again": ":{port} 세션 {number}번이 다시 켰어요.",
-      "body": "세션 {number}번이 :{port}에 켠 서버가 꺼져요. 세션은 계속 일하고, 다시 켤 수도 있어요.",
-      "bodyShort": "세션 {number}번은 계속 일해요."
+      "body": "세션 {number}번이 :{port}에 켠 서버가 꺼져요. 세션은 계속 일하고, 다시 켤 수도 있어요."
     },
     "cancel": "취소"
   },
   "live": {
-    "status": "작업 화면이 열려 있는 동안 5초마다 이 컴퓨터에 있는 {tool}의 세션 파일에서 에이전트와 서브에이전트의 최근 15분 단계를 읽어요. 명령이나 도구와 그 대상, 이 저장소에서 열거나 바꾼 파일, 시작하고 끝난 때, 실패 여부, 묻는 질문, 서브에이전트의 작업, 스크립트 설명, 컨텍스트 크기예요. 메모리에만 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요.",
+    "status": "작업 화면이 열려 있는 동안 5초마다 이 컴퓨터에 있는 {tool}의 세션 파일에서 에이전트와 서브에이전트의 최근 15분 단계를 읽어요. 명령이나 도구와 그 대상, 시작하고 끝난 때, 실패 여부, 묻는 질문, 서브에이전트의 작업, 스크립트 설명, 컨텍스트 크기예요. 메모리에만 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요.",
     "off": "단계를 읽지 않아서 줄마다 상태만 보여요."
   },
   "preview": {
@@ -352,13 +351,10 @@
     "newSteps": "새 단계 {count}개"
   },
   "field": {
-    "label": "파일 {files}개, 에이전트가 읽은 파일 {read}개, 커밋 안 한 파일 {changed}개",
+    "label": "파일 {files}개, 에이전트가 일하는 곳에서 커밋 안 한 파일 {changed}개",
     "oneFile": "점 하나가 파일 하나",
     "manyFiles": "점 하나가 파일 {count}개",
-    "window": "지난 {minutes}분",
     "knownFrom": "{time}부터 읽은 단계",
-    "recent": "최근 1분",
-    "read": "읽음",
     "changed": "커밋 안 함",
     "other": "그 밖",
     "moreFiles": "외 {count}개",
@@ -369,7 +365,6 @@
     "number": "세션 번호",
     "twice": "두 워크트리에서 바뀜",
     "seeTwice": "파일 {count}개 보기",
-    "stepsOff": "커밋 안 한 파일만 보여요. 에이전트가 하는 일은 읽지 않아요.",
     "twiceShort": "두 워크트리 파일 {count}개",
     "headingOne": "세션 {number}번이 일하는 파일",
     "leftOut": "워크트리 {count}개는 파일이 너무 많아 다 그리지 못했어요.",
@@ -420,9 +415,10 @@
     "outsideAgentShort": "이 저장소 밖",
     "macos": "macOS",
     "openFor": "{age}째",
+    "openForShort": "{age}째",
     "openDays": "{days, plural, =1 {하루} other {#일}} 넘게",
     "morePorts": "외 {count}개",
-    "processes": "프로그램 {count}개"
+    "apps": "앱과 macOS"
   },
   "disk": {
     "heading": "디스크 {total} GB",
@@ -627,6 +623,7 @@
     "starting": "시작하는 중",
     "lookThere": "터미널을 봐 주세요",
     "runs": "실행 중",
+    "reopened": "다시 열림",
     "agentEndedUnsent": "Claude Code가 끝났고, 처음에 쓴 메시지는 아직 보내지 않았어요. 이어서를 누르면 그 메시지로 시작해요.",
     "notFound": "이어 갈 대화를 찾지 못해서 새 대화가 열려 있어요. 할 일을 거기에 다시 적어 주세요.",
     "notFoundUnsent": "전에 하던 대화를 여기서 찾지 못했어요. 처음에 쓴 메시지는 아래에 있어요. 필요하면 복사해서 보내 주세요.",

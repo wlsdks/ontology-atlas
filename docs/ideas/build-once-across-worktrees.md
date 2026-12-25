@@ -162,7 +162,7 @@ planned clean-up, which must then show the honest size. **Atlas should point to 
 | **B. Show the repeat, name the switch, let the agent turn it on, prove it** | All five questions for every language where a tool exists | A table of tools that goes stale and needs care | **Recommended** |
 | **C. Atlas seeds new worktrees** | Works with no tool installed | Atlas writes in other folders, and owns every wrong result in five languages. Cargo's folder layout is not a promise. | Only for a language with no tool and only after B. None today. |
 | **D. Atlas makes agents take turns** | A calmer computer | Works only if the agent asks first. Improve already proposes this habit; Block's queue and mbx already do it. | Leave it with Improve; add the tools' names there |
-| **E. Never run the same check twice, across sessions** | Large: our own figures above | Needs to know everything a check reads. We keep that list by hand for this repository. | Not for other people's projects. Name Turborepo, Nx, Gradle or Bazel, which have the list. |
+| **E. Never run the same check twice, across sessions** | Large: our own figures above | Needs to know everything a check reads. We keep that list by hand for this repository. | Not for other people's projects. Name Turborepo, Nx, Gradle or Bazel, which have the list. Counted on 2026-12-25: 10 to 17% of the unit test time our agents typed ([the count](only-the-tests-that-matter.md)). |
 | **F. Clean with a preview** | Disk now | Already planned (`docs/specs/2026-12-17-dev-environment.md`, slice 3, at Workshop's load indicator) | Not a second one here; give it the honest size |
 
 **What belongs where.** Harness answers "is this project set up so that work is shared?" It changes

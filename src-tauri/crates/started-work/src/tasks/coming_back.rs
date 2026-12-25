@@ -152,33 +152,54 @@ impl StartedWork {
         Ok(())
     }
 
+    /// Removes the line of a work whose row can still be put back.
+    pub fn set_aside(&self, id: Uuid) -> Result<(), Refusal> {
+        let lines = self.lines();
+        let mut held = self.held();
+        let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        let task = held.find(id).ok_or(Refusal::Unknown)?;
+        task.may_be_taken_off(&terminals)?;
+        if let Some(store) = lines.as_ref() {
+            let line = store
+                .take_out(task.session)
+                .map_err(|error| line_stays(&error))?;
+            task.line_taken_out = line.or_else(|| task.line_taken_out.take());
+        }
+        task.is_kept = false;
+        Ok(())
+    }
+
+    /// Writes the line that [`Self::set_aside`] removed.
+    pub fn put_back(&self, id: Uuid) -> Result<(), Refusal> {
+        let lines = self.lines();
+        let mut held = self.held();
+        let task = held.find(id).ok_or(Refusal::Unknown)?;
+        if let (Some(store), Some(line)) = (lines.as_ref(), task.line_taken_out.take()) {
+            task.is_kept = store.save(&task.line().over(line)).is_ok();
+        }
+        Ok(())
+    }
+
     /// Forgets the task and its message, and removes its line. The folder and the branch stay. The id
     /// of a [`LostLine`] removes that file where it is damaged.
     pub fn take_off(&self, id: Uuid) -> Result<(), Refusal> {
         let lines = self.lines();
-        let line_stays = |error: confined_files::StoredError| Refusal::LineStays {
-            reason: error.to_string(),
-        };
         let mut held = self.held();
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         if held.lost.iter().any(|lost| lost.id == Some(id)) {
             let store = lines.as_ref().ok_or(Refusal::Unknown)?;
-            store.remove(id).map_err(line_stays)?;
+            store.remove(id).map_err(|error| line_stays(&error))?;
             held.lost.retain(|lost| lost.id != Some(id));
             return Ok(());
         }
         let task = held.find(id).ok_or(Refusal::Unknown)?;
-        if task.is_on_its_way() {
-            return Err(Refusal::Busy);
-        }
-        let row = task.row(&terminals);
-        if row.terminals.iter().any(|terminal| terminal.is_running) {
-            return Err(Refusal::TerminalsRun);
-        }
+        task.may_be_taken_off(&terminals)?;
         if let Some(store) = lines.as_ref() {
-            store.remove(task.session).map_err(line_stays)?;
+            store
+                .remove(task.session)
+                .map_err(|error| line_stays(&error))?;
         }
-        if row.phase == Phase::Ready {
+        if task.phase == Phase::Ready {
             held.taken_off.push(id);
         }
         held.tasks.retain(|task| task.id != id);
@@ -253,7 +274,23 @@ impl StartedWork {
     }
 }
 
+fn line_stays(error: &confined_files::StoredError) -> Refusal {
+    Refusal::LineStays {
+        reason: error.to_string(),
+    }
+}
+
 impl Task {
+    fn may_be_taken_off(&self, all: &[crate::TaskTerminal]) -> Result<(), Refusal> {
+        if self.is_on_its_way() {
+            return Err(Refusal::Busy);
+        }
+        if self.row(all).terminals.iter().any(|one| one.is_running) {
+            return Err(Refusal::TerminalsRun);
+        }
+        Ok(())
+    }
+
     /// The work of a line, stopped.
     fn brought_back(line: KeptLine) -> Self {
         let session = line.first;
@@ -282,6 +319,7 @@ impl Task {
             phase: Phase::Ready,
             looked: None,
             is_kept: true,
+            line_taken_out: None,
             left_before: Vec::new(),
             set_up: None,
             terminals: Vec::new(),

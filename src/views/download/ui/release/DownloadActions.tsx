@@ -125,7 +125,7 @@ export function DownloadActions({
             data-testid={id.cta}
             className={filled}
           >
-            <GithubMark />
+            <GithubMark on="light" />
             {t('githubCta')}
           </a>,
         ]

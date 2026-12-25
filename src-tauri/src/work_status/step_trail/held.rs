@@ -4,17 +4,12 @@
 #[cfg(test)]
 mod tests;
 
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::{
-    HandKey, OpenedFile, StepFile, StepTrailHand, StepTrailRead, TrailLine, TrailStep, WINDOW_MS,
-};
+use super::{HandKey, StepTrailHand, StepTrailRead, TrailLine, TrailStep, WINDOW_MS};
 use crate::work_status::agent_sessions::plain_text::PlainText;
-use crate::work_status::command_line::NamedFile;
-use crate::work_status::tracked_files::TrackedFiles;
 
 /// Hands dropped, remembered for a page that still draws them; a page older than the oldest
 /// forgotten one is answered whole.
@@ -28,28 +23,6 @@ pub(crate) struct KnownStep {
     pub(crate) started_at_ms: i64,
     pub(crate) ended_at_ms: Option<i64>,
     pub(crate) failed: bool,
-    /// What it opens unless it fails; which of them Git tracks is asked when it is answered.
-    pub(crate) named: Vec<NamedFile>,
-}
-
-impl KnownStep {
-    /// The tracked files it certainly opened: none before it ended well.
-    fn files(&self, tracked: &TrackedFiles) -> Vec<StepFile> {
-        if self.failed || self.ended_at_ms.is_none() {
-            return vec![];
-        }
-        self.named
-            .iter()
-            .filter_map(|named| {
-                let found = tracked.resolve(&named.path)?;
-                Some(StepFile {
-                    worktree_id: found.worktree_id,
-                    path: found.path,
-                    act: named.act,
-                })
-            })
-            .collect()
-    }
 }
 
 /// What one read of the session files knows of a hand.
@@ -83,25 +56,12 @@ struct Repository {
 
 struct Hand {
     known: KnownHand,
-    /// When each step last changed, and its files as last answered.
-    answered: BTreeMap<i64, Answered>,
+    /// The serial each step last changed at.
+    changed: BTreeMap<i64, u64>,
     known_since_changed: u64,
-    standing: Standing,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Standing {
-    /// Among the sessions and running subagents of the last read.
-    AtWork,
-    /// No longer among them: its ended steps stay on the page until they are 15 minutes old.
-    Ended,
-    /// Another conversation took its place on the page; its steps still light the files they opened.
-    Replaced,
-}
-
-struct Answered {
-    changed: u64,
-    files: Vec<StepFile>,
+    /// Among the sessions and running subagents of the last read. One that is not keeps its ended
+    /// steps on the page until they are 15 minutes old.
+    is_at_work: bool,
 }
 
 impl Held {
@@ -141,19 +101,11 @@ impl Held {
     }
 
     /// `None` when nothing is held of `root`. O(steps).
-    pub(crate) fn read(
-        &mut self,
-        root: &Path,
-        tracked: &TrackedFiles,
-        since: Option<u64>,
-    ) -> Option<StepTrailRead> {
+    pub(crate) fn read(&self, root: &Path, since: Option<u64>) -> Option<StepTrailRead> {
         let repository = self
             .repository
-            .as_mut()
+            .as_ref()
             .filter(|repository| repository.root == root)?;
-        if repository.find_files(tracked, self.serial + 1) {
-            self.serial += 1;
-        }
         let since = since
             .filter(|since| (repository.whole_before..=self.serial).contains(since))
             .unwrap_or_default();
@@ -164,7 +116,6 @@ impl Held {
             hands: repository
                 .hands
                 .iter()
-                .filter(|hand| hand.standing != Standing::Replaced)
                 .filter_map(|hand| hand.answer(since))
                 .collect(),
             gone: repository
@@ -174,46 +125,6 @@ impl Held {
                 .map(|(hand, _)| *hand)
                 .collect(),
         })
-    }
-
-    /// Every tracked file a step of the last 15 minutes opened, newest first. O(files × log files).
-    pub(super) fn opened(
-        &self,
-        root: &Path,
-        tracked: &TrackedFiles,
-        now_ms: i64,
-    ) -> Vec<OpenedFile> {
-        let repository = self
-            .repository
-            .iter()
-            .filter(|repository| repository.root == root);
-        let mut opened: Vec<OpenedFile> = repository
-            .flat_map(|repository| &repository.hands)
-            .flat_map(|hand| {
-                hand.known
-                    .steps
-                    .values()
-                    .map(move |step| (hand.known.hand, step))
-            })
-            .filter_map(|(hand, step)| {
-                let at_ms = step
-                    .ended_at_ms
-                    .filter(|at_ms| *at_ms >= now_ms - WINDOW_MS)?;
-                Some((hand, at_ms, step.files(tracked)))
-            })
-            .flat_map(|(hand, at_ms, files)| {
-                files.into_iter().map(move |file| OpenedFile {
-                    worktree_id: file.worktree_id,
-                    path: file.path,
-                    pid: hand.pid,
-                    subagent: hand.subagent,
-                    act: file.act,
-                    at_ms,
-                })
-            })
-            .collect();
-        opened.sort_by_key(|file| Reverse(file.at_ms));
-        opened
     }
 }
 
@@ -229,8 +140,8 @@ impl Repository {
                 .position(|hand| hand.known.hand == known.hand && hand.known.trail == known.trail);
             let held = at.map(|at| before.swap_remove(at));
             let kept = held.filter(|held| {
-                let kept = held.standing == Standing::AtWork && !held.lost_a_running_step(&known);
-                if held.standing != Standing::Replaced && !kept {
+                let kept = held.is_at_work && !held.lost_a_running_step(&known);
+                if !kept {
                     // The page takes it as gone and new again, since nothing else drops a step
                     // between others.
                     remember_gone(&mut self.gone, known.hand, serial);
@@ -244,45 +155,19 @@ impl Repository {
         }
         let at_work: HashSet<HandKey> = self.hands.iter().map(|hand| hand.known.hand).collect();
         for mut hand in before {
-            if hand.leave(at_work.contains(&hand.known.hand), serial, now_ms) {
+            // Another conversation took its place on the page.
+            let is_replaced = at_work.contains(&hand.known.hand);
+            if hand.leave(serial, now_ms) || is_replaced {
                 remember_gone(&mut self.gone, hand.known.hand, serial);
                 changed = true;
             }
-            if !hand.known.steps.is_empty() {
+            if !is_replaced && !hand.known.steps.is_empty() {
                 self.hands.push(hand);
             }
         }
         if let Some(over) = self.gone.len().checked_sub(GONE_KEPT + 1) {
             for (_, left_at) in self.gone.drain(..=over) {
                 self.whole_before = self.whole_before.max(left_at);
-            }
-        }
-        changed
-    }
-
-    /// Asks again which named files are tracked: the list may have come, or moved, since the last
-    /// answer. Whether any step's files changed.
-    fn find_files(&mut self, tracked: &TrackedFiles, serial: u64) -> bool {
-        let mut changed = false;
-        for hand in self
-            .hands
-            .iter_mut()
-            .filter(|hand| hand.standing != Standing::Replaced)
-        {
-            for (seq, step) in &hand.known.steps {
-                if step.named.is_empty() {
-                    continue;
-                }
-                let files = step.files(tracked);
-                if let Some(answered) = hand.answered.get_mut(seq)
-                    && answered.files != files
-                {
-                    *answered = Answered {
-                        changed: serial,
-                        files,
-                    };
-                    changed = true;
-                }
             }
         }
         changed
@@ -304,9 +189,9 @@ impl Hand {
                 first_seq: 0,
                 steps: BTreeMap::new(),
             },
-            answered: BTreeMap::new(),
+            changed: BTreeMap::new(),
             known_since_changed: serial,
-            standing: Standing::AtWork,
+            is_at_work: true,
         }
     }
 
@@ -322,8 +207,7 @@ impl Hand {
     /// Takes a hand that is no longer at work, letting go of its steps past 15 minutes and of one
     /// whose end can no longer be read. Whether the page must drop what it holds of the hand and
     /// take anew what is left.
-    fn leave(&mut self, is_replaced: bool, serial: u64, now_ms: i64) -> bool {
-        let was_on_page = self.standing != Standing::Replaced;
+    fn leave(&mut self, serial: u64, now_ms: i64) -> bool {
         let was_running = self
             .known
             .steps
@@ -332,16 +216,12 @@ impl Hand {
         self.known
             .steps
             .retain(|_, step| step.ended_at_ms.is_some_and(|ms| ms >= now_ms - WINDOW_MS));
-        self.standing = if is_replaced || !was_on_page {
-            Standing::Replaced
-        } else {
-            Standing::Ended
-        };
-        let drops = was_on_page && (is_replaced || was_running || self.known.steps.is_empty());
+        self.is_at_work = false;
+        let drops = was_running || self.known.steps.is_empty();
         if drops {
             self.known_since_changed = serial;
-            for answered in self.answered.values_mut() {
-                answered.changed = serial;
+            for changed in self.changed.values_mut() {
+                *changed = serial;
             }
         }
         drops
@@ -354,7 +234,7 @@ impl Hand {
             self.known_since_changed = serial;
             changed = true;
         }
-        self.answered.retain(|seq, _| now.steps.contains_key(seq));
+        self.changed.retain(|seq, _| now.steps.contains_key(seq));
         for (seq, step) in &now.steps {
             let same = self
                 .known
@@ -362,11 +242,7 @@ impl Hand {
                 .get(seq)
                 .is_some_and(|held| Arc::ptr_eq(held, step));
             if !same {
-                let answered = Answered {
-                    changed: serial,
-                    files: vec![],
-                };
-                self.answered.insert(*seq, answered);
+                self.changed.insert(*seq, serial);
                 changed = true;
             }
         }
@@ -376,25 +252,18 @@ impl Hand {
 
     /// What changed after `since`; `None` when nothing did.
     fn answer(&self, since: u64) -> Option<StepTrailHand> {
-        let changed = |seq: &i64| {
-            self.answered
-                .get(seq)
-                .filter(|answered| answered.changed > since)
-        };
         let steps: Vec<TrailStep> = self
             .known
             .steps
             .iter()
-            .filter_map(|(seq, step)| {
-                Some(TrailStep {
-                    seq: *seq,
-                    tool: step.tool.clone(),
-                    line: step.line.clone(),
-                    started_at_ms: step.started_at_ms,
-                    ended_at_ms: step.ended_at_ms,
-                    failed: step.failed,
-                    files: changed(seq)?.files.clone(),
-                })
+            .filter(|(seq, _)| self.changed.get(seq).is_some_and(|serial| *serial > since))
+            .map(|(seq, step)| TrailStep {
+                seq: *seq,
+                tool: step.tool.clone(),
+                line: step.line.clone(),
+                started_at_ms: step.started_at_ms,
+                ended_at_ms: step.ended_at_ms,
+                failed: step.failed,
             })
             .collect();
         (!steps.is_empty() || self.known_since_changed > since).then_some(StepTrailHand {

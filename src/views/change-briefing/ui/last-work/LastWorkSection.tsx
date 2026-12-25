@@ -7,6 +7,8 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { titleWithoutHead } from '../../model/change-digest';
 import { listedFiles, pressed, readingOf, type WorkFiles, type WorkReading } from '../../model/last-work';
 import type { LastWorkState } from '../../model/use-last-work';
+import { cn } from '@/shared/lib/cn';
+import { NOTICE_ROOM } from '../notice-room';
 import { LastWorkFiles } from './LastWorkFiles';
 import { LastWorkPane } from './LastWorkPane';
 
@@ -63,7 +65,7 @@ function FoundWork({ work, files, asked, onReview }: { work: FinishedWork; files
   const uncited = files.uncited.length;
   const listed = listedFiles(files).length;
   const total = listed + work.filesLeftOut;
-  return <section aria-labelledby={headingId} data-testid="last-work" className="space-y-5">
+  return <section aria-labelledby={headingId} data-testid="last-work" className={cn('space-y-5', NOTICE_ROOM)}>
     <header>
       <p className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
         {[t('eyebrow'), when(work.committedAt), work.branch, work.commitsAhead === null ? null : t('commits', { count: work.commitsAhead })].filter(Boolean).join(' · ')} · <span className="font-mono">{work.tip.slice(0, 8)}</span>

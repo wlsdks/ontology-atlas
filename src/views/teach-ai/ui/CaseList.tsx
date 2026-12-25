@@ -116,7 +116,7 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
         </div>
       ) : null}
       {/* A text that could not be handed over leaves no case, and why is said here. */}
-      {cases.length > 0 || work.failed ? <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} /> : null}
+      {cases.length > 0 || work.failed || work.run || work.declined ? <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} onFind={() => void folder.find(work.id)} /> : null}
       {cases.length > 0 ? (
         <div ref={scroll} className="atlas-scroll-quiet min-h-0 flex-1 scroll-pb-11 overflow-y-auto overscroll-contain">
           <RowList ref={setRows} label={t('results.label')} testId="teach-results" className="relative min-h-full pl-2" onWalk={(element) => open(Number(element.dataset.case))}>

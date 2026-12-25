@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::grants::{self, GrantRecords, RepositoryOf};
 use super::location::default_vault_parent_dir;
-use super::{last_place, undo_store};
+use super::{last_place, merged_looks, undo_store};
 
 pub(crate) use super::grants::grant_launch_vault_root;
 pub(crate) use super::index::KeptOfFolders;
@@ -24,6 +24,7 @@ pub(crate) fn initialize(app_data: Option<&Path>, repository_of: RepositoryOf) {
     );
     if let Some(store) = app_data {
         last_place::initialize(store.join("last-places.json"));
+        merged_looks::initialize(store);
         undo_store::initialize(store.join("agent-undo"));
     }
 }

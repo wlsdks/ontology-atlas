@@ -198,6 +198,9 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:route-focus-intent", kind: "storage", scope: "global", note: "session: focus target after a route change" },
   { key: "ontology-atlas:settings-locale-focus", kind: "storage", scope: "global", note: "session: focus on the language field of the settings sheet" },
   { key: "ontology-atlas:agent-chat-intent:pending", kind: "storage", scope: "global", note: "session: runner id handed from the agent destination to the map chat dock" },
+  { key: "ontology-atlas:work-status:seen-finishes", kind: "storage", scope: "global", note: "session: the ends of agents already looked at, kept through a page reload" },
+  { key: "ontology-atlas:work-status:session-numbers", kind: "storage", scope: "global", note: "session: the number of each agent session, kept through a page reload" },
+  { key: "ontology-atlas:work-status:task-hues", kind: "storage", scope: "global", note: "session: the colour of each started task, kept through a page reload" },
 
   // Per-vault content — protected by an exact scope
   {
