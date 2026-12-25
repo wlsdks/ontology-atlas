@@ -692,7 +692,7 @@ cap = "one a run, gone with it"
 [[file]]
 place = "cache"
 path = "workaround-weeks/1/<folder key>.json"
-owner = "ontology_atlas::workarounds::count::kept_weeks"
+owner = "workarounds::count::kept_weeks"
 written_by = ["write"]
 kind = "derived"
 format = 1

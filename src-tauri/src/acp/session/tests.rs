@@ -241,6 +241,36 @@ impl Drop for StandInAgent {
     }
 }
 
+/// The words of a fix, a line feed and a quotation mark in them, as `sendPrompt` of the page spells them.
+#[cfg(unix)]
+#[test]
+fn the_words_of_a_press_reach_the_program_of_the_agent() {
+    let folder = crate::test_folder::TestFolder::new("acp-send-heard");
+    let heard = folder.join("heard");
+    let mut agent = std::process::Command::new("/bin/cat")
+        .current_dir(&folder)
+        .stdin(Stdio::piped())
+        .stdout(std::fs::File::create(&heard).unwrap())
+        .spawn()
+        .unwrap();
+    let sessions = AcpSessions::default();
+    let stdin = agent.stdin.take().unwrap();
+    sessions
+        .insert("fix".into(), agent.id(), folder.to_path_buf(), stdin)
+        .unwrap();
+    let words = "Fix the 2 workarounds in \"Run cart\".\n\n- `src/cart/open.ts:1`\n";
+    let prompt = serde_json::json!({
+        "method": "session/prompt",
+        "params": { "prompt": [{ "type": "text", "text": words }] },
+    });
+    send(&sessions, "fix", &prompt.to_string(), HANG_DETECTOR).unwrap();
+    sessions.end_stand_in("fix").unwrap();
+    assert!(agent.wait().unwrap().success());
+
+    let heard: serde_json::Value = serde_json::from_slice(&std::fs::read(heard).unwrap()).unwrap();
+    assert_eq!(heard["params"]["prompt"][0]["text"], words);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
