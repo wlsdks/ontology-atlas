@@ -184,6 +184,7 @@
   "organization-job-not-readable": "Could not read this job's file in organization/rules, so nothing in it was used or changed. Check the file, then try again.",
   "jobs-unreadable": "Could not read the folder organization/rules, where the jobs are kept. Check access to it, then try again.",
   "job-name": "The job's name is empty, too long, or holds [[ or ]]. Change the name, then try again.",
+  "job-name-taken": "Another job already has this name. Type another one.",
   "organization-job-name": "The name the AI gave cannot be used. Describe the job again to start anew.",
   "job-sentence": "Nothing is written about the job yet. Describe it in a sentence, then try again.",
   "organization-job-sentence": "Nothing is written about the job yet. Describe it in a sentence, then try again.",

@@ -184,6 +184,7 @@
   "organization-job-not-readable": "organization/rules에 있는 이 업무의 파일을 읽지 못해서 쓰거나 바꾸지 않았어요. 파일을 확인한 뒤 다시 시도해 주세요.",
   "jobs-unreadable": "업무를 보관하는 organization/rules 폴더를 읽지 못했어요. 폴더에 접근할 수 있는지 확인한 뒤 다시 시도해 주세요.",
   "job-name": "업무 이름이 비었거나 너무 길거나 [[ 또는 ]]가 들어 있어요. 이름을 바꾼 뒤 다시 시도해 주세요.",
+  "job-name-taken": "같은 이름의 업무가 이미 있어요. 다른 이름을 적어 주세요.",
   "organization-job-name": "AI가 붙인 이름을 쓸 수 없어요. 업무를 다시 적어 새로 시작해 주세요.",
   "job-sentence": "업무에 대해 적은 말이 없어요. 한 문장으로 적은 뒤 다시 시도해 주세요.",
   "organization-job-sentence": "업무에 대해 적은 말이 없어요. 한 문장으로 적은 뒤 다시 시도해 주세요.",

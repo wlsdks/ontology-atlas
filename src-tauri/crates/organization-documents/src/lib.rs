@@ -102,8 +102,9 @@ pub use risks::{
     RiskReason, organization_risks,
 };
 pub use rules_file::{
-    JobEntry, JobFileProblem, KeepRefusal, KeptAnswer, NotRead, NotReadReason, RulesDocument,
-    RulesFile, RulesFolder, SaidWords, Signature, ToKeep, keep_answer,
+    JobEntry, JobFileProblem, KeepRefusal, KeptAnswer, NotRead, NotReadReason, RenamedJob,
+    RulesDocument, RulesFile, RulesFolder, SaidWords, Signature, ToKeep, is_taught_job,
+    keep_answer, rename_job,
 };
 pub use ruling::{
     RuleOutAsk, Ruled, RulingRefusal, ask_rule_out, refuse_outside_organization, restore_ruled_out,
