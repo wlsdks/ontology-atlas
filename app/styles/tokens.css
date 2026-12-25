@@ -322,10 +322,10 @@
   --color-backdrop-medium: rgba(8, 9, 10, 0.6);
 
   /* Font family */
-  /* Latin, digits and symbols from Pretendard's small subsets first; the whole file behind them
-     is fetched only for a character none of them carries (`fonts.ts`). Korean pages add the
-     Hangul subsets between the two (`lang-cjk.css`). */
-  --font-sans: var(--font-pretendard-latin), var(--font-pretendard), system-ui, sans-serif;
+  /* Latin, digits and symbols from Pretendard's small subsets first, then all of its subsets, Hangul
+     included, then the letters no subset carries (`src/app/fonts.css`). A page fetches only the
+     parts its characters fall in. */
+  --font-sans: var(--font-pretendard-latin), var(--font-pretendard), var(--font-rare-letters), system-ui, sans-serif;
   /* JetBrains Mono carries no Hangul, so before Pretendard was listed here every
      Korean string set in `font-mono` fell through to the system monospace face —
      which renders Hangul full-width and substitutes fullwidth punctuation. On the
@@ -334,7 +334,7 @@
      digits still resolve to JetBrains first, so slugs, paths and tabular numerals
      are unchanged; only Hangul now lands on the Korean face the rest of the app
      already uses. Guard: tests/contract/typography/mono-hangul-fallback.contract.test.ts */
-  --font-mono: var(--font-jetbrains), var(--font-pretendard-latin), var(--font-pretendard), ui-monospace, monospace;
+  --font-mono: var(--font-jetbrains), var(--font-pretendard-latin), var(--font-pretendard), var(--font-rare-letters), ui-monospace, monospace;
 
   /* A command, path or branch on the page, in the terminal's own letters. Mirrors `terminalFontStack`. */
   --font-terminal: "Terminal D2Coding", "Terminal Separate Hangul", "Terminal Japanese", "Terminal Chinese", ui-monospace, Menlo, monospace;

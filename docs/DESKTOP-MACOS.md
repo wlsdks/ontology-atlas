@@ -609,7 +609,9 @@ split like the macOS build and signature (records (63), (64) and (65) in
   the AppImage again with the same pinned plugin and runtime without
   libwayland's client, cursor and egl libraries: bundled, they stop a host with
   a newer Mesa from creating an EGL display (Fedora 45 aborts with
-  `EGL_BAD_PARAMETER`), and every desktop's GTK brings them. It renames the
+  `EGL_BAD_PARAMETER`), and every desktop's GTK brings them. AppRun first runs
+  `scripts/release/appimage/name-missing-libraries.sh`, which names any library the
+  computer lacks and the command that installs it, instead of ending in silence. It renames the
   files (`scripts/release/stage-linux-release-assets.mjs`), and refuses any ELF
   file in the three packages that needs a symbol newer than `GLIBC_2.35`
   (`scripts/verify-linux/check-glibc-floor.mjs`). Its job outputs carry each
@@ -623,7 +625,8 @@ split like the macOS build and signature (records (63), (64) and (65) in
   waiting on conditions, never a fixed sleep. The installed MCP program must
   pass `verify-mcp-binary.mjs` and equal the `.mcpb`'s linux-x64 program by
   SHA-256. A container has no FUSE, so the AppImage runs extracted
-  (`APPIMAGE_EXTRACT_AND_RUN=1`).
+  (`APPIMAGE_EXTRACT_AND_RUN=1`). Each AppImage cell then hides
+  libEGL and libGLESv2 in turn and requires the app to name the file.
 - `sign-linux` runs in `release-signing` after the smoke. It checks each
   package against the digest `build-linux` reported, fetches Tauri's signer
   (`cargo-tauri` 2.11.4) pinned by SHA-256, writes a `.sig` per package with
@@ -631,6 +634,23 @@ split like the macOS build and signature (records (63), (64) and (65) in
   repository code, installs nothing, builds nothing, and has no token
   permissions (`permissions: {}`); `build-linux` and `smoke-linux` read the
   repository only (`contents: read`).
+
+Memory on Linux, measured on 2026-12-25 with this repository's map (Ubuntu 24.04
+on Arm, WebKitGTK 2.52.6, a 1440 by 900 window on a virtual display, one run a
+row; resident memory of the web view's process):
+
+| Page | Drawn through the software graphics driver | Drawn without it (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) |
+|---|---|---|
+| A blank page, not ours | 263 MB | 131 MB |
+| First screen | 511 MB | 288 MB |
+| Wiki | 655 MB | 465 MB |
+| Map | 737 MB, 721 after a minute | 425 and 437 MB |
+
+A computer with no graphics card keeps every picture of the page in this
+process, so the first column is the most a person can see. With a card those
+pictures lie in the card's memory, so the process should stand near the second
+column; no such computer was measured. No single cause stands out: the web view
+itself takes 131 MB, and the map and the wiki take about the same.
 
 Staging requires all three jobs, rechecks the digests, signatures and
 checksums, verifies each `.sig` against the updater public key in

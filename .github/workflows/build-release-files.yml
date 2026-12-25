@@ -618,6 +618,8 @@ jobs:
       # libwayland-server stays bundled: WebKit links it, and a desktop need not have it.
       # linuxdeploy also writes a RUNPATH into the static MCP program, which then crashes at start, so
       # the built program goes back in its place.
+      # What the AppImage leaves to the host may be absent, and the loader then ends the app without a
+      # word, so AppRun first names what is missing (scripts/release/appimage/name-missing-libraries.sh).
       - name: Repack the AppImage to use the host's libwayland
         env:
           SOURCE_SHA: ${{ github.sha }}
@@ -633,6 +635,10 @@ jobs:
           done
           mcp_program=src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
           install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"
+          apprun="${appdirs[0]}/AppRun"
+          install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"
+          sed -i '/^source .*linuxdeploy-plugin-gtk\.sh"$/i source "$this_dir"/apprun-hooks/"name-missing-libraries.sh"' "$apprun"
+          [[ "$(grep -c '^source .*name-missing-libraries\.sh"$' "$apprun")" == 1 ]] || { echo "AppRun does not call the library check; revisit this step" >&2; exit 1; }
           image="$(realpath "${images[0]}")"
           rm "$image"
           epoch="$(git show -s --format=%ct "$SOURCE_SHA")"
@@ -783,6 +789,25 @@ jobs:
           report="$(node scripts/verify-linux/verify-linux-app-launch.mjs "--app=$app" "--vault=$PWD/docs/ontology" --route=/en/topology/)"
           printf '%s\n' "$report"
           grep -qx '\[verify-linux\] /en/topology/ rendered in the installed app' <<<"$report" || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
+
+      # The .deb and .rpm install these with the app; the AppImage can meet a computer without them.
+      - name: Require the AppImage to name a graphics library the computer lacks
+        if: matrix.format == 'AppImage'
+        run: |
+          set -euo pipefail
+          app="$(realpath linux-upload/*.AppImage)"
+          for library in libEGL.so.1 libGLESv2.so.2; do
+            file="$(ldconfig -p | sed -n "s/^[[:space:]]*$library .*x86-64.* => //p" | head -n 1)"
+            [[ -e "$file" ]] || { echo "this container has no $library to hide" >&2; exit 1; }
+            mv "$file" "$file.hidden"
+            code=0
+            said="$(APPIMAGE_EXTRACT_AND_RUN=1 timeout 60 "$app" 2>&1)" || code=$?
+            mv "$file.hidden" "$file"
+            printf '%s\n' "$said"
+            [[ "$code" == 127 ]] || { echo "the app ended with $code, not 127, without $library" >&2; exit 1; }
+            grep -qx "$library" <<<"$said" || { echo "the app did not name $library" >&2; exit 1; }
+            grep -qE '^sudo (apt|dnf) install ' <<<"$said" || { echo "the app gave no install command" >&2; exit 1; }
+          done
 
       # The program Connect writes into an agent's config is the one the `.mcpb` ships for linux-x64.
       - name: Check the installed MCP program
