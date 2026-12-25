@@ -137,8 +137,8 @@ export function bundleEnvironment(plist) {
   return read.status === 0 ? JSON.parse(read.stdout) : {};
 }
 
-/** As macOS names it: a shell given `ko.UTF-8`, which is no locale, counts Hangul by bytes. */
-export function localeOf(lang) {
+/** What macOS calls a language where it is most spoken: `ko_KR.UTF-8`. It knows no `ko.UTF-8`, and a program given that reads no Korean name. */
+export function systemLocale(lang) {
   const { language, region } = new Intl.Locale(lang).maximize();
   return `${language}_${region}.UTF-8`;
 }
@@ -168,7 +168,7 @@ async function start({ dir, walker, lang, countGit, standIn }) {
     env: {
       ...bundleEnvironment(path.join(dir, APP, "Contents/Info.plist")),
       WALK_DIR: control, HOME: home, CFFIXED_USER_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, ".claude"), CODEX_HOME: path.join(home, ".codex"),
-      PATH: `${countGit ? `${programs}:` : ""}/usr/bin:/bin:/usr/sbin:/sbin`, LANG: localeOf(lang), TMPDIR: process.env.TMPDIR, USER: process.env.USER,
+      PATH: `${countGit ? `${programs}:` : ""}/usr/bin:/bin:/usr/sbin:/sbin`, LANG: systemLocale(lang), TMPDIR: process.env.TMPDIR, USER: process.env.USER,
     },
   });
   app.unref();

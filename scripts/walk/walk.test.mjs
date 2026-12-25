@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 
-import { lost, parseKey, parseWalkStep } from "./drive.mjs";
+import { STEPS, lost, parseKey, parseWalkStep } from "./drive.mjs";
 import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
-import { buildInTurn, bundleEnvironment, localeOf, parseWalkArgs, walkConfig } from "./walk.mjs";
+import { buildInTurn, bundleEnvironment, parseWalkArgs, systemLocale, walkConfig } from "./walk.mjs";
 
 test("a step keeps every colon after its name, so a selector and a script pass whole", () => {
   assert.deepEqual(parseWalkStep("click:css=nav a:last-child"), { name: "click", argument: "css=nav a:last-child" });
@@ -25,6 +25,10 @@ test("a return reports only what it lost", () => {
   const left = { place: "/ko/git", typed: ["half a mess"], scrolled: ["steps:300"] };
   assert.deepEqual(lost(left, { ...left, scrolled: [] }), { scrolled: { was: ["steps:300"], is: [] } });
   assert.deepEqual(lost(left, structuredClone(left)), {});
+});
+
+test("a window goes only where the driver can put it", async () => {
+  await assert.rejects(async () => STEPS.window(null, "gone"), /window:gone: use shown, covered, minimised/);
 });
 
 test("every question to the page is a function body that parses", () => {
@@ -72,6 +76,6 @@ test("the hidden app starts with the settings macOS gives the app a person opens
   assert.equal(bundleEnvironment(path.join(import.meta.dirname, "../../src-tauri/Info.plist")).MallocLargeCache, "0");
 });
 
-test("a walker's language is a locale macOS has", () => {
-  assert.deepEqual(["ko", "en", "ja", "zh"].map(localeOf), ["ko_KR.UTF-8", "en_US.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"]);
+test("the app is given a language as macOS names it", () => {
+  assert.deepEqual(["ko", "en", "ja", "zh"].map(systemLocale), ["ko_KR.UTF-8", "en_US.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"]);
 });

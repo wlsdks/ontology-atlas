@@ -189,6 +189,22 @@ describe('the desk', () => {
     expect(link.continueTask, 'it can be pressed again once the list was told').toHaveBeenCalledTimes(2);
   });
 
+  it('asks once for a Continue pressed twice, so no refusal of the second press stays', async () => {
+    const answers: ((told: Told<string>) => void)[] = [];
+    const { desk, link } = deskOver([{ ...startedTask, holdsMessage: false }], { continueTask: vi.fn(() => new Promise<Told<string>>((answer) => answers.push(answer))) });
+    await desk.refresh();
+    const presses = [desk.continueTask(startedTask.id), desk.continueTask(startedTask.id)];
+    answers.forEach((answer, press) => answer(press === 0 ? { is: 'done', value: 't2' } : { is: 'refused', why: { is: 'agentRuns' } }));
+    await Promise.all(presses);
+    expect(link.continueTask).toHaveBeenCalledOnce();
+    expect(desk.read().refusal).toBeNull();
+    answers.length = 0;
+    const later = desk.continueTask(startedTask.id);
+    answers[0]?.({ is: 'done', value: 't3' });
+    await later;
+    expect(link.continueTask).toHaveBeenCalledTimes(2);
+  });
+
   it('holds no agent as reopened that goes on with the message Atlas kept for it', async () => {
     const { desk } = deskOver([{ ...startedTask, holdsMessage: true }]);
     await desk.refresh();
