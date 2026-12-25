@@ -557,7 +557,7 @@ the tool's result. The tool server mints the request id of each forwarded call a
 by it when a reply is lost; an agent's own retry is a new call, which the act's verify answers (a
 request already answered is `already-so`). The peer is to be taken as a handle the kernel pins to
 one process, the audit token on macOS and a process descriptor on Linux, so a process id reused
-between the connect and the check cannot pass; S17 builds that. Shown on macOS with three
+between the connect and the check cannot pass; S17a builds that. Shown on macOS with three
 processes, reading the peer by its process id: the agent's own tool server is answered; a request
 naming another conversation, one that carries a `caller` field, and the same request from a program
 not under the agent are each refused ([detail/joints.md](detail/joints.md), J12).

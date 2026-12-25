@@ -423,7 +423,7 @@ The form, which the 22 sentences of `failures` already follow (`messages/en.json
 *Held by.* `coded-failure-sentences.contract.test.ts`: every code of the catalogue, of the door and of
 the page's own list has a sentence in all four locales, or a row in
 `coded-failures-read-elsewhere.json` that says who reads it instead; a sentence no code uses is named.
-Not built: the agent line (S17), the details (the first failure that needs one), and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
+Not built: the agent line (S17a), the details (the first failure that needs one), and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
 
 ## 9. The page, by failure class
 
