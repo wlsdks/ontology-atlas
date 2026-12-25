@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FixVerdict } from '@/shared/lib/workarounds';
 
-import { createChatDraftStore, forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
+import { createChatDraftStore, EMPTY_CHAT_DRAFT, forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
+import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
 
 import { createFixRunsStore, type FixRunsStore, type FixStage } from './fix-runs';
 
@@ -195,11 +196,11 @@ describe('a fix run', () => {
 
     it('gives the new conversation the words typed in the one it takes the place of', async () => {
       const { store, old } = await checkedWithoutAResult();
-      createChatDraftStore(old).write({ text: 'And run the linter', prefillNonce: null });
+      createChatDraftStore(old).write({ ...EMPTY_CHAT_DRAFT, box: { ...EMPTY_BOX, draft: 'And run the linter' } });
       store.checkAgain(FIX);
       await settle();
-      expect(createChatDraftStore(keyOf('checking')).read().text).toBe('And run the linter');
-      expect(createChatDraftStore(old).read().text).toBe('');
+      expect(createChatDraftStore(keyOf('checking')).read().box.draft).toBe('And run the linter');
+      expect(createChatDraftStore(old).read().box.draft).toBe('');
       forgetChatDraft(keyOf('checking'));
     });
   });
