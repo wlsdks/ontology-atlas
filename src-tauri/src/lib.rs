@@ -424,6 +424,8 @@ pub fn run() {
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
+                #[cfg(target_os = "macos")]
+                app_shell::covered_window::page_starts();
                 library::dropped::disarm_source_drop();
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
@@ -1054,6 +1056,11 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
     match event {
         RunEvent::Ready => {
             show_main_window(app_handle);
+            // A run out of sight stands for a window in view, whatever is before it.
+            #[cfg(target_os = "macos")]
+            if !webview_verify::stays_out_of_sight() {
+                app_shell::covered_window::watch(app_handle.clone());
+            }
             apply_verify_window_size(app_handle);
             place_main_window_buttons(app_handle);
             schedule_show_main_window(app_handle.clone());
@@ -1068,12 +1075,20 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         RunEvent::WindowEvent {
             label,
             event:
-                tauri::WindowEvent::Resized(_)
+                event @ (tauri::WindowEvent::Resized(_)
                 | tauri::WindowEvent::ScaleFactorChanged { .. }
                 | tauri::WindowEvent::Focused(_)
-                | tauri::WindowEvent::ThemeChanged(_),
+                | tauri::WindowEvent::ThemeChanged(_)),
             ..
-        } if label == MAIN_WINDOW_LABEL => place_main_window_buttons(app_handle),
+        } if label == MAIN_WINDOW_LABEL => {
+            place_main_window_buttons(app_handle);
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::Focused(is_focused) = event {
+                app_shell::covered_window::window_focus_moved(app_handle, is_focused);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = event;
+        }
         // Closing the one window ends the app.
         RunEvent::WindowEvent {
             label,

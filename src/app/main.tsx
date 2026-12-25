@@ -6,9 +6,13 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '../../app/globals.css';
 import './fonts.css';
 
+import { restWhileCovered } from '@/shared/lib/desktop-shell/covered-window';
+
 import { readEmbeddedPage, SiteDocument } from './document/SiteDocument';
 import { createAtlasRouter } from './router/create-atlas-router';
 import { replayBuildFacts } from './routes/-site/build-facts';
+
+restWhileCovered();
 
 const page = readEmbeddedPage();
 const router = createAtlasRouter({ buildFacts: replayBuildFacts(page?.entry?.recordedFacts ?? {}) });

@@ -1,0 +1,66 @@
+//! Where the windows on the screen stand, front to back. macOS answers owner, layer, opacity and
+//! bounds without a permission; a title would need one, and nothing here asks for it.
+
+use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFString, CFType};
+use objc2_core_graphics::{
+    CGWindowListCopyWindowInfo, CGWindowListOption, kCGNullWindowID, kCGWindowAlpha,
+    kCGWindowBounds, kCGWindowLayer, kCGWindowOwnerPID,
+};
+
+use crate::app_shell::covered_window::{Bounds, ScreenWindow};
+
+type Facts = CFDictionary<CFString, CFType>;
+
+fn number(facts: &Facts, key: &CFString) -> Option<f64> {
+    facts.get(key)?.downcast_ref::<CFNumber>()?.as_f64()
+}
+
+fn whole(facts: &Facts, key: &CFString) -> Option<i64> {
+    facts.get(key)?.downcast_ref::<CFNumber>()?.as_i64()
+}
+
+fn bounds(facts: &Facts, key: &CFString) -> Option<Bounds> {
+    let found = facts.get(key)?;
+    let rectangle = found.downcast_ref::<CFDictionary>()?;
+    // SAFETY: macOS documents this value as `CGRectCreateDictionaryRepresentation` makes it: text
+    // keys, number values. A value of another type is still a `CFType`, and `number` checks each.
+    let rectangle = unsafe { rectangle.cast_unchecked::<CFString, CFType>() };
+    let side = |name: &'static str| number(rectangle, &CFString::from_static_str(name));
+    Some(Bounds {
+        left: side("X")?,
+        top: side("Y")?,
+        width: side("Width")?,
+        height: side("Height")?,
+    })
+}
+
+/// The windows on the screen, the front one first; empty where macOS gives none.
+pub(crate) fn on_screen() -> Vec<ScreenWindow> {
+    let options =
+        CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+    let Some(list) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else {
+        return Vec::new();
+    };
+    // SAFETY: macOS documents the answer as an array of dictionaries with text keys; the values
+    // stay `CFType`, and `number` and `bounds` check the type of each they read.
+    let list: &CFArray<Facts> = unsafe { list.cast_unchecked() };
+    // SAFETY: four constant names CoreGraphics exports, set before any code of the app runs.
+    let (owner, layer, alpha, place) = unsafe {
+        (
+            kCGWindowOwnerPID,
+            kCGWindowLayer,
+            kCGWindowAlpha,
+            kCGWindowBounds,
+        )
+    };
+    list.iter()
+        .filter_map(|facts| {
+            Some(ScreenWindow {
+                owner: whole(&facts, owner)?,
+                is_ordinary: whole(&facts, layer)? == 0,
+                is_solid: number(&facts, alpha)? >= 1.0,
+                bounds: bounds(&facts, place)?,
+            })
+        })
+        .collect()
+}

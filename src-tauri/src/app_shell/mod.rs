@@ -6,6 +6,8 @@ pub(crate) mod act_door;
 pub(crate) mod agent_accounts;
 pub(crate) mod app_log;
 pub(crate) mod concept_code_file;
+#[cfg(any(target_os = "macos", test))]
+pub(crate) mod covered_window;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;

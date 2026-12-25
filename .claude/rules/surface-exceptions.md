@@ -203,6 +203,21 @@ The twenty-second, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`
 
 Another file, or a folder nobody picked, needs a record.
 
+## Other programs' windows: whether they hide Atlas
+
+The twenty-third, macOS alone:
+
+| | |
+|---|---|
+| Read | of each window on the screen: its owner's process number, layer, opacity and bounds (`src-tauri/src/system_calls/macos/window_list.rs`) |
+| When | another program is in front: once a second, four times while Atlas is covered |
+| Returned | one yes or no: every point of the main window is hidden (`app_shell/covered_window.rs`) |
+| Never | a title, a program's name, a picture or anything that asks macOS for a permission; anything kept, logged or sent |
+| Gate | the tests in `covered_window.rs`; `src/shared/lib/desktop-shell/covered-window.test.ts` |
+| Record | `fcd01b36` |
+
+Another fact of a window needs a record.
+
 ## Exports: a file the person saves
 
 The nineteenth:
