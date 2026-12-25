@@ -302,7 +302,7 @@
       "keepsGoing": "关闭后仍会继续",
       "failed": "安装未能完成。",
       "failedWhy": "安装未能完成。这是停止的原因。",
-      "needsNode": "安装需要 Node.js。下面的命令会先获取 Node.js，然后继续安装。",
+      "needsNode": "安装需要 Node.js。会先从下面的地址获取 Node.js，然后继续安装。",
       "again": "重新安装",
       "inApp": "它在此应用自己的文件夹中，因此在终端里要用这个路径运行，而不是用名称。",
       "copyPath": "复制路径",

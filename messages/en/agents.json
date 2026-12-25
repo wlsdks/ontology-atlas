@@ -302,7 +302,7 @@
       "keepsGoing": "You can close this; it keeps going",
       "failed": "The install did not finish.",
       "failedWhy": "The install did not finish. This is what stopped it.",
-      "needsNode": "Installing needs Node.js. The command below gets Node.js first, then the install goes on.",
+      "needsNode": "Installing needs Node.js. Atlas gets it from the address below first, then goes on with the install.",
       "again": "Try again",
       "inApp": "It is in this app’s own folder, so in a terminal run it by this path, not by name.",
       "copyPath": "Copy path",

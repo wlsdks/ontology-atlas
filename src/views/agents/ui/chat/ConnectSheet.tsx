@@ -134,7 +134,7 @@ function InstallByApp({ entry, install, finding, onInstall }: InstallStepProps) 
   const underWay = install?.is === 'installing' || (install?.is === 'installed' && finding);
   const needsNode = failed?.needsNode ?? false;
   const plan = useInstallPlan(entry.id, needsNode);
-  const state = underWay ? null : failed ? <span className="text-[color:var(--color-status-warning)]">{t('cell.failed')}</span> : t('connect.notFound');
+  const state = underWay ? null : failed && !needsNode ? <span className="text-[color:var(--color-status-warning)]">{t('cell.failed')}</span> : t('connect.notFound');
   return (
     <Step data-testid="agents-connect-install" data-install={underWay ? 'installing' : failed ? 'failed' : 'app'} title={t('connect.installStep')} state={state}>
       {failed && !needsNode ? (

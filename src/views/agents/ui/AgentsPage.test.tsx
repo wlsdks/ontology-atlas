@@ -373,6 +373,7 @@ describe('chat agents tab', () => {
       expect(await within(sheet).findByText(ko.agents.chat.connect.needsNode)).toBeInTheDocument();
       expect(await within(sheet).findByText('curl node')).toBeInTheDocument();
       expect(installing.node).not.toHaveBeenCalled();
+      expect(screen.getByTestId('agents-chat-row-grok-build')).not.toHaveTextContent(ko.agents.chat.cell.failed);
       fireEvent.click(within(sheet).getByTestId('agents-connect-install-press'));
       await waitFor(() => expect(installing.program).toHaveBeenCalledTimes(2));
       expect(installing.node).toHaveBeenCalledTimes(1);

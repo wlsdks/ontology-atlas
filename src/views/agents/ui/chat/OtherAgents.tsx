@@ -129,6 +129,7 @@ export function OtherAgents({ here, others, matches, finding, folder, onFindAgai
 function CellWord({ install, finding }: { install: AgentInstall | undefined; finding: boolean }) {
   const t = useTranslations('agents.chat.cell');
   if (install?.is === 'installing' || (install?.is === 'installed' && finding)) return <span className={cn(CELL_WORD, 'text-[color:var(--color-text-secondary)]')}>{t('installing')}</span>;
-  if (install?.is === 'failed') return <span className={cn(CELL_WORD, 'text-[color:var(--color-status-warning)]')}>{t('failed')}</span>;
+  // Node.js is asked for before anything was tried, so that is no failure.
+  if (install?.is === 'failed' && !install.needsNode) return <span className={cn(CELL_WORD, 'text-[color:var(--color-status-warning)]')}>{t('failed')}</span>;
   return <span className={cn(CELL_WORD, CELL_REST)}>{t('install')}</span>;
 }
