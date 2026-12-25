@@ -703,9 +703,11 @@ fn search_index(
     query: &str,
     limit: usize,
 ) -> vault_index::Result<SearchOutcome> {
+    // An open query searches again each time a pass ends, so after one that failed only the watcher,
+    // the poll and an opened folder try again.
     let no_hits_until_indexed = SearchOutcome {
         hits: Vec::new(),
-        needs_index_pass: true,
+        needs_index_pass: lock(&entry.failure).is_none(),
     };
     match search_entry(root, entry, query, limit) {
         Ok(Some(found)) => Ok(SearchOutcome {
@@ -713,17 +715,18 @@ fn search_index(
             hits: found.hits,
         }),
         Ok(None) => {
-            // A running pass is making it, or the one that follows finds it gone and walks.
-            if !entry.running.load(Ordering::Acquire) {
+            if !entry.progress.is_building() {
                 entry.require_full_walk();
             }
             Ok(no_hits_until_indexed)
         }
         Err(error) if error.is_damage() => {
             *lock(&entry.searcher) = None;
+            let is_set_aside = vault_index::set_aside_damaged(root).is_ok();
+            // Only now, or a pass that began before could take it and leave its index set aside.
             entry.require_full_walk();
             Ok(SearchOutcome {
-                needs_index_pass: vault_index::set_aside_damaged(root).is_ok(),
+                needs_index_pass: is_set_aside && no_hits_until_indexed.needs_index_pass,
                 ..no_hits_until_indexed
             })
         }
@@ -1129,6 +1132,22 @@ mod tests {
             assert_eq!(paths_found(&root, &entry), ["a.md"], "{label}");
             let _ = vault_index::delete(Some(&root));
         }
+    }
+
+    /// A query that stays open searches again whenever a pass ends: with a full disk each search
+    /// would start the next walk of the whole folder.
+    #[test]
+    fn a_search_starts_no_pass_after_one_that_failed() {
+        let root = temp_vault("failed-search");
+        let entry = fully_indexed_and_watched(&root);
+        *lock(&entry.searcher) = None;
+        vault_index::set_aside_damaged(&root).unwrap();
+        *lock(&entry.failure) = Some(Failure::Index);
+        let outcome = search_index(&root, &entry, "quillwort", MAX_HITS).unwrap();
+        assert!(!outcome.needs_index_pass);
+        // The poll, the watcher or an opened folder still builds it again.
+        assert_eq!(pass_kind(&root, &entry), PassKind::Full);
+        let _ = vault_index::delete(Some(&root));
     }
 
     #[test]

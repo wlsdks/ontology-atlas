@@ -322,7 +322,7 @@ fn permission_bits_of(root_path: &str, relative_path: &str) -> Result<Option<u32
     use std::os::unix::fs::PermissionsExt;
     let file = canonical_root(root_path)?.join(normalize_relative_path(relative_path)?);
     match fs::symlink_metadata(file) {
-        Ok(facts) => Ok(facts.is_file().then(|| facts.permissions().mode() & 0o7777)),
+        Ok(facts) => Ok(facts.is_file().then(|| facts.permissions().mode() & 0o777)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.to_string()),
     }
