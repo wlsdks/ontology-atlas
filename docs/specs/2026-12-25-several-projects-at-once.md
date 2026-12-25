@@ -11,7 +11,7 @@ decisions: [8706b03b-8524-40fc-ae93-1b8d7a5ce1f0]
 
 ## Decision
 
-**Build, smallest first.** The owner settled this plan on 2026-12-25; building waits for their word. A person picks a folder that holds
+**Build, smallest first.** The owner settled this plan on 2026-12-25 and had slice 1 started the same day. A person picks a folder that holds
 many projects, often unrelated ones. Atlas shows what is there and opens what they keep ([the window for
 it](2026-12-25-choosing-projects-in-a-folder.md)). Each project keeps its own map in its own repository. Tasks, terminals and what waits
 stand in one list for all. Projects that make one product can be shown as a **group** on one map, drawn from its members, never saved.
@@ -65,8 +65,8 @@ This keeps the record of 2026-08-02: a project has one source of analysis or non
 draws no links; Herdr rolls its agents' state up to the project. Numbers and sources: [the research](../research/2026-12-25-finding-projects-and-links.md).
 
 **What would sink this:** people do not have two projects under way at once; then slice 1 is a longer list of recent folders. *Probe,
-before slice 1:* on the owner's Mac, count the days of the last 14 with tasks in two or more repositories, from `started-work/`.
-*Pass:* 5. For slice 2, on two real products of other people, 9 of 10 drawn links are right by their word; else names only.
+before slice 1:* count the days of the last 14 with the owner's own commits in two or more repositories. *Pass:* 5. *Read:* 7
+(*Revisions*). For slice 2, on two real products of other people, 9 of 10 drawn links are right by their word; else names only.
 
 ## All projects
 
@@ -159,6 +159,19 @@ Website: none
 | 1. The window, All projects, Work by project, the right project | one place that says which project waits, and a task started in any | criteria 1 to 3 |
 | 2. Lines between small maps; a group and its map, read only | the links of a product, and the broken ones | criteria 4 and 5 |
 
+**Slice 1 in pull requests.** Each lands alone. Until the last one, every screen of it stands behind the build switch
+`ATLAS_PUBLIC_SEVERAL_PROJECTS`, off unless a build names it, so a build of `main` shows none of it.
+
+| # | What lands | Proof |
+|---|---|---|
+| 1 | this plan and the probe's figures | |
+| 2 | the look into a folder: a crate of its own, `folder-projects`, that starts no program, and the commands that ask it | window criteria 1 and 5, on both planted folders |
+| 3 | the kept choice: a grant for each chosen project alone, a moved one found, a new one offered | window criterion 4, in Rust |
+| 4 | the window, with every case of its table | window criteria 2 and 3, in a browser |
+| 5 | All projects as small maps, summaries only | the memory budget; no Git read while hidden |
+| 6 | Work by project; New task asks for the project; the name over each terminal and in each notice | criteria 2 and 3 |
+| 7 | the switch goes, with the documents, after a walk in the app with real folders | every criterion once more |
+
 Later, each with its own spec: **answers saved in the calling project** (needs a record, as the public format gets a key; until then an
 answer lasts on this computer only); **agents read what the neighbours offer**; **a task across two projects**, a worktree of each.
 
@@ -191,10 +204,14 @@ version](2026-12-25-harness-versions.md), a lesson and a [level](2026-12-25-leve
 
 On 2026-12-25, as recommended (record `8706b03b`): 1. **Own maps**, seen together on request. 2. **All projects** as small maps; list and
 table stay a press away. 3. **An answer on a link** is saved in the calling project's repository. 4. **First to build**: the window, with
-tasks and terminals for all. Open: when building starts.
+tasks and terminals for all.
 
 ## Revisions
 
 - 2026-12-25: first draft.
 - 2026-12-25: a folder of unrelated projects is the main case; choosing got its own spec; small maps, lines by themselves, groups offered.
 - 2026-12-25: the owner decided the four open questions as recommended.
+- 2026-12-25: the probe changed its measure, and slice 1 starts. `started-work/` could not answer: Work opened to everyone that same
+  day, so its records reach back 0 of the 14 days. Counted instead: the days on which the owner wrote commits in two or more
+  repositories, without merges, by the day of writing. 7 of 14, against a pass of 5; the owner took it as the pass. The limit: part of
+  those commits came from another computer, and a commit is not a task. The forecast is still read in `started-work/`.
