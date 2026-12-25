@@ -84,9 +84,10 @@ export function OtherAgents({ here, others, matches, finding, folder, onFindAgai
             <p className="min-w-0 break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{t('othersNote')}</p>
           </div>
         ) : null}
-        <div className="overflow-hidden rounded-panel border border-[color:var(--color-divider)]">
+        {/* Clipped, not hidden: a hidden overflow still scrolls to a focused cell, by the pixels that hang over. */}
+        <div className="overflow-clip rounded-panel border border-[color:var(--color-divider)]">
           {/* The cells draw their own right and lower lines; those on the edge fall outside the frame, which draws them. */}
-          <ul data-testid="agents-not-here" className="-mr-0.5 -mb-px grid grid-cols-3 xl:grid-cols-4">
+          <ul data-testid="agents-not-here" className="-mr-px -mb-px grid grid-cols-3 xl:grid-cols-4">
             {othersShown.map((entry) => (
               <li key={entry.id} className="min-w-0">
                 <button type="button" aria-haspopup="dialog" data-testid={`agents-chat-row-${entry.id}`} onClick={() => openSheet(entry.id, false)} className={CELL}>
