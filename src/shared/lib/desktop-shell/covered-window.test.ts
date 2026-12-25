@@ -8,6 +8,7 @@ let system: DocumentVisibilityState;
 let hasFocus: boolean;
 let covered: boolean | null;
 let asked: number;
+let refuses: boolean;
 /** Holds the answers back while set, as a slow look does. */
 let held: Array<() => void> | null;
 const heard = vi.fn(() => document.visibilityState);
@@ -29,6 +30,7 @@ describe('a page behind other windows', () => {
     covered = true;
     asked = 0;
     held = null;
+    refuses = false;
     vi.spyOn(Document.prototype, 'visibilityState', 'get').mockImplementation(() => system);
     vi.spyOn(document, 'hasFocus').mockImplementation(() => hasFocus);
     for (const target of [window, document]) {
@@ -40,6 +42,7 @@ describe('a page behind other windows', () => {
     }
     mockIPC(async () => {
       asked += 1;
+      if (refuses) throw new Error('refused');
       const answer = covered;
       if (held) await new Promise<void>((resolve) => held?.push(resolve));
       return answer;
@@ -113,6 +116,22 @@ describe('a page behind other windows', () => {
     expect(document.visibilityState).toBe('visible');
     await pass(10_100);
     expect(document.hidden).toBe(true);
+  });
+
+  it('wakes when a look fails, and says so', async () => {
+    const said: unknown[] = [];
+    const hear = (failure: unknown) => void said.push(failure);
+    process.on('unhandledRejection', hear);
+    start();
+    await pass(10_100);
+    expect(document.hidden).toBe(true);
+    refuses = true;
+    await pass(260);
+    expect(document.hidden).toBe(false);
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off('unhandledRejection', hear);
+    expect(said).toHaveLength(1);
   });
 
   it('asks once where Atlas does not look, and never in a browser', async () => {

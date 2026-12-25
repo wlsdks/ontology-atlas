@@ -46,7 +46,11 @@ export function restWhileCovered(): void {
   };
 
   const look = async (mine: number) => {
-    const covered = await readCovered();
+    const covered = await readCovered().catch((failure: unknown) => {
+      // Nothing asks again until focus moves, so the page works on as it did before; the app's log says why.
+      if (mine === round) rest(false);
+      throw failure;
+    });
     if (mine !== round || covered === null) return;
     if (covered) coveredSinceMs ??= performance.now();
     else coveredSinceMs = null;
@@ -59,7 +63,6 @@ export function restWhileCovered(): void {
     next?.();
     coveredSinceMs = null;
     rest(false);
-    // A look that fails is written to the app's log, and the page works on as it did before.
     if (!document.hasFocus() && systemState() === 'visible') void look(round);
   };
   window.addEventListener('focus', begin);
