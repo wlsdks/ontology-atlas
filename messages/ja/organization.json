@@ -945,7 +945,7 @@
     "promisedDue": "約束した人：{who}、{due, select, either {どの日付でも過ぎています} other {{date}まででした}}",
     "decidedBy": "決める人：{who}",
     "askWho": "{who}に",
-    "paperNow": "文書では{paper}、今は{now}",
+    "paperStill": "文書ではまだ{paper}",
     "stance": "{says, select, opposed_by {反対するところ} other {望むところ}}：{subject}",
     "saidBy": "話した人：{who}",
     "alsoIn": "{title}でも使います",

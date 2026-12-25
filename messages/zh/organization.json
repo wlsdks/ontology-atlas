@@ -945,7 +945,7 @@
     "promisedDue": "承诺人 {who}，{due, select, either {按哪个日期都已过期} other {期限是 {date}}}",
     "decidedBy": "由 {who} 决定",
     "askWho": "问 {who}",
-    "paperNow": "文档写着 {paper}，现在是 {now}",
+    "paperStill": "文档中仍为 {paper}",
     "stance": "{says, select, opposed_by {反对的一方} other {希望的一方}} {subject}",
     "saidBy": "说的人 {who}",
     "alsoIn": "{title} 也在用",

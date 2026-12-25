@@ -945,7 +945,7 @@
     "promisedDue": "약속한 사람 {who}, {due, select, either {어느 날짜로도 지났어요} other {{date}까지였어요}}",
     "decidedBy": "정하는 사람 {who}",
     "askWho": "{who}에게",
-    "paperNow": "문서에는 {paper}, 지금은 {now}",
+    "paperStill": "문서에는 아직 {paper}",
     "stance": "{says, select, opposed_by {반대하는 곳} other {원하는 곳}} {subject}",
     "saidBy": "말한 사람 {who}",
     "alsoIn": "{title}에서도 써요",

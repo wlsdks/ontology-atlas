@@ -683,9 +683,11 @@ and Add by hand end the strip.
 and in which order the works stand (`workBands`, `unattached` of
 `organization_overview`; the rule is in the crate's README). At the left a
 band's name and who does the work, which stay while the band scrolls past; at
-the right, in this order: where answers differ, promises past due, old paper,
-secondhand stances, what is known (four at most, then the rest at a press), and
-what to ask (the first, then the rest at a press). A value opens the document
+the right, in this order: where answers differ, promises past due, answers a
+document still says otherwise, secondhand stances, what else is known (four at
+most, then the rest at a press), and what to ask (the first, then the rest at a
+press). An answer a document still says otherwise is one row like any other
+known answer, with "the document still says" and the old words beside it. A value opens the document
 among the records with that relation marked; a source's name opens the source
 in place. A document that several works use names the others.
 

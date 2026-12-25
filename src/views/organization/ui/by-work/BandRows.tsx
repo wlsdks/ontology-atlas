@@ -99,8 +99,8 @@ export function BandRows({ band, words, acts }: { band: Band; words: BandWords; 
     return [...(acts.isOpen(part) ? rows : rows.slice(0, shown)).map(draw), moreRow(part, kind === 'known' ? t('band.moreKnown', { count: rest }) : t('band.more', { count: rest }))];
   };
 
-  const known = ({ key, slug, says }: KnownRow) => {
-    const isDecision = band.isWork && slug !== own && (says === 'outcome' || says === 'threshold');
+  const known = ({ key, slug, says, onPaper }: KnownRow) => {
+    const isDecision = band.isWork && slug !== own && (says === 'outcome' || (says === 'threshold' && !words.standing(slug, 'outcome')));
     const decider = isDecision ? words.standing(slug, 'decided_by') : '';
     return (
       <Row
@@ -109,7 +109,7 @@ export function BandRows({ band, words, acts }: { band: Band; words: BandWords; 
         id={key}
         label={isDecision ? words.titleOf(slug) : words.subject(slug, says, own)}
         value={words.standing(slug, says)}
-        beside={beside(slug, decider ? t('band.decidedBy', { who: decider }) : null)}
+        beside={beside(slug, onPaper.length > 0 ? t('band.paperStill', { paper: words.list(onPaper.map((paper) => words.named(says, paper))) }) : null, decider ? t('band.decidedBy', { who: decider }) : null)}
         onOpen={() => acts.onOpen(slug, says)}
         source={words.newest(slug, says)}
       />
@@ -190,9 +190,7 @@ export function BandRows({ band, words, acts }: { band: Band; words: BandWords; 
       />
     );
   }));
-  rows.push(...folded('paper', band.paper, ({ key, slug, says, paper, now }) => (
-    <Row key={key} kind="paper" id={key} label={t('paperOutOfDate')} value={words.subject(slug, says, own)} beside={beside(slug, t('band.paperNow', { paper: words.named(says, paper), now: words.list(now.map((value) => words.named(says, value))) }))} onOpen={() => acts.onOpen(slug, says)} source={words.newest(slug, says)} />
-  )));
+  rows.push(...folded('paper', band.paper, known));
   rows.push(...folded('secondhand', band.secondhand, ({ key, slug, says, about, saidBy }) => {
     const stance = t('band.stance', { says, subject: words.titleOf(about) });
     return <Row key={key} kind="secondhand" id={key} label={t('secondhand')} value={slug === own ? stance : t('band.subject', { title: words.titleOf(slug), label: stance })} beside={beside(slug, t('band.saidBy', { who: words.list(saidBy.map(words.titleOf)) }))} onOpen={() => acts.onOpen(slug, says)} source={words.newest(slug, says)} />;

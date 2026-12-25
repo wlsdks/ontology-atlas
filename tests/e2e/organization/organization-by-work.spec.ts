@@ -62,6 +62,32 @@ test("a ruling and its undo move no band, keep the focus, and leave the order to
   await expect.poll(() => bands(page)).toEqual([PAYOUT, REFUNDS, ...order.slice(2)]);
 });
 
+test("the answer a person chose stands in one row that says what the document still has, after a return too", async ({ page }) => {
+  await openOrganization(page, twoWorks());
+  const rows = band(page, REFUNDS).getByTestId("organization-band-row").filter({ hasText: "How long it takes" });
+  const chosen = /^How long it takes\s*9 days\s*the document still says 2 days/;
+  await band(page, REFUNDS).getByRole("button", { name: "9 days, This is right" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveText(chosen);
+
+  await page.getByTestId("app-nav-rail-item-flow").click();
+  await expect(page.getByTestId("organization")).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-organization").click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveText(chosen);
+});
+
+test("a record says its days as the comparison does, and leaves a file's name as it is", async ({ page }) => {
+  await openOrganization(page, twoWorks());
+  await page.getByTestId("organization-differ").click();
+  const due = page.getByRole("option").filter({ hasText: "Nov 15" });
+  await expect(due).toContainText("Nov 18");
+  await due.click();
+  const detail = page.getByTestId("organization-detail");
+  await expect(detail.locator('[data-relation="state"]').getByTestId("organization-claim-when").first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? · /);
+  await expect(detail.locator('[data-relation="state"]').getByTestId("organization-claim-source").first()).toHaveText(/^\d{4}-\d{2}-\d{2}-.+\.md$/);
+});
+
 test("a reading takes the order again, and leaves open the comparison the person had in front of them", async ({ page }) => {
   const before = { ...twoWorks(), sourcesUnread: ["sources/2026-11-25-standup.md"] };
   const harness = await openWithAgent(page, before);
@@ -97,7 +123,7 @@ test("a value opens its record, and By work comes back to the same place with th
   const top = () => scroller(page).evaluate((node) => Math.round(node.scrollTop));
   await expect.poll(top).toBe(220);
 
-  await band(page, REFUNDS).getByRole("button", { name: "Refund threshold, Applies when" }).click();
+  await band(page, REFUNDS).getByRole("button", { name: "700" }).click();
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "everything");
   await expect(page.getByTestId("organization-detail-title")).toHaveText("Refund threshold");
   await expect(page.getByRole("option", { selected: true })).toContainText("Refund threshold");

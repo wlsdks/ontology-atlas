@@ -945,7 +945,7 @@
     "promisedDue": "Promised by {who}, {due, select, either {past due by either date} other {was due {date}}}",
     "decidedBy": "Decided by {who}",
     "askWho": "Ask {who}",
-    "paperNow": "On paper {paper}, now {now}",
+    "paperStill": "the document still says {paper}",
     "stance": "{says, select, opposed_by {Opposed by} other {Wanted by}} {subject}",
     "saidBy": "Said by {who}",
     "alsoIn": "also used in {title}",

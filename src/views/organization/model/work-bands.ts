@@ -14,12 +14,16 @@ type HeldDocument = OrganizationOverview['workBands'][number]['holds'][number];
 
 type RowOf<Kind extends ListRow['kind']> = Extract<ListRow, { kind: Kind }>;
 
-/** A relation that stands with one answer, or with several that belong together, and the document it is of. */
+/**
+ * A relation that stands with one answer, or with several that belong together, and the document it is
+ * of. `onPaper` is what the document still says instead, where it is out of date.
+ */
 export interface KnownRow {
   kind: 'known';
   key: string;
   slug: string;
   says: string;
+  onPaper: readonly string[];
 }
 
 /** A place where answers differ, or where they did until somebody settled it: it stays where it stood. */
@@ -27,7 +31,7 @@ export type DifferRow = RowOf<'differ'> | KnownRow;
 /** A promise past its day, or the outcome recorded for it since. */
 type PastDueRow = RowOf<'pastDue'> | KnownRow;
 export type QuestionRow = RowOf<'question'> | RowOf<'missing'>;
-type FindingRow = RowOf<'paper'> | RowOf<'secondhand'> | RowOf<'pastDue'> | QuestionRow;
+type FindingRow = RowOf<'secondhand'> | RowOf<'pastDue'> | QuestionRow;
 
 /** One band as it is drawn: a work, or a document with a finding that belongs to none. */
 export interface Band {
@@ -35,7 +39,8 @@ export interface Band {
   isWork: boolean;
   differs: DifferRow[];
   pastDue: PastDueRow[];
-  paper: RowOf<'paper'>[];
+  /** What is known where the document still says otherwise: before the rest, and none of its four. */
+  paper: KnownRow[];
   secondhand: RowOf<'secondhand'>[];
   known: KnownRow[];
   questions: QuestionRow[];
@@ -47,7 +52,8 @@ export interface Band {
 export interface FindingsByDocument {
   differ: ReadonlyMap<string, ReadonlySet<string>>;
   pastDue: ReadonlyMap<string, RowOf<'pastDue'>>;
-  paper: ReadonlyMap<string, RowOf<'paper'>[]>;
+  /** By relation, what the document still says. */
+  paper: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>;
   secondhand: ReadonlyMap<string, RowOf<'secondhand'>[]>;
   /** Open questions first, then what nobody has said. */
   questions: ReadonlyMap<string, QuestionRow[]>;
@@ -57,7 +63,7 @@ export const differKey = (slug: string, says: string) => `differ${SEP}${slug}${S
 export const knownKey = (slug: string, says: string) => `known${SEP}${slug}${SEP}${says}`;
 
 export function findingsByDocument(overview: OrganizationOverview): FindingsByDocument {
-  const rowsOf = <Row extends FindingRow>(selection: 'paper' | 'secondhand' | 'pastDue' | 'notKnown', kinds: readonly Row['kind'][]) => {
+  const rowsOf = <Row extends FindingRow>(selection: 'secondhand' | 'pastDue' | 'notKnown', kinds: readonly Row['kind'][]) => {
     const bySlug = new Map<string, Row[]>();
     for (const kind of kinds) {
       for (const group of selectionGroups(overview, selection)) {
@@ -74,10 +80,15 @@ export function findingsByDocument(overview: OrganizationOverview): FindingsByDo
   };
   const differ = new Map<string, Set<string>>();
   for (const { slug, says } of overview.accountsDiffer) differ.set(slug, (differ.get(slug) ?? new Set()).add(says));
+  const paper = new Map<string, Map<string, string[]>>();
+  for (const { slug, says, paper: words } of overview.paperOutOfDate) {
+    const ofDocument = paper.get(slug) ?? new Map<string, string[]>();
+    paper.set(slug, ofDocument.set(says, [...new Set([...(ofDocument.get(says) ?? []), words])]));
+  }
   return {
     differ,
     pastDue: new Map([...rowsOf<RowOf<'pastDue'>>('pastDue', ['pastDue'])].map(([slug, [row]]) => [slug, row])),
-    paper: rowsOf<RowOf<'paper'>>('paper', ['paper']),
+    paper,
     secondhand: rowsOf<RowOf<'secondhand'>>('secondhand', ['secondhand']),
     questions: rowsOf<QuestionRow>('notKnown', ['question', 'missing']),
   };
@@ -88,18 +99,18 @@ const WORK_KNOWN = ['takes', 'steps', 'uses'];
 
 const hasStood = (document: OverviewDocument | undefined, says: string) => standingAnswers(document, says).length > 0;
 
-function knownOfWork(document: OverviewDocument, isFinding: (says: string) => boolean): string[] {
+function knownOfWork(document: OverviewDocument, isSaid: (says: string) => boolean): string[] {
   const facts = document.relations.map(({ says }) => says).filter((says) => says.startsWith('fact:'));
   return [...facts, ...WORK_KNOWN].filter((says) => {
     const standing = standingAnswers(document, says).length;
-    return !isFinding(says) && (says === 'uses' ? standing > 0 : standing === 1);
+    return !isSaid(says) && (says === 'uses' ? standing > 0 : standing === 1);
   });
 }
 
 /** What was decided, or when the decision applies; nothing when that is the very thing people disagree on. */
-function knownOfDecision(document: OverviewDocument, isFinding: (says: string) => boolean): string[] {
+function knownOfDecision(document: OverviewDocument, isSaid: (says: string) => boolean): string[] {
   const says = hasStood(document, 'outcome') ? 'outcome' : 'threshold';
-  return !isFinding(says) && standingAnswers(document, says).length === 1 ? [says] : [];
+  return !isSaid(says) && standingAnswers(document, says).length === 1 ? [says] : [];
 }
 
 /**
@@ -122,26 +133,33 @@ export function bandOf(
     const document = documents.get(of);
     if (!document) continue;
     const differ = findings.differ.get(of);
-    const paper = findings.paper.get(of) ?? [];
-    const settled = new Set<string>();
+    const paper = findings.paper.get(of);
+    const known = (says: string): KnownRow => ({ kind: 'known', key: knownKey(of, says), slug: of, says, onPaper: paper?.get(says) ?? [] });
+    /** The relations another row of the band already says. */
+    const said = new Set(differ);
     for (const { says } of document.relations) {
       if (differ?.has(says)) band.differs.push({ kind: 'differ', key: differKey(of, says), slug: of, says });
       else if (held.has(differKey(of, says)) && hasStood(document, says)) {
-        settled.add(says);
-        band.differs.push({ kind: 'known', key: knownKey(of, says), slug: of, says });
+        said.add(says);
+        band.differs.push(known(says));
       }
     }
     const due = findings.pastDue.get(of);
     if (due) band.pastDue.push(due);
     else if (held.has(`pastDue${SEP}${of}`) && standingAnswers(document, 'state').some(({ answer }) => answer === 'done' || answer === 'dropped')) {
-      band.pastDue.push({ kind: 'known', key: knownKey(of, 'state'), slug: of, says: 'state' });
+      said.add('state');
+      band.pastDue.push(known('state'));
     }
-    band.paper.push(...paper);
+    for (const says of paper?.keys() ?? []) {
+      if (said.has(says)) continue;
+      said.add(says);
+      band.paper.push(known(says));
+    }
     band.secondhand.push(...(findings.secondhand.get(of) ?? []));
     if (isWork) {
-      const isFinding = (says: string) => Boolean(differ?.has(says)) || settled.has(says) || paper.some((row) => row.says === says);
-      const known = of === slug ? knownOfWork(document, isFinding) : document.type === 'decision' ? knownOfDecision(document, isFinding) : [];
-      band.known.push(...known.map((says): KnownRow => ({ kind: 'known', key: knownKey(of, says), slug: of, says })));
+      const isSaid = (says: string) => said.has(says);
+      const rest = of === slug ? knownOfWork(document, isSaid) : document.type === 'decision' ? knownOfDecision(document, isSaid) : [];
+      band.known.push(...rest.map(known));
     }
     for (const row of findings.questions.get(of) ?? []) (row.kind === 'question' ? band.questions : missing).push(row);
   }

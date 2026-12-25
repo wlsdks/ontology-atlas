@@ -38,9 +38,10 @@ const orderBand = (folder: OrganizationOverview, held: ReadonlySet<string>) =>
   bandOf({ slug: ORDER, isWork: true, holds: [only(ORDER)] }, findingsByDocument(folder), documentsBySlug(folder), held);
 
 /** The folder once somebody settled the order day: the crate then puts the other work first. */
-const RULED = {
+const RULED: OrganizationOverview = {
   ...FOLDER,
   accountsDiffer: [],
+  paperOutOfDate: [{ slug: ORDER, says: 'fact:order day', paper: 'Tuesday', now: ['Monday'], why: 'ruledOut' }],
   workBands: [...FOLDER.workBands].reverse(),
   documents: DOCUMENTS.map((each) => (each.slug === ORDER
     ? { ...each, relations: each.relations.map((said) => (said.says === 'fact:order day' ? relation(said.says, answer('Monday'), answer('Tuesday', { standing: false, retired: 'ruledOut' })) : said)) }
@@ -61,8 +62,16 @@ describe('the order of the bands', () => {
     expect(withNewBands(held, RULED, documentsBySlug(RULED))).toBe(held);
     expect(orderBand(FOLDER, held.findings).differs.map((row) => row.key)).toEqual([differKey(ORDER, 'fact:order day')]);
     expect(orderBand(RULED, held.findings).differs.map((row) => row.key)).toEqual([knownKey(ORDER, 'fact:order day')]);
-    // Somebody who arrives now finds an ordinary answer among the others.
-    expect(orderBand(RULED, arrange(RULED).findings).differs).toEqual([]);
+  });
+
+  it('says a settled answer once, with what the document still has, and first among the known on the next arrival', () => {
+    const row = { kind: 'known', key: knownKey(ORDER, 'fact:order day'), slug: ORDER, says: 'fact:order day', onPaper: ['Tuesday'] };
+    const stayed = orderBand(RULED, arrange(FOLDER).findings);
+    expect([stayed.differs, stayed.paper]).toEqual([[row], []]);
+    const returned = orderBand(RULED, arrange(RULED).findings);
+    expect([returned.differs, returned.paper]).toEqual([[], [row]]);
+    // It is none of the rows the limit of four counts.
+    expect(returned.known.map(({ says }) => says)).toEqual(['fact:arrival', 'takes']);
   });
 
   it('adds what is new at the end of its part, and takes the order again after a reading', () => {
