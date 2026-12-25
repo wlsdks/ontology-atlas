@@ -11,7 +11,8 @@
     "atWork": "{job}，{of} 件中已完成 {done} 件",
     "progress": "{of} 件中 {done} 件",
     "new": "新工作",
-    "all": "工作 {count}"
+    "all": "工作 {count}",
+    "menu": "{job} 的菜单"
   },
   "first": {
     "question": "要教它做哪项工作？",
@@ -145,8 +146,32 @@
     "press": "撤销",
     "done": "已撤销",
     "changedSince": "之后文件有变动，所以没有撤销任何内容。",
-    "failed": "无法撤销，没有更改任何内容。"
+    "failed": "无法撤销，没有更改任何内容。",
+    "renamed": "已重命名",
+    "removed": "已删除这项工作",
+    "removedLine": "已删除的工作",
+    "letGo": "关闭撤销"
   },
   "keepFailed": "没有保留下来。你写的内容还在。{reason}",
-  "saveFailed": "没有保存。{reason}"
+  "saveFailed": "没有保存。{reason}",
+  "name": {
+    "press": "重命名",
+    "label": "工作名称",
+    "confirm": "重命名",
+    "taken": "已有同名的工作。"
+  },
+  "remove": {
+    "press": "删除工作",
+    "question": "要删除“{job}”吗？",
+    "rulesAndResults": "{count} 条规则和结果也会一起删除。",
+    "rules": "{count} 条规则也会一起删除。",
+    "wordsAndResults": "你写的内容和结果也会一起删除。",
+    "words": "你写的内容也会一起删除。",
+    "atWork": "正在进行的工作也会停止。",
+    "undoable": "删除后可以马上撤销。",
+    "file": "会删除文件 {path}。",
+    "confirm": "删除",
+    "failed": "没有删除。{reason}",
+    "unsaved": "没有删除：这项工作的文件里有未保存的文字。请先在文档中保存。"
+  }
 }

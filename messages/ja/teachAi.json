@@ -11,7 +11,8 @@
     "atWork": "{job}、{of}件中{done}件完了",
     "progress": "{of}件中{done}件",
     "new": "新しい仕事",
-    "all": "仕事{count}件"
+    "all": "仕事{count}件",
+    "menu": "{job}のメニュー"
   },
   "first": {
     "question": "どの仕事を教えますか？",
@@ -145,8 +146,32 @@
     "press": "元に戻す",
     "done": "元に戻しました",
     "changedSince": "その後ファイルが変わったため、何も戻していません。",
-    "failed": "元に戻せませんでした。何も変えていません。"
+    "failed": "元に戻せませんでした。何も変えていません。",
+    "renamed": "名前を変更しました",
+    "removed": "仕事を削除しました",
+    "removedLine": "削除した仕事",
+    "letGo": "元に戻すを閉じる"
   },
   "keepFailed": "残せませんでした。入力した文はそのままです。{reason}",
-  "saveFailed": "保存できませんでした。{reason}"
+  "saveFailed": "保存できませんでした。{reason}",
+  "name": {
+    "press": "名前を変更",
+    "label": "仕事の名前",
+    "confirm": "変更",
+    "taken": "同じ名前の仕事がすでにあります。"
+  },
+  "remove": {
+    "press": "仕事を削除",
+    "question": "「{job}」を削除しますか？",
+    "rulesAndResults": "決めたルール{count}件と結果も消えます。",
+    "rules": "決めたルール{count}件も消えます。",
+    "wordsAndResults": "書いた内容と結果も消えます。",
+    "words": "書いた内容も消えます。",
+    "atWork": "進行中の作業も止まります。",
+    "undoable": "削除した直後なら元に戻せます。",
+    "file": "{path} ファイルを削除します。",
+    "confirm": "削除",
+    "failed": "削除できませんでした。{reason}",
+    "unsaved": "この仕事のファイルに保存していない文章があるため、削除しませんでした。先にドキュメントで保存してください。"
+  }
 }

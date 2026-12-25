@@ -11,7 +11,8 @@
     "atWork": "{job}, {done} of {of} done",
     "progress": "{done} of {of}",
     "new": "New job",
-    "all": "Jobs {count}"
+    "all": "Jobs {count}",
+    "menu": "{job} menu"
   },
   "first": {
     "question": "Which job should it learn?",
@@ -145,8 +146,32 @@
     "press": "Undo",
     "done": "Undone",
     "changedSince": "The file changed since, so nothing was undone.",
-    "failed": "It could not be undone, and nothing was changed."
+    "failed": "It could not be undone, and nothing was changed.",
+    "renamed": "Renamed",
+    "removed": "Job removed",
+    "removedLine": "Removed job",
+    "letGo": "Close Undo"
   },
   "keepFailed": "It was not kept. Your text is still here. {reason}",
-  "saveFailed": "It was not saved. {reason}"
+  "saveFailed": "It was not saved. {reason}",
+  "name": {
+    "press": "Rename",
+    "label": "Job name",
+    "confirm": "Rename",
+    "taken": "Another job already has this name."
+  },
+  "remove": {
+    "press": "Remove job",
+    "question": "Remove “{job}”?",
+    "rulesAndResults": "Its {count, plural, one {# rule} other {# rules}} and results go too.",
+    "rules": "Its {count, plural, one {# rule goes} other {# rules go}} too.",
+    "wordsAndResults": "What you wrote and the results go too.",
+    "words": "What you wrote goes too.",
+    "atWork": "The work under way stops.",
+    "undoable": "You can undo this right after.",
+    "file": "This deletes the file {path}.",
+    "confirm": "Remove",
+    "failed": "It was not removed. {reason}",
+    "unsaved": "It was not removed: its file has text you have not saved. Save it in Documents first."
+  }
 }

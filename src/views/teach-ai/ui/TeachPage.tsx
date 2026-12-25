@@ -6,11 +6,14 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
+import { useJobActs, useJobFiles } from '../model/use-job-acts';
 import { useKeepRules } from '../model/use-keep-rules';
 import { useTeachFolder } from '../model/use-teach-folder';
 import { FirstScreen } from './FirstScreen';
@@ -48,6 +51,12 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const t = useTranslations('teachAi');
   const { folder, state, agent } = useTeachFolder(rootPath, folderStamp);
   const rules = useKeepRules(folder);
+  const acts = useJobActs(folder, useJobFiles(rootPath));
+  const undoLast = () => {
+    if (acts.last) void acts.undo(acts.last);
+  };
+  // A rule kept last has its own, on the rule itself.
+  useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire: undoLast, disabled: acts.last === null }]);
   const { works, open, adding, first } = state;
   const work = works?.find(({ id }) => id === open) ?? null;
   // The open job says it of its own file, beside its rules.
@@ -72,8 +81,11 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
         <PageHeaderBar
           frame="page"
           title={t('title')}
+          door={acts.removed === null ? undefined : (
+            <LastHandWriteLine className="max-w-96" label={t('undo.removedLine')} what={acts.removed} undoLabel={t('undo.press')} closeLabel={t('undo.letGo')} onUndo={undoLast} onLetGo={acts.letGo} />
+          )}
           tabs={hasJobs ? (
-            <JobTabs works={works} open={tab} isAdding={isFirst} first={first} strip={strip} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
+            <JobTabs works={works} open={tab} isAdding={isFirst} first={first} strip={strip} acts={acts} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
           ) : undefined}
           actions={hasJobs ? (
             <>

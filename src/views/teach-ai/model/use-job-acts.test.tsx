@@ -1,0 +1,110 @@
+import type { ReactNode } from 'react';
+import { act, cleanup, renderHook, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, expect, it } from 'vitest';
+
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
+import { pressNewestUndo, ToastProvider } from '@/shared/ui';
+
+import messages from '../../../../messages/ko.json';
+import { newWork } from './job-work';
+import { TeachFolder, type TeachCalls } from './teach-folder';
+import { useJobActs, type JobFiles } from './use-job-acts';
+
+const words = messages.teachAi;
+const PATH = 'organization/rules/quotes.md';
+const Around = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={messages}><ToastProvider>{children}</ToastProvider></IntlProvider>;
+
+let shops = 0;
+/** One job in a folder whose files are a map: a write over another text than was read is refused. */
+async function shop(text = 'old name') {
+  shops += 1;
+  const disk = new Map([[PATH, text]]);
+  const over = (path: string, seen: string) => {
+    if (disk.get(path) !== seen) throw new Error('changed');
+  };
+  const files: JobFiles = {
+    look: async (path) => ({ text: disk.get(path)! }),
+    replace: async (path, next, seen) => { over(path, seen); disk.set(path, next); },
+    remove: async (path, seen) => { over(path, seen); disk.delete(path); },
+    restore: async (path, back) => { if (disk.has(path)) throw new Error('exists'); disk.set(path, back); },
+    isAsLeft: async (path, left) => (disk.get(path) ?? null) === left,
+  };
+  const ok = <Value,>(value: Value) => Promise.resolve({ kind: 'ok' as const, value });
+  const calls = {
+    jobs: () => ok({ jobs: [...disk.keys()].map((jobPath) => ({ jobPath, name: disk.get(jobPath)!, lastDay: null })), notRead: [] }),
+    job: (_: string, jobPath: string) => ok({ jobPath, name: disk.get(jobPath)!, rules: [], notRead: [] }),
+    renamed: (_: string, path: string, name: string) => ok({ name, before: disk.get(path)!, after: name }),
+  } as unknown as TeachCalls;
+  const folder = new TeachFolder(`/shop-${shops}`, calls);
+  await folder.arrive();
+  const { result } = renderHook(() => useJobActs(folder, files), { wrapper: Around });
+  const id = folder.get().open!;
+  return { disk, folder, result, id };
+}
+const undoLast = async ({ result }: Awaited<ReturnType<typeof shop>>) => act(async () => void await result.current.undo(result.current.last!));
+
+afterEach(cleanup);
+
+it('gives a job another name and its old one back, byte for byte', async () => {
+  const set = await shop();
+  await act(async () => expect(await set.result.current.rename(set.id, 'new name')).toBeNull());
+  expect(set.disk.get(PATH)).toBe('new name');
+  expect(set.folder.work(set.id)!.name).toBe('new name');
+  expect(set.result.current.removed).toBeNull();
+  // The key takes back what was done last on this page.
+  await act(async () => expect(pressNewestUndo()).toBe(true));
+  expect(set.disk.get(PATH)).toBe('old name');
+  expect(set.folder.work(set.id)!.name).toBe('old name');
+  expect(set.result.current.last).toBeNull();
+});
+
+it('removes a job with its file, and Undo brings both back', async () => {
+  const set = await shop('\uFEFFold name\r\n');
+  await act(async () => expect(await set.result.current.remove(set.id, set.result.current.lookAt(set.id))).toBeNull());
+  expect(set.disk.size).toBe(0);
+  expect(set.folder.get().works).toEqual([]);
+  expect(set.result.current.removed).toBe('\uFEFFold name\r\n');
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('\uFEFFold name\r\n');
+  expect(set.folder.get().open).toBe(set.id);
+  expect(set.result.current.removed).toBeNull();
+});
+
+it('removes nothing that was written since it asked, or that is typed on in the editor', async () => {
+  const set = await shop();
+  const seen = set.result.current.lookAt(set.id);
+  await seen;
+  set.disk.set(PATH, 'a teammate wrote');
+  await act(async () => expect(await set.result.current.remove(set.id, seen)).toBe(words.remove.failed.replace(' {reason}', '')));
+  expect(set.disk.get(PATH)).toBe('a teammate wrote');
+
+  const release = holdEditorText(documentDraftScope(set.folder.rootPath), PATH.replace('.md', ''));
+  await act(async () => expect(await set.result.current.remove(set.id, set.result.current.lookAt(set.id))).toBe(words.remove.unsaved));
+  release();
+  expect(set.disk.size).toBe(1);
+  expect(set.result.current.last).toBeNull();
+});
+
+it('writes over nothing that came since when it is undone, and offers that Undo no more', async () => {
+  const set = await shop();
+  await act(async () => void await set.result.current.remove(set.id, set.result.current.lookAt(set.id)));
+  set.disk.set(PATH, 'made anew');
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('made anew');
+  expect(screen.getByText(words.undo.changedSince)).toBeTruthy();
+  expect(set.result.current.last).toBeNull();
+});
+
+it('changes no file for a job nothing is kept of', async () => {
+  const set = await shop();
+  await act(async () => void await set.result.current.rename(set.id, 'b'));
+  const work = newWork('new', 'Refunds', null);
+  await act(async () => void await set.folder.putBack({ work, at: 0 }));
+  const files = new Map(set.disk);
+  await act(async () => expect(await set.result.current.rename('new', 'Letters')).toBeNull());
+  await act(async () => expect(await set.result.current.remove('new', set.result.current.lookAt('new'))).toBeNull());
+  await undoLast(set);
+  expect(set.folder.work('new')!.name).toBe('Letters');
+  expect(set.disk).toEqual(files);
+});
