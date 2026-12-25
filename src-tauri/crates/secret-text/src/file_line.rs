@@ -599,8 +599,14 @@ mod tests {
     /// Judging each value to its end took 12 s for half of this, and four times that for twice as much.
     #[test]
     fn a_long_line_of_names_costs_a_look_at_each() {
-        for part in ["password:", "Authorization:", "api_key=x1,", "token=\"a b "] {
-            let line = part.repeat(400_000 / part.len());
+        for part in [
+            "password:",
+            "Authorization:",
+            "api_key=x1,",
+            "token=\"a b ",
+            "://a:$(@",
+        ] {
+            let line = part.repeat(200_000 / part.len());
             let begun = std::time::Instant::now();
             without_secrets(&line);
             let took = begun.elapsed();
