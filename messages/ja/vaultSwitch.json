@@ -126,7 +126,6 @@
   "door": {
     "another": "別のフォルダを開く…",
     "missing": "見つからない{count}件",
-    "cleanUp": "整理",
-    "conceptsColumn": "概念"
+    "cleanUp": "整理"
   }
 }
