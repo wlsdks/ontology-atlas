@@ -3,7 +3,7 @@ import type { WorkToTeach } from '@/shared/lib/organization/work-to-teach';
 import { composedPath } from '@/shared/lib/preferences/taught-job-preference';
 import type { OrganizationOverview } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { KNOWN_SHOWN, type Band, type DifferRow, type KnownRow } from './work-bands';
+import type { Band, DifferRow, KnownRow } from './work-bands';
 
 /** The most subjects named among what was left out. */
 const LEFT_OUT_NAMED = 3;
@@ -41,9 +41,8 @@ export function workToTeach(band: Band, words: WorkWords): WorkToTeach {
   const lines = settledRows(band)
     .map(words.known)
     .filter(({ value }) => value !== '')
-    .slice(0, KNOWN_SHOWN)
     .map(({ label, value }) => `${label}: ${value}`);
-  return { path: band.slug, title: words.title, text: [words.title, ...lines].join('\n'), leftOut: leftOut(band, words) };
+  return { path: band.slug, title: words.title, text: lines.length === 0 ? words.title : [words.title, ...lines, ''].join('\n'), leftOut: leftOut(band, words) };
 }
 
 /** The job a taught work opens: the one used last on this computer, else the first in tab order. */

@@ -11,7 +11,7 @@ import { done, requests, say, SHOP, standInForJobs } from "./taught-jobs-stand-i
  * the work, the band opens what was taught, and an earlier job is tied to a work and let go again.
  */
 const REFUNDS = "organization/work/refund-approval";
-const FILLED = "Refund approval\nRefund threshold: 700\nClaims database, Who owns it: Claims team lead\nUses: Claims database";
+const FILLED = "Refund approval\nRefund threshold: 700\nClaims database, Who owns it: Claims team lead\nUses: Claims database\n";
 const rule = { decidedBy: "Owner", typedBy: "Owner", day: "2026-12-24", question: null, replaces: null, number: 1, about: "Job", words: "Do it.", isJobSentence: true };
 
 /** The organization open on its bands, with a job taught before for each of `names`. */
@@ -56,7 +56,8 @@ test("a work is taught from its band, and its band opens the job from then on", 
   });
 
   await test.step("the job's file names the work once an answer is kept", async () => {
-    await page.keyboard.type("\nIt takes 9 days.");
+    await page.keyboard.type("It takes 9 days.");
+    await expect(field(page)).toHaveValue(`${FILLED}It takes 9 days.`);
     await page.getByTestId("teach-begin").click();
     await requests(page, harness).toBe(1);
     await say(page, harness, [{ job: { name: "Refunds", stop: null, needs: null } }, { questions: [{ about: "Limit", question: "Up to how much?", cases: [], disagree: [] }] }, done(1, "[[Limit]]", ["Limit"]), done(2, "a"), done(3, "b"), done(4, "c")]);
@@ -90,7 +91,20 @@ test("a work brought to Teach the AI takes no typed words with it, and leaves no
   await press(page).click();
   await expect(field(page)).toHaveValue("Half a sen");
   await expect(page.getByTestId("teach-kept-typed")).toContainText("left as it is");
-  await page.getByRole("button", { name: "Replace with Refund approval" }).click();
+  const replace = page.getByRole("button", { name: "Replace with Refund approval" });
+  // Taken back with the key, from the field it filled, and from the notice.
+  for (const undo of [() => page.keyboard.press("Meta+z"), () => page.getByRole("button", { name: "Undo", exact: true }).click()]) {
+    await replace.click();
+    await expect(field(page)).toHaveValue(FILLED);
+    await expect(field(page)).toBeFocused();
+    const notice = page.getByText("Your text was replaced with Refund approval");
+    await expect(notice).toBeVisible();
+    await undo();
+    await expect(field(page)).toHaveValue("Half a sen");
+    await expect(notice).toHaveCount(0);
+  }
+  await expect(page.getByTestId("teach-taught-before")).toContainText("If you already taught Refund approval");
+  await replace.click();
   await expect(field(page)).toHaveValue(FILLED);
   // An emptied field is any job again.
   await field(page).fill("");

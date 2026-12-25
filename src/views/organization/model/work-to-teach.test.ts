@@ -33,10 +33,10 @@ function taught(partial: Partial<OrganizationOverview>, held: string[] = []) {
 }
 const work = (...relations: ReturnType<typeof said>[]) => document(ORDER, 'work', { relations, openQuestions: [{ text: 'Who delivers?', ask: null }] });
 
-it('takes the four rows a band shows at most, one a line under the name of the work', () => {
+it('takes every settled row, one a line under the name of the work, and ends on an empty line', () => {
   expect(taught({ documents: [work(...FACTS)] })).toEqual({
     path: ORDER, title: 'Bean order', leftOut: null,
-    text: 'Bean order\nfact:a: fact:a stands\nfact:b: fact:b stands\nfact:c: fact:c stands\nfact:d: fact:d stands',
+    text: 'Bean order\nfact:a: fact:a stands\nfact:b: fact:b stands\nfact:c: fact:c stands\nfact:d: fact:d stands\nfact:e: fact:e stands\n',
   });
   expect(taught({ documents: [work()] })).toMatchObject({ text: 'Bean order', leftOut: null });
 });
@@ -45,7 +45,7 @@ it('takes the answer somebody settled on first, whatever the old paper says', ()
   const documents = [work(...FACTS)];
   const paperOutOfDate = [{ slug: ORDER, says: 'fact:e', paper: 'old words', now: ['E'], why: 'ruledOut' }] as OrganizationOverview['paperOutOfDate'];
   const { text } = taught({ documents, paperOutOfDate });
-  expect(text.split('\n')).toEqual(['Bean order', 'fact:e: fact:e stands', 'fact:a: fact:a stands', 'fact:b: fact:b stands', 'fact:c: fact:c stands']);
+  expect(text.split('\n')).toEqual(['Bean order', 'fact:e: fact:e stands', 'fact:a: fact:a stands', 'fact:b: fact:b stands', 'fact:c: fact:c stands', 'fact:d: fact:d stands', '']);
   expect(taught({ documents, paperOutOfDate }, [differKey(ORDER, 'fact:e')]).text).toBe(text);
 });
 
@@ -67,7 +67,7 @@ it('takes nothing from a promise past its day, also not where its document is ou
     pastDue: [{ slug: PRICE, due: '2026-07-15', state: 'promised' }],
     paperOutOfDate: [{ slug: PRICE, says: 'due', paper: '2026-06-01', now: ['2026-07-15'], why: 'replaced' }] as OrganizationOverview['paperOutOfDate'],
   });
-  expect(text).toBe('Bean order\nfact:a: fact:a stands');
+  expect(text).toBe('Bean order\nfact:a: fact:a stands\n');
 });
 
 it('opens the job of a work that was used last, else the first by name', () => {

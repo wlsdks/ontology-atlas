@@ -158,7 +158,7 @@ export interface SaidBy {
 export const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null, work: null, offered: null };
 
 /** Whether the first screen holds words of the person's own, not only those a work brought. */
-const holdsOwnWords = ({ text, work }: FirstScreen) => text.trim() !== '' && text !== work?.text;
+const holdsOwnWords = ({ text, work }: FirstScreen) => text.trim() !== '' && text.trim() !== work?.text.trim();
 
 /**
  * The jobs of one folder and the work on them, held in memory until the app quits: leaving the page
@@ -465,10 +465,23 @@ export class TeachFolder {
     this.set({ adding: true, first: first.run || holdsOwnWords(first) ? { ...first, offered: work } : { ...NO_FIRST, text: work.text, work } });
   }
 
-  /** The offered work in place of the words that stand here. */
-  fillWithOffered(): void {
-    const { offered, run } = this.state.first;
-    if (offered && !run) this.set({ first: { ...NO_FIRST, text: offered.text, work: offered } });
+  /** The offered work in place of the words that stand here. Answers the screen as it stood, or `null` when nothing changed. */
+  fillWithOffered(): FirstScreen | null {
+    const { first } = this.state;
+    if (!first.offered || first.run) return null;
+    this.set({ first: { ...NO_FIRST, text: first.offered.text, work: first.offered } });
+    return first;
+  }
+
+  /**
+   * Puts the first screen back as it stood before a work took the place of its words, and shows it. A
+   * run begun since stops. Answers the screen it replaced when that held words of the person's own.
+   */
+  putFirstBack(before: FirstScreen): FirstScreen | null {
+    if (this.state.first.run) this.stopFirst();
+    const { first } = this.state;
+    this.set({ adding: true, first: before });
+    return holdsOwnWords(first) ? first : null;
   }
 
   /** A job that was there already is the work brought here: its words go, and a person's own stay, about no work. */

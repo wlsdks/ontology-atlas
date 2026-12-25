@@ -6,14 +6,15 @@ import type { OverviewAnswer, OverviewClaim } from '@/shared/lib/vault-folder/na
 import { Button, controlClass } from '@/shared/ui';
 import { ClaimSource, StepMark } from '@/widgets/organization-claim';
 
-import { KNOWN_SHOWN, type Band, type DifferRow, type KnownRow, type QuestionRow } from '../../model/work-bands';
+import type { Band, DifferRow, KnownRow, QuestionRow } from '../../model/work-bands';
 import type { BandJob } from '../../model/work-to-teach';
 import { AnswersCompared } from './AnswersCompared';
 import { knownWords } from './known-words';
 import type { BandWords } from './use-band-words';
 
-/** Closed rows of one kind drawn before the rest fold. */
+/** Closed rows of one kind drawn before the rest fold, and what is known. */
 const ROWS_SHOWN = 3;
+const KNOWN_SHOWN = 4;
 
 const VALUE = controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'min-w-0 text-left text-body-lg leading-body-lg wrap-anywhere' });
 const MORE = controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'text-left tabular-nums' });

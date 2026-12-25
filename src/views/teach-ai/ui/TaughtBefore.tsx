@@ -13,7 +13,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { JobWork } from '../model/job-work';
 
 /** For a work taught before its job could say so: a person points at the job. None is suggested. */
-export function TaughtBefore({ jobs, onChoose }: { jobs: readonly JobWork[]; onChoose: (id: string) => void }) {
+export function TaughtBefore({ work, jobs, onChoose }: { work: string; jobs: readonly JobWork[]; onChoose: (id: string) => void }) {
   const t = useTranslations('teachAi.first');
   const [isOpen, setIsOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export function TaughtBefore({ jobs, onChoose }: { jobs: readonly JobWork[]; onC
   };
   return (
     <div className="mt-7 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-[color:var(--color-divider)] pt-4" data-testid="teach-taught-before">
-      <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('already')}</p>
+      <p className="min-w-0 text-body leading-body text-[color:var(--color-text-tertiary)] wrap-anywhere">{t('already', { work })}</p>
       <div ref={box} className="relative">
         <Button ref={press} size="xs" variant="outline" aria-haspopup="menu" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined} onClick={() => setIsOpen(!isOpen)} data-testid="teach-pick-job">
           {t('pickJob')}

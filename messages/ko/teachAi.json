@@ -23,7 +23,7 @@
     "cameFromAll": "방금 보던 {work}에서 가져왔어요.",
     "keptTyped": "적던 글이 있어서 그대로 뒀어요.",
     "fillInstead": "{work} 내용으로 바꾸기",
-    "already": "이 일을 이미 가르쳤다면",
+    "already": "{work}, 이미 가르쳤다면",
     "pickJob": "가르친 업무 고르기",
     "placeholder": "예: 손님이 물어보면 견적서 써 주기. 명함 200장은 15,000원이에요.",
     "quotes": "견적서 쓰기",
@@ -166,6 +166,7 @@
     "renamed": "이름을 바꿨어요",
     "linked": "{job}: {work}에 연결했어요",
     "unlinked": "{job}: 연결을 끊었어요",
+    "replaced": "적던 글을 {work} 내용으로 바꿨어요",
     "removed": "업무를 삭제했어요",
     "removedLine": "삭제한 업무",
     "letGo": "되돌리기 닫기"

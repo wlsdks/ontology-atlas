@@ -23,7 +23,7 @@
     "cameFromAll": "This comes from {work}, which you were just reading.",
     "keptTyped": "You had already written something, so it was left as it is.",
     "fillInstead": "Replace with {work}",
-    "already": "If you already taught this",
+    "already": "If you already taught {work}",
     "pickJob": "Choose a taught job",
     "placeholder": "For example: write a quote when a customer asks. 200 cards cost $15.",
     "quotes": "Write quotes",
@@ -166,6 +166,7 @@
     "renamed": "Renamed",
     "linked": "{job} is now linked to {work}",
     "unlinked": "{job} is no longer linked",
+    "replaced": "Your text was replaced with {work}",
     "removed": "Job removed",
     "removedLine": "Removed job",
     "letGo": "Close Undo"

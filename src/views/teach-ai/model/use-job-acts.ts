@@ -12,7 +12,7 @@ import { useToast } from '@/shared/ui';
 
 import type { LinkedWork } from '@/shared/contract/organization';
 import { slugOfJob } from './job-work';
-import { hasFile, JobNameTaken, type JobLink, type JobRemoval, type JobRename, type TeachFolder } from './teach-folder';
+import { hasFile, JobNameTaken, type FirstScreen, type JobLink, type JobRemoval, type JobRename, type TeachFolder } from './teach-folder';
 import { lastWriteKey, useSettleFocus, useWhyNot } from './use-keep-rules';
 
 /** The files of the open folder, each written or removed only while it still is what somebody read. */
@@ -48,13 +48,19 @@ interface Removed extends JobRemoval {
   file: { path: string; text: string } | null;
 }
 
-type JobChange = JobRename | JobLink | Removed;
+/** Words on the first screen that a work took the place of: the screen as it stood. */
+interface FirstReplaced {
+  before: FirstScreen;
+}
+
+type JobChange = JobRename | JobLink | Removed | FirstReplaced;
 
 const isRemoval = (change: JobChange): change is Removed => 'work' in change;
 
 /**
- * Giving a job another name, saying which work it is, and taking one away. Each is undone from its notice and with Command+Z,
- * and a removal also from the title bar, until the next change on the page takes its place.
+ * Giving a job another name, saying which work it is, taking one away, and putting a work in place of typed words.
+ * Each is undone from its notice and with Command+Z, and a removal also from the title bar, until the
+ * next change on the page takes its place.
  */
 export function useJobActs(folder: TeachFolder, files: JobFiles) {
   const t = useTranslations('teachAi');
@@ -77,38 +83,51 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     if (!('text' in now) || now.text !== text) await write();
   }, [files]);
 
-  const undo = useCallback((change: JobChange) => undoOnce(change, async () => {
-    toast.dismiss(lastKey);
-    const forget = () => {
-      if (lastWriteKept<object>(lastKey) === change) keepLastWrite(lastKey, null);
-    };
-    try {
-      if (isRemoval(change)) {
-        if (change.file) await putThere(change.file.path, change.file.text, () => files.restore(change.file!.path, change.file!.text));
-        await folder.putBack(change);
-      } else {
-        if (change.file) await putThere(change.file.path, change.file.before, () => files.replace(change.file!.path, change.file!.before, change.file!.after));
-        if ('link' in change) folder.tie(change.workId, change.link.from);
-        else folder.callIt(change.workId, change.from);
-      }
-    } catch (error) {
-      const { file } = change;
-      const isOver = file !== null && !(await files.isAsLeft(file.path, 'after' in file ? file.after : null));
-      if (isOver) forget();
-      toast.show(t(isOver ? 'undo.changedSince' : 'undo.failed'), 'error', undefined, isOver ? undefined : { description: knownFailure(error) });
-      settleFocus();
-      return isOver;
-    }
-    forget();
-    toast.show(t('undo.done'), 'success');
-    settleFocus();
-    return true;
-  }), [files, folder, knownFailure, lastKey, putThere, settleFocus, t, toast]);
-
-  const offerUndo = useCallback((message: string, change: JobChange) => {
+  /** Says `message` with an Undo, which `takeBack` runs. */
+  const offer = useCallback((message: string, change: JobChange, takeBack: (change: JobChange) => Promise<void>) => {
     keepLastWrite(lastKey, change);
-    toast.show(message, 'success', { label: t('undo.press'), onClick: () => void undo(change), undoes: true }, { offer: lastKey });
-  }, [lastKey, t, toast, undo]);
+    toast.show(message, 'success', { label: t('undo.press'), onClick: () => void takeBack(change), undoes: true }, { offer: lastKey });
+  }, [lastKey, t, toast]);
+
+  const undo = useCallback(function undo(change: JobChange): Promise<void> {
+    return undoOnce(change, async () => {
+      toast.dismiss(lastKey);
+      const forget = () => {
+        if (lastWriteKept<object>(lastKey) === change) keepLastWrite(lastKey, null);
+      };
+      if ('before' in change) {
+        forget();
+        const typedSince = folder.putFirstBack(change.before);
+        // Words typed over the work's come back the same way.
+        if (typedSince) offer(t('undo.done'), { before: typedSince }, undo);
+        else toast.show(t('undo.done'), 'success');
+        return true;
+      }
+      try {
+        if (isRemoval(change)) {
+          if (change.file) await putThere(change.file.path, change.file.text, () => files.restore(change.file!.path, change.file!.text));
+          await folder.putBack(change);
+        } else {
+          if (change.file) await putThere(change.file.path, change.file.before, () => files.replace(change.file!.path, change.file!.before, change.file!.after));
+          if ('link' in change) folder.tie(change.workId, change.link.from);
+          else folder.callIt(change.workId, change.from);
+        }
+      } catch (error) {
+        const { file } = change;
+        const isOver = file !== null && !(await files.isAsLeft(file.path, 'after' in file ? file.after : null));
+        if (isOver) forget();
+        toast.show(t(isOver ? 'undo.changedSince' : 'undo.failed'), 'error', undefined, isOver ? undefined : { description: knownFailure(error) });
+        settleFocus();
+        return isOver;
+      }
+      forget();
+      toast.show(t('undo.done'), 'success');
+      settleFocus();
+      return true;
+    });
+  }, [files, folder, knownFailure, lastKey, offer, putThere, settleFocus, t, toast]);
+
+  const offerUndo = useCallback((message: string, change: JobChange) => offer(message, change, undo), [offer, undo]);
 
   /** `null` once the job has the name, else why not. */
   const rename = useCallback(async (workId: string, name: string): Promise<string | null> => {
@@ -138,6 +157,12 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
       return whyNot('saveFailed', error);
     }
   }, [files, folder, offerUndo, t, whyNot]);
+
+  /** The work offered on the first screen takes the place of the words typed there. */
+  const fillFirst = useCallback(() => {
+    const before = folder.fillWithOffered();
+    if (before?.offered) offerUndo(t('undo.replaced', { work: before.offered.title }), { before });
+  }, [folder, offerUndo, t]);
 
   /** The job's file as it stands when its removal is asked about, so that a yes removes only that. */
   const lookAt = useCallback((workId: string): Promise<FileLook> | null => {
@@ -173,7 +198,7 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     }
   }, [files, folder, offerUndo, t, whyNot]);
 
-  return { rename, link, lookAt, remove, undo, letGo, last, removed: last && isRemoval(last) ? last.work.name : null };
+  return { rename, link, fillFirst, lookAt, remove, undo, letGo, last, isLastFill: last !== null && 'before' in last, removed: last && isRemoval(last) ? last.work.name : null };
 }
 
 export type JobActs = ReturnType<typeof useJobActs>;

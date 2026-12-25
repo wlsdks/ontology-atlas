@@ -79,6 +79,33 @@ it('says which work a job is and takes it back, byte for byte, but not over what
   expect(set.folder.work(set.id)!.work).toEqual(work);
 });
 
+it('puts the typed words back that a work replaced, with the work they were about and the offer', async () => {
+  const set = await shop();
+  const said = messages.teachAi.undo;
+  const beans = { path: 'organization/work/beans', title: '원두 주문', text: '원두 주문\n도착: 금요일\n', leftOut: null };
+  const groups = { ...beans, path: 'organization/work/groups', title: '단체 주문', text: '단체 주문' };
+  set.folder.bringWork('one', beans);
+  set.folder.typeFirst(`${beans.text}화요일에 넣는`);
+  set.folder.bringWork('two', groups);
+  const typed = set.folder.get().first;
+  expect(typed).toMatchObject({ work: beans, offered: groups });
+  act(() => set.result.current.fillFirst());
+  expect(set.folder.get().first).toMatchObject({ text: groups.text, work: groups, offered: null });
+  expect(await screen.findByText(said.replaced.replace('{work}', groups.title))).toBeTruthy();
+  await act(async () => expect(pressNewestUndo()).toBe(true));
+  expect(set.folder.get().first).toEqual(typed);
+  expect(set.result.current.last).toBeNull();
+
+  // Undone from the job behind it, after more was typed: neither text is lost.
+  act(() => set.result.current.fillFirst());
+  set.folder.typeFirst('단체 주문은 전화로');
+  await act(async () => set.folder.open(set.id));
+  await undoLast(set);
+  expect(set.folder.get()).toMatchObject({ adding: true, first: typed });
+  await undoLast(set);
+  expect(set.folder.get().first).toMatchObject({ text: '단체 주문은 전화로', work: groups });
+});
+
 it('removes a job with its file, and Undo brings both back', async () => {
   const set = await shop('\uFEFFold name\r\n');
   await act(async () => expect(await set.result.current.remove(set.id, set.result.current.lookAt(set.id))).toBeNull());

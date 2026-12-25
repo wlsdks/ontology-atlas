@@ -23,7 +23,7 @@
     "cameFromAll": "内容来自刚才查看的 {work}。",
     "keptTyped": "已有写到一半的内容，所以保持不变。",
     "fillInstead": "换成 {work} 的内容",
-    "already": "如果已经教过这项工作",
+    "already": "如果已经教过 {work}",
     "pickJob": "选择教过的工作",
     "placeholder": "例如：客户询价时写报价单。200 张名片 150 元。",
     "quotes": "写报价单",
@@ -166,6 +166,7 @@
     "renamed": "已重命名",
     "linked": "已将 {job} 关联到 {work}",
     "unlinked": "已取消 {job} 的关联",
+    "replaced": "已将写到一半的内容换成 {work} 的内容",
     "removed": "已删除这项工作",
     "removedLine": "已删除的工作",
     "letGo": "关闭撤销"

@@ -7,9 +7,6 @@ import type {
 
 import { selectionGroups, type ListRow } from './organization-lists';
 
-/** The most known rows a band shows at first, and a job started from it begins with. */
-export const KNOWN_SHOWN = 4;
-
 const SEP = '\u0000';
 
 /** A document of a band; `alsoIn` names the other works it is linked with. */

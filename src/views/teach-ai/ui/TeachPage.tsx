@@ -80,8 +80,10 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
   const undoLast = () => {
     if (acts.last) void acts.undo(acts.last);
   };
+  // The field has the focus after a work took the place of its words, and until something is typed it has nothing of its own to take back.
+  const isFillUntouched = acts.isLastFill && state.first.work !== null && state.first.text === state.first.work.text;
   // A rule kept last has its own, on the rule itself.
-  useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire: undoLast, disabled: acts.last === null }]);
+  useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire: undoLast, disabled: acts.last === null, inFields: isFillUntouched }]);
   const { works, open, adding, first } = state;
   const work = works?.find(({ id }) => id === open) ?? null;
   // The open job says it of its own file, beside its rules.
@@ -161,7 +163,7 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
               data-testid="teach-panel-frame"
               className={cn('relative flex-none overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]', atRest ? 'flex max-h-full flex-col' : 'h-full')}
             >
-              {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} unlinked={works.filter((one) => hasFile(one) && one.work === null)} onChooseJob={(id, chosen) => void chooseJob(id, chosen)} />
+              {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} unlinked={works.filter((one) => hasFile(one) && one.work === null)} onChooseJob={(id, chosen) => void chooseJob(id, chosen)} onFill={acts.fillFirst} />
                 : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} />}
             </div>
           </div>

@@ -18,7 +18,7 @@ import { useRunFailure } from './use-run-failure';
 const EXAMPLES = ['quotes', 'report', 'expenses', 'customers'] as const;
 
 /** One question, one field: the job in a person's own words. */
-export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked, onChooseJob }: {
+export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked, onChooseJob, onFill }: {
   folder: TeachFolder;
   first: FirstState;
   agent: TeachAgent;
@@ -28,6 +28,8 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked,
   /** The jobs whose files name no work, in tab order. */
   unlinked: readonly JobWork[];
   onChooseJob: (id: string, work: WorkToTeach) => void;
+  /** Puts the offered work in place of the typed words. */
+  onFill: () => void;
 }) {
   const t = useTranslations('teachAi');
   const tTrouble = useTranslations('acpChat.trouble');
@@ -41,6 +43,8 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked,
     const element = field.current;
     element?.focus({ preventScroll: true });
     element?.setSelectionRange(element.value.length, element.value.length);
+    // A long fill is taller than the field, and the caret does not bring its own line into view.
+    element?.scrollTo({ top: element.scrollHeight });
   }, [work]);
 
   const readFailure = useRunFailure();
@@ -85,7 +89,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked,
           />
         </div>
         {/* Never over words that can still be used. */}
-        {offered ? <Kept work={offered} canFill={run === null} onFill={() => folder.fillWithOffered()} /> : work ? <CameFrom work={work} /> : run === null && (isEmpty || needsWords) ? (
+        {offered ? <Kept work={offered} canFill={run === null} onFill={onFill} /> : work ? <CameFrom work={work} /> : run === null && (isEmpty || needsWords) ? (
           <div className="flex min-w-0 flex-wrap gap-2 pt-3">
             {EXAMPLES.map((example) => <Button key={example} size="xs" variant="outline" onClick={() => pick(t(`first.${example}`))}>{t(`first.${example}`)}</Button>)}
           </div>
@@ -111,7 +115,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked,
           {isAdding && !run ? <Button size="sm" variant="outline" className="-ml-2 flex-none" onClick={() => folder.leaveAdding()}>{t('cancel')}</Button> : null}
           {run ? <Working run={run} /> : sent ? <p className={cn(TERTIARY, 'min-w-0')}>{sent}</p> : null}
         </div>
-        {about && run === null && unlinked.length > 0 ? <TaughtBefore jobs={unlinked} onChoose={(id) => onChooseJob(id, about)} /> : null}
+        {about && run === null && unlinked.length > 0 ? <TaughtBefore work={about.title} jobs={unlinked} onChoose={(id) => onChooseJob(id, about)} /> : null}
         <NotRead paths={notRead} className="pt-5" />
       </div>
     </div>

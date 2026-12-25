@@ -1436,7 +1436,7 @@ describe('a job itself', () => {
 });
 
 describe('a job started from a work of the folder', () => {
-  const ORDER = { path: 'organization/work/order', title: 'Bean order', text: 'Bean order\nArrival: Friday', leftOut: 'order day (Monday, Tuesday)' };
+  const ORDER = { path: 'organization/work/order', title: 'Bean order', text: 'Bean order\nArrival: Friday\n', leftOut: 'order day (Monday, Tuesday)' };
   const CLOSING = { path: 'organization/work/closing', title: 'Closing', text: 'Closing', leftOut: null };
   beforeEach(() => clearKeptWords());
 
@@ -1448,7 +1448,10 @@ describe('a job started from a work of the folder', () => {
     expect(holdsKeptWords()).toBe(false);
     expect(turns).toHaveLength(0);
 
-    folder.typeFirst(`${ORDER.text}\norder day: Monday`);
+    // Taking its empty line away is no word of the person's own.
+    folder.typeFirst(ORDER.text.trim());
+    expect(holdsKeptWords()).toBe(false);
+    folder.typeFirst(`${ORDER.text}order day: Monday`);
     expect(holdsKeptWords()).toBe(true);
     void folder.begin();
     const first = await turn(0);

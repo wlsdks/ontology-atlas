@@ -289,6 +289,6 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   job and then looked at Organization saw an empty page that asked for sources, as if nothing in the folder could be used yet.
 - 2026-12-25: the first half of slice 4 is built: a job starts from a work's band in Organization, and its file then names the work. The mark in
   Flow is dropped, because it cost a rule and no reader of the drawings missed it, and "the record's quoted lines" became the band's settled
-  answers, at most four, with what the sources disagree on left out and said. The words are put together on the page and not in Rust as
-  first planned: the rows a band shows and their labels in four languages are chosen there, and a second copy of either could disagree with
+  answers, all of them, with what the sources disagree on left out and said. The words are put together on the page and not in Rust as
+  first planned: which rows of a band are settled and their labels in four languages are decided there, and a second copy of either could disagree with
   what the person had just read. They travel with the visit, so a reload fills an empty field again. Automations stay on the rail for now.

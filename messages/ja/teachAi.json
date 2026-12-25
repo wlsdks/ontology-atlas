@@ -23,7 +23,7 @@
     "cameFromAll": "さきほど見ていた{work}から取り込みました。",
     "keptTyped": "書きかけの文があるので、そのままにしました。",
     "fillInstead": "{work}の内容に置き換える",
-    "already": "この仕事をすでに教えたなら",
+    "already": "{work}をすでに教えたなら",
     "pickJob": "教えた仕事を選ぶ",
     "placeholder": "例：お客様に聞かれたら見積書を書く。名刺200枚は1,500円です。",
     "quotes": "見積書を書く",
@@ -166,6 +166,7 @@
     "renamed": "名前を変更しました",
     "linked": "{job}を{work}につなげました",
     "unlinked": "{job}のつながりを外しました",
+    "replaced": "書きかけの文を{work}の内容に置き換えました",
     "removed": "仕事を削除しました",
     "removedLine": "削除した仕事",
     "letGo": "元に戻すを閉じる"

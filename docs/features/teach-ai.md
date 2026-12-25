@@ -67,12 +67,14 @@ Before the first job the panel holds one field and nothing else.
 - **One field.** The page asks which job to teach. A sentence is enough.
 - **From a work of the organization.** **Teach the AI this work**, on a band of
   [Organization](organization.md#the-list-by-work), opens this screen with the
-  work's name in the question and the field already filled: the name, then what is
-  settled about the work, one a line, at most four. What the sources disagree on is
-  left out and named under the field; a promise past its day and an open question
-  are left out too, and are not named. Nothing is sent before **Find what the AI doesn't know**.
+  work's name in the question and the field already filled: the name, then all that
+  is settled about the work, one a line, then an empty line to type on. What the
+  sources disagree on is left out and named under the field; a promise past its day
+  and an open question are left out too, and are not named. Nothing is sent before
+  **Find what the AI doesn't know**.
   Words that stood in the field stay, with a press that puts the work's in their
-  place; an emptied field is about any job again, and Cancel leaves nothing behind.
+  place, and Undo brings them back; an emptied field is about any job again, and
+  Cancel leaves nothing behind.
 - **A job taught before.** While some job names no work, the same screen offers
   **Choose a taught job**, in the order of the tabs and with no suggestion. The
   chosen job's file then names the work, and the job opens. **Unlink from the
@@ -157,9 +159,10 @@ Before the first job the panel holds one field and nothing else.
   come first. Who typed a rule is left out, parts of the file that could not be
   read are counted in the notice, and a rule changed later is not in a copy.
 - **Undo of the last change.** One change of the page can be taken back at a time,
-  the last one, from its notice and with Command+Z outside a field. After a
-  removal the title bar holds its Undo too, until another change, a press on its
-  cross or the end of Atlas: the file returns byte for byte, with the results and
+  the last one, from its notice and with Command+Z outside a field; a field
+  whose typed words a work's just replaced answers it too, until something is typed
+  there. After a removal the title bar holds its Undo too, until another change, a
+  press on its cross or the end of Atlas: the file returns byte for byte, with the results and
   the typed words, and what was still to be done waits for a press. A file somebody
   changed or made there since is left alone, and the page says so.
 - **Coming back.** The last job used is open with its rules on the page and its
