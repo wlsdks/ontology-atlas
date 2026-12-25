@@ -8,7 +8,7 @@ import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment
 import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
-import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
+import { batchSteps, isGeneratorStep, orderSteps, takesHeavySlot } from '../lib/ci/check-steps.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
@@ -437,13 +437,13 @@ function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false 
 
 /**
  * Runs one entry. A row split from a chain first runs its `prepare` builds; `build` names the one
- * that failed, and then nothing else ran. A slow-tier step (`stepTier` 3) takes one of the
+ * that failed, and then nothing else ran. A slow step (`takesHeavySlot`) takes one of the
  * machine's heavy slots (`heavy-slots.mjs`).
  */
 function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say }) {
   if (entry.kind === 'single') {
     const [member] = entry.members;
-    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (stepTier(command) === 3 || member.tier === 3) });
+    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (takesHeavySlot(command) || member.tier === 3) });
     if (member.slow && store) return { report: null, ...runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
     for (const command of member.prepare ?? []) {
       const code = run(command);
