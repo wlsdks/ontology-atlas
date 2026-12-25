@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: release
 date: 2026-12-25
-result: "this repository takes 1,896 watched folders where it took 26,643, and a build beside the notes sends the app no notice where it sent 229,300"
+result: "a repository opened before it has a map takes 1,892 watched folders where it took 26,635, and a build in it costs the app 0 to 10 ms where it cost 410 to 680"
 ---
 
 # On Linux, Atlas watches only the folders it reads
@@ -12,10 +12,10 @@ result: "this repository takes 1,896 watched folders where it took 26,643, and a
 ## The problem
 
 macOS and Windows watch a folder with everything below it by one request. Linux has no such request:
-the library walks the tree and asks the kernel for each folder. Atlas asked for the whole open
-folder, so it held a watch on every folder of `node_modules`, `.git` and a build's output, none of
-which it reads. The kernel gives each person a limited number of watches, shared with their editor.
-Each file a build wrote there woke the app several times, and each notice was then thrown away.
+the library walks the tree and asks the kernel for each folder. Atlas asked for the whole open folder.
+Where that is a repository with no map yet, it held a watch on every folder of `node_modules`, `.git`
+and a build's output, none of which it reads. The kernel gives each person a limited number of
+watches, shared with their editor, and each file a build wrote there woke the app for nothing.
 
 ## What we did
 
@@ -26,19 +26,20 @@ removed, or a cache tag comes or goes, it corrects the list before it tells anyb
 
 ## What it saved
 
-Measured on 2026-12-25 with this repository's 26,643 folders and 3,073 links, without the files'
-contents, in Debian on Arm in a virtual machine of an Apple computer, by a small program with the
-same library (notify 9.0.1). Three runs for the start, one for the build.
+Measured on 2026-12-25 in the app, a debug build of main and of this change, on Ubuntu 24.04 on Arm in
+a virtual machine of an Apple computer. The folder was a copy of this repository's 26,643 folders with
+its map taken out. Three rounds.
 
-| | Whole folder | Folders it reads |
+| | Before | After |
 |---|---|---|
-| Folders watched | 26,643 | 1,896 |
-| Processor time to start | 550 to 560 ms | 20 to 50 ms |
-| Memory of that program | 39 to 40 MB | 3.7 MB |
-| Notices while 40,000 files are written in `target` and `node_modules` | 229,300 | 0 |
-| Processor time for them | 440 ms | 0 ms |
+| Folders watched | 26,635 | 1,892 |
+| The app's processor time while 40,000 files were written in `target` and `node_modules` | 680, 410 and 440 ms | 10, 10 and 0 ms |
 
-The time on the clock went from 0.39 s to between 0.02 and 0.33 s.
+Starting the watch took 550 to 560 ms of processor time and now takes 20 to 50, in a small program with
+the same library.
+
+**A repository that has its map saves nothing.** Atlas then watches the map's folder alone: 8 folders
+here, before and after.
 
 ## What we compared it with
 
@@ -48,7 +49,8 @@ needs the administrator's password and leaves the notices.
 ## What it can miss, and when to go back
 
 A note written into `build`, `dist` or `out` no longer refreshes the line that names such folders at
-once; the comparison every 60 seconds does. If a change in a folder Atlas reads is ever seen only
+once, and a change behind a `.codex` or `.ontology-atlas` that is a link waits too; the comparison
+every 60 seconds finds both. If a change in a folder Atlas reads is ever seen only
 after that minute, this is the first place to look.
 
 ## Where the idea came from

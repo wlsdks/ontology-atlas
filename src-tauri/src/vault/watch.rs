@@ -229,7 +229,7 @@ struct VaultWatch {
         dead_code,
         reason = "holding it is the behaviour: dropping it stops the watcher"
     )]
-    watcher: RunningWatcher,
+    running: RunningWatcher,
 }
 
 impl VaultWatch {
@@ -311,7 +311,7 @@ pub(crate) fn watch_folder(
     let watched_root = canonical.clone();
     let failed = Arc::new(AtomicBool::new(false));
     let has_failed = Arc::clone(&failed);
-    let watcher = run_watcher(&canonical, move |result: DebounceEventResult| {
+    let running = run_watcher(&canonical, move |result: DebounceEventResult| {
         if let Err(errors) = &result {
             // What the failure hid is the next index pass's to find.
             super::index::note_watching(&watched_root, true);
@@ -345,7 +345,7 @@ pub(crate) fn watch_folder(
     let previous = watch.replace(VaultWatch {
         root: canonical,
         failed,
-        watcher,
+        running,
     });
     drop(watch);
     if let Some(previous) = previous {
@@ -521,7 +521,7 @@ mod tests {
         let watch = VaultWatch {
             root: root.to_path_buf(),
             failed: Arc::default(),
-            watcher: run_watcher(&root, |_: DebounceEventResult| {}).unwrap(),
+            running: run_watcher(&root, |_: DebounceEventResult| {}).unwrap(),
         };
         let told = |result: DebounceEventResult| batch_of(&root, &watch.failed, &result);
         assert_eq!(told(Ok(Vec::new())), None);

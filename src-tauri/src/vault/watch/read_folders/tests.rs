@@ -4,7 +4,9 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use notify_debouncer_full::DebounceEventResult;
+use notify_debouncer_full::notify::event::{CreateKind, Flag};
+use notify_debouncer_full::notify::{Event, EventKind};
+use notify_debouncer_full::{DebounceEventResult, DebouncedEvent};
 
 use super::{RunningWatcher, run_watcher};
 use crate::test_folder::TestFolder;
@@ -60,6 +62,17 @@ impl Listening {
             told.extend(paths.filter_map(|path| self.below(path)));
         }
         told
+    }
+
+    fn told_to_read_again(&self) {
+        let until = Instant::now() + LONGEST_WAIT;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let answer = self.answers.recv_timeout(left).expect("a rescan is told");
+            if answer.is_ok_and(|events| events.iter().any(|event| event.need_rescan())) {
+                return;
+            }
+        }
     }
 
     fn below(&self, path: &Path) -> Option<String> {
@@ -178,6 +191,74 @@ fn the_first_file_of_a_hidden_folder_the_app_reads_is_told() {
         vault.write(file);
         vault.told_until(file);
     }
+}
+
+#[test]
+fn a_vault_replaced_by_another_folder_is_read_again_and_watched() {
+    let vault = listen(vault(&["notes"]));
+    let away = TestFolder::canonical("replaced");
+    fs::rename(&*vault.root, away.join("before")).unwrap();
+    fs::create_dir_all(vault.root.join("pages")).unwrap();
+    vault.told_to_read_again();
+    assert_eq!(vault.watched(), ["", "pages"]);
+    vault.write("pages/a.md");
+    vault.told_until("pages/a.md");
+}
+
+/// A test may run as root, whom no folder refuses, so the watch is taken away by hand.
+#[test]
+fn a_folder_left_out_is_watched_once_its_permission_changes() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = listen(vault(&["notes/private"]));
+    let private = vault.root.join("notes/private");
+    {
+        let mut watched = vault.watcher.watched.lock().unwrap();
+        let watched = watched.as_mut().unwrap();
+        watched
+            .folders
+            .forget_below(&mut watched.debouncer, &private);
+    }
+    assert_eq!(vault.watched(), ["", "notes"]);
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o700)).unwrap();
+    vault.told_until("notes/private");
+    vault.write("notes/private/a.md");
+    vault.told_until("notes/private/a.md");
+}
+
+#[test]
+fn after_lost_events_a_folder_moved_away_is_no_longer_watched() {
+    let vault = listen(vault(&["gone", "notes"]));
+    let away = TestFolder::canonical("moved-away");
+    let mut watched = vault.watcher.watched.lock().unwrap();
+    fs::rename(vault.root.join("gone"), away.join("gone")).unwrap();
+    fs::rename(vault.root.join("notes"), vault.root.join("pages")).unwrap();
+    let lost = Event::new(EventKind::Other).set_flag(Flag::Rescan);
+    let lost = DebouncedEvent::new(lost, Instant::now());
+    let watched_now = watched.as_mut().unwrap();
+    watched_now.follow(vec![lost]).unwrap();
+    let kept = watched_now.debouncer.watched_paths().unwrap();
+    let kept: BTreeSet<_> = kept
+        .iter()
+        .filter_map(|kept| vault.below(&kept.path))
+        .collect();
+    drop(watched);
+    assert_eq!(kept, BTreeSet::from([String::new(), "pages".to_string()]));
+    vault.write("pages/a.md");
+    vault.told_until("pages/a.md");
+}
+
+#[test]
+fn a_folder_behind_a_link_is_never_watched() {
+    let outside = vault(&["sub"]);
+    let vault = listen(vault(&["notes"]));
+    std::os::unix::fs::symlink(&*outside, vault.root.join("linked")).unwrap();
+    let made = Event::new(EventKind::Create(CreateKind::Folder));
+    let made = made.add_path(vault.root.join("linked/sub"));
+    let mut watched = vault.watcher.watched.lock().unwrap();
+    let made = DebouncedEvent::new(made, Instant::now());
+    watched.as_mut().unwrap().follow(vec![made]).unwrap();
+    drop(watched);
+    assert_eq!(vault.watched(), ["", "notes"]);
 }
 
 #[test]

@@ -5,12 +5,13 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
+use std::io;
 use std::ops::Bound;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use notify_debouncer_full::notify::event::{CreateKind, ModifyKind, RemoveKind};
+use notify_debouncer_full::notify::event::{CreateKind, Flag, ModifyKind, RemoveKind};
 use notify_debouncer_full::notify::{self, ErrorKind, Event, EventKind, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, DebouncedEvent};
 
@@ -24,9 +25,12 @@ const CODEX_FOLDER: &str = ".codex";
 
 /// A running watcher; dropping it ends the watch.
 pub(super) struct RunningWatcher {
-    #[expect(
-        dead_code,
-        reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
+        )
     )]
     watched: Arc<Mutex<Option<Watched>>>,
 }
@@ -68,51 +72,37 @@ pub(super) fn run_watcher(
 }
 
 impl Watched {
-    /// Adds the files found in a hidden folder that came: no batch names that folder itself.
+    /// Adds what no event names: the files of a hidden folder that came, and that the whole vault
+    /// may differ where it was replaced.
     fn follow(&mut self, mut events: Vec<DebouncedEvent>) -> notify::Result<Vec<DebouncedEvent>> {
-        let found = if events.iter().any(|event| event.need_rescan()) {
-            let root = self.folders.root.clone();
-            self.folders.watch_below(&mut self.debouncer, &root)?
+        let Self { debouncer, folders } = self;
+        let moved: BTreeSet<PathBuf> = events
+            .iter()
+            .flat_map(|event| folders.to_look_at(event))
+            .collect();
+        let is_replaced = moved.contains(&folders.root);
+        let mut hidden_files = Vec::new();
+        if is_replaced || events.iter().any(|event| event.need_rescan()) {
+            folders.watch_all_again(debouncer)?;
         } else {
-            let mut found = Vec::new();
-            let moved: BTreeSet<PathBuf> = events.iter().flat_map(folders_to_look_at).collect();
             for path in &moved {
-                self.folders.forget_below(&mut self.debouncer, path);
+                folders.forget_below(debouncer, path);
             }
             for path in &moved {
-                found.extend(self.folders.watch_below(&mut self.debouncer, path)?);
+                hidden_files.extend(folders.watch_below(debouncer, path)?);
             }
+        }
+        let found = hidden_files
+            .into_iter()
+            .map(|file| Event::new(EventKind::Create(CreateKind::File)).add_path(file));
+        let replaced = is_replaced.then(|| Event::new(EventKind::Other).set_flag(Flag::Rescan));
+        events.extend(
             found
-        };
-        events.extend(found.into_iter().map(|file| {
-            let event = Event::new(EventKind::Create(CreateKind::File)).add_path(file);
-            DebouncedEvent::new(event, Instant::now())
-        }));
+                .chain(replaced)
+                .map(|event| DebouncedEvent::new(event, Instant::now())),
+        );
         Ok(events)
     }
-}
-
-/// The places where `event` may have brought or taken a folder: what was made, removed or renamed,
-/// and a folder whose cache tag came or went.
-fn folders_to_look_at(event: &DebouncedEvent) -> Vec<PathBuf> {
-    let may_be_folder = matches!(
-        event.kind,
-        EventKind::Create(CreateKind::Folder | CreateKind::Any)
-            | EventKind::Remove(RemoveKind::Folder | RemoveKind::Any)
-            | EventKind::Modify(ModifyKind::Name(_))
-    );
-    let may_be_tag =
-        may_be_folder || matches!(event.kind, EventKind::Create(_) | EventKind::Remove(_));
-    event
-        .paths
-        .iter()
-        .filter_map(|path| {
-            if path.file_name() == Some(OsStr::new(VAULT_CACHE_DIR_TAG)) {
-                return path.parent().filter(|_| may_be_tag).map(Path::to_path_buf);
-            }
-            may_be_folder.then(|| path.clone())
-        })
-        .collect()
 }
 
 /// How much of a folder the app reads.
@@ -154,12 +144,42 @@ impl ReadFolders {
         }
     }
 
-    /// `None` for a folder the app does not read.
+    /// The places where `event` may have brought or taken a folder: what was made, removed or
+    /// renamed, a folder whose cache tag came or went, and one not watched whose permission changed.
+    fn to_look_at(&self, event: &DebouncedEvent) -> Vec<PathBuf> {
+        let looks_at = |path: &Path| match event.kind {
+            EventKind::Create(CreateKind::Folder | CreateKind::Any)
+            | EventKind::Remove(RemoveKind::Folder | RemoveKind::Any)
+            | EventKind::Modify(ModifyKind::Name(_)) => true,
+            EventKind::Modify(ModifyKind::Metadata(_)) => {
+                !self.watched.contains(path) && is_folder(path)
+            }
+            _ => false,
+        };
+        let brings_or_takes = matches!(
+            event.kind,
+            EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+        );
+        event
+            .paths
+            .iter()
+            .filter_map(|path| {
+                if path.file_name() == Some(OsStr::new(VAULT_CACHE_DIR_TAG)) {
+                    path.parent().filter(|_| brings_or_takes)
+                } else {
+                    Some(path.as_path()).filter(|path| looks_at(path))
+                }
+            })
+            .map(Path::to_path_buf)
+            .collect()
+    }
+
+    /// `None` for a folder the app does not read, as one reached through a link.
     fn reach_of(&self, folder: &Path) -> Option<Reach> {
         let mut reach = Reach::Walked(0);
         let mut above = self.root.clone();
         for name in folder.strip_prefix(&self.root).ok()? {
-            if is_pruned(&above, reach) {
+            if !is_folder(&above) || is_pruned(&above, reach) {
                 return None;
             }
             reach = reach.into_folder(name.to_str()?)?;
@@ -183,46 +203,51 @@ impl ReadFolders {
         }
     }
 
+    /// For when events were lost or the root is another folder: watches what is there now, then ends
+    /// what is left of before, such as a folder that was moved away.
+    fn watch_all_again(&mut self, debouncer: &mut VaultDebouncer) -> notify::Result<()> {
+        let before = std::mem::take(&mut self.watched);
+        let root = self.root.clone();
+        self.watch_below(debouncer, &root)?;
+        for path in before.difference(&self.watched) {
+            let _ = debouncer.unwatch(path);
+        }
+        Ok(())
+    }
+
     /// Watches `folder` and each folder below it that the app reads, and names the files of the
     /// hidden ones. A folder is watched before it is listed, so one made meanwhile is seen by one
-    /// or the other. A folder that went or may not be read is left out; only the root and the
-    /// kernel's limit on watches fail the whole.
+    /// or the other. A folder that went or may not be read is left out; any other failure fails the
+    /// whole, so the next ask starts another watcher.
     fn watch_below(
         &mut self,
         debouncer: &mut VaultDebouncer,
         folder: &Path,
     ) -> notify::Result<Vec<PathBuf>> {
         let mut hidden_files = Vec::new();
-        let is_folder = fs::symlink_metadata(folder).is_ok_and(|metadata| metadata.is_dir());
-        if !is_folder && folder == self.root {
+        let is_there = is_folder(folder);
+        if !is_there && folder == self.root {
             return Err(notify::Error::path_not_found().add_path(self.root.clone()));
         }
         let mut waiting: Vec<(PathBuf, Reach)> = self
             .reach_of(folder)
-            .filter(|_| is_folder)
+            .filter(|_| is_there)
             .map(|reach| (folder.to_path_buf(), reach))
             .into_iter()
             .collect();
         while let Some((folder, reach)) = waiting.pop() {
-            match debouncer.watch(&folder, RecursiveMode::NonRecursive) {
-                Ok(()) => {}
-                Err(error)
-                    if folder == self.root || matches!(error.kind, ErrorKind::MaxFilesWatch) =>
-                {
-                    return Err(error);
-                }
-                Err(error) => {
-                    log::debug!("a folder is not watched: {:?}", error.kind);
-                    continue;
-                }
-            }
+            let listed = debouncer
+                .watch(&folder, RecursiveMode::NonRecursive)
+                .and_then(|()| fs::read_dir(&folder).map_err(notify::Error::io));
+            let entries = match listed {
+                Ok(entries) => entries,
+                Err(error) if folder != self.root && went_or_is_private(&error) => continue,
+                Err(error) => return Err(error),
+            };
             self.watched.insert(folder.clone());
             if is_pruned(&folder, reach) {
                 continue;
             }
-            let Ok(entries) = fs::read_dir(&folder) else {
-                continue;
-            };
             let mut below = Vec::new();
             for entry in entries.flatten() {
                 let Ok(kind) = entry.file_type() else {
@@ -243,6 +268,24 @@ impl ReadFolders {
             waiting.append(&mut below);
         }
         Ok(hidden_files)
+    }
+}
+
+/// Through no link.
+fn is_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
+}
+
+fn went_or_is_private(error: &notify::Error) -> bool {
+    match &error.kind {
+        ErrorKind::PathNotFound => true,
+        ErrorKind::Io(error) => matches!(
+            error.kind(),
+            io::ErrorKind::NotFound
+                | io::ErrorKind::NotADirectory
+                | io::ErrorKind::PermissionDenied
+        ),
+        _ => false,
     }
 }
 
