@@ -11,7 +11,7 @@ let told: ReadonlySet<string> | null = null;
 let asked: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
-export function askProgramsInApp(): Promise<void> {
+function askProgramsInApp(): Promise<void> {
   asked ??= call('agent_programs_in_app', {}).then((answer) => {
     // Unanswered, the page holds each itself, as it always could.
     told = answer.kind === 'ok' ? new Set(answer.value.programs) : NONE;

@@ -8,7 +8,7 @@ export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";
 export { useHeldSession, type UseSession } from "./model/held/use-held-session";
-export { askProgramsInApp, useIsInApp } from "./model/held/programs-in-app";
+export { useIsInApp } from "./model/held/programs-in-app";
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";

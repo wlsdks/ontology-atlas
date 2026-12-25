@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { askProgramsInApp, useIsInApp } from '@/features/acp-session';
+import { useIsInApp } from '@/features/acp-session';
 
 import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
 
@@ -14,7 +14,6 @@ let loadedBody: BodyLoad | null = null;
 /** A failed fetch is not kept: the next panel tries again. */
 export async function loadPanelBody(): Promise<BodyLoad> {
   try {
-    void askProgramsInApp();
     const module = await import('./AcpChatPanelBody');
     loadedBody = { body: module.AcpChatPanelBody, held: module.HeldChatPanelBody };
     return loadedBody;
@@ -47,13 +46,13 @@ export function usePanelBody(needed: boolean): BodyLoad | null {
 /** Drawn inside an error boundary, so a module that failed to load shows the panel's failure. */
 export function PanelBody({ load, ...props }: { load: BodyLoad } & AcpChatPanelBodyProps) {
   if ('failure' in load) throw load.failure;
-  return props.mapsTheRest ? <MapPanelBody {...load} {...props} /> : <load.body {...props} />;
+  const mayBeInApp = props.mapsTheRest && !props.autoDecide && !props.fixId;
+  return mayBeInApp ? <MapPanelBody {...load} {...props} /> : <load.body {...props} />;
 }
 
 /** The conversation of the map, which the app holds for some programs. One that a screen has rules over stays with the page. */
 function MapPanelBody({ body: InPage, held: InApp, ...props }: { body: ChatPanelBody; held: HeldPanelBody } & AcpChatPanelBodyProps) {
   const isInApp = useIsInApp(props.runtimeId);
-  const { autoDecide, fixId, ...ofMap } = props;
   if (isInApp === null) return null;
-  return isInApp && !autoDecide && !fixId ? <InApp {...ofMap} /> : <InPage {...props} />;
+  return isInApp ? <InApp {...props} /> : <InPage {...props} />;
 }

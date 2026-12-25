@@ -44,6 +44,7 @@ it('leaves a conversation that a screen has rules over with the page', async () 
   cleanup();
   await draw({ runtimeId: 'claude-acp', mapsTheRest: true, fixId: 'fix-1' });
   expect(await screen.findByText('held by the page')).toBeTruthy();
+  expect(native.invoke, 'a panel the page always holds waits for no answer of the app').not.toHaveBeenCalled();
 });
 
 it('leaves the map with the page where the app does not say', async () => {
