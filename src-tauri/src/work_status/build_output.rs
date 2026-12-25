@@ -196,7 +196,7 @@ impl BuildOutput {
         Ok(())
     }
 
-    #[cfg(all(test, not(windows)))]
+    #[cfg(all(test, target_os = "macos"))]
     fn rule_file(&self) -> PathBuf {
         self.0.rules.file().unwrap()
     }
