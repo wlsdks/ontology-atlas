@@ -323,6 +323,27 @@ mod on_unix {
         }
     }
 
+    /// Another Git takes the lock as the abort looks at the times, and gives it back later.
+    #[test]
+    fn a_lock_that_another_git_holds_for_a_moment_is_waited_for() {
+        let planted = everything("abort-lock-passes");
+        let question = asked(&planted);
+        let lock = planted.work.join(".git/index.lock");
+        let seen = planted.work.with_file_name("lock-seen");
+        let holds = format!(
+            "case \" $* \" in *' --refresh '*) if [ -e '{seen}' ]; then rm -f '{lock}'; \
+             else : > '{seen}'; : > '{lock}'; fi;; esac",
+            seen = seen.display(),
+            lock = lock.display()
+        );
+        let answer = {
+            let _holding = with_git(&planted, "2.54.0", &holds);
+            aborted(&planted, &question)
+        };
+        assert_eq!(answer["state"], "aborted");
+        assert!(!lock.exists());
+    }
+
     /// An agent stages a file of its own in the moment before Git aborts.
     #[test]
     fn a_file_staged_during_the_press_stops_it_and_stays_staged() {
