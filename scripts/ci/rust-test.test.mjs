@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -36,16 +36,19 @@ describe('pnpm rust:test', () => {
     assert.equal(await run(`${standIn} (exec sleep 61) & exit 3`), 3, 'the run\'s own failure stays');
     assert.match(said, /\d+: sleep 61$/m, 'known by the folder it works in');
 
-    const handed = path.join(mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-')), 'folder');
-    t.after(() => rmSync(path.dirname(handed), { recursive: true, force: true }));
+    const place = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-')));
+    const before = process.env.TMPDIR;
     said = '';
-    const running = run(`echo "$TMPDIR" > '${handed}.part'; mv '${handed}.part' '${handed}'; until [ -e "$TMPDIR/go" ]; do sleep 0.02; done; mkdir "$TMPDIR/shut"; : > "$TMPDIR/shut/file"; chmod 000 "$TMPDIR/shut"`);
-    while (!existsSync(handed)) await new Promise((resolve) => setTimeout(resolve, 20));
-    const folder = readFileSync(handed, 'utf8').trim();
+    process.env.TMPDIR = place;
+    const running = run('until [ -e "$TMPDIR/go" ]; do sleep 0.02; done; mkdir "$TMPDIR/shut"; : > "$TMPDIR/shut/file"; chmod 000 "$TMPDIR/shut"');
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+    const folder = path.join(place, readdirSync(place)[0]);
     writeFileSync(path.join(folder, 'log'), '');
     const looksIn = spawn('/bin/sleep', ['60'], { cwd: folder, stdio: 'ignore' });
     const reads = spawn('/usr/bin/tail', ['-f', path.join(folder, 'log')], { stdio: 'ignore' });
-    t.after(() => { looksIn.kill(); reads.kill(); chmodSync(path.join(folder, 'shut'), 0o700); rmSync(folder, { recursive: true }); });
+    t.after(() => { looksIn.kill(); reads.kill(); chmodSync(path.join(folder, 'shut'), 0o700); });
+    t.after(() => rmSync(place, { recursive: true }));
     writeFileSync(path.join(folder, 'go'), '');
     assert.equal(await running, 0, 'neither a stranger in the folder nor a folder that cannot be removed makes a run red');
     for (const other of [looksIn, reads]) assert.equal(other.exitCode ?? other.signalCode, null);
