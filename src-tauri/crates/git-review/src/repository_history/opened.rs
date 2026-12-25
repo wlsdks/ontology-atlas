@@ -10,13 +10,13 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::super::commits::message::MessageBody;
-use super::super::document::NamedCommit;
-use super::super::document::withheld::{DiffedFile, GuardedChange, RENAMES, UNPAIRED};
 use super::super::repo::{find_repo_root, valid_hash};
 use super::super::runner::run_git;
 use super::{COMMIT_FIELDS, COMMIT_FORMAT, GitPastCommit, read_records};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
+use shown_changes::named_commit::NamedCommit;
+use shown_changes::withheld::{DiffedFile, GuardedChange, RENAMES, UNPAIRED};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

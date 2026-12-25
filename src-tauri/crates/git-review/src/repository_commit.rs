@@ -12,10 +12,11 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::repo::unfinished;
-use super::repository_files::{Listing, NoTick, joined, judge, look_at, side_by_side};
+use super::repository_files::{Listing, NoTick, judge, look_at, side_by_side};
 use super::runner::{GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped};
 use super::turn::in_turn_until_stopped;
 use atlas_contract::coded_error::coded;
+use shown_changes::scoped_reads::joined;
 
 mod chosen;
 mod entries;

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::Scratch;
+use shown_changes::test_support::Scratch;
 use std::fs;
 
 fn read_of(vault: &str, source: Option<&Path>, with_lines: bool) -> Vec<CitedCode> {

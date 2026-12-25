@@ -1,7 +1,7 @@
 use super::*;
 use crate::status::git_status;
-use crate::test_support::Scratch;
 use crate::test_support::presses::git_init;
+use shown_changes::test_support::Scratch;
 use std::fs;
 use std::path::PathBuf;
 

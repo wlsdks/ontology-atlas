@@ -12,11 +12,11 @@ use std::time::Duration;
 
 use super::base_line;
 use super::bounded_read::{BoundedOutput, read_bounded_git_within};
-use super::document::withheld::GuardedChange;
 use confined_files::hex_digest;
 use machine_calls::command_output::run_up_to;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use shown_changes::withheld::GuardedChange;
 
 use super::repo::{valid_hash, verify_identity};
 use super::runner::{self, git_command};

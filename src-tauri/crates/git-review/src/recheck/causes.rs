@@ -11,8 +11,8 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use super::{CodeRoots, is_commit_name};
-use crate::document::withheld::RENAMES;
 use crate::runner::run_git;
+use shown_changes::withheld::RENAMES;
 
 /// Commits one call names at most: a screen asks once for the causes of every stale concept.
 pub(super) const CAUSES_MAX: usize = 512;
@@ -172,7 +172,7 @@ fn parse_cause(record: &str) -> Option<RecheckCause> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::Scratch;
+    use shown_changes::test_support::Scratch;
 
     #[test]
     fn each_known_commit_answers_its_subject_and_an_unknown_one_is_left_out() {

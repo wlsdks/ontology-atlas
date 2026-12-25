@@ -10,7 +10,7 @@ fn repo_path(path: &str) -> WantedPath {
 
 #[test]
 fn the_walk_names_the_newest_commit_beside_its_time() {
-    let scratch = crate::test_support::Scratch::new("evidence-newest-commit");
+    let scratch = shown_changes::test_support::Scratch::new("evidence-newest-commit");
     scratch.commit("pay.md", "first");
     let first = scratch.git(&["rev-parse", "HEAD"]);
     scratch.commit("other.md", "unrelated");
@@ -26,7 +26,8 @@ fn a_path_written_as_pathspec_magic_hides_no_other_path() {
     // An exclude pattern drops the other path from the walk; malformed magic makes
     // Git refuse the whole walk. Read as names, neither touches the other date.
     for (index, planted) in [":!src", ":@x"].into_iter().enumerate() {
-        let scratch = crate::test_support::Scratch::new(&format!("evidence-literal-{index}"));
+        let scratch =
+            shown_changes::test_support::Scratch::new(&format!("evidence-literal-{index}"));
         std::fs::create_dir_all(scratch.work.join("src")).unwrap();
         scratch.commit("src/pay.ts", "pay");
         let wanted = [repo_path("src/pay.ts"), repo_path(planted)];
@@ -166,7 +167,7 @@ fn the_desktop_walk_dates_documents_by_their_bytes_as_the_shared_cases_say() {
 #[cfg(unix)]
 #[test]
 fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
-    let scratch = crate::test_support::Scratch::new("evidence-unnameable");
+    let scratch = shown_changes::test_support::Scratch::new("evidence-unnameable");
     std::fs::create_dir_all(scratch.work.join("domains")).unwrap();
     scratch.commit("domains/sample.md", "the top's own note");
     let vault = scratch.work.join("odd\nname");

@@ -12,7 +12,6 @@ use hardened_git::OperationInProgress;
 use super::{Kept, Plan, undo::take_back};
 use crate::classify::first_nonempty_line;
 use crate::discard::clear;
-use crate::document::withheld::GuardedChange;
 use crate::held_text::{Act, Left, Standing, Taking};
 use crate::merge_stop::conflicts::is_withheld;
 use crate::merge_stop::entries::{Entries, Index, tree, when_free};
@@ -23,6 +22,7 @@ use crate::merge_stop::words;
 use crate::repo::unfinished;
 use crate::runner::{check_run, run_git_write};
 use atlas_contract::coded_error::coded;
+use shown_changes::withheld::GuardedChange;
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
 /// Notes the times of the files that were only touched: the abort refuses over one, and no question

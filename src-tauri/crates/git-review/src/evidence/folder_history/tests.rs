@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use hardened_git::Repository;
 
 use super::*;
-use crate::test_support::Scratch;
+use shown_changes::test_support::Scratch;
 
 fn strings(paths: &[&str]) -> Vec<String> {
     paths.iter().map(ToString::to_string).collect()

@@ -6,13 +6,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+pub(crate) use shown_changes::test_support::{APART, WHOLE};
+
 /// 2026-12-20T09:00:00+09:00.
 const START: u64 = 1_797_724_800;
-
-/// "Map" in Korean, with whole syllables and with their letters apart. A Mac's disk takes both for
-/// one name, and Git there prints what `core.precomposeUnicode` says.
-pub(crate) const WHOLE: &str = "\u{c9c0}\u{b3c4}";
-pub(crate) const APART: &str = "\u{110c}\u{1175}\u{1103}\u{1169}";
 
 pub(crate) struct Planted {
     dir: test_folder::TestFolder,

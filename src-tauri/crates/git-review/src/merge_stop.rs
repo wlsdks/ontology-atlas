@@ -14,7 +14,6 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::discard::take_up_unfinished;
-use super::held_files::readable;
 use super::repo::{find_repo_root, require_repo_root};
 use super::repository_commit::GitCommitAnswer;
 use super::repository_commit::running::Doing;
@@ -23,6 +22,7 @@ use super::runner::check_run;
 use super::turn::{at_once, in_turn, in_turn_until_stopped};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
+use shown_changes::held_files::readable;
 
 mod abort;
 mod conflicts;

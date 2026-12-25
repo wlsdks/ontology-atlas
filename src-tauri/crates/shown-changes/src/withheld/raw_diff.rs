@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::super::super::runner::run_git;
-use super::super::is_inside;
 use super::is_secret_name;
+use crate::named_commit::is_inside;
+use crate::runner::run_git;
 use atlas_contract::coded_error::coded;
 
 /// Old files times new ones that Git compares for a rename, as the square of this: its own default,
@@ -13,11 +13,11 @@ use atlas_contract::coded_error::coded;
 const RENAME_LIMIT: usize = 1_000;
 const LIMIT_OPTION: &str = "-l1000";
 /// Renames, as every read of one change pairs them.
-pub(in super::super::super) const RENAMES: [&str; 2] = ["-M", LIMIT_OPTION];
+pub const RENAMES: [&str; 2] = ["-M", LIMIT_OPTION];
 /// Renames over a file that was there before, too: Git reads such a file as deleted and written new.
 pub(super) const RENAMES_OVER: [&str; 3] = ["-M", "-B", LIMIT_OPTION];
 /// No rename, which costs Git no look at any text.
-pub(in super::super::super) const UNPAIRED: [&str; 1] = ["--no-renames"];
+pub const UNPAIRED: [&str; 1] = ["--no-renames"];
 /// The files whose old text went from under their name, as cheaply.
 pub(super) const TEXTS_GONE: [&str; 2] = ["--no-renames", "--diff-filter=DMT"];
 /// The mode of a commit of another repository, which is no text of this one.
@@ -25,14 +25,14 @@ pub(super) const SUBMODULE: &str = "160000";
 
 /// One file of a diff: its name, or its old and new name when Git reads a rename.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super::super) struct DiffedFile {
+pub struct DiffedFile {
     /// Git's status letter, with a likeness for a rename and for a file it read as rewritten.
-    pub(in super::super::super) code: String,
+    pub code: String,
     pub(super) old_mode: String,
     pub(super) new_mode: String,
     pub(super) old_id: String,
     pub(super) new_id: String,
-    pub(in super::super::super) names: Vec<String>,
+    pub names: Vec<String>,
 }
 
 impl DiffedFile {

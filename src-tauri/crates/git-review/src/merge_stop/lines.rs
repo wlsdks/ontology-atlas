@@ -8,10 +8,10 @@ use serde::Serialize;
 use super::conflicts::{GitConflict, Shape};
 use super::marks;
 use super::stopped::Conflict;
-use crate::document::withheld::{FileOnDisk, read_without_links};
-use crate::passages::words::word_count;
 use crate::repository_changes::{Piece, whole, words_apart};
 use crate::repository_files::printed;
+use shown_changes::passages::words::word_count;
+use shown_changes::withheld::{FileOnDisk, read_without_links};
 
 /// Lines sent at most, as of any other file.
 const MOST_SHOWN: usize = 3_000;

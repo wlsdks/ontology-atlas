@@ -14,7 +14,6 @@ use source_scan::{
 };
 use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
-use super::super::changes::get_folder_changes;
 use super::super::code_sources::CodeSources;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
 use super::super::repo::{repository_around, text_of, vault_pathspec};
@@ -23,6 +22,7 @@ use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
+use shown_changes::changes::get_folder_changes;
 
 #[cfg(test)]
 mod kept_reads_tests;

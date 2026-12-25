@@ -9,7 +9,7 @@ use crate::commits::git_diff;
 use crate::merge_stop::stopped::{edited, unlike_the_last_commit};
 use crate::repository_changes::repository_changes;
 use crate::status::git_status;
-use crate::unseen_edits::unseen_edits;
+use shown_changes::unseen_edits::unseen_edits;
 
 /// Stopped in a merge over `a.txt`. `program.sh` was only made a program, and two were only touched,
 /// one of them behind a mark.

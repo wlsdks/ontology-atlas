@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::Scratch;
+use shown_changes::test_support::Scratch;
 use std::fs;
 
 #[test]

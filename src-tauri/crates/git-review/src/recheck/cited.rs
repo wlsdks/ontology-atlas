@@ -21,13 +21,13 @@ use super::{
 };
 use crate::bounded_read::read_bounded_git_within;
 use crate::code_sources::CodeSources;
-use crate::document::is_file_at;
 use crate::evidence::folder_history::FolderHistory;
 use crate::kept_dates::KeptDates;
 use crate::repo::read_head;
 use crate::runner::run_git_read_lines_bounded;
 use connected_code::code_reader::refusal::path_refusal;
 use granted_vault::GrantedVault;
+use shown_changes::named_commit::is_file_at;
 
 mod description;
 mod line_ranges;

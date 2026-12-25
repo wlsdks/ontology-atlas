@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use confined_files::{VaultRoot, sha256_hex};
 
 use super::MOST_HELD;
-use crate::document::withheld::{FileOnDisk, is_reached_without_links, read_without_links};
-use crate::held_files::bytes_of;
+use shown_changes::held_files::bytes_of;
+use shown_changes::withheld::{FileOnDisk, is_reached_without_links, read_without_links};
 
 /// All of a file that is written again.
 pub(in super::super) enum Standing {

@@ -5,8 +5,8 @@ use super::hooks::wait_for;
 use super::*;
 use crate::repo::find_repo_root;
 use crate::repository_commit::running::{Doing, Part};
-use crate::test_support::Scratch;
 use crate::test_support::presses::a_turn;
+use shown_changes::test_support::Scratch;
 use tauri::async_runtime::block_on;
 
 pub(super) fn an_edit_and_a_new_file(label: &str) -> Planted {

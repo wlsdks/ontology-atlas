@@ -15,11 +15,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use self::listed::{ListedRow, SeenPart, Standing};
-use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
-use super::document::is_file_at;
-use super::document::withheld::{GuardedChange, SecretLines, came_from_secret};
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
 use super::repo::{
@@ -31,9 +28,12 @@ use super::runner::{
     run_git_with_deadline, would_go_unsigned,
 };
 use super::turn::{at_once, in_turn};
-use super::unseen_edits::unseen_edits;
 use confined_files::StoredRecord;
 use connected_code::code_reader::refusal::path_refusal;
+use shown_changes::changes::{PORCELAIN_STATUS, parse_porcelain};
+use shown_changes::named_commit::is_file_at;
+use shown_changes::unseen_edits::unseen_edits;
+use shown_changes::withheld::{GuardedChange, SecretLines, came_from_secret};
 
 use granted_vault::{
     GrantedVault, Over, ensure_vault_directory_blocking, normalize_relative_path,

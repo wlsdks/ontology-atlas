@@ -12,6 +12,7 @@ use hardened_git::GitOutput;
 
 use super::runner::{run_git_with_input, run_git_write_with_input};
 use atlas_contract::coded_error::coded;
+use shown_changes::scoped_reads::joined;
 
 mod attributes;
 mod differences;
@@ -75,7 +76,7 @@ fn names_of(answer: &[u8]) -> BTreeSet<String> {
     let names = answer.split(|byte| *byte == 0);
     names
         .filter(|name| !name.is_empty())
-        .map(super::held_files::readable)
+        .map(shown_changes::held_files::readable)
         .collect()
 }
 
@@ -97,11 +98,4 @@ pub(super) fn side_by_side<T: Sync, R: Send>(
         }
         Ok(answers)
     })
-}
-
-/// What a scoped thread answered.
-pub(super) fn joined<T>(reader: std::thread::ScopedJoinHandle<'_, T>) -> Result<T, String> {
-    reader
-        .join()
-        .map_err(|_| coded("git-command-failed", "a reader stopped"))
 }

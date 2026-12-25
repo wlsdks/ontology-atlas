@@ -6,9 +6,9 @@ use std::time::{Duration, SystemTime};
 
 #[cfg(unix)]
 use super::differences::one_difference;
-use super::test_support::{Planted, numbered};
 use super::*;
 use crate::repo::unfinished;
+use crate::repository_files::test_support::{Planted, numbered};
 
 mod spellings;
 

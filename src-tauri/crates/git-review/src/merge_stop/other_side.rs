@@ -7,11 +7,11 @@ use hardened_git::OperationInProgress;
 use serde::Serialize;
 
 use super::stopped::{Stopped, prepared_message};
-use crate::held_files::readable;
 use crate::repo::get_current_branch;
 use crate::repository_files::printed;
 use crate::runner::run_git;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NamedCommit {

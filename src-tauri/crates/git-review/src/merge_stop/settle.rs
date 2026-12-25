@@ -14,10 +14,10 @@ use super::stopped::{Conflict, Stopped, reads_modes};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
 use super::{FileShown, GitSettleAnswer, words};
 use crate::discard::left;
-use crate::document::withheld::is_reached_without_links;
-use crate::held_files::{bytes_of, readable};
 use crate::held_text::{Act, Left, Standing, Taking, is_free};
 use crate::repository_files::{printed, printed_by_write};
+use shown_changes::held_files::{bytes_of, readable};
+use shown_changes::withheld::is_reached_without_links;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]

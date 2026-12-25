@@ -10,8 +10,8 @@ use source_scan::DatingCommit;
 use super::super::{RepoEntry, entry_at, tests::case_git};
 use super::tests::around;
 use super::*;
-use crate::test_support::Scratch;
 use granted_vault::EnforcedScope;
+use shown_changes::test_support::Scratch;
 use test_folder::TestFolder;
 
 type Dates = Result<Vec<Option<DatingCommit>>, GitReadError>;

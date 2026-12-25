@@ -9,8 +9,8 @@ mod blocks;
 mod document_change;
 mod renames;
 mod sequence;
-pub(super) mod versions;
-pub(super) mod words;
+pub mod versions;
+pub mod words;
 
 use document_change::changed_words;
 use renames::renamed_pairs;
@@ -22,7 +22,7 @@ mod tests;
 
 /// One changed file with its two texts; `None` where it is not there.
 #[derive(Default)]
-pub(super) struct Versions {
+pub struct Versions {
     path: String,
     old: Option<Text>,
     new: Option<Text>,
@@ -36,16 +36,16 @@ enum NotCompared {
 }
 
 /// A commit's files as [`log_records`] lists them, status and path.
-pub(super) struct CommitEntries<'a> {
-    pub(super) hash: &'a str,
-    pub(super) first_parent: Option<&'a str>,
-    pub(super) entries: Vec<(char, &'a str)>,
+pub struct CommitEntries<'a> {
+    pub hash: &'a str,
+    pub first_parent: Option<&'a str>,
+    pub entries: Vec<(char, &'a str)>,
     /// Names whose text this commit's change withholds.
-    pub(super) withheld: &'a BTreeSet<String>,
+    pub withheld: &'a BTreeSet<String>,
 }
 
 /// The files of each commit with both texts, all read in one batch, the withheld ones unread.
-pub(super) fn commit_versions(
+pub fn commit_versions(
     repo_root: &Path,
     commits: &[CommitEntries<'_>],
 ) -> Result<Vec<Vec<Versions>>, String> {
@@ -110,7 +110,7 @@ fn joined_renames(mut versions: Vec<Versions>) -> Vec<Versions> {
 /// The words of one commit's documents, or `None` when one of them could not be compared: a bar
 /// that leaves a document out would be read as a small change. A withheld file that is no document
 /// has no words to leave out.
-pub(super) fn words_of(versions: &[Versions]) -> Option<WordCounts> {
+pub fn words_of(versions: &[Versions]) -> Option<WordCounts> {
     let mut words = WordCounts::default();
     for version in versions {
         match version.compared() {
@@ -149,7 +149,7 @@ impl Versions {
 pub(super) type DeclaredNames = (Option<String>, Option<String>, Option<String>);
 
 /// `kind`, `slug` and title as `text` gives them.
-pub(super) fn declared_names(text: &str) -> DeclaredNames {
+pub fn declared_names(text: &str) -> DeclaredNames {
     let document = Document::from_text(text);
     let declared = |key: &str| {
         document

@@ -10,7 +10,7 @@ fn shown(file: &std::path::Path) -> RestoreOver {
 /// it to one without a word, and a document that merged cleanly would lose what the merge brought.
 #[test]
 fn a_restore_waits_for_a_merge_git_stopped_in_the_middle_of() {
-    let scratch = crate::test_support::Scratch::new("restore-mid-merge");
+    let scratch = shown_changes::test_support::Scratch::new("restore-mid-merge");
     let text = |name: &str| fs::read_to_string(scratch.work.join(name)).unwrap();
     let restore = |name: &str, source: &str| {
         let over = shown(&scratch.work.join(name));
@@ -74,7 +74,7 @@ fn a_restore_waits_for_a_merge_git_stopped_in_the_middle_of() {
 /// A squash merge, a `cherry-pick -n` and a stash pop stop on a conflict and leave no marker file.
 #[test]
 fn a_restore_refuses_a_conflict_no_marker_file_names() {
-    let scratch = crate::test_support::Scratch::new("restore-unmerged");
+    let scratch = shown_changes::test_support::Scratch::new("restore-unmerged");
     let file = scratch.work.join("orders.md");
     scratch.commit("orders.md", "base\n");
     fs::write(&file, "stashed\n").unwrap();
@@ -104,7 +104,7 @@ fn a_restore_refuses_a_conflict_no_marker_file_names() {
 /// is in no commit. The page then shows nothing uncommitted, and the person is never warned.
 #[test]
 fn a_restore_refuses_text_git_was_told_not_to_look_at() {
-    let scratch = crate::test_support::Scratch::new("restore-hidden");
+    let scratch = shown_changes::test_support::Scratch::new("restore-hidden");
     for name in ["ignored.md", "assumed.md", "skipped.md"] {
         scratch.commit(name, "first\n");
     }
@@ -143,7 +143,7 @@ fn a_restore_refuses_text_git_was_told_not_to_look_at() {
 #[test]
 fn a_restore_keeps_what_another_program_wrote_after_the_page_read_the_document() {
     use std::time::{Duration, UNIX_EPOCH};
-    let scratch = crate::test_support::Scratch::new("restore-meanwhile");
+    let scratch = shown_changes::test_support::Scratch::new("restore-meanwhile");
     let file = scratch.work.join("orders.md");
     let write = |text: &str, at: u64| {
         fs::write(&file, text).unwrap();
@@ -176,7 +176,7 @@ fn a_restore_keeps_what_another_program_wrote_after_the_page_read_the_document()
 /// Staged, then changed again: a restore replaces both texts, and the page shows one of them.
 #[test]
 fn a_restore_refuses_a_document_whose_staged_text_is_not_the_files() {
-    let scratch = crate::test_support::Scratch::new("restore-staged");
+    let scratch = shown_changes::test_support::Scratch::new("restore-staged");
     let file = scratch.work.join("orders.md");
     scratch.commit("orders.md", "first\n");
     let first = scratch.git(&["rev-parse", "HEAD"]);
@@ -209,7 +209,7 @@ fn a_restore_refuses_a_document_whose_staged_text_is_not_the_files() {
 }
 
 /// Every file of the working folder with its bytes.
-fn files_of(scratch: &crate::test_support::Scratch) -> Vec<(String, Vec<u8>)> {
+fn files_of(scratch: &shown_changes::test_support::Scratch) -> Vec<(String, Vec<u8>)> {
     let listed = scratch.git(&["ls-files", "--cached", "--others"]);
     listed
         .lines()
@@ -221,7 +221,7 @@ fn files_of(scratch: &crate::test_support::Scratch) -> Vec<(String, Vec<u8>)> {
 /// of their own, staged and not.
 #[test]
 fn after_a_restore_no_other_file_differs() {
-    let scratch = crate::test_support::Scratch::new("restore-only-it");
+    let scratch = shown_changes::test_support::Scratch::new("restore-only-it");
     scratch.commit("orders.md", "top\n\nmiddle\n\nend\n");
     scratch.commit("staged.md", "staged\n");
     scratch.commit("edited.md", "edited\n");
@@ -259,7 +259,7 @@ fn after_a_restore_no_other_file_differs() {
 /// The newest commit that changed a document holds the text the document already has.
 #[test]
 fn a_restore_says_whether_the_text_became_another() {
-    let scratch = crate::test_support::Scratch::new("restore-same-text");
+    let scratch = shown_changes::test_support::Scratch::new("restore-same-text");
     let file = scratch.work.join("orders.md");
     scratch.commit("orders.md", "before\n");
     let first = scratch.git(&["rev-parse", "HEAD"]);
@@ -283,7 +283,7 @@ fn a_restore_says_whether_the_text_became_another() {
 
 #[test]
 fn a_restore_says_whether_the_document_is_an_uncommitted_change_after_it() {
-    let scratch = crate::test_support::Scratch::new("restore-uncommitted");
+    let scratch = shown_changes::test_support::Scratch::new("restore-uncommitted");
     let file = scratch.work.join("orders.md");
     scratch.commit("orders.md", "before\n");
     let first = scratch.git(&["rev-parse", "HEAD"]);
@@ -483,7 +483,7 @@ fn a_uid_written_again_as_a_list_is_no_identity_and_stops_the_restore() {
         Some("uid A1 -> (none)")
     );
 
-    let scratch = crate::test_support::Scratch::new("restore-planted-uid");
+    let scratch = shown_changes::test_support::Scratch::new("restore-planted-uid");
     scratch.commit("orders.md", planted);
     let source = scratch.git(&["rev-parse", "HEAD"]);
     let file = scratch.work.join("orders.md");
@@ -511,7 +511,7 @@ fn a_source_whose_fence_lines_make_its_uid_another_is_refused() {
         ),
         ("four dashes", "---\nuid: A\n----\nuid: B\n---\nbody\n"),
     ];
-    let scratch = crate::test_support::Scratch::new("restore-fence-lines");
+    let scratch = shown_changes::test_support::Scratch::new("restore-fence-lines");
     for (index, (name, source)) in sources.into_iter().enumerate() {
         assert_eq!(
             identity_difference(&read_identity(now), &read_identity(source)).as_deref(),
@@ -719,7 +719,7 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
 /// change the step's diff shows; a clean merge's combined diff would leave the reader empty.
 #[test]
 fn a_document_read_at_a_merge_is_what_it_brought_in() {
-    let scratch = crate::test_support::Scratch::new("document-at-merge");
+    let scratch = shown_changes::test_support::Scratch::new("document-at-merge");
     let (vault, merge_hash) = scratch.merged_side_branch();
 
     let read = git_document_diff(vault, "docs/two.md".into(), Some(merge_hash), None).unwrap();
@@ -730,7 +730,7 @@ fn a_document_read_at_a_merge_is_what_it_brought_in() {
 /// Git restores everything below a folder's name, with checks made for one document.
 #[test]
 fn a_folder_is_not_restored_as_a_document() {
-    let scratch = crate::test_support::Scratch::new("restore-folder");
+    let scratch = shown_changes::test_support::Scratch::new("restore-folder");
     fs::create_dir_all(scratch.work.join("notes")).unwrap();
     scratch.commit("notes/b.md", "b\n");
     fs::write(scratch.work.join("notes/b.md"), "staged only\n").unwrap();

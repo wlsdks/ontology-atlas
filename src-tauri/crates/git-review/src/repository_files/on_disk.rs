@@ -13,9 +13,9 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use confined_files::{ConfinedPath, ProbeFolder, VaultRoot, now_nanoseconds, sha256_hex};
 
 use super::listing::{ChangedFile, How, Known, Mode};
-use crate::document::withheld::is_reached_without_links;
-use crate::held_files::bytes_of;
 use crate::runner::hardened_repository;
+use shown_changes::held_files::bytes_of;
+use shown_changes::withheld::is_reached_without_links;
 
 /// A file is read whole up to this size, and a larger one only hashed.
 pub(in super::super) const LARGEST_READ: u64 = 50 * 1024 * 1024;

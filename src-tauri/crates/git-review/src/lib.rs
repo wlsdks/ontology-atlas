@@ -18,14 +18,12 @@
 use test_git_settings as _;
 
 mod briefing;
-mod changes;
 pub mod commands;
 mod commits;
 mod discard;
 mod document;
 mod enclosing;
 mod evidence;
-mod held_files;
 mod held_text;
 mod history;
 mod identity;
@@ -35,7 +33,6 @@ mod kept_dates;
 mod kept_indexes_tests;
 mod merge_stop;
 pub mod operations;
-mod passages;
 pub mod reads;
 mod recheck;
 mod releases;
@@ -57,7 +54,8 @@ mod tests;
 mod trash;
 #[cfg(test)]
 mod turn_tests;
-mod unseen_edits;
+#[cfg(test)]
+mod withheld_tests;
 
 use git_calls::kept_indexes::PageIndexes;
 use git_calls::{base_line, bounded_read, classify, code_sources, own_commit, repo, runner, turn};
@@ -83,10 +81,10 @@ pub use recheck::{RecheckDiffRequest, git_recheck_diffs};
 
 // May a person see this text?
 
-/// What a file's name says of its text, and whether a started task's file holds a secret one's.
-pub use document::withheld::{PrivateName, TextOfTask};
 /// Whether a file's name is that of a picture, which has no lines to show.
 pub use repository_changes::is_picture;
+/// What a file's name says of its text, and whether a started task's file holds a secret one's.
+pub use shown_changes::withheld::{PrivateName, TextOfTask};
 
 // How many files wait to be committed?
 

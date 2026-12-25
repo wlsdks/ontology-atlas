@@ -12,11 +12,11 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::changes::get_porcelain_status;
 use super::commits::{GitCommitInfo, read_history};
 use super::repo::{get_remote_url, get_upstream_ref, require_repo_root, vault_pathspec};
 use super::runner::run_git;
 use granted_vault::GrantedVault;
+use shown_changes::changes::get_porcelain_status;
 
 #[cfg(test)]
 mod tests;

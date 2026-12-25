@@ -11,12 +11,13 @@ use hardened_git::OperationInProgress;
 use super::entries::{Entries, Entry, Index, Sides, is_whole_id, rows, tree};
 use super::left_marks::with_marks_of_no_side;
 use crate::classify::first_nonempty_line;
-use crate::held_files::{HeldFiles, readable};
 use crate::repo::{read_head, read_plain_file, unfinished, valid_hash};
-use crate::repository_files::{joined, printed};
+use crate::repository_files::printed;
 use crate::runner::run_git_with_input;
-use crate::unseen_edits::unseen_among;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::{HeldFiles, readable};
+use shown_changes::scoped_reads::joined;
+use shown_changes::unseen_edits::unseen_among;
 
 /// How the index has a file that was in conflict.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,7 +63,7 @@ pub(super) struct Stopped {
     pub(super) heads: Vec<String>,
     pub(super) made: Made,
     pub(super) index: Index,
-    /// The [`marked_names`](crate::unseen_edits::marked_names) and the files among them that
+    /// The [`marked_names`](shown_changes::unseen_edits::marked_names) and the files among them that
     /// hold an edit Git was told not to look at.
     pub(super) marked: (Vec<Vec<u8>>, Vec<Vec<u8>>),
     /// The names whose file on disk is not what the index has, an edit Git was told not to look at

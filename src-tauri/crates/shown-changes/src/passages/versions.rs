@@ -4,12 +4,12 @@ use std::path::Path;
 
 use hardened_git::{BlobAt, CommitId, RepoPath};
 
-use super::super::document::withheld::is_secret_name;
 use super::super::runner::hardened_repository;
+use crate::withheld::is_secret_name;
 use atlas_contract::coded_error::coded;
 
 /// A longer version is named and not compared: 512 KB of English is some 80,000 words.
-pub(crate) const MAX_DOCUMENT_BYTES: u64 = 512 * 1024;
+pub const MAX_DOCUMENT_BYTES: u64 = 512 * 1024;
 /// What one read may hold of all versions together, under `hardened-git`'s 64 MiB for a batch.
 pub(super) const MAX_READ_BYTES: u64 = 32 * 1024 * 1024;
 

@@ -15,7 +15,7 @@ mod tests;
 
 /// The files of the repository at `top`, by their names from there. The index and each folder are
 /// read once, when first asked for.
-pub(super) struct HeldFiles<'a> {
+pub struct HeldFiles<'a> {
     top: &'a Path,
     /// The names the index holds, each as [`HeldFiles::compared`] gives it.
     index: OnceCell<BTreeSet<Vec<u8>>>,
@@ -25,7 +25,7 @@ pub(super) struct HeldFiles<'a> {
 }
 
 impl<'a> HeldFiles<'a> {
-    pub(super) fn of(top: &'a Path) -> Self {
+    pub fn of(top: &'a Path) -> Self {
         Self {
             top,
             index: OnceCell::new(),
@@ -59,23 +59,23 @@ impl<'a> HeldFiles<'a> {
     }
 
     /// Whether Git holds the file that `name` finds on disk.
-    pub(super) fn holds(&self, name: &[u8]) -> Result<bool, String> {
+    pub fn holds(&self, name: &[u8]) -> Result<bool, String> {
         Ok(self.index()?.contains(&self.compared(name)))
     }
 
     /// Whether Git holds any file below the folder `name`.
-    pub(super) fn holds_below(&self, name: &[u8]) -> Result<bool, String> {
+    pub fn holds_below(&self, name: &[u8]) -> Result<bool, String> {
         let below = [self.compared(name).as_slice(), b"/"].concat();
         let next = self.index()?.range(below.clone()..).next();
         Ok(next.is_some_and(|held| held.starts_with(&below)))
     }
 
-    pub(super) fn path(&self, name: &[u8]) -> PathBuf {
+    pub fn path(&self, name: &[u8]) -> PathBuf {
         self.top.join(path_of(name))
     }
 
     /// `name` as the disk spells it, which is how the person sees it.
-    pub(super) fn on_disk(&self, name: &[u8]) -> Vec<u8> {
+    pub fn on_disk(&self, name: &[u8]) -> Vec<u8> {
         let mut folder = self.top.to_path_buf();
         let mut spelled = Vec::new();
         for part in name.split(|byte| *byte == b'/') {
@@ -100,7 +100,7 @@ impl<'a> HeldFiles<'a> {
     /// Whether one of `others` is another name of the file that `name` finds here: Git has two
     /// names then, and this disk one file. Of two files the disk has both names, though they be
     /// links to one text.
-    pub(super) fn has_another_name<'n>(
+    pub fn has_another_name<'n>(
         &self,
         name: &[u8],
         others: impl Iterator<Item = &'n [u8]>,
@@ -158,7 +158,7 @@ impl<'a> HeldFiles<'a> {
 /// One form for all the names that some disk may take for one: a Mac's own disk takes `ß` for
 /// `SS`, too. Names that share it need not be one file, which only the disk can say
 /// ([`HeldFiles::has_another_name`]).
-pub(super) fn alike(name: &[u8]) -> Vec<u8> {
+pub fn alike(name: &[u8]) -> Vec<u8> {
     match std::str::from_utf8(name) {
         Ok(text) if !text.is_ascii() => {
             let text = text.to_lowercase().to_uppercase();
@@ -181,7 +181,7 @@ pub(super) fn path_of(name: &[u8]) -> PathBuf {
 }
 
 /// The name of one entry of a folder, as Git would write it.
-pub(super) fn bytes_of(name: &OsStr) -> Vec<u8> {
+pub fn bytes_of(name: &OsStr) -> Vec<u8> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
@@ -191,6 +191,6 @@ pub(super) fn bytes_of(name: &OsStr) -> Vec<u8> {
     name.to_string_lossy().into_owned().into_bytes()
 }
 
-pub(super) fn readable(name: &[u8]) -> String {
+pub fn readable(name: &[u8]) -> String {
     String::from_utf8_lossy(name).into_owned()
 }

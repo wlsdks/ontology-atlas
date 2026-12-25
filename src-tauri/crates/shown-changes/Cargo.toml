@@ -1,0 +1,53 @@
+[package]
+name = "shown-changes"
+version = "0.1.0"
+description = "What changed in a repository, and what of it a person may see"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "repository"
+cut_from = "git-review"
+
+[lib]
+doctest = false
+
+[features]
+# The repositories a test plants, for the tests of the crates above. No build that ships has it.
+test-hooks = ["dep:test-folder", "dep:test-git-settings", "git-calls/test-hooks"]
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+connected-code = { path = "../connected-code" }
+git-calls = { path = "../git-calls" }
+hardened-git = { path = "../hardened-git" }
+vault-document = { path = "../vault-document" }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+serde = { version = "1", features = ["derive"] }
+unicode-segmentation = "1"
+test-folder = { path = "../test-folder", optional = true }
+test-git-settings = { path = "../test-git-settings", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+test-folder = { path = "../test-folder" }
+test-git-settings = { path = "../test-git-settings" }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

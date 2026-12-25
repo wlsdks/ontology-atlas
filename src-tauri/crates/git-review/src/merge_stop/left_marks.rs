@@ -8,9 +8,9 @@ use super::entries::{Entries, Entry};
 use super::marks::{Lengths, Marks};
 use super::stopped::Stopped;
 use crate::classify::first_nonempty_line;
-use crate::held_files::readable;
 use crate::runner::run_git_with_input;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
 
 /// The files that nobody named as in conflict and that would be committed with marks. A text the
 /// merge made whole is none of them, nor is a new file of the person's own, which may be about marks.

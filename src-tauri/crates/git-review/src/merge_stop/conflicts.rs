@@ -12,14 +12,15 @@ use super::entries::{Entry, Sides};
 use super::marks::{Lengths, Marks};
 use super::other_side::applied_commit;
 use super::stopped::{Conflict, InIndex, Stopped};
-use crate::document::NamedCommit;
-use crate::document::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
-use crate::held_files::{HeldFiles, readable};
 use crate::held_text::Left;
 use crate::repository_changes::{Kind, binary_kind};
-use crate::repository_files::{Listing, joined, look_at, printed};
+use crate::repository_files::{Listing, look_at, printed};
 use crate::runner::hardened_repository;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::{HeldFiles, readable};
+use shown_changes::named_commit::NamedCommit;
+use shown_changes::scoped_reads::joined;
+use shown_changes::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
 
 /// The largest side that is shown as a picture, and the most of a file that is searched for marks.
 pub(super) const LARGEST_PICTURE: u64 = 8 * 1024 * 1024;

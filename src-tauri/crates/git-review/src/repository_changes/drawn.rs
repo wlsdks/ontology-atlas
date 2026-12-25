@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::patch::{Patch, Sign};
-use crate::passages::words::{Segment, SegmentKind, word_change};
+use shown_changes::passages::words::{Segment, SegmentKind, word_change};
 
 /// Past this many characters a line stands directly over its own new one: two long lines a block
 /// apart cannot be compared by eye.

@@ -7,10 +7,10 @@ use std::path::Path;
 
 use hardened_git::CommitId;
 
-use super::super::super::repo::read_head;
-use super::super::super::runner::hardened_repository;
 use super::raw_diff::{Change, DiffedFile, RENAMES_OVER, TEXTS_GONE, moved_names, read_changes};
 use super::{GuardedChange, LOG_OF_FILES, is_secret_name, without_carriage_returns};
+use crate::repo::read_head;
+use crate::runner::hardened_repository;
 
 pub struct TextOfTask<'a> {
     pub worktree: &'a Path,

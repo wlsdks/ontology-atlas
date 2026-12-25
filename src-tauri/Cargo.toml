@@ -85,6 +85,7 @@ members = [
   "crates/connected-code",
   "crates/git-calls",
   "crates/git-review",
+  "crates/shown-changes",
   "crates/source-library",
   "crates/vault-archives",
   "crates/agent-harness",

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::test_support::Scratch;
+use shown_changes::test_support::Scratch;
 
 fn commit_id(number: usize) -> CommitId {
     CommitId::new(&format!("{number:040x}")).unwrap()

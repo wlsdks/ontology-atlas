@@ -2,9 +2,9 @@ use super::*;
 use crate::recheck::{
     RecheckCommit, RunIds, commit_as_seen, commit_documents, open_vault_with_journal,
 };
-use crate::test_support::Scratch;
 use crate::test_support::presses::a_turn;
 use git_calls::test_git::connect;
+use shown_changes::test_support::Scratch;
 use std::fs;
 use std::process::Command;
 

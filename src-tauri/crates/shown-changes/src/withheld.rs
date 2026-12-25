@@ -14,11 +14,11 @@ use confined_files::VaultRoot;
 use hardened_git::{BlobAt, CommitId, RepoPath};
 use serde::Serialize;
 
-use super::super::changes::{PorcelainRow, get_porcelain_status};
-use super::super::repo::{read_head, valid_hash};
-use super::super::repository_files::joined;
-use super::super::runner::{hardened_repository, run_git};
-use super::{NamedCommit, is_inside};
+use crate::changes::{PorcelainRow, get_porcelain_status};
+use crate::named_commit::{NamedCommit, is_inside};
+use crate::repo::{read_head, valid_hash};
+use crate::runner::{hardened_repository, run_git};
+use crate::scoped_reads::joined;
 use atlas_contract::coded_error::coded;
 use connected_code::code_reader::refusal::path_refusal;
 use connected_code::code_reader::{HIDDEN, OUTSIDE};
@@ -31,10 +31,10 @@ mod secret_lines;
 mod tests;
 
 pub use of_task::TextOfTask;
-pub(in super::super) use origin::came_from_secret;
+pub use origin::came_from_secret;
 use raw_diff::{Change, RENAMES_OVER, TEXTS_GONE, moved_names, read_changes};
-pub(in super::super) use raw_diff::{DiffedFile, RENAMES, UNPAIRED};
-pub(in super::super) use secret_lines::SecretLines;
+pub use raw_diff::{DiffedFile, RENAMES, UNPAIRED};
+pub use secret_lines::SecretLines;
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const FILES_PER_RUN: usize = 128;
@@ -74,7 +74,7 @@ const LOGIN_FILES: [&str; 21] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(in super::super) enum Withheld {
+pub enum Withheld {
     SecretName,
     /// A link, a folder or a device where a file was expected.
     NotAFile,
@@ -107,7 +107,7 @@ impl PrivateName {
 }
 
 /// Whether the name says that the file holds a secret, or cannot be judged.
-pub(in super::super) fn is_secret_name(path: &str) -> bool {
+pub fn is_secret_name(path: &str) -> bool {
     PrivateName::of(path).is_some()
 }
 
@@ -115,13 +115,13 @@ pub(in super::super) fn is_secret_name(path: &str) -> bool {
 /// one, and one that this same change gave a secret file's text. A later change shows that text as
 /// any other, because the file is then an ordinary one under an ordinary name.
 #[derive(Debug, Default)]
-pub(in super::super) struct GuardedChange {
+pub struct GuardedChange {
     /// Of the whole repository, a renamed file once: a diff of the folder alone reads a file moved
     /// in from outside as new, and would not see the name it came from.
-    pub(in super::super) files: Vec<DiffedFile>,
+    pub files: Vec<DiffedFile>,
     withheld: BTreeSet<String>,
     /// Git could not pair the renames, so a renamed file is two of `files`.
-    pub(in super::super) is_unpaired: bool,
+    pub is_unpaired: bool,
 }
 
 impl GuardedChange {
@@ -162,11 +162,11 @@ impl GuardedChange {
     }
 
     /// Repository-relative.
-    pub(in super::super) fn withheld(&self) -> &BTreeSet<String> {
+    pub fn withheld(&self) -> &BTreeSet<String> {
         &self.withheld
     }
 
-    pub(in super::super) fn withheld_in(&self, vault_spec: &str) -> BTreeSet<String> {
+    pub fn withheld_in(&self, vault_spec: &str) -> BTreeSet<String> {
         self.withheld
             .iter()
             .filter(|name| is_inside(name, vault_spec))
@@ -176,19 +176,19 @@ impl GuardedChange {
 
     /// Whether Git, asked for `path`, would print a withheld file: a pathspec matches everything
     /// below its name, so a file that became a folder matches what the folder holds.
-    pub(in super::super) fn would_print(&self, path: &str) -> bool {
+    pub fn would_print(&self, path: &str) -> bool {
         self.withheld.iter().any(|name| is_at_or_below(name, path))
     }
 
     /// Whether the change holds a file of this name or below it, as Git spells them.
-    pub(in super::super) fn reaches(&self, path: &str) -> bool {
+    pub fn reaches(&self, path: &str) -> bool {
         let mut names = self.files.iter().flat_map(|file| &file.names);
         names.any(|name| is_at_or_below(name, path))
     }
 
     /// Whether the change holds a file of exactly this name. Git is asked for no other: macOS has
     /// it compose a name it is given, so another spelling could be a withheld file's.
-    pub(in super::super) fn holds(&self, path: &str) -> bool {
+    pub fn holds(&self, path: &str) -> bool {
         let mut names = self.files.iter().flat_map(|file| &file.names);
         names.any(|name| name == path)
     }
@@ -204,12 +204,12 @@ impl GuardedChange {
     }
 
     /// The name `path` had before this change, as Git pairs them.
-    pub(in super::super) fn renamed_from(&self, path: &str) -> Option<&str> {
+    pub fn renamed_from(&self, path: &str) -> Option<&str> {
         self.files.iter().find_map(|file| file.old_name_of(path))
     }
 
     /// `commit` against its first parent.
-    pub(in super::super) fn of_commit(
+    pub fn of_commit(
         repo_root: &Path,
         vault_spec: &str,
         commit: &NamedCommit,
@@ -225,12 +225,7 @@ impl GuardedChange {
 
     /// From the commit or tree `from` to `to`, as one change. What any commit of `range` took from
     /// a secret name counts, whatever was written since.
-    pub(in super::super) fn between(
-        repo_root: &Path,
-        from: &str,
-        to: &str,
-        range: &str,
-    ) -> Result<Self, String> {
+    pub fn between(repo_root: &Path, from: &str, to: &str, range: &str) -> Result<Self, String> {
         let mut change = Self::of_ends(repo_root, from, to)?;
         change.follow_secrets(repo_root, range);
         Ok(change)
@@ -239,11 +234,7 @@ impl GuardedChange {
     /// [`Self::between`] as its two ends tell it: a text that left a secret name in one commit and
     /// was rewritten in a later one is not seen until [`Self::follow_secrets`] or
     /// [`came_from_secret`] looks at the commits.
-    pub(in super::super) fn of_ends(
-        repo_root: &Path,
-        from: &str,
-        to: &str,
-    ) -> Result<Self, String> {
+    pub fn of_ends(repo_root: &Path, from: &str, to: &str) -> Result<Self, String> {
         let ends = [from, to];
         let mut change = Self::read(repo_root, &["diff"], &ends)?;
         if !change.secrets_gone().is_empty() {
@@ -253,7 +244,7 @@ impl GuardedChange {
     }
 
     /// Withholds every name that a commit of `range` gave a secret file's text.
-    pub(in super::super) fn follow_secrets(&mut self, repo_root: &Path, range: &str) {
+    pub fn follow_secrets(&mut self, repo_root: &Path, range: &str) {
         let moved = moves_among(repo_root, ".", &[range], true);
         self.withhold(moved.ok().and_then(|moved| all_of(moved.into_values())));
     }
@@ -262,7 +253,7 @@ impl GuardedChange {
     /// name, whatever was written since, and when it holds the bytes a secret file no longer does. An
     /// open merge withholds what the finished one will. Each read waits for a Git of its own, so those
     /// that need no other's answer run side by side.
-    pub(in super::super) fn uncommitted(
+    pub fn uncommitted(
         repo_root: &Path,
         vault_dir: &Path,
         vault_spec: &str,
@@ -306,7 +297,7 @@ impl GuardedChange {
 
     /// The change of the folder as `args` print it, without the withheld files and those of
     /// `unread`, which pass through a filter Atlas does not run. A diff Git refuses is empty.
-    pub(in super::super) fn patch(
+    pub fn patch(
         &self,
         repo_root: &Path,
         args: &[&str],
@@ -384,7 +375,7 @@ fn all_of(read: impl Iterator<Item = Option<BTreeSet<String>>>) -> Option<BTreeS
 /// For each commit, the names of the folder that it gave a secret file's text. A merge's are also
 /// those of the commits it brought in, whose renames its own diff shows as new files. `None` where
 /// Git could not tell, as when a partial clone lacks a text it compares.
-pub(in super::super) fn moved_by_commits(
+pub fn moved_by_commits(
     repo_root: &Path,
     vault_spec: &str,
     commits: &[NamedCommit],
@@ -647,7 +638,7 @@ fn without_carriage_returns(mut bytes: Vec<u8>) -> Vec<u8> {
     bytes
 }
 
-pub(in super::super) enum FileOnDisk {
+pub enum FileOnDisk {
     Missing,
     /// See [`Withheld::NotAFile`].
     NotAFile,
@@ -661,11 +652,7 @@ pub(in super::super) enum FileOnDisk {
     clippy::disallowed_methods,
     reason = "a vault or its whole repository, which git was asked about under the grant"
 )]
-pub(in super::super) fn read_without_links(
-    vault_dir: &Path,
-    file: &Path,
-    max_bytes: u64,
-) -> FileOnDisk {
+pub fn read_without_links(vault_dir: &Path, file: &Path, max_bytes: u64) -> FileOnDisk {
     let metadata = match fs::symlink_metadata(file) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return FileOnDisk::Missing,
@@ -692,7 +679,7 @@ pub(in super::super) fn read_without_links(
 
 /// A link on the way leads to a file whose real name was never checked, inside the folder too. A name
 /// that steps out of a folder is none that Git gives a file, though its list may hold one.
-pub(in super::super) fn is_reached_without_links(vault_dir: &Path, file: &Path) -> bool {
+pub fn is_reached_without_links(vault_dir: &Path, file: &Path) -> bool {
     let mut place = vault_dir.to_path_buf();
     file.strip_prefix(vault_dir)
         .ok()

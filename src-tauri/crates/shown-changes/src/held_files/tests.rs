@@ -1,5 +1,5 @@
 use super::*;
-use crate::repository_files::test_support::{APART, WHOLE};
+use crate::test_support::{APART, WHOLE};
 use test_folder::TestFolder;
 
 /// The names of one pair that this disk takes for one, or does not, and what tells Atlas so.

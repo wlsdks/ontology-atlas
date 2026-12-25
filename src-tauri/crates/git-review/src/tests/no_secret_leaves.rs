@@ -23,8 +23,8 @@ use crate::repository_changes::{
 use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
 use crate::status::git_status;
-use crate::test_support::Scratch;
 use crate::test_support::presses::{git_discard, git_discard_ask, git_held_texts, git_put_back};
+use shown_changes::test_support::Scratch;
 
 const PLANTED: &str = "hunter2";
 const DOTENV: &str = "TOKEN=hunter2\nPORT=1\nHOST=a\n";

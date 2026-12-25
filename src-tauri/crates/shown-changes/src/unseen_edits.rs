@@ -19,17 +19,17 @@ use atlas_contract::coded_error::coded;
 /// Asked of Git with a copy of the index in which these files have no mark, so that a filter, a link
 /// or a mode counts as it does for a commit, and the person's marks stay. The question is a `diff`:
 /// it stores nothing, so no file that only the repository filters stops it.
-pub(super) fn unseen_edits(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
+pub fn unseen_edits(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
     unseen_among(repo_root, pathspec, &marked_names(repo_root, pathspec)?)
 }
 
 /// Each name of the index below `pathspec`, behind the letter Git marks it with and a space.
-pub(super) fn marked_names(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
+pub fn marked_names(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
     file_names(repo_root, &["ls-files", "-v", "-z", "--", pathspec])
 }
 
 /// As [`unseen_edits`], where the [`marked_names`] are read already.
-pub(super) fn unseen_among(
+pub fn unseen_among(
     repo_root: &Path,
     pathspec: &str,
     marked_names: &[Vec<u8>],

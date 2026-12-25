@@ -1,6 +1,6 @@
 use super::*;
-use crate::test_support::Scratch;
 use serde_json::{Value, json};
+use shown_changes::test_support::Scratch;
 
 /// Another clone of the scratch remote, where the incoming commits are written.
 struct Colleague(std::path::PathBuf);

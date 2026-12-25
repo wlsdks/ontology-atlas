@@ -5,27 +5,27 @@ use std::path::Path;
 use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
-use super::document::withheld::{is_reached_without_links, is_secret_name};
 use super::runner::{filtered_files, is_refused_by_settings, run_git};
+use crate::withheld::{is_reached_without_links, is_secret_name};
 use atlas_contract::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
 
-pub(super) struct PorcelainRow {
-    pub(super) index: char,
-    pub(super) worktree: char,
-    pub(super) path: String,
-    pub(super) renamed_from: Option<String>,
+pub struct PorcelainRow {
+    pub index: char,
+    pub worktree: char,
+    pub path: String,
+    pub renamed_from: Option<String>,
 }
 
 /// The arguments of a `status` whose rows [`parse_porcelain`] reads. With `-z` Git prints every
 /// name as it is on disk; the line form quotes one holding a space, a tab or a quote.
-pub(super) const PORCELAIN_STATUS: [&str; 3] = ["status", "--porcelain=v1", "-z"];
+pub const PORCELAIN_STATUS: [&str; 3] = ["status", "--porcelain=v1", "-z"];
 
 /// Reads `git status --porcelain=v1 -z`: each row is `XY name` ended by a NUL, and a renamed or
 /// copied row is followed by its source name as one more NUL-ended field.
-pub(super) fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
+pub fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
     let mut rows = Vec::new();
     let mut fields = out.split('\0');
     while let Some(field) = fields.next() {
@@ -57,20 +57,17 @@ pub(super) fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
 
 /// The changes below a pathspec, with the documents Git could only say something about by running
 /// a filter Atlas does not run (`hardened_git::Filtered`).
-pub(super) struct FolderChanges {
-    pub(super) rows: Vec<PorcelainRow>,
+pub struct FolderChanges {
+    pub rows: Vec<PorcelainRow>,
     /// Of `rows`, the documents whose content cannot be compared: new, staged or deleted, which Git
     /// knows without it.
-    pub(super) filtered: Vec<String>,
+    pub filtered: Vec<String>,
     /// No row: Git holds other times for the file than the disk does, which an edit and a mere
     /// touch both leave, and only the filter could tell them apart.
-    pub(super) uncompared: Vec<String>,
+    pub uncompared: Vec<String>,
 }
 
-pub(super) fn get_folder_changes(
-    repo_root: &Path,
-    pathspec: &str,
-) -> Result<FolderChanges, String> {
+pub fn get_folder_changes(repo_root: &Path, pathspec: &str) -> Result<FolderChanges, String> {
     let rows = read_porcelain_status(repo_root, pathspec)?;
     let names: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
     let stored = hardened_git::Filtered::Stored(&names);
@@ -93,10 +90,7 @@ pub(super) fn get_folder_changes(
     })
 }
 
-pub(super) fn get_porcelain_status(
-    repo_root: &Path,
-    pathspec: &str,
-) -> Result<Vec<PorcelainRow>, String> {
+pub fn get_porcelain_status(repo_root: &Path, pathspec: &str) -> Result<Vec<PorcelainRow>, String> {
     get_folder_changes(repo_root, pathspec).map(|changes| changes.rows)
 }
 
@@ -116,10 +110,7 @@ fn read_porcelain_status(repo_root: &Path, pathspec: &str) -> Result<Vec<Porcela
 /// The files staged outside the vault, which a commit from here leaves alone. Asked of the index and
 /// not of `git status`, which would look at every file of a repository the vault is a corner of.
 /// Empty when the repository's own settings refuse the question.
-pub(super) fn staged_outside_vault(
-    repo_root: &Path,
-    pathspec: &str,
-) -> Result<Vec<String>, String> {
+pub fn staged_outside_vault(repo_root: &Path, pathspec: &str) -> Result<Vec<String>, String> {
     if pathspec == "." {
         return Ok(Vec::new());
     }
@@ -135,7 +126,7 @@ pub(super) fn staged_outside_vault(
     Ok(outside.map(str::to_string).collect())
 }
 
-pub(super) fn classify_change(row: &PorcelainRow) -> &'static str {
+pub fn classify_change(row: &PorcelainRow) -> &'static str {
     if row.index == 'D' || row.worktree == 'D' {
         return "deleted";
     }
@@ -150,7 +141,7 @@ pub(super) fn classify_change(row: &PorcelainRow) -> &'static str {
     "modified"
 }
 
-pub(super) type KindSlug = (Option<String>, Option<String>);
+pub type KindSlug = (Option<String>, Option<String>);
 
 // Best-effort top-level `kind:`/`slug:` from the leading `---` block; never
 // blocks a commit.
@@ -195,7 +186,7 @@ fn read_kind_slug(abs_path: &Path) -> KindSlug {
 
 /// The `kind:` and `slug:` of the document at `path` as it is on disk, none when a read would show
 /// a secret-named file or follow a link.
-pub(super) fn shown_kind_slug(path: &str, abs_path: &Path, vault_dir: &Path) -> KindSlug {
+pub fn shown_kind_slug(path: &str, abs_path: &Path, vault_dir: &Path) -> KindSlug {
     let is_read = path.ends_with(".md")
         && !is_secret_name(path)
         && fs::symlink_metadata(abs_path).is_ok_and(|found| found.is_file())
@@ -209,15 +200,15 @@ pub(super) fn shown_kind_slug(path: &str, abs_path: &Path, vault_dir: &Path) -> 
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct ChangeEntry {
-    pub(super) path: String,
-    pub(super) status: String,
-    pub(super) kind: Option<String>,
-    pub(super) slug: String,
-    pub(super) renamed_from: Option<String>,
+pub struct ChangeEntry {
+    pub path: String,
+    pub status: String,
+    pub kind: Option<String>,
+    pub slug: String,
+    pub renamed_from: Option<String>,
     /// The modification time, in milliseconds, of the file this row was read from, which a restore
     /// gives back. `None` when no file is there, and for a commit's own rows.
-    pub(super) read_at: Option<f64>,
+    pub read_at: Option<f64>,
 }
 
 /// The time of the file at `path` as a row carries it, `None` when there is none.
@@ -225,12 +216,12 @@ pub(super) struct ChangeEntry {
     clippy::cast_precision_loss,
     reason = "a file time in milliseconds is far below 2^53"
 )]
-pub(super) fn file_time(path: &Path) -> Option<f64> {
+pub fn file_time(path: &Path) -> Option<f64> {
     let modified = fs::symlink_metadata(path).ok()?.modified().ok()?;
     Some(confined_files::epoch_milliseconds(modified) as f64)
 }
 
-pub(super) fn build_change_summary(
+pub fn build_change_summary(
     rows: &[PorcelainRow],
     repo_root: &Path,
     vault_dir: &Path,
@@ -269,7 +260,7 @@ pub(super) fn build_change_summary(
         .collect()
 }
 
-pub(super) fn path_based_slug(vault_dir: &Path, abs_path: &Path) -> String {
+pub fn path_based_slug(vault_dir: &Path, abs_path: &Path) -> String {
     let rel = abs_path
         .strip_prefix(vault_dir)
         .unwrap_or(abs_path)
@@ -282,16 +273,16 @@ pub(super) fn path_based_slug(vault_dir: &Path, abs_path: &Path) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotCounts {
-    pub(super) added: usize,
-    pub(super) modified: usize,
-    pub(super) deleted: usize,
-    pub(super) renamed: usize,
-    pub(super) total: usize,
+    pub added: usize,
+    pub modified: usize,
+    pub deleted: usize,
+    pub renamed: usize,
+    pub total: usize,
 }
 
 /// Every entry falls in one of the four statuses: `classify_change` and the history reader
 /// return no other, so `total` is their sum.
-pub(super) fn count_by_status(changes: &[ChangeEntry]) -> SnapshotCounts {
+pub fn count_by_status(changes: &[ChangeEntry]) -> SnapshotCounts {
     let of = |status: &str| changes.iter().filter(|c| c.status == status).count();
     SnapshotCounts {
         added: of("added"),
@@ -304,7 +295,7 @@ pub(super) fn count_by_status(changes: &[ChangeEntry]) -> SnapshotCounts {
 
 /// Kind counts plus up to three representative slugs. An added file that is no Markdown note, such
 /// as an agent's settings, is counted as a file: only a note is a concept.
-pub(super) fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
+pub fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
     let SnapshotCounts {
         added,
         modified,

@@ -9,7 +9,6 @@ use std::fs;
 use std::path::Path;
 use vault_document::Document;
 
-use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::discard::take_up_unfinished;
 use super::held_text::Left;
 use super::repo::{require_repo_root, unfinished, vault_pathspec};
@@ -20,12 +19,17 @@ use crate::trash::system_trash;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
 use replacing::{Replaced, Replacing, Staged, Unheld};
-use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
+use shown_changes::changes::{
+    FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes,
+};
+use shown_changes::named_commit::{NamedCommit, is_file_at, vault_document_path};
+use shown_changes::withheld::{
+    FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links,
+};
 
 mod replacing;
 #[cfg(test)]
 mod tests;
-pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -319,39 +323,6 @@ fn identity_difference(current: &DocumentIdentity, source: &DocumentIdentity) ->
     None
 }
 
-/// Repository-relative as the screen holds it: forward slashes, no `..`, empty or
-/// dot segments, and inside the vault pathspec. Anything else is refused.
-pub(super) fn vault_document_path(relative_path: &str, vault_spec: &str) -> Result<String, String> {
-    let trimmed = relative_path.trim();
-    if trimmed.is_empty()
-        || trimmed.starts_with('/')
-        || trimmed.contains('\\')
-        || trimmed.contains('\0')
-    {
-        return Err(coded("restore-path-invalid", ""));
-    }
-    let mut parts = Vec::new();
-    for segment in trimmed.split('/') {
-        if segment.is_empty() || segment == "." || segment == ".." {
-            return Err(coded("restore-path-invalid", ""));
-        }
-        parts.push(segment);
-    }
-    let normalized = parts.join("/");
-    if !is_inside(&normalized, vault_spec) {
-        return Err(coded("restore-path-invalid", ""));
-    }
-    Ok(normalized)
-}
-
-/// Whether a repository-relative name lies in the folder `vault_spec` names.
-pub(super) fn is_inside(path: &str, vault_spec: &str) -> bool {
-    vault_spec == "."
-        || path
-            .strip_prefix(vault_spec)
-            .is_some_and(|rest| rest.starts_with('/'))
-}
-
 /// Refs, ranges and options never reach git.
 pub(super) fn validate_restore_source(source: &str) -> Result<String, String> {
     let trimmed = source.trim();
@@ -365,55 +336,6 @@ pub(super) fn validate_restore_source(source: &str) -> Result<String, String> {
     } else {
         Err(coded("restore-source-invalid", ""))
     }
-}
-
-/// A commit this computer holds. An id that names a file or a folder is none: `git show` prints
-/// such an object whole, whatever path it is asked for.
-#[derive(Debug, Clone)]
-pub(super) struct NamedCommit {
-    pub(super) hash: String,
-    /// `None` for a first commit, and for one whose parent a shallow clone left out.
-    pub(super) first_parent: Option<String>,
-    pub(super) is_merge: bool,
-}
-
-impl NamedCommit {
-    /// `parents` as `%P` gives them.
-    pub(super) fn new(hash: &str, parents: &str) -> Self {
-        let mut parents = parents.split_whitespace().map(str::to_string);
-        Self {
-            hash: hash.to_string(),
-            first_parent: parents.next(),
-            is_merge: parents.next().is_some(),
-        }
-    }
-
-    /// `name` is hexadecimal or `HEAD`: the caller checked it.
-    pub(super) fn read(repo_root: &Path, name: &str) -> Result<Self, String> {
-        let commit = format!("{name}^{{commit}}");
-        let args = ["log", "--no-walk", "--format=%H %P", "--end-of-options"];
-        let out = run_git(repo_root, &[&args[..], &[&commit, "--"]].concat())?;
-        match out.stdout.trim_end().split_once(' ') {
-            Some((hash, parents)) if out.success => Ok(Self::new(hash, parents)),
-            None if out.success => Ok(Self::new(out.stdout.trim_end(), "")),
-            _ => Err(coded("restore-source-missing", "")),
-        }
-    }
-}
-
-/// Whether `commit` holds a plain file at `path`, not a link, a folder or another repository;
-/// `None` when it holds nothing there.
-pub(super) fn is_file_at(
-    repo_root: &Path,
-    commit: &str,
-    path: &str,
-) -> Result<Option<bool>, String> {
-    let list = ["ls-tree", "--full-tree", "-z", commit, "--", path];
-    let listed = run_git(repo_root, &list)?;
-    if !listed.success {
-        return Err(coded("git-command-failed", listed.stderr));
-    }
-    Ok((!listed.stdout.is_empty()).then(|| listed.stdout.starts_with("100")))
 }
 
 /// What the page showed of the document when the person confirmed that its content goes: git keeps

@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 
 use act_door::Turn;
 
-use crate::held_files::readable;
 use crate::repository_files::{printed, printed_by_write};
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
 
 /// Another Git that holds the index is waited for this long.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
@@ -90,7 +90,7 @@ impl Index {
         Self::read_with_marks(repo_root).map(|(index, _)| index)
     }
 
-    /// With the names as [`crate::unseen_edits::marked_names`] has them.
+    /// With the names as [`shown_changes::unseen_edits::marked_names`] has them.
     pub(super) fn read_with_marks(repo_root: &Path) -> Result<(Self, Vec<Vec<u8>>), String> {
         let list = ["ls-files", "--stage", "-v", "-z", "--full-name"];
         let printed = printed(repo_root, &list, b"")?;

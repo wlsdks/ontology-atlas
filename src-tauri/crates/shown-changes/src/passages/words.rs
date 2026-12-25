@@ -16,7 +16,7 @@ const WORDS_INSIDE_A_PHRASE: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum SegmentKind {
+pub enum SegmentKind {
     Kept,
     Removed,
     Added,
@@ -24,16 +24,16 @@ pub(crate) enum SegmentKind {
 
 /// Kept and removed segments joined are the text before; kept and added ones the text after.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct Segment {
-    pub(crate) kind: SegmentKind,
-    pub(crate) text: String,
+pub struct Segment {
+    pub kind: SegmentKind,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct WordCounts {
-    pub(crate) added: usize,
-    pub(crate) removed: usize,
+pub struct WordCounts {
+    pub added: usize,
+    pub removed: usize,
 }
 
 impl WordCounts {
@@ -78,7 +78,7 @@ pub(super) fn pieces(text: &str) -> Vec<&str> {
     found
 }
 
-pub(crate) fn word_count(text: &str) -> usize {
+pub fn word_count(text: &str) -> usize {
     pieces(text)
         .into_iter()
         .filter(|piece| is_word(piece))
@@ -92,13 +92,13 @@ struct Stretch {
     new: Range<usize>,
 }
 
-pub(crate) struct WordChange {
-    pub(crate) segments: Vec<Segment>,
+pub struct WordChange {
+    pub segments: Vec<Segment>,
     pub(super) words: WordCounts,
 }
 
 /// `old` against `new` word by word.
-pub(crate) fn word_change(old: &str, new: &str) -> WordChange {
+pub fn word_change(old: &str, new: &str) -> WordChange {
     let mut vocabulary = Vocabulary::default();
     let old = Pieces::of(old, &mut vocabulary);
     let new = Pieces::of(new, &mut vocabulary);

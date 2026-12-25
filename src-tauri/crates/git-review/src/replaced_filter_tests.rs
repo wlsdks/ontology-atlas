@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use super::document::{RestoreOver, git_document_diff};
 use super::repository_changes::repository_changes;
 use super::status::git_status;
-use super::test_support::Scratch;
 use super::test_support::presses::{git_commit_chosen, git_pull, git_push_only, git_restore_file};
 use crate::PageIndexes;
+use shown_changes::test_support::Scratch;
 
 const REFUSAL: &str = "git-repository-filter";
 const PLAIN: &str = "the plan is secret\n";
@@ -286,7 +286,7 @@ fn a_restore_never_writes_what_the_filter_would_have_decrypted() {
     for (source, text) in [("HEAD", "an edit\n"), (first.as_str(), "an edit\n")] {
         planted.write("plan.secret.md", text);
         let file = planted.scratch.work.join("plan.secret.md");
-        let over = RestoreOver::ReadAt(super::changes::file_time(&file).unwrap());
+        let over = RestoreOver::ReadAt(shown_changes::changes::file_time(&file).unwrap());
         planted.refuses("plan.secret.md", || {
             let name = "plan.secret.md".to_string();
             git_restore_file(planted.scratch.vault(), name, source.into(), over)
@@ -327,7 +327,7 @@ fn a_document_without_a_filter_commits_and_restores_beside_an_unedited_one() {
     planted.write("plan.secret.md", "an edit\n");
     planted.write("open.md", "a mistake\n");
     let file = planted.scratch.work.join("open.md");
-    let over = RestoreOver::ReadAt(super::changes::file_time(&file).unwrap());
+    let over = RestoreOver::ReadAt(shown_changes::changes::file_time(&file).unwrap());
     git_restore_file(
         planted.scratch.vault(),
         "open.md".into(),

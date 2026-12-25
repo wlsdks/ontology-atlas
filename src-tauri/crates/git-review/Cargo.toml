@@ -38,6 +38,7 @@ ontology-graph = { path = "../ontology-graph" }
 repository-survey = { path = "../repository-survey" }
 rfc3339-time = { path = "../rfc3339-time" }
 secret-text = { path = "../secret-text" }
+shown-changes = { path = "../shown-changes" }
 source-scan = { path = "../source-scan" }
 vault-document = { path = "../vault-document" }
 # The map's summary-freshness verdicts (`summary_freshness.rs`): the rule `validate_vault` answers with,
@@ -82,6 +83,7 @@ git-calls = { path = "../git-calls", features = ["test-hooks"] }
 granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
 vault-index = { path = "../vault-index", features = ["test-hooks"] }
 
 [lints]

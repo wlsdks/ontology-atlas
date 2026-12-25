@@ -6,9 +6,9 @@ use std::path::Path;
 
 use hardened_git::CommitId;
 
-use super::super::super::runner::{hardened_repository, run_git};
 use super::raw_diff::{SUBMODULE, UNPAIRED, read_changes};
 use super::{COMMITS_PER_RUN, is_secret_name, read_together};
+use crate::runner::{hardened_repository, run_git};
 use atlas_contract::coded_error::coded;
 
 /// Below this many letters and digits a line is `end` or `]);` and says nothing.
@@ -26,24 +26,20 @@ const START: usize = 8;
 
 /// Without white space, which the diff ignores and a move into other text changes.
 #[derive(Debug, Default)]
-pub(in super::super::super) struct SecretLines {
+pub struct SecretLines {
     whole: HashSet<String>,
     /// The long ones by their first bytes.
     by_start: HashMap<[u8; START], Vec<String>>,
     /// Whether this computer has every text the commits in between changed. Following the secrets
     /// ([`super::GuardedChange::follow_secrets`]) reads them and withholds every file when one lacks.
-    pub(in super::super::super) are_all_here: bool,
+    pub are_all_here: bool,
 }
 
 impl SecretLines {
     /// Of each text that a secret name held at the commit `from`, at `to`, or in between: whatever
     /// a commit there replaced or took away, a merge against each of its parents. An error when one
     /// of them is not on this computer.
-    pub(in super::super::super) fn between(
-        repo_root: &Path,
-        from: &str,
-        to: &str,
-    ) -> Result<Self, String> {
+    pub fn between(repo_root: &Path, from: &str, to: &str) -> Result<Self, String> {
         let failed = |error| coded("git-command-failed", error);
         let log = [
             &[
@@ -110,7 +106,7 @@ impl SecretLines {
 
     /// Whether the diff holds one of the lines, new, old or around a change, alone or in a longer
     /// line.
-    pub(in super::super::super) fn are_in(&self, diff: &str) -> bool {
+    pub fn are_in(&self, diff: &str) -> bool {
         diff.lines().any(|line| {
             // Git repeats a line of the file after the second `@@`, cut to its first bytes.
             if let Some((_, repeated)) = line

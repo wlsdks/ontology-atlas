@@ -1,6 +1,6 @@
 use super::*;
-use crate::test_support::Scratch;
 use crate::test_support::presses::a_turn;
+use shown_changes::test_support::Scratch;
 use std::fs;
 
 fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {

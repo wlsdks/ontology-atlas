@@ -14,12 +14,13 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::PageIndexes;
-use super::document::withheld::is_reached_without_links;
 use super::repo::{find_repo_root, require_repo_root, unfinished};
-use super::repository_files::{Listing, joined};
+use super::repository_files::Listing;
 use atlas_contract::coded_error::reveal_failure;
 use granted_vault::GrantedVault;
 use granted_vault::open_as_text;
+use shown_changes::scoped_reads::joined;
+use shown_changes::withheld::is_reached_without_links;
 
 mod drawn;
 mod hooks;

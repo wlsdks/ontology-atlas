@@ -7,11 +7,11 @@ use hardened_git::GitOutput;
 
 use super::super::PageIndexes;
 use super::super::classify::first_nonempty_line;
-use super::super::held_files::{HeldFiles, alike, readable};
 use super::super::runner::{run_git_with_input, run_repeated_question};
-use super::super::unseen_edits::{marked_names, unseen_among};
-use super::joined;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::{HeldFiles, alike, readable};
+use shown_changes::scoped_reads::joined;
+use shown_changes::unseen_edits::{marked_names, unseen_among};
 
 /// What a side of a change holds under a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -3,7 +3,6 @@ use std::path::Path;
 use act_door::Turn;
 use serde::Serialize;
 
-use super::changes::get_porcelain_status;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{find_repo_root, get_current_branch, holds_git_data, vault_pathspec};
 use super::repository_commit::running::Doing;
@@ -11,6 +10,7 @@ use super::runner::{GitVersion, git_version, run_git_write};
 use super::turn::in_turn;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
+use shown_changes::changes::get_porcelain_status;
 
 #[cfg(test)]
 mod tests;

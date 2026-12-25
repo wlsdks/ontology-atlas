@@ -10,9 +10,9 @@ use super::attributes::{Attributes, attributes};
 use super::differences::{Difference, differences, one_difference};
 use super::listing::{ChangedFile, How, Known, Listing, Mode};
 use super::{ended_by_nul, names_of};
-use crate::document::withheld::{FileOnDisk, read_without_links};
-use crate::held_files::{HeldFiles, readable};
 use crate::runner::{file_names, filtered_files, run_git, run_git_with_input};
+use shown_changes::held_files::{HeldFiles, readable};
+use shown_changes::withheld::{FileOnDisk, read_without_links};
 
 /// The most of one file that is searched for the marks of a conflict.
 const LONGEST_SEARCHED: u64 = 8 * 1024 * 1024;
@@ -90,10 +90,10 @@ pub(in super::super) fn judge(
         let unregistered = scope.spawn(|| unregistered(repo_root, files));
         let outside = outside_the_checkout(repo_root, files);
         (
-            super::joined(filtered),
-            super::joined(attributes),
-            super::joined(kept),
-            super::joined(unregistered),
+            shown_changes::scoped_reads::joined(filtered),
+            shown_changes::scoped_reads::joined(attributes),
+            shown_changes::scoped_reads::joined(kept),
+            shown_changes::scoped_reads::joined(unregistered),
             outside,
         )
     });

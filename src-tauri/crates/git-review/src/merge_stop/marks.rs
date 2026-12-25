@@ -5,9 +5,9 @@ use std::path::Path;
 
 use super::conflicts::{Blobs, LARGEST_PICTURE};
 use super::entries::Entries;
-use crate::held_files::readable;
 use crate::repository_files::printed;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
 
 /// How long the marks are where no attribute says otherwise.
 const USUAL: usize = 7;
