@@ -307,8 +307,10 @@ describe('a typed request', () => {
     keptPanels.dropLeft();
     expect(handed('map:/a:codex')).toEqual([]);
     expect(handed('project:/a:codex')).toMatchObject([{ held }]);
-    expect(keptPanels.handedTaker('project:/a:codex')()).toEqual([held]);
-    expect(keptPanels.handedTaker('project:/a:codex')()).toEqual([]);
+    keptPanels.handedDropper('project:/a:codex')([{ ...held }]);
+    expect(handed('project:/a:codex'), 'another request was drawn').toMatchObject([{ held }]);
+    keptPanels.handedDropper('project:/a:codex')([held]);
+    expect(handed('project:/a:codex')).toEqual([]);
   });
 
   it('is said once to be unsent when its panel goes with the dock, and waits there for the next one', () => {
@@ -324,7 +326,7 @@ describe('a typed request', () => {
     keptPanels.leave('map:/a:claude');
     keptPanels.dropLeft();
     seated('map:/a:codex', 'codex');
-    expect(keptPanels.handedTaker('map:/a:codex')()).toEqual([held]);
+    expect(handed('map:/a:codex')).toMatchObject([{ held }]);
     expect(say).toHaveBeenCalledOnce();
     keptPanels.sayThrough(null);
   });

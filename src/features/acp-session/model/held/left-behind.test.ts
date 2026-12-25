@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { ConversationHeld, EndKeeps } from '@/shared/contract/conversations';
+import type { Became } from '@/shared/lib/atlas-client/act';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -17,14 +18,14 @@ const NONE = { kind: 'told', conversation: null };
 
 let ended: Array<[string, EndKeeps]>;
 /** The calls of a page that was just loaded, in an app that holds these. */
-async function reloaded(held: ConversationHeld[]) {
+async function reloaded(held: ConversationHeld[], ends: Became<'agent_end'>[] = [{ kind: 'done', did: null }]) {
   vi.resetModules();
   ended = [];
   native.invoke.mockImplementation(invokeOf({
     agent_conversations: () => held,
     agent_end: {
       offer: ({ conversation, keeps }) => (ended.push([conversation, keeps]), { shown: null }),
-      press: () => [{ kind: 'done', did: null }],
+      press: () => ends,
     },
   }));
   return import('./conversation-calls');
@@ -48,6 +49,12 @@ it.each([
   const { takeLeftBehind } = await reloaded([held]);
   expect(await takeLeftBehind('main', wanted)).toEqual(NONE);
   expect(ended).toEqual([['mine', 'nothing']]);
+});
+
+it('forces the end of none that goes on: nobody pressed End', async () => {
+  const { takeLeftBehind } = await reloaded([left('mine')], [{ kind: 'unknown' }]);
+  expect(await takeLeftBehind('main', null)).toEqual(NONE);
+  expect(ended, '[R-LIFE-8] ended at once, though nobody pressed End').toEqual([['mine', 'nothing']]);
 });
 
 it('leaves alone what this page began itself', async () => {

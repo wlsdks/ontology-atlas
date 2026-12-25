@@ -35,5 +35,5 @@ function rememberUsage(session: string, usage: ConversationShown['view']['usage'
 function rememberOne(one: ConversationShown['remembered'][number]) {
   if (one.kind === 'seen-mode') return rememberSeenMode(one.session, one.mode);
   const how = one.how === 'on-refusal' ? 'refused' : one.how === 'failed' ? 'failed' : 'stopped';
-  keepEndedEarly(one.session, { text: one.text, repeat: one.repeat, how });
+  keepEndedEarly(one.session, { text: one.text, repeat: one.repeat, how, hasBegun: one.hasBegun });
 }

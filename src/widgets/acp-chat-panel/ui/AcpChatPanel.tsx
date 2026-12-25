@@ -32,6 +32,7 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const nonce = props.openingRequest?.nonce;
   const spent = useSyncExternalStore(keptPanels.subscribe, () => nonce !== undefined && keptPanels.isSpent(nonce));
   const handed = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.wordsFor(dockKey));
+  const dropHanded = useCallback((inBox: readonly HeldRequest[]) => keptPanels.dropWords(dockKey, inBox), [dockKey]);
   const ownKey = `unkept:${useId()}`;
   const { vaultRoot } = props;
   const folderBusy = useUnkeptFolderBusy(vaultRoot);
@@ -75,7 +76,7 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
         if (over) keptPanels.settleRequest(request);
       }}
       handedRequests={handed}
-      takeHandedRequests={() => keptPanels.takeWords(dockKey)}
+      dropHandedRequests={dropHanded}
     />
   );
 }

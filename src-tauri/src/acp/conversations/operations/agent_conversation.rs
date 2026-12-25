@@ -59,6 +59,8 @@ pub(crate) enum RememberedShown {
         /// How many requests before it had the same words.
         repeat: u32,
         how: EndedEarly,
+        /// Whether the agent had done anything for it.
+        has_begun: bool,
     },
 }
 
@@ -84,6 +86,7 @@ impl RememberedShown {
                 text: ended.text,
                 repeat: u32::try_from(ended.repeat).unwrap_or(u32::MAX),
                 how: ended.how,
+                has_begun: ended.has_begun,
             },
         }
     }

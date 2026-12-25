@@ -67,8 +67,8 @@ const MOST_REMEMBERED = 1_000;
 
 const rememberedAsked = (): RememberedAsked[] => [
   ...seenModes().map(([session, mode]) => ({ kind: 'seen-mode' as const, session, mode })),
-  ...endedEarlyRequests().map(({ session, text, repeat, how }) => ({
-    kind: 'ended-early' as const, session, text, repeat, how: how === 'refused' ? 'on-refusal' as const : how,
+  ...endedEarlyRequests().map(({ session, text, repeat, how, hasBegun }) => ({
+    kind: 'ended-early' as const, session, text, repeat, how: how === 'refused' ? 'on-refusal' as const : how, hasBegun,
   })),
 ].slice(-MOST_REMEMBERED);
 
