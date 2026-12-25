@@ -4,9 +4,11 @@
  * - `climbs`: the statements that climb, as `checks:changed` prints them. One that is not listed, or
  *   a listed one that is gone, voids the declaration: the crate counts the whole tree, and every run
  *   says so, until someone looks again.
- * - `reads`, when a climb reaches the repository: the files and folders opened there. Every other
+ * - `reads`, when a climb reaches the repository: the files and folders opened there, a `*` for any
+ *   one name (each file that fits, a new one too). Every other
  *   path the file's literals name has to be one of `notRead`, so a new path voids it too.
- * - `notRead`: also a path a climbing literal only seems to name (`"../{name}/x"`, a refused spelling).
+ * - `notRead`: also a path a climbing literal only seems to name (`"../{name}/x"`, a refused spelling),
+ *   or a folder of which only `reads` is opened.
  * - `root`: the function that gives the repository's root; its calls in the crate are climbs.
  * - `holds`: text the reason depends on.
  *
@@ -45,6 +47,11 @@ export const DECLARED_CLIMBS = {
     why: 'spells paths a temporary vault refuses',
     climbs: [],
     notRead: ['src-tauri/crates'],
+  },
+  'src-tauri/crates/folder-answers/src/library/tests/reviews.rs': {
+    why: 'reads the capabilities of sample vaults and one recorded vault with its questions',
+    climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
+    reads: ['samples/storefront', 'samples/storefront.ko', 'tests/fixtures/meaning-search'],
   },
   'src-tauri/crates/mcp-server/tests/support/mod.rs': {
     why: 'starts the server in the repository, where it asks Git for the top folder and reads only the vault it is given',
@@ -92,11 +99,17 @@ export const DECLARED_CLIMBS = {
       'source_rules::checkout().join("src-tauri/crates")',
     ],
     reads: ['docs/ARCHITECTURE.md', 'src/app'],
-    notRead: ['src', 'src-tauri/crates'],
+    notRead: ['app', 'src', 'src-tauri/crates'],
   },
   'src-tauri/src/app_shell/app_log.rs': {
     why: 'makes the folder of the log it writes',
     climbs: ['if let Some(parent) = path.parent()'],
+  },
+  'src-tauri/src/features/generated_types_tests.rs': {
+    why: 'compares each feature\'s committed TypeScript with the one its Rust gives',
+    climbs: ['let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(&file)'],
+    reads: ['src/features/*/contract.ts'],
+    notRead: ['src/features'],
   },
   'src-tauri/src/harness_source/tests/experiments.rs': {
     why: 'reads the repository\'s own experiment posts',
@@ -105,9 +118,11 @@ export const DECLARED_CLIMBS = {
     notRead: ['README.md', 'docs', 'samples'],
   },
   'src-tauri/src/library/note_vault/tests.rs': {
-    why: 'walks a temporary vault, and looks above it for a Git folder',
+    why: 'walks a temporary vault, looks above it for a Git folder, and lists the records set aside there',
     climbs: [
       'if !temp.ancestors().any(|folder| folder.join(".git").exists())',
+      'let aside = kept.pop().expect("the damaged record was set aside")',
+      'let mut kept: Vec<String> = fs::read_dir(record.parent().unwrap()) .unwrap() .flatten() .map(|entry| entry.file_name().to_string_lossy().into_owned()) .filter(|name| name.starts_with("note-vault-copies.json.damaged-")) .collect()',
       'while let Some((current, within)) = folders.pop()',
     ],
   },
@@ -120,6 +135,30 @@ export const DECLARED_CLIMBS = {
     climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(path)'],
     reads: ['docs/ontology', 'samples/storefront'],
   },
+  'src-tauri/src/transports/page/tests.rs': {
+    why: 'looks in the page\'s folder for the generated contracts alone',
+    climbs: [],
+    reads: ['src/features/*/contract.ts', 'src/shared/contract'],
+    notRead: ['src'],
+  },
+  'src-tauri/src/vault/index.rs': {
+    why: 'climbs only in temporary folders: between granted ones, and to where a record is kept',
+    climbs: [
+      '"path": folder.parent().unwrap()',
+      'let climbed = granted.join("..").join(other.file_name().unwrap())',
+      'let relative = PathBuf::from("../".repeat(up)).join(vault.strip_prefix("/").unwrap())',
+      'let undo = agent_undo::UndoStore::new(place.parent().unwrap(), &map)',
+      'let undo = agent_undo::UndoStore::new(place.parent().unwrap(), root)',
+      'let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &folder)',
+      'let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &map)',
+    ],
+  },
+  'src-tauri/src/work_status/load/tests.rs': {
+    why: 'searches the Rust sources of the app and of every crate',
+    climbs: ['while let Some(path) = unread.pop()'],
+    reads: ['src-tauri/crates'],
+    notRead: ['src', 'tests'],
+  },
   'src-tauri/src/workarounds/count/tests.rs': {
     why: 'only its ignored timing counts the repository; the others count one they make',
     root: 'this_repository',
@@ -128,7 +167,10 @@ export const DECLARED_CLIMBS = {
       'let root = this_repository()',
     ],
     reads: [],
-    notRead: ['docs/ontology', 'docs/ontology/capabilities/library-workspace.md', 'src/views/library', 'src/views/library/ui/LibraryPage.tsx'],
+    notRead: [
+      'docs', 'docs/ontology', 'docs/ontology/capabilities/library-workspace.md', 'src/views/library', 'src/views/library/lib',
+      'src/views/library/ui/LibraryPage.tsx',
+    ],
     holds: 'only measure_this_repository --no-capture"]\nfn measure_this_repository() {',
   },
 };

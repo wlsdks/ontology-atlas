@@ -80,10 +80,13 @@ export function readsByClimbing(source, { declaration, ...where }) {
   const { climbs, reads, notRead = [], holds = '' } = declaration;
   const unknown = [...open.filter((climb) => !climbs.includes(climb)), ...climbs.filter((climb) => !open.includes(climb))];
   if (!source.includes(holds)) unknown.push(holds);
+  for (const path of notRead) { files.delete(path); folders.delete(path); }
   if (reads) {
     for (const path of reads) {
+      const fitting = path.includes('*') ? where.snapshot.paths.filter((file) => posix.matchesGlob(file, path)) : [];
       if (where.snapshot.isFile(path)) files.add(path);
       else if (where.snapshot.isFolder(path)) folders.add(path);
+      else if (fitting.length > 0) for (const file of fitting) files.add(file);
       else unknown.push(path);
     }
     const isRead = (path) => [...files, ...folders].some((read) => path === read || path.startsWith(`${read}/`));

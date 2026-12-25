@@ -23,6 +23,8 @@ import {
   mayReuse,
 } from './rust-impact.mjs';
 import { JOBS_OF_SYSTEM, PARTIAL_RUN_TITLE, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { crateKey, parseRustStep, rustContext } from '../lib/ci/kept-passes/rust-passes.mjs';
+import { createSnapshot } from '../lib/ci/kept-passes/snapshot.mjs';
 import { rustReadGraph } from '../lib/ci/rust-named-paths.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
@@ -431,4 +433,15 @@ test('the hourly run of main plans from its last green commit, and reuses a verd
   assert.equal(mayReuse(hourly(older)), false, "a pull request's run judged its own change alone, and the merge under it was never green");
   assert.equal(mayReuse(hourly()), false);
   assert.deepEqual(['schedule', 'workflow_dispatch', 'pull_request'].map((event) => mayReuse({ event })), [true, true, false]);
+});
+
+test('every crate says what its Rust reads in the repository, or `checks:changed` never keeps its pass', () => {
+  const listed = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
+  const snapshot = createSnapshot({ root: process.cwd(), files: new Map(listed.map((file) => [file, ''])), tree: '', head: '' });
+  const context = rustContext(parseRustStep('pnpm rust:test --workspace'), { snapshot, tools: () => 'any' });
+  const unkeyed = context.units.filter((crate) => crateKey(crate, context) === null);
+  assert.ok(context.units.length > 40, `only ${context.units.length} crates were read`);
+  assert.deepEqual(unkeyed, []);
+  const undeclared = [...context.wide.values()].flat();
+  assert.deepEqual([...new Set(undeclared)], [], 'say in scripts/lib/ci/kept-passes/declared-climbs.mjs what each of these opens');
 });
