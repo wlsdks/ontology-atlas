@@ -41,6 +41,8 @@ export interface WorkListProps {
   isUsable?: boolean;
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
+  /** That the disk runs short, over the line of the computer it is about. */
+  diskShort?: ReactNode;
   /** Reads another folder; none where the open folder decides it. */
   chooseRepository: ReactNode;
   onNew: () => void;
@@ -54,7 +56,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, changesOf, isUsable = true, notice, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -112,6 +114,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, st
         {notice}
         {chooseRepository}
         {elsewhere.length > 0 ? <Elsewhere sessions={elsewhere} chosen={chosen} nowMs={nowMs} onChoose={onElsewhere} /> : null}
+        {diskShort}
         {isUsable ? <ComputerLine monitor={monitor} /> : null}
       </div>
     </nav>

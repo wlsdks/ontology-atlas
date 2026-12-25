@@ -69,7 +69,8 @@ export function PageHeaderBar({
   door?: ReactNode;
   /**
    * What stands over the body's columns, placed by the caller from the page's left edge, so it keeps its place
-   * whatever the page's name is. `from` is where it begins: the folder's name gives way before it.
+   * whatever the page's name is. `from` is where it begins: the folder's name gives way before it, and the
+   * words that open one stand in its icon's name alone.
    */
   columns?: { from: number; content: ReactNode };
   tabsTestId?: string;
@@ -96,7 +97,7 @@ export function PageHeaderBar({
     <>
       <TitleBarFrame className={className}>
         <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame], columns && 'pr-0 md:pr-0')}>
-          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink' : 'shrink-0')}>
+          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only' : 'shrink-0')}>
             {crumb ? (
               <>
                 <FolderCrumbSeat crumb={crumb} />

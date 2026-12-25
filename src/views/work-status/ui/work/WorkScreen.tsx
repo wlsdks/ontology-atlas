@@ -233,7 +233,8 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             changesOf={changesOf}
             nameOf={nameOf}
             isUsable={unusable === undefined}
-            notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}{diskShort('foot')}</>}
+            notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
+            diskShort={diskShort('foot')}
             chooseRepository={chooseRepository}
             onNew={() => {
               setPresses(presses + 1);
