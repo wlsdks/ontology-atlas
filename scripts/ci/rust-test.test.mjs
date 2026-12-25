@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { NEXTEST_MISSING, nextestArgs, nextestInstalled, runLeavingNothing } from './rust-test.mjs';
+import { NEXTEST_MISSING, nextestArgs, nextestInstalled, runLeavingNothing, withGitItself } from './rust-test.mjs';
 
 describe('pnpm rust:test', () => {
   it('fails with one line naming the install command when cargo-nextest is missing', () => {
@@ -53,6 +53,26 @@ describe('pnpm rust:test', () => {
     assert.equal(await running, 0, 'neither a stranger in the folder nor a folder that cannot be removed makes a run red');
     for (const other of [looksIn, reads]) assert.equal(other.exitCode ?? other.signalCode, null);
     assert.match(said, /^\[rust:test\] \S+ stays: .*\n$/);
+  });
+
+  it('gives the tests the Git behind the launcher, and leaves any other Git alone', { skip: process.platform === 'win32' }, (t) => {
+    const place = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-')));
+    t.after(() => rmSync(place, { recursive: true }));
+    const program = (folder, text) => {
+      mkdirSync(path.join(place, folder));
+      writeFileSync(path.join(place, folder, 'git'), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+      return path.join(place, folder);
+    };
+    const itself = program('itself', 'exit 0');
+    const launcher = program('launcher', `echo '${itself}'`);
+    const lost = program('lost', `echo '${place}/gone'`);
+    const own = program('own', 'exit 0');
+    const pathFor = (folders, from) => withGitItself({ PATH: folders.join(':') }, { launcher: path.join(from, 'git'), platform: 'darwin' }).PATH;
+    assert.equal(pathFor([place, launcher], launcher), [itself, place, launcher].join(':'));
+    assert.equal(pathFor([own, launcher], launcher), [own, launcher].join(':'), 'a Git the person put first stays first');
+    assert.equal(pathFor([lost], lost), lost, 'a launcher that names no program changes nothing');
+    const env = { PATH: launcher };
+    assert.equal(withGitItself(env, { launcher: path.join(launcher, 'git'), platform: 'linux' }), env);
   });
 
   it('takes a heavy slot of its own, and none inside a caller that holds one', { skip: process.platform === 'win32' }, (t) => {
