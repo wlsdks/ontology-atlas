@@ -2537,6 +2537,7 @@ version = "0.1.0"
 dependencies = [
  "dunce",
  "hardened-git",
+ "rustix",
  "tempfile",
  "test-git-settings",
  "thiserror 2.0.21",

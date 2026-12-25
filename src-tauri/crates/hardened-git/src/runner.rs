@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::argv::{hardened_git_argv, is_persons_commit};
-use crate::environment::{git_env, show_nesting};
+use crate::environment::{git_env, show_nesting, without_optional_locks};
+use crate::index_copy::IndexCopy;
 use crate::program::git_program;
 use crate::purpose::{Index, Purpose};
 use crate::repository::READ_TIMEOUT;
@@ -285,6 +286,9 @@ fn prepare_tree(
 /// run keep transports; [`add_persons_worktree`](crate::add_persons_worktree) does not come through
 /// here. The caller adds standard streams, a process group or a deadline; an extra environment
 /// setting it adds can only narrow what `git` does (`LC_ALL`, `GIT_NO_REPLACE_OBJECTS`).
+///
+/// A `diff` started from here lists a file that was only touched: what leaves it out is a copy of the
+/// index, which [`run_git`] makes and takes away after the run.
 pub fn hardened_command<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
@@ -292,8 +296,9 @@ pub fn hardened_command<S: AsRef<str>>(
     network: bool,
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<Command, HardeningError> {
-    purpose.check(args, Index::OfTheRepository)?;
-    command_of(cwd, args, network, environment)
+    let index = Index::OfTheRepository;
+    purpose.check(args, index)?;
+    command_of(cwd, args, purpose, index, network, environment)
 }
 
 /// Whether [`hardened_command`] would refuse `args` over the repository's own files and settings,
@@ -303,19 +308,25 @@ pub fn check_run<S: AsRef<str>>(
     args: &[S],
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<(), HardeningError> {
-    command_of(cwd, args, false, environment).map(drop)
+    let index = Index::OfTheRepository;
+    command_of(cwd, args, Purpose::Ask, index, false, environment).map(drop)
 }
 
 fn command_of<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
+    purpose: Purpose,
+    index: Index,
     network: bool,
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    let (command_line, shows_nesting) = hardened_git_argv(cwd, args, network, &base)?;
+    let (command_line, shows_nesting) = hardened_git_argv(cwd, args, index, network, &base)?;
     let runs_hooks = is_persons_commit(args);
     let mut environment = git_env(base, network || runs_hooks);
+    if purpose == Purpose::Ask {
+        without_optional_locks(&mut environment);
+    }
     if shows_nesting {
         show_nesting(&mut environment);
     }
@@ -334,7 +345,7 @@ pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunErr
         return Err(GitRunError::Stopped);
     }
     let index = match invocation.index_file {
-        Some(_) => Index::OfTheCaller,
+        Some(_) => Index::OfTheRun,
         None => Index::OfTheRepository,
     };
     invocation.purpose.check(invocation.args, index)?;
@@ -360,13 +371,21 @@ fn start_git(
     environment: Vec<(OsString, OsString)>,
     deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
-    let mut command = command_of(
-        invocation.cwd,
-        invocation.args,
-        invocation.network,
-        Some(environment),
-    )?;
-    if let Some(index_file) = invocation.index_file {
+    let (cwd, args) = (invocation.cwd, invocation.args);
+    // Held to the end of the run, and then taken away.
+    let copy = match invocation.index_file {
+        Some(_) => None,
+        None => IndexCopy::for_run(cwd, args, &environment),
+    };
+    let copied = copy.as_ref().map(IndexCopy::for_git);
+    let index_file = invocation.index_file.or(copied.as_deref());
+    let index = match index_file {
+        Some(_) => Index::OfTheRun,
+        None => Index::OfTheRepository,
+    };
+    let (purpose, network) = (invocation.purpose, invocation.network);
+    let mut command = command_of(cwd, args, purpose, index, network, Some(environment))?;
+    if let Some(index_file) = index_file {
         command.env("GIT_INDEX_FILE", index_file);
     }
     let printed = Printed::UpTo(invocation.max_output);
