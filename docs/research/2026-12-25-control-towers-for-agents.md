@@ -47,11 +47,14 @@ tray-icon 0.27, which Atlas uses, caps an icon at 22 pt and takes a picture with
 Of the 585 pairs without a common file, 8 shared a concept by a cited file and 126 more only by folder. Twelve of the pairs that shared a place either way, drawn at random and read by title, were
 mostly unrelated work. In 147 of the 585 one side imports a file the other changed; in most of twelve drawn the file was a shared part (a dialog, a helper).
 
+**A waiting hook leaves the question open**, tried on 2026-12-25 with Claude Code 2.1.358 in a virtual terminal, two sessions with a `PermissionRequest` hook given for that run by `--settings`. The question
+stood in the terminal while the hook waited. In one session *Yes* was pressed there 6 s later and the command ran at once, with the hook still alive 4 s after; in the other the hook said `allow` after 15 s and
+the command ran. So both places can answer, and the menu bar has to look whether a request still stands before it sends one. One run each; a denial, a late answer and background sessions were not tried.
+
 ## What stays unproven
 
 - Whether a person wants to be told of two agents on one feature, and how often it is right to tell. Titles were read, not changes.
 - Folder rules were a script's, looser than the app's own rule, which takes a folder only when one concept alone has a file in it. So the app's share lies between the two rows.
-- Whether Claude Code's permission question stays open in the terminal while a hook waits. Its page does not say; reports on its tracker point both ways by version and by kind of session.
 - How a panel under a menu bar item behaves on macOS 27, and what Apple's own guidance asks of such an item. Apple's developer pages are for a person to read here, so
   nothing from them is cited; a person reads the menu bar page of the interface guidelines, and one day on a Mac answers the rest.
 
