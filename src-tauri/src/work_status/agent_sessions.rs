@@ -19,6 +19,8 @@ mod begun;
 #[cfg(target_os = "macos")]
 mod call;
 mod for_git;
+#[cfg(target_os = "macos")]
+mod for_tower;
 mod held_list;
 mod pace;
 pub(super) mod parse;
@@ -30,10 +32,10 @@ mod session_files;
 mod tests;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 use std::sync::TryLockError;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
@@ -50,6 +52,8 @@ use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
 pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 #[cfg(target_os = "macos")]
+pub(crate) use for_tower::every_home;
+#[cfg(target_os = "macos")]
 use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
 use machine_facts::AgentTool;
@@ -58,9 +62,9 @@ use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
-pub(crate) use session_files::holds_conversation;
+use session_files::{Follower, Target};
 #[cfg(target_os = "macos")]
-use session_files::{Follower, Target, config_homes};
+pub(crate) use session_files::{config_homes, holds_conversation};
 
 /// No task has an account on this system.
 #[cfg(not(target_os = "macos"))]
@@ -573,6 +577,15 @@ pub(super) fn now_ms() -> i64 {
     ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
+/// Who else has to know when the person switches the read of the list.
+static ON_SWITCH: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Has `tell` called after each switch of the read. The first to ask is the only one.
+#[cfg(target_os = "macos")]
+pub(crate) fn when_switched(tell: Box<dyn Fn() + Send + Sync>) {
+    ON_SWITCH.set(tell).ok();
+}
+
 /// Whether the person has the read of the list on, so an ask may look for its sessions.
 pub(super) fn list_is_on() -> bool {
     LIST_IS_ON.load(Ordering::SeqCst)
@@ -601,6 +614,10 @@ pub(super) fn set_reading(on: bool) {
     reader.status = ReadStatus::default();
     reader.serial += 1;
     reader.pace.expect_change();
+    drop(guard);
+    if let Some(tell) = ON_SWITCH.get() {
+        tell();
+    }
 }
 
 /// Whether the person leaves the steps read on. Off forgets every step held at

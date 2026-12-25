@@ -502,6 +502,23 @@ pub fn run() {
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
+                if let Some(data_folder) = app.path().app_data_dir().ok() {
+                    app_shell::control_tower::watch_from_now_on(
+                        app.handle(),
+                        app_shell::control_tower::Sources {
+                            settings: work_status::config_homes,
+                            lists: work_status::every_home,
+                            chosen: vault::chosen_folders,
+                            worktrees_of: |folder| {
+                                let worktrees = work_status::worktree_folders(folder).into_iter();
+                                worktrees.map(|(folder, _)| folder).collect()
+                            },
+                            when_switched: work_status::when_switched,
+                            data_folder,
+                        },
+                        app_shell::tray::show_answer,
+                    );
+                }
             }
 
             #[cfg(desktop)]

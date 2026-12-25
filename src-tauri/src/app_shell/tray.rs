@@ -86,6 +86,10 @@ pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+pub(crate) fn show_answer(app: &tauri::AppHandle, answer: &control_tower::Answer) {
+    let _ = (app, answer);
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
