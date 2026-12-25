@@ -1,3 +1,4 @@
+import { shownName } from '@/shared/lib/projects-folder/shown-name';
 import type { OpenProject, Opened } from '@/shared/contract/projects-folder';
 import { projectAround } from '@/features/projects-folder';
 import type { ChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -35,4 +36,11 @@ export function inOrder(projects: readonly OpenProject[], doing: ReadonlyMap<str
     return does?.kind === 'waits' ? does.since : 0;
   };
   return projects.toSorted((a, b) => rank(a) - rank(b) || since(a) - since(b));
+}
+
+/** What each is called where its name must say which one it is: the folder it lies in stands before a name that another has too. */
+export function namesApart(projects: readonly OpenProject[]): ReadonlyMap<string, string> {
+  const count = new Map<string, number>();
+  for (const { name } of projects) count.set(name, (count.get(name) ?? 0) + 1);
+  return new Map(projects.map(({ path, name, above }) => [path, shownName(above !== '' && count.get(name)! > 1 ? `${above}/${name}` : name)]));
 }

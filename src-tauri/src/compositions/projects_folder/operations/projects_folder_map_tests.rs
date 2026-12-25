@@ -16,11 +16,7 @@ fn map_of(desk: &Desk, path: &Path) -> Result<ProjectMap, Halt<NotOpened>> {
     Fetches::<ProjectsFolderMap>::fetch(desk, asked, &budget)
 }
 
-#[test]
-fn projects_folder_map_draws_an_open_project_and_no_other() {
-    let folder = TestFolder::canonical("projects-folder-map");
-    let (desk, dev) = projects_in(&folder);
-    let (shop, blog) = (dev.join("shop"), dev.join("blog"));
+fn plant_a_map(project: &Path) {
     for (note, text) in [
         ("shop.md", "---\nkind: project\ntitle: Shop\n---\n"),
         ("domains/pay.md", "---\nkind: domain\ntitle: Pay\n---\n"),
@@ -29,10 +25,42 @@ fn projects_folder_map_draws_an_open_project_and_no_other() {
             "---\nkind: capability\ntitle: Refund\ndomain: pay\n---\n",
         ),
     ] {
-        let at = shop.join("atlas").join(note);
+        let at = project.join("atlas").join(note);
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
         std::fs::write(at, text).unwrap();
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn projects_folder_map_draws_no_other_project_that_a_link_leads_to() {
+    use std::os::unix::fs::symlink;
+    let folder = TestFolder::canonical("projects-folder-map-link");
+    let (desk, dev) = projects_in(&folder);
+    let (shop, blog) = (dev.join("shop"), dev.join("blog"));
+    plant_a_map(&blog);
+    let _scope = EnforcedScope::granting(&[shop.clone(), blog.clone()]);
+    desk.open(&[shop.clone(), blog.clone()].into()).unwrap();
+
+    symlink(blog.join("atlas"), shop.join("atlas")).unwrap();
+    assert_ne!(
+        map_of(&desk, &shop).ok().and_then(|one| one.small),
+        map_of(&desk, &blog).unwrap().small
+    );
+    std::fs::remove_dir_all(&shop).unwrap();
+    symlink(&blog, &shop).unwrap();
+    assert!(matches!(
+        map_of(&desk, &shop),
+        Err(Halt::Refused(NotOpened::AllGone))
+    ));
+}
+
+#[test]
+fn projects_folder_map_draws_an_open_project_and_no_other() {
+    let folder = TestFolder::canonical("projects-folder-map");
+    let (desk, dev) = projects_in(&folder);
+    let (shop, blog) = (dev.join("shop"), dev.join("blog"));
+    plant_a_map(&shop);
     let _scope = EnforcedScope::granting(&[shop.clone(), blog.clone()]);
 
     // Shown in the window, and not opened yet.

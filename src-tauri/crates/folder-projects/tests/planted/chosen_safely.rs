@@ -526,3 +526,81 @@ fn a_folder_brought_back_by_its_name_is_never_opened_as_one() {
     assert!(is_nothing(&desk));
     assert_eq!(desk.allow_as_one(), Ok(dev));
 }
+
+/// A disk that takes a while, as one that has to wake up.
+fn wakes_for_late(place: &Path) -> bool {
+    if place.to_string_lossy().ends_with("late") {
+        std::thread::sleep(Duration::from_millis(600));
+    }
+    true
+}
+
+#[test]
+fn what_was_open_before_never_takes_the_place_of_a_folder_picked_meanwhile() {
+    let (planted, dev) = chosen();
+    for name in ["late", "x"] {
+        planted.repository(&format!("other/{name}"), "", &[]);
+    }
+    let first = started(&planted);
+    first.begin(&planted.at("other"));
+    looked(&first);
+    first
+        .open(&places(&planted, &["other/late", "other/x"]))
+        .expect("opens");
+    settled(&first);
+
+    let desk = Desk::new(Needs {
+        home: || None,
+        may_open: wakes_for_late,
+        allow: |_| {},
+        allow_as_one: |_| {},
+    });
+    desk.keep_in(&planted.at("records"));
+    let before = desk.opened(0).number;
+    desk.begin_reopening(planted.at("other/x"));
+    std::thread::sleep(Duration::from_millis(100));
+    desk.begin(&dev);
+    wait_for(|| Some(()).filter(|()| desk.opened(0).number > before));
+    assert_eq!(desk.looked_through(), Ok(dev));
+    assert_eq!(desk.open_folder(), Err(NotOpened::NotListed));
+
+    // With nothing picked meanwhile, it opens.
+    desk.begin_reopening(planted.at("other/x"));
+    assert_eq!(names(&settled(&desk).projects), ["late", "x"]);
+}
+
+#[test]
+fn choosing_again_twice_looks_through_the_folder_once() {
+    let (planted, dev) = chosen();
+    let (desk, _) = reopened(&planted, &dev);
+    desk.begin_choosing();
+    desk.begin_choosing();
+    let seen = wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over));
+    assert!(matches!(
+        seen.look,
+        Some(folder_projects::Look::Several { .. })
+    ));
+}
+
+#[test]
+fn of_two_folders_that_hold_a_project_the_one_opened_last_is_open_again() {
+    let (planted, dev) = chosen();
+    let open_in = |folder: &Path, chosen: &[&str]| {
+        let desk = started(&planted);
+        desk.begin(folder);
+        looked(&desk);
+        desk.open(&places(&planted, chosen)).expect("opens");
+        settled(&desk);
+    };
+    let reopened_with = |place: &str| {
+        let desk = started(&planted);
+        desk.begin_reopening(planted.at(place));
+        settled(&desk);
+        desk.open_folder()
+    };
+    open_in(&dev, &["dev/oss/d", "dev/a", "dev/b", "dev/c"]);
+    open_in(&dev.join("oss"), &["dev/oss/d"]);
+    assert_eq!(reopened_with("dev/oss/d"), Ok(dev.join("oss")));
+    open_in(&dev, &["dev/oss/d", "dev/a"]);
+    assert_eq!(reopened_with("dev/oss/d/atlas"), Ok(dev));
+}

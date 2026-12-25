@@ -14,8 +14,8 @@ const DENSE_FROM = 21;
 /** A row is about this much lower than it is wide. */
 const ROW_SHARE = 0.72;
 const LEAST = { roomy: { row: 168, map: 72 }, dense: { row: 96, map: 40 } };
-/** A map alone in a large window is still a small map. */
-const MOST = { row: 340, map: 220 };
+/** A few fill the window; a map is still drawn whole, with its words near it. */
+const MOST = { row: 520, map: 360 };
 /** What stands under a map: its name, and what it does. */
 const WORDS = { roomy: 60, dense: 34 };
 /** Between a map, its words and the next row. */

@@ -18,42 +18,50 @@ export interface ProjectCellProps {
   doing: Doing | undefined;
   map: SmallMapState;
   places: MapPlaces;
-  /** Another project is called the same, so the folder it lies in is said too. */
-  isNamedTwice: boolean;
+  /** Its name where that says which one it is, with the folder it lies in where another is called the same. */
+  apart: string;
   nowMs: number;
   isOpening: boolean;
   onOpen: () => void;
 }
 
-/** What is said under a name. Among many, only what a person would act on. */
+function useWaited(isShort: boolean): (forMs: number) => string {
+  const t = useTranslations('projects.all');
+  return (forMs) => {
+    const minutes = Math.floor(Math.max(0, forMs) / MINUTE_MS);
+    if (minutes === 0) return t(isShort ? 'justShort' : 'waitsJust');
+    if (minutes < 60) return t(isShort ? 'forShort' : 'waitsFor', { minutes });
+    return t(isShort ? 'hoursShort' : 'waitsHours', { hours: Math.floor(minutes / 60) });
+  };
+}
+
+/** What goes on in it, or why it has no map here; `null` where its map says all. */
 function useSaid({ project, doing, map, places, nowMs }: Pick<ProjectCellProps, 'project' | 'doing' | 'map' | 'places' | 'nowMs'>): string | null {
   const t = useTranslations('projects.all');
+  const waited = useWaited(places.isDense);
   if (project.isGone) return t('gone');
-  if (doing?.kind === 'waits') {
-    const minutes = Math.floor(Math.max(0, nowMs - doing.since) / MINUTE_MS);
-    if (minutes === 0) return t('waitsJust');
-    return minutes < 60 ? t('waitsFor', { minutes }) : t('waitsHours', { hours: Math.floor(minutes / 60) });
-  }
-  if (doing) return t('works');
-  if (places.isDense) return null;
+  if (doing) return doing.kind === 'waits' ? waited(nowMs - doing.since) : t('works');
   if (map.kind === 'no-map') return t('noMap');
-  if (map.kind === 'too-large') return t('tooLarge');
+  if (map.kind === 'too-large') return t(places.isDense ? 'tooLargeShort' : 'tooLarge');
   return map.kind === 'unread' ? t('unread') : null;
 }
 
 /** One open project: its map, its name and what goes on in it, as one press. */
-export function ProjectCell({ project, doing, map, places, isNamedTwice, nowMs, isOpening, onOpen }: ProjectCellProps) {
+export function ProjectCell({ project, doing, map, places, apart, nowMs, isOpening, onOpen }: ProjectCellProps) {
   const t = useTranslations('projects.all');
   const said = useSaid({ project, doing, map, places, nowMs });
-  const name = shownName(project.name);
+  const own = shownName(project.name);
+  // Among many there is one line under a name, so the folder stands before it.
+  const name = places.isDense ? apart : own;
   const waits = doing?.kind === 'waits';
+  const saidInk = waits ? 'text-[color:var(--color-status-warning)]' : doing || project.isGone ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
   const line = cn('w-full truncate', places.isDense ? 'text-caption' : 'text-label leading-label');
-  // Among many there is room for one line, and what goes on is the one to act on.
-  const above = !(places.isDense && said) && isNamedTwice && project.above !== '' ? t('inFolder', { folder: shownPath(project.above) }) : null;
+  const above = !places.isDense && apart !== own ? t('inFolder', { folder: shownPath(project.above) }) : null;
   return (
     <button
       type="button"
       data-testid="all-projects-project"
+      data-path={project.path}
       data-doing={doing?.kind}
       data-gone={project.isGone || undefined}
       aria-disabled={project.isGone || undefined}
@@ -63,13 +71,14 @@ export function ProjectCell({ project, doing, map, places, isNamedTwice, nowMs, 
       className={cn(
         'group flex w-full min-w-0 flex-col items-center justify-center rounded-card px-2 text-center transition-colors',
         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-        project.isGone ? 'cursor-default opacity-55' : 'hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
+        project.isGone ? 'cursor-default' : 'hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
       )}
     >
       <SmallMap
         map={map}
         size={places.mapSize}
         waits={waits}
+        isGone={project.isGone}
         className={cn('transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', isOpening && 'scale-110')}
       />
       <span style={{ height: places.wordsHeight }} className="flex w-full min-w-0 flex-none flex-col pt-1">
@@ -81,12 +90,13 @@ export function ProjectCell({ project, doing, map, places, isNamedTwice, nowMs, 
           isSaidAround
           testId="all-projects-name"
           className={cn(
-            'w-full justify-center font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
+            'w-full justify-center font-[var(--font-weight-emphasis)]',
+            project.isGone ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]',
             places.isDense ? 'text-label leading-label' : 'text-body-lg leading-body-lg',
           )}
         />
         {above ? <span className={cn(line, 'text-[color:var(--color-text-tertiary)]')}>{above}</span> : null}
-        {said ? <span className={cn(line, waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{said}</span> : null}
+        {said ? <span className={cn(line, saidInk)}>{said}</span> : null}
       </span>
     </button>
   );

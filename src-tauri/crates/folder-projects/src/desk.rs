@@ -227,8 +227,15 @@ impl Desk {
     /// Looks through the folder that is open, whichever was picked last, so that the person chooses from
     /// it anew; nothing where none is.
     pub fn begin_choosing(&self) {
-        if let Ok(open) = self.open_state() {
-            self.look(&open.kept.folder.clone(), Some(open.kept), false);
+        let Ok(open) = self.open_state() else { return };
+        let folder = open.kept.folder.clone();
+        let is_looked_through = {
+            let held = self.held();
+            !held.is_over && !held.is_picked && held.folder.as_ref() == Some(&folder)
+        };
+        // A second press waits for the look of the first.
+        if !is_looked_through {
+            self.look(&folder, Some(open.kept), false);
         }
     }
 
@@ -322,8 +329,18 @@ impl Desk {
 
     fn reopen_as(&self, folder: &Path, is_picked: bool) -> Result<(), NotOpened> {
         let before = self.chosen_in(folder)?;
+        let now = || {
+            let held = self.held();
+            (held.open_number, Arc::clone(&held.is_stopped))
+        };
+        let (number, look) = now();
         let there = self.there_of(before.open().map(Path::to_path_buf), folder);
         let _turn = self.turn();
+        let (number_now, look_now) = now();
+        // The disk took its time, and what the person picked or opened meanwhile stands.
+        if !is_picked && (number != number_now || !Arc::ptr_eq(&look, &look_now)) {
+            return Err(NotOpened::NotChosenBefore);
+        }
         let kept = self.chosen_in(folder)?;
         let is_kept = self.choices.is_saved(folder);
         self.show(kept.clone(), &there, Followed::default(), is_kept);

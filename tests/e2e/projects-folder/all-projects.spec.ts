@@ -41,7 +41,7 @@ test('shows what was chosen as small maps, opens one on a press, and leads back'
   await expect(cells(page)).toHaveCount(4);
   await expect(cell(page, 'shop-api').locator('[data-small-map=drawn]')).toBeVisible();
   await expect(cell(page, 'bistro-site')).toContainText('No map yet');
-  await expect(cell(page, 'budget-app')).toContainText('Large map');
+  await expect(cell(page, 'budget-app')).toContainText('Too large to show here');
   expect(presses.maps.filter((path) => path === `${DEV}/bistro-site`)).toEqual([]);
 
   await cell(page, 'shop-web').click();
@@ -124,7 +124,8 @@ test('what was open together stands together again after a restart, and an agent
 
   await cell(page, 'shop-web').click();
   const question = page.getByTestId('all-projects-ends-chat');
-  await expect(question).toBeVisible();
+  await expect(question).toContainText('AI is waiting for your answer in launch.');
+  await expect(question.getByRole('button', { name: 'Stay' })).toBeFocused();
   await question.getByRole('button', { name: 'Stay' }).click();
   await expect(question).toHaveCount(0);
 

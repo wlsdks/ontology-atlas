@@ -2,13 +2,18 @@ use std::path::Path;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
-use folder_answers::listed_folder::of_listed_folder;
-use folder_answers::picked_folder::read_picked_folder;
+use confined_files::{VaultRoot, is_within, real_path};
+use folder_answers::listed_folder::{is_on_this_disk, of_listed_folder};
+use folder_answers::picked_folder::map_beside_others;
 use folder_projects::{Desk, NotOpened};
 use map_model::{MapGraph, MapRows, SmallMap};
 use open_folder::OpenFolder;
+use rayon::ThreadPoolBuilder;
 
-use crate::vault::GrantedVault;
+use crate::vault::{GrantedVault, may_open_project};
+
+/// Projects are read one after another, and more only adds work.
+const READERS: usize = 2;
 
 /// Read when the page asks and then let go: of a project that is not in front, only this is kept.
 pub(crate) struct ProjectsFolderMap;
@@ -39,9 +44,11 @@ impl Fetch for ProjectsFolderMap {
     type Output = ProjectMap;
     type Failure = NotOpened;
 
-    /// A project on a disk that does not answer leaves the others their turns.
+    /// Projects of one folder take turns, so a disk that does not answer leaves the others theirs.
     fn subject(input: &Self::Input) -> Option<Subject> {
-        Some(Subject::of(input.path.as_str()))
+        let project = Path::new(input.path.as_str());
+        let folder = project.parent().unwrap_or(project);
+        Some(Subject::of(&folder.to_string_lossy()))
     }
 }
 
@@ -49,17 +56,18 @@ impl Fetches<ProjectsFolderMap> for Desk {
     fn fetch(
         &self,
         input: ProjectsFolderMapInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<ProjectMap, Halt<NotOpened>> {
         let project = Path::new(input.path.as_str());
         self.has_open(project).map_err(Halt::Refused)?;
-        let opened = |path: &Path| {
-            let granted = GrantedVault::named(&path.to_string_lossy()).ok()?;
-            granted.open().ok()
-        };
         let gone = || Halt::Refused(NotOpened::AllGone);
-        let picked = read_picked_folder(&opened(project).ok_or_else(gone)?);
-        let Some(inside) = picked.map else {
+        // A link that took its place may lead to another folder that Atlas may read.
+        if !may_open_project(project) {
+            return Err(gone());
+        }
+        let inside = map_beside_others(&opened(project).ok_or_else(gone)?).map_err(|_| gone())?;
+        budget.left()?;
+        let Some(inside) = inside else {
             return Ok(ProjectMap {
                 map: None,
                 small: None,
@@ -70,12 +78,25 @@ impl Fetches<ProjectsFolderMap> for Desk {
         } else {
             project.join(inside)
         };
-        let small = of_listed_folder(opened(&map).ok_or_else(gone)?, |folder, _| small_of(folder));
+        let is_in_it = real_path(&map).is_ok_and(|real| is_within(project, &real));
+        let root = (is_in_it.then(|| opened(&map)).flatten()).ok_or_else(gone)?;
+        if !is_on_this_disk(&root) {
+            return Err(gone());
+        }
+        // Its own threads: where the disk stops answering, no other reader waits behind them.
+        let threads = ThreadPoolBuilder::new().num_threads(READERS).build();
+        let read = || of_listed_folder(root, |folder, _| small_of(folder));
+        let small = threads.map_err(|_| gone())?.install(read);
         Ok(ProjectMap {
             map: Some(map.to_string_lossy().into_owned()),
             small: small.map_err(|_| gone())?,
         })
     }
+}
+
+fn opened(path: &Path) -> Option<VaultRoot> {
+    let granted = GrantedVault::named(&path.to_string_lossy()).ok()?;
+    granted.open().ok()
 }
 
 /// Nothing in it is named, so no language is asked for.

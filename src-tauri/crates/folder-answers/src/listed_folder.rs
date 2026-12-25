@@ -1,7 +1,7 @@
 //! The counts and the map picture of a folder on the first screen's list that nobody has opened:
 //! read by the rules an open folder is read by, then let go.
 
-use confined_files::VaultRoot;
+use confined_files::{ConfinedPath, VaultRoot};
 use open_folder::{Cancellation, FolderContents, FolderMessage, OpenFolder};
 use serde::Serialize;
 #[cfg(feature = "typescript")]
@@ -56,6 +56,13 @@ pub fn of_listed_folder<Answer>(
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     let contents = folder.contents().ok_or(FOLDER_UNREADABLE)?;
     Ok(Some(answer(&folder, contents)))
+}
+
+/// Whether no note of the folder is kept in the cloud alone, so that reading it downloads nothing.
+/// O(files).
+pub fn is_on_this_disk(root: &VaultRoot) -> bool {
+    let listed = root.markdown_files_and_others(&mut |_| {});
+    listed.is_ok_and(|(notes, _)| !notes.iter().any(ConfinedPath::is_only_in_the_cloud))
 }
 
 fn is_small_enough(root: &VaultRoot) -> Result<bool, &'static str> {

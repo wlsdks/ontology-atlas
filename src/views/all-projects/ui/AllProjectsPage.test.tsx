@@ -88,6 +88,20 @@ it('asks before the conversation an agent works in ends, and leaves it where the
   await waitFor(() => expect(vault.openAt).toHaveBeenCalledOnce());
 });
 
+it('says in the question where the conversation is that ends, and whether it waits', async () => {
+  inFront('/dev/api/atlas');
+  holdRunning('chats', 1);
+  await open(choice(project('api'), project('blog')));
+  fireEvent.click(cell('blog'));
+  const text = () => screen.getByTestId('all-projects-ends-chat').textContent;
+  expect(text()).toContain('AI is working in api.');
+  fireEvent.click(screen.getByRole('button', { name: projects.all.stay }));
+  vi.spyOn(chatWaits, 'read').mockReturnValue(new Map([['chat', { folderRoot: '/dev/api/atlas', since: Date.now() }]]) as never);
+  fireEvent.click(cell('blog'));
+  expect(text()).toContain('AI is waiting for your answer in api.');
+  vi.restoreAllMocks();
+});
+
 it('does nothing for a project whose folder is gone, and says so', async () => {
   await open(choice(project('api'), project('blog', true)));
   expect(cell('blog').getAttribute('aria-disabled')).toBe('true');
@@ -105,6 +119,21 @@ it('puts who waits first and in the headline', async () => {
   expect(cells()[0]!.textContent).toContain('blog');
   expect(cells()[0]!.textContent).toContain('5');
   expect(screen.getByTestId('all-projects-headline').textContent).toContain('blog');
+  vi.restoreAllMocks();
+});
+
+it('keeps every project in its place while the person looks, and leads to the one that waits', async () => {
+  const again = await open(choice(project('api'), project('blog'), project('side/api')));
+  const wait = { folderRoot: '/dev/side/api', since: Date.now() };
+  vi.spyOn(chatWaits, 'read').mockReturnValue(new Map([['chat', wait]]) as never);
+  again();
+  expect(cells().map((one) => one.dataset.path)).toEqual(['/dev/api', '/dev/blog', '/dev/side/api']);
+  const headline = screen.getByTestId('all-projects-show-waiting');
+  expect(headline.textContent, 'which of the two').toContain('side/api');
+  fireEvent.click(headline);
+  expect(document.activeElement).toBe(cells()[2]);
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  expect(cells()[0]!.dataset.path).toBe('/dev/side/api');
   vi.restoreAllMocks();
 });
 

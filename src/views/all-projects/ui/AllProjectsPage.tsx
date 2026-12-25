@@ -6,18 +6,22 @@ import { useLocalVault } from '@/entities/vault-session';
 import { projectAround, readOpenChoice, useOpenChoice } from '@/features/projects-folder';
 import type { OpenProject, Opened } from '@/shared/contract/projects-folder';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
+import { cn } from '@/shared/lib/cn';
 import { runningThings } from '@/shared/lib/navigation/running-things';
 import { lookForChoosing } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { shownName } from '@/shared/lib/projects-folder/shown-name';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, EmptyState } from '@/shared/ui';
-import { PageHeaderBar } from '@/shared/ui/layout/page-header-bar';
+import { TextPress } from '@/shared/ui/controls/text-press';
+import { PAGE_HEADER_FRAMES, PageHeaderBar } from '@/shared/ui/layout/page-header-bar';
 
-import { inOrder, type Doing } from '../model/project-doing';
+import { namesApart, type Doing } from '../model/project-doing';
 import { placeMaps } from '../model/place-maps';
 import { useDoing } from '../model/use-doing';
 import { useSmallMaps } from '../model/use-small-maps';
+import { useSteadyOrder } from '../model/use-steady-order';
 import { EndsChatQuestion } from './EndsChatQuestion';
 import { ProjectCell } from './ProjectCell';
 
@@ -46,7 +50,7 @@ export function AllProjectsPage() {
   return (
     <div data-testid="all-projects" className="flex h-full min-h-full flex-1 flex-col bg-[color:var(--color-map-ground)]">
       <PageHeaderBar
-        frame="page"
+        frame="panes"
         isOverFolders
         title={t('title')}
         actions={isEmpty ? undefined : <Button variant="ghost" size="sm" onClick={() => void choose()} data-testid="all-projects-choose">{t('choose')}</Button>}
@@ -88,12 +92,18 @@ function useRoom() {
   return [ref, room] as const;
 }
 
-/** What needs the person first; else how many there are. */
-function useHeadline(projects: readonly OpenProject[], doing: ReadonlyMap<string, Doing>): string {
+/** What needs the person first, as the way to it; else who works, or how many there are. */
+function Headline({ projects, doing, names, onShow }: { projects: readonly OpenProject[]; doing: ReadonlyMap<string, Doing>; names: ReadonlyMap<string, string>; onShow: (path: string) => void }) {
   const t = useTranslations('projects.all');
-  const waiting = projects.filter(({ path }) => doing.get(path)?.kind === 'waits');
-  if (waiting.length === 1) return t('waits', { name: shownName(waiting[0]!.name) });
-  return waiting.length > 1 ? t('waitsMany', { count: waiting.length }) : t('count', { count: projects.length });
+  const those = (kind: Doing['kind']) => projects.filter(({ path }) => doing.get(path)?.kind === kind);
+  const [waiting, working] = [those('waits'), those('works')];
+  const nameOf = ({ path }: OpenProject) => names.get(path) ?? '';
+  if (waiting.length === 0) return <>{working.length === 1 ? t('worksIn', { name: nameOf(working[0]!) }) : t('count', { count: projects.length })}</>;
+  return (
+    <TextPress onClick={() => onShow(waiting[0]!.path)} className="text-title font-[var(--font-weight-strong)]" data-testid="all-projects-show-waiting">
+      {waiting.length === 1 ? t('waits', { name: nameOf(waiting[0]!) }) : t('waitsMany', { count: waiting.length })}
+    </TextPress>
+  );
 }
 
 function OpenProjects({ opened }: { opened: Opened }) {
@@ -101,19 +111,15 @@ function OpenProjects({ opened }: { opened: Opened }) {
   const navigate = useNavigate({ from: '/$locale' });
   const { handle, status, openAt } = useLocalVault('handle', 'status');
   const doing = useDoing(opened);
-  const projects = useMemo(() => inOrder(opened.projects, doing), [opened, doing]);
+  const projects = useSteadyOrder(opened.projects, doing);
   const mapOf = useSmallMaps(projects);
   const nowMs = useVisibleClock(AGE_TICK_MS);
-  const headline = useHeadline(projects, doing);
   const [roomRef, room] = useRoom();
   const places = placeMaps(projects.length, room.width, room.height);
-  const names = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const { name } of projects) count.set(name, (count.get(name) ?? 0) + 1);
-    return count;
-  }, [projects]);
+  const names = useMemo(() => namesApart(opened.projects), [opened]);
 
-  const inFront = status === 'loaded' && handle ? projectAround(opened, getTauriVaultRootPath(handle) ?? null)?.path : undefined;
+  const root = status === 'loaded' && handle ? getTauriVaultRootPath(handle) ?? null : null;
+  const inFront = projectAround(opened, root)?.path;
   /** The project that was pressed: its map comes once it stands in front, which may take a question first. */
   const [wanted, setWanted] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
@@ -134,12 +140,25 @@ function OpenProjects({ opened }: { opened: Opened }) {
     if (project.path !== inFront && runningThings().chats > 0) setAsked(project);
     else void bringToFront(project);
   };
+  const show = (path: string) => {
+    const cell = [...(roomRef.current?.querySelectorAll<HTMLElement>('[data-path]') ?? [])].find((one) => one.dataset.path === path);
+    cell?.focus({ focusVisible: true } as FocusOptions);
+  };
+  const waits = [...doing.values()].some(({ kind }) => kind === 'waits');
+  const ending = asked && {
+    opens: names.get(asked.path) ?? '',
+    endsIn: (inFront === undefined ? undefined : names.get(inFront)) ?? shownName(root?.split(/[/\\]/).at(-1) ?? ''),
+    waits: [...chatWaits.read().values()].some(({ folderRoot }) => folderRoot === root),
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="shrink-0 px-6 pb-2 pt-5">
-        <h2 data-testid="all-projects-headline" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{headline}</h2>
-        <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('lead')}</p>
+      <header className={cn('shrink-0 pb-2 pt-5', PAGE_HEADER_FRAMES.panes)}>
+        <h2 data-testid="all-projects-headline" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          <Headline projects={projects} doing={doing} names={names} onShow={show} />
+        </h2>
+        {/* Its room stays, so no map moves when the headline has more to say. */}
+        <p className={cn('mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]', waits && 'invisible')}>{t('lead')}</p>
       </header>
       <div ref={roomRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <ul className="flex min-h-full flex-wrap content-center justify-center" aria-label={t('title')}>
@@ -150,7 +169,7 @@ function OpenProjects({ opened }: { opened: Opened }) {
                 doing={doing.get(project.path)}
                 map={mapOf(project.path)}
                 places={places}
-                isNamedTwice={(names.get(project.name) ?? 0) > 1}
+                apart={names.get(project.path) ?? ''}
                 nowMs={nowMs}
                 isOpening={opening === project.path}
                 onOpen={() => press(project)}
@@ -159,7 +178,7 @@ function OpenProjects({ opened }: { opened: Opened }) {
           ))}
         </ul>
       </div>
-      <EndsChatQuestion name={asked ? shownName(asked.name) : null} onStay={() => setAsked(null)} onOpen={() => asked && void bringToFront(asked)} />
+      <EndsChatQuestion ending={ending} onStay={() => setAsked(null)} onOpen={() => asked && void bringToFront(asked)} />
     </div>
   );
 }
