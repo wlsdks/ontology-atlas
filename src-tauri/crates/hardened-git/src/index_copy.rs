@@ -7,9 +7,11 @@
 //! would compare every touched file a second time for an index nobody reads again.
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Once;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, SystemTime};
 
 use crate::argv::{subcommand_at, subcommand_of};
 use crate::git_folder::git_folder;
@@ -39,23 +41,27 @@ impl IndexCopy {
         let index = read.files?.git_dir().join("index");
         // `git` would look for a relative one from another folder.
         let temporary = std::path::absolute(std::env::temp_dir()).ok()?;
+        SWEPT.call_once(|| sweep(&temporary, SystemTime::now()));
         Self::of(&index, &temporary).ok().flatten()
     }
 
     /// `None` for what is no index: opening a pipe waits for ever, and a copy of a file without end
     /// fills the disk.
     fn of(index: &Path, within: &Path) -> io::Result<Option<Self>> {
-        let found = fs::metadata(index)?;
+        let index = open_now(index)?;
+        let found = index.metadata()?;
         if !found.is_file() || found.len() > INDEX_LIMIT {
             return Ok(None);
         }
         let copy = Self {
             folder: new_folder(within)?,
         };
-        fs::copy(index, copy.file())?;
-        // `git` reads the content of a file as new as the index. An index written since the look
-        // above only makes it read more.
-        let file = File::options().write(true).open(copy.file())?;
+        // Written, not cloned: a clone keeps a mark that lets nobody delete it.
+        let mut file = File::create_new(copy.file())?;
+        if io::copy(&mut index.take(INDEX_LIMIT + 1), &mut file)? > INDEX_LIMIT {
+            return Ok(None);
+        }
+        // `git` reads the content of a file as new as the index.
         file.set_modified(found.modified()?)?;
         File::create_new(copy.folder.join("index.lock"))?;
         Ok(Some(copy))
@@ -77,12 +83,66 @@ impl Drop for IndexCopy {
     }
 }
 
+/// Waits for nobody to write into a pipe.
+#[cfg(unix)]
+fn open_now(index: &Path) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags};
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    Ok(rustix::fs::open(index, flags, Mode::empty())?.into())
+}
+
+#[cfg(windows)]
+fn open_now(index: &Path) -> io::Result<File> {
+    File::open(index)
+}
+
+const NAME: &str = "atlas-git-index-";
+
+/// Before the first copy of this process.
+static SWEPT: Once = Once::new();
+
+/// Longer than any run, whose deadlines are minutes.
+const OF_NO_RUN: Duration = Duration::from_hours(24);
+
+/// Removes what a process that was killed left `within` the folder of the copies.
+fn sweep(within: &Path, now: SystemTime) {
+    for entry in fs::read_dir(within).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let numbers = name.to_str().and_then(|name| name.strip_prefix(NAME));
+        let is_ours = numbers
+            .and_then(|numbers| numbers.split_once('-'))
+            .is_some_and(|(process, made)| {
+                process.parse::<u32>().is_ok() && made.parse::<u32>().is_ok()
+            });
+        // Of the name itself, whatever a link leads to.
+        let is_old = || {
+            let found = entry.metadata().ok()?;
+            let age = now.duration_since(found.modified().ok()?).ok()?;
+            Some(found.is_dir() && is_own(&found) && age > OF_NO_RUN)
+        };
+        if is_ours && is_old() == Some(true) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+#[cfg(unix)]
+fn is_own(found: &fs::Metadata) -> bool {
+    std::os::unix::fs::MetadataExt::uid(found) == rustix::process::getuid().as_raw()
+}
+
+/// The temporary folder of Windows is the person's own.
+#[cfg(windows)]
+fn is_own(_: &fs::Metadata) -> bool {
+    true
+}
+
 /// A new folder that nobody else on the computer may look into: an index names every file.
 fn new_folder(within: &Path) -> io::Result<PathBuf> {
     static MADE: AtomicU32 = AtomicU32::new(0);
     loop {
         let made = MADE.fetch_add(1, Ordering::Relaxed);
-        let folder = within.join(format!("atlas-git-index-{}-{made}", std::process::id()));
+        let folder = within.join(format!("{NAME}{}-{made}", std::process::id()));
         match create_private(&folder) {
             // Of an earlier process with this number, which was ended in the middle of a run.
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -133,7 +193,6 @@ fn names_an_object(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, SystemTime};
 
     #[test]
     fn only_a_diff_that_may_look_at_the_disk_gets_a_copy() {
@@ -191,6 +250,57 @@ mod tests {
         }
         drop(copy);
         assert_eq!(fs::read_dir(&within).expect("the folder").count(), 0);
+    }
+
+    /// An archive can unpack a repository whose index nobody may write or delete.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_of_an_index_that_nobody_may_change_is_made_and_taken_away() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = tempfile::tempdir().expect("a folder");
+        let index = base.path().join("index");
+        fs::write(&index, "entries").expect("an index");
+        fs::set_permissions(&index, fs::Permissions::from_mode(0o444)).expect("a mode");
+        let mark = |flag: &str| {
+            let mut marks = std::process::Command::new("chflags");
+            marks.arg(flag).arg(&index);
+            assert!(!cfg!(target_os = "macos") || marks.status().expect("chflags").success());
+        };
+        mark("uchg");
+        let within = base.path().join("temporary");
+        fs::create_dir(&within).expect("a folder");
+        let copy = IndexCopy::of(&index, &within);
+        mark("nouchg");
+        let copy = copy.expect("a copy").expect("one");
+        assert_eq!(fs::read(copy.file()).expect("the copy"), b"entries");
+        drop(copy);
+        assert_eq!(fs::read_dir(&within).expect("the folder").count(), 0);
+    }
+
+    #[test]
+    fn only_an_old_folder_of_a_copy_is_swept() {
+        let base = tempfile::tempdir().expect("a folder");
+        let place = |name: &str| base.path().join(name);
+        let elsewhere = place("elsewhere");
+        for folder in ["atlas-git-index-1-0", "atlas-git-index-1-mine", "elsewhere"] {
+            fs::create_dir(place(folder)).expect("a folder");
+            fs::write(place(folder).join("index"), "entries").expect("an index");
+        }
+        fs::write(place("atlas-git-index-2-0"), "a file").expect("a file");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&elsewhere, place("atlas-git-index-3-0")).expect("a link");
+        let names = || {
+            let entries = fs::read_dir(base.path()).expect("the folder").flatten();
+            let names = entries.map(|entry| entry.file_name().into_string().expect("a name"));
+            names.collect::<std::collections::BTreeSet<_>>()
+        };
+        let mut expected = names();
+        sweep(base.path(), SystemTime::now() + OF_NO_RUN / 2);
+        assert_eq!(names(), expected);
+        sweep(base.path(), SystemTime::now() + OF_NO_RUN * 2);
+        assert!(expected.remove("atlas-git-index-1-0"));
+        assert_eq!(names(), expected);
+        assert!(elsewhere.join("index").exists());
     }
 
     /// A folder received with its `.git` could hold either in the place of the index.
