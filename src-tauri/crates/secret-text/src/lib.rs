@@ -374,7 +374,11 @@ fn token_shaped(bytes: &[u8], at: usize, word: &str) -> Option<Span> {
         .chain(after_options)
         .find(|from| word.get(*from..).is_some_and(is_prefixed_token));
     let (from, to) = if let Some(from) = begins {
-        (at + from, at + word.len())
+        let word_end = at + word.len();
+        let json_end = word
+            .find(JSON_TOKEN_START)
+            .map(|json| json_token_end(bytes, at + json));
+        (at + from, json_end.unwrap_or(word_end).max(word_end))
     } else {
         let from = at + word.find(JSON_TOKEN_START)?;
         let to = json_token_end(bytes, from);
@@ -1040,6 +1044,15 @@ mod tests {
         ] {
             let shown = mask_secrets(&format!("echo {before}{token} after"));
             assert_eq!(shown, format!("echo {before}•••• after"));
+        }
+    }
+
+    #[test]
+    fn a_token_that_holds_a_json_token_is_hidden_to_the_end_of_both() {
+        let token = "secret_eyJhbGciOiJkaXIiLCJlbmMiOiJB.ZW5jcnlwdGVka2V5.aXZpdg.dGFn";
+        for before in ["", "%3D"] {
+            let shown = mask_secrets(&format!("say {before}{token} after"));
+            assert_eq!(shown, format!("say {before}•••• after"));
         }
     }
 
