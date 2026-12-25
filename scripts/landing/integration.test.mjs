@@ -13,7 +13,7 @@ import { add, components, installAfterMerge, integrationBranch, MAX_SLICES, prBo
 const NOW = new Date(2026, 10, 21);
 
 /** A main checkout with a bare origin, so pushes and `origin/main` behave as in the repository. */
-async function fixture(fn) {
+function fixture(fn) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-integration-')));
   const bare = `${root}-origin.git`;
   const at = (dir) => (...argv) => execFileSync('git', argv, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -37,7 +37,7 @@ async function fixture(fn) {
       commitIn(dir, `${file}.note`, 'n\n', `${name}: two`);
       return { dir, head: at(dir)('rev-parse', 'HEAD') };
     };
-    await fn({ root, bare, sh, at, commitIn, slice, git: makeGit(root) });
+    fn({ root, bare, sh, at, commitIn, slice, git: makeGit(root) });
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(bare, { recursive: true, force: true });
@@ -104,10 +104,10 @@ test('pr checks every path the integration branch changed, untracked files aside
 }));
 
 /** The commands a captured `pnpm checks:changed` line would run, with a runner that starts none. */
-async function stepsOf(line) {
+function stepsOf(line) {
   const words = execFileSync('sh', ['-c', `printf '%s\\0' ${line.slice('pnpm checks:changed '.length)}`], { encoding: 'utf8' }).split('\0').slice(0, -1);
   const ran = [];
-  const status = await runSuggestFocusedChecks({
+  const status = runSuggestFocusedChecks({
     argv: words,
     stdout: { write() {} },
     spawn: (command) => { ran.push(command); return { status: 0, stdout: '' }; },
@@ -117,7 +117,7 @@ async function stepsOf(line) {
   return ran;
 }
 
-test('add runs none of the slow steps and pr runs every one of them once', () => fixture(async ({ root, at, commitIn, sh, slice }) => {
+test('add runs none of the slow steps and pr runs every one of them once', () => fixture(({ root, at, commitIn, sh, slice }) => {
   const deleted = 'scripts/desktop/desktop-doctor.mjs';
   const rust = 'src-tauri/crates/mcp-server/src/main.rs';
   mkdirSync(join(root, dirname(deleted)), { recursive: true });
@@ -142,7 +142,7 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
   runIntegration(['pr', '--title=chore: topic'], { cwd: path, io: { log() {} }, exec });
   assert.equal(installs, 1, 'the slice changed package.json, so add installs once before its checks');
   assert.equal(lines.length, 2);
-  const [added, opened] = await Promise.all(lines.map(stepsOf));
+  const [added, opened] = lines.map(stepsOf);
   const slow = {
     'browser specs': /playwright test .*title-band-moves-window/,
     'the Windows Rust lint': /^pnpm rust:lint:windows$/,

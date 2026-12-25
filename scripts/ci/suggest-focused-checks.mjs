@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn as startProcess, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
@@ -8,12 +8,12 @@ import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment
 import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
-import { batchSteps, isGeneratorStep, orderSteps, sideBySide, stepTier } from '../lib/ci/check-steps.mjs';
+import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
-import { commandName, heavyCommandLine, leasePlan, measuresTime, shareOfMachine, slotCount } from '../lib/heavy-slots.mjs';
+import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
 import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { computeVaultFreshnessDrift, readVaultDocs, staleNodeLines } from '../lib/vault/vault-freshness-drift.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
@@ -429,30 +429,10 @@ function formatDuration(seconds) {
  * ATLAS_FULL_OUTPUT is 1. The slot is outside the watch, so a step that
  * waits its turn behind another session is not taken for a hung one.
  */
-async function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false, lane = null }) {
+function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false }) {
   const watched = silentLimit ? watchedCommandLine(command, silentLimit(command), process.env.ATLAS_FULL_OUTPUT === '1' ? null : newStepLog()) : command;
   const line = inHeavySlot ? heavyCommandLine(watched, commandName(command)) : watched;
-  const options = { cwd, shell: true, stdio: 'inherit', env: { ...process.env, ...shareOfMachine() } };
-  if (spawn !== spawnSync) return (await spawn(line, options)).status ?? 1;
-  // The shell gives way to a wrapped step, so a signal reaches the step and not a shell that ignores it.
-  return startStep(line === command ? line : `exec ${line}`, options, lane);
-}
-
-/** Starts one step and resolves its exit code. In a lane its output is kept for `lane.said`, and `lane.child` can be ended. */
-function startStep(line, options, lane) {
-  if (lane?.ended) return Promise.resolve(1);
-  return new Promise((done) => {
-    const child = startProcess(line, lane ? { ...options, stdio: ['ignore', 'pipe', 'pipe'] } : options);
-    if (lane) {
-      lane.child = child;
-      for (const from of [child.stdout, child.stderr]) from.on('data', (text) => lane.said.push(text));
-    }
-    child.on('error', () => done(1));
-    child.on(lane ? 'close' : 'exit', (status) => {
-      if (lane) lane.child = null;
-      done(status ?? 1);
-    });
-  });
+  return spawn(line, { cwd, shell: true, stdio: 'inherit', env: { ...process.env, ...shareOfMachine() } }).status ?? 1;
 }
 
 /**
@@ -460,16 +440,16 @@ function startStep(line, options, lane) {
  * that failed, and then nothing else ran. A slow-tier step (`stepTier` 3) takes one of the
  * machine's heavy slots (`heavy-slots.mjs`).
  */
-async function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say, lane }) {
+function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say }) {
   if (entry.kind === 'single') {
     const [member] = entry.members;
-    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, lane, inHeavySlot: heavySlots && (stepTier(command) === 3 || member.tier === 3) });
-    if (member.slow && store) return { report: null, ...await runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
+    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (stepTier(command) === 3 || member.tier === 3) });
+    if (member.slow && store) return { report: null, ...runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
     for (const command of member.prepare ?? []) {
-      const code = await run(command);
+      const code = run(command);
       if (code !== 0) return { code, report: null, build: true, rerun: command };
     }
-    return { code: await run(entry.command), report: null, rerun: [...(member.prepare ?? []), entry.command].join(' && ') };
+    return { code: run(entry.command), report: null, rerun: [...(member.prepare ?? []), entry.command].join(' && ') };
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-focused-'));
   try {
@@ -478,7 +458,7 @@ async function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fre
       ? [`--maxWorkers=${BATCH_WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`]
       : [`--test-concurrency=${BATCH_WORKERS}`, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${out}`];
     const command = [entry.prefix, ...entry.flags, ...extra, ...entry.files].join(' ');
-    const code = await runCommandLine(command, { cwd, spawn, silentLimit, lane });
+    const code = runCommandLine(command, { cwd, spawn, silentLimit });
     let text = null;
     try { text = readFileSync(out, 'utf8'); } catch { text = null; }
     const report = text === null ? null
@@ -506,7 +486,7 @@ function describeAge(at, now) {
  * sessions take turns on builds, Rust, browsers and the full suite instead of all at once. It also ends a step that
  * prints nothing past its limit, which counts as a failure.
  */
-export async function runFocusedChecks({
+export function runFocusedChecks({
   commands = [],
   cwd = process.cwd(),
   stdout = process.stdout,
@@ -522,8 +502,6 @@ export async function runFocusedChecks({
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
   env = process.env,
-  // Two lanes hold two heavy slots, so a computer with one runs a step at a time.
-  lanes = spawn === spawnSync && heavySlots && slotCount() > 1,
 } = {}) {
   const runStarted = Date.now();
   if (commands.length === 0) {
@@ -561,17 +539,11 @@ export async function runFocusedChecks({
   let tree = null;
   let generated = null;
   const keyOf = (command, inputs, look) => stepKey(command, inputs, { root: cwd, tree, generated, look });
-  const execute = async (entry, label, lane = null) => {
-    stdout.write(`${lane ? '' : '\n'}[focused-checks] ${label} ${entry.command}\n`);
+  const execute = (entry, label) => {
+    stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
-    const say = (line) => (lane ? lane.said.push(`[focused-checks] ${line}\n`) : stdout.write(`[focused-checks] ${line}\n`));
-    const outcome = await runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say, lane });
-    if (lane) {
-      const said = lane.said.splice(0).join('');
-      if (lane.ended) return false;
-      // Everything a step beside another said comes at once and under its own name.
-      stdout.write(`\n[focused-checks] ended: ${label} ${entry.command}\n${said}`);
-    }
+    const say = (line) => stdout.write(`[focused-checks] ${line}\n`);
+    const outcome = runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say });
     const { code: exitCode, report } = outcome;
     savedSeconds += outcome.saved ?? 0;
     keptParts += outcome.skipped ?? 0;
@@ -612,7 +584,7 @@ export async function runFocusedChecks({
     .map((row) => ({ ...row, inputs: { cache: false }, key: null })));
   let stopped = false;
   for (const [index, entry] of generatorEntries.entries()) {
-    if (await execute(entry, `(generator ${index + 1}/${generatorEntries.length})`)) continue;
+    if (execute(entry, `(generator ${index + 1}/${generatorEntries.length})`)) continue;
     stopped = true;
     break;
   }
@@ -646,13 +618,12 @@ export async function runFocusedChecks({
   // Asked right before the first check that runs the program, so a run that stops earlier builds no Rust.
   let siteDataReady;
   const runsSiteData = siteDataRunner(cwd, testReach);
-  const buildSiteData = async (lane) => {
+  const buildSiteData = () => {
     const refusal = siteDataRefusal(cwd);
     if (refusal === null) return true;
     stdout.write(`\n[focused-checks] (before the first check that runs it) ${refusal}\n`);
     const started = Date.now();
-    const code = await runCommandLine(SITE_DATA_BUILD_COMMAND, { cwd, spawn, silentLimit, lane, inHeavySlot: heavySlots });
-    if (lane?.ended) return false;
+    const code = runCommandLine(SITE_DATA_BUILD_COMMAND, { cwd, spawn, silentLimit, inHeavySlot: heavySlots });
     if (code === 0) {
       stdout.write(`[focused-checks] PASS ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
       return true;
@@ -662,41 +633,15 @@ export async function runFocusedChecks({
     failures.push({ rerun: [SITE_DATA_BUILD_COMMAND], note: silenceNote(SITE_DATA_BUILD_COMMAND, code) });
     return false;
   };
-  let over = false;
-  const runEach = async (list, lane = null) => {
-    for (const entry of list) {
-      if (over) return;
-      if (runsSiteData(entry.command)) {
-        siteDataReady ??= buildSiteData(lane);
-        if (!(await siteDataReady)) {
-          if (keepGoing) continue;
-          over = true;
-          return;
-        }
-      }
-      if (!(await execute(entry, `(${entries.indexOf(entry) + 1}/${entries.length})`, lane)) && (!keepGoing || ended)) {
-        over = true;
-        return;
+  for (const [index, entry] of entries.entries()) {
+    if (runsSiteData(entry.command)) {
+      siteDataReady ??= buildSiteData();
+      if (!siteDataReady) {
+        if (keepGoing) continue;
+        break;
       }
     }
-  };
-  const parts = lanes ? sideBySide(entries, { recentFailures, measuresTime }) : null;
-  if (!parts || parts.rust.length === 0 || parts.rest.length === 0) await runEach(entries);
-  else {
-    await runEach(parts.first);
-    if (!over) stdout.write(`\n[focused-checks] ${parts.rust.length} Rust check(s) beside ${parts.rest.length} other(s)\n`);
-    const both = [parts.rust, parts.rest].map((list) => ({ list, lane: { said: [], child: null, ended: false } }));
-    await Promise.all(both.map(async ({ list, lane }) => {
-      await runEach(list, lane);
-      if (!over) return;
-      // The first failure ends the run, so what still runs beside it is of no use.
-      for (const other of both) {
-        if (other.lane === lane) continue;
-        other.lane.ended = true;
-        other.lane.child?.kill('SIGTERM');
-      }
-    }));
-    await runEach(parts.alone);
+    if (!execute(entry, `(${index + 1}/${entries.length})`) && (!keepGoing || ended)) break;
   }
   if (store && treeScoped.length > 0) {
     const after = {
@@ -755,7 +700,7 @@ const RUN_OPTIONS = ['--run', '--slice', '--wide', '--fresh', '--keep-going'];
 const ALSO_FLAG = '--also=';
 const DELETED_FLAG = '--deleted=';
 
-export async function runSuggestFocusedChecks({
+export function runSuggestFocusedChecks({
   argv = process.argv.slice(2),
   cwd = process.cwd(),
   stdout = process.stdout,
@@ -837,7 +782,7 @@ export async function runSuggestFocusedChecks({
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
     const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
-    const code = await runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
+    const code = runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -911,5 +856,5 @@ focused checks leave a concrete uncovered risk.`;
 }
 
 if (import.meta.main) {
-  process.exitCode = await runSuggestFocusedChecks();
+  process.exitCode = runSuggestFocusedChecks();
 }

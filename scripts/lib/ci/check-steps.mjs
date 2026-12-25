@@ -107,24 +107,6 @@ export function stepTier(command, { recentFailures = new Set() } = {}) {
 
 /** Clippy and the tests of the crates a change touches: slow, yet the proof its author needs first. */
 const CRATE_PROOF = /\bcargo (?:clippy|test)\b|\bpnpm rust:test\b/;
-/** What cargo builds: these wait for each other's lock on the target folder, so they never run at once. */
-const BUILDS_RUST = /\bcargo (?!fmt\b)|\bpnpm (?:rust:|mcp:|test:mcp|test:desktop|catalogue:check)/;
-
-/**
- * The checks of one run in three parts: `first`, the quick static ones and what failed last time, one
- * after another, since most red runs end there; then `rust` beside `rest`; then `alone`, the browser
- * and timing steps, which measure time and are not run beside a build.
- */
-export function sideBySide(entries, { recentFailures = new Set(), measuresTime = () => false } = {}) {
-  const parts = { first: [], rust: [], rest: [], alone: [] };
-  for (const entry of entries) {
-    const tier = Math.min(...entry.members.map((member) => stepTier(member.command, { recentFailures })));
-    const part = measuresTime(entry.command) ? 'alone' : tier <= 1 ? 'first' : BUILDS_RUST.test(entry.command) ? 'rust' : 'rest';
-    parts[part].push(entry);
-  }
-  return parts;
-}
-
 /** Below the slow tier, but a sweep of the whole tree or of the built MCP program. */
 const WHOLE_TREE = /^pnpm (?:knip|test:mcp:[\w:-]+)(?:\s|$)/;
 

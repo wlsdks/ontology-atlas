@@ -229,16 +229,16 @@ describe('the checks runner', () => {
   it('puts only slow steps in a slot, under their own name, and leaves the rest as written', async () => {
     const { runFocusedChecks } = await import('../ci/suggest-focused-checks.mjs');
     const commands = ['pnpm lint', 'pnpm exec vitest run tests/contract/a.test.ts', 'pnpm build', 'cargo test -p vault-document'];
-    const run = async (heavySlots) => {
+    const run = (heavySlots) => {
       const ran = [];
-      await runFocusedChecks({
+      runFocusedChecks({
         commands: commands.map((command) => ({ command })), scripts: {}, store: null, heavySlots, siteDataRefusal: () => null,
         stdout: quiet, spawn(command) { ran.push(command); return { status: 0 }; },
       });
       return ran;
     };
-    assert.deepEqual(await run(false), commands);
-    const leased = await run(true);
+    assert.deepEqual(run(false), commands);
+    const leased = run(true);
     assert.deepEqual(leased.slice(0, 2), commands.slice(0, 2));
     assert.equal(leased[2], heavyCommandLine('pnpm build'));
     assert.equal(leased[3], heavyCommandLine('cargo test -p vault-document'));

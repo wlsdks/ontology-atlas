@@ -14,7 +14,7 @@ const CLIPPY = 'cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --
 const FMT = 'cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
 
 /** Plays the programs: `failing` and `flaky` name specs or crates, `during` runs while they do. */
-async function play({ root }, command, { failing = [], flaky = [], buildCode = 0, during = () => {}, ...extra } = {}) {
+function play({ root }, command, { failing = [], flaky = [], buildCode = 0, during = () => {}, ...extra } = {}) {
   const ran = [];
   const said = [];
   const [row] = splitSlowSteps([{ command }]);
@@ -34,7 +34,7 @@ async function play({ root }, command, { failing = [], flaky = [], buildCode = 0
     }
     return failing.length > 0 ? 1 : 0;
   };
-  const result = await runSlowStep(row, {
+  const result = runSlowStep(row, {
     root, env: {}, store: createPassStore(join(root, '.git/passes')), run, say: (line) => said.push(line),
     snapshotOf: diskSnapshot,
     options: {
@@ -49,53 +49,53 @@ async function play({ root }, command, { failing = [], flaky = [], buildCode = 0
 const SPECS = `${BUILD} && PLAYWRIGHT_STATIC=1 pnpm exec playwright test ${E2E('a')} ${E2E('b')}`;
 
 describe('a browser run', () => {
-  it('starts only the spec files without a kept pass, and after one failure only that file', () => checkout(async (ctx) => {
-    const failed = await play(ctx, SPECS, { failing: [E2E('b')] });
+  it('starts only the spec files without a kept pass, and after one failure only that file', () => checkout((ctx) => {
+    const failed = play(ctx, SPECS, { failing: [E2E('b')] });
     assert.equal(failed.code, 1);
     assert.equal(failed.rerun, `${BUILD} && PLAYWRIGHT_STATIC=1 pnpm exec playwright test ${E2E('b')}`);
     ctx.write(E2E('b'), "import './harness';\n1;\n");
-    const fixed = await play(ctx, SPECS);
+    const fixed = play(ctx, SPECS);
     assert.deepEqual([fixed.code, fixed.specs], [0, [E2E('b')]]);
     assert.match(fixed.said, /skip 1 of 2 spec files/);
-    const again = await play(ctx, SPECS);
+    const again = play(ctx, SPECS);
     assert.deepEqual([again.code, again.ran, again.skipped], [0, [BUILD], 2]);
-    assert.deepEqual((await play(ctx, SPECS, { fresh: true })).specs, [E2E('a'), E2E('b')], '--fresh reads no record');
+    assert.deepEqual(play(ctx, SPECS, { fresh: true }).specs, [E2E('a'), E2E('b')], '--fresh reads no record');
   }));
 
-  it('keeps no pass that needed a retry, sampled time, or whose files changed while it ran', () => checkout(async (ctx) => {
-    await play(ctx, SPECS, { flaky: [E2E('a')] });
-    assert.deepEqual((await play(ctx, SPECS)).specs, [E2E('a')], 'the retried file runs again, the steady one does not');
+  it('keeps no pass that needed a retry, sampled time, or whose files changed while it ran', () => checkout((ctx) => {
+    play(ctx, SPECS, { flaky: [E2E('a')] });
+    assert.deepEqual(play(ctx, SPECS).specs, [E2E('a')], 'the retried file runs again, the steady one does not');
 
     const timed = `PLAYWRIGHT_STATIC=1 pnpm exec playwright test ${E2E('timed')}`;
-    await play(ctx, timed);
-    assert.deepEqual((await play(ctx, timed)).specs, [E2E('timed')]);
+    play(ctx, timed);
+    assert.deepEqual(play(ctx, timed).specs, [E2E('timed')]);
 
     ctx.write('samples/shop/cart.md', 'before\n');
-    await play(ctx, SPECS, { during: () => ctx.write('samples/shop/cart.md', 'during\n') });
+    play(ctx, SPECS, { during: () => ctx.write('samples/shop/cart.md', 'during\n') });
     ctx.write('samples/shop/cart.md', 'before\n');
-    assert.deepEqual((await play(ctx, SPECS)).specs, [E2E('a'), E2E('b')], 'the run did not prove what it started on');
+    assert.deepEqual(play(ctx, SPECS).specs, [E2E('a'), E2E('b')], 'the run did not prove what it started on');
   }));
 
-  it('ends at a failed build without starting a spec', () => checkout(async (ctx) => {
-    const result = await play(ctx, SPECS, { buildCode: 3 });
+  it('ends at a failed build without starting a spec', () => checkout((ctx) => {
+    const result = play(ctx, SPECS, { buildCode: 3 });
     assert.deepEqual([result.code, result.build, result.rerun, result.ran], [3, true, BUILD, [BUILD]]);
   }));
 });
 
 describe('a Rust run', () => {
-  it('lints only the crates a change can reach, and builds nothing when none is left', () => checkout(async (ctx) => {
+  it('lints only the crates a change can reach, and builds nothing when none is left', () => checkout((ctx) => {
     const command = `${MCP} && ${CLIPPY}`;
-    const first = await play(ctx, command);
+    const first = play(ctx, command);
     assert.match(first.ran[1], / -p alone -p base -p climber -p user --all-targets /);
     assert.match(first.said, /^climber counts every file as its input until declared-climbs\.mjs says what this reads: src-tauri\/crates\/climber\/src\/lib\.rs: /m);
-    assert.deepEqual((await play(ctx, command)).ran, []);
+    assert.deepEqual(play(ctx, command).ran, []);
     ctx.write('src-tauri/crates/base/src/lib.rs', 'pub fn base() {}\n');
-    assert.match((await play(ctx, command)).ran[1], / -p base -p climber -p user --all-targets /);
+    assert.match(play(ctx, command).ran[1], / -p base -p climber -p user --all-targets /);
   }));
 
-  it('keeps nothing from a failed lint, which names no crate', () => checkout(async (ctx) => {
-    await play(ctx, CLIPPY, { failing: ['base'] });
-    assert.match((await play(ctx, CLIPPY)).ran[0], / -p alone -p base -p climber -p user /);
+  it('keeps nothing from a failed lint, which names no crate', () => checkout((ctx) => {
+    play(ctx, CLIPPY, { failing: ['base'] });
+    assert.match(play(ctx, CLIPPY).ran[0], / -p alone -p base -p climber -p user /);
   }));
 });
 
