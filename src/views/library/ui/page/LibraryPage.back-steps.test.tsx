@@ -63,7 +63,7 @@ describe('one wiki page opened after another', () => {
     });
     await screen.findByTestId('library-wiki-band');
     for (const name of ['Returns', 'Refunds', 'Returns']) {
-      press(within(screen.getByTestId('library-index')).getByRole('button', { name: new RegExp(`^${name}`) }));
+      press(await within(screen.getByTestId('library-index')).findByRole('button', { name: new RegExp(`^${name}`) }));
       await waitFor(() => expect(screen.getByTestId('library-wiki-title')).toHaveTextContent(name));
       expect(screen.getAllByTestId('library-wiki-band'), 'the notice of the open page alone').toHaveLength(1);
     }

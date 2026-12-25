@@ -28,6 +28,7 @@ pub(crate) const PROGRAM: Program = Program {
         opens_in: OpensIn::LastSeen,
         running_turn: RunningTurn::AsksFromNowOn,
         tool_name: |call| told(call)?.member("toolName")?.word(),
+        never_ran: |_| false,
         limits,
         told_work,
         marks_a_stop: |text| {

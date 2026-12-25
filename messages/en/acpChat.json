@@ -311,7 +311,7 @@
     "failed": "failed",
     "cancelled": "stopped",
     "unfinished": "never finished",
-    "declined": "you denied"
+    "declined": "denied"
   },
   "work": {
     "thinking": "Thinking",

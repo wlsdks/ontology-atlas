@@ -16,12 +16,14 @@ import { RowMenu } from './RowMenu';
 
 /**
  * An agent that installs and signs in by its own guide or a terminal: its chats use the sign-in its program has. `signIn` is what
- * that program just said, and `isSignedOut` whether that was "nobody"; without it the list's own detection speaks.
+ * that program just said, and `isSignedOut` whether that was "nobody"; without it the list's own detection speaks. `isRefused`:
+ * the last chat was refused with that sign-in, whatever the program says of it.
  */
-export function GuidePlate({ entry, signIn, isSignedOut, onAskAgain, onChecked, onOpenChat }: {
+export function GuidePlate({ entry, signIn, isSignedOut, isRefused, onAskAgain, onChecked, onOpenChat }: {
   entry: ChatAgentEntry;
   signIn: SignInWords | null;
   isSignedOut: boolean;
+  isRefused: boolean;
   /** Asks its program once more who is signed in; null where that is not asked. */
   onAskAgain: (() => void) | null;
   onChecked: () => void;
@@ -62,6 +64,7 @@ export function GuidePlate({ entry, signIn, isSignedOut, onAskAgain, onChecked, 
   const { command } = authRepairOf(runtime.id);
   const state = (() => {
     if (signedOut) return t('accounts.signedOut');
+    if (isRefused) return t('accounts.signInAgain');
     if (signIn) return <span className={cn(signIn.tone === 'known' && signIn.text !== null && 'text-[color:var(--color-text-tertiary)]')}>{signIn.text ?? signIn.note}</span>;
     if (asking) return <Asking>{t(`board.chat.${lane.reason}`)}</Asking>;
     return lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${lane.reason}`);
@@ -82,10 +85,12 @@ export function GuidePlate({ entry, signIn, isSignedOut, onAskAgain, onChecked, 
             ? command
               ? t.rich('chat.signInByCommand', { command: () => <Code>{command}</Code> })
               : t('chat.next.signInGuide.body', { agent: entry.label })
+            : isRefused && command
+            ? t.rich('chat.signInAgainByCommand', { command: () => <Code>{command}</Code> })
             : runtime.id === 'codex-acp' ? t('accounts.usage.codex') : null
         }
         press={
-          !signedOut ? null : command ? (
+          !signedOut && !isRefused ? null : command ? (
             <CopyCommand command={command} />
           ) : runtime.website ? (
             <ExternalLink href={runtime.website} testId="app-settings-runtime-install" className={textPressClass({ lead: true })}>{t('board.chatAction.signInGuide')}</ExternalLink>

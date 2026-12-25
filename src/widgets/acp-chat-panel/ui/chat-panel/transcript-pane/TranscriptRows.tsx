@@ -85,7 +85,7 @@ export function TranscriptRows({
         live={liveToolIds.has(row.event.id)}
         still={silent && liveToolIds.has(row.event.id)}
         awaiting={row.event.id === awaitingToolId}
-        declined={declinedToolIds.has(row.event.id)}
+        declined={declinedToolIds.has(row.event.id) || row.event.refused === true}
         stopped={stoppedToolIds.has(row.event.id)}
       />
     );

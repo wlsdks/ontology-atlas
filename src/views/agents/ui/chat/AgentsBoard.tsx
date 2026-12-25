@@ -6,6 +6,7 @@ import type { AgentClientId } from '@/entities/vault-session';
 import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
 import { SETS_UP_IN_APP, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
+import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { cn } from '@/shared/lib/cn';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
@@ -39,6 +40,11 @@ export function AgentsBoard({ list, finding, mcpClients, above, onOpenChat, onOp
   useSheetRequestEndsOnLeave();
   const chats = list?.chats ?? [];
   const accounts = useAgentAccounts({ codex: chats.some((entry) => entry.id === CODEX && entry.runtime.cliPath !== null) });
+  const codexNow = accounts?.codex?.signIn.is;
+  const isCodexRefused = useIsSignInRefused(CODEX);
+  useEffect(() => {
+    if (codexNow === 'signedOut') noteSignIn(CODEX, 'holds');
+  }, [codexNow]);
   const words = useAccountWords(accounts?.nowMs ?? 0);
   const headsId = useId();
   const [adding, setAdding] = useState(false);
@@ -88,6 +94,7 @@ export function AgentsBoard({ list, finding, mcpClients, above, onOpenChat, onOp
               entry={entry}
               signIn={codex ? words.signIn(codex.signIn, null, 'codex') : null}
               isSignedOut={codex?.signIn.is === 'signedOut'}
+              isRefused={isCodexRefused && codex?.signIn.is === 'signedIn'}
               onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
               onChecked={afresh}
               onOpenChat={onOpenChat}
