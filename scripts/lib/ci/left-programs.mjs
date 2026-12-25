@@ -26,9 +26,9 @@ function printed(program, args) {
 }
 
 function listed() {
-  return printed('ps', ['-axo', 'pid=,pgid=,command=']).flatMap((line) => {
-    const [, pid, group, command] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
-    return pid ? [{ pid: Number(pid), group: Number(group), command }] : [];
+  return printed('ps', ['-axo', 'pid=,ppid=,pgid=,command=']).flatMap((line) => {
+    const [, pid, parent, group, command] = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
+    return pid ? [{ pid: Number(pid), parent: Number(parent), group: Number(group), command }] : [];
   });
 }
 
@@ -43,10 +43,24 @@ function workingIn(folder) {
   return found;
 }
 
-/** Those started from a file of `folder`, named one of its files, or work in it. `folder` is a real path. */
+/** Takes in a program whose parent ended. */
+const INIT = 1;
+
+/**
+ * Those started from a file of `folder`, given one of its files, or at work in it, once the run is over.
+ * Whatever the run left has lost its parent, or its parent is left too. A person's shell that looks into
+ * the folder, and what it started there, has a parent elsewhere and is not among them. `folder` is a real path.
+ */
 export function programsOfFolder(folder) {
   const working = workingIn(folder);
-  return listed().filter(({ pid, command }) => pid !== process.pid && (working.has(pid) || command.includes(`${folder}/`)));
+  const there = listed().filter(({ pid, command }) => working.has(pid) || command.includes(`${folder}/`));
+  const left = new Map();
+  for (let found = [{ pid: INIT }]; found.length > 0;) {
+    const parents = new Set(found.map(({ pid }) => pid));
+    found = there.filter(({ pid, parent }) => parents.has(parent) && !left.has(pid));
+    for (const program of found) left.set(program.pid, program);
+  }
+  return [...left.values()];
 }
 
 export function programsOfGroup(group) {

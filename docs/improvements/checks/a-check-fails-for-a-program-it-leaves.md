@@ -24,8 +24,10 @@ Programs of finished tests used about one core of a busy Mac for hours
 A program gets five seconds to end. One that stays makes the run red. Its number and command are printed, and it is
 ended.
 
-Both look only at what they made themselves. A program of another session or of the person has neither
-the folder nor the group, so it is never counted or ended.
+Both look only at what they made themselves. A person can still open the folder of a run, in a shell for example. The
+first version would have ended that shell: a reviewer tried it. So a program of the folder counts only when the program
+that started it is gone, or is left over too. That is so for everything a finished run leaves, and not for
+a shell in an open window.
 
 `AGENTS.md` now says it in one line for every agent, also for programs that are started by hand.
 
@@ -36,6 +38,9 @@ Not measured. Its worth is that the next such test is found on the day it is wri
 All 7,600 Rust tests ran once with the look, and none left a program. A test planted to leave one passed by itself and
 made the run red. Five tests failed for the new folder alone: they filled two files with the first 90 letters of their
 path, and with a longer folder name both files were the same. They now use the end of the path.
+
+Stopping a run by Ctrl-C was one way such programs came to be. We did it twice in the middle of five tests, with the tests
+as they were before their repair: 12 programs stayed each time, and the look found and ended all of them.
 
 The look costs nothing noticeable when no program is left: one listing of the programs and of their folders, about
 0.3 seconds for a Rust run, and one question to the system for any other step.

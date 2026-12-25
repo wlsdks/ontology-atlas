@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { NEXTEST_MISSING, nextestArgs, nextestInstalled, runLeavingNothing } from './rust-test.mjs';
@@ -23,8 +25,6 @@ describe('pnpm rust:test', () => {
   it('fails for a program that outlives the run in its folder, ends it, and leaves one of another run alone', { skip: process.platform === 'win32' }, async (t) => {
     let said = '';
     const run = (script) => runLeavingNothing('/bin/sh', ['-c', script], { error: { write: (text) => { said += text; } }, timeToEndMs: 200, stdio: 'ignore' });
-    const other = spawn('/bin/sh', ['-c', 'exec sleep 60'], { stdio: 'ignore' });
-    t.after(() => other.kill());
     const standIn = 'cd "$TMPDIR"; echo "while :; do sleep 0.05; done" > stand-in.sh; ';
     assert.equal(await run('exit 0'), 0);
     assert.equal(said, '');
@@ -35,7 +35,21 @@ describe('pnpm rust:test', () => {
     said = '';
     assert.equal(await run(`${standIn} (exec sleep 61) & exit 3`), 3, 'the run\'s own failure stays');
     assert.match(said, /\d+: sleep 61$/m, 'known by the folder it works in');
-    assert.equal(other.exitCode ?? other.signalCode, null);
+
+    const handed = path.join(mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-')), 'folder');
+    t.after(() => rmSync(path.dirname(handed), { recursive: true, force: true }));
+    said = '';
+    const running = run(`echo "$TMPDIR" > '${handed}.part'; mv '${handed}.part' '${handed}'; until [ -e "$TMPDIR/go" ]; do sleep 0.02; done; mkdir "$TMPDIR/shut"; : > "$TMPDIR/shut/file"; chmod 000 "$TMPDIR/shut"`);
+    while (!existsSync(handed)) await new Promise((resolve) => setTimeout(resolve, 20));
+    const folder = readFileSync(handed, 'utf8').trim();
+    writeFileSync(path.join(folder, 'log'), '');
+    const looksIn = spawn('/bin/sleep', ['60'], { cwd: folder, stdio: 'ignore' });
+    const reads = spawn('/usr/bin/tail', ['-f', path.join(folder, 'log')], { stdio: 'ignore' });
+    t.after(() => { looksIn.kill(); reads.kill(); chmodSync(path.join(folder, 'shut'), 0o700); rmSync(folder, { recursive: true }); });
+    writeFileSync(path.join(folder, 'go'), '');
+    assert.equal(await running, 0, 'neither a stranger in the folder nor a folder that cannot be removed makes a run red');
+    for (const other of [looksIn, reads]) assert.equal(other.exitCode ?? other.signalCode, null);
+    assert.match(said, /^\[rust:test\] \S+ stays: .*\n$/);
   });
 
   it('installs in every CI job the nextest release the repository requires', () => {

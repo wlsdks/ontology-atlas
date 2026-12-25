@@ -37,17 +37,15 @@ export function nextestArgs(argv) {
   return ['nextest', 'run', '--manifest-path', MANIFEST, ...extra];
 }
 
-const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-
-/** Runs `command` to its end, also when it is told to stop, and resolves its exit code. */
+/** Runs `command` to its end and resolves its exit code. */
 function runToItsEnd(command, args, options) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, options);
-    const forward = (signal) => child.kill(signal);
-    for (const signal of STOP_SIGNALS) process.on(signal, forward);
+    const forward = () => child.kill('SIGTERM');
+    process.on('SIGTERM', forward);
     child.on('error', reject);
     child.on('exit', (code, signal) => {
-      for (const name of STOP_SIGNALS) process.off(name, forward);
+      process.off('SIGTERM', forward);
       resolve(code ?? 128 + constants.signals[signal]);
     });
   });
@@ -62,7 +60,11 @@ export async function runLeavingNothing(command, args, { error = process.stderr,
     if (left.length > 0) error.write(describeLeft(left));
     return code || (left.length > 0 ? 1 : 0);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    try {
+      rmSync(folder, { recursive: true, force: true });
+    } catch (problem) {
+      error.write(`[rust:test] ${folder} stays: ${problem.message}\n`);
+    }
   }
 }
 
@@ -71,6 +73,9 @@ async function main(argv) {
     console.error(NEXTEST_MISSING);
     return 1;
   }
+  // A stop ends nextest, and this process stays to look and clean up. A terminal sends its own to nextest
+  // too, and one more from here would make nextest kill its tests at once.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
   const run = process.platform === 'win32' ? runToItsEnd : runLeavingNothing;
   try {
     return await run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit' });
