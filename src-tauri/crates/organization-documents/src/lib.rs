@@ -55,10 +55,11 @@ pub use folder_read::{
 };
 pub use folder_reading::DocumentReference;
 pub use hand_write::{
-    ChangedFile, CreatedFile, FileNow, FileWrite, HAND_TITLE_MAX_CHARS, HAND_WRITER, HandReceipt,
-    HandRefusal, HandWrite, NAME_NUMBER_LIMIT, NOTES_DIR, NewDocument, NewReading, NewRelation,
-    NewTarget, ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading,
-    new_relation, new_target, note_path, relation_choices, undo_hand_write, version_of,
+    ChangedFile, ClosedPromise, ClosingRequest, CreatedFile, FileNow, FileWrite,
+    HAND_TITLE_MAX_CHARS, HAND_WRITER, HandReceipt, HandRefusal, HandWrite, NAME_NUMBER_LIMIT,
+    NOTES_DIR, NewDocument, NewReading, NewRelation, NewTarget, ReadingRequest, RelationRequest,
+    TargetRequest, close_promise, new_document, new_reading, new_relation, new_target, note_path,
+    relation_choices, undo_hand_write, version_of,
 };
 pub use job_answer::{
     AboutJob, BlankEnd, CaseResult, JobAnswer, JobQuestion, JobStop, LineRefusal, RefusedLine,
@@ -111,7 +112,7 @@ pub use ruling::{
 };
 pub use shape::{
     AnswerKind, Basis, Day, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS,
-    Relation, is_date, plain_number, relation, type_of_document_slug,
+    Relation, STATE, is_date, plain_number, relation, type_of_document_slug,
 };
 pub use signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,

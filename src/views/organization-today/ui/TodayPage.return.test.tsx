@@ -61,3 +61,15 @@ it('does not say nobody decides what a file it could not read may say', () => {
   expect(said()).not.toContain('nobody has said who decides it');
   expect(said()).toContain('the file of who decides it could not be read');
 });
+
+it('offers to record an outcome only for a risk about an open promise', () => {
+  const kept = today.promises;
+  const first = visit();
+  expect(screen.queryByTestId('today-risk-record')).not.toBeNull();
+  first.unmount();
+  today.promises = [];
+  visit();
+  expect(screen.queryByTestId('today-risk-lead')).not.toBeNull();
+  expect(screen.queryByTestId('today-risk-record')).toBeNull();
+  today.promises = kept;
+});

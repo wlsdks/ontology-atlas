@@ -8,8 +8,7 @@ import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-org
 import { controlClass } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { RadioDot, radioRowClass } from '@/shared/ui/fields/radio-row';
-
-import { TypeGlyphSvg } from './TypeGlyphSvg';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 /** A role of the folder a person can have been told by. */
 export interface HandRole {
@@ -110,7 +109,7 @@ export function HowYouKnowFields({
                     data-slug={role.slug}
                     className={cn(HAND_LIST_ROW, by === role.slug && HAND_LIST_ROW_CHECKED)}
                   >
-                    <TypeGlyphSvg type="role" size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
+                    <OrganizationTypeGlyph type="role" />
                     <span className="min-w-0 flex-1 truncate text-body leading-body">{role.title}</span>
                     <RadioDot checked={by === role.slug} />
                   </button>
