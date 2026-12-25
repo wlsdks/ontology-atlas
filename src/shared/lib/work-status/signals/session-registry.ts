@@ -42,8 +42,8 @@ export interface SessionRegistry {
 
 export const EMPTY_SESSION_REGISTRY: SessionRegistry = { next: 1, sessions: [] };
 
-/** The same counter with nobody in it, for another repository. */
-export const forgetSessions = (registry: SessionRegistry): SessionRegistry => ({ next: registry.next, sessions: [] });
+/** The same counter with nobody in it, for another repository. Right after a reload the page may stand on none yet, so what that left stays. */
+export const forgetSessions = (registry: SessionRegistry): SessionRegistry => ({ ...registry, sessions: [] });
 
 /** What is kept of an agent no longer read: which one it was, and no step, question or task of it. */
 const withoutWords = (agent: RunningAgent, line: RunningAgent['line']): RunningAgent => ({

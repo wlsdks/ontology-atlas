@@ -355,6 +355,8 @@ it('hands on the colour of each listed task as it changes, and starts from those
   await desk.refresh();
   expect(desk.hueOf(startedTask.id)).toBe(3);
   desk.keepHue(startedTask.id, 3);
+  desk.keepHue(startedTask.id, null);
+  expect(desk.hueOf(startedTask.id), 'read outside its repository it has no colour to give').toBe(3);
   expect(keepHues).not.toHaveBeenCalled();
   desk.keepHue(startedTask.id, 4);
   expect(keepHues).toHaveBeenCalledExactlyOnceWith({ [startedTask.id]: 4 });

@@ -120,6 +120,11 @@ describe('a reload of the page', () => {
     ]);
   });
 
+  it('waits for the repository, which a reloaded page may read only later', () => {
+    const registry = registerSessions(forgetSessions(reload(before())), [agent(3)], AT);
+    expect(marks(registry)).toEqual([{ pid: 3, key: 'k3', number: 3, hue: 3 }]);
+  });
+
   it('gives a later program under the same pid a number of its own', () => {
     const later = agent(2, { startedAtMs: AT + 60_000 });
     expect(marks(registerSessions(reload(before()), [later], AT))).toEqual([{ pid: 2, key: 'k4', number: 4, hue: 4 }]);

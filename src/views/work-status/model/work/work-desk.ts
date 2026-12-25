@@ -504,10 +504,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (lastLook && lastLook.root !== look.root && boxOf(state.boxes, NEW_TASK).branch !== null) editBox(NEW_TASK, { branch: null });
       lastLook = look;
     },
-    /** A task keeps its colour after its session has left Monitor's list. */
+    /** A task keeps its colour after its session has left Monitor's list, or is read where it has none. */
     hueOf: (task: string): SessionHue => hues.get(task) ?? null,
     keepHue(task: string, hue: SessionHue) {
-      if (hues.get(task) === hue) return;
+      if (hue === null || hues.get(task) === hue) return;
       hues.set(task, hue);
       const listed = [...hues].filter(([id]) => taskOf(id) !== undefined);
       keepHues?.(Object.fromEntries(listed));
