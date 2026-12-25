@@ -8,7 +8,7 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -187,7 +187,31 @@ fn changed_since_parting(
 /// fetch moves the remote branches all of them read; a fetch of another branch renews the file and
 /// says nothing about this one.
 fn last_check(repo_root: &Path) -> Option<f64> {
-    let followed = FollowedBranch::read(repo_root)?;
+    let checked = last_fetch_naming(repo_root, &FollowedBranch::read(repo_root)?)?;
+    u64::try_from(checked.as_millis())
+        .ok()
+        .map(answer_format::number::nearest)
+}
+
+/// When this computer last asked the remote about a branch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LastFetch {
+    /// The branch follows no remote and the repository has no `origin`.
+    NoRemote,
+    NeverRecorded,
+    At(Duration),
+}
+
+/// Of `branch`, whether it is checked out or not: by the remote branch it follows, else the one of
+/// its name on `origin`.
+pub(super) fn last_fetch_of(repo_root: &Path, branch: &str) -> LastFetch {
+    let Some(followed) = FollowedBranch::of(repo_root, branch) else {
+        return LastFetch::NoRemote;
+    };
+    last_fetch_naming(repo_root, &followed).map_or(LastFetch::NeverRecorded, LastFetch::At)
+}
+
+fn last_fetch_naming(repo_root: &Path, followed: &FollowedBranch) -> Option<Duration> {
     let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
     let out = run_git(repo_root, &args).ok().filter(|out| out.success)?;
     let common = PathBuf::from(out.stdout.trim_end_matches(['\n', '\r']));
@@ -205,8 +229,6 @@ fn last_check(repo_root: &Path) -> Option<f64> {
             written.duration_since(UNIX_EPOCH).ok()
         })
         .max()
-        .and_then(|since| u64::try_from(since.as_millis()).ok())
-        .map(answer_format::number::nearest)
 }
 
 /// A line of `FETCH_HEAD` is a commit, a mark and `branch '<name>' of <address>`; a repository with
@@ -230,6 +252,23 @@ impl FollowedBranch {
             .lines()
             .find_map(|line| line.strip_prefix("*\0"))?;
         let (remote, branch) = checked_out.split_once('\0')?;
+        Self::on(repo_root, remote, branch)
+    }
+
+    fn of(repo_root: &Path, branch: &str) -> Option<Self> {
+        let format = "--format=%(upstream:remotename)%00%(upstream:remoteref)";
+        let local = format!("refs/heads/{branch}");
+        let out = run_git(repo_root, &["for-each-ref", format, &local]).ok()?;
+        let follows = out
+            .stdout
+            .lines()
+            .next()
+            .and_then(|line| line.split_once('\0'))
+            .and_then(|(remote, followed)| Self::on(repo_root, remote, followed));
+        follows.or_else(|| Self::on(repo_root, "origin", &local))
+    }
+
+    fn on(repo_root: &Path, remote: &str, branch: &str) -> Option<Self> {
         Some(Self {
             wording: format!("branch '{}' of ", branch.strip_prefix("refs/heads/")?),
             address: comparable_address(&get_remote_url(repo_root, remote).ok()??).to_string(),

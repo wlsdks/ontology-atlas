@@ -8,6 +8,8 @@ export interface GitOperations {
   git_wait: { kind: 'fetch'; input: GitWaitInput; output: Wait; code: never };
   /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
   last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
+  /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
+  merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
 }
 
 export type AskedDocument = {
@@ -93,6 +95,8 @@ export type Count = number;
  */
 export type Doing = "commit" | "pull" | "push" | "fetch" | "file" | "merge" | "settings" | "recheck" | "fix";
 
+export type Fetched = { "kind": "no-remote" } | { "kind": "never-recorded" } | { "kind": "at", at: Moment, };
+
 export type FinishedWork = { sourceRoot: string,
 /**
  * The tip of the integration branch, which a patch is asked with.
@@ -130,6 +134,26 @@ export type LastWorkInput = { vaultPath: AskedVault, };
 
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
 
+export type LookStart = { "kind": "first" } | { "kind": "kept", at: Moment, snapshot: string, base: string, } | { "kind": "gone", at: Moment, } | { "kind": "cut", at: Moment, };
+
+export type MergedSinceInput = { vaultPath: AskedVault,
+/**
+ * The project whose bound code is read; empty for the repository around the folder.
+ */
+projectSlug: string, which: WhichLook, };
+
+export type MergedSinceLook = { sourceRoot: string,
+/**
+ * `null` where the repository has no integration branch, and the checked-out commit is read.
+ */
+branch: string | null,
+/**
+ * Names the bookmark of this repository's branch, to be sent back with the commit seen.
+ */
+line: string, tip: string, start: LookStart, hasBefore: boolean, fetched: Fetched, };
+
+export type MergedSinceRead = { "kind": "read", since: MergedSinceLook, } | { "kind": "unread", why: UnreadWork, };
+
 /**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
  * in `At`.
@@ -150,3 +174,5 @@ export type Waiting = { doing: Doing,
  * `null` for a change that is not Git's own page's, such as a fix or a cleanup of worktrees.
  */
 behind: Doing | null, };
+
+export type WhichLook = "latest" | "before";
