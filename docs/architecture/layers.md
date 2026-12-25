@@ -11,7 +11,7 @@ date: 2026-12-21
 **In one minute.** Atlas's Rust code has four kinds of crate, and each kind has one job:
 **foundation touches** the outside and holds the shared words, **rule decides** with pure functions,
 **service keeps** a part of the present while the app runs, and **program wires** the others into a
-binary. A crate depends only on its own kind or an earlier one, and two service crates never depend
+binary. A fifth, **area**, stands between service and program: app code cut out of the app crate whole (4.4). A crate depends only on its own kind or an earlier one, and two service crates never depend
 on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
 existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
 Now `machine-facts` and `turn-engine` are service crates, and the app crate's modules stand in no cycle
@@ -37,7 +37,7 @@ Record `4ad7e639` and its test stay as they are.
   `src-tauri/crates/source-rules/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
 - The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
-  program; a service crate never depends on a service crate; a rule crate depends on a rule crate
+  area, program; a service crate never depends on a service crate; a rule crate depends on a rule crate
   only along an edge that `RULE_EDGES` lists, where a new one is a line with its reason in the pull request; a program never depends on a program.
 - Rule and service crates carry one lint file that forbids naming a file or a process entry point,
   and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-731`).
@@ -306,8 +306,8 @@ for it, and its manifest, its member line and its dependency line are three more
 - A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
-**Growth inside a module** is held once its crate stands: a crate may not pass 30,000 lines with its tests, and one that is
-above takes no new file; edits always pass. Before that, `pnpm review:facts` tells it. S38 builds both.
+**Growth inside a module** is held once its crate stands: a crate of more than 30,000 lines with its tests takes no new
+file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). S39 builds the rule.
 
 **The legacy list.** `modules` and `edges` of `src-tauri/shrinking-lists.toml` name today's modules and
 their edges. The test fails on a new edge, and on a listed edge that no longer exists until its line is

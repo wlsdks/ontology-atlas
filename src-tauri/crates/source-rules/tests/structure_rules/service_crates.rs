@@ -17,23 +17,23 @@ const PORTS: [(&str, &str); 3] = [
     ("ProgramArguments", "machine-calls"),
 ];
 
-/// The folder of each workspace crate whose manifest says it is a service.
-pub fn folders(workspace: &Path) -> Vec<(String, PathBuf)> {
+/// The folder of each workspace crate whose manifest says it is of `kind`.
+pub fn folders(workspace: &Path, kind: &str) -> Vec<(String, PathBuf)> {
     let entries = fs::read_dir(workspace.join("crates")).expect("the crates");
     let folders = entries.map(|entry| entry.expect("an entry").path());
-    let mut services: Vec<(String, PathBuf)> = folders
+    let mut of_the_kind: Vec<(String, PathBuf)> = folders
         .filter_map(|folder| {
             let manifest: toml::Table = fs::read_to_string(folder.join("Cargo.toml"))
                 .ok()?
                 .parse()
                 .expect("a manifest is TOML");
-            let kind = manifest["package"]["metadata"]["atlas"]["kind"].as_str();
+            let stated = manifest["package"]["metadata"]["atlas"]["kind"].as_str();
             let name = folder.file_name()?.to_str()?.to_string();
-            (kind == Some("service")).then_some((name, folder))
+            (stated == Some(kind)).then_some((name, folder))
         })
         .collect();
-    services.sort();
-    services
+    of_the_kind.sort();
+    of_the_kind
 }
 
 pub fn offences(name: &str, folder: &Path) -> Vec<String> {

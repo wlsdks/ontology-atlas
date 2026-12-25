@@ -1,4 +1,5 @@
-//! R8: the static locks, thread starts and queues without a bound the app crate still holds. A fact
+//! R8: the static locks, thread starts and queues without a bound that the app crate, and the area
+//! crates that were cut from it, still hold. A fact
 //! owner replaces each. `in_place` is not counted: only a command of the handler list calls it, and
 //! R1 already refuses a new one.
 
@@ -14,9 +15,12 @@ use crate::words;
 const APP: &str = "ontology_atlas";
 
 /// `static lock: <module>::<name>`, and for what has no name `<what>: <module> #<number>`.
-pub fn left(modules: &[Module]) -> BTreeSet<String> {
+pub fn left(modules: &[Module], areas: &[String]) -> BTreeSet<String> {
     let mut left = BTreeSet::new();
-    let of_the_app = |module: &&Module| module.path.split("::").next() == Some(APP);
+    let of_the_app = |module: &&Module| {
+        let krate = module.path.split("::").next().unwrap_or_default();
+        krate == APP || areas.iter().any(|area| area == krate)
+    };
     let locked = structs_with_a_lock(modules);
     for module in modules.iter().filter(of_the_app) {
         let mut imports = Imports::default();

@@ -52,7 +52,8 @@ impl Repositories {
     }
 
     fn clone(&self, more: &[&str]) {
-        let from = format!("file://{}", self.at("remote").to_string_lossy());
+        let remote = confined_files::real_path(&self.root.join("remote")).unwrap();
+        let from = format!("file://{}", remote.to_string_lossy());
         let args = [&["clone", "-q"], more, &[&from, "../copy"]].concat();
         self.git("remote", &args);
     }

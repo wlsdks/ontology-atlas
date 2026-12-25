@@ -123,9 +123,9 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37 | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38 | |
 | built in part | S10 | S10: R-ERR-4, R-STATE-2 |
-| not started | S17, S18, S38, S39, S40, S41 | |
+| not started | S17, S18, S39, S40, S41 | |
 | held | S20, S21, S22, S23 | |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -747,7 +747,7 @@ start at once. S32 was dropped.
 
 | | **S38. What guards the app crate's code goes with it** |
 |---|---|
-| Does | before any module leaves: the refusals of `src-tauri/clippy.toml` (a folder opened without a grant, an HTTP body sent outside `llm`, a wait without an end, a signal to a bare process id) hold in every crate that takes the app's code; the check for security surfaces names what the code is, not `src-tauri/src/`; the count of locks and thread starts covers those crates; a crate is tested on the systems its code was tested on. The size rule of [layers.md](layers.md) 4.4 and its line in `pnpm review:facts` |
+| Does | before any module leaves: the refusals of `src-tauri/clippy.toml` (a folder opened without a grant, an HTTP body sent outside `llm`, a wait without an end, a signal to a bare process id) hold in every crate that takes the app's code; the check for security surfaces names what the code is, not `src-tauri/src/`; the count of locks and thread starts covers those crates; a crate is tested on the systems its code was tested on. `pnpm review:facts` says what a change adds to each module of the app crate |
 | Needs | nothing |
 | Fails today | plant `VaultRoot::of_real_path` in a crate beside the app: no lint refuses it; change a file of the grant after a move: no security review is asked |
 | Rollback | revert |
@@ -757,7 +757,7 @@ start at once. S32 was dropped.
 
 | | **S39. The ground and the first crate leave** |
 |---|---|
-| Does | the four helpers go below `app_shell`; the leaves become the ground crate; `llm`, `llm_audit` and `secrets` leave whole. It is the pilot: it is measured before and after by the rows of [layers.md](layers.md) 4.4, and the series stops here if they fail |
+| Does | the four helpers go below `app_shell`; the leaves become the ground crate; `llm`, `llm_audit` and `secrets` leave whole. The size rule of [layers.md](layers.md) 4.4 starts with it, the first crate it can be held to. It is the pilot: it is measured before and after by the rows of [layers.md](layers.md) 4.4, and the series stops here if they fail |
 | Needs | S38, and the measurement of which module costs a build most |
 | Fails today | one line changed in `llm` compiles the whole app before its test runs |
 | Rollback | revert, while nothing later stands on it |
@@ -793,6 +793,7 @@ acceptance, beside its own "Fails today" test.
 | It must show | By |
 |---|---|
 | names on the old handler list fall by exactly the family's count | ratchet R1 |
+| if the family leaves the app crate: every script, workflow and test that names its old path names the new one, and none of them now reads nothing | a search for the old path, in the pull request |
 | hand-written bridge types fall by the family's count; its bridge file is deleted, not emptied | ratchet R2 |
 | no new edge inside the app crate; the family's own edges leave the list | ratchet R11 |
 | every fake of the family goes through the typed helper | the page's type check |
@@ -1568,3 +1569,10 @@ pass the door (S10).
   - It also found that the finer cuts were not needed. A crate of 27,048 lines was then measured: one changed line costs a
     tenth of what it costs in the app.
   - The owner's condition is above the number: what breaks something else is not done, however much it saves.
+- 2026-12-25: S38 as built. A crate cut from the app crate says `kind = "area"` in its manifest, and by that
+  word it is held to what the app is held to.
+  - It has no lint file: Clippy then reads the app's own, so there is no copy to forget. A test refuses the file, and
+    another plants code in such a crate that opens a folder without a grant.
+  - The security review, the count of locks, threads and endless queues, and the tests on macOS and Windows follow the
+    same word. Each was broken on purpose once, and each was caught.
+  - Moved to S39: the size rule. No crate stands yet that it could be held to.
