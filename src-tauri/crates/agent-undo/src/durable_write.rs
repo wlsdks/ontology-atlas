@@ -1,66 +1,56 @@
-//! A store file replaced whole, so a crash leaves the old file or the new one and never a part.
-//!
-//! Local to this crate for now: `confined-files` is getting a shared durable-write helper, and this
-//! one moves onto it once that lands.
+//! How the store writes its files: whole, so that a crash leaves the old one or the new one, and
+//! readable by their owner alone, since they hold copies of notes that may be.
 
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use confined_files::fault_points::{Operation, flush, perform, write_whole};
-use confined_files::is_atlas_temporary;
+use confined_files::fault_points::{Operation, perform};
+use confined_files::{is_atlas_temporary, write_file_durably};
 
-/// The marker in a temporary file's name. A name holding it that this process did not write is
-/// what a crash left, and [`sweep_partials`] removes it when the store is first used.
+/// The marker in the name of a temporary file that an older Atlas wrote. [`sweep_partials`]
+/// removes what a crash left of them when the store is first used.
 const PARTIAL_MARK: &str = ".partial-";
 
-/// Writes `bytes` to a temporary file beside `path`, flushes it to the disk, renames it over
-/// `path`, then flushes the folder so the rename survives a power cut. The folder flush is best
-/// effort: Windows cannot open a folder as a file without backup rights, and NTFS journals the
-/// rename itself.
+/// Replaces `path` with `bytes`, and makes its folder when there is none.
 pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(io::Error::other("a store file has no folder"));
-    };
+    let folder = path
+        .parent()
+        .ok_or_else(|| io::Error::other("a store file has no folder"))?;
     perform(Operation::MakeFolder, folder, || fs::create_dir_all(folder))?;
-    let partial = folder.join(format!(
-        "{}{PARTIAL_MARK}{}-{}",
-        name.to_string_lossy(),
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let written = (|| {
-        let mut file = perform(Operation::Create, &partial, || File::create(&partial))?;
-        write_whole(&mut file, bytes, &partial)?;
-        flush(&partial, || file.sync_all())?;
-        drop(file);
-        perform(Operation::Rename, path, || fs::rename(&partial, path))
-    })();
-    if written.is_err() {
-        let _ = perform(Operation::Remove, &partial, || fs::remove_file(&partial));
-    }
-    written?;
-    flush_folder(folder);
+    // The file is whole either way; without its folder's flush a power cut may bring the old one back.
+    let _ = write_file_durably(path, bytes)?;
     Ok(())
 }
 
-#[cfg(unix)]
-fn flush_folder(folder: &Path) {
-    if let Ok(open) = File::open(folder) {
-        let _ = flush(folder, || open.sync_all());
-    }
+/// Opens the file at `path` to add to its end, and makes it when there is none.
+pub(crate) fn open_to_append(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.create(true).append(true);
+    make_for_its_owner_alone(&mut options);
+    perform(Operation::Create, path, || options.open(path))
 }
 
-#[cfg(not(unix))]
-fn flush_folder(_folder: &Path) {}
+/// Opens an empty file at `path`, whatever was there.
+pub(crate) fn create_empty(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    make_for_its_owner_alone(&mut options);
+    perform(Operation::Create, path, || options.open(path))
+}
 
-/// Removes, from each of `folders`, every temporary file a write of another process left: one
-/// whose name holds [`PARTIAL_MARK`] and names another process, the index's old `.partial` spelling,
-/// and the open turn's mark's. Runs before this process writes there. Returns how many went.
+#[cfg(unix)]
+fn make_for_its_owner_alone(options: &mut OpenOptions) {
+    std::os::unix::fs::OpenOptionsExt::mode(options, 0o600);
+}
+
+/// Windows gives a new file the access list of its folder.
+#[cfg(not(unix))]
+fn make_for_its_owner_alone(_options: &mut OpenOptions) {}
+
+/// Removes, from each of `folders`, every temporary file that an ended write left, in the spelling of
+/// today and in the older ones. Runs before this process writes there. Returns how many went.
 pub(crate) fn sweep_partials(folders: &[&Path]) -> usize {
-    let mine = format!("{PARTIAL_MARK}{}-", std::process::id());
     let mut removed = 0;
     for folder in folders {
         let Ok(entries) = fs::read_dir(folder) else {
@@ -70,7 +60,7 @@ pub(crate) fn sweep_partials(folders: &[&Path]) -> usize {
             let Ok(name) = entry.file_name().into_string() else {
                 continue;
             };
-            let left = (name.contains(PARTIAL_MARK) && !name.contains(&mine))
+            let left = name.contains(PARTIAL_MARK)
                 || name.ends_with(".partial")
                 || is_atlas_temporary(&name);
             let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());

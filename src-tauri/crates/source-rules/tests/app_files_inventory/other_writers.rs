@@ -3,7 +3,9 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 84] = [
+pub const PASSES_ON: [&str; 88] = [
+    "agent_undo::durable_write::create_empty",
+    "agent_undo::durable_write::open_to_append",
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -13,6 +15,7 @@ pub const PASSES_ON: [&str; 84] = [
     "confined_files::durable_write::write_file_durably",
     "confined_files::durable_write::write_file_durably_with",
     "confined_files::format_folders::mark_opened",
+    "confined_files::free_name::rename_to_free_name",
     "confined_files::held_folder::HeldFolder::create_file_checked",
     "confined_files::held_folder::HeldFolder::create_file_with",
     "confined_files::held_folder::HeldFolder::create_first_free_with",
@@ -44,6 +47,7 @@ pub const PASSES_ON: [&str; 84] = [
     "hardened_git::index_copy::OpenIndex::write_to",
     "ontology_atlas::acp::install::node::download_with_progress",
     "ontology_atlas::acp::install::setup::effects::AppEffects::download",
+    "ontology_atlas::acp::isolation::keep_settings",
     "ontology_atlas::acp::isolation::link_credentials",
     "ontology_atlas::agent_setup::stable_copy::fill_temp",
     "ontology_atlas::agent_setup::stable_copy::replace",
