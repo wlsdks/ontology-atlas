@@ -1,0 +1,31 @@
+[package]
+name = "folder-projects"
+version = "0.1.0"
+description = "The projects a picked folder holds, told apart by names and Git's own small files, before any is opened"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The types the page is answered with.
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+# What a build file, a source file and a map's folders are called.
+folder-answers = { path = "../folder-answers" }
+# A repository is known again by a hash of its log's first line, which holds a name and an address.
+sha2 = { version = "0.11.1", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

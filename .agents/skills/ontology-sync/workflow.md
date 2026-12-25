@@ -29,7 +29,12 @@ inside the installed app, or `mcp/src/index.js` from a source checkout) is the
 only write path. If MCP is unavailable in the current session, read the
 vault's Markdown files directly, write nothing to the vault, and tell the
 person the Atlas connection is missing; the app's Connect a coding agent dialog
-restores it. There is no npm-installed `ontology-atlas` command to assume.
+restores it. One exception, in this repository's own `docs/ontology/` alone:
+correct the words of an entry that exists, when the change at hand made them
+wrong or finds them wrong, and its `path` when that change moved the file, in
+the same commit. Leave an entry marked `review_state: human_decides` as it is
+and report it. New entries, links, slugs and every other field wait for the
+server. There is no npm-installed `ontology-atlas` command to assume.
 
 ### 1. Read what's already there (cheap)
 

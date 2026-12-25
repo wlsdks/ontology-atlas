@@ -1,0 +1,136 @@
+//! Stand-in programs that a test writes and then runs under a deadline. macOS checks a new program
+//! file before its first run: 230 ms at rest, over a minute on a busy computer, and for ever when
+//! its checker (`syspolicyd`) crashes meanwhile. So every stand-in is a link to one file that was
+//! checked before, which reads what it does from a file beside it.
+
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::ready;
+
+/// Set only for the first run of the shared file, which then ends before any body.
+const FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
+const FIRST_RUN_LIMIT: Duration = Duration::from_mins(5);
+
+/// A body lies beside its stand-in, or beside what a link leads to.
+const SHARED: &str = "#!/bin/sh
+[ -n \"$ATLAS_STAND_IN_FIRST_RUN\" ] && exit 0
+stand_in=$0
+[ -L \"$stand_in\" ] && stand_in=$(/usr/bin/readlink \"$stand_in\")
+. \"$stand_in.body\"
+";
+
+/// Writes `body` as a `/bin/sh` program at `path`, and as `<path>.body` what it does. A test that moves
+/// the program moves both.
+///
+/// # Panics
+///
+/// When a file cannot be written, or the system never lets the shared program begin.
+pub fn write_stand_in(path: &Path, body: &str) {
+    fs::write(path.with_added_extension("body"), format!("{body}\n")).expect("the body is written");
+    let _ = fs::remove_file(path);
+    let shared = shared_program();
+    if fs::hard_link(&shared, path).is_err() {
+        // Another disk.
+        fs::copy(&shared, path).expect("the stand-in is copied");
+        first_run(path, FIRST_RUN_LIMIT);
+    }
+}
+
+/// Read-only, since a write through any of its links would change them all.
+fn shared_program() -> PathBuf {
+    let folder = ready::of_this_program();
+    let shared = folder.join("stand-in");
+    if !shared.exists() {
+        fs::create_dir_all(folder).expect("a folder for the shared program");
+        let own = folder.join(format!("stand-in-{}", std::process::id()));
+        fs::write(&own, SHARED).expect("the shared program is written");
+        fs::set_permissions(&own, Permissions::from_mode(0o555)).expect("it is runnable");
+        // Refused where another process was first; its file is as good.
+        let _ = fs::hard_link(&own, &shared);
+        let _ = fs::remove_file(&own);
+    }
+    first_run(&shared, FIRST_RUN_LIMIT);
+    shared
+}
+
+#[expect(
+    clippy::panic,
+    reason = "only tests call this, and the message names what holds them"
+)]
+fn first_run(program: &Path, limit: Duration) {
+    let started = Instant::now();
+    let mut run = Command::new(program)
+        .env(FIRST_RUN, "1")
+        .stdin(Stdio::null())
+        .spawn()
+        .expect("the stand-in starts");
+    let ended = loop {
+        if let Some(ended) = run.try_wait().expect("its state") {
+            break ended;
+        }
+        if started.elapsed() >= limit {
+            let _ = run.kill();
+            let _ = run.wait();
+            panic!(
+                "the stand-in {} did not begin within {limit:?}: the system never finished its \
+                 check of a new program (look for a syspolicyd crash report)",
+                program.display()
+            );
+        }
+        thread::sleep(Duration::from_millis(2));
+    };
+    assert!(ended.success(), "the stand-in's first run failed: {ended}");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::MetadataExt;
+
+    use super::*;
+
+    fn said(program: &Path, words: &[&str]) -> String {
+        let out = Command::new(program).args(words).output().expect("it runs");
+        String::from_utf8(out.stdout).expect("text")
+    }
+
+    #[test]
+    fn each_stand_in_does_its_own_and_none_is_a_file_the_system_has_not_seen() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (one, two) = (folder.path().join("one"), folder.path().join("two"));
+        write_stand_in(&one, "echo one \"$1\"");
+        write_stand_in(&two, "echo two; exit 3");
+        assert_eq!(said(&one, &["more"]), "one more\n");
+        assert_eq!(said(&two, &[]), "two\n");
+        let status = Command::new(&two).stdout(Stdio::null()).status();
+        assert_eq!(status.expect("it runs").code(), Some(3));
+        let file = |path: &Path| fs::metadata(path).expect("a file").ino();
+        assert_eq!(file(&one), file(&two), "a new file would be checked anew");
+        write_stand_in(&one, "echo again");
+        assert_eq!(said(&one, &[]), "again\n");
+        assert_eq!(said(&two, &[]), "two\n");
+    }
+
+    #[test]
+    fn a_link_to_a_stand_in_does_the_same() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (real, link) = (folder.path().join("real"), folder.path().join("link"));
+        write_stand_in(&real, "echo real");
+        std::os::unix::fs::symlink(&real, &link).expect("a link");
+        assert_eq!(said(&link, &[]), "real\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "did not begin within")]
+    fn a_first_run_that_never_ends_fails_by_name() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let program = folder.path().join("held");
+        fs::write(&program, "#!/bin/sh\nexec sleep 30\n").expect("the program is written");
+        fs::set_permissions(&program, Permissions::from_mode(0o755)).expect("it is runnable");
+        first_run(&program, Duration::from_millis(300));
+    }
+}

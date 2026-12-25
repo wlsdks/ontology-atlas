@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,changed-file,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,changed-file,confined-files,folder-projects,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
   - "src-tauri/crates/terminal-host/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
@@ -78,6 +78,7 @@ fork.
 | Agent undo | `src/shared/lib/agent-undo/tauri-agent-undo.ts`, `src-tauri/src/agent_undo.rs`, `src-tauri/crates/agent-undo/` | copies the vault's Markdown and two binding files into the app's data folder as an agent turn starts, and puts a turn's write groups back through the person's writer; no Git |
 | API-key agent turn | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src/shared/lib/llm-connection/agent-turn-protocol.ts`, `src-tauri/src/llm/agent_turn/` | runs the conversation's turn with the user's own key or local model: composes each request, sends it after its audit line and runs the tools; the page answers the gate before each tool call and draws the turn's events |
 | API-key agent tools | `src/shared/lib/llm-connection/tauri-vault-agent-tools.ts`, `src-tauri/src/vault_agent_tools.rs` | runs the bundled MCP server per conversation for a granted vault, allowlisted to the construction profile plus `get_constellation`, for the turn Rust runs; the page applies a held write by its id; each reply sent is in the local audit log |
+| A folder of several projects | `src-tauri/src/app_shell/projects_folder.rs`, `src-tauri/src/compositions/projects_folder/`, `src-tauri/crates/folder-projects/` | the native picker, then a look that says which projects the folder holds and grants none (twenty-second exception) |
 | Small features | `src-tauri/src/features.rs` lists them | each one's operations are in its own folder, with no row here (`docs/architecture/small-features.md`) |
 | Work: terminals and agents | `src/shared/lib/started-work/`, `src/shared/lib/terminal-host/`, `src-tauri/src/app_shell/started_work.rs`, `src-tauri/src/app_shell/terminal.rs`, `src-tauri/crates/started-work/`, `src-tauri/crates/{task-changes,changed-file}/`, `src-tauri/crates/terminal-host/` | starts the person's agent, or their shell, in a terminal in a new worktree beside the repository, on a press, and draws it (thirteenth exception); counts what each task changed (fourteenth); macOS only |
 

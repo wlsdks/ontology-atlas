@@ -36,4 +36,7 @@ if ! node --input-type=module -e 'process.exit(import.meta.main ? 0 : 1)' 2>/dev
   exit 1
 fi
 
+# A commit that changes code the map describes looks at that entry; the script holds the why.
+node "$(dirname "$0")/commit-msg-map.mjs" "$msg_file"
+
 exec node "$(dirname "$0")/commit-msg-language.mjs" "$msg_file"

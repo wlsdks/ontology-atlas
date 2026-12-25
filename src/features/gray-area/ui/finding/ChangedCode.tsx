@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { GrayAreaChangedPart } from '@/shared/contract/gray-area';
 import type { GrayAreaLines } from '@/shared/lib/project-source/tauri-gray-area';
+import { CodeLineText } from '@/shared/ui/authored-text/code-line-text';
 
 import { CODE, NOTE, TEXT_ACT, WELL } from '../panel-parts';
 
@@ -20,7 +21,7 @@ function Line({ kind, text }: { kind: keyof typeof INK; text: string }) {
   return (
     <span className={cn('flex gap-2 px-2 py-1.5', INK[kind])}>
       <span className="w-2 shrink-0 select-none">{kind === 'added' ? '+' : kind === 'removed' ? '-' : ''}</span>
-      <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{text || ' '}</span>
+      <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{text ? <CodeLineText line={text} /> : ' '}</span>
     </span>
   );
 }

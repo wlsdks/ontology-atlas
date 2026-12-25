@@ -270,6 +270,7 @@ impl Page {
                 agent_accounts::Accounts::default(),
                 terminal_host::SignIns::default(),
             ))
+            .manage(crate::projects_folder())
             .manage(door)
             .manage(acts::Labels::default())
             .manage(super::PageStreams::default())

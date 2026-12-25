@@ -60,6 +60,16 @@ impl Patch {
         read
     }
 
+    /// Each line as it may be shown: a secret written out in a file with a plain name is hidden.
+    pub(super) fn without_secrets(mut self) -> Self {
+        for (_, text) in self.places.iter_mut().flat_map(|place| &mut place.lines) {
+            if let Some(masked) = secret_text::without_secrets(text) {
+                *text = masked;
+            }
+        }
+        self
+    }
+
     fn head_line(&mut self, line: &str) {
         for start in [
             "old mode ",

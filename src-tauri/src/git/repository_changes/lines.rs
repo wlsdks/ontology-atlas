@@ -109,7 +109,7 @@ impl GitFileLines {
                 ..Self::without(path, stamp, Why::Folded)
             };
         }
-        let (lines, shown) = drawn(&found, MOST_SHOWN);
+        let (lines, shown) = drawn(&found.without_secrets(), MOST_SHOWN);
         Self {
             path: path.to_string(),
             stamp,

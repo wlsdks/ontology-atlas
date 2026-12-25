@@ -550,6 +550,34 @@ fn a_secret_named_path_is_never_read_and_a_long_diff_is_cut() {
     );
 }
 
+/// These lines go on to the agent's provider.
+#[test]
+fn a_secret_written_out_under_a_plain_name_is_hidden_in_the_diff() {
+    let (scratch, vault) = vault_in_repository("recheck-written-out");
+    let settings = scratch.work.join("notes.txt");
+    let below: String = (0..9).map(|line| format!("{line}\n")).collect();
+    fs::write(&settings, format!("API_KEY=swordfish\n{below}")).unwrap();
+    scratch.git(&["add", "notes.txt"]);
+    scratch.git(&["commit", "-qm", "notes"]);
+    let commit = scratch.git(&["rev-parse", "HEAD"]);
+    let changed = format!("API_KEY=swordfish\n{below}DB_PASSWORD=hunter2\n");
+    fs::write(&settings, changed).unwrap();
+    scratch.git(&["commit", "-qam", "more notes"]);
+    let request = RecheckDiffRequest {
+        commit,
+        path: "notes.txt".into(),
+        earlier_names: Vec::new(),
+        source: None,
+    };
+    let diffs = git_recheck_diffs(vault, vec![request], 40).unwrap();
+    let diff = diffs[0].diff.as_deref().unwrap();
+    assert!(diff.contains("+DB_PASSWORD=••••"), "{diff}");
+    assert!(
+        !diff.contains("hunter2") && !diff.contains("swordfish"),
+        "{diff}"
+    );
+}
+
 #[test]
 fn a_mark_stands_only_while_it_names_a_commit_here_and_the_document_is_unchanged_since() {
     let (scratch, vault) = vault_in_repository("recheck-marks");

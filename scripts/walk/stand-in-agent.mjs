@@ -11,6 +11,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 
 const ANSWER = { lines: 6, everyMs: 60 };
 const SLOW_ANSWER = { lines: 60, everyMs: 1000 };
