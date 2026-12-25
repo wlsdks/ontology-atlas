@@ -14,6 +14,7 @@ import { watchDroppedFiles } from '@/widgets/terminal';
 import type { StartBox as Box } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
 import { useAge } from '../sessions/use-age';
+import { AccountsLink } from './AccountsLink';
 import { useRefusalWords } from './use-refusal-words';
 import { FOCUS_CLASS } from './work-classes';
 
@@ -152,6 +153,7 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
       >
         {says ?? t('keeps')}
       </p>
+      {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
     </div>
   );
 }

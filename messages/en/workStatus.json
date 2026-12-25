@@ -515,22 +515,26 @@
     "signedOut": "After Start, you sign in in {agent} first.",
     "startSwitched": "Start with the new account",
     "pickOne": "The account this project used is not on the list.",
-    "gone": "This task cannot go on: the folder of {whose, select, computer {your terminal's account} other {the {name} account}} is not there",
-    "noConversation": "This conversation is not in the account's folder",
+    "gone": "This task cannot go on: the folder of {whose, select, computer {your terminal's account} other {the {name} account}} is not there.",
+    "noConversation": "This task cannot go on: this conversation is not in the account's folder.",
     "checking": "Checking the account",
     "notStarted": "Nothing was started. What you typed is kept.",
-    "notChecked": "The account could not be checked, so nothing was started",
-    "otherAccount": "{now, select, none {Another account} other {{now}}} is signed in instead of {listed, select, none {this account} other {{listed}}}, so nothing was started",
-    "keyUsed": "Claude Code uses {name, select, none {another key} apiKeyHelper {the apiKeyHelper of the settings} other {{name}}} before this sign-in, so nothing was started",
-    "noProgram": "The program `claude` was not found",
-    "tooOld": "The account can be checked from Claude Code 2.1.317 on. Nothing was started",
-    "scriptDecides": "Your `claude` is a script that opens another folder, so nothing was started",
+    "notChecked": "The account could not be checked, so nothing was started.",
+    "otherAccount": "{now, select, none {Another account} other {{now}}} is signed in instead of {listed, select, none {this account} other {{listed}}}, so nothing was started.",
+    "keyUsed": "Claude Code uses {name, select, none {another key} apiKeyHelper {the apiKeyHelper of the settings} other {{name}}} before this sign-in, so nothing was started.",
+    "noProgram": "The program claude was not found, so nothing was started.",
+    "tooOld": "Claude Code is older than 2.1.317, so the account could not be checked and nothing was started. Update it, then try again.",
+    "scriptDecides": "Your claude is a script that opens another folder, so nothing was started.",
     "removed": "Claude Code no longer has this conversation. Continue begins a new one.",
     "tryAgain": "Try again",
     "goneKept": "This task's folder and branch are still here.",
     "manage": "Manage accounts",
     "usageFiveHour": "5h {percent, number}%",
-    "usageWeekly": "Week {percent, number}%"
+    "usageWeekly": "Week {percent, number}%",
+    "folderGone": "The account's folder is not there, so nothing was started.",
+    "notListed": "The chosen account is not on the list, so nothing was started.",
+    "textKept": "What you typed is kept.",
+    "both": "{first} {then}"
   },
   "startWork": {
     "screen": "Work",
@@ -673,8 +677,8 @@
       "unknown": "Atlas cannot tell right now where the folder of this task is. That does not mean it is gone. Atlas keeps looking, and Continue comes back once it is found.",
       "repositoryNotFound": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at this place, you can continue.",
       "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue.",
-      "notBegun": "Atlas closed before this task could start. It has no folder; only the branch below is left. Take it off the list and start a new task.",
-      "notBegunNothingLeft": "Atlas closed before this task could start, and nothing of it is left. Take it off the list and start a new task."
+      "notBegun": "This task never started. It has no folder; only the branch below is left. Take it off the list and start a new task.",
+      "notBegunNothingLeft": "This task never started, and nothing of it is left. Take it off the list and start a new task."
     },
     "placeWord": {
       "gone": "Folder not in place",
@@ -696,6 +700,6 @@
     "notKept": "After a restart of Atlas this task is not in the list. Its folder and branch stay.",
     "agentEndedUnknown": "Claude Code ended. Continue opens it again in this folder. If there was no conversation yet, write there again what to do.",
     "runsElsewhere": "Claude Code is already running in this folder, in another terminal or app. End it there, and you can continue here.",
-    "neverBegan": "Atlas closed before Claude Code started here, so the setup may be unfinished and your message was not sent. Continue starts Claude Code in this folder."
+    "neverBegan": "Claude Code has not started in this task yet. What you typed was not kept, and the setup may be unfinished. Continue starts Claude Code in this folder; type what to do there again."
   }
 }

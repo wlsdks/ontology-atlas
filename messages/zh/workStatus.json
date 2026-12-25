@@ -515,22 +515,26 @@
     "signedOut": "开始后，先在 {agent} 中登录。",
     "startSwitched": "使用更改后的账户开始",
     "pickOne": "此项目使用的账户不在列表中。",
-    "gone": "{whose, select, computer {终端账户} other {{name} 账户}}的文件夹不存在，因此无法继续",
-    "noConversation": "此对话不在该账户的文件夹中",
+    "gone": "{whose, select, computer {终端账户} other {{name} 账户}}的文件夹不存在，因此无法继续。",
+    "noConversation": "此对话不在该账户的文件夹中，因此无法继续。",
     "checking": "正在检查账户",
     "notStarted": "尚未开始。你输入的内容仍然保留。",
-    "notChecked": "无法检查账户，因此没有开始",
-    "otherAccount": "当前登录的是{now, select, none {其他账户} other { {now}}}，而不是{listed, select, none {此账户} other { {listed}}}，因此没有开始",
-    "keyUsed": "Claude Code 会先使用{name, select, none {其他密钥} apiKeyHelper {设置中的 apiKeyHelper} other { {name}}}，而不是此登录，因此没有开始",
-    "noProgram": "找不到程序 `claude`",
-    "tooOld": "从 Claude Code 2.1.317 起才能检查账户。没有开始",
-    "scriptDecides": "你的 `claude` 是会打开其他文件夹的脚本，因此没有开始",
+    "notChecked": "无法检查账户，因此没有开始。",
+    "otherAccount": "当前登录的是{now, select, none {其他账户} other { {now}}}，而不是{listed, select, none {此账户} other { {listed}}}，因此没有开始。",
+    "keyUsed": "Claude Code 会先使用{name, select, none {其他密钥} apiKeyHelper {设置中的 apiKeyHelper} other { {name}}}，而不是此登录，因此没有开始。",
+    "noProgram": "找不到程序 claude，因此没有开始。",
+    "tooOld": "Claude Code 低于 2.1.317，无法检查账户，因此没有开始。请更新后重试。",
+    "scriptDecides": "你的 claude 是会打开其他文件夹的脚本，因此没有开始。",
     "removed": "Claude Code 中已没有此对话。继续会开始新的对话。",
     "tryAgain": "重试",
     "goneKept": "此任务的文件夹和分支仍然保留。",
     "manage": "管理账户",
     "usageFiveHour": "5 小时 {percent, number}%",
-    "usageWeekly": "每周 {percent, number}%"
+    "usageWeekly": "每周 {percent, number}%",
+    "folderGone": "账户的文件夹不存在，因此没有开始。",
+    "notListed": "所选账户不在列表中，因此没有开始。",
+    "textKept": "你输入的内容仍然保留。",
+    "both": "{first}{then}"
   },
   "startWork": {
     "screen": "工作",
@@ -673,8 +677,8 @@
       "unknown": "现在无法确认这个任务的文件夹在哪里。这并不表示它不在了。Atlas 会继续确认，找到后就能继续。",
       "repositoryNotFound": "没有找到这个任务的仓库。它可能被移动了，或者磁盘没有连接。它回到下面的位置后就能继续。",
       "notGranted": "Atlas 已不能打开这个仓库。重新选择它的文件夹就能继续。",
-      "notBegun": "Atlas 关闭了，因此这个任务没能开始。文件夹不存在，只留下了下面的分支。请从列表中移除，然后开始新任务。",
-      "notBegunNothingLeft": "Atlas 关闭了，因此这个任务没能开始，也没有留下任何东西。请从列表中移除，然后开始新任务。"
+      "notBegun": "这个任务没有开始。文件夹不存在，只留下了下面的分支。请从列表中移除，然后开始新任务。",
+      "notBegunNothingLeft": "这个任务没有开始，也没有留下任何东西。请从列表中移除，然后开始新任务。"
     },
     "placeWord": {
       "gone": "文件夹不在原位",
@@ -696,6 +700,6 @@
     "notKept": "重新打开 Atlas 后，这个任务不会在列表中。文件夹和分支会保留。",
     "agentEndedUnknown": "Claude Code 已结束。点“继续”会在这个文件夹里重新打开。如果之前还没有对话，请在那里重新写下要做的事。",
     "runsElsewhere": "Claude Code 正在另一个终端或应用中，在这个文件夹里运行。在那里结束后，就可以在这里继续。",
-    "neverBegan": "Atlas 在 Claude Code 启动之前就关闭了，因此文件夹的准备工作可能没有完成，你写的内容也没有发送。按“继续”会在这个文件夹中启动 Claude Code。"
+    "neverBegan": "这个任务中 Claude Code 还没有启动。你写的内容没有保留，文件夹的准备工作也可能没有完成。按“继续”会在这个文件夹中启动 Claude Code，请在那里重新写下要做的事。"
   }
 }

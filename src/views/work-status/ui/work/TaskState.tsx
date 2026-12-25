@@ -112,6 +112,9 @@ export function TaskState({ task, session, isStopping, stayedListed, endedAtMs, 
     if (hasEnded(task)) {
       const lost = lostPlaceOf(task);
       if (lost) return <span className="truncate">{placeWords(task, lost).short}</span>;
+      const check = task.account?.check;
+      if (check?.is === 'running') return <span className="truncate">{t('taskAccount.checking')}</span>;
+      if ((check?.is === 'refused' && task.holdsMessage) || (task.fromEarlierRun === 'noAgentOpened' && !elsewhere)) return <span className="truncate text-[color:var(--workshop-act-text)]">{t('startWork.notStarted')}</span>;
       // Its program runs on, so one that rests has not finished.
       if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionState session={elsewhere} workingSinceMs={null} nowMs={nowMs} /> : <span className="truncate">{t('startWork.runs')}</span>;
       // One of an earlier run: when it stopped is not known, when it began is.

@@ -17,10 +17,11 @@ import { HeadQuestion } from './HeadQuestion';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
+import { AccountsLink } from './AccountsLink';
 import { TaskMark } from './TaskMark';
 import { TaskBox } from './TaskBox';
 import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
-import { isAboutPlace, useRefusalWords } from './use-refusal-words';
+import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
 const QUIET_CLASS = 'flex-none text-[color:var(--color-text-secondary)]';
@@ -178,11 +179,15 @@ function TaskName({ task, name, desk, onRefused }: { task: StartedTask; name: st
 
 function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: Omit<TaskStageProps, 'hue'> & { tab: string; shown: TaskTerminal | null; idPrefix: string }) {
   const t = useTranslations('workStatus.startWork');
+  const ofAccount = useTranslations('workStatus.taskAccount');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
   const lost = hasEnded(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
-  const refused = refusal === null || (lost && isAboutPlace(refusal)) ? null : wordsOf(refusal);
+  const accountWords = useAccountWords();
+  const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
+  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || !account.isAtFault)));
+  const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
   const isAnswered = isListed || (shown !== null && state.answered.has(shown.id));
@@ -192,6 +197,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
     task.canContinue && !isElsewhere ? (
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
     ) : null;
+  const tryAccount = !account?.isAtFault ? null : <span className="flex flex-none gap-2">{again(ofAccount('tryAgain'))}<AccountsLink /></span>;
   const stillRun = state.stillRun[task.id] ?? 0;
 
   const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={linesOf(task.leftBefore, { folder: t('folder'), branch: t('branch') })} /> : null;
@@ -222,9 +228,9 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
       {leftBefore}
       {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
       <RestingStage
-        text={place?.text ?? refused ?? (isElsewhere || task.fromEarlierRun === null ? endedWords : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : 'resting'))}
+        text={place?.text ?? refused ?? account?.text ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : 'resting'))}
         lines={place?.lines ?? words ?? what}
-        action={place ? placeAction : <span className="flex gap-2">{copy}{again(t('continue'))}</span>}
+        action={place ? placeAction : account ? tryAccount : <span className="flex gap-2">{copy}{again(t('continue'))}</span>}
       />
       {otherConversation}
       </>
@@ -246,7 +252,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isMissing ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={again(t('again'))} /> : ended && shown.kind === 'claude' ? (
+      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : isMissing ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={again(t('again'))} /> : ended && shown.kind === 'claude' ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words} action={<>{copy}{again(t('continue'))}</>} />
       ) : null}
     </>
