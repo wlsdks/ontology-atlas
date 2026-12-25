@@ -39,10 +39,12 @@ const base = git(root, 'rev-parse', 'HEAD');
 const known = (paths, from = base) => knownAgainst(from, paths, { root });
 
 test('a manifest edit leaves the program as it was unless it reaches a setting the program is built with', () => {
-  put(MANIFEST, manifest({ version: '1.1.0', dev: 'full' }));
+  put(MANIFEST, manifest({ version: '1.1.0' }));
   assert.deepEqual(known([MANIFEST]).sameProgram, [MANIFEST]);
-  put(MANIFEST, manifest({ release: '3' }));
-  assert.deepEqual(known([MANIFEST]).sameProgram, []);
+  for (const setting of [{ release: '3' }, { dev: 'full' }]) {
+    put(MANIFEST, manifest(setting));
+    assert.deepEqual(known([MANIFEST]).sameProgram, [], Object.keys(setting)[0]);
+  }
 });
 
 test('a lock edit leaves the program as it was unless it moves a package the program links', () => {
