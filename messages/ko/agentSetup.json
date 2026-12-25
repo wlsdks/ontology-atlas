@@ -1,6 +1,7 @@
 {
   "card": {
     "title": "Claude를 준비하면 여기서 답해요",
+    "titleOnAgents": "대화하려면 Claude를 준비해 주세요",
     "factFound": "{thing}: 이 컴퓨터에 있음",
     "factMissing": "{thing}: 아직 없음",
     "factUpdate": "{thing}: 보안 업데이트 필요",

@@ -1,6 +1,7 @@
 {
   "card": {
     "title": "Set up Claude and it answers here",
+    "titleOnAgents": "Set up Claude to chat with it",
     "factFound": "{thing}: on this computer",
     "factMissing": "{thing}: not yet",
     "factUpdate": "{thing}: needs a security update",

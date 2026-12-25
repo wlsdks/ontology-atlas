@@ -1,6 +1,7 @@
 {
   "card": {
     "title": "准备好 Claude 后，它会在这里回答",
+    "titleOnAgents": "准备好 Claude 就能对话",
     "factFound": "{thing}：已在这台电脑上",
     "factMissing": "{thing}：尚未就绪",
     "factUpdate": "{thing}：需要安全更新",

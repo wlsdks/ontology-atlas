@@ -58,7 +58,7 @@ export function AgentSetupCard({
   onFacts?: (facts: SetupPlan['facts']) => void;
   /** A press on the map for this setup opens the sheet here. */
   opensOnRequest?: boolean;
-  /** Beside a chat the card ends in the way to Agents: that is where people sign in. */
+  /** Beside a chat, where Claude will answer: the card ends in the way to Agents, where people sign in. */
   signsInOnAgents?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
@@ -116,7 +116,7 @@ export function AgentSetupCard({
     );
   }
   if (phase.kind === 'ready' && !onOpenChat) return removal;
-  const title = phase.kind === 'installing' ? 'titleInstalling' : phase.kind === 'waiting' ? 'titleWaiting' : phase.kind === 'ready' ? 'titleReady' : 'title';
+  const title = phase.kind === 'installing' ? 'titleInstalling' : phase.kind === 'waiting' ? 'titleWaiting' : phase.kind === 'ready' ? 'titleReady' : signsInOnAgents ? 'title' : 'titleOnAgents';
   return (
     <>
       <section

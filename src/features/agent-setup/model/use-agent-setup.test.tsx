@@ -888,11 +888,19 @@ describe('AgentSetupCard, stopped', () => {
     expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(en.agentSetup.signOut.done);
   });
 
+  it('says on Agents that Claude is set up to chat, not that it answers there', async () => {
+    render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" deps={fakeComputer(signInOnly).deps} /></IntlProvider>);
+    await settle();
+    expect(screen.getByTestId('agent-setup-card')).toHaveTextContent(en.agentSetup.card.titleOnAgents);
+    expect(screen.getByTestId('agent-setup-card')).not.toHaveTextContent(en.agentSetup.card.title);
+  });
+
   it('beside a chat ends in the way to Agents, never in the ways to sign in', async () => {
     const { deps } = fakeComputer(signInOnly);
     render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" signsInOnAgents deps={deps} /></IntlProvider>);
     await settle();
     expect(screen.getByTestId('connect-in-agents')).toHaveTextContent(en.agentSetup.inAgents.open);
+    expect(screen.getByTestId('agent-setup-card')).toHaveTextContent(en.agentSetup.card.title);
     expect(screen.queryByTestId('sign-in-ways')).toBeNull();
   });
 
