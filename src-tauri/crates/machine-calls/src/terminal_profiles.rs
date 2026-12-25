@@ -5,27 +5,27 @@
 use std::path::{Path, PathBuf};
 
 /// Below the person's home folder.
-pub(crate) const TERMINAL_PROFILE_ROOT: &[&str] =
+pub const TERMINAL_PROFILE_ROOT: &[&str] =
     &["Library", "Application Support", "orca", "claude-profiles"];
 
 /// Bounds the homes one session read searches.
-pub(crate) const MAX_TERMINAL_PROFILES: usize = 16;
+pub const MAX_TERMINAL_PROFILES: usize = 16;
 
 /// `<root>/<profile>/home` folders that exist, sorted so the reads are stable; links are not
 /// followed.
 #[cfg(target_os = "macos")]
-pub(crate) fn terminal_profile_homes(home: &Path) -> Vec<PathBuf> {
+pub fn terminal_profile_homes(home: &Path) -> Vec<PathBuf> {
     counted_terminal_profile_homes(home).homes
 }
 
 /// The first `MAX_TERMINAL_PROFILES` homes and how many more there are.
-pub(crate) struct ProfileHomes {
+pub struct ProfileHomes {
     pub homes: Vec<PathBuf>,
     pub not_read: usize,
 }
 
 /// As `terminal_profile_homes`, counting the homes past the cap. One listing of one fixed folder.
-pub(crate) fn counted_terminal_profile_homes(home: &Path) -> ProfileHomes {
+pub fn counted_terminal_profile_homes(home: &Path) -> ProfileHomes {
     let root = TERMINAL_PROFILE_ROOT
         .iter()
         .fold(home.to_path_buf(), |path, part| path.join(part));

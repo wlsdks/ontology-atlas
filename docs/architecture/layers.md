@@ -339,14 +339,14 @@ which go down first. Lines are of 2026-12-25 with tests; the names are working n
 | upkeep | `workarounds`, `gray_area` | 12,464 | library, Git review, kept beside a vault, open vault |
 | the vault's agent | `vault_agent_tools`, `jev`, and `agent_turn` with `folder_side` of `llm` | 20,205 | Git review, model calls, kept beside a vault, open vault |
 | agent hosting | `acp` | 27,034 | upkeep, library, Git review, model calls, kept beside a vault, open vault |
-| work screen | `work_status`, `terminal_profiles` | 37,667 | agent hosting, Git review, open vault |
+| work screen | `work_status` | 37,619 | agent hosting, Git review, open vault |
 | harness | `harness_improve`, `harness_scopes`, `harness_conflicts` | 22,725 | work screen, Git review, kept beside a vault, open vault |
 | vault screens | `open_vault`, `source_search`, `automations`, `organization` | 19,561 | harness, work screen, Git review, kept beside a vault, open vault |
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window and
-finds the home folder is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
+finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.

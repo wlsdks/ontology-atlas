@@ -689,7 +689,7 @@ start at once. S32 was dropped.
 | `rfc3339` | `iso-time` | S09's resolver, if it is reopened |
 | `child_process` | `machine-calls` | S07, with the Git runner |
 | `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
-| `terminal_profiles` | `agent-facts` | S09's resolver, if it is reopened |
+| `terminal_profiles` | `machine-calls`, beside `home` | S40, before the areas that read it leave |
 | `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
 | `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
 

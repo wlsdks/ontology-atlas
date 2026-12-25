@@ -69,8 +69,6 @@ mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
-#[cfg(any(target_os = "macos", test))]
-mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
 #[cfg(test)]
@@ -474,7 +472,10 @@ pub fn run() {
                 accounts.keep_in(&store.join("agent-accounts"));
                 #[cfg(target_os = "macos")]
                 if let Some(home) = crate::home::home_folder() {
-                    accounts.look_in(home, terminal_profiles::terminal_profile_homes);
+                    accounts.look_in(
+                        home,
+                        machine_calls::terminal_profiles::terminal_profile_homes,
+                    );
                 }
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
