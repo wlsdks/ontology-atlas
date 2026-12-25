@@ -1,4 +1,4 @@
-//! A document, a relation and a measure's value made by hand, against a copy of a committed fixture
+//! A document, a relation, a measure's value and the end of a promise made by hand, against a copy of a committed fixture
 //! folder: what each rule writes, what the folder then reads, every refusal, and Undo.
 
 #![expect(
@@ -17,11 +17,12 @@ use std::sync::LazyLock;
 use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
-    AnswerKind, Day, DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal,
-    HandWrite, MeasureVerdictKind, MeasureWord, OrganizationDocument, READ_LOG_PATH, RELATIONS,
-    ReadingRequest, RelationRequest, SourceText, TargetBound, TargetRequest, judge_folder,
-    new_document, new_reading, new_relation, new_target, organization_measures, overview,
-    read_folder, read_log_sources, relation, relation_choices, undo_hand_write,
+    AnswerKind, ClosingRequest, Day, DocumentType, FileNow, FileWrite, FolderRead, HandReceipt,
+    HandRefusal, HandWrite, MeasureVerdictKind, MeasureWord, OrganizationDocument, READ_LOG_PATH,
+    RELATIONS, ReadingRequest, RelationRequest, SourceText, TargetBound, TargetRequest,
+    close_promise, judge_folder, new_document, new_reading, new_relation, new_target,
+    organization_measures, organization_today, overview, read_folder, read_log_sources, relation,
+    relation_choices, undo_hand_write,
 };
 
 const TODAY: &str = "2026-12-05";
@@ -736,19 +737,20 @@ fn undo_gives_back_the_three_files_byte_for_byte_and_after_an_outside_edit_chang
     let receipt = made.write.receipt();
     assert_eq!((receipt.created.len(), receipt.changed.len()), (1, 2));
 
-    // The note and the document are checked by their whole version; the log, which only grows,
-    // by its written stretch still sitting where it was written.
-    for (edited, before_the_stretch) in [
+    // The note and the document are checked by their whole version; the log, which other entries
+    // join and leave, by the entry the write added.
+    for (edited, is_log) in [
         (made.note.clone(), false),
         (format!("{LEAD}.md"), false),
         (READ_LOG_PATH.to_string(), true),
     ] {
         let original = folder.text(&edited).unwrap();
-        let changed = if before_the_stretch {
-            format!("# {original}")
+        let changed = if is_log {
+            original.replace("| person", "| somebody")
         } else {
             format!("{original} ")
         };
+        assert_ne!(changed, original);
         std::fs::write(folder.root.join(&edited), changed).unwrap();
         assert_eq!(
             folder.undo(&receipt),
@@ -1619,4 +1621,192 @@ fn a_then_across_two_processes_is_refused_at_the_form_with_the_order_rule_s_code
         ),
         ["then-across-processes"]
     );
+}
+
+const LEDGER_ACCESS: &str = "organization/commitments/ledger-access";
+const LEDGER_SENTENCE: &str = "I opened the ledger with my own login.";
+
+/// The ledger access the fixture promised on 2026-11-12, seen to have come.
+fn seen_ledger_access() -> ClosingRequest<'static> {
+    ClosingRequest {
+        promise: LEDGER_ACCESS,
+        state: "done",
+        basis: "seen",
+        by: None,
+        when: "2026-12-04",
+        sentence: LEDGER_SENTENCE,
+        today: &REQUEST_DAY,
+    }
+}
+
+/// The open promises Today lists, and whether its risks name the ledger access.
+fn promises_today(folder: &FolderRead) -> (Vec<String>, bool) {
+    let shown = organization_today(folder, &REQUEST_DAY, None, None);
+    let promises = shown
+        .promises
+        .iter()
+        .map(|promise| promise.commitment.slug.clone())
+        .collect();
+    let is_a_risk = shown
+        .risks
+        .iter()
+        .flat_map(|risk| &risk.about)
+        .any(|about| about.slug == LEDGER_ACCESS);
+    (promises, is_a_risk)
+}
+
+#[test]
+fn a_promise_closed_by_hand_leaves_today_and_comes_back_with_undo() {
+    for state in ["done", "dropped"] {
+        let folder = Folder::copy();
+        let path = format!("{LEDGER_ACCESS}.md");
+        let document_before = folder.text(&path).unwrap();
+        let before = promises_today(&folder.read());
+        assert!(before.0.contains(&LEDGER_ACCESS.to_string()) && before.1);
+
+        let request = ClosingRequest {
+            state,
+            ..seen_ledger_access()
+        };
+        let made = close_promise(&folder.read(), None, &request, folder.taken()).unwrap();
+        folder.apply(&made.write);
+        let document = folder.text(&path).unwrap();
+        let claim = format!(
+            "  - says: state\n    value: \"{state}\"\n    basis: seen\n    when: 2026-12-04\n    source: {}\n    quote: \"{LEDGER_SENTENCE}\"\n",
+            made.note
+        );
+        assert_eq!(document.matches(&claim).count(), 1);
+        assert_eq!(document.replace(&claim, ""), document_before);
+        let after = promises_today(&folder.read());
+        assert!(!after.0.contains(&LEDGER_ACCESS.to_string()) && !after.1);
+        assert_eq!(after.0.len(), before.0.len() - 1, "only this one left");
+
+        folder.apply(&folder.undo(&made.write.receipt()).unwrap());
+        assert_eq!(folder.text(&path).unwrap(), document_before);
+        assert_eq!(promises_today(&folder.read()), before);
+    }
+}
+
+#[test]
+fn two_hand_writes_are_undone_in_either_order_and_neither_is_undone_twice() {
+    for first_undone in [0, 1] {
+        let folder = Folder::copy();
+        std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+        let paths = [LEDGER_ACCESS, LEAD].map(|slug| format!("{slug}.md"));
+        let before = paths.each_ref().map(|path| folder.text(path));
+
+        let request = seen_ledger_access();
+        let log = folder.text(READ_LOG_PATH);
+        let closed =
+            close_promise(&folder.read(), log.as_deref(), &request, folder.taken()).unwrap();
+        folder.apply(&closed.write);
+        let request = RelationRequest {
+            basis: "seen",
+            by: None,
+            ..said(LEAD, "reports_to", FINANCE_LEAD)
+        };
+        let log = folder.text(READ_LOG_PATH);
+        let related =
+            new_relation(&folder.read(), log.as_deref(), &request, folder.taken()).unwrap();
+        folder.apply(&related.write);
+
+        let receipts = [closed.write.receipt(), related.write.receipt()];
+        folder.apply(&folder.undo(&receipts[first_undone]).unwrap());
+        assert!(folder.undo(&receipts[first_undone]).is_err());
+        folder.apply(&folder.undo(&receipts[1 - first_undone]).unwrap());
+        assert_eq!(folder.text(READ_LOG_PATH).unwrap(), "# Read log\n");
+        assert_eq!(paths.each_ref().map(|path| folder.text(path)), before);
+    }
+}
+
+#[test]
+fn each_refusal_of_an_end_has_its_code_and_a_neighbour_that_passes() {
+    let folder = Folder::copy();
+    let read = folder.read();
+    let base = seen_ledger_access();
+    let cases = [
+        (
+            ClosingRequest {
+                promise: "organization/commitments/nothing",
+                ..base
+            },
+            "not-a-document",
+            base,
+        ),
+        (
+            ClosingRequest {
+                promise: VENDOR,
+                ..base
+            },
+            "not-a-promise",
+            base,
+        ),
+        (
+            ClosingRequest {
+                state: "promised",
+                ..base
+            },
+            "not-an-end",
+            ClosingRequest {
+                state: "dropped",
+                ..base
+            },
+        ),
+        (
+            ClosingRequest {
+                when: "2026-11-11",
+                ..base
+            },
+            "newer-state",
+            ClosingRequest {
+                when: "2026-11-12",
+                ..base
+            },
+        ),
+        (
+            ClosingRequest {
+                when: "2026-12-06",
+                ..base
+            },
+            "when",
+            ClosingRequest {
+                when: TODAY,
+                ..base
+            },
+        ),
+        (
+            ClosingRequest {
+                basis: "said",
+                ..base
+            },
+            "speaker",
+            ClosingRequest {
+                basis: "said",
+                by: Some(FINANCE_LEAD),
+                ..base
+            },
+        ),
+        (
+            ClosingRequest {
+                sentence: "It",
+                ..base
+            },
+            "sentence",
+            ClosingRequest {
+                sentence: "Done",
+                ..base
+            },
+        ),
+    ];
+    for (refused, code, neighbour) in cases {
+        let answer = close_promise(&read, None, &refused, folder.taken()).unwrap_err();
+        assert_eq!(answer.code(), code, "{refused:?}");
+        let passed = close_promise(&read, None, &neighbour, folder.taken());
+        assert!(passed.is_ok(), "{neighbour:?}: {:?}", passed.err());
+    }
+
+    let made = close_promise(&read, None, &base, folder.taken()).unwrap();
+    folder.apply(&made.write);
+    let again = close_promise(&folder.read(), None, &base, folder.taken()).unwrap_err();
+    assert_eq!(again, HandRefusal::AlreadyClosed("done".to_string()));
 }

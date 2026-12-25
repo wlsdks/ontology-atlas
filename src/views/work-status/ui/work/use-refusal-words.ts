@@ -19,10 +19,13 @@ export function useRefusalWords(): (why: Refusal) => string {
         return t('fail.shell');
       case 'notSupportedHere':
         return t('macOnly');
+      case 'notGranted':
+      case 'noRepository':
       case 'noCommit':
       case 'nameInvalid':
       case 'alreadyStarting':
       case 'folderGone':
+      case 'notSaved':
       case 'busy':
       case 'agentRuns':
       case 'unknown':

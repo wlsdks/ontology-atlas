@@ -33,10 +33,16 @@ async function goToOrganization(page: Page) {
   await page.waitForURL(/\/en\/organization\/$/);
 }
 
-export async function openOrganization(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}, state = "rows") {
+/** Opens the organization folder, which arrives on Today. */
+export async function openToday(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}) {
   await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
   await stubOrganizationBridge(page, overview, options);
   await mountDesktopVault(page);
+  await page.waitForURL(/\/en\/today\/$/, { timeout: 30_000 });
+}
+
+export async function openOrganization(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}, state = "rows") {
+  await openToday(page, overview, options);
   await goToOrganization(page);
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", state, { timeout: 30_000 });
 }

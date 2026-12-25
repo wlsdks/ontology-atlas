@@ -414,6 +414,15 @@ kind = "derived"
 format_of = "tauri-plugin-window-state"
 
 [[file]]
+place = "app-data"
+path = "started-work.json"
+owner = "started_work::tasks::kept"
+written_by = ["StartedWork::save"]
+kind = "record"
+format = 1
+newer_case = "a_newer_list_of_started_work_is_kept_as_it_is"
+
+[[file]]
 place = "vault"
 path = ".gitignore"
 owner = "confined_files::vault_sidecar"

@@ -31,7 +31,7 @@ export type StartedWorkRefusal =
   /** Another box is starting the same words in the same repository. */
   | { is: 'alreadyStarting' }
   | { is: 'tooManyTerminals'; most: number }
-  /** No task of this run of Atlas has this id any more. */
+  /** No task has this id any more. */
   | { is: 'unknown' }
   /** Its folder or its agent is being started. */
   | { is: 'busy' }
@@ -41,6 +41,8 @@ export type StartedWorkRefusal =
   | { is: 'terminalsRun' }
   /** Git lists no such folder any more. */
   | { is: 'folderGone' }
+  /** The disk did not take the change, so nothing changed. */
+  | { is: 'notSaved' }
   /** The system started no terminal; `reason` is its own, in English. */
   | { is: 'noTerminal'; reason: string }
   /** The person ended the task before its agent opened. */
@@ -99,13 +101,15 @@ export interface StartedTask {
   session: string;
   /** The top of the repository it was started in. */
   repository: string;
-  /** The first line of what was typed. */
+  /** The first line of what was typed; of a task an earlier run started, the few words that were kept of it. */
   title: string;
+  /** The name the person gave it. */
+  name: string | null;
   branch: string;
   /** Spelled as `git worktree list` gives it, so it equals Monitor's path of the same worktree. */
   folder: string;
-  /** The commit the branch began at. */
-  commit: string;
+  /** The commit the branch began at; null when Git no longer says so. */
+  commit: string | null;
   startedAt: number;
   phase:
     | { is: 'making' }
@@ -123,10 +127,11 @@ export interface StartedTask {
   /** Whether Continue would send the first message: only while it is known that it never was. */
   holdsMessage: boolean;
   /**
-   * Continue opened Claude Code without the first message, since that may have been sent, and Claude
-   * Code did not go on with the task's first conversation.
+   * `notFound`: Continue opened Claude Code without the first message, since that may have been sent, and Claude
+   * Code did not go on with the task's first conversation. `neverBegan`: an earlier Atlas ended before any agent
+   * was opened, so the set-up may be unfinished and the message is gone.
    */
-  conversationNotFound: boolean;
+  conversation: 'usual' | 'notFound' | 'neverBegan';
   /**
    * The whole first message where Atlas sends it no more by itself: of a failed start, to fill the box
    * again, and of a conversation that was not found and is not known to have begun. Else null.
@@ -171,7 +176,7 @@ export interface StartRequest {
 }
 
 /**
- * Work started from a sentence, held by Rust until Atlas quits. A call rejects only when the app itself
+ * Work started from a sentence, held by Rust. A task comes back after a restart, without its terminals. A call rejects only when the app itself
  * fails; every refusal is an answer.
  */
 export interface StartedWorkLink {
@@ -193,6 +198,8 @@ export interface StartedWorkLink {
    * Git has not finished is cleared and the row fails; a finished folder stays, without an agent.
    */
   end(task: string): Promise<Told<EndAnswer>>;
+  /** An empty name gives the task its own words back. */
+  rename(task: string, name: string): Promise<Told<null>>;
   /** Forgets the task and its message; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
 }

@@ -128,6 +128,9 @@ export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number;
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
 
+/** No terminal of it was opened since Atlas started, so when it stopped is not known. */
+export const isLeftFromBefore = (task: StartedTask): boolean => task.phase.is === 'ready' && task.terminals.length === 0;
+
 /** Whether the task's own stage offers Continue: under what its agent last showed, or where no terminal is left. */
 export function stageContinues(task: StartedTask, shown: DeskState['shown']): boolean {
   return hasEnded(task) && task.canContinue && shownTerminalOf(task, shown)?.kind !== 'shell';
@@ -307,6 +310,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     }
   }
 
+  async function forget(id: string) {
+    const told = await link.takeOff(id);
+    if (told.is === 'refused') {
+      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+      set({ takenOffAtMs, refusal: { task: id, why: told.why } });
+    }
+    await refresh();
+  }
+
+  /** What was taken off the list goes for good: a line of it left on the disk would bring it back. */
+  async function forgetTakenOff() {
+    await Promise.all(Object.keys(state.takenOffAtMs).map(forget));
+  }
+
   return {
     editBox,
     previewBox,
@@ -319,6 +336,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
       await refresh();
     },
+    async rename(id: string, name: string) {
+      const told = await link.rename(id, name);
+      if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
+      await refresh();
+    },
     /** The row makes room for the way back; `forget` follows once that is gone. */
     takeOff(id: string) {
       set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
@@ -327,14 +349,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
       set({ takenOffAtMs, open: id });
     },
-    async forget(id: string) {
-      const told = await link.takeOff(id);
-      if (told.is === 'refused') {
-        const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
-        set({ takenOffAtMs, refusal: { task: id, why: told.why } });
-      }
-      await refresh();
-    },
+    forget,
+    forgetTakenOff,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -346,9 +362,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (open !== state.open) set({ open, isPlaced: true, refusal: null });
       else if (!state.isPlaced) set({ isPlaced: true });
     },
-    /** The screen is left; coming back settles anew what opens. */
+    /** The screen is left, and the way back of a row with it; coming back settles anew what opens. */
     leave() {
       set({ isPlaced: false });
+      void forgetTakenOff();
     },
     showTerminal(task: string, id: string) {
       set({ shown: { ...state.shown, [task]: id } });

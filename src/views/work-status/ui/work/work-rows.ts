@@ -1,6 +1,6 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { agentTerminalOf, runsAgent, type AgentDoing } from '../../model/work/work-desk';
+import { agentTerminalOf, isLeftFromBefore, runsAgent, type AgentDoing } from '../../model/work/work-desk';
 import type { Monitor } from '../../model/monitor-view';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 
@@ -20,6 +20,9 @@ export interface WorkRows {
 }
 
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
+
+/** Claude Code runs in the folder of a task that Atlas opened nothing for since it started: a second one would meet it. */
+export const runsElsewhere = (task: StartedTask, session: ListRow | null): boolean => session?.agent.tool === 'claudeCode' && session.endedAtMs === null && isLeftFromBefore(task);
 
 /**
  * What a task's agent does. Before Claude Code's own list names its session, it loads or asks whether to trust

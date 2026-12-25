@@ -46,6 +46,16 @@ describe('useVaultDocWrites in the installed app', () => {
     expect([...result.current.consumeSelfWrittenSlugs(new Set(['elements/a', 'domains/d']))]).toEqual([]);
   });
 
+  it('knows its own write under a name the disk holds decomposed, as macOS files often are', () => {
+    const { result } = renderWrites();
+    const listed = 'organization/rules/견적';
+    act(() => result.current.markSelfWrite(listed.normalize('NFD')));
+    expect([...result.current.selfEditTimestamps.keys()]).toEqual([listed]);
+    expect([...result.current.consumeSelfWrittenSlugs(new Set([listed]))]).toEqual([listed]);
+    act(() => { result.current.markSelfWrite(listed); result.current.unmarkSelfWrite(listed.normalize('NFD')); });
+    expect(result.current.consumeSelfWrittenSlugs(new Set([listed])).size).toBe(0);
+  });
+
   it('reports a refused save as the conflict the screens show and keeps the toaster from repeating it', async () => {
     installInvokeCalls(tauriApiMock, () => {
       throw new Error('Vault conflict: elements/a.md (changed on disk). expectedMtime=3 currentMtime=9.');

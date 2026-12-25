@@ -50,6 +50,14 @@ pub(crate) fn is_rules_path(path: &str) -> bool {
         })
 }
 
+/// Whether the note at `slug` is a taught job, by the `type:` and `title:` its frontmatter gives: what
+/// a count of jobs needs, with no text read.
+pub fn is_taught_job(slug: &str, note_type: Option<&str>, title: Option<&str>) -> bool {
+    is_rules_path(&format!("{slug}.md"))
+        && note_type == Some(RULES_TYPE)
+        && title.is_some_and(|title| !visible_text(title).is_empty())
+}
+
 /// One entry of a job's file.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -631,6 +639,93 @@ pub fn keep_answer(
     })
 }
 
+/// A job's file as it reads under another name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenamedJob {
+    /// The new name as the file has it.
+    pub name: String,
+    pub before: String,
+    pub after: String,
+}
+
+/// Why a job does not get another name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenameRefusal {
+    /// It is empty, longer than [`HAND_TITLE_MAX_CHARS`], or marks a blank.
+    Name,
+    /// Another job of the folder has it.
+    NameTaken,
+    /// The file writes its title in a way that does not read back under another name.
+    TitleShape,
+}
+
+/// The file `held` of a job under the name a person typed: its `title:` and, when it says the
+/// old name, its first heading. The file keeps its place, and no entry changes: each says what was
+/// said on its day. A name another job has is refused, not numbered: the person chose it.
+pub fn rename_job(
+    folder: &RulesFolder,
+    held: &RulesDocument,
+    typed: &str,
+) -> Result<RenamedJob, RenameRefusal> {
+    let name = name_of(typed)
+        .filter(|name| !marks_a_blank(name))
+        .ok_or(RenameRefusal::Name)?;
+    let is_taken = folder.documents.iter().any(|other| {
+        other.path != held.path && fact_name_key(&other.file.title) == fact_name_key(&name)
+    });
+    if is_taken {
+        return Err(RenameRefusal::NameTaken);
+    }
+    let before = held.text.clone();
+    let after = if name == held.file.title {
+        before.clone()
+    } else {
+        under_name(&held.text, &held.file.title, &name).ok_or(RenameRefusal::TitleShape)?
+    };
+    let expected = RulesFile {
+        title: name.clone(),
+        ..held.file.clone()
+    };
+    if RulesFile::read(&after).as_ref() != Ok(&expected) {
+        return Err(RenameRefusal::TitleShape);
+    }
+    Ok(RenamedJob {
+        name,
+        before,
+        after,
+    })
+}
+
+/// `text` with `name` where its title and its first heading say `old`; `None` without a title.
+fn under_name(text: &str, old: &str, name: &str) -> Option<String> {
+    let document = Document::from_text(text);
+    let line_ending = document.line_ending();
+    let title = format!("title: {}{line_ending}", double_quoted(name));
+    let titled = document.with_range_replaced(document.value_range("title")?, &title)?;
+    let titled = Document::from_text(&titled);
+    let mut at = titled.body_range().start;
+    let body = titled.raw().get(at..)?;
+    for line in body.split_inclusive('\n') {
+        let shown = line.trim_end_matches(['\n', '\r']);
+        if let Some(heading) = shown.strip_prefix("# ") {
+            if visible_text(heading) == old {
+                return titled.with_range_replaced(at..at + shown.len(), &format!("# {name}"));
+            }
+            break;
+        }
+        if shown.starts_with("## ") {
+            break;
+        }
+        at += line.len();
+    }
+    Some(titled.raw().to_string())
+}
+
+/// Whether `text` holds a mark a blank of a result is written with.
+fn marks_a_blank(text: &str) -> bool {
+    text.contains("[[") || text.contains("]]")
+}
+
 /// A typed name on one line, masked; `None` when it is empty or too long.
 fn name_of(typed: &str) -> Option<String> {
     let name = mask_own_words(&visible_text(typed));
@@ -720,7 +815,7 @@ fn append(
     let entry = JobEntry {
         number: was.highest.checked_add(1).ok_or(KeepRefusal::NoFreeName)?,
         about: name_of(said.about)
-            .filter(|name| !name.contains("[[") && !name.contains("]]"))
+            .filter(|name| !marks_a_blank(name))
             .ok_or(KeepRefusal::About)?,
         question: said.question.and_then(line_of),
         words: words_to_keep(said.words).ok_or(KeepRefusal::Words)?,
