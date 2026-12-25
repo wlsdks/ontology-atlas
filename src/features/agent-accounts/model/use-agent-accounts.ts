@@ -64,6 +64,8 @@ function vouchedOf(rows: readonly AccountRow[], holds: Holds, last: Vouched): Vo
   return changed.length === 0 ? last : { ...last, ...Object.fromEntries(changed.map((row) => [row.id, row.usage])) };
 }
 
+const signInIn = (answer: Answer | undefined) => (typeof answer === 'object' && answer.is === 'program' ? JSON.stringify(answer.signIn) : null);
+
 const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' && answer.is === 'program' && answer.signIn.is === 'signedOut';
 
 /**
@@ -127,7 +129,8 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     if (asking.current.has(key)) return;
     asking.current.add(key);
     if (!quiet) setAnswers((last) => ({ ...last, [key]: undefined }));
-    const wasSignedOut = isSignedOut(latest.current[key]);
+    const before = latest.current[key];
+    const wasSignedOut = isSignedOut(before);
     const askedAt = Date.now();
     let answer: Answer;
     try {
@@ -138,12 +141,14 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     asking.current.delete(key);
     if (quiet && answer === 'late') return;
     if (answer !== 'late') note(key, askedAt, afresh);
+    // Another name takes the figures of the one before with it, so the list is read before that name shows.
+    if (key !== CODEX && signInIn(before) !== signInIn(answer)) await readList();
     setAnswers((last) => ({ ...last, [key]: answer }));
     // Detection reads the same sign-in, so a chat that waited for it can open.
     if (quiet && wasSignedOut && !isSignedOut(answer)) announceAcpRuntimesChanged();
     // The same question goes on; asked again it is waited for.
     if (answer === 'late') lookAgain();
-  }, [lookAgain, note]);
+  }, [lookAgain, note, readList]);
 
   const isAskingAll = useRef(false);
   /** One after another, as the app does, and none once nobody looks. */

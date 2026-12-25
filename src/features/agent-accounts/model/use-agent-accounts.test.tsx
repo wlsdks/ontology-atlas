@@ -257,6 +257,23 @@ describe('asking', () => {
       expect(drawn).toEqual([['signedIn', 50], 'switched']);
     });
 
+    it('takes the figures of before away together with the name of before', async () => {
+      const app = computer();
+      const view = await show();
+      await pass(10);
+      app.now.who = kims;
+      // As Rust has it: once another was named, no figures are given until the person said which it is.
+      app.whoIsSignedIn.mockImplementation(async (_tool, id) => {
+        if (id !== workAccount) return signedInAtWork;
+        app.now.usage = { is: 'afterAnswer' };
+        return kims;
+      });
+      const before = workRow(view);
+      expect(before).toEqual(['signedIn', expect.any(Number)]);
+      await press(() => { window.dispatchEvent(new Event('focus')); });
+      expect(workRow(view)).toEqual(['switched', null]);
+    });
+
     it('asks nobody while the window is hidden', async () => {
       const app = computer();
       await show();
