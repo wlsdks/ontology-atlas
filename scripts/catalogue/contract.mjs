@@ -57,6 +57,19 @@ export function domains(root) {
   return [...modules.map(appModule), ...parts, ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map((name) => ownCrate(areaDomain(root, name) ?? name, name)), ...partsOfCrates].filter((domain) => existsSync(path.join(root, domain.list)));
 }
 
+/** The folders whose operations stand in the generated file of `domain`: its own, and of each crate its test asks for its list. */
+export function foldersWrittenBy(root, { operations }) {
+  const test = path.join(root, operations, 'generated_types_tests.rs');
+  const asked = existsSync(test) ? [...readFileSync(test, 'utf8').matchAll(/\b(\w+)::operations::with_listed\(/g)] : [];
+  return [operations, ...asked.map(([, name]) => `${CRATES}/${name.replaceAll('_', '-')}/src/operations`)];
+}
+
+/** The domain whose generated file holds the operations of `domain`: itself, or the one whose test asks for its list. */
+export function writerOf(root, domain) {
+  const others = existsSync(path.join(root, domain.operations, 'generated_types_tests.rs')) ? [] : domains(root);
+  return others.find((other) => foldersWrittenBy(root, other).slice(1).includes(domain.operations)) ?? domain;
+}
+
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */
 const wordsOf = (type) => (ts.isUnionTypeNode(type) ? type.types.flatMap(wordsOf) : ts.isLiteralTypeNode(type) ? [type.literal.text] : []);
 
@@ -126,6 +139,7 @@ export function operationsOf(root) {
     const types = new Map([...everyType, ...own]);
     const place = places.get(id);
     if (operations.length > 0 && !place) throw new Error(`${contract} has operations and no domain \`${id}\` lists any: delete the file, or name it for its domain`);
+    const folders = place ? foldersWrittenBy(root, place) : [];
     return operations.map(({ name, summary, kind, input, outputs }) => ({
       name,
       summary,
@@ -135,7 +149,7 @@ export function operationsOf(root) {
       answers: [...new Set(outputs.flatMap((output) => fieldsUnder(output, types)))],
       input: input.getText(),
       output: outputs.map((output) => output.getText()).join(', then '),
-      file: `${place.operations}/${name}.rs`,
+      file: `${folders.find((folder) => existsSync(path.join(root, folder, `${name}.rs`))) ?? place.operations}/${name}.rs`,
     }));
   });
 }

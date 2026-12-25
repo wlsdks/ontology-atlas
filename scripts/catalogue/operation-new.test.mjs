@@ -81,6 +81,13 @@ describe('what a scaffold writes in the repository as it is', () => {
 });
 
 describe('the scaffold', () => {
+  it('writes the types of a crate whose list another writes down with that other', () => {
+    const made = plan({ ...ASK, domain: 'session-reading', name: 'scaffold_trial_rows' });
+    assert.equal(made.crate, 'session-reading');
+    assert.deepEqual(made.cargo.slice(0, 3), ['test', '-p', 'work-screen']);
+    assert.deepEqual(made.generated, ['src/shared/contract/work-status.ts']);
+  });
+
   it('holds two tests that fail until they are written, by the rule', () => {
     const stubs = plan(ASK, planted().root).creates[1];
     assert.equal(stubs.path, 'src-tauri/src/shelf_facts/operations/shelf_notes_tests.rs');

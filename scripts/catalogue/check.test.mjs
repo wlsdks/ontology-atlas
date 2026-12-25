@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { repositoryFiles } from '../../tests/helpers/repository-files.ts';
 import { areaCrates } from '../lib/area-crates.mjs';
 import { BUILT, commands } from './check.mjs';
-import { contractFiles, domains } from './contract.mjs';
+import { contractFiles, domains, writerOf } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const file = (name, command) => ({ file: `src/shared/contract/${name}.ts`, command });
@@ -37,5 +37,5 @@ it('names tests that are there, because a filter that finds none says nothing', 
   for (const name of names) assert.match(rust, new RegExp(`(?:fn|mod) ${name}`));
   const listed = domains(ROOT);
   assert.ok(listed.length > 0, 'no domain read');
-  for (const { operations, contract } of listed) assert.match(readFileSync(path.join(ROOT, contract ? 'src-tauri/src/features' : operations, 'generated_types_tests.rs'), 'utf8'), /fn the_committed_typescript_matches_the_rust_types/);
+  for (const { operations, contract } of listed.map((domain) => writerOf(ROOT, domain))) assert.match(readFileSync(path.join(ROOT, contract ? 'src-tauri/src/features' : operations, 'generated_types_tests.rs'), 'utf8'), /fn the_committed_typescript_matches_the_rust_types/);
 });

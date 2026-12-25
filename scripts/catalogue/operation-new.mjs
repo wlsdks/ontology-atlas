@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
-import { CONTRACT, appModule, commandsOf, composition, domains, feature, operationsOf, ownCrate } from './contract.mjs';
+import { CONTRACT, appModule, commandsOf, composition, domains, feature, operationsOf, ownCrate, writerOf } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
@@ -121,7 +121,7 @@ function place(root, { domain, feature: isFeature, composition: isComposition, '
 /** The list of a domain with one more line, before the first operation named after it. */
 function withOperation(list, line) {
   const file = (one) => one.trim().split(/ |::/)[1];
-  const head = list.search(/^ +(?:pub(?:\([a-z]+\))? )?register for \w+;$/m);
+  const head = list.search(/^ +(?:pub(?:\([a-z]+\))? )?register(?:_typed)? for \w+;$/m);
   const start = list.indexOf('\n', head) + 1;
   const end = list.indexOf('}', start);
   if (head === -1 || end === -1) throw new Error('no `act_door::operations! { register for …; }` to add a line to');
@@ -275,7 +275,7 @@ const firstOfService = (manifest) => (root, at) => {
 
 /** The type the domain's operations are answered by, and its path from the crate's root. */
 function readerOf(list, at) {
-  const type = /^ +(?:pub(?:\([a-z]+\))? )?register for (\w+);$/m.exec(list)?.[1];
+  const type = /^ +(?:pub(?:\([a-z]+\))? )?register(?:_typed)? for (\w+);$/m.exec(list)?.[1];
   const from = type && new RegExp(`^use ((?:\\w+::)+)${type};$`, 'm').exec(list)?.[1];
   if (!from) throw new Error(`${at.list}: \`operations!\` names no reader this can read: \`register for Reads;\` with a \`use\` line for its type`);
   return { type, path: `${from.replace(/^super::/, at.module)}${type}` };
@@ -403,6 +403,7 @@ export function plan(ask, root = ROOT) {
   const first = at.first?.(root, { ...at, kind }) ?? { creates: [], edits: [], generated: [] };
   const listed = (file) => first.creates.find((one) => one.path === file)?.text ?? readFileSync(path.join(root, file), 'utf8');
   const reader = readerOf(listed(at.list), at);
+  const writer = at.first ? at : writerOf(root, at);
   const type = pascal(name);
   const template = readFileSync(path.join(root, `${TEMPLATES}/new_${kind}.rs`), 'utf8');
   const itsTests = `\n#[cfg(test)]\n#[path = "${name}_tests.rs"]\nmod tests;\n`;
@@ -419,9 +420,9 @@ export function plan(ask, root = ROOT) {
   return {
     creates: [written, tests, ...made],
     edits: byFile([...edits.filter((edit) => !isMade(edit.path)), ...first.edits]),
-    generated: [at.contract ?? `${CONTRACT}/${at.id}.ts`, ...first.generated],
+    generated: [writer.contract ?? `${CONTRACT}/${writer.id}.ts`, ...first.generated],
     crate: at.crate,
-    cargo: ['test', '--lib', ask.feature ? 'features::generated_types_tests' : `${at.module.replace(/^crate::/, '')}operations::generated_types_tests`],
+    cargo: ['test', '-p', writer.crate, '--lib', ask.feature ? 'features::generated_types_tests' : `${writer.module.replace(/^crate::/, '')}operations::generated_types_tests`],
     isNewCrate: Boolean(first.isNewCrate),
     isMoved,
     type,
@@ -481,7 +482,7 @@ function generate(made) {
     writeFileSync(path.join(ROOT, file), formatted(['--edition', edition], readFileSync(path.join(ROOT, file), 'utf8')));
   }
   const manifest = ['--manifest-path', MANIFEST];
-  if (made.cargo) cargo([made.cargo[0], ...manifest, '-p', made.crate, ...made.cargo.slice(1)], { ATLAS_WRITE_CONTRACT: '1' });
+  if (made.cargo) cargo([made.cargo[0], ...manifest, ...made.cargo.slice(1)], { ATLAS_WRITE_CONTRACT: '1' });
   if (made.isNewCrate) cargo(['test', ...manifest, '-p', 'source-rules', '--test', 'family_boundary', 'the_register'], { ATLAS_WRITE_REGISTER: '1' });
 }
 
