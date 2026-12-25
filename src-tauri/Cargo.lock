@@ -78,6 +78,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-harness"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-file-scan",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "rfc3339-time",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "started-work",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "uuid",
+ "vault-index",
+ "whole-characters",
+]
+
+[[package]]
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
@@ -4357,7 +4390,7 @@ dependencies = [
  "act-door",
  "actor-kit",
  "agent-accounts",
- "agent-file-scan",
+ "agent-harness",
  "agent-programs",
  "agent-protocol",
  "agent-undo",
