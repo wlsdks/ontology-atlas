@@ -400,10 +400,10 @@ test.describe("an Atlas conversation's command is answered from the list", () =>
     await box.focus();
     const asked = await askCommand(page, command, picture.pushFolder);
     const row = workRows(page).filter({ has: page.getByTestId("work-asked") });
-    await runUntilDrawn(page, row.getByText("character command"));
+    await runUntilDrawn(page, row.getByText("read in its chat"));
     // The person types on as it comes, and the row shows no part of a command it has no room for.
     await expect(box).toBeFocused();
-    await expect(row).toContainText(`A ${command.length}-character command`);
+    await expect(row).toContainText(`${command.length} characters, read in its chat`);
     await expect(allow(page)).toHaveCount(0);
 
     await row.getByRole("button").first().click();
