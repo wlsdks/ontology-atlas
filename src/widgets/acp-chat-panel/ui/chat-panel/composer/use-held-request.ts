@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { giveBack, type MessageBox } from '@/shared/lib/agent-chat/message-box';
+import type { UnsentWords } from '../../../model/stray-words';
 import type { HeldRequest, SessionState } from '../chat-panel-props';
 import { heldRequestStillMeant } from './outgoing-request';
+
+const NONE_IN_BOX: readonly HeldRequest[] = [];
 
 /**
  * A request pressed while the agent starts is kept and goes out once, when it is ready. If it stops
@@ -24,7 +27,7 @@ export function useHeldRequest({
   onTypedRequestChange,
   onTypedRequestSettled,
   handedRequests,
-  takeHandedRequests,
+  dropHandedRequests,
 }: {
   runtimeId: string;
   vaultRoot: string | null;
@@ -35,8 +38,8 @@ export function useHeldRequest({
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
   onTypedRequestSettled?: () => void;
-  handedRequests?: readonly unknown[];
-  takeHandedRequests?: () => readonly HeldRequest[];
+  handedRequests?: readonly UnsentWords[];
+  dropHandedRequests?: (inBox: readonly HeldRequest[]) => void;
 }) {
   // A kept panel's composer may be out of sight, so its keeper hands the words back once it shows.
   const kept = onTypedRequestSettled !== undefined;
@@ -60,9 +63,16 @@ export function useHeldRequest({
       setGoingRequest(null);
     });
   }, [onTypedRequestChange, heldRequest, goingRequest, setGoingRequest]);
+  // They leave the list once the box is drawn with them: a panel that goes before that has them there still.
+  const [inBox, setInBox] = useState(NONE_IN_BOX);
+  const arrived = handedRequests?.filter(({ held }) => !inBox.includes(held));
+  if (handedRequests && arrived?.length) {
+    setInBox(handedRequests.map(({ held }) => held));
+    arrived.forEach(({ held }) => returnHeldToComposer(held));
+  }
   useEffect(() => {
-    if (handedRequests?.length) takeHandedRequests?.().forEach(returnHeldToComposer);
-  }, [handedRequests, returnHeldToComposer, takeHandedRequests]);
+    if (inBox.length > 0) dropHandedRequests?.(inBox);
+  }, [dropHandedRequests, inBox]);
   const sendRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request'>, isHeld = false) => {
     const going: HeldRequest = { ...request, runtimeId, vaultRoot };
     goingRef.current = going;
