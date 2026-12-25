@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
@@ -39,6 +39,7 @@ export function OrganizationList({
   groups,
   labelledBy,
   selectedKey,
+  revealsOnArrival,
   onSelect,
   renderHeading,
   headingLabel,
@@ -48,6 +49,8 @@ export function OrganizationList({
   /** The id of the heading that names the list. */
   labelledBy: string;
   selectedKey: string | null;
+  /** The chosen row was named from elsewhere, so the list opens with it in view. */
+  revealsOnArrival: boolean;
   onSelect: (key: string) => void;
   renderHeading: (heading: GroupHeading) => ReactNode;
   /** The heading's words, which name its group for assistive technology. */
@@ -81,6 +84,23 @@ export function OrganizationList({
     const at = selectedKey === null ? -1 : keys.indexOf(selectedKey);
     moveTo(keys[Math.min(keys.length - 1, Math.max(0, at + step))]);
   };
+
+  // A document opened from a band, or from another screen, is chosen before the list is drawn; a list
+  // the person comes back to stays where they left it.
+  const isDrawn = useRef(false);
+  const reveal = useEffectEvent(() => {
+    if (!isDrawn.current && !revealsOnArrival) {
+      isDrawn.current = true;
+      return;
+    }
+    isDrawn.current = true;
+    const chunk = selectedKey === null ? undefined : chunkOfKey.get(selectedKey);
+    if (selectedKey === null || chunk === undefined) return;
+    const option = document.getElementById(listboxOptionId(ORGANIZATION_LIST_ID, selectedKey));
+    if (option) option.scrollIntoView({ block: 'nearest' });
+    else scrollToRow(chunk);
+  });
+  useEffect(() => reveal(), [selectedKey]);
 
   const selectedChunk = selectedKey === null ? undefined : chunkOfKey.get(selectedKey);
   const selectedRendered = selectedChunk !== undefined && selectedChunk >= range.start && selectedChunk < range.end;
@@ -118,10 +138,10 @@ export function OrganizationList({
             data-row-index={range.start + offset}
             role="group"
             aria-label={chunk.heading ? headingLabel(chunk.heading) : undefined}
-            className={cn('flex min-w-0 flex-col gap-1', chunk.first && range.start + offset > 0 && 'pt-4')}
+            className={cn('flex min-w-0 flex-col gap-1', chunk.first && range.start + offset > 0 && 'pt-3')}
           >
             {heading && chunk.first ? (
-              <div className="flex min-w-0 items-center gap-1.5 px-2 py-1 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
+              <div className="flex min-w-0 items-center gap-2 px-6 py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
                 {heading}
               </div>
             ) : null}
@@ -138,10 +158,10 @@ export function OrganizationList({
                   data-slug={row.slug ?? undefined}
                   onClick={() => onSelect(row.key)}
                   className={cn(
-                    'cursor-default scroll-mt-24 scroll-mb-4 rounded-chip px-2 py-2 text-body text-[color:var(--color-text-primary)] transition-colors',
+                    'ml-3 cursor-default scroll-my-4 rounded-l-chip py-2 pr-4 pl-3 text-body transition-colors',
                     selected
-                      ? 'bg-[color:var(--color-overlay-2)] group-focus-visible/organization-list:ring-2 group-focus-visible/organization-list:ring-inset group-focus-visible/organization-list:ring-[color:var(--color-indigo-focus-ring)]'
-                      : 'hover:bg-[color:var(--color-overlay-1)]',
+                      ? 'bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)] group-focus-visible/organization-list:ring-2 group-focus-visible/organization-list:ring-inset group-focus-visible/organization-list:ring-[color:var(--color-indigo-focus-ring)]'
+                      : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]',
                   )}
                 >
                   {renderRow(row)}

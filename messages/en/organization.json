@@ -11,15 +11,10 @@
   "written": "On paper",
   "said": "Said",
   "seen": "Seen",
-  "gap": "{count} places where {left} and {right} disagree",
-  "gapSame": "{count} places where {basis, select, written {two documents} said {two people} other {two things you saw}} disagree",
   "paperOutOfDate": "Paper out of date",
-  "drawingCaption": "Where On paper, Said and Seen differ. Press a number to list the places.",
   "secondhand": "Secondhand stances",
   "notKnown": "Not known yet",
   "pastDue": "Past due",
-  "showEverything": "Show everything",
-  "documents": "Documents",
   "setAsideList": "Set aside",
   "readSources": "Read the new sources",
   "readSourcesLine": "{count, plural, one {Read # new source} other {Read # new sources}}",
@@ -30,10 +25,10 @@
   "shapeFileReplaced": "Atlas brought {file} up to date.",
   "afterTurnPart": {
     "claims": "{count, plural, one {# claim} other {# claims}} added",
-    "differ": "{count, plural, one {# new place} other {# new places}} where accounts differ",
+    "differ": "{count} new where answers differ",
     "known": "{count, plural, one {# thing} other {# things}} no longer unknown"
   },
-  "settle": "This is how it is",
+  "settle": "This is right",
   "ruledOutToast": "{count, plural, one {Ruled out the other answer} other {Ruled out the other # answers}}",
   "undo": "Undo",
   "ruledOut": "Ruled out {date}",
@@ -51,9 +46,6 @@
   "hasReading": "You wrote your own reading in this document.",
   "quoteUnchecked": "Quote not checked: this file cannot be read here",
   "noteOf": "Note {n}, {date}",
-  "setAside": "{count} claims are set aside",
-  "setAsideReason": "{count} claims are set aside: {reason}",
-  "setAsideReasonCount": "{reason} ({count})",
   "unread": {
     "line": "{count, plural, one {# file could not be read, so what it says is missing here:} other {# files could not be read, so what they say is missing here:}}",
     "more": "and {count} more",
@@ -902,7 +894,7 @@
     "decisionsAre": "What is decided, and by whom",
     "promises": "Promises",
     "promisesAre": "Who agreed to do what, and by when",
-    "differ": "Disagreements",
+    "differ": "Answers differ",
     "differIs": "Where documents and people say different things",
     "jobs": "Jobs taught",
     "jobsCount": "Jobs taught {count}",
@@ -927,5 +919,53 @@
       "notADocument": "This promise’s document cannot be read. Try again once the page has been read again.",
       "claimsLayout": "This promise’s document is written in a way a new line cannot be added to. Open the file to check it."
     }
+  },
+  "chips": {
+    "label": "What to show",
+    "work": "By work",
+    "differ": "Answers differ",
+    "type": "By type",
+    "toAsk": "To ask"
+  },
+  "compare": {
+    "title": "{subject}: {count} answers",
+    "effect": "Your source files stay as they are. Only the other answers are left out, and you can undo it.",
+    "open": "Compare",
+    "earlier": "Show {count} earlier",
+    "day": "Day",
+    "noDate": "No date"
+  },
+  "band": {
+    "subject": "{title}, {label}",
+    "unattached": "Not linked to any work",
+    "unattachedWhy": "The sources do not say which work these belong to",
+    "nobodyDoes": "Not known who does it",
+    "wasDue": "Was due {date}",
+    "wasDueEither": "Past due by either date",
+    "promisedDue": "Promised by {who}, {due, select, either {past due by either date} other {was due {date}}}",
+    "decidedBy": "Decided by {who}",
+    "askWho": "Ask {who}",
+    "paperNow": "On paper {paper}, now {now}",
+    "stance": "{says, select, opposed_by {Opposed by} other {Wanted by}} {subject}",
+    "saidBy": "Said by {who}",
+    "alsoIn": "also used in {title}",
+    "moreQuestions": "Show {count} to ask",
+    "moreKnown": "Show {count} more on record",
+    "more": "Show {count} more"
+  },
+  "pairs": {
+    "label": "Which accounts differ",
+    "all": "Paper, said and seen",
+    "written-said": "On paper and Said",
+    "said-seen": "Said and Seen",
+    "written-seen": "On paper and Seen",
+    "said-said": "Two people",
+    "written-written": "Two documents",
+    "seen-seen": "Two things seen"
+  },
+  "foot": {
+    "unread": "{count, plural, one {<n>#</n> unread source} other {<n>#</n> unread sources}}",
+    "limit": "Reads up to {count} at a time.",
+    "comma": ", "
   }
 }

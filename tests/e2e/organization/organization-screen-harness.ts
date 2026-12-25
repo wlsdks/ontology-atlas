@@ -76,7 +76,7 @@ export async function openWithAgent(page: Page, overview: OrganizationOverviewJs
 /** What the crate answers for a folder that holds sources nobody has read, and no document. */
 export const nothingRead = (sourcesUnread: string[] = []): OrganizationOverviewJson => ({
   ...FIXTURE_OVERVIEW,
-  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], sourcesUnread, problems: [], documentsRead: 0,
+  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], workBands: [], unattached: [], sourcesUnread, problems: [], documentsRead: 0,
 });
 
 /** Answers the jobs taught in the folder, each with one rule. */

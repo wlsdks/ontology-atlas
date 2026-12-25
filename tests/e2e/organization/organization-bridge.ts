@@ -459,6 +459,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const answer = { answer: to!, to: null, standing: true, retired: null, claims: [], claimIds: [] };
           state.overview = {
             ...state.overview,
+            pastDue: (state.overview.pastDue as Array<{ slug: string }>).filter((row) => row.slug !== from),
             documents: state.overview.documents.map((document) => document.slug !== from ? document : {
               ...document,
               relations: document.relations.map((relation) => (relation.says === "state" ? { ...relation, answers: [answer] } : relation)),

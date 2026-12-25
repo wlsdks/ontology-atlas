@@ -66,6 +66,9 @@ vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule
 import { OrganizationPage } from './OrganizationPage';
 
 // The toasts outlive the page: one left standing would offer the next case its Undo for ten seconds.
+// jsdom lays nothing out, so it has no such method.
+Element.prototype.scrollIntoView = () => undefined;
+
 afterEach(() => {
   cleanup();
   toast.dismiss();
@@ -76,7 +79,7 @@ afterEach(() => {
 const visit = (search = {}) => render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationPage search={search} /></ToastProvider></IntlProvider>);
 const page = () => screen.getByTestId('organization').dataset;
 
-it('comes back by the plain menu address to the view, the figure and the row that were chosen', () => {
+it('comes back by the plain menu address to the view, the chip and the row that were chosen', () => {
   const first = visit({ view: 'list' });
   fireEvent.click(screen.getByTestId('organization-everything'));
   const rows = screen.getAllByRole('option');
@@ -156,9 +159,8 @@ it('names the file it could not read on the chart, and never calls work held by 
   expect(tray("Holder's file could not be read")).toContain('Vendor choice');
   first.unmount();
   visit({ view: 'list' });
-  const line = screen.getByTestId('organization-set-aside').textContent;
-  expect(line).toContain('(1)');
-  expect(line).toContain('·');
+  expect(screen.getByTestId('organization-unread-files').textContent).toContain('claims-lead.md');
+  expect(screen.getByTestId('organization-set-aside').textContent).toContain('2');
   overview.problems = before;
 });
 

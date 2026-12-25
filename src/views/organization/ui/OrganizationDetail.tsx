@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -28,11 +28,17 @@ import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph
  * relation start their text on one line: a relation's box shows its edge only when it is marked.
  */
 const DETAIL_BLOCK = 'border border-transparent px-3';
+/** In the page's body the blocks reach its edges, with a line under each. */
+const BODY_EDGES = 'px-6 @[44rem]/detail:pr-10';
+const BODY_BLOCK = cn(BODY_EDGES, 'border-b border-[color:var(--color-divider)] py-4');
 /**
  * Where the detail's blocks (a goal's measures, each relation, the open questions) are laid: one column, and two
  * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
  */
 const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
+
+const MARKED = 'bg-[color:var(--color-overlay-1)]';
+const MARKED_EDGE = 'border-[color:var(--color-border-strong)]';
 
 /** A promise nobody has said is done or dropped, as the crate reads it (`is_closed_state`). */
 function isOpenPromise(document: OverviewDocument): boolean {
@@ -65,6 +71,7 @@ export function OrganizationDetail({
   onRecordOutcome,
   onShowDocument,
   back,
+  body,
 }: {
   document: OverviewDocument;
   documents: ReadonlyMap<string, OverviewDocument>;
@@ -81,6 +88,11 @@ export function OrganizationDetail({
   onShowDocument: (slug: string) => void;
   /** Present when the document was opened from the meeting brief or the report, which it returns to. */
   back?: { to: 'brief' | 'report'; onBack: () => void };
+  /**
+   * Set where the detail is the right side of the page's body. `comparison` is the marked relation
+   * drawn as its answers side by side, first under the title, when they differ.
+   */
+  body?: { comparison: ReactNode };
 }) {
   const t = useTranslations('organization');
   const toast = useToast();
@@ -112,21 +124,27 @@ export function OrganizationDetail({
   // new read of the folder (a new map of its documents) reads them again.
   const measures = useGoalMeasures(rootPath, document.type === 'goal' ? document.slug : null, documents);
 
+  const reveal = rootPath ? (
+    <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`).catch((error: unknown) => toast.show(revealFailure(error), 'error'))} className={body ? controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'ml-auto' }) : linkClass}>
+      {t('reveal', { fileManager: fileManager() })}
+    </button>
+  ) : null;
+
   return (
     <section
       ref={scrollerRef}
       aria-live="polite"
       data-testid="organization-detail"
       data-slug={document.slug}
-      className="@container/detail flex min-w-0 flex-col gap-5 pb-6"
+      className={cn('@container/detail flex min-w-0 flex-col', !body && 'gap-5 pb-6')}
     >
-      <div data-detail-title className={cn(DETAIL_BLOCK, 'sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1')}>
+      <div data-detail-title className={cn('sticky top-0 z-10 flex min-w-0 flex-col gap-1', body ? cn(BODY_EDGES, 'border-b border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-3.5') : cn(DETAIL_BLOCK, 'bg-[color:var(--color-canvas)] pt-1 pb-3'))}>
         {back ? (
           <button type="button" data-testid={`organization-back-to-${back.to}`} onClick={back.onBack} className={cn(linkClass, 'self-start pb-1')}>
             {back.to === 'brief' ? t('meeting.backToBrief') : t('report.back')}
           </button>
         ) : null}
-        <div className="flex min-w-0 items-end justify-between gap-3">
+        <div className={cn('flex min-w-0 justify-between gap-3', body ? 'flex-wrap items-center' : 'items-end')}>
           <div className="flex min-w-0 flex-col gap-1">
             <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
               <OrganizationTypeGlyph type={document.type} />
@@ -136,6 +154,7 @@ export function OrganizationDetail({
               {document.title || document.slug}
             </h2>
           </div>
+          {body ? reveal : null}
           {/* Beside the title, which stays in view when the document opens on an answer further down. */}
           {rootPath && isOpenPromise(document) ? (
             <Button size="sm" variant="outline" className="flex-none" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={onRecordOutcome}>
@@ -144,25 +163,24 @@ export function OrganizationDetail({
           ) : null}
         </div>
       </div>
-      <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
-        {summary ? <p data-testid="organization-detail-summary" className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{summary}</p> : null}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-          {rootPath ? (
-            <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`).catch((error: unknown) => toast.show(revealFailure(error), 'error'))} className={linkClass}>
-              {t('reveal', { fileManager: fileManager() })}
-            </button>
+      {body?.comparison ? <div data-relation={marks.relation ?? undefined} data-marked data-differs>{body.comparison}</div> : null}
+      {!body || summary || document.hasReading ? (
+        <header className={cn('flex min-w-0 flex-col gap-1.5', body ? BODY_BLOCK : DETAIL_BLOCK)}>
+          {summary ? <p data-testid="organization-detail-summary" className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{summary}</p> : null}
+          {body ? null : <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">{reveal}</div>}
+          {document.hasReading ? (
+            <p data-testid="organization-detail-reading" className="text-label text-[color:var(--color-text-tertiary)]">{t('hasReading')}</p>
           ) : null}
-        </div>
-        {document.hasReading ? (
-          <p data-testid="organization-detail-reading" className="text-label text-[color:var(--color-text-tertiary)]">{t('hasReading')}</p>
-        ) : null}
-      </header>
-      <div className={DETAIL_FLOW}>
-        <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
-        {document.relations.map((relation) => (
+        </header>
+      ) : null}
+      <div className={body ? 'flex min-w-0 flex-col' : DETAIL_FLOW}>
+        {!body ? <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
+          : measures.length > 0 ? <div className="border-b border-[color:var(--color-divider)] px-3 py-3"><GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} /></div> : null}
+        {document.relations.filter((relation) => !body?.comparison || relation.says !== marks.relation).map((relation) => (
           <RelationBlock
             key={relation.says}
             slug={document.slug}
+            isBody={body !== undefined}
             certainty={certainty}
             relation={relation}
             marked={marks.relation === relation.says}
@@ -177,7 +195,7 @@ export function OrganizationDetail({
         {document.openQuestions.length > 0 ? (
           <div
             data-testid="organization-detail-questions"
-            className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-2 rounded-card py-2.5', marks.questions && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]')}
+            className={cn('flex min-w-0 flex-col gap-2', body ? BODY_BLOCK : cn(DETAIL_BLOCK, 'rounded-card py-2.5'), marks.questions && MARKED, marks.questions && !body && MARKED_EDGE)}
           >
             <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('openQuestions')}</h3>
             <ul className="flex min-w-0 flex-col gap-2">
@@ -201,6 +219,7 @@ export function OrganizationDetail({
 
 function RelationBlock({
   slug,
+  isBody,
   certainty,
   relation,
   marked,
@@ -212,6 +231,7 @@ function RelationBlock({
   onShowDocument,
 }: {
   slug: string;
+  isBody: boolean;
   certainty: CertaintyIndex;
   relation: OverviewRelation;
   marked: boolean;
@@ -250,9 +270,10 @@ function RelationBlock({
       data-marked={marked || undefined}
       data-differs={differs || undefined}
       className={cn(
-        DETAIL_BLOCK,
-        'flex min-w-0 flex-col gap-3 rounded-card py-2.5',
-        marked && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]',
+        'flex min-w-0 flex-col gap-3',
+        isBody ? BODY_BLOCK : cn(DETAIL_BLOCK, 'rounded-card py-2.5'),
+        marked && MARKED,
+        marked && !isBody && MARKED_EDGE,
       )}
     >
       <h3
@@ -292,7 +313,7 @@ function RelationBlock({
                   size="sm"
                   variant="outline"
                   data-testid="organization-settle"
-                  disabled={rulingBlockedReason !== null}
+                  waiting={rulingBlockedReason !== null}
                   title={rulingBlockedReason ?? undefined}
                   onClick={() => onRule(answer)}
                   className="ml-auto"
