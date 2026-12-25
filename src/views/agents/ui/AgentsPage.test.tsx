@@ -186,6 +186,22 @@ describe('chat agents tab', () => {
     expect(detection.calls).toBe(calls + 1);
   });
 
+  it('reads the setup card again at Find agents again, so a Node.js installed meanwhile counts', async () => {
+    detection.list = [runtime('claude-acp', 'Claude', 'login-needed')];
+    let nodeHere = false;
+    native.invoke = async (command) =>
+      command === 'acp_setup_plan' ? { ...claudePlan('signIn'), steps: nodeHere ? claudePlan('signIn').steps : [{ kind: 'node', version: '24.16.0', size: null, commands: [] }] } : null;
+    try {
+      await renderPage();
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card').dataset.setupPhase).toBe('offer'));
+      nodeHere = true;
+      fireEvent.click(screen.getByTestId('agents-find-again'));
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card').dataset.setupPhase).toBe('signIn'));
+    } finally {
+      native.invoke = null;
+    }
+  });
+
   it('with no agent found, leads to the Claude setup, whose sheet opens at one press', async () => {
     detection.list = [];
     native.invoke = async (command) =>

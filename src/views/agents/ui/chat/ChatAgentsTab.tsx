@@ -88,7 +88,7 @@ export function ChatAgentsTab({
           ) : nothingFound ? (
             <ChatAgentsEmpty
               checking={runtimes.checking}
-              onFindAgain={runtimes.findAgain}
+              onFound={runtimes.findAgain}
               onReady={(runtimeId) => {
                 runtimes.findAgain();
                 announceAcpRuntimesChanged(runtimeId);
