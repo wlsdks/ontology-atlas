@@ -59,6 +59,6 @@ pub use opening::{
     Agent, ClaudeStart, Kind, Limit, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size,
     State, StatusLine, Tell, Usage,
 };
-pub use sign_in::{Answered, Question, SignIn, SignIns, Tool, address_in_folder};
+pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};
 #[cfg(target_os = "macos")]
 pub use terminals::Terminals;

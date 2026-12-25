@@ -17,7 +17,7 @@ describe('agentAccountsLink', () => {
     native.invoke.mockResolvedValueOnce(signedInAtWork);
     await expect(agentAccountsLink.whoIsSignedIn('claude', workAccount)).resolves.toBe(signedInAtWork);
     const link = agentAccountsLink;
-    await link.whoIsSignedIn('codex', undefined, { afresh: true });
+    await link.whoIsSignedIn('codex', undefined, { afresh: true, pressed: true });
     await link.list('/code/shop');
     await link.find();
     await link.chooseFolder('Choose');
@@ -33,7 +33,7 @@ describe('agentAccountsLink', () => {
     const account = workAccount;
     expect(native.invoke.mock.calls).toEqual([
       ['agent_sign_in', { tool: 'claude', account }],
-      ['agent_sign_in', { tool: 'codex', afresh: true }],
+      ['agent_sign_in', { tool: 'codex', afresh: true, pressed: true }],
       ['agent_accounts_list', { repositoryPath: '/code/shop' }],
       ['agent_accounts_find', {}],
       ['agent_accounts_choose_folder', { dialogTitle: 'Choose' }],

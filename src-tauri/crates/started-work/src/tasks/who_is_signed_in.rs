@@ -120,6 +120,7 @@ impl StartedWork {
             if self.held().is_broken_off(id) {
                 return Err(UnopenedAgent::Ended);
             }
+            self.sign_ins.go_past_a_held_one(&question);
             let answer = self.sign_ins.ask(&question, LOOKS_FOR_AN_END);
             if answer.is_some() || Instant::now() >= until {
                 break answer;
