@@ -98,7 +98,11 @@ pub(crate) struct ListedFolder {
 
 /// `None` when Git did not answer.
 pub(crate) fn listed_folders(git: &Git) -> Option<Vec<ListedFolder>> {
-    let listing = worktree_listing(|args| git.text(args).ok_or(())).ok()?;
+    let ask = |args: &[&str]| match git.run(args) {
+        Some(output) if output.success() => Ok(output.stdout_text()),
+        ran => Err(ran),
+    };
+    let listing = worktree_listing(ask, Option::is_some).ok()?;
     Some(folders_of(&listing))
 }
 

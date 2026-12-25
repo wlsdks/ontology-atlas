@@ -3,10 +3,9 @@
 use std::io::ErrorKind;
 use std::path::Path;
 
-use super::plan::{FilesNow, WorktreeTarget};
+use super::plan::{FilesNow, WorktreeTarget, listed_worktrees};
 use agents_at_work::worktrees_listed::parse_porcelain;
 use git_calls::runner::lone_local_git_read;
-use hardened_git::worktree_listing;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum BranchNow {
@@ -53,7 +52,7 @@ pub(super) enum WorktreeNow {
 
 impl WorktreeNow {
     pub(super) fn read(root: &Path, worktree: &WorktreeTarget) -> Self {
-        let Ok(listed) = worktree_listing(|args| lone_local_git_read(root, args)) else {
+        let Some(listed) = listed_worktrees(root) else {
             return Self::Unread;
         };
         let recorded = parse_porcelain(&listed)

@@ -10,7 +10,7 @@ use crate::operations::{FetchState, KeptReason};
 use agents_at_work::git_read::read_first_line;
 use agents_at_work::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use agents_at_work::worktrees_listed::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
-use git_calls::runner::lone_local_git_read;
+use git_calls::runner::{LocalReadFailure, lone_local_git_read};
 use git_calls::worktree_places::{admin_ids_by_worktree, resolve_as_far_as_it_exists as normalize};
 use hardened_git::{
     ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, found_inside,
@@ -133,8 +133,9 @@ fn read(cwd: &Path, args: &[&str]) -> Option<String> {
     lone_local_git_read(cwd, args).ok()
 }
 
-fn listed_worktrees(cwd: &Path) -> Option<String> {
-    worktree_listing(|args| lone_local_git_read(cwd, args)).ok()
+pub(super) fn listed_worktrees(cwd: &Path) -> Option<String> {
+    let ask = |args: &[&str]| lone_local_git_read(cwd, args);
+    worktree_listing(ask, LocalReadFailure::is_refusal).ok()
 }
 
 fn trimmed(cwd: &Path, args: &[&str]) -> Option<String> {

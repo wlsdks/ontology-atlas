@@ -735,7 +735,7 @@ jobs:
           useradd --create-home --shell /bin/bash person
           install --directory --owner=person src-tauri/target/debug/deps
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci \
-            -p terminal-host -p started-work -p machine-calls
+            -p terminal-host -p started-work -p machine-calls -p worktree-cleanup
 
       # The key store against a real Secret Service: GNOME Keyring's secrets component on a session
       # bus of its own (`dbus-run-session`) and libsecret's `secret-tool`, which the tests use to
