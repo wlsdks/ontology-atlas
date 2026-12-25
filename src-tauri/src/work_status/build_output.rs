@@ -72,6 +72,8 @@ struct Now {
     /// How many presses began. One that began later takes `clearing` over from the one before.
     presses: u64,
     clearing: Option<BuildOutputClearing>,
+    /// Whether that clear is one of the rule.
+    is_the_rules: bool,
     watched: watch::WatchedAll,
 }
 
@@ -164,6 +166,7 @@ impl BuildOutput {
     pub(super) fn set_rule(&self, root: &Path, keep: Option<Amount>) -> Result<(), RuleNotSet> {
         let set = self.0.rules.set(root, keep);
         set.map_err(|_| RuleNotSet::NotWritten)?;
+        self.stop_the_rule();
         self.check_soon(root);
         Ok(())
     }
@@ -177,13 +180,38 @@ impl BuildOutput {
 
     /// Ends a clear after the folder that goes now.
     pub(super) fn stop(&self) {
-        if let Some(clearing) = &mut self.now().clearing
+        self.now().stop();
+    }
+
+    /// Ends a clear the rule began, after the folder that goes now; a press goes on.
+    fn stop_the_rule(&self) {
+        let mut now = self.now();
+        if now.is_the_rules {
+            now.stop();
+        }
+    }
+
+    /// The free space of the fullest disk on which a rule has nothing left to clear.
+    pub(super) fn runs_out(&self) -> Option<ByteSize> {
+        let computer = self.0.computer.as_ref()?;
+        let watched = self.now().watched.clone();
+        let short = watched.iter().filter(|(_, watched)| watched.is_running_out);
+        let free = short.filter_map(|(root, _)| Some(computer.volume(root).ok()?.free));
+        free.min().map(ByteSize::of)
+    }
+}
+
+impl Now {
+    fn stop(&mut self) {
+        if let Some(clearing) = &mut self.clearing
             && clearing.phase == ClearPhase::Clearing
         {
             clearing.phase = ClearPhase::Stopping;
         }
     }
+}
 
+impl BuildOutput {
     fn phase(&self) -> Option<ClearPhase> {
         self.now().clearing.map(|clearing| clearing.phase)
     }

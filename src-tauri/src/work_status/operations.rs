@@ -27,6 +27,7 @@ act_door::operations! {
     fetch build_output_read::BuildOutputRead;
     act build_output_clear::BuildOutputClear;
     act build_output_rule_set::BuildOutputRuleSet;
+    fetch build_output_runs_out::BuildOutputRunsOut;
     cue build_output_stop::BuildOutputStop;
     act server_stop::ServerStop;
     fetch work_status_activity::WorkStatusActivity;

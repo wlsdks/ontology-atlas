@@ -1156,11 +1156,54 @@ fn it_says_when_nothing_is_left_and_the_disk_still_runs_out() {
     desk.set_rule(&json!("gb200")).unwrap();
     desk.check();
     assert_eq!(desk.rule()["isRunningOut"], true);
+    let runs_out = || desk.ask("build_output_runs_out", &json!({})).unwrap()["freeBytes"].clone();
+    assert_eq!(runs_out(), 40_000_000_000_u64);
     assert!(busy.join("incremental").exists());
     assert!(desk.begun_by_the_rule().is_empty());
+    with_free(&desk, 150);
+    desk.check();
+    assert_eq!(
+        desk.rule()["isRunningOut"],
+        true,
+        "the amount is not free yet"
+    );
     with_free(&desk, 300);
     desk.check();
     assert_eq!(desk.rule()["isRunningOut"], false);
+    assert_eq!(runs_out(), Value::Null);
+}
+
+#[test]
+fn switching_the_rule_off_ends_its_clear_after_the_folder_that_goes() {
+    let desk = desk();
+    let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
+    let oldest = built(&desk.other().join("target/debug"), 9 * HOUR);
+    desk.set_rule(&json!("gb300")).unwrap();
+    with_free(&desk, 1);
+    let (build_output, root) = (desk.build_output.clone(), desk.main());
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+        build_output.set_rule(&root, None).unwrap();
+    }));
+    desk.check();
+    *desk.computer.at_size.lock().unwrap() = None;
+    assert!(!oldest.join("incremental").exists(), "it was going");
+    assert!(oldest.join("deps").exists(), "no second step");
+    assert!(newer.join("incremental").exists());
+}
+
+#[test]
+fn a_change_of_the_rule_ends_no_press() {
+    let desk = desk();
+    let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
+    built(&desk.other().join("target/debug"), 9 * HOUR);
+    let (build_output, root) = (desk.build_output.clone(), desk.main());
+    let offer = desk.offer("incremental").unwrap();
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+        build_output.set_rule(&root, None).unwrap();
+    }));
+    desk.press(&offer);
+    *desk.computer.at_size.lock().unwrap() = None;
+    assert!(!newer.join("incremental").exists());
 }
 
 #[test]

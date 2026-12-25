@@ -300,6 +300,7 @@ impl Press {
         let free = self.free().unwrap_or_default();
         let mut now = self.of.now();
         now.presses += 1;
+        now.is_the_rules = self.of.1.is_some();
         now.clearing = Some(BuildOutputClearing {
             phase: ClearPhase::Clearing,
             step: self.step.into(),

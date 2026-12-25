@@ -30,7 +30,8 @@ const AFTER_NOTHING_LEFT: Duration = Duration::from_mins(10);
 pub(super) struct Watched {
     /// When the disk last answered; when the watch began, before the first answer.
     pub(super) checked_at: Moment,
-    /// Nothing safe was left to clear, and less than half the amount was free.
+    /// Nothing safe was left to clear with less than half the amount free, and the amount was not free
+    /// since: a person is told once, and not each time a build moves the figure over that half.
     pub(super) is_running_out: bool,
     looks_again_at: Option<Instant>,
 }
@@ -140,7 +141,7 @@ impl BuildOutput {
                 Left::Nothing => Some(Instant::now() + AFTER_NOTHING_LEFT),
             };
             let free = self.free_of(root).unwrap_or(free);
-            watched.is_running_out = left == Left::Nothing && keep.is_under_half(free);
+            watched.is_running_out |= left == Left::Nothing && keep.is_under_half(free);
         }
         // Not where the rule was changed meanwhile: the next check begins anew.
         if let Some(told) = self.now().watched.get_mut(root) {
@@ -182,11 +183,20 @@ impl BuildOutput {
                 }
             }
             self.until_space_shows();
-            if self.free_of(root).is_none_or(|free| keep.holds(free)) || self.is_quitting() {
+            let is_free = self.free_of(root).is_none_or(|free| keep.holds(free));
+            if is_free || self.is_quitting() || !self.still_keeps(root, keep) {
                 return Left::Something;
             }
         }
         Left::Nothing
+    }
+
+    /// False once the person changed the rule: what follows is for the next check, by the new one.
+    fn still_keeps(&self, root: &Path, keep: KeepFree) -> bool {
+        let rule = self.0.rules.of(root);
+        rule.is_ok_and(|rule| {
+            rule.is_some_and(|amount| KeepFree::gigabytes(amount.gigabytes()) == keep)
+        })
     }
 
     /// A step that made room must not be followed by the next one because the disk shows it late.
