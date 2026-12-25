@@ -114,6 +114,15 @@ export interface UseAcpSessionOptions {
 }
 
 /**
+ * `shown`: the one line the transcript shows for a request the app wrote in full; whether it went.
+ * `take`: asked as the transcript takes the request, so whoever wrote it need not keep it; false where
+ * its words went back to the person, and then nothing is sent.
+ * `giveBack`: the agent turned out to rest, so whoever wrote the request keeps it for the next one. Only
+ * the app can end an agent under a request; one that the page holds itself is looked at before `take`.
+ */
+type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: () => void) => Promise<boolean>;
+
+/**
  * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one
  * does where that cannot be told. `commands` are the ones known by name. `end` ends the agent for a
  * person who was told so; `look` asks again, and lets it go once nothing runs.
@@ -1171,13 +1180,8 @@ export function useAcpSession({
       endOwnTurn(turnSession);
     }
   }, [agentRests, turnSession]);
-  /**
-   * `shown`: the one line the transcript shows for a request the app wrote in full; whether it went.
-   * `take`: asked as the transcript takes the request, so whoever wrote it need not keep it; false where
-   * its words went back to the person, and then nothing is sent.
-   */
-  const send = useCallback(
-    (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean): Promise<boolean> => sendInternal(text, undefined, shown, author, take),
+  const send = useCallback<SendRequest>(
+    (text, shown, author, take) => sendInternal(text, undefined, shown, author, take),
     [sendInternal],
   );
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard, shown?: string) => sendInternal(text, guard, shown), [sendInternal]);

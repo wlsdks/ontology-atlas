@@ -22,7 +22,7 @@ import { createCardAnswers } from './card-answers';
 import { chooseForAgent, endConversation, noteHeldHere, offerStart, takeLeftBehind, type EndedBy } from './conversation-calls';
 import { take } from './held-conversation';
 import { noteLargeAnswer } from './held-turn';
-import { createTurns, type RequestAuthor, type TurnWishes } from './held-turns';
+import { createTurns, NO_AGENT_RUNS, type RequestAuthor, type TurnWishes } from './held-turns';
 import { latest } from './latest';
 import { createLeftRunning } from './left-running';
 import { rememberItem, rememberTold } from './remember-told';
@@ -111,7 +111,7 @@ export function createHeldSession(first: HeldSessionOptions) {
   let refusal: string | null = null;
   /** Why the app did not take the last request, until another is sent. */
   let unsentWhy: string | null = null;
-  /** The program was asked to end and what was said stays: the app takes no request until another program begins. */
+  /** The program was asked to end, or the app says that none runs, and what was said stays: the app takes no request until another begins. */
   let isAskedToRest = false;
   let fetched: { mb: number | null } | null = null;
   let opens: StartsFrom['opens'] = 'as-the-screen-says';
@@ -167,7 +167,9 @@ export function createHeldSession(first: HeldSessionOptions) {
     const view = present?.view;
     const turn = turns.current();
     const opening = isStarting ? 'starting' as const : null;
-    const isResting = !opening && refusal === null && present !== null && present.notStarted === null && (isAskedToRest || view?.phase.kind === 'at-rest');
+    // Not while a request is on its way, and not where one stayed whose words nobody has: that is said instead.
+    const isResting = !opening && refusal === null && turn === null && unsentWhy !== NO_AGENT_RUNS
+      && present !== null && present.notStarted === null && (isAskedToRest || view?.phase.kind === 'at-rest');
     const refused = refusal ?? (present && shownError(present)) ?? (isResting ? null : unsentWhy);
     const error = opening ? null : refused;
     const events = eventsNow();
@@ -222,6 +224,7 @@ export function createHeldSession(first: HeldSessionOptions) {
       taken: () => { hasLostItsMode = false; },
       completed: () => publish({ retriedError: null }),
       refused: (code) => { unsentWhy = code; },
+      waitsForAgent: () => { isAskedToRest = held?.present?.view.phase.kind !== 'broken'; },
       say: (line) => { said.push(line); },
     },
   );
@@ -503,7 +506,8 @@ export function createHeldSession(first: HeldSessionOptions) {
     /** For a chat that nobody looks at. */
     restUnasked: (running: boolean | null) => rest(running, 'nobody'),
     leftRunning: leftRunning.ask,
-    send: (text: string, shownAs?: string, author?: RequestAuthor, take?: () => boolean) => turns.send(text, undefined, shownAs, author, take),
+    send: (text: string, shownAs?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: () => void) =>
+      turns.send(text, undefined, shownAs, author, take, giveBack),
     sendInvestigation: (text: string, guard: InvestigationSendGuard, shownAs?: string) => turns.send(text, guard, shownAs),
     chooseModel: (model: string) => choose({ kind: 'model', model }),
     chooseMode: (mode: string) => choose({ kind: 'mode', mode }),

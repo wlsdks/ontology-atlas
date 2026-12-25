@@ -44,11 +44,16 @@ interface TurnsTell {
   /** The app took the request. */
   taken: () => void;
   completed: () => void;
-  /** The app refused the request of the turn that just ended. */
+  /** The app refused the request of the turn that just ended, and nobody took its words back. */
   refused: (code: string) => void;
+  /** It refused one because no agent runs, and its words wait for the next. */
+  waitsForAgent: () => void;
   /** A line for the diagnostics. */
   say: (line: string) => void;
 }
+
+/** The app's refusal of a request whose agent rests, or is asked to end. */
+export const NO_AGENT_RUNS = 'prompt-not-open';
 
 /** What an investigation asks for that its session does not hold to any more. */
 const CONTEXT_CHANGED: ReadonlySet<string> = new Set(['context_changed', 'membership_changed']);
@@ -180,7 +185,7 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     return { observer, readOnly: turnReadOnly?.(start) === true, investigation: guard !== undefined, outlivesScreen: turnOutlivesScreen?.(start) === true };
   };
 
-  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person', take?: () => boolean): Promise<boolean> => {
+  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person', take?: () => boolean, giveBack?: () => void): Promise<boolean> => {
     const { held, isStarting, generation, wishes: { runtimeId, vaultRoot } } = now();
     const view = held?.present?.view;
     if (!held || !view?.session || isStarting || turn || !text.trim()) return false;
@@ -213,7 +218,11 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     if (stayed === null || (current.isHeard && current.isClaimed)) return true;
     if (turn !== current) return false;
     finish({ outcome: 'cancelled', stopReason: stayed.why });
-    if (stayed.isRefused) tell.refused(stayed.why);
+    if (stayed.why === NO_AGENT_RUNS && giveBack) {
+      past = null;
+      tell.waitsForAgent();
+      giveBack();
+    } else if (stayed.isRefused) tell.refused(stayed.why);
     follow(false);
     tell.changed();
     return false;

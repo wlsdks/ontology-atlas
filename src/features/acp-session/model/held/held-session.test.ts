@@ -53,6 +53,8 @@ class App {
   answersWith: 'done' | 'request-not-undoable' = 'done';
   startEnds: 'done' | 'unknown' = 'done';
   promptEnds: 'done' | 'prompt-not-open' = 'done';
+  /** When the app tells that the agent rests, for a request that is refused because it does. */
+  tellsRest: 'never' | 'before-the-refusal' | 'after-the-refusal' = 'never';
   private tell: ((item: ConversationItem) => void) | null = null;
   /** The app's name for a turn it did not tell of yet. */
   turnTaken: number | null = null;
@@ -90,7 +92,11 @@ class App {
       agent_prompt: {
         offer: (input) => ((text = input.text), { shown: null }),
         press: () => {
-          if (this.promptEnds !== 'done') return [refusedWith(this.promptEnds)];
+          if (this.promptEnds !== 'done') {
+            if (this.tellsRest === 'before-the-refusal') this.phase({ kind: 'at-rest' });
+            if (this.tellsRest === 'after-the-refusal') setTimeout(() => this.phase({ kind: 'at-rest' }), 0);
+            return [refusedWith(this.promptEnds)];
+          }
           this.prompts.push(text);
           this.onPrompt(text);
           return [{ kind: 'done', did: { turn: this.turnTaken ?? this.turn } }];
@@ -244,6 +250,52 @@ describe('a conversation the app holds', () => {
     expect(await session.send('What breaks?')).toBe(true);
     expect(session.read()).toMatchObject({ status: 'thinking', error: null, events: [{ kind: 'user' }] });
     expect(session.read().events).toHaveLength(1);
+  });
+
+  describe.each(['before-the-refusal', 'after-the-refusal'] as const)('a request refused because its agent rests, told %s', (tellsRest) => {
+    it('goes back to whoever wrote it, and goes out once when the agent is back', async () => {
+      const session = await opened();
+      await session.send('First.');
+      app.rests();
+      Object.assign(app, { promptEnds: 'prompt-not-open', tellsRest });
+      const giveBack = vi.fn();
+      expect(await session.send('What breaks?', undefined, undefined, () => true, giveBack)).toBe(false);
+      expect(giveBack).toHaveBeenCalledOnce();
+      const waits = { resting: true, error: null, events: [{ kind: 'user', text: 'First.' }] };
+      expect(session.read(), 'its writer has the words, so no row says that they went').toMatchObject(waits);
+      await settled();
+      expect(session.read()).toMatchObject({ ...waits, status: 'idle' });
+      app.promptEnds = 'done';
+      await session.reopen();
+      app.phase({ kind: 'starting' });
+      app.opens();
+      expect(await session.send('What breaks?', undefined, undefined, () => true, giveBack)).toBe(true);
+      expect(giveBack).toHaveBeenCalledOnce();
+      expect(app.prompts).toEqual(['First.', 'What breaks?']);
+      expect(session.read().events).toMatchObject([{ text: 'First.' }, { text: 'What breaks?' }]);
+    });
+
+    it('stays in the transcript with why it did not go, where nobody takes it back', async () => {
+      const session = await opened();
+      Object.assign(app, { promptEnds: 'prompt-not-open', tellsRest });
+      expect(await session.send('What breaks?')).toBe(false);
+      await settled();
+      expect(session.read()).toMatchObject({ status: 'error', resting: false, error: 'prompt-not-open', events: [{ kind: 'user', text: 'What breaks?' }] });
+    });
+  });
+
+  it('does not say that it rests while a request is on its way, so no second one starts the agent again', async () => {
+    let captured: () => void = () => {};
+    const session = await opened({ captureTaskBaseline: () => new Promise((resolve) => { captured = () => resolve(null as never); }) });
+    app.promptEnds = 'prompt-not-open';
+    const giveBack = vi.fn();
+    const sent = session.send('What breaks?', undefined, undefined, () => true, giveBack);
+    app.phase({ kind: 'at-rest' });
+    expect(session.read()).toMatchObject({ status: 'thinking', resting: false });
+    captured();
+    expect(await sent).toBe(false);
+    expect(giveBack).toHaveBeenCalledOnce();
+    expect(session.read()).toMatchObject({ status: 'idle', resting: true, events: [] });
   });
 
   it('keeps the words of a request that was on its way when the agent was stopped', async () => {

@@ -14,7 +14,8 @@ const NONE_IN_BOX: readonly HeldRequest[] = [];
  * handed it (`handedRequests`).
  *
  * One that is sent is kept too until the conversation has it, for the agent may have to begin anew
- * first, and may fail to. Then it waits or returns as any other.
+ * first, and may fail to; and it comes back where the app ended the agent under it. Then it waits or
+ * returns as any other.
  */
 export function useHeldRequest({
   runtimeId,
@@ -34,7 +35,7 @@ export function useHeldRequest({
   status: SessionState['status'];
   connectStopped: boolean;
   setBox: (next: (box: MessageBox) => MessageBox) => void;
-  sendAsPerson: (text: string, take: () => boolean) => Promise<boolean>;
+  sendAsPerson: (text: string, take: () => boolean, giveBack: () => void) => Promise<boolean>;
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
   onTypedRequestSettled?: () => void;
@@ -85,7 +86,7 @@ export function useHeldRequest({
       if (isReported) onTypedRequestSettled?.();
       setGoingRequest(null);
       return true;
-    });
+    }, () => setHeldRequest(going));
     if (isHeld) setHeldRequest(null);
     if (isTaken) return;
     isReported = true;
