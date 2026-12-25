@@ -244,6 +244,7 @@ None.
   **Auto-clear on**. The owner asked that a clear of its own be told, so a message says it on whatever screen is open.
 - 2026-12-25: the first try in the built app lost the choice at a restart: the watch looked before the grants were
   read. It begins after them, and no check removes a choice.
-- 2026-12-25: tried in a built app, the first notice about a full disk never showed. macOS holds back the first notice an
-  app sends and asks for its permission instead, while Atlas counted it as told. Switching the rule on now sends a notice
-  of its own, so the question comes then; and the app says it too, for a person who refused or has Atlas in front.
+- 2026-12-25: the first notice sent from a fresh build never showed, so a first one about a full disk would not either.
+  macOS holds back the first notice an app sends and asks for its permission instead, while Atlas counted it as told.
+  Switching the rule on now sends a notice of its own, so the question comes then; and the app says it too, for a person
+  who refused or has Atlas in front.
