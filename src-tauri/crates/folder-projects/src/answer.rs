@@ -13,16 +13,16 @@ pub enum Look {
         path: String,
         name: String,
     },
-    /// It holds one project and nothing else that opens.
+    /// It holds one project and nothing else that opens, and all of it was seen.
     One {
         path: String,
     },
     Several {
         found: Found,
     },
-    /// No project and no document in the folders looked at.
+    /// No project in the folders looked at. `found` says how many those were, and what was not seen.
     Nothing {
-        looked: u32,
+        found: Found,
     },
     /// The system does not let Atlas list it.
     Refused,
@@ -44,6 +44,19 @@ pub struct Found {
     pub slow: u32,
     /// Some folders stand deeper than the look goes.
     pub is_deeper: bool,
+}
+
+impl Found {
+    pub(crate) const fn nothing_yet(stage: Stage) -> Self {
+        Self {
+            projects: Vec::new(),
+            stage,
+            looked: 0,
+            refused: 0,
+            slow: 0,
+            is_deeper: false,
+        }
+    }
 }
 
 #[wire(output)]

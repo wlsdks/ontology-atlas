@@ -36,7 +36,8 @@ fn an_answer_is_told_once_and_a_new_folder_takes_the_place_of_the_old_one() {
 
     desk.begin(&planted.at("none"));
     let none = to_the_end(&desk);
-    assert_eq!(none.look, Some(Look::Nothing { looked: 2 }));
+    let looked = |look| matches!(look, Some(Look::Nothing { found }) if found.looked == 2);
+    assert!(looked(none.look));
     assert!(none.number > two.number);
 
     planted.repository("none/x", "", &[]);

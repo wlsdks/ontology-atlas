@@ -67,6 +67,14 @@ impl Planted {
         look_in(&looking(&folder), &mut |_| {})
     }
 
+    /// What a look says that found no project.
+    pub fn found_nothing(&self, below: &str) -> Found {
+        match self.look_at(below) {
+            Look::Nothing { found } => found,
+            other => panic!("something was found: {other:?}"),
+        }
+    }
+
     pub fn found(&self) -> Found {
         match self.look() {
             Look::Several { found } => {

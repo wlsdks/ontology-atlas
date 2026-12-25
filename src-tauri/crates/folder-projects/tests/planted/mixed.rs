@@ -127,7 +127,7 @@ fn a_folder_below_the_fourth_is_told_and_not_looked_at() {
 }
 
 #[test]
-fn a_repository_whose_worktrees_alone_are_here_is_one_project_by_its_own_name() {
+fn a_repository_whose_worktrees_alone_are_here_is_one_project_by_the_name_of_a_folder_here() {
     let planted = Planted::new();
     let git = planted
         .top()
@@ -141,11 +141,44 @@ fn a_repository_whose_worktrees_alone_are_here_is_one_project_by_its_own_name() 
     planted.repository("other", "", &[]);
     let found = planted.found();
     assert_eq!(found.projects.len(), 2);
-    assert_eq!(project(&found, "shop").worktrees, 1);
-    assert_eq!(
-        project(&found, "shop").path,
-        planted.at("fix").to_string_lossy()
-    );
+    assert_eq!(project(&found, "fix").worktrees, 1);
+}
+
+#[test]
+fn a_stray_build_file_above_projects_hides_none_of_them() {
+    let planted = Planted::new();
+    planted.file("work/package.json", "{}");
+    planted.file("work/a/pyproject.toml", "");
+    planted.file("work/a/plugin/package.json", "{}");
+    planted.file("work/c/Cargo.toml", "");
+    planted.repository("work/b", "", &[]);
+    planted.repository("other", "", &[]);
+    let found = planted.found();
+    let mut names: Vec<_> = found.projects.iter().map(|p| p.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["a", "b", "c", "other"]);
+}
+
+#[test]
+fn a_template_two_projects_share_makes_neither_a_copy_and_a_fork_is_one() {
+    let planted = Planted::new();
+    let remote = |name: &str, path: &str| {
+        format!("[remote \"{name}\"]\n\turl = https://example.com/{path}\n")
+    };
+    let of = |name: &str, remotes: &str| {
+        let log = [cloned(name, 9), line(name, 1, "commit: x")];
+        planted.repository(name, "", &log);
+        planted.file(&format!("{name}/.git/config"), remotes);
+    };
+    let template = remote("template", "team/template");
+    of("svc-a", &(remote("origin", "team/a") + &template));
+    of("svc-b", &(remote("origin", "team/b") + &template));
+    assert_eq!(ticked(&planted.found()), ["svc-a", "svc-b"]);
+    let upstream = remote("upstream", "team/a");
+    of("z-fork", &(remote("origin", "me/a") + &upstream));
+    let found = planted.found();
+    let fork = copied(&found, &planted.at("z-fork"));
+    assert_eq!(fork, Some("svc-a"));
 }
 
 #[test]

@@ -12,8 +12,8 @@ use folder_answers::picked_folder::MAP_PLACES;
 
 use crate::answer::{Ended, Facts, Found, Look, Project, Stage};
 use crate::apart::tell_apart;
-use crate::asking::{Asker, Disk, NoAnswer};
-use crate::git_files::{LeadsTo, leads_to};
+use crate::asking::{Asker, Disk, NoAnswer, folders_above};
+use crate::git_files::{LeadsTo, leads_to, repository_of};
 use crate::names::NamesIn;
 use crate::project_facts::{Read, Signs, below, read_facts};
 
@@ -37,7 +37,7 @@ pub struct Looking {
 
 /// Looks through the folder and tells `hear` what is known each time it is worth drawing. The last
 /// answer is the one returned. O(folders down to four levels, at most 20,000), and for each project a
-/// fixed number of reads.
+/// fixed number of listings below it and of reads.
 pub fn look_in(looking: &Looking, hear: &mut dyn FnMut(&Look)) -> Look {
     // Opening it asks the disk too, which may hang as any other question.
     let mut opening = Asker::new(Arc::new(Unopened), Arc::clone(&looking.is_stopped));
@@ -55,16 +55,16 @@ pub fn look_in(looking: &Looking, hear: &mut dyn FnMut(&Look)) -> Look {
 struct Unopened;
 
 impl Disk for Unopened {
-    fn list(&self, _: &str) -> std::io::Result<Vec<confined_files::ProbeEntry>> {
+    fn list_at(&self, _: &str) -> std::io::Result<Vec<confined_files::ProbeEntry>> {
         Err(ErrorKind::NotFound.into())
     }
-    fn kind(&self, _: &str) -> Option<EntryKind> {
+    fn kind_at(&self, _: &str) -> Option<EntryKind> {
         None
     }
-    fn ends(&self, _: &str, _: u64, _: u64) -> std::io::Result<confined_files::ProbedEnds> {
+    fn ends_at(&self, _: &str, _: u64, _: u64) -> std::io::Result<confined_files::ProbedEnds> {
         Err(ErrorKind::NotFound.into())
     }
-    fn is_only_in_the_cloud(&self, _: &str) -> bool {
+    fn is_cloud_at(&self, _: &str) -> bool {
         false
     }
 }
@@ -80,7 +80,12 @@ pub(crate) fn look_on<D: Disk + ?Sized + 'static>(
     let (names, is_checkout) = match asker.ask(move |disk| seen_in(disk, &own_top, "")) {
         Ok(Seen::Names { names, git }) => (names, git.is_some()),
         Ok(Seen::Refused) => return Look::Refused,
-        Err(NoAnswer::Stopped) => return Look::Nothing { looked: 0 },
+        Err(NoAnswer::Stopped) => {
+            let found = Found::nothing_yet(Stage::Done {
+                ended: Ended::Stopped,
+            });
+            return Look::Nothing { found };
+        }
         Ok(Seen::InTheCloud | Seen::Gone) | Err(_) => return Look::Gone,
     };
     let is_opened_before = names.has_records
@@ -98,24 +103,26 @@ pub(crate) fn look_on<D: Disk + ?Sized + 'static>(
     walk.answer(&mut asker)
 }
 
-/// The nearest folder above that is a repository's checkout, up to the person's own folder.
+/// The nearest folder above that is a repository's checkout, up to the person's own folder. Each is
+/// asked for the kind of its `.git` alone.
 fn project_around<D: Disk + ?Sized + 'static>(
     asker: &mut Asker<D>,
     top: &Path,
     home: Option<&Path>,
 ) -> Option<Look> {
-    let above = top
-        .ancestors()
-        .skip(1)
-        .take_while(|above| Some(*above) != home && above.parent().is_some())
-        .map(Path::to_path_buf)
-        .collect::<Vec<_>>();
+    let (top, home) = (top.to_path_buf(), home.map(Path::to_path_buf));
     let found = asker
         .ask(move |_| {
-            above.into_iter().find(|above| {
-                ProbeFolder::open(above)
-                    .is_ok_and(|above| above.has_file(".git") || above.has_file(".git/HEAD"))
-            })
+            // The picked folder has its real path, and a home may be named through a link.
+            let home = home.map(|home| match ProbeFolder::open(&home) {
+                Ok(home) => home.path().to_path_buf(),
+                Err(_) => home,
+            });
+            top.ancestors()
+                .skip(1)
+                .take_while(|above| Some(*above) != home.as_deref() && above.parent().is_some())
+                .find(|above| ProbeFolder::open(above).is_ok_and(|above| is_checkout(&above)))
+                .map(Path::to_path_buf)
         })
         .ok()??;
     Some(Look::Inside {
@@ -124,16 +131,25 @@ fn project_around<D: Disk + ?Sized + 'static>(
     })
 }
 
+fn is_checkout<D: Disk + ?Sized>(disk: &D) -> bool {
+    disk.kind(".git") == Some(EntryKind::File) || is_repository(disk, ".git")
+}
+
+/// One that is only in the cloud is taken for one by its name.
+fn is_repository<D: Disk + ?Sized>(disk: &D, git: &str) -> bool {
+    disk.kind(git) == Some(EntryKind::Directory)
+        && (disk.is_only_in_the_cloud(git)
+            || disk.kind(&below(git, "HEAD")) == Some(EntryKind::File))
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
 fn holds_records<D: Disk + ?Sized>(disk: &D, place: &str) -> bool {
-    disk.kind(place) == Some(EntryKind::Directory)
-        && disk
-            .list(place)
-            .is_ok_and(|entries| NamesIn::of(&entries).has_records)
+    disk.list(place)
+        .is_ok_and(|entries| NamesIn::of(&entries).has_records)
 }
 
 /// Where a folder's repository stands.
@@ -141,9 +157,23 @@ fn holds_records<D: Disk + ?Sized>(disk: &D, place: &str) -> bool {
 enum GitAt {
     /// Below the picked folder, so it may be read.
     Here(String),
-    WorktreeOf(PathBuf),
-    /// Outside the picked folder, which is not looked at.
+    /// A linked worktree of `repository`, whose own folder is at `git` where it may be read.
+    WorktreeOf {
+        repository: PathBuf,
+        git: Option<String>,
+    },
+    /// Outside the picked folder, which is not looked at, or only in the cloud.
     Elsewhere,
+}
+
+impl GitAt {
+    fn to_read(&self) -> Option<&str> {
+        match self {
+            Self::Here(git) => Some(git),
+            Self::WorktreeOf { git, .. } => git.as_deref(),
+            Self::Elsewhere => None,
+        }
+    }
 }
 
 enum Seen {
@@ -176,22 +206,35 @@ fn seen_in<D: Disk + ?Sized>(disk: &D, top: &Path, folder: &str) -> Seen {
 fn git_at<D: Disk + ?Sized>(disk: &D, top: &Path, folder: &str) -> Option<GitAt> {
     let git = below(folder, ".git");
     match disk.kind(&git)? {
-        EntryKind::Directory => {
-            let is_repository = disk.is_only_in_the_cloud(&git)
-                || disk.kind(&below(&git, "HEAD")) == Some(EntryKind::File);
-            is_repository.then_some(GitAt::Here(git))
-        }
+        EntryKind::Directory => is_repository(disk, &git).then_some(GitAt::Here(git)),
+        EntryKind::File if disk.is_only_in_the_cloud(&git) => Some(GitAt::Elsewhere),
         EntryKind::File => {
             let line = disk.ends(&git, GIT_LINE_BYTES, 0).ok()?;
             match leads_to(&place_of(top, folder), &line.head) {
-                LeadsTo::WorktreeOf(repository) => Some(GitAt::WorktreeOf(repository)),
-                LeadsTo::Below(place) => Some(GitAt::Here(below(folder, &place))),
-                LeadsTo::AnotherRepository => Some(GitAt::Elsewhere),
+                LeadsTo::WorktreeOf { git } => {
+                    let repository = repository_of(&git).to_path_buf();
+                    let git = folder_below(top, &git);
+                    let is_there = git.as_deref().is_none_or(|git| is_repository(disk, git));
+                    is_there.then_some(GitAt::WorktreeOf { repository, git })
+                }
+                LeadsTo::At(place) => match folder_below(top, &place) {
+                    Some(git) => is_repository(disk, &git).then_some(GitAt::Here(git)),
+                    None => Some(GitAt::Elsewhere),
+                },
                 LeadsTo::Nowhere => None,
             }
         }
         _ => None,
     }
+}
+
+/// `place` as a path below `top` with `/`.
+fn folder_below(top: &Path, place: &Path) -> Option<String> {
+    let parts = place.strip_prefix(top).ok()?.components();
+    let parts: Vec<_> = parts
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("/"))
 }
 
 /// Something found below the picked folder that may be a project.
@@ -205,7 +248,7 @@ struct Walk<'a> {
     top: &'a Path,
     now_ms: i64,
     names: NamesIn,
-    /// Folders to look at, each with whether a project without Git holds it.
+    /// Folders to look at, each with whether one that may be a project without Git holds it.
     pending: VecDeque<(String, bool)>,
     candidates: Vec<Candidate>,
     documents: usize,
@@ -231,12 +274,8 @@ impl<'a> Walk<'a> {
             candidates: Vec::new(),
             facts: HashMap::new(),
             found: Found {
-                projects: Vec::new(),
-                stage: Stage::Names,
                 looked: 1,
-                refused: 0,
-                slow: 0,
-                is_deeper: false,
+                ..Found::nothing_yet(Stage::Names)
             },
             hear,
             told_at: Instant::now(),
@@ -287,12 +326,11 @@ impl<'a> Walk<'a> {
         if names.is_bare_repository {
             return;
         }
-        let is_guess = names.is_code() && !is_in_a_guess;
-        if is_guess {
+        if names.is_code() {
             keep(None, true);
         }
         self.documents += names.documents;
-        let is_in_a_guess = is_in_a_guess || is_guess;
+        let is_in_a_guess = is_in_a_guess || names.is_code();
         if folder.split('/').count() < DEEPEST {
             let inside = names.folders.iter().map(|name| below(folder, name));
             self.pending
@@ -337,17 +375,16 @@ impl<'a> Walk<'a> {
                 listed.contains(place_of(self.top, &one.folder).to_string_lossy().as_ref())
             })
             .map(|one| {
-                let git = match &one.git {
-                    Some(GitAt::Here(git)) => Some(git.clone()),
-                    _ => None,
-                };
-                (one.folder.clone(), git)
+                let git = one.git.as_ref().and_then(GitAt::to_read);
+                (one.folder.clone(), git.map(str::to_string))
             })
             .collect()
     }
 
     /// The projects as they stand now. A worktree goes into its repository, also one whose repository
-    /// lies outside the picked folder; a guess that holds a repository is only a folder. O(candidates).
+    /// lies outside the picked folder or has no checkout. A guess that holds a repository is only a
+    /// folder, and then what it holds may be projects; in one that stays, it is part of it.
+    /// O(candidates).
     fn gather(&mut self) {
         let mut projects: Vec<Project> = Vec::with_capacity(self.candidates.len());
         let mut signs: Vec<Signs> = Vec::with_capacity(self.candidates.len());
@@ -355,48 +392,56 @@ impl<'a> Walk<'a> {
             let read = self.facts.get(&one.folder);
             read.map_or_else(Signs::default, |read| read.signs.clone())
         };
-        let mut at: HashMap<PathBuf, usize> = HashMap::new();
+        let mut at: HashMap<&Path, usize> = HashMap::new();
         let holders: HashSet<&str> = self
             .candidates
             .iter()
             .filter(|one| one.git.is_some())
             .flat_map(|one| folders_above(&one.folder))
             .collect();
-        let is_worktree = |one: &&Candidate| matches!(one.git, Some(GitAt::WorktreeOf(_)));
-        for one in self.candidates.iter().filter(|one| !is_worktree(one)) {
-            let is_guess = one.git.is_none() && one.is_here;
-            if is_guess && (self.names.has_build_file || holders.contains(one.folder.as_str())) {
-                continue;
+        let mut guesses: HashSet<&str> = HashSet::new();
+        let is_worktree = |one: &&Candidate| matches!(one.git, Some(GitAt::WorktreeOf { .. }));
+        let paths: Vec<PathBuf> = (self.candidates.iter())
+            .map(|one| place_of(self.top, &one.folder))
+            .collect();
+        let with_paths = || self.candidates.iter().zip(&paths);
+        for (one, path) in with_paths().filter(|(one, _)| !is_worktree(one)) {
+            // The outer of two was found first.
+            if one.git.is_none() && one.is_here {
+                let is_part = self.names.has_build_file
+                    || folders_above(&one.folder).any(|above| guesses.contains(above));
+                if is_part || holders.contains(one.folder.as_str()) {
+                    continue;
+                }
+                guesses.insert(&one.folder);
             }
-            let path = place_of(self.top, &one.folder);
-            at.insert(path.clone(), projects.len());
-            projects.push(self.project(one, &path, name_of(&path)));
+            at.insert(path, projects.len());
+            projects.push(self.project(one, path));
             signs.push(signs_of(one));
         }
-        for one in self.candidates.iter().filter(is_worktree) {
-            let Some(GitAt::WorktreeOf(repository)) = &one.git else {
+        for (one, path) in with_paths().filter(|(one, _)| is_worktree(one)) {
+            let Some(GitAt::WorktreeOf { repository, .. }) = &one.git else {
                 continue;
             };
             if let Some(project) = at
-                .get(repository)
+                .get(&**repository)
                 .and_then(|index| projects.get_mut(*index))
             {
                 project.worktrees += 1;
                 continue;
             }
-            at.insert(repository.clone(), projects.len());
-            let path = place_of(self.top, &one.folder);
-            projects.push(self.project(one, &path, name_of(repository)));
+            at.insert(repository, projects.len());
+            projects.push(self.project(one, path));
             signs.push(signs_of(one));
         }
         tell_apart(&mut projects, &signs, self.now_ms);
         self.found.projects = projects;
     }
 
-    fn project(&self, one: &Candidate, path: &Path, name: String) -> Project {
+    fn project(&self, one: &Candidate, path: &Path) -> Project {
         let read = self.facts.get(&one.folder);
         Project {
-            name,
+            name: name_of(path),
             path: path.to_string_lossy().into_owned(),
             above: one
                 .folder
@@ -431,19 +476,17 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// Decides for the person only what a look that saw everything can decide.
     fn answer<D: Disk + ?Sized + 'static>(mut self, asker: &mut Asker<D>) -> Look {
         self.gather();
-        let is_cut_short = self.ended != Ended::Whole || self.found.slow > 0;
         let opens_as_it_is = self.names.is_code() || self.names.is_empty || self.documents > 0;
+        let is_to_the_end = self.ended == Ended::Whole && self.found.slow == 0;
+        let is_all_seen = is_to_the_end && self.found.refused == 0 && !self.found.is_deeper;
         match self.found.projects.as_slice() {
-            // What was not looked at may hold more, so only a whole look decides for the person.
-            [] | [_] if opens_as_it_is => return Look::Whole,
-            [] if !is_cut_short => {
-                return Look::Nothing {
-                    looked: self.found.looked,
-                };
-            }
-            [one] if !is_cut_short && one.is_here => {
+            // Documents go as deep as they like, and a refused folder among them hides no project.
+            [] if opens_as_it_is && is_to_the_end => return Look::Whole,
+            [_] if opens_as_it_is && is_all_seen => return Look::Whole,
+            [one] if is_all_seen && one.is_here => {
                 return Look::One {
                     path: one.path.clone(),
                 };
@@ -455,7 +498,12 @@ impl<'a> Walk<'a> {
             self.gather();
         }
         self.found.stage = Stage::Done { ended: self.ended };
-        Look::Several { found: self.found }
+        let found = self.found;
+        if found.projects.is_empty() {
+            Look::Nothing { found }
+        } else {
+            Look::Several { found }
+        }
     }
 }
 
@@ -473,13 +521,6 @@ fn place_of(top: &Path, folder: &str) -> PathBuf {
         .fold(top.to_path_buf(), |place, part| place.join(part))
 }
 
-/// `a` and `a/b` of `a/b/c`.
-fn folders_above(folder: &str) -> impl Iterator<Item = &str> {
-    folder
-        .match_indices('/')
-        .filter_map(|(at, _)| folder.get(..at))
-}
-
 #[cfg(test)]
 mod tests {
     use std::io;
@@ -494,13 +535,16 @@ mod tests {
     }
 
     impl Disk for Slow {
-        fn list(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
+        fn list_at(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
+            Self::assert_is_not_downloaded(folder);
             if folder.starts_with("hangs") {
                 std::thread::park();
             }
             let names: Vec<String> = match folder {
                 "" => self.top.clone(),
                 shop if shop.starts_with("shop") => vec![".git".into()],
+                "partly" => vec![".git".into(), "src".into(), "docs".into()],
+                "partly/.git/worktrees" => vec!["fix".into()],
                 _ => Vec::new(),
             };
             let entry = |name| ProbeEntry {
@@ -509,16 +553,32 @@ mod tests {
             };
             Ok(names.into_iter().map(entry).collect())
         }
-        fn kind(&self, path: &str) -> Option<EntryKind> {
+        fn kind_at(&self, path: &str) -> Option<EntryKind> {
             path.ends_with("HEAD")
                 .then_some(EntryKind::File)
                 .or(Some(EntryKind::Directory))
         }
-        fn ends(&self, _: &str, _: u64, _: u64) -> io::Result<ProbedEnds> {
+        fn ends_at(&self, file: &str, _: u64, _: u64) -> io::Result<ProbedEnds> {
+            Self::assert_is_not_downloaded(file);
             Err(io::ErrorKind::NotFound.into())
         }
-        fn is_only_in_the_cloud(&self, path: &str) -> bool {
-            path.starts_with("cloud")
+        fn is_cloud_at(&self, path: &str) -> bool {
+            Self::IN_THE_CLOUD.contains(&path)
+        }
+    }
+
+    impl Slow {
+        const IN_THE_CLOUD: [&str; 4] = [
+            "cloud",
+            "partly/src",
+            "partly/docs",
+            "partly/.git/worktrees/fix",
+        ];
+
+        /// A question that panics is one that gave no answer, and is counted as such.
+        fn assert_is_not_downloaded(path: &str) {
+            let mut on_the_way = folders_above(path).chain(std::iter::once(path));
+            assert!(!on_the_way.any(|one| Self::IN_THE_CLOUD.contains(&one)));
         }
     }
 
@@ -535,8 +595,8 @@ mod tests {
             &looking,
             &mut |_| {},
         ) {
-            Look::Several { found } => found,
-            other => panic!("not several projects: {other:?}"),
+            Look::Several { found } | Look::Nothing { found } => found,
+            other => panic!("it was decided for the person: {other:?}"),
         }
     }
 
@@ -574,6 +634,13 @@ mod tests {
         assert_eq!(found.stage, Stage::Done { ended });
         assert_eq!(found.looked, MOST_FOLDERS);
         assert!(found.projects.iter().all(|one| one.facts != Facts::NotRead));
+    }
+
+    #[test]
+    fn what_a_project_keeps_only_in_the_cloud_is_neither_listed_nor_read() {
+        let found = look(with_shops(std::iter::once("partly".into())));
+        assert_eq!((found.projects.len(), found.slow), (3, 0));
+        assert!(found.projects.iter().all(|one| one.has_git));
     }
 
     #[test]

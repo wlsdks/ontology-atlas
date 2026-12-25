@@ -6,37 +6,33 @@ use std::collections::HashMap;
 use atlas_contract::Moment;
 
 use crate::answer::{Facts, Project, Worked};
-use crate::git_files::one_spelling;
+use crate::git_files::{Sign, one_spelling};
 use crate::project_facts::Signs;
 
 /// Worked on within this long is lately.
 const LATELY_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
-/// Names each copy's leader and ticks what was worked on lately. Two are one repository when an
-/// address of one is an address of the other, or the folder the other was cloned from, or when their
-/// logs begin with the same line. The one worked on last leads; near O(n) for n projects.
+/// Names each copy's leader and ticks what was worked on lately. Two are one repository when both came
+/// from one address, when one was forked or cloned from the other, or when their logs begin with the
+/// same line. The one worked on last leads; near O(n) for n projects.
 pub(crate) fn tell_apart(projects: &mut [Project], signs: &[Signs], now_ms: i64) {
     let mut groups = Groups::of(projects.len());
-    let mut first_with: HashMap<String, usize> = HashMap::new();
-    for (index, project) in projects.iter().enumerate() {
-        let signs = signs.get(index);
-        let of_it = signs
+    let mut first_with: HashMap<Sign, usize> = HashMap::new();
+    for (index, (project, signs)) in projects.iter().zip(signs).enumerate() {
+        let place = one_spelling(&project.path).filter(|_| project.has_git);
+        let place = place.as_deref().map(Sign::of);
+        for sign in [place, signs.addresses.own, signs.mark]
             .into_iter()
-            .flat_map(|signs| signs.addresses.iter().cloned());
-        let own = project
-            .has_git
-            .then(|| one_spelling(&project.path))
-            .flatten();
-        let mark = signs
-            .and_then(|signs| signs.mark.as_ref())
-            .map(|mark| format!("log {mark}"));
-        for key in of_it.chain(own).chain(mark) {
-            match first_with.get(&key) {
-                Some(other) => groups.join(*other, index),
-                None => {
-                    first_with.insert(key, index);
-                }
-            }
+            .flatten()
+        {
+            let first = *first_with.entry(sign).or_insert(index);
+            groups.join(first, index);
+        }
+    }
+    for (index, signs) in signs.iter().enumerate() {
+        let forked_from = signs.addresses.forked_from;
+        if let Some(first) = forked_from.and_then(|sign| first_with.get(&sign)) {
+            groups.join(*first, index);
         }
     }
     let mut leaders: HashMap<usize, usize> = HashMap::new();

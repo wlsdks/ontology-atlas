@@ -24,7 +24,11 @@ fn projects_folder_look_again_finds_what_came_since_and_does_nothing_without_a_p
     let folder = TestFolder::plain("projects-folder-again");
     std::fs::create_dir_all(folder.join("shop")).unwrap();
     desk.begin(&folder.join(""));
-    assert_eq!(to_the_end(&desk), Some(Look::Nothing { looked: 2 }));
+    let look = to_the_end(&desk);
+    assert!(
+        matches!(&look, Some(Look::Nothing { found }) if found.looked == 2),
+        "{look:?}"
+    );
     std::fs::create_dir_all(folder.join("shop/.git")).unwrap();
     std::fs::write(folder.join("shop/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
     assert_eq!(again(), Ok(()));

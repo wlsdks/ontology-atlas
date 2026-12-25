@@ -47,7 +47,7 @@ isDeeper: boolean, };
 /**
  * What a picked folder is.
  */
-export type Look = { "kind": "whole" } | { "kind": "inside", path: string, name: string, } | { "kind": "one", path: string, } | { "kind": "several", found: Found, } | { "kind": "nothing", looked: number, } | { "kind": "refused" } | { "kind": "gone" };
+export type Look = { "kind": "whole" } | { "kind": "inside", path: string, name: string, } | { "kind": "one", path: string, } | { "kind": "several", found: Found, } | { "kind": "nothing", found: Found, } | { "kind": "refused" } | { "kind": "gone" };
 
 /**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends

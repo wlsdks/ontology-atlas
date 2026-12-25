@@ -16,31 +16,69 @@ const STOP_WITHIN: Duration = Duration::from_millis(50);
 /// How many folders may give no answer before the look ends: each leaves a thread behind.
 pub(crate) const MOST_LEFT_BEHIND: u32 = 8;
 
-/// The folder a look goes through, by paths below it with `/`.
+/// The folder a look goes through, by paths below it with `/`. What is asked of it stays inside it and
+/// on this disk: a link anywhere on the way leads nowhere, and what is only in the cloud is not touched,
+/// since a question of it downloads it.
 pub(crate) trait Disk: Send + Sync {
-    fn list(&self, folder: &str) -> io::Result<Vec<ProbeEntry>>;
+    fn list_at(&self, folder: &str) -> io::Result<Vec<ProbeEntry>>;
     /// `None` when nothing is there or it cannot be told; a link is a link.
-    fn kind(&self, path: &str) -> Option<EntryKind>;
-    fn ends(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds>;
-    fn is_only_in_the_cloud(&self, path: &str) -> bool;
-}
+    fn kind_at(&self, path: &str) -> Option<EntryKind>;
+    fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds>;
+    fn is_cloud_at(&self, path: &str) -> bool;
 
-impl Disk for ProbeFolder {
-    fn list(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
-        Self::list(self, folder)
+    /// Every folder above `path` is a folder of this disk.
+    fn is_reached(&self, path: &str) -> bool {
+        folders_above(path).all(|above| {
+            self.kind_at(above) == Some(EntryKind::Directory) && !self.is_cloud_at(above)
+        })
     }
 
     fn kind(&self, path: &str) -> Option<EntryKind> {
-        Some(self.facts(path).ok()??.kind)
-    }
-
-    fn ends(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {
-        self.read_ends(file, head, tail)
+        self.is_reached(path).then(|| self.kind_at(path)).flatten()
     }
 
     fn is_only_in_the_cloud(&self, path: &str) -> bool {
-        Self::is_only_in_the_cloud(self, path)
+        self.is_reached(path) && self.is_cloud_at(path)
     }
+
+    fn list(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
+        let is_other = !folder.is_empty()
+            && (self.kind(folder)).is_none_or(|kind| kind != EntryKind::Directory);
+        if is_other || self.is_cloud_at(folder) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        self.list_at(folder)
+    }
+
+    fn ends(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {
+        if self.kind(file) != Some(EntryKind::File) || self.is_cloud_at(file) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        self.ends_at(file, head, tail)
+    }
+}
+
+impl Disk for ProbeFolder {
+    fn list_at(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
+        self.list(folder)
+    }
+
+    fn kind_at(&self, path: &str) -> Option<EntryKind> {
+        Some(self.facts(path).ok()??.kind)
+    }
+
+    fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {
+        self.read_ends(file, head, tail)
+    }
+
+    fn is_cloud_at(&self, path: &str) -> bool {
+        self.is_only_in_the_cloud(path)
+    }
+}
+
+/// `a` and `a/b` of `a/b/c`.
+pub(crate) fn folders_above(path: &str) -> impl Iterator<Item = &str> {
+    path.match_indices('/').filter_map(|(at, _)| path.get(..at))
 }
 
 type Job<D> = Box<dyn FnOnce(&D) + Send>;

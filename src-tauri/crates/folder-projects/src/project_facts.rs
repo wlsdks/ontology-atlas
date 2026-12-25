@@ -1,11 +1,11 @@
 //! What one project says of itself: when it was worked on, its language, and whether it has a map.
 
-use confined_files::{EntryKind, ProbeEntry};
+use confined_files::ProbeEntry;
 use folder_answers::picked_folder::MAP_PLACES;
 
 use crate::answer::Worked;
 use crate::asking::Disk;
-use crate::git_files::{addresses_in, later, read_log};
+use crate::git_files::{Addresses, LogSays, Sign, addresses_in, later, read_log};
 use crate::names::{holds_a_map, language_of};
 
 /// At most 64 KB of any file: enough of its end for hundreds of lines, and its first line.
@@ -23,12 +23,12 @@ pub(crate) struct Read {
     pub(crate) signs: Signs,
 }
 
-/// What tells a repository from every other one, for Atlas alone: an address may hold a password.
+/// What tells a repository from every other one, for Atlas alone. Of one size, whatever its files hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Signs {
     /// Of its log's first line, which a move keeps; `None` where the log is gone.
-    pub(crate) mark: Option<String>,
-    pub(crate) addresses: Vec<String>,
+    pub(crate) mark: Option<Sign>,
+    pub(crate) addresses: Addresses,
 }
 
 /// O(1) listings and reads for a project, and one read for each linked worktree of it. `git` is where
@@ -72,15 +72,10 @@ fn read_git<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64, read: &mut Read)
         read.signs.mark = says.mark;
     }
     let settings = below(git, "config");
-    if !disk.is_only_in_the_cloud(&settings)
-        && let Ok(ends) = disk.ends(&settings, HEAD_BYTES + TAIL_BYTES, 0)
-    {
+    if let Ok(ends) = disk.ends(&settings, HEAD_BYTES + TAIL_BYTES, 0) {
         read.signs.addresses = addresses_in(&ends.head);
     }
     let worktrees = below(git, "worktrees");
-    if disk.kind(&worktrees) != Some(EntryKind::Directory) {
-        return;
-    }
     for entry in disk
         .list(&worktrees)
         .unwrap_or_default()
@@ -94,18 +89,9 @@ fn read_git<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64, read: &mut Read)
     }
 }
 
-/// `logs` may be a link to anywhere, which opening the file below it would follow.
-fn log_in<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64) -> Option<crate::git_files::LogSays> {
-    let logs = below(git, "logs");
-    if disk.kind(&logs) != Some(EntryKind::Directory) {
-        return None;
-    }
-    let log = below(&logs, "HEAD");
-    if disk.is_only_in_the_cloud(&log) {
-        return None;
-    }
-    let ends = disk.ends(&log, HEAD_BYTES, TAIL_BYTES).ok()?;
-    Some(read_log(&ends, now_ms))
+fn log_in<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64) -> Option<LogSays> {
+    let ends = disk.ends(&below(git, "logs/HEAD"), HEAD_BYTES, TAIL_BYTES);
+    Some(read_log(&ends.ok()?, now_ms))
 }
 
 pub(crate) fn below(folder: &str, name: &str) -> String {

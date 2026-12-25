@@ -4,7 +4,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use folder_projects::{Look, Worked};
+use folder_projects::{Facts, Look, Worked};
 
 use crate::plant::{Planted, cloned, line, project, worked};
 
@@ -26,7 +26,10 @@ fn hostile() -> Planted {
         .and_then(|log| log.set_len(3 * 1024 * 1024 * 1024))
         .expect("a long log");
     planted.file("to-etc/.git", "gitdir: /etc\n");
-    planted.file("to-etc/main.py", "");
+    let long = format!("gitdir: /x/{}/.git/worktrees/x\n", "SECRET ".repeat(500));
+    planted.file("named/.git", &long);
+    planted.file("to-nothing/.git", "gitdir: ./nothing-here\n");
+    planted.file("to-nothing/main.py", "");
     planted.repository("linked-log", "", &[]);
     symlink("/etc", planted.at("linked-log/.git/logs")).expect("a link");
     symlink(planted.top(), planted.at("circle")).expect("a link");
@@ -82,12 +85,52 @@ fn nothing_planted_to_do_harm_runs_hangs_or_is_changed() {
     );
     assert_eq!(standing(&planted.top()), before);
     assert_eq!((found.slow, found.refused), (0, 0));
-    for unknown in ["pipe", "linked-log", "future", "to-etc", "endless"] {
+    for unknown in [
+        "pipe",
+        "linked-log",
+        "future",
+        "to-etc",
+        "endless",
+        "named",
+        "to-nothing",
+    ] {
         assert_eq!(worked(&found, unknown), Worked::Unknown, "{unknown}");
     }
-    assert!(!project(&found, "to-etc").has_git);
+    assert!(!project(&found, "to-nothing").has_git);
     assert!(matches!(worked(&found, "runs"), Worked::At { .. }));
-    assert_eq!(found.projects.len(), 8, "{:?}", found.projects);
+    assert_eq!(found.projects.len(), 10, "{:?}", found.projects);
+}
+
+#[test]
+fn no_link_on_the_way_leads_a_look_out_of_the_picked_folder() {
+    let outside = Planted::new();
+    let log = [cloned("private", 9), line("private", 1, "commit: x")];
+    let address = "git@example.com:me/private.git";
+    outside.repository("private", address, &log);
+    outside.folder("map/capabilities");
+    outside.folder("docs/ontology/.ontology-atlas");
+
+    let planted = Planted::new();
+    planted.repository("also-private", address, &[cloned("also", 90)]);
+    // Git's own folder, by the line of a checkout.
+    planted.file("by-line/.git", "gitdir: ./x\n");
+    planted.file("by-line/main.py", "");
+    symlink(outside.at("private/.git"), planted.at("by-line/x")).expect("a link");
+    // A folder in the middle of the way to a map.
+    planted.repository("by-map", "", &log[..1]);
+    planted.folder("by-map/docs");
+    symlink(outside.at("map"), planted.at("by-map/docs/ontology")).expect("a link");
+    // The map of the picked folder itself.
+    symlink(outside.at("docs"), planted.at("docs")).expect("a link");
+
+    let found = planted.found();
+    let by_line = project(&found, "by-line");
+    assert!(!by_line.has_git && !by_line.is_ticked, "{by_line:?}");
+    assert_eq!(by_line.facts.worked(), Worked::Unknown);
+    let copies = found.projects.iter().filter_map(|one| one.facts.copy_of());
+    assert_eq!(copies.count(), 0);
+    let by_map = &project(&found, "by-map").facts;
+    assert!(matches!(by_map, Facts::Read { has_map: false, .. }));
 }
 
 #[test]
@@ -96,6 +139,8 @@ fn no_address_and_no_name_of_a_log_is_in_the_answer() {
     let log = [line("secretperson", 1, "commit: secretwords")];
     planted.repository("a", "https://me:secretkey@example.com/a", &log);
     planted.repository("b", "", &[]);
+    let line = "gitdir: /x/secretfolder/.git/worktrees/c";
+    planted.file("c/.git", line);
     let answer = format!("{:?}", planted.look());
     assert!(!answer.contains("secret"), "{answer}");
 }
@@ -119,5 +164,20 @@ fn a_folder_the_system_refuses_is_counted_and_the_rest_is_listed() {
     let found = planted.found();
     assert_eq!((found.projects.len(), found.refused), (2, 1));
     assert_eq!(planted.look_at("locked"), Look::Refused);
-    std::fs::set_permissions(planted.at("locked"), open).expect("open");
+    // One that is seen beside one that is not is no answer to which the person meant.
+    planted.repository("some/a", "", &[]);
+    planted.folder("some/locked");
+    planted.folder("none/locked");
+    shut("some/locked");
+    shut("none/locked");
+    let some = planted.look_at("some");
+    assert!(
+        matches!(&some, Look::Several { found } if found.refused == 1),
+        "{some:?}"
+    );
+    let none = planted.found_nothing("none");
+    assert_eq!((none.looked, none.refused), (2, 1));
+    for path in ["locked", "some/locked", "none/locked"] {
+        std::fs::set_permissions(planted.at(path), open.clone()).expect("open");
+    }
 }
