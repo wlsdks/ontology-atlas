@@ -11,10 +11,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_accounts::Accounts;
-use atlas_contract::{Budget, Fetch, Fetches};
+use atlas_contract::{Budget, Fetch, Fetches, Halt};
 use serde_json::{Value, json};
 use started_work::{BaseLine, OwnStatusLine, Settings, StartedWork};
 use terminal_host::{SignIns, Terminals};
@@ -25,7 +25,7 @@ use crate::test_folder::TestFolder;
 
 const SETTINGS: Settings = Settings {
     is_granted: |folder| !folder.ends_with("not-granted"),
-    environment: || std::env::vars_os().collect(),
+    environment: crate::git::environment_before_hardening,
     base_line: |_| {
         Some(BaseLine {
             branch: "main".into(),
@@ -387,6 +387,32 @@ fn a_filtered_file_is_named_alone_and_no_filter_starts() {
     let include = format!("include.path={}", mine.display());
     git(&task, &["-c", &include, "add", "-A"]);
     assert!(started.exists(), "what was planted works");
+}
+
+/// Every run waits as on a slow disk, or only those that look for where the text came from.
+#[test]
+fn a_slow_git_ends_with_its_question() {
+    let desk = Desk::with(&[(".env", SECRET), ("a.ts", "one\n")]);
+    write(&desk.task(), "a.ts", "two\n");
+    fs::remove_file(desk.task().join(".env")).unwrap();
+    let shop = desk.root.join("shop");
+    let asked = json!({ "repositoryPath": shop, "task": TASK, "path": "a.ts" });
+    let path = std::env::var("PATH").unwrap();
+    for (runs, waits) in [("*", "0.3"), ("*--no-abbrev*", "2")] {
+        let folder = desk.root.join(format!("git-{waits}"));
+        fs::create_dir(&folder).unwrap();
+        let slow =
+            format!("case \"$*\" in {runs}) sleep {waits};; esac\nPATH='{path}' exec git \"$@\"");
+        crate::test_program::write_stand_in(&folder.join("git"), &slow);
+        let _guard = crate::test_git::stand_in::install(&folder, Duration::from_secs(60));
+        let input: StartedWorkFileInput = serde_json::from_value(asked.clone()).unwrap();
+        let limit = Duration::from_secs(3);
+        let began = Instant::now();
+        let answer = Fetches::<StartedWorkFile>::fetch(&desk.reads, input, &Budget::of(limit));
+        let took = began.elapsed();
+        assert!(matches!(answer, Err(Halt::Late)), "{runs}: {took:?}");
+        assert!(took < limit + Duration::from_secs(1), "{runs}: {took:?}");
+    }
 }
 
 #[test]

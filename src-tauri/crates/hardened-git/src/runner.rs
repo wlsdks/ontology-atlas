@@ -11,6 +11,7 @@ use crate::HardeningError;
 use crate::argv::{hardened_git_argv, is_persons_commit};
 use crate::environment::{git_env, show_nesting, without_optional_locks};
 use crate::index_copy::IndexCopy;
+use crate::last_moment::{at_most, last_moment};
 use crate::program::git_program;
 use crate::purpose::{Index, Purpose};
 use crate::repository::READ_TIMEOUT;
@@ -340,7 +341,10 @@ fn command_of<S: AsRef<str>>(
 /// terminal input, unless the repository's own files say what it would print ([`known`]).
 pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
     // Before all that a run has to ask first: the caller waits for that too.
-    let deadline = Instant::now().checked_add(invocation.timeout);
+    let deadline = Instant::now().checked_add(at_most(invocation.timeout));
+    if last_moment().is_some_and(|moment| Instant::now() >= moment) {
+        return Err(GitRunError::TimedOut);
+    }
     if invocation.stop.is_some_and(|stop| stop()) {
         return Err(GitRunError::Stopped);
     }

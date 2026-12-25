@@ -55,6 +55,35 @@ fn a_name_nobody_can_judge_is_withheld() {
     }
 }
 
+/// Its bytes are no text, and the file beside it has the name they are read as.
+#[cfg(unix)]
+#[test]
+fn a_name_that_two_files_can_have_shows_the_text_of_neither() {
+    let twin = "n\u{FFFD}.ts";
+    let shop = Shop::with(&[(twin, PLANTED.as_bytes())]);
+    let (main, task) = (shop.main(), shop.task());
+    let id = git(&main, &["rev-parse", &format!("HEAD:{twin}")]);
+    let entry = shop.root.join("entry");
+    let line = [b"100644 ", id.as_bytes(), b"\tn\xff.ts\0"].concat();
+    fs::write(&entry, line).unwrap();
+    let mut index = std::process::Command::new("git");
+    index.args(["update-index", "-z", "--index-info"]);
+    index.stdin(fs::File::open(&entry).unwrap());
+    let ended = index.current_dir(&main).status().unwrap();
+    assert!(ended.success());
+    git(&main, &["commit", "-qm", "both"]);
+    // Not every disk can hold the name, so the task has the commit without a checkout.
+    git(task, &["update-ref", "refs/heads/task", "main"]);
+    git(task, &["read-tree", "HEAD"]);
+    let answer = shop.read(twin);
+    assert_eq!(why_withheld(&answer), "unclear-name");
+    let deleted = json!({ "kind": "deleted" });
+    assert_eq!(
+        crate::shop::sent_without_secret(&answer)["file"]["how"],
+        deleted
+    );
+}
+
 #[test]
 fn a_file_git_keeps_in_another_form_is_withheld() {
     let attributes = b"*.id ident\n*.wide working-tree-encoding=UTF-16LE\n";

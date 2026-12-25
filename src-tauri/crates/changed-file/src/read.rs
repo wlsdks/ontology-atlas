@@ -54,12 +54,17 @@ pub struct Changed<'a> {
     pub text: Option<&'a [u8]>,
     /// What keeps every filter of a setting from starting, before the verb of a run of Git.
     pub filters_off: &'a [String],
-    pub until: Instant,
 }
 
 impl SecretRules<'_> {
     fn of_any_name(&self, name: &str) -> Option<Withheld> {
-        (self.of_name)(name).or_else(|| (self.of_the_list)(name).then_some(Withheld::SecretName))
+        let is_secret = || (self.of_the_list)(name).then_some(Withheld::SecretName);
+        // Bytes that are no text are read as this sign, so two files can have the one name.
+        let is_unclear = || {
+            let holds = name.contains(char::REPLACEMENT_CHARACTER);
+            holds.then_some(Withheld::UnclearName)
+        };
+        (self.of_name)(name).or_else(is_secret).or_else(is_unclear)
     }
 }
 
@@ -80,7 +85,6 @@ pub fn read(request: &Request<'_>) -> FileRead {
             git: Git::new(request.environment.to_vec(), limits(until)),
             since: &list.since,
             file,
-            until,
         };
         why = match look.shows() {
             Ok((shows, changed_at)) => return look.answer(shows, changed_at),
@@ -126,7 +130,6 @@ struct Look<'a> {
     git: Git,
     since: &'a str,
     file: &'a FileChange,
-    until: Instant,
 }
 
 impl Look<'_> {
@@ -173,7 +176,6 @@ impl Look<'_> {
             names: &names,
             text: now.as_ref().map(|(text, _)| text.bytes()),
             filters_off: &filters.off(),
-            until: self.until,
         };
         if let Some(why) = (secret.of_origin)(&changed) {
             return Err(why.into());

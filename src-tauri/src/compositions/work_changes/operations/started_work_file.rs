@@ -1,6 +1,6 @@
 use std::convert::Infallible;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 use changed_file::{FileRead, Request, read};
@@ -12,8 +12,6 @@ use crate::compositions::work_changes::reads::Reads;
 pub(crate) struct StartedWorkFile;
 
 const LONGEST_ID: usize = 64;
-/// How long the read may take of the deadline.
-const READS: Duration = Duration::from_secs(5);
 
 #[wire(input)]
 pub(crate) struct StartedWorkFileInput {
@@ -45,7 +43,7 @@ impl Operation for StartedWorkFile {
 }
 
 impl Fetch for StartedWorkFile {
-    const DEADLINE: Duration = Duration::from_secs(8);
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = StartedWorkFileInput;
     type Output = StartedWorkFileOutput;
     type Failure = Infallible;
@@ -59,6 +57,20 @@ impl Fetches<StartedWorkFile> for Reads {
     fn fetch(
         &self,
         input: StartedWorkFileInput,
+        budget: &Budget,
+    ) -> Result<StartedWorkFileOutput, Halt<Infallible>> {
+        let last_moment = Instant::now() + budget.left()?;
+        let output = hardened_git::ending_by(Some(last_moment), || self.read_file(&input, budget));
+        // A run cut short says less than Git would.
+        budget.left()?;
+        output
+    }
+}
+
+impl Reads {
+    fn read_file(
+        &self,
+        input: &StartedWorkFileInput,
         budget: &Budget,
     ) -> Result<StartedWorkFileOutput, Halt<Infallible>> {
         let asked = Path::new(input.repository_path.as_str());
@@ -81,7 +93,7 @@ impl Fetches<StartedWorkFile> for Reads {
                 path: input.path.as_str(),
                 secret: self.secret,
                 is_picture: &self.is_picture,
-                time: budget.share(READS).left()?,
+                time: budget.left()?,
             }),
         };
         Ok(StartedWorkFileOutput::Asked { answer })

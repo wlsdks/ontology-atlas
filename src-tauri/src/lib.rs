@@ -962,7 +962,6 @@ pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_fi
             names: changed.names,
             text: changed.text,
             filters_off: changed.filters_off,
-            until: changed.until,
         };
         match text.came_from_secret() {
             Some(true) => Some(Withheld::FromSecret),

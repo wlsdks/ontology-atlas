@@ -4,7 +4,6 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::time::Instant;
 
 use hardened_git::CommitId;
 
@@ -22,12 +21,10 @@ pub(crate) struct TextOfTask<'a> {
     pub(crate) text: Option<&'a [u8]>,
     /// The options of `git` that keep every filter from starting.
     pub(crate) filters_off: &'a [String],
-    /// No run starts later.
-    pub(crate) until: Instant,
 }
 
 impl TextOfTask<'_> {
-    /// `None` when Git could not tell, or not in time.
+    /// `None` when Git could not tell, or not by the last moment of the question.
     pub(crate) fn came_from_secret(&self) -> Option<bool> {
         let root = self.worktree;
         let head = read_head(root).ok()??;
@@ -68,9 +65,6 @@ impl TextOfTask<'_> {
     }
 
     fn changes(&self, args: &[&str], options: &[&str], ends: &[&str]) -> Option<Vec<Change>> {
-        if Instant::now() >= self.until {
-            return None;
-        }
         let filters_off: Vec<&str> = self.filters_off.iter().map(String::as_str).collect();
         let args = [&filters_off, args, options].concat();
         read_changes(self.worktree, &args, ends, &[]).ok()

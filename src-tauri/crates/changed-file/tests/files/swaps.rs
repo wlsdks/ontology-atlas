@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
+
 //! A file or a folder on the way that another program replaces while it is read.
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
