@@ -95,7 +95,7 @@ random; a reader who does not see Atlas's answer names the place. *Pass:* the pl
 - Three tools in Atlas's MCP server: `look_at_page` (parts with role, name and value, as text), `act_on_page` (press, write, choose, go to a path) and `picture_of_page`. Any agent that
   speaks MCP has them; no agent needs a browser of its own. Others still get steps 3 to 7.
 - They reach only the page of the task the agent works in, through a socket in Atlas's own folder that only this account can open, with a key given to that one task.
-- **Asked once per project**, with the one thing Atlas cannot see: if the dev page is connected to real payments or mail, a press there is real too. *Looking only* is the other answer.
+- **Asked once per project, for every agent**, so nobody is asked again for a second one. Each press is written into the task with the agent that made it. The question names the one thing Atlas cannot see: if the dev page is connected to real payments or mail, a press there is real too. *Looking only* is the other answer.
 - Atlas never fills a password or card field. The agent's mark shows where it presses. **Stop** ends it at once, and so does the person's own press in the page.
 - *Tried:* reading, pressing, writing Korean, ticking and choosing worked in React, Vue and Svelte forms and a common menu library, in a simulated page. *Cannot by script:* choosing a file, reading
   the clipboard, full screen, a look that shows only under a real pointer, pages of another site inside the page. Slice 0 tries real pointer events of the system for these; what stays impossible is answered as "the person has to do this".
@@ -127,12 +127,12 @@ Website: none
 | `probably`, `chosen`, `offMap` | beside the place | probably · you chose this · Not on the map yet |
 | `onlyThis`, `othersToo`, `same`, `lost` | result | Only the part you pressed changed · {count, plural, one {1 other part changed too} other {# other parts changed too}} · The page is the same · The part you pressed was not found again |
 | `none`, `stuck`, `outside` | in place of the page | The dev server is off · The page has not answered for {seconds} s · This sign-in does not open in Atlas |
-| `mayPress` | once per project | May {agent} press in this page? |
+| `mayPress` | once per project, for all agents | May agents press in this page? |
 
 ## What computer use can share
 
-Computer use has a plan of its own. Four parts are named here without the word page, so that it can use them: **what is shown** (a picture, its source, who acts), **the permission** (which agent, what it may touch, until
-when), **Stop**, and **the before and after** (two pictures, where, what was compared). Two things are not shared: how a part is found and pressed, and the rule "this computer's pages only". A test of slice 1 keeps the four free of page types.
+Computer use has a plan of its own. Four parts are named here without the word page, so that it can use them: **what is shown** (a picture, its source, who acts), **the permission** (once per project for every agent, what they may touch, until
+taken back), **Stop**, and **the before and after** (two pictures, where, what was compared). Two things are not shared: how a part is found and pressed, and the rule "this computer's pages only". A test of slice 1 keeps the four free of page types.
 
 ## Slices
 
@@ -174,3 +174,4 @@ None open. The owner chose the engine on 2026-12-25; the figures of slice 0 come
 ## Revisions
 
 - 2026-12-25: first draft, after the engine was settled the same day.
+- 2026-12-25: the permission holds for every agent of the project, as the owner chose for desktop apps, and the record names who pressed.
