@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_writes::{Asking, Copies, OpenedFolders};
+use turn_judge::{Asking, Copies, OpenedFolders};
 
 use super::super::ordered_json;
 use super::super::protocol::{AgentTurnEventBody, ToolGate, WaitsBecause};

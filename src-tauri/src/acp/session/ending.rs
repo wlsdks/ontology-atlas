@@ -26,6 +26,20 @@ impl Ending {
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    /// Ends them on a blocking thread, since each gets a moment to exit. `named` is what the log
+    /// says kept running if one does not.
+    pub(super) fn run<R: Runtime>(self, app: &AppHandle<R>, named: String) {
+        if self.is_empty() {
+            return;
+        }
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Err(err) = app.state::<AcpSessions>().end_each(self, terminate_tree) {
+                log::warn!("{named} kept running: {err}");
+            }
+        });
+    }
 }
 
 /// How a window's page went away.
@@ -48,13 +62,7 @@ pub(crate) fn page_gone<R: Runtime>(app: &AppHandle<R>, window: &str, gone: Page
             return;
         }
     };
-    let app = app.clone();
-    let window = window.to_string();
-    tauri::async_runtime::spawn_blocking(move || {
-        if let Err(err) = app.state::<AcpSessions>().end_each(ending, terminate_tree) {
-            log::warn!("acp sessions of window {window} kept running: {err}");
-        }
-    });
+    ending.run(app, format!("acp sessions of window {window}"));
 }
 
 impl AcpSessions {

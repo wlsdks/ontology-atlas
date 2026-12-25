@@ -77,7 +77,7 @@ became bound to its front end (SOURCE systems S20).
    words)       confined-files   hardened-git   vault-index   agent-undo   vault-document   answer-format
 ```
 
-The picture is the target. Not built, with the slice that brings each: `turn-judge` (S16), `agent-programs`
+The picture is the target. Not built, with the slice that brings each: `agent-programs`
 (S17), `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
 S09. `turn-engine` holds the wire types of the agent protocol, its reader and the client that speaks it so far, and
@@ -104,8 +104,7 @@ One request, top to bottom:
 | `actor-kit` | foundation | shared | what every long-lived part is built from. Today: the lane, the word for what is known (`known`) and the bound on what may run at once (`slots`). Planned: the one function that starts an actor, the restart guard and the inbox constructor with its overflow rule (S16); the lease table and the signal hub (with S08, refused) ([concurrency.md](concurrency.md), [events.md](events.md)) | any knowledge of a domain or a source |
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
-| `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
-| `agent-writes` | rule | conversations | whether an agent's read or write goes without a card, one line for each tool; the budget of removals; built | a file, the setting Ask before every write, the state of a turn's undo; where a path leads, which the session's holder tells it |
+| `turn-judge` | rule | conversations | the judge: a request, the mandate of its turn and the facts of the moment in; allow once, refuse or ask the person out. The one line of each tool, the budget of removals, the mandate and its narrowings, and the proof `JudgedAllow`; built | a file; a fact it was not handed, such as where a path leads or whether an undo is ready; the page's wording |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
 | `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
