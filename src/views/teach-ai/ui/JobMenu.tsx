@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Trash2, Workflow } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { FileLook } from '@/entities/vault-session';
@@ -10,7 +10,7 @@ import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, Surface } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
-import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
+import { menuRow, menuRowNote, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import { isTalking } from '../model/job-talk';
@@ -45,7 +45,7 @@ export function JobMenu({ id, isOpen, work, strip, acts, onCopy, onClose, onDone
   isOpen: boolean;
   work: JobWork;
   strip: RefObject<HTMLDivElement | null>;
-  acts: Pick<JobActs, 'rename' | 'lookAt' | 'remove'>;
+  acts: Pick<JobActs, 'rename' | 'link' | 'lookAt' | 'remove'>;
   /** Copies the rules of the file `jobPath` and says what became of it. */
   onCopy: (jobPath: string) => void;
   /** Left without a change; `toTab` when the person did not press somewhere else. */
@@ -128,7 +128,7 @@ export function JobMenu({ id, isOpen, work, strip, acts, onCopy, onClose, onDone
       data-testid="teach-job-menu"
       data-step={step.kind}
       {...transientSurface('anchored')}
-      className={cn(menuSurface('app'), 'absolute top-full z-10 mt-1 border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)]', isMenu ? 'w-44' : 'w-80 p-4')}
+      className={cn(menuSurface('app'), 'absolute top-full z-10 mt-1 border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)]', isMenu ? work.work ? 'w-75' : 'w-44' : 'w-80 p-4')}
     >
       {isMenu ? (
         <div onKeyDown={walk}>
@@ -145,6 +145,21 @@ export function JobMenu({ id, isOpen, work, strip, acts, onCopy, onClose, onDone
               >
                 {t('copy.press')}
               </MenuItem>
+              {work.work ? (
+                <MenuItem
+                  icon={<Workflow aria-hidden />}
+                  note={work.work.title}
+                  onChoose={() => {
+                    onClose(true);
+                    void acts.link(work.id, null).then((why) => {
+                      if (why !== null) onRefused(why);
+                    });
+                  }}
+                  testId="teach-unlink"
+                >
+                  {t('jobs.unlink')}
+                </MenuItem>
+              ) : null}
               <div role="separator" className={menuRule('app')} />
             </>
           ) : null}
@@ -160,13 +175,16 @@ export function JobMenu({ id, isOpen, work, strip, acts, onCopy, onClose, onDone
   );
 }
 
-function MenuItem({ icon, onChoose, isFirst = false, testId, children }: { icon: ReactNode; onChoose: () => void; isFirst?: boolean; testId: string; children: ReactNode }) {
+function MenuItem({ icon, note, onChoose, isFirst = false, testId, children }: { icon: ReactNode; note?: string; onChoose: () => void; isFirst?: boolean; testId: string; children: ReactNode }) {
   // The menu mounts after `open` turns true, so its first item takes the focus as it mounts.
   const focusOnMount = useCallback((item: HTMLElement | null) => item?.focus({ preventScroll: true }), []);
   return (
-    <button ref={isFirst ? focusOnMount : undefined} type="button" role="menuitem" tabIndex={-1} onClick={onChoose} data-testid={testId} className={menuRow('app')}>
+    <button ref={isFirst ? focusOnMount : undefined} type="button" role="menuitem" tabIndex={-1} onClick={onChoose} data-testid={testId} className={menuRow('app', { className: note === undefined ? undefined : 'items-start [&>svg]:mt-0.5' })}>
       {icon}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{children}</span>
+        {note === undefined ? null : <span title={note} className={cn(menuRowNote('app'), 'block truncate')}>{note}</span>}
+      </span>
     </button>
   );
 }

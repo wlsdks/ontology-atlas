@@ -4,7 +4,7 @@ doc_type: feature
 status: current
 area: product
 routes: [/organization]
-decisions: [4a783c06]
+decisions: [4a783c06, c116ef7f]
 ---
 
 # Organization
@@ -690,6 +690,14 @@ press). An answer a document still says otherwise is one row like any other
 known answer, with "the document still says" and the old words beside it. A value opens the document
 among the records with that relation marked; a source's name opens the source
 in place. A document that several works use names the others.
+
+**Teach the AI this work.** Under who does the work, an open band of a work has
+one press. It opens [Teach the AI](teach-ai.md#teaching-a-job) with what the band
+says is settled already in the field. When a taught job's own file names the work,
+the press says **Open what you taught** instead and opens that job; of several,
+the one used last on this computer, else the first by name. The page reads only that one line of a job's
+file (`workBands[].jobs`), never its rules, and no name is compared. Closed lines
+and documents outside every work have no such press.
 
 **Not linked to any work.** After the works come the documents with a finding
 that no work claims, each with a band of its own, and one last line for the

@@ -34,8 +34,9 @@ async function shop(text = 'old name') {
   };
   const ok = <Value,>(value: Value) => Promise.resolve({ kind: 'ok' as const, value });
   const calls = {
-    jobs: () => ok({ jobs: [...disk.keys()].map((jobPath) => ({ jobPath, name: disk.get(jobPath)!, lastDay: null })), notRead: [] }),
+    jobs: () => ok({ jobs: [...disk.keys()].map((jobPath) => ({ jobPath, name: disk.get(jobPath)!, lastDay: null, work: null })), notRead: [] }),
     job: (_: string, jobPath: string) => ok({ jobPath, name: disk.get(jobPath)!, rules: [], notRead: [] }),
+    linked: (_: string, path: string, work: string | null) => ok({ before: disk.get(path)!, after: `${disk.get(path)!} | ${work}` }),
     renamed: (_: string, path: string, name: string) => ok({ name, before: disk.get(path)!, after: name }),
   } as unknown as TeachCalls;
   const folder = new TeachFolder(`/shop-${shops}`, calls);
@@ -59,6 +60,50 @@ it('gives a job another name and its old one back, byte for byte', async () => {
   expect(set.disk.get(PATH)).toBe('old name');
   expect(set.folder.work(set.id)!.name).toBe('old name');
   expect(set.result.current.last).toBeNull();
+});
+
+it('says which work a job is and takes it back, byte for byte, but not over what came since', async () => {
+  const set = await shop('\uFEFFold name\r\n');
+  const work = { path: 'organization/work/quotes', title: 'Quotes for shops' };
+  await act(async () => expect(await set.result.current.link(set.id, work)).toBeNull());
+  expect(set.disk.get(PATH)).toBe(`\uFEFFold name\r\n | ${work.path}`);
+  expect(set.folder.work(set.id)!.work).toEqual(work);
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('\uFEFFold name\r\n');
+  expect(set.folder.work(set.id)!.work).toBeNull();
+
+  await act(async () => void await set.result.current.link(set.id, work));
+  set.disk.set(PATH, 'a teammate wrote');
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('a teammate wrote');
+  expect(set.folder.work(set.id)!.work).toEqual(work);
+});
+
+it('puts the typed words back that a work replaced, with the work they were about and the offer', async () => {
+  const set = await shop();
+  const said = messages.teachAi.undo;
+  const beans = { path: 'organization/work/beans', title: '원두 주문', text: '원두 주문\n도착: 금요일\n', leftOut: null };
+  const groups = { ...beans, path: 'organization/work/groups', title: '단체 주문', text: '단체 주문' };
+  set.folder.bringWork('one', beans);
+  set.folder.typeFirst(`${beans.text}화요일에 넣는`);
+  set.folder.bringWork('two', groups);
+  const typed = set.folder.get().first;
+  expect(typed).toMatchObject({ work: beans, offered: groups });
+  act(() => set.result.current.fillFirst());
+  expect(set.folder.get().first).toMatchObject({ text: groups.text, work: groups, offered: null });
+  expect(await screen.findByText(said.replaced.replace('{work}', groups.title))).toBeTruthy();
+  await act(async () => expect(pressNewestUndo()).toBe(true));
+  expect(set.folder.get().first).toEqual(typed);
+  expect(set.result.current.last).toBeNull();
+
+  // Undone from the job behind it, after more was typed: neither text is lost.
+  act(() => set.result.current.fillFirst());
+  set.folder.typeFirst('단체 주문은 전화로');
+  await act(async () => set.folder.open(set.id));
+  await undoLast(set);
+  expect(set.folder.get()).toMatchObject({ adding: true, first: typed });
+  await undoLast(set);
+  expect(set.folder.get().first).toMatchObject({ text: '단체 주문은 전화로', work: groups });
 });
 
 it('removes a job with its file, and Undo brings both back', async () => {

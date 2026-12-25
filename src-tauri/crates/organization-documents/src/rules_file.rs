@@ -17,6 +17,7 @@ use vault_document::Document;
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
 };
+use crate::job_link::{is_work_path, work_line};
 use crate::masking::{mask_own_words, without_hidden};
 use crate::organization_document::OrganizationDocument;
 use crate::shape::{Day, fact_name_key, visible_text};
@@ -30,6 +31,9 @@ const RULES_TYPE: &str = "rules";
 const UNNAMED_JOB: &str = "job";
 /// The most names read from the folder; a person has tens of jobs.
 const RULES_NAMES_MAX: usize = 10_000;
+
+/// The key of a rules file's head that names the work document the job is.
+pub(crate) const WORK: &str = "work";
 
 const QUESTION: &str = "question";
 const DECIDED_BY: &str = "decided by";
@@ -126,6 +130,9 @@ pub enum JobFileProblem {
 pub struct RulesFile {
     /// The job's name.
     pub title: String,
+    /// The work document of the folder a person says this job is, as its head's `work:` names it:
+    /// a path without `.md`, composed. Nothing says the document is there ([`crate::FolderWorks`]).
+    pub work: Option<String>,
     pub entries: Vec<JobEntry>,
     pub not_read: Vec<NotRead>,
     /// The entries a section that is not read replaces: what they said was withdrawn, though what
@@ -153,6 +160,7 @@ impl RulesFile {
                 is_job_sentence: true,
             }],
             title,
+            work: None,
             not_read: Vec::new(),
             retired_unread: BTreeSet::new(),
             highest: 1,
@@ -177,6 +185,10 @@ impl RulesFile {
         }
         let mut file = Self {
             title,
+            work: frontmatter
+                .text(WORK)
+                .map(|work| composed_path(work.trim()).into_owned())
+                .filter(|work| !work.is_empty()),
             entries: Vec::new(),
             not_read: Vec::new(),
             retired_unread: BTreeSet::new(),
@@ -498,6 +510,9 @@ pub enum ToKeep<'a> {
         name: &'a str,
         sentence: &'a str,
         answer: Option<SaidWords<'a>>,
+        /// The path of the work document it was begun from. One that cannot name a work is left out:
+        /// a person's answer is never refused for it.
+        work: Option<&'a str>,
     },
     /// One more answer about the job at `path`.
     Rule {
@@ -614,6 +629,7 @@ pub fn keep_answer(
             name,
             sentence,
             answer,
+            work,
         } => {
             let name = free_title(folder, &name_of(name).ok_or(KeepRefusal::Name)?)?;
             let path = free_path(folder, &name, taken)?;
@@ -631,14 +647,12 @@ pub fn keep_answer(
                 decided_by: said_by,
                 ..*signature
             };
-            let mut written =
-                append(&empty_file(&name), &first, None, &by_typist).map_err(|refusal| {
-                    match refusal {
-                        KeepRefusal::Words => KeepRefusal::Sentence,
-                        KeepRefusal::About => KeepRefusal::Name,
-                        other => other,
-                    }
-                })?;
+            let begun = append(&empty_file(&name, *work), &first, None, &by_typist);
+            let mut written = begun.map_err(|refusal| match refusal {
+                KeepRefusal::Words => KeepRefusal::Sentence,
+                KeepRefusal::About => KeepRefusal::Name,
+                other => other,
+            })?;
             if let Some(answer) = answer {
                 written = append(&written.1, answer, None, signature)?;
             }
@@ -754,9 +768,13 @@ fn name_of(typed: &str) -> Option<String> {
         .then_some(name)
 }
 
-fn empty_file(name: &str) -> String {
+fn empty_file(name: &str, work: Option<&str>) -> String {
+    let work = work
+        .filter(|work| is_work_path(work))
+        .map(work_line)
+        .map_or_else(String::new, |line| format!("{line}\n"));
     format!(
-        "---\ntype: {RULES_TYPE}\ntitle: {}\n---\n\n# {name}\n",
+        "---\ntype: {RULES_TYPE}\ntitle: {}\n{work}---\n\n# {name}\n",
         double_quoted(name)
     )
 }

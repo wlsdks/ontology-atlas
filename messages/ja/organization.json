@@ -953,7 +953,12 @@
     "alsoIn": "{title}でも使います",
     "moreQuestions": "聞くこと{count}件を表示",
     "moreKnown": "記録をあと{count}件表示",
-    "more": "あと{count}件表示"
+    "more": "あと{count}件表示",
+    "teach": "この仕事をAIに教える",
+    "taught": "教えた内容を開く",
+    "teachScope": "AIは下書きだけを書きます。誰かに送ったり注文したりはしません。",
+    "subjectAnswers": "{subject}（{answers}）",
+    "subjectsMore": "{subjects}ほか{count}件"
   },
   "pairs": {
     "label": "どの話どうしが違うか",

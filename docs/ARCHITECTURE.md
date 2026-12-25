@@ -1504,7 +1504,8 @@ in a test browser that installs the faked app runtime). The bundled
                            it done (docs/specs/2026-12-24-teach-the-ai-a-job.md). Only an
                            organization folder shows it, first on its rail, and the app's `/`
                            opens it there until a typed document exists; in any other folder
-                           the app moves to that folder's map
+                           the app moves to that folder's map; `work` names the work document a job
+                           is started from, and is dropped once the first screen is about none
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a
