@@ -16,7 +16,9 @@
  * own sources touch neither the file system nor processes (`std::fs`, `std::process`). Such a crate
  * computes the same answer on every OS, so one run on Linux proves it; a file system or process
  * crate behaves differently on APFS, NTFS and ext4, so it runs where the app ships. Tests that only
- * plant fixtures in a temporary folder do not make a crate platform-bound. The root package is the
+ * plant fixtures in a temporary folder do not make a crate platform-bound. A crate that links Tauri,
+ * itself or through a crate beside it, is not portable either: on Linux it needs the system's window
+ * libraries, which the Linux job of the portable crates does not install. The root package is the
  * Tauri app and always runs on macOS and Windows, and so does a crate cut from it (`kind = "area"`).
  *
  * A crate whose files climb out of the crate into the checkout's `../node_modules/` needs
@@ -36,6 +38,8 @@ import { isAreaManifest } from '../lib/area-crates.mjs';
 const OS_GATE = /\bcfg(?:!|_attr)?\s*\([^\n]*?\b(?:windows|unix|target_os|target_family)\b|\bstd::os::(?:unix|windows)\b/;
 const SYSTEM_ACCESS = /\bstd::(?:fs|process)\b|\buse\s+std::\{[^}]*\b(?:fs|process)\b/;
 const NEEDS_INSTALL = /\.\.\/node_modules\//;
+const TAURI = /^\s*tauri\s*=/m;
+const CRATE_BESIDE = /\bpath\s*=\s*"(\.\.\/[^"]+)"/g;
 const APP_PACKAGE = 'ontology-atlas';
 const SETS = ['portable', 'platform', 'installed', 'all'];
 
@@ -67,10 +71,21 @@ export function workspaceMembers(manifest) {
   return [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
 }
 
+/** Whether the crate at `directory` builds Tauri, itself or through a crate beside it. */
+function linksTauri(directory, seen = new Set()) {
+  const file = path.join(directory, 'Cargo.toml');
+  if (seen.has(file) || !existsSync(file)) return false;
+  seen.add(file);
+  const manifest = readFileSync(file, 'utf8');
+  if (TAURI.test(manifest)) return true;
+  return [...manifest.matchAll(CRATE_BESIDE)].some((beside) => linksTauri(path.join(directory, beside[1]), seen));
+}
+
 /** Whether the crate at `directory` runs the same on every OS, by the rule in this file's header. */
 export function isPortableCrate(directory) {
   const manifest = path.join(directory, 'Cargo.toml');
   if (existsSync(manifest) && isAreaManifest(readFileSync(manifest, 'utf8'))) return false;
+  if (linksTauri(directory)) return false;
   const sources = rustFiles(path.join(directory, 'src'));
   const tests = ['tests', 'benches', 'examples'].flatMap((folder) => rustFiles(path.join(directory, folder)));
   if (anyFileMatches([...sources, ...tests], OS_GATE)) return false;
