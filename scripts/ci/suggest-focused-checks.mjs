@@ -680,7 +680,7 @@ export async function runFocusedChecks({
       }
     }
   };
-  const parts = lanes ? sideBySide(entries, { measuresTime }) : null;
+  const parts = lanes ? sideBySide(entries, { recentFailures, measuresTime }) : null;
   if (!parts || parts.rust.length === 0 || parts.rest.length === 0) await runEach(entries);
   else {
     await runEach(parts.first);
