@@ -118,6 +118,8 @@ pub(crate) use base_line::base_reference;
 
 /// One local change, with a run that was ended on the way told apart from one Git refused.
 pub(crate) use changed::{Changed, changed};
+/// The edits a clean `git status` leaves out, asked before a worktree is deleted.
+pub(crate) use git_calls::hidden_edits::edits_hidden_from_status;
 /// A read of a connected source, for the modules that measure one.
 pub(crate) use git_calls::source_run::run_source_git;
 /// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.

@@ -201,8 +201,9 @@ impl<'a> Pinned<'a> {
         git(self.repo_root, kind, &self.args(args))
     }
 
-    pub(super) fn read_from(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
-        run_with(self.repo_root, &self.args(args), input)
+    pub(super) fn edits_hidden_from_status(&self, worktree: &Path) -> Result<Vec<String>, String> {
+        crate::git::edits_hidden_from_status(self.repo_root, &self.args(&[]), worktree)
+            .map_err(|reason| failed(&reason))
     }
 
     /// A change `git` reads from `input`, its output on success.
