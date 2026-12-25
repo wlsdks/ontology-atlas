@@ -408,8 +408,8 @@ fn a_command_named_past_a_front_door_is_refused() {
         "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
     ] {
         only(
-            &of("src/source_text.rs", text),
-            "[T24] `src/source_text.rs` names `git::commands`: only `lib.rs` does",
+            &of("src/automations.rs", text),
+            "[T24] `src/automations.rs` names `git::commands`: only `lib.rs` does",
         );
     }
     only(
@@ -418,10 +418,10 @@ fn a_command_named_past_a_front_door_is_refused() {
     );
     only(
         &of(
-            "src/open_vault/operations.rs",
+            "src/automations/operations.rs",
             "use crate::git::reads::Reads;",
         ),
-        "[T24] `src/open_vault/operations.rs` names `git::reads`: only `lib.rs` does",
+        "[T24] `src/automations/operations.rs` names `git::reads`: only `lib.rs` does",
     );
     assert_eq!(
         of(
@@ -482,11 +482,8 @@ fn a_command_named_past_a_front_door_is_refused() {
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
     assert_eq!(of("src/acp.rs", through_the_door), NONE);
-    let of_its_own = "use crate::open_vault::reads::Reads;";
-    assert_eq!(
-        of("src/open_vault/operations/folder_opened.rs", of_its_own),
-        NONE
-    );
+    let of_its_own = "use crate::llm::reads::Reads;";
+    assert_eq!(of("src/llm/operations/key_kept.rs", of_its_own), NONE);
 }
 
 #[test]
@@ -534,6 +531,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "src/acp/session/fix_scope.rs",
             "use workarounds::fix_worktree::located;",
             "workarounds",
+        ),
+        (
+            "src/automations.rs",
+            "use vault_screens::open_vault::run_on;",
+            "vault_screens",
         ),
     ] {
         only(

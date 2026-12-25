@@ -33,6 +33,7 @@ use vault_agent::{agent_setup, jev, vault_agent_tools};
 use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
 };
+use vault_screens::{open_vault, organization, source_search, source_text};
 
 #[cfg(test)]
 use ::test_folder;
@@ -66,14 +67,16 @@ mod lower_hex {
 }
 #[cfg(test)]
 mod area_crates;
-mod open_vault;
-mod organization;
+#[cfg(test)]
+mod layout_golden_tests;
+#[cfg(test)]
+mod library_bindings_tests;
 mod secrets;
-mod source_search;
-mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
 mod transports;
+#[cfg(test)]
+mod tree_facts_bindings_tests;
 #[cfg(test)]
 mod unsafe_confined;
 mod update_install;

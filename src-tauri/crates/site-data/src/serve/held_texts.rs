@@ -1,6 +1,6 @@
 //! The faked runtime's answers about texts and folders no window holds: `granted-vault/src/note_texts.rs`,
-//! `open_vault/recorded_unknowns.rs`, `open_vault/for_you.rs`, `open_vault/document_answers.rs`,
-//! `library/round_texts.rs` and `open_vault/listed_folder.rs`, by the code those commands call.
+//! `vault-screens/src/open_vault/recorded_unknowns.rs`, `vault-screens/src/open_vault/for_you.rs`, `vault-screens/src/open_vault/document_answers.rs`,
+//! `library/round_texts.rs` and `vault-screens/src/open_vault/listed_folder.rs`, by the code those commands call.
 
 use std::convert::Infallible;
 

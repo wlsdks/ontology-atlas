@@ -1,0 +1,88 @@
+[package]
+name = "vault-screens"
+version = "0.1.0"
+description = "What the screens of an open folder ask: its map views, searches and lists, the editor's saves, a raw source's text and the organization folder"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "vault"
+
+[lib]
+doctest = false
+
+[features]
+# What a picked folder is declares its TypeScript shape, for the app's file of them.
+typescript = ["dep:ts-rs", "folder-answers/typescript"]
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+act-door = { path = "../act-door" }
+atlas-contract = { path = "../atlas-contract" }
+command-pool = { path = "../command-pool" }
+confined-files = { path = "../confined-files" }
+# The questions the screens ask of the folder held.
+folder-answers = { path = "../folder-answers" }
+git-calls = { path = "../git-calls" }
+git-review = { path = "../git-review" }
+granted-vault = { path = "../granted-vault" }
+# The map analysis record's place and reader, the one the MCP server numbers analyses with.
+map-analysis-record = { path = "../map-analysis-record" }
+# The map's views (`open_vault/layout.rs`): the model each is drawn from and where it puts its concepts.
+map-layout = { path = "../map-layout" }
+map-model = { path = "../map-model" }
+name-match = { path = "../name-match" }
+# The rows of each open folder and the messages that carry them (`open_vault/session.rs`).
+open-folder = { path = "../open-folder" }
+organization-documents = { path = "../organization-documents" }
+# The citable units, passages and outlines of a raw source.
+raw-source-text = { path = "../raw-source-text" }
+# Whether what an agent asks for writes a document (`organization/agent_write.rs`).
+turn-judge = { path = "../turn-judge" }
+vault-document = { path = "../vault-document" }
+# The editor's saves: the edits the MCP server writes with.
+vault-edit = { path = "../vault-edit" }
+vault-index = { path = "../vault-index" }
+# The commands stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+base64 = "0.23"
+log = "0.4"
+# The open folder's thread pools (`open_vault/pool.rs`).
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.53.3", features = ["sync"] }
+uuid = { version = "1", features = ["v4"] }
+# A test dependency only: no build that ships asks for `typescript`. MIT.
+ts-rs = { version = "12.0.1", optional = true }
+
+[dev-dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["test"] }
+answer-format = { path = "../answer-format" }
+project-source = { path = "../project-source" }
+# The headers of a planted answer; the copy `model-calls` sends with.
+reqwest = { version = "0.13.3", default-features = false }
+tempfile = "3"
+test-folder = { path = "../test-folder" }
+test-git-settings = { path = "../test-git-settings" }
+tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "time"] }
+ts-rs = "12.0.1"
+# The rows and messages of an open folder, with their TypeScript declarations.
+folder-answers = { path = "../folder-answers", features = ["typescript"] }
+open-folder = { path = "../open-folder", features = ["typescript"] }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

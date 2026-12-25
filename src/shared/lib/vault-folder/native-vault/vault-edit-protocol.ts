@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/granted-vault/src/save_over.rs` and
-// `src-tauri/src/open_vault/edit/protocol.rs` by ts-rs; do not edit. Regenerate with `VAULT_EDIT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::edit::bindings`.
+// `src-tauri/crates/vault-screens/src/open_vault/edit/protocol.rs` by ts-rs; do not edit. Regenerate with `VAULT_EDIT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens open_vault::edit::bindings`.
 
 /**
  * What the page says a save replaces. A save that cannot say it has read a copy that is too old or

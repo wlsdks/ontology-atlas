@@ -26,8 +26,6 @@ pub(crate) use repo::{RepositoryAround, locate_repository};
 
 /// The id of each linked worktree Git records, by the worktree's folder.
 pub(crate) use worktree_places::admin_ids_by_worktree;
-/// The Git folder of one checkout alone, where its `HEAD` lies.
-pub(crate) use worktree_places::checkout_dir;
 /// The Git folder all worktrees of a repository share.
 pub(crate) use worktree_places::common_dir;
 /// The folder of the main checkout; a bare repository has none.
@@ -56,9 +54,7 @@ pub(crate) use git_review::ToolReplies;
 pub(crate) use code_sources::CodeSources;
 /// Whether a commit could hold a file, for a person who names it in a note.
 pub(crate) use code_sources::can_be_committed;
-/// When a vault's notes and the code they cite last changed, and which code changed in meaning.
-pub(crate) use git_review::FolderHistory;
-/// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
+/// The dates read before. The app holds one, and the history of every open folder is read through it.
 pub(crate) use git_review::KeptDates;
 /// The first line of each of a few commits.
 pub(crate) use git_review::git_recheck_causes;
