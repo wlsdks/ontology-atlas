@@ -41,6 +41,16 @@ pub(crate) fn finish_removals(launched: Vec<PathBuf>) {
     undo_store::finish_removals(&spared(launched, own_container().as_deref()));
 }
 
+/// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
+/// open a folder nobody granted.
+pub(crate) fn refuse_grants_nobody_gave() {
+    let is_open = grants::GRANTS_STAND_IN;
+    assert!(
+        !is_open,
+        "this build is for tests and grants every folder: start the app with `pnpm desktop:dev`"
+    );
+}
+
 fn spared(mut launched: Vec<PathBuf>, container: Option<&Path>) -> Vec<PathBuf> {
     launched.extend(container.map(grants::place_of));
     launched

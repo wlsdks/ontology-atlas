@@ -280,6 +280,7 @@ pub fn run() {
     raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
     secrets::refuse_a_store_in_memory();
+    vault::launch::refuse_grants_nobody_gave();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {

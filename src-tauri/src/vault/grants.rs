@@ -520,47 +520,42 @@ pub(crate) fn source_standing(path: &Path) -> Standing {
     standing(|registry| registry.source_standing(path))
 }
 
-#[cfg(not(test))]
+/// Whether a folder nobody granted counts as granted when a test sets no grants of its own: only in a
+/// build for tests. The app refuses to build for release while it does, and to start.
+pub(crate) const GRANTS_STAND_IN: bool = cfg!(test);
+
 fn standing(ask: impl Fn(&Registry) -> Standing) -> Standing {
-    ask(&lock())
+    standing_in(GRANTS_STAND_IN, ask)
 }
 
-#[cfg(test)]
-fn standing(ask: impl Fn(&Registry) -> Standing) -> Standing {
-    thread_override(ask).unwrap_or(Standing::Granted)
+fn standing_in(is_a_build_for_tests: bool, ask: impl Fn(&Registry) -> Standing) -> Standing {
+    match thread_override(&ask) {
+        Some(told) => told,
+        None if is_a_build_for_tests => Standing::Granted,
+        None => ask(&lock()),
+    }
 }
 
 /// The most specific granted root holding `path` (canonical); none before `initialize`
 /// grants anything.
 pub(crate) fn nearest_granted_root(path: &Path) -> Option<PathBuf> {
-    #[cfg(test)]
-    if let Some(found) =
-        THREAD_REGISTRY.with(|slot| slot.borrow().as_ref().map(|reg| reg.nearest_root(path)))
-    {
-        return found;
-    }
-    lock().nearest_root(path)
+    let nearest = |registry: &Registry| registry.nearest_root(path);
+    thread_override(nearest).unwrap_or_else(|| nearest(&lock()))
 }
 
-#[cfg(not(test))]
-fn thread_override<T>(_check: impl Fn(&Registry) -> T) -> Option<T> {
-    None
-}
-
-#[cfg(test)]
 thread_local! {
+    /// The grants a test set for its thread. Nothing in a build a person runs can: what sets them is
+    /// not compiled there.
     static THREAD_REGISTRY: std::cell::RefCell<Option<Registry>> =
         const { std::cell::RefCell::new(None) };
 }
 
-#[cfg(test)]
 fn thread_override<T>(check: impl Fn(&Registry) -> T) -> Option<T> {
     THREAD_REGISTRY.with(|slot| slot.borrow().as_ref().map(check))
 }
 
 /// Changes this thread's test registry when a test set one, else the app's.
 fn with_registry<T>(change: impl FnOnce(&mut Registry) -> T) -> T {
-    #[cfg(test)]
     let change = match THREAD_REGISTRY.with(|slot| match slot.borrow_mut().as_mut() {
         Some(registry) => Ok(change(registry)),
         None => Err(change),
@@ -682,6 +677,22 @@ mod tests {
             !reg.is_vault_granted(&secret),
             "a secret outside every granted root stays refused"
         );
+    }
+
+    /// What a build a person runs answers, whatever the build of these tests stands in for.
+    #[test]
+    fn without_the_stand_in_a_folder_nobody_granted_is_refused() {
+        let folder = tmp("nobody");
+        assert!(is_vault_granted(&folder), "a test that sets no grants");
+        for ask in [Registry::vault_standing, Registry::source_standing] {
+            let standing = standing_in(false, |registry| ask(registry, &folder));
+            assert_ne!(standing, Standing::Granted, "[R-VAL-5]");
+        }
+        let _scope = EnforcedScope::granting(&[folder.to_path_buf()]);
+        for ask in [Registry::vault_standing, Registry::source_standing] {
+            let standing = standing_in(false, |registry| ask(registry, &folder));
+            assert_eq!(standing, Standing::Granted, "one granted on this thread");
+        }
     }
 
     #[test]
