@@ -10,6 +10,7 @@
 //! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
 //!   where its worktrees lie, where the code of a vault is and which branch work lands on.
 //! - [`classify`]: what Git's own words say went wrong.
+//! - [`hidden_edits`]: the edits a clean `git status` leaves out.
 //! - [`kept_indexes`]: the indexes kept for the questions a page repeats.
 #![deny(unsafe_code)]
 #![cfg_attr(
@@ -28,6 +29,7 @@ pub mod base_line;
 pub mod changed;
 pub mod classify;
 pub mod code_sources;
+pub mod hidden_edits;
 pub mod kept_indexes;
 pub mod own_commit;
 pub mod repo;

@@ -188,3 +188,59 @@ fn the_folder_it_runs_in_must_be_inside_the_project() {
     assert!(!project.reads_from(&project.base.join("outside"), "ls"));
     assert!(!project.reads_from(Path::new("relative"), "ls"));
 }
+
+/// The shell ends a word only at a plain space, so it opens one file where a split at any other
+/// space would judge two harmless names.
+#[cfg(unix)]
+#[test]
+fn a_space_the_shell_does_not_split_at_asks() {
+    let project = Project::new("odd-spaces");
+    for space in [
+        '\u{A0}', '\u{1680}', '\u{2003}', '\u{202F}', '\u{205F}', '\u{3000}',
+    ] {
+        let name = format!("a{space}b");
+        std::os::unix::fs::symlink(
+            project.base.join("outside/notes.txt"),
+            project.code.join("src").join(&name),
+        )
+        .unwrap();
+        let command = format!("cat <P>/src/{name}");
+        assert!(!project.reads(&command), "{}", command.escape_unicode());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_wildcard_that_may_match_a_link_out_of_the_project_asks() {
+    let project = Project::new("wildcard-links");
+    std::fs::create_dir_all(project.code.join("src/deep/er")).unwrap();
+    std::fs::write(project.code.join("src/deep/app.js"), "").unwrap();
+    std::os::unix::fs::symlink(
+        project.base.join("outside"),
+        project.code.join("src/deep/er/away"),
+    )
+    .unwrap();
+    for command in [
+        "ls <P>/src/o*",
+        "ls <P>/src/ou?",
+        "ls <P>/src/[o]ut",
+        "ls <P>/src/*",
+        "ls <P>/sr*/out",
+        "ls <P>/src/deep/*/away",
+        "ls <P>/src/o*/notes.txt",
+        "wc -l <P>/src/*.txt",
+        // zsh walks every folder below.
+        "ls <P>/src/**/away",
+    ] {
+        assert!(!project.reads(command), "{command} should ask");
+    }
+    for command in [
+        "ls <P>/src/a*",
+        "wc -l <P>/src/*.js",
+        "ls <P>/sr*/app.js",
+        "ls <P>/src/deep/*",
+        "ls <P>/src/nothing-*",
+    ] {
+        assert!(project.reads(command), "{command} should pass");
+    }
+}

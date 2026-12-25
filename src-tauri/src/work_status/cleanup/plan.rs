@@ -9,7 +9,7 @@ use super::super::git_read::read_first_line;
 use super::super::worktrees::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use super::super::worktrees::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
 use super::occupants::{Holder, held_by};
-use crate::git::{admin_ids_by_worktree, lone_local_git_read, normalize};
+use crate::git::{admin_ids_by_worktree, edits_hidden_from_status, lone_local_git_read, normalize};
 use crate::work_status::operations::{FetchState, KeptReason};
 use hardened_git::{
     ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, found_inside,
@@ -711,7 +711,7 @@ fn submodules(worktree: &Path) -> Option<Vec<PathBuf>> {
     )
 }
 
-/// What `git status` says of a worktree's files.
+/// What Git says of a worktree's files, with the edits it was told not to look at.
 pub(super) struct FilesNow {
     is_changed: bool,
     /// A file of the commit is not there.
@@ -751,6 +751,9 @@ impl FilesNow {
                 now.is_missing_any |= code.ends_with("D ");
             }
         }
+        now.is_changed |= !edits_hidden_from_status(worktree, &[], worktree)
+            .ok()?
+            .is_empty();
         now.ignored.sort();
         Some(now)
     }

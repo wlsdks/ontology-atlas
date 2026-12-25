@@ -168,11 +168,31 @@ fn a_file_beside_gits_records_of_worktrees_stops_nothing() {
     assert_eq!(reason_of(&repo, "branch:feat/one"), None);
 }
 
+/// The two marks that keep a file out of every `git status`, and so out of Git's own refusal.
+const MARKS_THAT_HIDE_EDITS: [&str; 2] = ["--assume-unchanged", "--skip-worktree"];
+
+#[test]
+fn an_edit_that_git_was_told_not_to_look_at_keeps_its_worktree() {
+    for mark in MARKS_THAT_HIDE_EDITS {
+        let repo = Repo::new(&format!("hidden-edit{mark}"));
+        let path = repo.merged_worktree("feat/one");
+        git_in(&path, &["update-index", mark, "feat-one.md"]);
+        assert_eq!(reason_of(&repo, "branch:feat/one"), None, "{mark}: no edit");
+
+        fs::write(path.join("feat-one.md"), "my own setting").unwrap();
+        let reason = reason_of(&repo, "branch:feat/one");
+        assert_eq!(reason, Some(KeptReason::Uncommitted), "{mark}");
+
+        fs::remove_file(path.join("feat-one.md")).unwrap();
+        assert_eq!(reason_of(&repo, "branch:feat/one"), None, "{mark}: gone");
+    }
+}
+
 /// Between the second look and Git's own deletion, in every way that Git would not refuse.
 #[test]
 fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
     type Change = fn(&Repo, &Path);
-    let changes: [(&str, Change); 5] = [
+    let changes: [(&str, Change); 6] = [
         ("a commit", |repo, path| {
             repo.commit_in(path, "after.md");
         }),
@@ -188,6 +208,10 @@ fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
         }),
         ("a bisect", |_, path| {
             git_in(path, &["bisect", "start"]);
+        }),
+        ("an edit hidden from git status", |_, path| {
+            git_in(path, &["update-index", "--skip-worktree", "feat-one.md"]);
+            fs::write(path.join("feat-one.md"), "my own setting").unwrap();
         }),
     ];
     for (n, (what, change)) in changes.into_iter().enumerate() {
