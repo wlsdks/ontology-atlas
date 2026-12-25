@@ -1,5 +1,7 @@
 import type { IDisposable, Terminal } from '@xterm/xterm';
 
+import { copyText } from '@/shared/lib/clipboard/copy-text';
+
 import { openedParts } from './opened-parts';
 
 /** Selecting everything takes the empty rows under the last line too; they never reach the clipboard. */
@@ -20,6 +22,11 @@ const PASTE_KEY = '\x16';
 
 export function holdsPictureOnly(data: DataTransfer): boolean {
   return !data.getData('text/plain') && Array.from(data.items).some(({ type }) => type.startsWith('image/'));
+}
+
+/** Where the web view has no copy key of its own, as on Linux. */
+export function copySelection(terminal: Terminal) {
+  if (terminal.hasSelection()) void copyText(withoutTrailingBlankLines(terminal.getSelection()));
 }
 
 export function attachClipboard(terminal: Terminal, beforePaste: () => void): IDisposable {

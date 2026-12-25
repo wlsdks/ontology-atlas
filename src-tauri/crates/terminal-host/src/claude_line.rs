@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use crate::account::SYSTEM_SHELL;
-use crate::agent_marks::AgentMarks;
+use crate::agent_marks::{AgentMarks, PAUSED};
 use crate::hand_over::{OPTION, decides};
-use crate::opening::{ClaudeStart, Refusal};
+use crate::opening::{ClaudeStart, LONGEST_FIRST_MESSAGE, Refusal};
 use crate::own_claude::ON_THE_PATH;
 
 const FIRST_MESSAGE: &str = "ATLAS_FIRST";
@@ -28,10 +28,6 @@ pub(crate) const TAKE_CHOSEN_FOLDER: &str = r#"atlas_account=$ATLAS_ACCOUNT; uns
 /// is called the same way.
 pub(crate) const CLAUDE_ON_AN_ACCOUNT: &str =
     r#"'/usr/bin/env' CLAUDE_CONFIG_DIR="$atlas_account" 'claude'"#;
-
-/// The system starts no program with more than 1 MiB of arguments and environment together, and the
-/// message is Claude Code's argument, beside all that the person's shell exports.
-const LONGEST_MESSAGE: usize = 512 * 1024;
 
 pub(crate) struct ClaudeLine {
     pub(crate) shell: PathBuf,
@@ -94,7 +90,7 @@ pub(crate) fn claude_line(
         }
         ClaudeStart::ContinueOrSpare { .. } => "",
     };
-    if message.len() > LONGEST_MESSAGE || message.contains('\0') {
+    if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
         return Err(Refusal::MessageNotCarried);
     }
     let has_message = !message.trim().is_empty();
@@ -154,8 +150,8 @@ pub(crate) fn claude_line(
 }
 
 /// What follows Claude Code, which left with `$atlas_left`, in the same terminal. When it ends the
-/// person is in their own shell, as when they start it themselves. Ctrl+Z pauses it (145 and 146 are
-/// the two stops), and a line given to a shell runs on after a pause, so that shell says how to go
+/// person is in their own shell, as when they start it themselves. Ctrl+Z pauses it ([`PAUSED`]
+/// has the two stops), and a line given to a shell runs on after a pause, so that shell says how to go
 /// back, against Claude Code's own advice of `fg`, which knows no job in the shell the person has now.
 /// A `fg` of this line's takes them there. `SHLVL` starts anew, or a prompt that shows it would count this
 /// line's shell.
@@ -165,8 +161,9 @@ pub(crate) fn claude_line(
 /// which leaves the loop at the second pause; here each step chooses the text of the next.
 fn afterwards(marks: &AgentMarks) -> String {
     let (runs, left) = (marks.runs(), marks.left("$atlas_left"));
+    let [by_key, from_outside] = PAUSED;
     format!(
-        r#"atlas_look='{left}; if [ $atlas_left -eq 145 ] || [ $atlas_left -eq 146 ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it: fg does not reach it from here."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
+        r#"atlas_look='{left}; if [ $atlas_left -eq {from_outside} ] || [ $atlas_left -eq {by_key} ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it: fg does not reach it from here."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
     )
 }
 
@@ -247,19 +244,19 @@ mod tests {
     #[test]
     fn a_message_no_program_can_be_started_with_is_refused() {
         assert!(matches!(first("a\0b"), Err(Refusal::MessageNotCarried)));
-        let long = "x".repeat(LONGEST_MESSAGE + 1);
+        let long = "x".repeat(LONGEST_FIRST_MESSAGE + 1);
         assert!(matches!(first(&long), Err(Refusal::MessageNotCarried)));
-        assert!(first(&"x".repeat(LONGEST_MESSAGE)).is_ok());
+        assert!(first(&"x".repeat(LONGEST_FIRST_MESSAGE)).is_ok());
     }
 
     #[test]
-    fn a_shell_of_another_kind_leaves_the_line_to_zsh() {
+    fn a_shell_of_another_kind_leaves_the_line_to_the_system_s() {
         let read_by = |shell: &str| line_shell(Path::new(shell));
         for own in ["/bin/zsh", "/bin/bash", "/opt/homebrew/bin/bash"] {
             assert_eq!(read_by(own), Path::new(own));
         }
         for other in ["/opt/homebrew/bin/fish", "/bin/tcsh", "/bin/sh", "/opt/nu"] {
-            assert_eq!(read_by(other), Path::new("/bin/zsh"));
+            assert_eq!(read_by(other), Path::new(SYSTEM_SHELL));
         }
     }
 }

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { usePanels } from './use-panels';
 
@@ -22,7 +22,12 @@ const resizeTo = (width: number) => act(() => {
 });
 const seen = () => [screen.queryByText('row'), screen.queryByText('tab')].map(Boolean);
 
-beforeEach(() => void (window.innerWidth = 1440));
+const runsOn = (platform: 'MacIntel' | 'Linux x86_64') => vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+
+beforeEach(() => {
+  window.innerWidth = 1440;
+  runsOn('MacIntel');
+});
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -39,6 +44,20 @@ it('takes Command+B from a typing field in any keyboard layout, and leaves Contr
   fireEvent.keyDown(agent, { key: '∫', code: 'KeyB', metaKey: true, altKey: true });
   expect(seen()).toEqual([false, false]);
   expect(agent).toHaveFocus();
+});
+
+it('takes Control+Shift+B on Linux, and leaves Control+B to the program', () => {
+  runsOn('Linux x86_64');
+  render(<Desk />);
+  const agent = screen.getByLabelText('agent');
+  agent.focus();
+  fireEvent.keyDown(agent, { key: 'b', code: 'KeyB', ctrlKey: true });
+  fireEvent.keyDown(agent, { key: 'b', code: 'KeyB', ctrlKey: true, altKey: true });
+  expect(seen()).toEqual([true, true]);
+  fireEvent.keyDown(agent, { key: 'ㅠ', code: 'KeyB', ctrlKey: true, shiftKey: true });
+  expect(seen()).toEqual([false, true]);
+  fireEvent.keyDown(agent, { key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true, altKey: true });
+  expect(seen()).toEqual([false, false]);
 });
 
 it('hands the typing focus from a panel that folds to its button', () => {

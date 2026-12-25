@@ -203,7 +203,7 @@
   "organization-job-replaces": "Not kept. The rule it corrects no longer counts; it was corrected or removed since. Look at the rules again, then correct the one that stands.",
   "organization-job-no-free-name": "Not kept. Too many jobs have this name. Give the job another name, then try again.",
   "organization-job-read-back": "Not kept. The job's file would not have read back the same with this rule in it, so it was left as it was. Check the file in organization/rules.",
-  "terminal-not-supported": "Terminals open in Atlas on a Mac only, for now.",
+  "terminal-not-supported": "Terminals open in Atlas on macOS and Linux only, for now.",
   "terminal-too-many": "12 terminals are open, which is the most Atlas runs at once. End one, then try again.",
   "terminal-folder-missing": "No terminal was opened, because its folder is gone. It may have been moved or deleted.",
   "terminal-message-not-carried": "Claude Code was not started, because the first message is too long or holds a character that cannot be passed on. Shorten it, or start without one and paste it in the terminal.",

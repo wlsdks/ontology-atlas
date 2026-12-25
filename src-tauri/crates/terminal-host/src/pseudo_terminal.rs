@@ -54,7 +54,7 @@ pub(crate) fn start(start: Start<'_>) -> io::Result<Started> {
         .open(PathBuf::from(OsStr::from_bytes(name.as_bytes())))?;
     erase_whole_characters(&program_side)?;
     resize(&atlas_side, start.size)?;
-    let device = rustix::fs::fstat(&program_side)?.st_rdev.cast_unsigned();
+    let device = number_of(&program_side)?;
 
     let mut command = Command::new(start.program);
     command
@@ -87,6 +87,16 @@ pub(crate) fn start(start: Start<'_>) -> io::Result<Started> {
     })
 }
 
+/// The terminal's number as the process list gives it.
+fn number_of(program_side: &File) -> io::Result<u32> {
+    let device = rustix::fs::fstat(program_side)?.st_rdev;
+    #[cfg(target_os = "macos")]
+    let number = Ok(device.cast_unsigned());
+    #[cfg(not(target_os = "macos"))]
+    let number = u32::try_from(device).map_err(io::Error::other);
+    number
+}
+
 pub(crate) fn resize(atlas_side: &File, size: Size) -> io::Result<()> {
     let size = Winsize {
         ws_row: size.rows,
@@ -116,7 +126,7 @@ fn highest_descriptor() -> io::Result<libc::c_int> {
     Ok(open.max().unwrap_or(0) + ROOM)
 }
 
-/// Signals Atlas ignores, and the files that libraries of macOS leave open to its children, are
+/// Signals Atlas ignores, and the files that libraries leave open to its children, are
 /// Atlas's own: a program in a terminal starts without either.
 fn as_if_newly_logged_in(highest: libc::c_int) {
     const SIGNALS: [libc::c_int; 9] = [
