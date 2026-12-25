@@ -32,6 +32,19 @@ Over the last two weeks' commits, with today's lists:
 
 The seconds add up every test's own time, so the wait on the clock is shorter.
 
+## It fell behind in three days, and what holds it now
+
+By 25 December new tests had climbed in seven files nobody declared, so the app's crate, whose 3,671
+tests take the longest, counted all 15,486 files again. Each run said so, 254 times in the logs of
+two days, but the line was addressed to nobody. The files are declared now, and a declaration may name
+files by pattern: `src/features/*/contract.ts` in place of all page code. A test in
+`scripts/ci/rust-impact.test.mjs`, which every pull request that touches Rust already runs, is red
+while a crate climbs somewhere undeclared.
+
+Of the last 150 merges 68 leave the app's key as it was (calculated from their file lists); before it was
+none. In a copy that held only the declared files, 3,942 of 15,486, all 3,914 tests of the app and two
+more crates passed.
+
 ## What we compared it with
 
 Judging from the source alone. It first told us that 603 of the 619 seconds had to rerun, which was
@@ -50,4 +63,4 @@ The owner asked whether every one of those runs was needed. No outside source.
 
 ## Commits or pull requests
 
-`90c49cf364`.
+`90c49cf364`, `0aa32e1b9f`.
