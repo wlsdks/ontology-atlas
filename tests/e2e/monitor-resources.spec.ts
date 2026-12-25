@@ -302,6 +302,16 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
+test("the ports take the room the disk's block leaves when it goes", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.measuring });
+  await expect(disk(page)).toBeVisible();
+  const height = async () => (await places(page))[0]!.height;
+  await expect.poll(height).toBeLessThan(60);
+  await setBuildOutput(page, DISK.onAnotherSystem);
+  await expect(disk(page)).toHaveCount(0);
+  await expect.poll(height).toBeGreaterThan(60);
+});
+
 test("a clear pressed twice is one, goes on while another tab is open, and its result is told once", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
   await expect(diskLine(page)).toHaveText("About 80 GB of build cache to clear");
