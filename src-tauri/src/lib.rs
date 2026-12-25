@@ -51,7 +51,9 @@ mod jev;
 mod library;
 mod llm;
 mod llm_audit;
-mod lower_hex;
+mod lower_hex {
+    pub(crate) use ::confined_files::hex_digest as lower_hex;
+}
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;
