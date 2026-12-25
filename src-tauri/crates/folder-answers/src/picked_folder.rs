@@ -16,9 +16,9 @@ use vault_document::Document;
 use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR};
 
 /// Where a project keeps its map, nearest first: where Atlas makes one, then beside the documents.
-const MAP_PLACES: [&str; 2] = ["atlas", "docs/ontology"];
+pub const MAP_PLACES: [&str; 2] = ["atlas", "docs/ontology"];
 /// The folders a map files its notes under.
-const NOTE_FOLDERS: [&str; 5] = [
+pub const NOTE_FOLDERS: [&str; 5] = [
     "projects",
     "domains",
     "capabilities",
@@ -26,7 +26,7 @@ const NOTE_FOLDERS: [&str; 5] = [
     ORGANIZATION_DIR,
 ];
 /// What the app keeps beside a folder it has opened as a map.
-const RECORDS_FOLDER: &str = ".ontology-atlas";
+pub const RECORDS_FOLDER: &str = ".ontology-atlas";
 /// The vault's own README names this kind.
 const README_KIND: &str = "vault-readme";
 
@@ -292,7 +292,8 @@ fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
     sources > notes
 }
 
-pub(crate) fn is_source_file(name: &str) -> bool {
+/// Whether a file of this name is source code.
+pub fn is_source_file(name: &str) -> bool {
     has_extension(name, &SOURCE_EXTENSIONS)
 }
 
@@ -303,11 +304,11 @@ pub(crate) fn holds_own_work(folder: &str, name: &str) -> bool {
 }
 
 /// Whether a folder of this name holds other people's code.
-pub(crate) fn is_borrowed(name: &str) -> bool {
+pub fn is_borrowed(name: &str) -> bool {
     BORROWED_FOLDERS.contains(&name)
 }
 
-pub(crate) fn is_note_file(name: &str) -> bool {
+pub fn is_note_file(name: &str) -> bool {
     has_extension(name, &["md"])
 }
 
