@@ -26,17 +26,28 @@ rules for a waiting row come from
 
 ## Tasks and their terminals (macOS)
 
-The list stands on the left, the chosen task's terminal in the middle, under
+The list stands on the left, the chosen task's agent in the middle and its other
+terminals on the right, under
 [the Start work spec](../specs/2026-12-24-start-work.md), which holds every state.
 
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing.
-- **Wait.** A task that asks turns amber and moves first, with its question and
-  **Answer in its terminal**, which opens that terminal and sends nothing.
-- **More terminals.** `+` opens a plain one in the same folder; at most
-  twelve are open across all tasks. Leaving the screen ends none.
-- **End, and quit.** End stops the task's programs and asks while one runs; the
+- **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel, as do their two
+  buttons in the title bar. In a window under 1288 px one of them stands at a
+  time. Folded, the title bar still names who waits longest and what ended in a
+  terminal. A panel never opens by itself.
+- **Wait.** A task that asks turns amber and moves first, with the whole command
+  it asks about, or its question. Of a command longer than 96 characters the row
+  says the length and shows no part. A press opens its terminal, where it is
+  answered. While the hand or the keyboard is in the list no row moves or grows,
+  but each says its new state at once.
+- **A conversation in Atlas's own chat** that waits is a row too. A press opens it
+  in the middle with its whole command, **Allow once** and **Deny**.
+- **More terminals.** `+` on the right opens a plain one in the same folder; at
+  most twelve are open across all tasks. Leaving the screen ends none.
+- **End, and quit.** The menu at the task's name holds its branch, Rename and
+  End. End stops the task's programs and asks while one runs; the
   folder and the branch stay. Quitting with terminals open asks first.
 - **Come back.** After Atlas was closed the row says **Stopped**, and
   **Continue** opens the same conversation. What a terminal showed is not kept.
@@ -45,7 +56,8 @@ The list stands on the left, the chosen task's terminal in the middle, under
 
 Between runs Atlas keeps one line per task in `started-work.json` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
-Sessions started elsewhere stand in the same list, to look at. The line at the
+Sessions started elsewhere are folded at the list's foot, to look at, and one that
+waits stands among the tasks and says where to answer. The line at the
 list's foot opens Resources, with Timeline and Worktrees beside it.
 
 On Windows and Linux Atlas starts no terminal: the page says so and keeps the

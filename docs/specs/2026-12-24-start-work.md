@@ -376,3 +376,10 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   what it left. The commit a branch began at is read from Git's own history of the branch, so it is not in the line.
 - 2026-12-25: the second half of slice 3 is built: the tile, the title and the public words say Work, the build switch is
   gone, and Windows and Linux keep the Sessions tab under `macOnly`.
+- 2026-12-25: the owner chose one of three drawn directions: list, agent and result, with both side panels foldable. These
+  drawing rules are replaced. The terminal stands on the app's darkest ground and the panels one step above it, not the
+  reverse. The dot table by code, tests and docs becomes lines added and removed with a bar. The "Asked" lines leave, as the
+  task's name says them. A part wears no colour of the map, and a task none of its own. `pane.open` over the terminal in a
+  narrow window becomes one panel in the other's place. A waiting row shows its whole command and is itself the button, so
+  **Answer in its terminal** and **See commits** leave it. Plain terminals moved from tabs over the agent to the result panel.
+  Counting, the order held while a folder is read, largest first, and files as plain text until slice 4b stand.
