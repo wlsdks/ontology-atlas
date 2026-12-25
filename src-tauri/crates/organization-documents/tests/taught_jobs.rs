@@ -19,8 +19,8 @@ use organization_documents::{
     AskedBlank, CopyNames, CurrentFile, FileNow, FolderWorks, HandRefusal, HandWrite, HeadShape,
     JobFileProblem, KeepRefusal, KeptAnswer, LineRefusal, LinkedJob, NamedWork, NotReadReason,
     PresentResult, RenameRefusal, RenamedJob, RulesFile, RulesFolder, SaidWords, Signature, ToKeep,
-    cases_request, judge_answer, judge_write, keep_answer, link_job, organization_today, overview,
-    read_cases, read_folder, rename_job, tell_taught_jobs, undo_hand_write,
+    cases_request, judge_answer, judge_write, keep_answer, link_job, overview, read_cases,
+    read_folder, rename_job, tell_taught_jobs, undo_hand_write,
 };
 use tempfile::TempDir;
 
@@ -966,7 +966,12 @@ fn a_read_log_that_cannot_be_read_is_a_problem_and_calls_no_source_unread() {
         return; // Root reads every file.
     }
     let read = read_folder(&folder.root());
-    let today = organization_today(&read, &day("2026-12-24"), Some("2026-12-23"), None);
+    let today = organization_documents::organization_today(
+        &read,
+        &day("2026-12-24"),
+        Some("2026-12-23"),
+        None,
+    );
     assert_eq!(today.calm, None, "what arrived is not known");
     let shown = serde_json::to_value(overview(&read, &day("2026-12-24"))).unwrap();
     assert_eq!(shown["sourcesUnread"], serde_json::json!([]));
