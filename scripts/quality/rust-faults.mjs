@@ -70,6 +70,9 @@ export function usersOf(crate, { packages }) {
 const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim();
 const linesOf = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
 
+/** The signal that stopped this run: cargo-mutants then ends as if what it had tried were all. */
+let stoppedBy = null;
+
 /** Runs cargo-mutants in the copy; the faults by what became of each, or a throw with its last lines. */
 async function tryFaults({ copy, name, args, env }) {
   const out = path.join(copy, name);
@@ -86,6 +89,7 @@ async function tryFaults({ copy, name, args, env }) {
   } finally {
     closeSync(file);
   }
+  if (stoppedBy) throw new Error(`stopped by ${stoppedBy} before the end; what it found so far is no answer`);
   const of = (kind) => linesOf(path.join(out, 'mutants.out', `${kind}.txt`));
   const result = { missed: of('missed'), caught: of('caught').length, late: of('timeout').length, unviable: of('unviable').length };
   // 1 is also a program that a test left running, after a run that otherwise finished.
@@ -135,7 +139,7 @@ async function main(argv) {
   const graph = workspaceGraph(JSON.parse(metadata), ROOT);
   return inHeavySlot({ name: 'rust:faults', cwd: ROOT }, async (env) => {
     // A stop reaches cargo-mutants too; this process stays to take the copy away.
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { stoppedBy = signal; });
     const copy = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-faults-')));
     try {
       const archive = path.join(copy, 'head.tar');
