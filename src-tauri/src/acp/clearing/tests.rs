@@ -283,9 +283,9 @@ fn no_question_to_claude_runs_while_its_login_is_deleted() {
     crate::test_program::write_stand_in(
         &cli,
         &format!(
-            "echo >> {asked}\nwhile [ ! -e {go} ]; do /bin/sleep 0.01; done\n/usr/bin/touch {answered}",
+            "echo >> {asked}\n{until_go}\n/usr/bin/touch {answered}",
             asked = asked.display(),
-            go = go.display(),
+            until_go = crate::test_program::until_flagged(&go),
             answered = answered.display()
         ),
     );

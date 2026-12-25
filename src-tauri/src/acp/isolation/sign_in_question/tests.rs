@@ -14,7 +14,7 @@ fn only_the_measured_code_means_signed_out() {
 mod with_a_stand_in {
     use super::*;
     use crate::test_folder::TestFolder;
-    use crate::test_program::write_stand_in;
+    use crate::test_program::{until_flagged, write_stand_in};
 
     /// A `claude` that notes its start, waits for the test, then notes its end: a slow answer without
     /// a clock.
@@ -31,9 +31,9 @@ mod with_a_stand_in {
             write_stand_in(
                 &cli,
                 &format!(
-                    "echo $$ >> {}\nwhile [ ! -e {} ]; do /bin/sleep 0.02; done\necho >> {}\nexit {exit}",
+                    "echo $$ >> {}\n{}\necho >> {}\nexit {exit}",
                     at("started"),
-                    at("go"),
+                    until_flagged(&base.join("go")),
                     at("ended")
                 ),
             );
@@ -62,6 +62,14 @@ mod with_a_stand_in {
 
         fn go(&self) {
             std::fs::write(self.base.join("go"), "").unwrap();
+        }
+    }
+
+    /// Nothing else ends the program, so no way out of a test leaves before it ended.
+    impl Drop for Slow {
+        fn drop(&mut self) {
+            let _ = std::fs::write(self.base.join("go"), "");
+            drop(hold_questions(&self.base, LONG));
         }
     }
 
