@@ -517,8 +517,13 @@ fn a_folder_taken_between_the_look_and_the_locks_stays() {
 /// Git's own answer goes by the letters, and the disk does not: one folder has both names.
 #[test]
 fn a_target_with_a_file_tracked_under_another_spelling_of_its_folder_stays() {
-    // The second is one word in both, composed on the disk and decomposed for Git.
-    for (on_disk, in_git) in [("Pkg", "pkg"), ("caf\u{e9}", "cafe\u{301}")] {
+    // The second is one word in both, composed on the disk and decomposed for Git. The third is one name
+    // to a Mac's disk and two to Rust's lower case.
+    for (on_disk, in_git) in [
+        ("Pkg", "pkg"),
+        ("caf\u{e9}", "cafe\u{301}"),
+        ("strasse", "stra\u{17f}se"),
+    ] {
         let desk = desk();
         let main = desk.main();
         let package = main.join(on_disk);
@@ -868,7 +873,7 @@ fn a_folder_that_cannot_be_deleted_is_a_failure_and_the_next_one_goes() {
     assert!(!other.join("incremental").exists());
     assert_eq!(
         desk.at_rest(false)["lastClear"]["ending"]["kind"],
-        "cleared"
+        "cleared-in-part"
     );
 
     age(&main, 3 * HOUR);
@@ -893,7 +898,7 @@ fn a_folder_of_which_a_part_went_is_told_as_cleared_in_part() {
     assert_eq!(desk.log()[1]["became"], "partly");
     assert!(main.join("deps/libapp.rlib").exists());
     let told = desk.at_rest(false);
-    let gained = json!({ "kind": "cleared", "gainedBytes": 2 * FILE_BYTES });
+    let gained = json!({ "kind": "cleared-in-part", "gainedBytes": 2 * FILE_BYTES });
     assert_eq!(told["lastClear"]["ending"], gained);
     assert_eq!(told["figure"]["incrementalBytes"], 0, "read again");
 }

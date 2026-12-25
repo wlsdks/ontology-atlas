@@ -434,6 +434,7 @@
     "resultShort": "{when} · {size} GB more free",
     "noGain": "Cleared, but free space did not grow",
     "failed": "Build output could not be cleared",
+    "partly": "Some build output could not be deleted",
     "nothing": "No build output to clear",
     "cleanUp": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
     "none": "No Cargo build output",

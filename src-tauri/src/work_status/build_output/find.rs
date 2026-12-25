@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use atlas_contract::{Budget, Halt, Late};
 use build_output::{Kept, Step};
-use confined_files::{folded_name, real_path};
+use confined_files::{is_same_folder, real_path};
 use machine_calls::processes::{Listed, Processes};
 
 use super::super::git_read::git_read;
@@ -151,15 +151,20 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
     let Some(tracked) = ask(&["ls-files", "-z", "--cached"])? else {
         return Ok(Vec::new());
     };
-    let holds_tracked = targets_with_tracked(&tracked);
+    let holds_tracked = targets_with_tracked(worktree, &tracked);
     let packages = tracked
         .split_terminator('\0')
         .map(Path::new)
         .filter(|file| file.ends_with("Cargo.toml"));
     let targets: Vec<PathBuf> = packages
         .filter_map(|manifest| Some(manifest.parent()?.join("target")))
-        .filter(|target| !holds_tracked.contains(&folded_name(&target.to_string_lossy())))
         .filter(|target| is_own_folder(&worktree.join(target)))
+        .filter(|target| {
+            let target = worktree.join(target);
+            !holds_tracked
+                .iter()
+                .any(|held| is_same_folder(held, &target))
+        })
         // So that no name reads as an option or as Git's `:` words.
         .map(|target| Path::new(".").join(target))
         .collect();
@@ -177,18 +182,18 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
         .collect())
 }
 
-/// Every folder called `target` that holds something of `tracked`, spelled as the disk compares names: Git
-/// may hold `pkg/target/notes.md` beside `Pkg/Cargo.toml`, which are one folder on a Mac's disk.
-fn targets_with_tracked(tracked: &str) -> HashSet<String> {
-    let mut found = HashSet::new();
-    for file in tracked.split_terminator('\0').map(folded_name) {
-        for (at, _) in file.match_indices("target/") {
-            if at == 0 || file[..at].ends_with('/') {
-                found.insert(file[..at + "target".len()].to_string());
-            }
-        }
-    }
-    found
+/// Every folder called `target` that holds something of `tracked`. Git may hold `pkg/target/notes.md`
+/// beside `Pkg/Cargo.toml`, and only the disk says which spellings are one folder.
+fn targets_with_tracked(worktree: &Path, tracked: &str) -> HashSet<PathBuf> {
+    let files = tracked.split_terminator('\0').map(Path::new);
+    let folders = files.flat_map(|file| file.ancestors().skip(1));
+    folders
+        .filter(|folder| {
+            let name = folder.file_name();
+            name.is_some_and(|name| name.eq_ignore_ascii_case("target"))
+        })
+        .map(|folder| worktree.join(folder))
+        .collect()
 }
 
 /// Every worktree with a program of Cargo in it. A build program whose folder the system does not tell

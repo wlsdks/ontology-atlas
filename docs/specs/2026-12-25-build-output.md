@@ -133,6 +133,7 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 | Ended, step two has 1 GB or more | {when} · {size} GB more free | Your code stays. The next build starts over. | Clear {size} GB more |
 | Ended, or the rule cleared last | {when} · Cleared build output, {size} GB more free | Your code stays. | None |
 | Free space did not grow | Cleared, but free space did not grow | Space can come back late, or other files were saved. | Clear |
+| Something could not be deleted, and free space did not grow for it | Some build output could not be deleted | As before the press | Clear |
 | Failed | Build output could not be cleared | As before the press | Clear |
 | Nothing safe left | No build output to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
 | No `target`; Windows and Linux | No Cargo build output; Clearing build output works on macOS. | None | None, and no rule row |
@@ -211,8 +212,8 @@ None.
 - 2026-12-25: the security review ran builds that moved only `deps` (Cargo 1.95) or a piece's `fingerprint` (1.100), so a
   folder built seconds ago counted as unused for three hours. Rule 2 now counts every folder a build writes in.
 - 2026-12-25: more from the security review. A folder of which only a part could be deleted is told and logged as a part
-  (`partly`), not as a failure; a read-only folder a build left is made writable and goes. What Git tracks is compared as
-  the disk compares names, without case and in one Unicode form. The log names a platform only when it reads as one.
+  (`partly`), not as a failure; a read-only folder a build left is made writable and goes. Whether a `target`
+  holds something Git tracks is asked of the disk, which alone knows which spellings are one folder. The log names a platform only when it reads as one.
 - 2026-12-25: the figure is read four folders at once at the utility quality of service, not one at a time at background
   priority. In the built app the first figure took about 70 seconds at load 4, where the design had said 6 to 18.
   Measured on 14 `target` folders with 1.5 million files, warm, at load 4: one at a time 22 s at normal priority, 32 s

@@ -613,7 +613,7 @@ took 1.6 s on this Mac. Spec:
 | A load sample failed, or none came for 15 seconds | **CPU not read** in the toolbar, or the age of the last figure when none came; Resources keeps the last figures dim, with no Stop on an old port; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |
 | Build output: no amount yet · clearing · nothing left · none at all | **Measuring build output** · **Clearing build output** · **No build output to clear** · **No Cargo build output**, without a note |
-| A clear failed, or free space did not grow | `workStatus.disk.failed` or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
+| A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
 | The disk was not read, or clearing is not offered there | no disk block |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |

@@ -434,6 +434,7 @@
     "resultShort": "{when} · 빌드 결과물을 비워 {size} GB 늘었어요",
     "noGain": "비웠지만 남은 공간은 그대로예요",
     "failed": "빌드 결과물을 비우지 못했어요",
+    "partly": "빌드 결과물 일부를 지우지 못했어요",
     "nothing": "비울 빌드 결과물이 없어요",
     "cleanUp": "{count, plural, =0 {머지된 것 찾기} other {머지된 워크트리 #개 정리}}",
     "none": "Cargo 빌드 결과물이 없어요",

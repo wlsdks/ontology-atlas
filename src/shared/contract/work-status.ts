@@ -322,6 +322,10 @@ export type ClearEnding = { "kind": "cleared",
 /**
  * How much the free space of the disk grew.
  */
+gainedBytes: ByteSize, } | { "kind": "cleared-in-part",
+/**
+ * How much the free space of the disk grew, 0 included.
+ */
 gainedBytes: ByteSize, } | { "kind": "free-space-did-not-grow" } | { "kind": "nothing-to-clear" } | { "kind": "failed" };
 
 export type ClearPhase = "clearing" | "stopping" | "awaiting-space";

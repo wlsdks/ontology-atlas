@@ -6,7 +6,7 @@ export type OfferedDisk = Extract<BuildOutputRead, { kind: 'offered' }>;
 
 /** One `workStatus.disk` sentence with what it names. */
 export type DiskLine =
-  | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'nothing' | 'none' }
+  | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'partly' | 'nothing' | 'none' }
   | { key: 'line'; sizeGb: number }
   | { key: 'result' | 'resultShort'; sizeGb: number; endedAt: string };
 
@@ -81,7 +81,10 @@ function endedRow(disk: OfferedDisk, { ending, endedAt }: LastBuildOutputClear):
   if (ending.kind === 'failed') {
     return { line: { key: 'failed' }, note: costOf(step), button: { kind: 'clear', step, isPrimary: isLow(disk) } };
   }
-  const sizeGb = ending.kind === 'cleared' ? gainedGb(ending.gainedBytes) : 0;
+  const sizeGb = 'gainedBytes' in ending ? gainedGb(ending.gainedBytes) : 0;
+  if (sizeGb <= 0 && ending.kind === 'cleared-in-part') {
+    return { line: { key: 'partly' }, note: costOf(step), button: next && { kind: 'clear', step, isPrimary: isLow(disk) } };
+  }
   if (sizeGb <= 0) {
     // Step two is never pressed without its cost and its amount in sight.
     if (next?.step === 'whole-profile') return { line: { key: 'noGain' }, note: costOf(next.step), button: { kind: 'clearMore', ...next } };
@@ -102,7 +105,8 @@ export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean): DiskRow {
     const button: DiskButton | null = clearing.phase === 'awaiting-space' ? null : { kind: 'stop', isStopping: clearing.phase === 'stopping' };
     return { line: { key: 'clearing' }, note: costOf(clearing.step), button };
   }
-  if (figure !== null && !figure.hasOutput && lastClear?.ending.kind !== 'cleared') return { line: { key: 'none' }, note: null, button: null };
+  const hasGained = lastClear !== null && 'gainedBytes' in lastClear.ending;
+  if (figure !== null && !figure.hasOutput && !hasGained) return { line: { key: 'none' }, note: null, button: null };
   const ended = lastClear && endedRow(disk, lastClear);
   if (ended) return ended;
   if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: isLow(disk) } };

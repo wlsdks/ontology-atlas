@@ -55,6 +55,12 @@ describe('the line, the note and the button', () => {
     expect(diskRowOf(disk, false)).toMatchObject({ note: 'noGain', button: { kind: 'clear', step: 'incremental', isPrimary: false } });
   });
 
+  it('say that something could not be deleted where that kept the space from growing, and else what came back', () => {
+    const after = (gainedBytes: number) => diskRowOf({ ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared-in-part' as const, gainedBytes } } }, false);
+    expect(after(0.03 * GB)).toEqual({ line: { key: 'partly' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: false } });
+    expect(after(12 * GB)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, button: { kind: 'clearMore' } });
+  });
+
   it('go back to the figure after a clear that found nothing', () => {
     const disk = { ...answers.nothingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'nothing-to-clear' as const } } };
     expect(diskRowOf(disk, false).line.key).toBe('nothing');

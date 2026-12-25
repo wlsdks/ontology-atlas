@@ -434,6 +434,7 @@
     "resultShort": "{when} · 剩余空间多了 {size} GB",
     "noGain": "已清除，但剩余空间没有增加",
     "failed": "无法清除构建产物",
+    "partly": "部分构建产物无法删除",
     "nothing": "没有可清除的构建产物",
     "cleanUp": "{count, plural, =0 {查找已合并的} other {清理 # 个已合并的工作树}}",
     "none": "没有 Cargo 构建产物",
