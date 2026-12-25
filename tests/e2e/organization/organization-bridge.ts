@@ -442,6 +442,22 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       }
       if (command === "organization_add_relation") {
         const { from, says, to, basis, by, when } = args as Record<string, string | null>;
+        if (says === "state") {
+          // As the crate's `close_promise`: an open promise only; once closed it leaves Today with its risks.
+          const open = state.today.promises.some((promise) => promise.commitment.slug === from);
+          if (!open) return refuse("organization-hand-already-closed: done");
+          const receipt = {
+            created: [{ path: `sources/notes/${when}-1.md`, version: `v${state.handWrites.length + 1}` }],
+            changed: [{ path: `${from}.md`, version: `v${state.handWrites.length + 1}`, at: 0, written: "", replaced: "" }],
+          };
+          state.handWrites.push({ command, args: { ...args, before: state.today }, key: receiptKey(receipt), undone: false });
+          state.today = {
+            ...state.today,
+            promises: state.today.promises.filter((promise) => promise.commitment.slug !== from),
+            risks: state.today.risks.filter((risk) => risk.about[0]?.slug !== from),
+          };
+          return later({ note: receipt.created[0]!.path, receipt });
+        }
         if (from === to) return refuse("organization-hand-same");
         if (basis === "written") return refuse("organization-hand-written-by-hand");
         if ((basis === "said") !== Boolean(by)) return refuse(`organization-hand-speaker: ${by ?? ""}`);
@@ -561,6 +577,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const slug = key.replace(/\.md$/, "");
           state.mapGraph = { ...state.mapGraph, nodes: state.mapGraph.nodes.filter((node) => node.slug !== slug) };
           state.overview = { ...state.overview, documents: state.overview.documents.filter((document) => document.slug !== slug) };
+        } else if (write.args.says === "state") {
+          state.today = write.args.before as OrganizationTodayJson;
         } else {
           const { from, says, to } = write.args as Record<string, string>;
           const at = state.mapGraph.links.findLastIndex((link) => link.from === from && link.says === says && link.to === to);

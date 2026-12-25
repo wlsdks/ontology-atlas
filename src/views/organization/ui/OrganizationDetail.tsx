@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import type {
   OverviewAnswer,
@@ -16,6 +17,7 @@ import { ruledOutOn } from '@/shared/lib/organization/ruled-out';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine, ownSummary, StepMark } from '@/widgets/organization-claim';
+import { ClosePromiseDialog, PROMISE_OUTCOMES, type PromiseChange } from '@/widgets/organization-hand-form';
 import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
@@ -32,6 +34,13 @@ const DETAIL_BLOCK = 'border border-transparent px-3';
  * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
  */
 const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
+
+/** A promise nobody has said is done or dropped, as the crate reads it (`is_closed_state`). */
+function isOpenPromise(document: OverviewDocument): boolean {
+  if (document.type !== 'commitment') return false;
+  const state = document.relations.find((relation) => relation.says === 'state');
+  return !state?.answers.some((answer) => answer.standing && (PROMISE_OUTCOMES as readonly string[]).includes(answer.answer));
+}
 
 export interface DetailMarks {
   /** The relation the selected row is about, scrolled to and marked. */
@@ -54,6 +63,7 @@ export function OrganizationDetail({
   certainty,
   rulingBlockedReason,
   onRule,
+  onPromiseChange,
   onShowDocument,
   back,
 }: {
@@ -67,6 +77,8 @@ export function OrganizationDetail({
   certainty: CertaintyIndex;
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
+  /** Reads the folder again once a promise's ending was recorded here, or taken back. */
+  onPromiseChange: (change: PromiseChange) => Promise<unknown>;
   onShowDocument: (slug: string) => void;
   /** Present when the document was opened from the meeting brief or the report, which it returns to. */
   back?: { to: 'brief' | 'report'; onBack: () => void };
@@ -95,6 +107,11 @@ export function OrganizationDetail({
     scroller.scrollTop = wanted;
   }, [document.slug, marks.questions, marks.relation]);
 
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const focusIntent = useFocusIntent();
+  const [endingSlug, setEndingSlug] = useState<string | null>(null);
+  const roles = useMemo(() => [...documents.values()].filter((entry) => entry.type === 'role').map(({ slug, title }) => ({ slug, title: title || slug })), [documents]);
+
   const titleOf = (slug: string) => documents.get(slug)?.title || slug;
   const summary = ownSummary(document);
   // A goal's measures are read beside the overview, which leaves them out of its relations; each
@@ -119,13 +136,18 @@ export function OrganizationDetail({
           <OrganizationTypeGlyph type={document.type} />
           <span>{t(`types.${document.type}`)}</span>
         </p>
-        <h2 data-testid="organization-detail-title" className="break-words text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+        <h2 ref={titleRef} tabIndex={-1} data-testid="organization-detail-title" className="break-words outline-none text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {document.title || document.slug}
         </h2>
       </div>
       <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
         {summary ? <p data-testid="organization-detail-summary" className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+          {rootPath && isOpenPromise(document) ? (
+            <Button size="sm" variant="outline" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={() => setEndingSlug(document.slug)}>
+              {t('promise.record')}
+            </Button>
+          ) : null}
           {rootPath ? (
             <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`).catch((error: unknown) => toast.show(revealFailure(error), 'error'))} className={linkClass}>
               {t('reveal', { fileManager: fileManager() })}
@@ -174,6 +196,19 @@ export function OrganizationDetail({
           </div>
         ) : null}
       </div>
+      {rootPath && endingSlug === document.slug ? (
+        <ClosePromiseDialog
+          promise={{ slug: document.slug, title: document.title || document.slug }}
+          roles={roles}
+          rootPath={rootPath}
+          onChanged={onPromiseChange}
+          onRecorded={() => {
+            setEndingSlug(null);
+            focusIntent.focus(titleRef, { preventScroll: true });
+          }}
+          onClose={() => setEndingSlug(null)}
+        />
+      ) : null}
     </section>
   );
 }

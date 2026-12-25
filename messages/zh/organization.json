@@ -611,6 +611,7 @@
       "undone": "已撤销",
       "showIt": "查看该文档",
       "missing": {
+        "outcome": "请先选择这个承诺怎么样了。",
         "relation": "请先选择关系。",
         "name": "请先填写指标名称。",
         "value": "请先填写数字。",
@@ -881,5 +882,21 @@
     "showAll": "全部显示（{count} 个）",
     "showFewer": "收起",
     "waitingList": "尚未读取的来源"
+  },
+  "promise": {
+    "record": "记录结果",
+    "title": "“{title}”这个承诺怎么样了？",
+    "done": "已完成",
+    "dropped": "决定不做了",
+    "when": "听到或看到的日期",
+    "sentenceHelp": "这句话会作为带日期的笔记保存。记录后可以撤销。",
+    "recordedDone": "{title}：已记录为完成的承诺",
+    "recordedDropped": "{title}：已记录为不做了的承诺",
+    "refusal": {
+      "newerState": "这一天早于它在{date}的最新记录。请选择那一天或之后的日期。",
+      "alreadyClosed": "在此期间，这个承诺的结果已被记录。没有写入任何内容。",
+      "notADocument": "无法读取这个承诺的文档。请等页面重新读取后再试。",
+      "claimsLayout": "这个承诺的文档的写法无法追加新的一行。请打开文件检查。"
+    }
   }
 }

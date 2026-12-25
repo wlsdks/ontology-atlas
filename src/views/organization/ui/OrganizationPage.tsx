@@ -62,6 +62,7 @@ import {
 } from '@/widgets/acp-chat-panel';
 
 import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, UnreadFilesNote, WaitingSourceRows } from '@/widgets/organization-claim';
+import type { PromiseChange } from '@/widgets/organization-hand-form';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
@@ -580,6 +581,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     }
   };
 
+  /** The list holds still with the promise in its detail, its new state marked, as after a ruling. */
+  const promiseChangedInList = (slug: string, change: PromiseChange) => {
+    if (change === 'closed') {
+      setPicked(selection);
+      setHeldDetail({ slug, relation: 'state' });
+    }
+    return readNow();
+  };
+
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const hasDocuments = (overview?.documents.length ?? 0) > 0;
   const waiting = overview?.sourcesUnread ?? NOTHING_WAITING;
@@ -842,6 +852,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(document.slug, relation, answer, false)}
+                      onPromiseChange={readNow}
                       onShowDocument={onShowDocument}
                     />
                   ) : null;
@@ -943,6 +954,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
+                      onPromiseChange={(change) => promiseChangedInList(selectedDocument.slug, change)}
                       onShowDocument={showDocument}
                       back={fromView ? { to: 'brief', onBack: goBack } : undefined}
                     />
