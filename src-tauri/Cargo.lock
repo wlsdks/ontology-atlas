@@ -1997,6 +1997,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "folder-projects"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "folder-answers",
+ "sha2",
+ "tempfile",
+ "test-git-settings",
+]
+
+[[package]]
 name = "folder-views"
 version = "0.1.0"
 dependencies = [
@@ -4259,6 +4271,7 @@ dependencies = [
  "dunce",
  "flate2",
  "folder-answers",
+ "folder-projects",
  "futures-util",
  "hardened-git",
  "icu_collator",
