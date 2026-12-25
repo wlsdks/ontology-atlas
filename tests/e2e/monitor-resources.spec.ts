@@ -213,6 +213,16 @@ test("a server on two ports is one row, and its question names both and stops on
   expect(await stops(page)).toEqual([14]);
 });
 
+test("on the narrowest page every figure of the programs lies inside it, and nothing scrolls sideways", async ({ page }) => {
+  await openResources(page, TWELVE_LOADED, { samples: TWELVE, width: 834, height: 1112 });
+  const cut = await tab(page).evaluate((element) => {
+    const edge = element.getBoundingClientRect().left + element.clientWidth - parseFloat(getComputedStyle(element).paddingRight);
+    const figures = [...element.querySelectorAll('[data-testid="monitor-programs"] .tabular-nums')];
+    return { figures: figures.length > 10, cut: figures.filter((figure) => figure.getBoundingClientRect().right > edge + 0.5).map((figure) => figure.textContent), sideways: element.scrollWidth - element.clientWidth };
+  });
+  expect(cut).toEqual({ figures: true, cut: [], sideways: 0 });
+});
+
 test("the bars hold every session's part and end at the figure of this computer", async ({ page }) => {
   await openResources(page, LOADED);
   for (const [id, share] of [["cpu", 14.4 / 18], ["memory", 34 / 64]] as const) {

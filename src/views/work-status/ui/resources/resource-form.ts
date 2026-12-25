@@ -22,7 +22,7 @@ export interface ResourceForm {
 }
 
 export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
-  s: { bar: 44, ports: 392, portPlate: 130, serverBar: 48, appCells: 2, name: 196, sessionRow: 34, denseSessionRow: 34, outsideRow: 28, kinds: 1, outsidePrograms: 3 },
+  s: { bar: 44, ports: 392, portPlate: 130, serverBar: 48, appCells: 2, name: 168, sessionRow: 34, denseSessionRow: 34, outsideRow: 28, kinds: 1, outsidePrograms: 3 },
   m: { bar: 72, ports: 528, portPlate: 176, serverBar: 52, appCells: 3, name: 258, sessionRow: 40, denseSessionRow: 32, outsideRow: 32, kinds: 3, outsidePrograms: 5 },
   w: { bar: 168, ports: 728, portPlate: 176, serverBar: 52, appCells: 4, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
 };
