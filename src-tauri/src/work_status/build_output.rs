@@ -197,6 +197,7 @@ impl BuildOutput {
     }
 
     #[cfg(test)]
+    #[cfg(target_os = "macos")]
     fn rule_file(&self) -> PathBuf {
         self.0.rules.file().unwrap()
     }
