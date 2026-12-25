@@ -25,7 +25,7 @@ const BY_HAND: [&str; 8] = [
     "wire_shape",
     "atlas_contract",
     "granted_vault::asked_vault",
-    "ontology_atlas::work_status::asked_repository",
+    "work_screen::work_status::asked_repository",
 ];
 
 /// The types in each `spelled_before_the_rules!` of `modules`, each with the module it stands in, and an offence for one this cannot

@@ -140,8 +140,8 @@ entry names; *refused* and *dropped* say there what would bring them back.
 
 | | **S01. A Git read cannot hang, and one stuck read cannot silence the rest** |
 |---|---|
-| Does | `work_status/git_read.rs` uses the runner with a deadline (Q5); the `READING` flag gets a guard that clears it on every exit path |
-| Owns | `src-tauri/src/work_status/git_read.rs`, `activity.rs` |
+| Does | `work-screen/src/work_status/git_read.rs` uses the runner with a deadline (Q5); the `READING` flag gets a guard that clears it on every exit path |
+| Owns | `src-tauri/crates/work-screen/src/work_status/git_read.rs`, `activity.rs` |
 | Keeps | every Running fact; a read past its deadline answers unknown, where today it never answers |
 | Fails today | a test with a stand-in `git` that never exits: `git_read` must return within the deadline, and the next activity read must still answer. Today the first call does not return (`git_read.rs:23-28`) |
 | Rollback | revert |
@@ -165,7 +165,7 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S03. No process is signalled by its number alone; a worktree can hold more than one agent** |
 |---|---|
 | Does | `signal_process` takes a process key and verifies the start time before the signal; the session registry holds a process key per session instead of one process id per worktree |
-| Owns | `src-tauri/src/child_process/signal.rs` and its callers, which include `work_status/mod.rs`, two test files and three page files (the process id reaches `src/views/work-status/model/running-board.ts`); `work_status/worktrees.rs` (`attach_acp_sessions`); `src-tauri/src/acp/session.rs`, then S02 |
+| Owns | `src-tauri/src/child_process/signal.rs` and its callers, which include `work-screen/src/work_status.rs`, two test files and three page files (the process id reaches `src/views/work-status/model/running-board.ts`); `work-screen/src/work_status/worktrees.rs` (`attach_acp_sessions`); `src-tauri/src/acp/session.rs`, then S02 |
 | Keeps | every stop and every row |
 | Fails today | a test that asks to signal a key whose start time differs from the live process: refused. Today the function takes a bare `u32` (`signal.rs:20-22`) and signals. A fixture with two conversations in one worktree shows two; today the second overwrites the first (`worktrees.rs:498-507`) |
 | Rollback | revert |
@@ -187,12 +187,12 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S26. Running says what it cannot see on Windows** |
 |---|---|
 | Does | defines the reason `Unknown(NoSource)` in `work_status` (S04 later moves the type into `atlas-contract` unchanged); the agent-process reader returns it on a system it has no source for, in place of an empty list, and Running says once "Atlas does not read running programs on Windows" (R-STATE-6) |
-| Owns | `src-tauri/src/work_status/agent_processes.rs`, `load.rs`, `mod.rs`, `fingerprint.rs`; the Running page files that draw an unknown reason, and its sentence |
+| Owns | `src-tauri/crates/work-screen/src/work_status/agent_processes.rs`, `load.rs`, `mod.rs`, `fingerprint.rs`; the Running page files that draw an unknown reason, and its sentence |
 | Keeps | every row on macOS and Linux |
-| Fails today | on the Windows runner, the read answers an empty list (`work_status/agent_processes.rs:541-545`), which the page draws as "no agents". After: the reply is unknown with its reason |
+| Fails today | on the Windows runner, the read answers an empty list (`work-screen/src/work_status/agent_processes.rs:541-545`), which the page draws as "no agents". After: the reply is unknown with its reason |
 | Rollback | revert |
 | Deletes | the empty-list fallback |
-| On Linux, Windows | this slice is the Windows row; on Linux the same rule applies to load (`work_status/load.rs:401-404`), which answers `None` today and `Unknown(NoSource)` after |
+| On Linux, Windows | this slice is the Windows row; on Linux the same rule applies to load (`work-screen/src/work_status/load.rs:401-404`), which answers `None` today and `Unknown(NoSource)` after |
 | Size | S |
 
 | | **S27. On Windows a timeout ends what it started, and a vault write is checked on its handle** |
@@ -231,7 +231,7 @@ read alone would leave two copies of its rule.
 | | **S28a. One wire spelling** |
 |---|---|
 | Does | the macro crate `wire-shape`: an author writes `#[wire(input)]` or `#[wire(output)]` and no serde or `ts` word, and a wrong shape does not compile. `WireInput`, `WireOutput`, `Count`, `ByteSize`, `Millis`, `Moment` and an opaque `Subject` in `atlas-contract`. Running's fetch types, which predate the rules, stand on one list that only shrinks |
-| Owns | `src-tauri/crates/wire-shape/` (new); `src-tauri/crates/atlas-contract/`; `src-tauri/crates/act-door/tests/`; `subject` in `src-tauri/src/work_status/operations/` |
+| Owns | `src-tauri/crates/wire-shape/` (new); `src-tauri/crates/atlas-contract/`; `src-tauri/crates/act-door/tests/`; `subject` in `src-tauri/crates/work-screen/src/work_status/operations/` |
 | Needs | S05a |
 | Keeps | every wire name; `src/shared/contract/work-status.ts` regenerates without a difference |
 | Fails today | fourteen wrong shapes compile: a skipped `Option`, an untagged enum, a raw `u64`, a text id, a quantity without its unit, an input text with no limit, and eight more (R-SER-1 to R-SER-10, R-NAME-9, R-NAME-12, R-VAL-2). After, none does, and the control beside them does |
@@ -385,7 +385,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S05d. Load has one owner** |
 |---|---|
 | Does | load is a second lane of `machine-facts`, which reads the process table from its owner. `work_status_load` stays a fetch: the app crate joins the owner's present with the granted worktrees |
-| Owns | `work_status/load.rs`, `work_status/load/`; the load operation |
+| Owns | `work-screen/src/work_status/load.rs`, `work_status/load/`; the load operation |
 | Needs | S05c |
 | Keeps | every figure Running shows |
 | Fails today | (1) two asks at once are both answered; the second gets nothing today; (2) after an ask for another repository the first figure still has a rate; (3) a graphics read that hangs leaves the process rows fresh; (4) one board ask with load lists once |
@@ -421,7 +421,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S06. A worktree is read when something in it changed, and the page has one loop** |
 |---|---|
 | Does | reads a worktree again on a file-change notice or a moved stamp and else once a minute, on Monitor and on the Git screen, by one rule (`readDue`); the stamp covers what a push, a moved base and packed refs write; Rust says since when a worktree is watched, so a read from before that, and a watcher that reported an error or missed a change (`watch-trust.ts`), keep ten seconds; asks Git for the base once for all worktrees; gives the page `useLiveFact(fact, read)`, one loop for the window in which each fact has its own pace, back-off and "from before". Leases, topics and signals are not built: see S07 and S08 |
-| Owns | `src/shared/lib/work-status/read-when-changed.ts`, `src/shared/lib/live-fact/`; `work_status/activity/stamps.rs`, `file_pulse.rs`, `operations/work_status_open_worktree.rs` |
+| Owns | `src/shared/lib/work-status/read-when-changed.ts`, `src/shared/lib/live-fact/`; `work-screen/src/work_status/activity/stamps.rs`, `file_pulse.rs`, `operations/work_status_open_worktree.rs` |
 | Needs | S05 |
 | Keeps | "nothing is read while hidden"; the retry of a failed read; ten seconds where nobody watches |
 | Fails today | ten idle minutes of a watched worktree with an agent: 60 reads, 10 after. A push made in a terminal moves the stamp; a watcher error returns the pace to ten seconds; one fact that hangs stops no other; hidden, changed and shown is one read at once; an answer of one repository is never drawn for another |
@@ -453,7 +453,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S09. A read that failed ends no agent and loses no wait** |
 |---|---|
 | Does | keeps two facts Rust threw away. What a session last said of itself stands over a list that was not read, until the session uses a tool or ten minutes pass; and Atlas tells who left a worktree, when it was last seen there and whether its program runs on or ended. The page decides nothing from an absence. No new crate and no resolver in Rust (Revisions, 2026-12-24) |
-| Owns | `work_status/agent_sessions/held_list.rs`, `work_status/agent_roll.rs`; `leftAgents` of a worktree's row; the departed rule of `src/shared/lib/work-status/signals/running-board.ts` |
+| Owns | `work-screen/src/work_status/agent_sessions/held_list.rs`, `work-screen/src/work_status/agent_roll.rs`; `leftAgents` of a worktree's row; the departed rule of `src/shared/lib/work-status/signals/running-board.ts` |
 | Keeps | with every read good the same board as before, except that an end is the last time the agent was seen at work; the thresholds of the Running spec |
 | Fails today | the property test of I4: random scripts with single reads removed, no agent that runs drawn as ended and no wait lost, in Rust for the list and the roll and on the page for the board. Only a listing of programs from now moves the roll |
 | Rides on it | Running's slice 7 (programs no agent started; a second agent program's records), as an adapter |
@@ -474,8 +474,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step (C6); (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
 | Record | D1, D6 |
 | Rollback | revert; the old log file is left in place and is on the app-data inventory until the slice after |
-| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file stays on disk, untouched and unread, so a rollback of this slice still finds it |
-| On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work_status/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
+| Deletes | Cleanup's own log writer (`work-screen/src/work_status/cleanup/act_log.rs`). The old log file stays on disk, untouched and unread, so a rollback of this slice still finds it |
+| On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work-screen/src/work_status/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
 | Size | M |
 
 | | **S30. Connected sources are read and changed in Rust** |

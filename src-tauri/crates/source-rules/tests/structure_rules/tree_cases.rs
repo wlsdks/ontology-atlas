@@ -545,6 +545,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "use workarounds::fix_worktree::located;",
             "workarounds",
         ),
+        (
+            "src/act_crash_tests.rs",
+            "use work_screen::work_status::operations;",
+            "work_screen",
+        ),
     ] {
         only(
             &of(place, text),

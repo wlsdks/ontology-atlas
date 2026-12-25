@@ -78,6 +78,7 @@ fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
 
 /// What still asks "is it this program?" of an id, instead of asking the program's file.
 const STILL_NAMES_ONE: &[&str] = &[
+    "src-tauri/crates/work-screen/src/work_status/worktrees.rs",
     "src-tauri/src/acp/detection.rs",
     "src-tauri/src/acp/detection/login_probe.rs",
     "src-tauri/src/acp/install/answers.rs",
@@ -92,7 +93,6 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src-tauri/src/acp/session/fix_scope.rs",
     "src-tauri/src/acp/session/registry.rs",
     "src-tauri/src/acp/session/start.rs",
-    "src-tauri/src/work_status/worktrees.rs",
     "src/features/acp-doctor/ui/use-agent-doctor.tsx",
     "src/features/acp-session/model/quiet-turn/quiet-session.ts",
     "src/features/acp-session/model/turns/told-work.ts",
@@ -120,7 +120,11 @@ fn compares_an_id(source: &str) -> bool {
 fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut found = Vec::new();
-    for (folder, endings) in [("src-tauri/src", &["rs"][..]), ("src", &["ts", "tsx"][..])] {
+    for (folder, endings) in [
+        ("src-tauri/src", &["rs"][..]),
+        ("src-tauri/crates/work-screen/src", &["rs"]),
+        ("src", &["ts", "tsx"]),
+    ] {
         for file in sources(&root.join(folder), endings) {
             let source = fs::read_to_string(&file).expect("a source file");
             let name = file.strip_prefix(&root).expect("a file of the repository");
