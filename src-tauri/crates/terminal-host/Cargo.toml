@@ -47,5 +47,9 @@ rustix = { version = "1", default-features = false, features = ["std", "event", 
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 rustix = { version = "1", default-features = false, features = ["time"] }
 
+[dev-dependencies]
+# Outside input in random pieces.
+proptest = "1"
+
 [lints]
 workspace = true

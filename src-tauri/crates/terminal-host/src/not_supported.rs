@@ -1,6 +1,9 @@
 #[cfg(any(test, feature = "test-hooks"))]
 use std::path::Path;
 
+use uuid::Uuid;
+
+use crate::asks::{Answer, Answered, Ask};
 use crate::{Listed, Opening, Page, Refusal, Size};
 
 /// The terminals of a system Atlas runs none on.
@@ -51,6 +54,14 @@ impl Terminals {
 
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         Err(Refusal::NotSupportedHere)
+    }
+
+    pub fn asks(&self) -> Vec<(String, Ask)> {
+        Vec::new()
+    }
+
+    pub fn answer(&self, _ask: Uuid, _answer: &Answer) -> Answered {
+        Answered::NotWaiting
     }
 
     pub fn hear_usage(&self) -> Vec<String> {
