@@ -374,18 +374,6 @@ fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_no
 }
 
 #[test]
-fn inspect_project_source_is_registered_with_the_tauri_invoke_handler() {
-    let source = include_str!("../lib.rs");
-    let handler = source
-        .split("tauri::generate_handler![")
-        .nth(1)
-        .and_then(|rest| rest.split("])").next())
-        .expect("Tauri invoke handler");
-
-    assert!(handler.contains("project_source::inspect_project_source,"));
-}
-
-#[test]
 fn a_vault_inside_the_repository_does_not_change_its_own_source_probe() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join(format!(

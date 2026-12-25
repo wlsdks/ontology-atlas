@@ -255,7 +255,6 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     let vault = text(&renamed.join("atlas"));
     let _scope = EnforcedScope::granting(&[renamed.join("atlas")]);
     crate::vault::grant_source_root(&renamed);
-    let harness = || crate::harness_source::authorized_source_root(&vault, "shop");
     // Where the merged view reads its commits, by `git`'s own tests.
     let merged = || {
         let bound = crate::vault::resolve_binding(
@@ -270,7 +269,6 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     let map = json!(read_project_source(vault.clone(), "shop".into(), scope()));
     assert_eq!(map["view"]["nextAction"]["id"], "connect_source");
     assert_eq!(map["unreadFolder"], text(&project));
-    assert_eq!(harness(), Err("harness-source-missing".into()));
     assert_eq!(merged(), Err("source_missing".into()));
     assert_eq!(running()["bindings"], json!([]));
 
@@ -278,7 +276,6 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     assert_eq!(offered.root_path, text(&renamed));
     let pressed = connect(&vault, &offered.root_path);
     assert_eq!(pressed["reading"]["view"]["currentness"], "current");
-    assert_eq!(harness(), Ok(renamed.clone()));
     assert_eq!(merged(), Ok(renamed.clone()));
     assert_eq!(running()["bindings"][0]["rootPath"], text(&renamed));
     assert!(!record(&vault).contains(&text(&project)));

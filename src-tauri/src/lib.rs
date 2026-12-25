@@ -1326,6 +1326,18 @@ mod startup_tests {
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
     }
 
+    #[test]
+    fn inspect_project_source_is_registered_with_the_tauri_invoke_handler() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+
+        assert!(handler.contains("project_source::inspect_project_source,"));
+    }
+
     /// The plugin's reveal is called as a plain function, so this shows the Windows shell call
     /// itself succeeds, by the file manager the root names. It opens a real Explorer window, so it runs
     /// only on CI runners.

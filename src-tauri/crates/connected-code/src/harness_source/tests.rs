@@ -362,6 +362,20 @@ fn refuses_zero_or_two_bindings_for_the_project() {
 
 #[cfg(unix)]
 #[test]
+fn a_renamed_folder_is_missing_until_the_binding_names_where_it_is_now() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    let renamed = f.base.join("renamed");
+    fs::rename(&f.repo, &renamed).unwrap();
+    grant_source_root(&renamed);
+    let root = || authorized_source_root(&f.vault_arg(), "project");
+    assert_eq!(root(), Err("harness-source-missing".into()));
+    f.bind(&[("project", renamed.clone())]);
+    assert_eq!(root(), Ok(renamed.clone()));
+}
+
+#[cfg(unix)]
+#[test]
 fn refuses_a_binding_whose_identity_changed() {
     let f = Fixture::new();
     let _scope = f.grant();
