@@ -17,6 +17,11 @@ const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ .
 let listed = [first, second];
 const renamed = vi.hoisted(() => vi.fn(async () => ({ is: 'done' as const, value: null })));
 
+vi.mock('@/entities/vault-session', async (original) => ({
+  ...(await original<object>()),
+  useLocalVault: () => ({ manifest: null }),
+  useOpenFolderManifest: () => ({ docs: [] }),
+}));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');

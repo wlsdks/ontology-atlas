@@ -34,6 +34,8 @@ vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link')
 vi.mock('@/entities/vault-session', () => ({
   useDataSourceMode: () => 'local',
   useLocalVaultState: () => ({ handle: HANDLE, status: 'loaded', restoreAttempted: true }),
+  useLocalVault: () => ({ manifest: null }),
+  heldFolderOf: () => null,
   useOpenFolderManifest: () => ({ docs: DOCS }),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({

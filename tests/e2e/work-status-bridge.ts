@@ -9,6 +9,7 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
+import type { StartedWorkChangesOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
@@ -145,6 +146,8 @@ export interface OpenOptions {
   sessions?: AgentSessionRow[];
   /** The tasks started in Atlas, as `started_work_list` answers them; none by default. */
   tasks?: StartedTask[];
+  /** What each task changed, as `started_work_changes` answers it; no file by default. */
+  changes?: StartedWorkChangesOutput;
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -168,11 +171,18 @@ interface InitArgs {
   sessions: AgentSessionRow[];
   sessionStatus: AgentSessionsReadStatus;
   tasks: StartedTask[];
+  changes: StartedWorkChangesOutput;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
   monitor: MonitorAnswers;
 }
+
+const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => ({
+  kind: "read",
+  map: "not-asked",
+  tasks: tasks.map(({ id }) => ({ task: id, read: { kind: "read", since: "a".repeat(40), total: { files: 0, added: 0, removed: 0, extent: "whole" }, files: [], places: [] } })),
+});
 
 /**
  * Installs the stubbed bridge for every page the test opens from now on. `openWorkStatus` adds the
@@ -192,12 +202,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessions: isLinux ? [] : (options.sessions ?? []),
     sessionStatus: isLinux ? "unsupported" : "read",
     tasks: options.tasks ?? [],
+    changes: options.changes ?? noChanges(options.tasks ?? []),
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     monitor: { ...monitorAnswers(), ...(isLinux ? { trail: null } : null) },
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionStatus, tasks, root, commandLines, over, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionStatus, tasks, changes, root, commandLines, over, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus, pulse, load, buildOutput };
@@ -419,6 +430,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
+      started_work_changes: () => structuredClone(changes),
       started_work_preview: ({ branch }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },

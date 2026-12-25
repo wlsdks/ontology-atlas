@@ -7,6 +7,8 @@ import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../messages/en.json';
+import type { TaskChangesRead } from '../../model/work/changes-reader';
+import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { ListRow } from '../sessions/list-layout';
 import { WorkList } from './WorkList';
@@ -17,7 +19,7 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
@@ -30,6 +32,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null) {
         state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', sinceMs: null })}
         repositoryOf={() => null}
+        changesOf={() => changes}
         nameOf={(row) => row.key}
         notice={null}
         chooseRepository={null}
@@ -113,4 +116,13 @@ it('writes the name of what ended unseen as strongly as a chosen one, unlike a r
 it.each([[null, 1], [startedTask.id, 0]])('offers Continue in the row only where the stage does not (%s)', (continuesThere, times) => {
   drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, terminals: [], canContinue: true }, session: null }], continuesThere);
   expect(screen.queryAllByTestId('work-row-continue')).toHaveLength(times);
+});
+
+it('writes the changed lines of a task once its agent has finished, and not while it works', () => {
+  const changes = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 214, 8)] }]);
+  const at = (state: RunningAgent['state']) => taskRow({ ...sessionOf(1, { state }), group: 'idle' } as ListRow);
+  const { show } = drawList([at('finished')], null, changes);
+  expect(screen.getByTestId('work-lines')).toHaveTextContent('+214−8');
+  show([at('working')]);
+  expect(screen.queryByTestId('work-lines')).toBeNull();
 });

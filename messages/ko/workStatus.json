@@ -562,19 +562,40 @@
     "macOnly": "Atlas에서 작업을 시작하는 기능은 아직 Mac에서만 돼요. 이 컴퓨터에서는 쓰던 터미널에서 에이전트를 시작해 주세요.",
     "reads": "여기서 시작한 작업은 내 셸에서 돌아가요. Atlas는 터미널을 보여 주기만 하고, 거기 적힌 내용은 저장하지 않아요. Atlas에서 쓴 첫 메시지는 에이전트가 끝날 때까지 이 컴퓨터의 실행 중인 프로그램 목록에 보여요. 다시 켠 뒤에도 이어서 할 수 있게, 무슨 일이었는지와 폴더, 브랜치를 일마다 한 줄씩 이 컴퓨터에 남겨요.",
     "pane": {
-      "changedFiles": "이 일에서 바뀐 파일",
-      "code": "코드",
-      "test": "테스트",
-      "doc": "문서",
       "folderOf": "{name} 폴더",
       "rest": "그 밖 {count}곳",
       "more": "{count}개 더",
-      "open": "바뀐 파일 {count}",
       "moreDeleted": "{count}개 더, 삭제 {deleted}개 포함",
       "noText": "이름을 보면 비밀 정보가 든 파일일 수 있어서 Atlas가 내용을 읽지 않아요.",
       "now": "방금",
       "deleted": "삭제",
-      "none": "아직 바뀐 파일이 없어요"
+      "none": "아직 바뀐 파일이 없어요",
+      "total": "바뀐 파일 {count, number}",
+      "atLeast": "바뀐 파일 {count, number}개 이상",
+      "reading": "바뀐 파일을 읽는 중이에요",
+      "top": "맨 위 폴더",
+      "image": "그림",
+      "binary": "이진 파일",
+      "notRead": "읽지 않음",
+      "notCounted": "세지 않음",
+      "notCountedWhy": "이 파일은 줄 수를 세지 않았어요.",
+      "overlap": {
+        "file": "{task}에서도 <file>{path}</file> 파일을 바꿨어요",
+        "files": "{task}에서도 이 파일 가운데 {count}개를 바꿨어요",
+        "part": "{task}에서도 {part} 부분을 바꿨어요",
+        "rest": "그 밖 {count}개"
+      },
+      "unread": {
+        "not-made": "이 일의 폴더를 아직 만들지 않았어요",
+        "gone": "이 일의 폴더가 없어서 바뀐 파일을 읽지 못했어요",
+        "locked": "Git이 이 폴더를 잠가 두어서 바뀐 파일을 읽지 않아요",
+        "rebasing": "Git이 리베이스하는 중이라 바뀐 파일을 아직 읽지 않아요",
+        "merging": "Git이 병합하는 중이라 바뀐 파일을 아직 읽지 않아요",
+        "bisecting": "Git이 이분 탐색하는 중이라 바뀐 파일을 아직 읽지 않아요",
+        "no-start": "이 브랜치가 시작된 곳을 Git이 더는 알려 주지 않아서 바뀐 파일을 알 수 없어요",
+        "unreadable": "바뀐 파일을 읽지 못했어요",
+        "late": "바뀐 파일을 제때 읽지 못했어요. 다시 읽어 볼게요."
+      }
     },
     "leftBefore": "이 일을 앞서 시작하려다 만든 것을 다 치우지 못했어요. 남은 것은 아래에 있어요.",
     "fail": {
@@ -659,6 +680,7 @@
     "vitals": {
       "unread": "CPU, 메모리 읽지 않음",
       "off": "CPU, 메모리 꺼짐"
-    }
+    },
+    "result": "바뀐 파일과 터미널"
   }
 }

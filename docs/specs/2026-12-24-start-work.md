@@ -388,3 +388,6 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   narrow window becomes one panel in the other's place. A waiting row shows its whole command and is itself the button, so
   **Answer in its terminal** and **See commits** leave it. Plain terminals moved from tabs over the agent to the result panel.
   Counting, the order held while a folder is read, largest first, and files as plain text until slice 4b stand.
+- 2026-12-25: the changed files are on the screen. Work asks when it opens, a task is chosen, an agent's state changes, the
+  window returns, and a file of a task's folder changes, then at most 5 seconds after the last answer. "Just now" is the newest
+  file for one minute, not always. A pane that grew past 16 files stays folded until its task is chosen again.

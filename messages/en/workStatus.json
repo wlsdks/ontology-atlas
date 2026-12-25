@@ -562,19 +562,40 @@
     "macOnly": "Starting work from Atlas needs a Mac for now. On this computer, start your agent in your own terminal.",
     "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, its folder and its branch.",
     "pane": {
-      "changedFiles": "Files changed in this task",
-      "code": "Code",
-      "test": "Tests",
-      "doc": "Docs",
       "folderOf": "{name} folder",
       "rest": "{count, plural, one {# other place} other {# other places}}",
       "more": "{count} more",
-      "open": "Changed files {count}",
       "moreDeleted": "{count} more, {deleted} of them deleted",
       "noText": "This file's name says it may hold a secret, so Atlas does not read it.",
       "now": "just now",
       "deleted": "deleted",
-      "none": "No file has changed yet"
+      "none": "No file has changed yet",
+      "total": "Changed files {count, number}",
+      "atLeast": "At least {count, number} changed files",
+      "reading": "Reading the changed files",
+      "top": "Top folder",
+      "image": "image",
+      "binary": "binary",
+      "notRead": "not read",
+      "notCounted": "not counted",
+      "notCountedWhy": "The lines of this file were not counted.",
+      "overlap": {
+        "file": "{task} also changed <file>{path}</file>",
+        "files": "{task} also changed {count} of these files",
+        "part": "{task} also changed {part}",
+        "rest": "{count} more"
+      },
+      "unread": {
+        "not-made": "The folder of this task is not made yet",
+        "gone": "The folder of this task is gone, so its changed files could not be read",
+        "locked": "Git holds this folder locked, so its changed files are not read",
+        "rebasing": "Changed files are not read while Git rebases",
+        "merging": "Changed files are not read while Git merges",
+        "bisecting": "Changed files are not read while Git bisects",
+        "no-start": "Git no longer says where this branch began, so its changed files are not known",
+        "unreadable": "The changed files could not be read",
+        "late": "The changed files were not read in time. Atlas tries again."
+      }
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
@@ -659,6 +680,7 @@
     "vitals": {
       "unread": "CPU, memory not read",
       "off": "CPU, memory off"
-    }
+    },
+    "result": "Changed files and terminals"
   }
 }

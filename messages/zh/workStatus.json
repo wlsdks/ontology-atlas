@@ -562,19 +562,40 @@
     "macOnly": "目前只有 Mac 能从 Atlas 开始工作。在这台电脑上，请在你自己的终端里启动智能体。",
     "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、文件夹和分支。",
     "pane": {
-      "changedFiles": "此任务更改的文件",
-      "code": "代码",
-      "test": "测试",
-      "doc": "文档",
       "folderOf": "{name} 文件夹",
       "rest": "其他 {count} 处",
       "more": "还有 {count} 个",
-      "open": "已更改的文件 {count}",
       "moreDeleted": "还有 {count} 个，其中 {deleted} 个已删除",
       "noText": "从名称看，此文件可能含有机密信息，因此 Atlas 不读取其内容。",
       "now": "刚刚",
       "deleted": "已删除",
-      "none": "还没有文件更改"
+      "none": "还没有文件更改",
+      "total": "已更改的文件 {count, number}",
+      "atLeast": "已更改的文件至少 {count, number} 个",
+      "reading": "正在读取已更改的文件",
+      "top": "顶层文件夹",
+      "image": "图片",
+      "binary": "二进制",
+      "notRead": "未读取",
+      "notCounted": "未计数",
+      "notCountedWhy": "未统计此文件的行数。",
+      "overlap": {
+        "file": "{task} 也更改了 <file>{path}</file>",
+        "files": "{task} 也更改了其中 {count} 个文件",
+        "part": "{task} 也更改了 {part}",
+        "rest": "其他 {count} 个"
+      },
+      "unread": {
+        "not-made": "此任务的文件夹尚未创建",
+        "gone": "此任务的文件夹已不存在，无法读取已更改的文件",
+        "locked": "Git 锁定了此文件夹，因此不读取已更改的文件",
+        "rebasing": "Git 正在变基，暂不读取已更改的文件",
+        "merging": "Git 正在合并，暂不读取已更改的文件",
+        "bisecting": "Git 正在二分查找，暂不读取已更改的文件",
+        "no-start": "Git 已无法指出此分支的起点，因此无法得知已更改的文件",
+        "unreadable": "无法读取已更改的文件",
+        "late": "未能及时读取已更改的文件。Atlas 会再试一次。"
+      }
     },
     "leftBefore": "之前尝试开始这项工作时创建的内容没能全部清除。留下的内容在下面。",
     "fail": {
@@ -659,6 +680,7 @@
     "vitals": {
       "unread": "CPU、内存未读取",
       "off": "CPU、内存已关闭"
-    }
+    },
+    "result": "已更改的文件和终端"
   }
 }

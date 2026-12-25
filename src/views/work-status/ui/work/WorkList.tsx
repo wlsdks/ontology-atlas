@@ -5,6 +5,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+
+import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { Monitor } from '../../model/monitor-view';
 import type { DeskState } from '../../model/work/work-desk';
 import { SessionTile } from '../SessionTile';
@@ -32,6 +35,7 @@ export interface WorkListProps {
   spellOf: (row: WorkRow) => TaskSpell;
   repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
+  changesOf: (task: StartedTask) => TaskChangesRead | null;
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
   /** Reads another folder; none where the open folder decides it. */
@@ -47,7 +51,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, notice, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, changesOf, notice, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -91,6 +95,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, st
               isStopping={state.stopping.has(row.key)}
               endedAtMs={state.endedAtMs[row.key] ?? null}
               spell={spellOf(row)}
+              changes={row.kind === 'task' ? changesOf(row.task) : null}
               continuesThere={row.key === continuesThere}
               nowMs={nowMs}
               onChoose={() => onChoose(row)}

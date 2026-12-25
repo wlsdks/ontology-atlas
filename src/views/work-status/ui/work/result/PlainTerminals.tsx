@@ -49,7 +49,7 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
   const isAsking = asking !== null && terminals.some(({ id, isRunning }) => id === asking && isRunning);
   return (
     <div data-testid="work-terminals" className="flex min-h-0 flex-1 flex-col">
-      <div className="relative flex h-8 flex-none items-stretch border-b border-[color:var(--color-divider)] pl-1.5 pr-2.5">
+      <div className="relative flex h-8.25 flex-none items-stretch border-y border-[color:var(--color-divider)] pl-1.5 pr-2.5">
         {terminals.length === 0 ? <span className="flex items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('terminal')}</span> : (
           // A press goes on into the terminal; the arrow keys only look through the tabs.
           <div

@@ -3,10 +3,12 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
+import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
 import { WaitAge } from './head/WaitingMark';
+import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
@@ -26,6 +28,8 @@ export interface WorkRowItemProps {
   isStopping: boolean;
   endedAtMs: number | null;
   spell: TaskSpell;
+  /** What its task changed, told once its agent has finished. */
+  changes: TaskChangesRead | null;
   /** The stage beside the list offers Continue for it already. */
   continuesThere: boolean;
   nowMs: number;
@@ -34,7 +38,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, endedAtMs, spell, continuesThere, nowMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, endedAtMs, spell, changes, continuesThere, nowMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
@@ -73,7 +77,12 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : repository}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
-          {isAskedInFull ? <Asked session={session!} /> : <TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} />}
+          {isAskedInFull ? <Asked session={session!} /> : (
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 flex-1"><TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
+              {glyph === 'done' && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
+            </span>
+          )}
         </span>
       </button>
       {canGoOn ? (

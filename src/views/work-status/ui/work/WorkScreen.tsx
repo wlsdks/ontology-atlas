@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useOpenFolderManifest } from '@/entities/vault-session';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
@@ -12,7 +13,7 @@ import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { ElsewhereStage } from './ElsewhereStage';
-import { useResultMarks, type TaskChanges } from './head/ResultMarks';
+import { useResultMarks } from './head/ResultMarks';
 import { NAME_CLASS, TaskHead } from './head/TaskHead';
 import { WaitingMark } from './head/WaitingMark';
 import { PanelButton } from './panels/PanelButton';
@@ -21,6 +22,7 @@ import { ResultPane } from './result/ResultPane';
 import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
+import { useTaskChanges } from './use-task-changes';
 import { WorkList } from './WorkList';
 import { agentDoingOf, inHeldOrder, runsElsewhere, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
@@ -30,8 +32,6 @@ const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).rep
 /** From the page's left edge, 64px right of the window's: the list's button over the list's right end, then the name. */
 const LIST_BUTTON_X = 212;
 const HEAD_X = 259;
-/** Nothing reads a task's folder yet, so nothing is said of it. */
-const CHANGES: TaskChanges | null = null;
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. */
 export default function WorkScreen({ monitor, notice, chooseRepository }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode }) {
@@ -113,10 +113,17 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   };
 
   const task = shown?.kind === 'task' ? shown.task : null;
+  const changesOf = useTaskChanges(monitor, work.rows, task);
+  const { docs } = useOpenFolderManifest();
+  const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
+  const taskName = (id: string) => {
+    const row = work.rows.find(({ key }) => key === id);
+    return row ? nameOf(row) : null;
+  };
   const { open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null);
   const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
   const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
-  const marks = useResultMarks(ends, CHANGES);
+  const marks = useResultMarks(ends, task && changesOf(task));
   const showsMarks = !stands.result;
   const waiting = stands.list ? [] : work.rows.filter((row) => row.key !== chosen && waitsForPerson(row.session));
   const longest = waiting[0];
@@ -177,6 +184,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
             state={state}
             spellOf={spellOf}
             repositoryOf={repositoryOf}
+            changesOf={changesOf}
             nameOf={nameOf}
             notice={notice}
             chooseRepository={chooseRepository}
@@ -205,7 +213,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
             <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
           </section>
         ) : null}
-        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} /> : null}
+        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changesOf(task)} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
       </div>
       <MonitorSpeech monitor={monitor} />
     </main>

@@ -44,6 +44,14 @@ terminals on the right, under
   but each says its new state at once.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
+- **Changed files.** Above the terminals stand the files the task changed since
+  its branch left the main one, under the map concept that cites them or their
+  folder. Up to 16 files stand in full; more fold into five places, and every row
+  with the rest adds up to the total. A place another task also changed says so.
+  Order holds while the agent writes and starts from the largest when the task is
+  chosen again. The list's finished rows and the title bar use the same answer.
+  Atlas asks when something happened, at most every 5 seconds while files change.
+  A folder it cannot read, such as during a merge, gets its reason, not a zero.
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
