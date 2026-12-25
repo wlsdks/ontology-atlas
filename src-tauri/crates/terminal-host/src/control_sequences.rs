@@ -141,20 +141,19 @@ impl Tokens {
             (_, ESCAPE) => self.start(None, Place::Escape),
             (Place::Between, _) => Read::Other,
             (_, CANCEL | SUBSTITUTE) | (Place::Command, BELL) => self.end(byte),
-            (Place::Device, _) => Read::Inside,
             (Place::Command, _) if !is_control || byte == 0x7f => self.go_on(byte, Place::Command),
             _ if is_control => Read::Inside,
-            (Place::Ignored | Place::Command, OUTSIDE_ASCII) => Read::Inside,
-            (_, OUTSIDE_ASCII) => self.leave(),
-            (Place::Unread, _) => Read::Inside,
+            (_, OUTSIDE_ASCII) if !matches!(self.place, Place::Ignored | Place::Device) => {
+                self.leave()
+            }
             (Place::EscapeAfterText, b'\\') => {
                 self.place = Place::Between;
                 Read::TextEnd
             }
             (Place::Escape | Place::EscapeAfterText, _) => self.escaped(byte),
             (Place::Control, 0x40..) => self.end(byte),
-            (Place::Ignored, 0x40..) => self.leave(),
-            (Place::Ignored, _) => Read::Inside,
+            (Place::Ignored, 0x40..=0x7e) => self.leave(),
+            (Place::Ignored | Place::Unread | Place::Device, _) => Read::Inside,
             (Place::Control, _) => {
                 let is_after_middle = matches!(self.sequence.last(), Some(0x20..=0x2f));
                 let is_out_of_place = match byte {
