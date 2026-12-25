@@ -119,10 +119,11 @@
   "news": {
     "moved": "{more, plural, =0 {{name} was} one {{name} and 1 other were} other {{name} and # others were}} moved to {folder}. Opened from the new place.",
     "movedHere": "{more, plural, =0 {{name} was} one {{name} and 1 other were} other {{name} and # others were}} moved. Opened from the new place.",
-    "new": "{more, plural, =0 {New project: {name}} one {New projects: {name} and 1 other} other {New projects: {name} and # others}}",
+    "new": "{more, plural, =0 {New project in {folder}: {name}} one {New projects in {folder}: {name} and 1 other} other {New projects in {folder}: {name} and # others}}",
+    "newHere": "{more, plural, =0 {New project: {name}} one {New projects: {name} and 1 other} other {New projects: {name} and # others}}",
     "lost": "{name} can’t be found. It may have been deleted or moved far away, or its disk is not connected. The rest still works.",
     "read": "OK",
-    "openToo": "Open too",
+    "openToo": "{count, plural, =1 {Open too} other {Open all #}}",
     "leaveOut": "Leave out",
     "find": "Show where it is",
     "findTitle": "The folder of {name}",

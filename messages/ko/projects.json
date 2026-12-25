@@ -119,10 +119,11 @@
   "news": {
     "moved": "{name}{more, plural, =0 {} other { 외 #개}}, {folder} 폴더로 옮기셨네요. 새 자리에서 이어 열었어요.",
     "movedHere": "{name}{more, plural, =0 {} other { 외 #개}}, 자리를 옮기셨네요. 새 자리에서 이어 열었어요.",
-    "new": "새 프로젝트가 있어요: {name}{more, plural, =0 {} other { 외 #개}}",
+    "new": "{folder} 폴더에 새 프로젝트가 있어요: {name}{more, plural, =0 {} other { 외 #개}}",
+    "newHere": "새 프로젝트가 있어요: {name}{more, plural, =0 {} other { 외 #개}}",
     "lost": "{name} 폴더를 찾을 수 없어요. 지웠거나 멀리 옮겼거나 디스크가 빠져 있을 수 있어요. 나머지는 그대로 쓸 수 있어요.",
     "read": "확인",
-    "openToo": "같이 열기",
+    "openToo": "{count, plural, =1 {같이 열기} other {#개 같이 열기}}",
     "leaveOut": "안 볼래요",
     "find": "어디 있는지 고르기",
     "findTitle": "{name} 프로젝트가 있는 폴더",

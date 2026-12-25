@@ -119,10 +119,11 @@
   "news": {
     "moved": "{name}{more, plural, =0 {} other {ほか#件}}は{folder}に移動しました。新しい場所から開いています。",
     "movedHere": "{name}{more, plural, =0 {} other {ほか#件}}は移動しました。新しい場所から開いています。",
-    "new": "新しいプロジェクトがあります：{name}{more, plural, =0 {} other {ほか#件}}",
+    "new": "{folder}フォルダに新しいプロジェクトがあります：{name}{more, plural, =0 {} other {ほか#件}}",
+    "newHere": "新しいプロジェクトがあります：{name}{more, plural, =0 {} other {ほか#件}}",
     "lost": "{name}が見つかりません。削除したか、遠くに移動したか、ディスクが接続されていない可能性があります。ほかはそのまま使えます。",
     "read": "OK",
-    "openToo": "一緒に開く",
+    "openToo": "{count, plural, =1 {一緒に開く} other {#件を一緒に開く}}",
     "leaveOut": "開かない",
     "find": "場所を選ぶ",
     "findTitle": "{name}のフォルダ",

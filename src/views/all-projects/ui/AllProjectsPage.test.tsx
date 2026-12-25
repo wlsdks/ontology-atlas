@@ -173,9 +173,18 @@ it('opens every new project on one press, and says why where one could not', asy
   await open({ ...choice(project('api')), new: [project('blog'), project('shop')] });
   expect(news()).toHaveTextContent('New projects: blog and 1 other');
   app.change.mockResolvedValueOnce(done).mockResolvedValueOnce({ kind: 'failed', failure: null });
-  fireEvent.click(screen.getByRole('button', { name: 'Open too' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open all 2' }));
   await waitFor(() => expect(news()).toHaveTextContent('Nothing was changed. Try again.'));
   expect(app.change.mock.calls).toEqual([[{ kind: 'open', path: '/dev/blog' }], [{ kind: 'open', path: '/dev/shop' }]]);
+});
+
+it.each([
+  ['the folder that holds them all', ['side/blog', 'side/shop'], 'New projects in side: blog and 1 other'],
+  ['no folder where they are in two', ['side/blog', 'shop'], 'New projects: blog and 1 other'],
+])('names %s for new projects', async (_, places, says) => {
+  await open({ ...choice(project('api')), new: places.map((place) => project(place)) });
+  expect(news()).toHaveTextContent(says);
+  expect(screen.getByTitle('blog, shop')).toBeInTheDocument();
 });
 
 it('says once where a project was moved to', async () => {

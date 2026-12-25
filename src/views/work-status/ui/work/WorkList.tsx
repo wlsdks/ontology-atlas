@@ -88,10 +88,10 @@ export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, st
         {t('new')}
       </button>
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">
-        {(projectNameOf ? rowsByProject(rows, monitor.root) : [{ repository: '', rows }]).map((project) => (
+        {(projectNameOf ? rowsByProject(rows, monitor.root) : [{ repository: '', rows }]).map((project, index) => (
           <Fragment key={project.repository}>
             {projectNameOf ? (
-              <h3 data-testid="work-project-name" title={project.repository} className="truncate px-4 pb-1 pt-3 text-label leading-label text-[color:var(--color-text-secondary)]">{projectNameOf(project.repository)}</h3>
+              <h3 data-testid="work-project-name" title={project.repository} className={cn('truncate px-4 pb-1 pt-3 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', index > 0 && 'mt-2 border-t border-[color:var(--color-divider)]')}>{projectNameOf(project.repository)}</h3>
             ) : null}
             <ul aria-label={projectNameOf ? projectNameOf(project.repository) : undefined}>
               {project.rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (

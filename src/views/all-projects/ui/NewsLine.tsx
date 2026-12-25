@@ -22,7 +22,9 @@ function News({ news }: { news: ProjectNews }) {
   const [failure, setFailure] = useState<string | null>(null);
   const { kind, projects } = news;
   const first = projects[0]!;
-  const words = { name: shownName(first.name), folder: shownPath(first.above), more: projects.length - 1 };
+  const words = { name: shownName(first.name), folder: shownPath(first.above), more: projects.length - 1, count: projects.length };
+  // One folder is named only when it holds them all.
+  const isHere = first.above === '' || projects.some(({ above }) => above !== first.above);
 
   /** Changes one after another, and tells the first that failed; what went before it stands. */
   const change = async (changes: readonly ProjectsChange[]) => {
@@ -54,13 +56,13 @@ function News({ news }: { news: ProjectNews }) {
 
   return (
     <div data-testid="all-projects-news" data-news={kind} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 break-keep rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3.5 py-2 text-body leading-body text-[color:var(--color-text-primary)]">
-      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {kind === 'moved' ? t(first.above === '' ? 'movedHere' : 'moved', words) : t(kind, words)}
+      <p title={projects.length > 1 ? projects.map(({ name }) => shownName(name)).join(', ') : undefined} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        {t(kind === 'lost' || !isHere ? kind : `${kind}Here`, words)}
         {failure === null ? null : <span className="block text-[color:var(--color-status-danger)]">{failure}</span>}
       </p>
       <span className="flex flex-none items-center gap-2">
         {kind === 'moved' ? press(t('read'), 'all-projects-news-read', async () => readMoves.add(projects), true) : null}
-        {kind === 'new' ? <>{press(t('openToo'), 'all-projects-news-open', all('open'), true)}{press(t('leaveOut'), 'all-projects-news-leave', all('close'))}</> : null}
+        {kind === 'new' ? <>{press(t('openToo', words), 'all-projects-news-open', all('open'), true)}{press(t('leaveOut'), 'all-projects-news-leave', all('close'))}</> : null}
         {kind === 'lost' ? (
           <>
             {press(t('find'), 'all-projects-news-find', async () => {

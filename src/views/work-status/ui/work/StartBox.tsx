@@ -193,7 +193,7 @@ function ChooseProject({ choice: { projects, chosen, onChoose }, isStarting }: {
               title={path}
               disabled={isStarting}
               onClick={() => onChoose(path)}
-              className={controlClass({ shape: 'pill', size: 'md', active: path === chosen?.path, hoverSurface: 'lift', hoverBorder: 'strong', className: 'max-w-full' })}
+              className={controlClass({ shape: 'pill', size: 'md', tone: 'secondary', active: path === chosen?.path, hoverSurface: 'lift', hoverBorder: 'strong', className: cn('max-w-full', path !== chosen?.path && 'border-[color:var(--color-border-strong)]') })}
             >
               <span className="truncate">{name}</span>
             </button>
