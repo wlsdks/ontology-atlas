@@ -11,8 +11,8 @@ use super::types::{
     BuiltinProbe, RunnerProbe, RunnerReach, VectorFound, VectorProbe, VectorSource, VectorStatus,
 };
 use super::{Vectors, app, bind};
-use crate::blocking::run_blocking;
 use crate::index::granted_root;
+use granted_vault::blocking::run_blocking;
 use model_calls::meaning::{
     BuiltinModel, EmbedError, check_runner_address_and_model, runner_embedding_models,
 };
@@ -330,7 +330,7 @@ fn reveal_model_dir(dir: &Path) -> Result<(), String> {
             "the model folder is not there",
         ));
     }
-    crate::file_browser::select(dir)
+    granted_vault::select_in_file_manager(dir)
 }
 
 #[cfg(test)]

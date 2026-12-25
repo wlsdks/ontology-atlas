@@ -1,7 +1,7 @@
 [package]
 name = "granted-vault"
 version = "0.1.0"
-description = "The folders a person opened to Atlas: the grants, every read and write of a file in one, its index and vectors, and the watcher that says what changed"
+description = "The folders a person opened to Atlas: the grants, every read and write of a file in one, what goes with one taken off the list, and the watcher that says what changed"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -30,14 +30,12 @@ actor-kit = { path = "../actor-kit" }
 agent-file-scan = { path = "../agent-file-scan" }
 agent-undo = { path = "../agent-undo" }
 analysis-archive-format = { path = "../analysis-archive-format" }
-answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
 command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
 folder-answers = { path = "../folder-answers" }
 folder-projects = { path = "../folder-projects" }
 machine-calls = { path = "../machine-calls" }
-model-calls = { path = "../model-calls" }
 project-source = { path = "../project-source" }
 raw-source-text = { path = "../raw-source-text" }
 turn-judge = { path = "../turn-judge" }
@@ -76,7 +74,7 @@ actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
 atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
-# Planted embeddings in place of a model.
+# The one writer of the log of what was sent, whose lines `vault_sent_log` reads.
 model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
 # The roots an agent's session opens, which the grant doors' test asks by name.
 open-folder = { path = "../open-folder" }
