@@ -12,7 +12,8 @@ const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'read
 const user = { kind: 'user', id: 'u', text: 'x' } as const;
 const agent = { kind: 'agent', id: 'a', text: 'y' } as const;
 const tool = { kind: 'tool', id: 't', title: 'Read', toolKind: 'read', status: 'completed' } as const;
-const sent = (over: Partial<Talk> = {}): Talk => ({ nonce: 1, sessionId: 's1', state: 'answered', ...over });
+// No line made in a test has this number, whichever test runs first.
+const sent = (over: Partial<Talk> = {}): Talk => ({ nonce: 0, sessionId: 's1', state: 'answered', ...over });
 
 it('says what the conversation does, from what its panel tells', () => {
   const state = (over: Partial<AcpSessionTold>) => withTold(newTalk(), told({ events: [user], ...over })).state;
