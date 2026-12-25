@@ -258,3 +258,7 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   Undo serves the page, as on the other organization screens: a rename takes the place of a removal's Undo, or Command+Z right after a
   rename would have brought back a job removed earlier. The page saves and removes the file with the checked saves every screen uses; Rust
   adds only the rule for a name, as an operation that writes nothing.
+- 2026-12-25: slice 2 was used in the app with Claude, and an independent review read it, since Atlas now deletes a file on a press. A job
+  removed while it worked came back byte for byte with its results. Found and fixed before landing: a removal whose Undo was never offered
+  when the folder's list was read before the removal had answered; an Undo announced as somebody else's change where macOS holds a Korean file
+  name decomposed; a refusal that gave no reason and could not succeed on a second press; a question silent about parts nobody could read.
