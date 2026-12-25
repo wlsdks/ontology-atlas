@@ -4,6 +4,7 @@ use super::told::File;
 use super::tool_output::CallOutput;
 use super::visible::is_hidden;
 use crate::limits::{CALLED_FILE_BYTES, CALLED_FILES};
+use agent_programs::Adapter;
 use agent_protocol::{Json, Location, ToolCall, ToolCallId, ToolKind, ToolStatus};
 use atlas_contract::{Count, wire};
 
@@ -92,12 +93,13 @@ impl CallState {
 
 impl CallRow {
     /// A call that arrives finished carries its answer here, and not in a later update.
-    pub(super) fn read(told: Told, call: &ToolCall, name: Option<&str>) -> Self {
+    pub(super) fn read(told: Told, call: &ToolCall, adapter: &Adapter) -> Self {
+        let name = (adapter.tool_name)(call);
         Self {
             call: call.tool_call_id.clone(),
-            title: title(call, name).unwrap_or_default().to_string(),
+            title: title(call, name.as_deref()).unwrap_or_default().to_string(),
             kind: call.kind.clone().unwrap_or(ToolKind::Other),
-            state: told_state(call, &CallState::Pending).unwrap_or(CallState::Pending),
+            state: told_state(call, &CallState::Pending, adapter).unwrap_or(CallState::Pending),
             input: call.raw_input.clone(),
             files: call.locations.as_deref().map_or_default(files),
             output: call.raw_output.as_ref().and_then(CallOutput::keep),
@@ -126,15 +128,17 @@ impl CallRow {
 impl CallPatch {
     /// What `call` says that `row` does not show yet: programs send a whole call again for each
     /// member that changed.
-    pub(super) fn between(row: &CallRow, call: &ToolCall, name: Option<&str>) -> Self {
-        let title = title(call, name).filter(|title| !title.is_empty() && *title != row.title);
+    pub(super) fn between(row: &CallRow, call: &ToolCall, adapter: &Adapter) -> Self {
+        let name = (adapter.tool_name)(call);
+        let title =
+            title(call, name.as_deref()).filter(|title| !title.is_empty() && *title != row.title);
         let input = call.raw_input.as_ref();
         let input = input.filter(|input| row.input.as_ref() != Some(*input));
         let output = call.raw_output.as_ref().and_then(CallOutput::keep);
         Self {
             title: title.map(ToString::to_string),
             kind: call.kind.clone().filter(|kind| *kind != row.kind),
-            state: told_state(call, &row.state).filter(|state| *state != row.state),
+            state: told_state(call, &row.state, adapter).filter(|state| *state != row.state),
             input: input.cloned(),
             files: (call.locations.as_deref().map(files)).filter(|files| *files != row.files),
             output: output.filter(|output| row.output.as_ref() != Some(output)),
@@ -153,23 +157,14 @@ impl CallPatch {
     }
 }
 
-/// The state `call` tells of a call that was in `before`. Codex reports a refused command as failed, live
-/// and in its history, and its exit has no code: a command that failed has its own, and one stopped
-/// while it ran has -1.
-fn told_state(call: &ToolCall, before: &CallState) -> Option<CallState> {
+/// The state `call` tells of a call that was in `before`, which may be told in more than one update.
+fn told_state(call: &ToolCall, before: &CallState, adapter: &Adapter) -> Option<CallState> {
     let told = call.status.as_ref().map(CallState::from);
-    if !matches!(
+    let is_failed = matches!(
         told.as_ref().unwrap_or(before),
         CallState::Failed | CallState::Refused
-    ) {
-        return told;
-    }
-    let exit = call
-        .meta
-        .as_ref()
-        .and_then(|meta| meta.member("terminal_exit"));
-    let code = exit.and_then(|exit| exit.member("exit_code"));
-    if *before == CallState::Refused || code.is_some_and(|code| code.is_null()) {
+    );
+    if is_failed && (*before == CallState::Refused || (adapter.never_ran)(call)) {
         return Some(CallState::Refused);
     }
     told

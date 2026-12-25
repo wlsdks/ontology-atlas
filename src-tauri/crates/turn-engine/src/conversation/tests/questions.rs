@@ -411,33 +411,43 @@ fn switched_to_asking_a_program_without_a_lasting_allow_goes_on() {
     assert!(chat.ended_programs().is_empty());
 }
 
-/// As Codex 2.18.0 tells its history: the call first, and its exit in an update without a status.
+/// As Codex 2.18.0 tells it: at once while it works, and in its history the call first and its exit in an
+/// update without a status.
 #[test]
 fn a_refused_command_is_told_from_one_that_failed_or_was_stopped() {
+    let codex = programs::codex();
+    let unmeasured = agent_programs::adapter_of("lantern-acp");
     let exits = [
-        (json!(null), CallState::Refused),
-        (json!(1), CallState::Failed),
-        (json!(-1), CallState::Failed),
+        (codex, json!(null), CallState::Refused),
+        (codex, json!(1), CallState::Failed),
+        (codex, json!(-1), CallState::Failed),
+        (unmeasured, json!(null), CallState::Failed),
     ];
-    for (code, expected) in exits {
-        for is_at_once in [false, true] {
-            let (mut chat, _) = asking_turn();
-            let status = if is_at_once { "pending" } else { "failed" };
-            chat.updates(json!({
-                "sessionUpdate": "tool_call", "toolCallId": "command", "kind": "execute", "title": "ls",
-                "status": status,
-            }));
-            let mut exit = json!({
-                "sessionUpdate": "tool_call_update", "toolCallId": "command",
-                "_meta": { "terminal_exit": { "exit_code": code, "signal": null } },
-            });
-            if is_at_once {
-                exit["status"] = json!("failed");
-            }
-            chat.updates(exit);
-            let calls = chat.calls_shown();
-            let shown = calls.iter().find(|call| call.title == "ls").unwrap();
-            assert_eq!(shown.state, expected, "{code} {is_at_once}");
+    let call = |members: Value| {
+        let mut call = json!({ "toolCallId": "command" });
+        let told = members.as_object().cloned().unwrap_or_default();
+        call.as_object_mut().expect("an object").extend(told);
+        call.to_string()
+    };
+    for (adapter, code, expected) in exits {
+        let exit = json!({ "terminal_exit": { "exit_code": code, "signal": null } });
+        let told = [
+            [
+                call(json!({ "title": "ls", "status": "pending" })),
+                call(json!({ "status": "failed", "_meta": exit })),
+            ],
+            [
+                call(json!({ "title": "ls", "status": "failed" })),
+                call(json!({ "_meta": exit })),
+            ],
+        ];
+        for [first, then] in told {
+            let read = |text: &str| {
+                serde_json::from_str::<agent_protocol::ToolCall>(text).expect("a call")
+            };
+            let mut row = CallRow::read(Told::InHistory, &read(&first), &adapter);
+            row.take(&CallPatch::between(&row, &read(&then), &adapter));
+            assert_eq!(row.state, expected, "{first} {then}");
         }
     }
 }
