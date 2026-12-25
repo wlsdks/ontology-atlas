@@ -81,6 +81,7 @@ members = [
   "crates/connected-code",
   "crates/git-calls",
   "crates/source-library",
+  "crates/vault-agent",
   "crates/changed-file",
 ]
 
@@ -187,6 +188,7 @@ granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "type
 # Another Git in place of the computer's, and the code folders a test connects
 # (`crates/git-calls/src/stand_in.rs`).
 git-calls = { path = "crates/git-calls", features = ["test-hooks"] }
+vault-agent = { path = "crates/vault-agent", features = ["typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -314,6 +316,9 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
+# A model's turn with the folder's tools, the Jev check and the server Connect writes: `lib.rs` names its
+# modules and `src/llm.rs` lends the turn.
+vault-agent = { path = "crates/vault-agent" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -350,9 +355,6 @@ worktree-conflicts = { path = "crates/worktree-conflicts" }
 workaround-count = { path = "crates/workaround-count" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
-# When a map was last finalized (`vault_agent_tools/code_reach.rs`), read by the rules the MCP
-# server writes the receipt with.
-project-meaning = { path = "crates/project-meaning" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
 # already linked through `project-source`, so no new crate.
 answer-format = { path = "crates/answer-format" }
@@ -391,13 +393,10 @@ meaning-transition-record = { path = "crates/meaning-transition-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
 # harness read may open.
 agent-file-scan = { path = "crates/agent-file-scan" }
-# The Compile turn's text rules (`src/llm/agent_turn/compile/`): the template check and the lengths,
-# spaces, order and dates the MCP server also answers with, and the copies of regex and the
-# normalizer those crates link (`answer-format` is linked above). No new crate.
-wiki-pages = { path = "crates/wiki-pages" }
 # The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
 # server writes with. A workspace crate whose dependencies are all linked above; no new crate.
 vault-edit = { path = "crates/vault-edit" }
+# The copies of regex and the normalizer the crates above link already.
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 url = "2"

@@ -1,5 +1,5 @@
-// Generated from `src-tauri/src/llm/agent_turn/` by ts-rs; do not edit. Regenerate with
-// `AGENT_TURN_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml agent_turn::bindings`.
+// Generated from `src-tauri/crates/vault-agent/src/llm/agent_turn/` by ts-rs; do not edit. Regenerate with
+// `AGENT_TURN_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-agent agent_turn::bindings`.
 
 /**
  * The four connections the panel offers: three named vendors and a local model by address.

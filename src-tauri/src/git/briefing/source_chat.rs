@@ -1,7 +1,10 @@
 //! The question of a source briefing: the records are the page's packet, and the repository they
 //! came from is checked to stand still around the answer.
 
-use crate::llm::{LlmChatEcho, SourceModelCapacity, SourceQuestion, ask_about_sources};
+use model_calls::chat::LlmChatEcho;
+use model_calls::chat::source::{SourceModelCapacity, SourceQuestion};
+
+use crate::llm::ask_about_sources;
 
 #[expect(
     clippy::too_many_arguments,

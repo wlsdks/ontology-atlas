@@ -1,7 +1,7 @@
 #![expect(
     clippy::disallowed_types,
     reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
-              holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+              holds only the agent turn's tree, which denies it again (`crates/vault-agent/src/llm/agent_turn.rs`)"
 )]
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
@@ -24,10 +24,12 @@ use connected_code::{code_reader, harness_source};
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
+#[cfg(test)]
 use model_calls::llm_audit;
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
+use vault_agent::{agent_setup, jev, vault_agent_tools};
 
 use changed_file::Withheld;
 use git::PrivateName;
@@ -40,7 +42,6 @@ mod acp;
 #[cfg(unix)]
 mod act_crash_tests;
 mod agent_files;
-mod agent_setup;
 mod agent_undo;
 mod analysis_archive;
 mod app_shell;
@@ -55,7 +56,6 @@ mod gray_area;
 mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
-mod jev;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -80,7 +80,6 @@ mod transports;
 mod unsafe_confined;
 mod update_install;
 mod update_offer;
-mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
 mod workarounds;

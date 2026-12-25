@@ -240,7 +240,7 @@ pub(super) fn fetch(
     deadline: Instant,
     cancelled: &AtomicBool,
 ) -> Result<Page, PageError> {
-    use crate::llm::{Failure, Stop};
+    use model_calls::http::{Failure, Stop};
     if cancelled.load(Ordering::Acquire) {
         return Err(PageError::Cancelled);
     }
@@ -273,8 +273,8 @@ pub(super) fn public_request<'a>(
     headers: &'a [(String, String)],
     timeout: Duration,
     limit: usize,
-) -> crate::llm::Get<'a> {
-    crate::llm::Get::over_https(url)
+) -> model_calls::fetch::Get<'a> {
+    model_calls::fetch::Get::over_https(url)
         .headers(headers)
         .total(timeout)
         .max_body(limit as u64)

@@ -183,7 +183,7 @@ const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const LOOKUP_DEADLINE: Duration = Duration::from_secs(20);
 
 fn fetch(path: &str, limit: usize, cancelled: &AtomicBool) -> Result<(Value, usize), FetchError> {
-    use crate::llm::{Get, Stop};
+    use model_calls::{fetch::Get, http::Stop};
     let url = format!("https://api.github.com/repos/{path}");
     let max = limit.min(524_288);
     let headers = response::github_headers();
@@ -399,7 +399,7 @@ pub async fn git_briefing_pull_descriptions(
     repository: String,
     snapshot: String,
 ) -> Result<PullDescriptions, String> {
-    let mut owned = crate::llm::claim_request(&window, &request_id)?;
+    let mut owned = model_calls::requests::registry().claim(window.label(), &request_id)?;
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
     let worker = tauri::async_runtime::spawn_blocking(move || {
