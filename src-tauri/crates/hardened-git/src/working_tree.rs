@@ -141,6 +141,8 @@ pub(crate) fn parse_working_tree(text: &str) -> Result<WorkingTree, GitReadError
     }
     let branch = branch.ok_or_else(|| unreadable("no branch.head header"))?;
     let head = match (oid, branch) {
+        // Git's words for a branch whose record it cannot read.
+        (Some("(initial)"), "(unknown)") => return Err(unreadable("a damaged HEAD")),
         (Some("(initial)"), name) => HeadState::Unborn {
             branch: name.to_string(),
         },

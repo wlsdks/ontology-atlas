@@ -34,12 +34,10 @@ struct VaultEntry {
     paused: AtomicBool,
     /// The last walk stopped at the app's file or depth limit, so the index covers part of the folder.
     truncated: AtomicBool,
-    /// What the watcher saw change since the last pass took it.
+    /// What the next pass must do. A pass takes it, and one that does not finish asks for a full walk.
     pending: Mutex<Pending>,
     /// The app's watcher runs on this folder, so a change it did not report did not happen there.
     watched: AtomicBool,
-    /// A full pass has run since the folder was opened or the watcher started.
-    walked_once: AtomicBool,
     searcher: Mutex<Option<Searcher>>,
     failure: Mutex<Option<Failure>>,
     /// The path the WebView first named this folder by; every window hears every update and keeps
@@ -47,6 +45,12 @@ struct VaultEntry {
     shown_as: OnceLock<String>,
     /// State and progress as last sent, so a status that did not move is not sent again.
     sent: Mutex<Option<Shown>>,
+}
+
+impl VaultEntry {
+    fn require_full_walk(&self) {
+        *lock(&self.pending) = Pending::Everything;
+    }
 }
 
 type Shown = (IndexState, u64, u64);
@@ -60,15 +64,16 @@ enum Failure {
     Index,
 }
 
-/// What the next pass must bring in line, as the watcher reported it.
+/// What the next pass must bring in line.
 #[derive(Debug, Default, PartialEq, Eq)]
 enum Pending {
-    #[default]
     Nothing,
     /// Notes the walk lists, each created, changed or removed.
     Notes(BTreeSet<String>),
-    /// Something only a walk can apply: a folder came, went or was renamed, a cache tag moved, the
-    /// watcher dropped events, or the batch was too large to be worth taking path by path.
+    /// Something only a walk can apply: no pass has finished since the folder was opened or the
+    /// watcher started, the index is gone, a folder came, went or was renamed, a cache tag moved,
+    /// the watcher dropped events, or the batch was too large to be worth taking path by path.
+    #[default]
     Everything,
 }
 
@@ -131,8 +136,7 @@ pub(super) fn note_changes(root: &Path, batch: &VaultChangeBatch) {
 pub(super) fn note_watching(root: &Path, watching: bool) {
     let entry = entry(root);
     entry.watched.store(watching, Ordering::Release);
-    entry.walked_once.store(false, Ordering::Release);
-    *lock(&entry.pending) = Pending::Everything;
+    entry.require_full_walk();
 }
 
 /// Carries an [`IndexUpdate`]: as a pass starts, while its progress moves, after it changed what a
@@ -397,9 +401,9 @@ enum PassKind {
 }
 
 fn pass_kind(root: &Path, entry: &VaultEntry) -> PassKind {
-    let pending = std::mem::take(&mut *lock(&entry.pending));
+    let pending = std::mem::replace(&mut *lock(&entry.pending), Pending::Nothing);
     // A partial walk's limit decides which notes are in, which only a walk can apply.
-    if !entry.walked_once.load(Ordering::Acquire) || entry.truncated.load(Ordering::Relaxed) {
+    if entry.truncated.load(Ordering::Relaxed) {
         return PassKind::Full;
     }
     match pending {
@@ -509,7 +513,10 @@ fn run_changed_pass(root: &Path, entry: &VaultEntry, notes: &[String]) -> Option
             log_oversized(&report);
             Some(report.indexed + report.removed > 0)
         }
-        Err(vault_index::Error::Cancelled) => Some(false),
+        Err(vault_index::Error::Cancelled) => {
+            entry.require_full_walk();
+            Some(false)
+        }
         Err(_) => None,
     }
 }
@@ -536,6 +543,7 @@ fn run_pass_with(root: &Path, entry: &VaultEntry, walked: Result<Walked, String>
         Err(error) => {
             log::warn!("vault index walk failed: {error}");
             *lock(&entry.failure) = Some(Failure::Walk);
+            entry.require_full_walk();
             return false;
         }
     };
@@ -551,7 +559,6 @@ fn run_pass_with(root: &Path, entry: &VaultEntry, walked: Result<Walked, String>
     match outcome {
         Ok(report) => {
             *lock(&entry.failure) = None;
-            entry.walked_once.store(true, Ordering::Release);
             log_oversized(&report);
             if report.repair != vault_index::Repair::default() {
                 *lock(&entry.searcher) = None;
@@ -568,12 +575,16 @@ fn run_pass_with(root: &Path, entry: &VaultEntry, walked: Result<Walked, String>
             }
             report.indexed + report.removed > 0 || report.repair.created
         }
-        Err(vault_index::Error::Cancelled) => false,
+        Err(vault_index::Error::Cancelled) => {
+            entry.require_full_walk();
+            false
+        }
         Err(error) => {
             // The error names no vault content: SQLite and I/O messages carry codes and paths
             // inside the cache folder only.
             log::warn!("vault index unavailable: {error}");
             *lock(&entry.failure) = Some(Failure::Index);
+            entry.require_full_walk();
             false
         }
     }
@@ -616,7 +627,7 @@ pub async fn vault_index_sync(
         let entry = shown_entry(&root, &root_path);
         if opened {
             entry.paused.store(false, Ordering::Release);
-            entry.walked_once.store(false, Ordering::Release);
+            entry.require_full_walk();
         }
         if !entry.paused.load(Ordering::Acquire) {
             request_pass(app, root.clone(), entry);
@@ -659,31 +670,14 @@ pub async fn vault_index_search(
             });
         }
         let entry = shown_entry(&root, &root_path);
-        let found = search_entry(&root, &entry, &query, limit.min(MAX_HITS));
-        let hits = match found {
-            Ok(Some(found)) => {
-                if found.stale > 0 && !entry.paused.load(Ordering::Acquire) {
-                    request_pass(app, root.clone(), entry);
-                }
-                found.hits
-            }
-            Ok(None) => {
-                if !entry.paused.load(Ordering::Acquire) {
-                    request_pass(app, root.clone(), entry);
-                }
-                Vec::new()
-            }
-            Err(error) if error.is_damage() => {
-                *lock(&entry.searcher) = None;
-                if vault_index::set_aside_damaged(&root).is_ok() {
-                    request_pass(app, root.clone(), entry);
-                }
-                Vec::new()
-            }
-            Err(error) => return Err(error.to_string()),
-        };
+        let outcome = search_index(&root, &entry, &query, limit.min(MAX_HITS))
+            .map_err(|error| error.to_string())?;
+        if outcome.needs_index_pass && !entry.paused.load(Ordering::Acquire) {
+            request_pass(app, root.clone(), entry);
+        }
         Ok(VaultIndexAnswer {
-            hits: hits
+            hits: outcome
+                .hits
                 .into_iter()
                 .map(|hit| VaultIndexHit {
                     path: hit.path,
@@ -694,6 +688,50 @@ pub async fn vault_index_search(
         })
     })
     .await
+}
+
+/// What the index answers now, and whether a pass has to run before it can answer in full.
+struct SearchOutcome {
+    hits: Vec<vault_index::Hit>,
+    needs_index_pass: bool,
+}
+
+/// Searches the index as it is; a damaged one is set aside for the pass that is then due.
+fn search_index(
+    root: &Path,
+    entry: &VaultEntry,
+    query: &str,
+    limit: usize,
+) -> vault_index::Result<SearchOutcome> {
+    // An open query searches again each time a pass ends, so after one that failed only the watcher,
+    // the poll and an opened folder try again.
+    let no_hits_until_indexed = SearchOutcome {
+        hits: Vec::new(),
+        needs_index_pass: lock(&entry.failure).is_none(),
+    };
+    match search_entry(root, entry, query, limit) {
+        Ok(Some(found)) => Ok(SearchOutcome {
+            needs_index_pass: found.stale > 0,
+            hits: found.hits,
+        }),
+        Ok(None) => {
+            if !entry.progress.is_building() {
+                entry.require_full_walk();
+            }
+            Ok(no_hits_until_indexed)
+        }
+        Err(error) if error.is_damage() => {
+            *lock(&entry.searcher) = None;
+            let is_set_aside = vault_index::set_aside_damaged(root).is_ok();
+            // Only now, or a pass that began before could take it and leave its index set aside.
+            entry.require_full_walk();
+            Ok(SearchOutcome {
+                needs_index_pass: is_set_aside && no_hits_until_indexed.needs_index_pass,
+                ..no_hits_until_indexed
+            })
+        }
+        Err(error) => Err(error),
+    }
 }
 
 fn search_entry(
@@ -1098,8 +1136,7 @@ mod tests {
     fn the_watcher_s_notes_make_a_pass_of_those_notes_and_a_folder_change_makes_a_full_one() {
         let root = temp_vault("pending");
         let entry = entry(&root);
-        entry.walked_once.store(true, Ordering::Release);
-        let mut pending = Pending::default();
+        let mut pending = Pending::Nothing;
         pending.add(
             &root,
             &batch(vec![
@@ -1121,7 +1158,7 @@ mod tests {
             change("cache/CACHEDIR.TAG", VaultPathKind::File),
             change("old.md", VaultPathKind::Directory),
         ] {
-            let mut pending = Pending::default();
+            let mut pending = Pending::Nothing;
             pending.add(
                 &root,
                 &batch(vec![change("a.md", VaultPathKind::File), folder_change]),
@@ -1130,7 +1167,7 @@ mod tests {
         }
         let mut dropped = batch(vec![change("a.md", VaultPathKind::File)]);
         dropped.rescan = true;
-        let mut pending = Pending::default();
+        let mut pending = Pending::Nothing;
         pending.add(&root, &dropped);
         assert_eq!(pending, Pending::Everything);
         // Nothing reported: a full pass unless the watcher covers a volume that keeps change times.
@@ -1143,8 +1180,84 @@ mod tests {
         };
         assert_eq!(pass_kind(&root, &entry), expected);
         // A first pass of an opened folder always walks it.
-        entry.walked_once.store(false, Ordering::Release);
+        assert_eq!(pass_kind(&root, &VaultEntry::default()), PassKind::Full);
+    }
+
+    /// An index built by a full pass over a watched folder, as an open folder at rest has it.
+    fn fully_indexed_and_watched(root: &Path) -> Arc<VaultEntry> {
+        let entry = entry(root);
+        entry.watched.store(true, Ordering::Release);
+        let kind = pass_kind(root, &entry);
+        assert_eq!(kind, PassKind::Full);
+        assert!(run_pass(root, &entry, kind));
+        entry
+    }
+
+    fn paths_found(root: &Path, entry: &VaultEntry) -> Vec<String> {
+        let found = search_index(root, entry, "quillwort", MAX_HITS).unwrap();
+        found.hits.into_iter().map(|hit| hit.path).collect()
+    }
+
+    #[test]
+    fn an_index_that_is_gone_or_damaged_is_built_again_by_the_pass_its_search_asks_for() {
+        type Harm = fn(&Path);
+        let gone: Harm = |root| vault_index::set_aside_damaged(root).unwrap();
+        let damaged: Harm = |root| {
+            for file in std::fs::read_dir(vault_index::index_dir(root).unwrap()).unwrap() {
+                let path = file.unwrap().path();
+                if path.extension().is_some_and(|end| end == "sqlite") {
+                    std::fs::write(path, [b'x'; 8192]).unwrap();
+                }
+            }
+        };
+        for (label, harm) in [("gone", gone), ("damaged", damaged)] {
+            let root = temp_vault(label);
+            let entry = fully_indexed_and_watched(&root);
+            assert_eq!(paths_found(&root, &entry), ["a.md"]);
+            *lock(&entry.searcher) = None;
+            harm(&root);
+            let answer = search_index(&root, &entry, "quillwort", MAX_HITS).unwrap();
+            assert!(answer.hits.is_empty() && answer.needs_index_pass, "{label}");
+            let kind = pass_kind(&root, &entry);
+            assert_eq!(kind, PassKind::Full, "{label}");
+            assert!(run_pass(&root, &entry, kind));
+            assert_eq!(paths_found(&root, &entry), ["a.md"], "{label}");
+            let _ = vault_index::delete(Some(&root));
+        }
+    }
+
+    /// A query that stays open searches again whenever a pass ends: with a full disk each search
+    /// would start the next walk of the whole folder.
+    #[test]
+    fn a_search_starts_no_pass_after_one_that_failed() {
+        let root = temp_vault("failed-search");
+        let entry = fully_indexed_and_watched(&root);
+        *lock(&entry.searcher) = None;
+        vault_index::set_aside_damaged(&root).unwrap();
+        *lock(&entry.failure) = Some(Failure::Index);
+        let outcome = search_index(&root, &entry, "quillwort", MAX_HITS).unwrap();
+        assert!(!outcome.needs_index_pass);
+        // The poll, the watcher or an opened folder still builds it again.
         assert_eq!(pass_kind(&root, &entry), PassKind::Full);
+        let _ = vault_index::delete(Some(&root));
+    }
+
+    #[test]
+    fn notes_a_failed_pass_took_are_indexed_by_the_next_one() {
+        let root = temp_vault("failed-pass");
+        let entry = fully_indexed_and_watched(&root);
+        std::fs::write(root.join("b.md"), "quillwort").unwrap();
+        note_changes(&root, &batch(vec![change("b.md", VaultPathKind::File)]));
+        assert_eq!(
+            pass_kind(&root, &entry),
+            PassKind::Notes(vec!["b.md".into()])
+        );
+        assert!(!run_pass_with(&root, &entry, Err("disk error".into())));
+        note_changes(&root, &batch(vec![change("a.md", VaultPathKind::File)]));
+        let kind = pass_kind(&root, &entry);
+        assert!(run_pass(&root, &entry, kind));
+        assert_eq!(paths_found(&root, &entry).len(), 2);
+        let _ = vault_index::delete(Some(&root));
     }
 
     /// The updates a pass sends, kept in order.
