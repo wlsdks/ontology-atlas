@@ -109,6 +109,10 @@ export function createHeldSession(first: HeldSessionOptions) {
   let isDisposed = false;
   /** Why no conversation could be held, where the app told no page of it. */
   let refusal: string | null = null;
+  /** Why the app did not take the last request, until another is sent. */
+  let unsentWhy: string | null = null;
+  /** The program was asked to end and what was said stays: the app takes no request until another program begins. */
+  let isAskedToRest = false;
   let fetched: { mb: number | null } | null = null;
   let opens: StartsFrom['opens'] = 'as-the-screen-says';
   let hasLostItsMode = false;
@@ -149,7 +153,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     // An agent tells its history again in one piece: until then the rows of before stand.
     if (rows.length === 0 && (isStarting || phase.kind === 'starting')) return shown.events;
     const events = held!.rows.read(echoes.size === 0 ? rows : rows.filter(({ id }) => !echoes.has(id)));
-    const turn = turns.current();
+    const turn = turns.current() ?? turns.unsent();
     if (turn && !turn.isClaimed) events.push({ kind: 'user', id: turn.start.userEventId, text: turn.start.text, ...turn.shownAs });
     return events;
   };
@@ -160,13 +164,15 @@ export function createHeldSession(first: HeldSessionOptions) {
     const view = present?.view;
     const turn = turns.current();
     const opening = isStarting ? 'starting' as const : null;
-    const error = opening ? null : refusal ?? (present && shownError(present));
+    const isResting = !opening && refusal === null && present !== null && present.notStarted === null && (isAskedToRest || view?.phase.kind === 'at-rest');
+    const refused = refusal ?? (present && shownError(present)) ?? (isResting ? null : unsentWhy);
+    const error = opening ? null : refused;
     const events = eventsNow();
     receipts.settle(events);
-    const status = opening ?? (refusal === null ? (turn && view?.phase.kind !== 'broken' ? 'thinking' : present ? shownStatus(present) : 'idle') : 'error');
+    const status = opening ?? (refusal === null && (refused === null || refused !== unsentWhy) ? (turn && view?.phase.kind !== 'broken' ? 'thinking' : present ? shownStatus(present) : 'idle') : 'error');
     publish({
       status, events, error,
-      resting: !opening && refusal === null && present !== null && view?.phase.kind === 'at-rest' && present.notStarted === null,
+      resting: isResting,
       sessionId: view?.session ?? null,
       agentPid: leftRunning.pid(),
       activeTurnReadOnly: turn?.readOnly === true,
@@ -205,12 +211,14 @@ export function createHeldSession(first: HeldSessionOptions) {
     {
       events: () => eventsNow(),
       begins() {
+        unsentWhy = null;
         publish({ lastTurnUpdateAt: Date.now() });
         draw();
       },
       changed: () => draw(),
       taken: () => { hasLostItsMode = false; },
       completed: () => publish({ retriedError: null }),
+      refused: (code) => { unsentWhy = code; },
       say: (line) => { said.push(line); },
     },
   );
@@ -241,7 +249,10 @@ export function createHeldSession(first: HeldSessionOptions) {
   };
 
   const hear = (present: ConversationShown, item: ConversationItem) => {
-    if (item.kind === 'program') leftRunning.begins();
+    if (item.kind === 'program') {
+      isAskedToRest = false;
+      leftRunning.begins();
+    }
     else if (item.kind === 'changed' && item.change.kind === 'large-answer') noteLargeAnswer(turns.current(), item.change);
     rememberItem(item, present.view.session, wishes);
     if (item.kind === 'not-started' || (item.kind === 'changed' && item.change.kind === 'phase')) hearPhase(present, false);
@@ -299,6 +310,8 @@ export function createHeldSession(first: HeldSessionOptions) {
     cards.forget();
     echoes.clear();
     isStarting = false;
+    isAskedToRest = false;
+    unsentWhy = null;
     fetched = null;
     publish({ events, approvedOntologyWrite: null, reportedPlan: null });
   };
@@ -323,6 +336,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     isStarting = true;
     isOpened = false;
     refusal = null;
+    unsentWhy = null;
     said = [];
     draw();
     try {
@@ -406,7 +420,10 @@ export function createHeldSession(first: HeldSessionOptions) {
 
   /** Ends the program alone: the conversation rests, and begins again with what was said. */
   const rest = async (running: boolean | null) => {
-    if (held && leftRunning.pid() !== null) await endAgent(held.conversation, 'what-was-said', running);
+    if (!held || leftRunning.pid() === null) return;
+    isAskedToRest = true;
+    draw();
+    await endAgent(held.conversation, 'what-was-said', running);
   };
 
   const reopen = async (asked?: boolean) => {

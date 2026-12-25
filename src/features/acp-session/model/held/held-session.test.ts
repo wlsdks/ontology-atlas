@@ -50,6 +50,7 @@ class App {
   onPrompt: (text: string) => void = (text) => this.works(text);
   answersWith: 'done' | 'request-not-undoable' = 'done';
   startEnds: 'done' | 'unknown' = 'done';
+  promptEnds: 'done' | 'prompt-not-open' = 'done';
   private tell: ((item: ConversationItem) => void) | null = null;
   /** The app's name for a turn it did not tell of yet. */
   turnTaken: number | null = null;
@@ -87,6 +88,7 @@ class App {
       agent_prompt: {
         offer: (input) => ((text = input.text), { shown: null }),
         press: () => {
+          if (this.promptEnds !== 'done') return [refusedWith(this.promptEnds)];
           this.prompts.push(text);
           this.onPrompt(text);
           return [{ kind: 'done', did: { turn: this.turnTaken ?? this.turn } }];
@@ -227,7 +229,25 @@ describe('a conversation the app holds', () => {
     captured();
     expect(await sent).toBe(false);
     expect(app.prompts).toEqual([]);
-    expect(session.read()).toMatchObject({ status: 'ready', events: [], turnStopping: false });
+    expect(session.read()).toMatchObject({ status: 'ready', error: null, events: [{ kind: 'user', text: 'Go.' }], turnStopping: false });
+  });
+
+  it('keeps the words of a request the app refused, and says why until the next one goes', async () => {
+    const session = await opened();
+    app.promptEnds = 'prompt-not-open';
+    expect(await session.send('What breaks?')).toBe(false);
+    expect(session.read(), 'the box is empty by now: these words are nowhere else').toMatchObject({ status: 'error', error: 'prompt-not-open', events: [{ kind: 'user', text: 'What breaks?', fromPerson: true }] });
+    app.promptEnds = 'done';
+    expect(await session.send('What breaks?')).toBe(true);
+    expect(session.read()).toMatchObject({ status: 'thinking', error: null, events: [{ kind: 'user' }] });
+    expect(session.read().events).toHaveLength(1);
+  });
+
+  it('keeps the words of a request that was on its way when the agent was stopped', async () => {
+    const session = await opened({ captureTaskBaseline: () => new Promise(() => {}) });
+    void session.send('What breaks?');
+    await session.stop();
+    expect(session.read()).toMatchObject({ status: 'idle', events: [{ kind: 'user', text: 'What breaks?' }] });
   });
 
   it('stops the turn the person saw', async () => {
@@ -399,6 +419,16 @@ describe('a conversation the app holds', () => {
     app.phase({ kind: 'starting' });
     app.opens();
     expect(session.read().status).toBe('ready');
+  });
+
+  it('says that it rests from the moment its agent is asked to, so a request waits for the next one', async () => {
+    app.listens = false;
+    const session = await opened();
+    await session.send('Go.');
+    app.rests();
+    const resting = session.rest(false);
+    expect(session.read().resting, 'the app refuses what is sent now, and its words would be lost').toBe(true);
+    await resting;
   });
 
   it('opens another conversation, or a blank one, and lets go of this one', async () => {
