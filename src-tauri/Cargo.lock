@@ -3435,6 +3435,7 @@ dependencies = [
  "atlas-contract",
  "machine-calls",
  "tempfile",
+ "test-git-settings",
  "tokio",
 ]
 
