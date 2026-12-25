@@ -124,7 +124,7 @@
       "unread": "未读取"
     },
     "cause": {
-      "queue": "工作量是核心的 {times} 倍",
+      "queue": "过去 1 分钟平均工作量是核心的 {times} 倍",
       "cores": "{total} 个核心中正在使用 {used} 个",
       "pressureHigh": "内存压力偏高",
       "pressureCritical": "内存压力处于危急级别",
