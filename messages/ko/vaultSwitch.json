@@ -40,6 +40,7 @@
     "unknown": "이 폴더에 닿는지 확인하지 못했어요."
   },
   "choose": {
+    "openOntology": "온톨로지 폴더 열기",
     "openAction": "찾아보기…",
     "eyebrow": "어느 폴더",
     "title": "작업할 폴더를 고르세요",

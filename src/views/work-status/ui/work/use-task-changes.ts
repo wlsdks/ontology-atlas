@@ -1,0 +1,51 @@
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+
+import { heldFolderOf, useLocalVault } from '@/entities/vault-session';
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
+import { startedWorkChanges } from '@/shared/lib/started-work/tauri-started-work-link';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+
+import { changesOf, createChangesReader, WRITING_REST_MS, type ChangesQuestion, type TaskChangesRead } from '../../model/work/changes-reader';
+import type { Monitor } from '../../model/monitor-view';
+import type { WorkRow } from './work-rows';
+
+/** This page's one reader: leaving Work and coming back finds the last answer. */
+const reader = createChangesReader(startedWorkChanges, Date.now);
+
+/**
+ * What each task changed, for the list, the title bar and the panel alike. Asked as Work opens, a task is chosen, an
+ * agent's state changes or the window comes back, and a rest after files were written in a task's folder. Each look at
+ * Git asks too, once a minute, for a computer whose file notices are off.
+ */
+export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], chosen: StartedTask | null): (task: StartedTask) => TaskChangesRead | null {
+  const state = useSyncExternalStore(reader.subscribe, reader.read, reader.read);
+  const { manifest } = useLocalVault('manifest');
+  const look = useGitLook();
+  const at = heldFolderOf(manifest)?.identity ?? null;
+  const { visible, reading, root, worktrees, pulse } = monitor;
+
+  const tasks = rows.flatMap((row) => (row.kind === 'task' ? [row] : []));
+  const asks = visible && !reading && tasks.length > 0;
+  const question: ChangesQuestion = { repositories: [...new Set([root, chosen?.repository ?? root])], map: at && { ...at, look } };
+  const agents = tasks.map(({ key, task, session }) => `${key} ${task.phase.is} ${task.terminals.filter(({ isRunning }) => isRunning).length} ${session?.agent.state ?? ''}`).sort().join('\n');
+  const folders = new Set(tasks.map(({ task }) => task.folder));
+  const written = worktrees.flatMap(({ id, path }) => (folders.has(path) ? [`${id} ${pulse?.[id]?.lastChangeAtMs ?? ''}`] : [])).join('\n');
+
+  const newest = useLatestRef(question);
+  useEffect(() => {
+    if (asks) reader.want(newest.current);
+  }, [asks, newest, root, chosen?.id, agents, at, look]);
+  const writtenBefore = useRef(written);
+  useEffect(() => {
+    if (writtenBefore.current === written) return;
+    writtenBefore.current = written;
+    if (asks) reader.want(newest.current, WRITING_REST_MS);
+  }, [asks, newest, written]);
+  useEffect(() => {
+    if (!asks) return undefined;
+    return () => reader.stop();
+  }, [asks]);
+
+  return (task) => changesOf(state, task, root);
+}

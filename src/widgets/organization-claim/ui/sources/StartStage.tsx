@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FilePlus2, Pencil, PenLine, Plug } from 'lucide-react';
+import { FilePlus2, Pencil, PenLine, Plug, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -8,7 +8,7 @@ import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants, FeatureStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { BAND_PRESS } from '@/shared/ui/surfaces/banded-body';
+import { BAND_PRESS, STRIP_PRESS } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { askToAddByHand, type HandKind } from '../../model/hand-request';
@@ -22,8 +22,8 @@ export function AddByHandLink({ rootPath, kind, size, look, testId, labelClassNa
   rootPath: string | null;
   kind: HandKind;
   size?: 'sm' | 'lg';
-  /** `quiet` stands under the name of a band, where a button would outweigh it. */
-  look?: 'quiet';
+  /** `quiet` stands under the name of a band, where a button would outweigh it; `ghost` in a strip of chips. */
+  look?: 'quiet' | 'ghost';
   testId: string;
   /** Where a crowded header keeps only the mark: the label stays for a reader and as the title. */
   labelClassName?: string;
@@ -37,9 +37,9 @@ export function AddByHandLink({ rootPath, kind, size, look, testId, labelClassNa
         if (rootPath) askToAddByHand(rootPath, kind);
       }}
       title={labelClassName ? t('start.byHand') : undefined}
-      className={look ? cn(BAND_PRESS, 'mt-1.5 gap-1.5') : cn(buttonVariants({ variant: 'outline', size }))}
+      className={look === 'quiet' ? cn(BAND_PRESS, 'mt-1.5 gap-1.5') : look === 'ghost' ? STRIP_PRESS : cn(buttonVariants({ variant: 'outline', size }))}
     >
-      {look ? <Pencil size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <PenLine size={ICON_SIZE.sm} aria-hidden />}
+      {look === 'quiet' ? <Pencil size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : look === 'ghost' ? <Plus size={ICON_SIZE.sm} aria-hidden /> : <PenLine size={ICON_SIZE.sm} aria-hidden />}
       <span className={labelClassName}>{t('start.byHand')}</span>
     </Link>
   );
@@ -81,7 +81,7 @@ export function StartActions({ waiting, agentMissing, read, onAdd, canAdd, byHan
 }
 
 /** What a screen with nothing yet says under its title: who fills it, or how many sources wait to be read. */
-export function useStartBody() {
+function useStartBody() {
   const t = useTranslations('organization');
   return (waiting: number, agentMissing: boolean) => (waiting > 0 && !agentMissing ? t('start.waitingBody', { count: waiting }) : t('start.body'));
 }

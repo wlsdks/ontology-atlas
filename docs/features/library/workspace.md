@@ -349,7 +349,9 @@ an empty canvas had nothing to say to the person who chose it (ledger, 2026-09-0
 folder with even one node still opens on the map.
 
 **The Wiki reader speaks about the page in front of you** (2026-11-20, W2 in
-`docs/specs/2026-11-20-library-rooms.md`). No row stands above a page. Its head holds the file's path
+`docs/specs/2026-11-20-library-rooms.md`). The list stands on
+the dark ground and the opened page one step lighter; the open row joins it, as in Documents
+(`docs/DESIGN-SYSTEM.md`, "A list and its opened page"). No row stands above a page. Its head holds the file's path
 (with Back while links have been followed, and Finder), the title, and the facts: one phrase for who
 wrote it and how far it is ("Draft by Claude") and the day, then the page's own source as a link, its
 middle cut when long and struck through when gone, and "8 other sources", which goes to the list at

@@ -276,17 +276,38 @@ impl Arrow<'_> {
         self.claims.iter().any(|claim| claim.basis == basis)
     }
 
-    /// Some claim of it gives the condition under which a case goes this way.
-    fn conditional(&self) -> bool {
-        self.claims.iter().any(|claim| claim.condition.is_some())
+    fn way(&self) -> Way {
+        Way {
+            from: self.from,
+            to: self.to,
+            written: self.has(Basis::Written),
+            // Some claim of it gives the condition under which a case goes this way.
+            conditional: self.claims.iter().any(|claim| claim.condition.is_some()),
+            first: self
+                .claims
+                .iter()
+                .map(|claim| claim.index)
+                .min()
+                .unwrap_or(usize::MAX),
+        }
     }
 }
 
+/// One arrow as the walk reads it: its ends as places among the nodes, whether paper gives it,
+/// whether it is taken only under a condition, and its place among the arrows that leave with it.
+pub(crate) struct Way {
+    pub(crate) from: usize,
+    pub(crate) to: usize,
+    pub(crate) written: bool,
+    pub(crate) conditional: bool,
+    pub(crate) first: usize,
+}
+
 /// What the walk finds: which arrows return, each node's layer, and the nodes in order.
-struct Walk {
+pub(crate) struct Walk {
     returns: Vec<bool>,
     layers: Vec<usize>,
-    order: Vec<usize>,
+    pub(crate) order: Vec<usize>,
 }
 
 #[expect(
@@ -297,7 +318,7 @@ struct Walk {
 /// process cannot overflow the call stack: a depth-first walk that marks returns, then the longest
 /// way over every other arrow in topological order. Linear in nodes and arrows, with a sort of
 /// each node's arrows.
-fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
+pub(crate) fn walk(nodes: usize, arrows: &[Way]) -> Walk {
     #[derive(Clone, Copy, PartialEq)]
     enum State {
         New,
@@ -317,25 +338,14 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
         if let Some(flag) = pointed.get_mut(arrow.to) {
             *flag = true;
         }
-        if !arrow.conditional()
+        if !arrow.conditional
             && let Some(flag) = entered_always.get_mut(arrow.to)
         {
             *flag = true;
         }
     }
-    let first_index = |at: &usize| {
-        arrows
-            .get(*at)
-            .and_then(|arrow| arrow.claims.iter().map(|claim| claim.index).min())
-            .unwrap_or(usize::MAX)
-    };
     for list in &mut out {
-        list.sort_by_key(|at| {
-            let written = arrows
-                .get(*at)
-                .is_some_and(|arrow| arrow.has(Basis::Written));
-            (!written, first_index(at))
-        });
+        list.sort_by_key(|at| arrows.get(*at).map(|arrow| (!arrow.written, arrow.first)));
     }
     let mut state = vec![State::New; nodes];
     let mut returns = vec![false; arrows.len()];
@@ -563,7 +573,8 @@ impl<'a> FlowReading<'a> {
                 }
             }
         }
-        let walked = walk(nodes.len(), &arrows);
+        let ways: Vec<Way> = arrows.iter().map(Arrow::way).collect();
+        let walked = walk(nodes.len(), &ways);
         let rank: HashMap<usize, usize> = walked
             .order
             .iter()

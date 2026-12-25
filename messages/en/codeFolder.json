@@ -6,6 +6,7 @@
   "whose": "Which project is this the code of?",
   "whichProject": "Which project's code folder do you want to connect?",
   "chooseOther": "Choose another folder",
+  "chooseOtherCode": "Choose another code folder",
   "pickerTitle": "Choose the code folder",
   "failed": "Could not connect. Press again or choose another folder.",
   "gone": "The code folder is no longer at {path}, or its drive is not connected.",

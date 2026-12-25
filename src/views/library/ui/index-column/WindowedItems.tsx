@@ -92,7 +92,7 @@ export function WindowedItems({
       onBlurCapture={onBlurCapture}
       aria-label={label}
       data-window={`${range.start}-${range.end}`}
-      className="flex flex-col px-2"
+      className="flex flex-col pl-2"
       style={{ paddingTop: LIST_PAD_TOP_PX + range.before, paddingBottom: range.after }}
     >
       {items.slice(range.start, range.end).map((item, offset) => {

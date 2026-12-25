@@ -1,32 +1,28 @@
-import { useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { MonitorActions, SessionHue } from '../../model/monitor-view';
+import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { hasEnded } from '../../model/work/work-desk';
-import { isQuestionKnown, useAskQuestion } from '../ask/ask-words';
-import { WaitCard } from '../ask/WaitCard';
-import { SessionTile } from '../SessionTile';
-import { WaitWord } from '../sessions/StateWord';
-import { TaskMark } from './TaskMark';
+import { useAskQuestion } from '../ask/ask-words';
+import type { ListRow } from '../sessions/list-layout';
+import { WaitAge } from './head/WaitingMark';
+import { Lines } from './Lines';
+import { askedCommandOf, glyphOf } from './row-line';
+import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS } from './work-classes';
 import { runsElsewhere, waitsForPerson, type WorkRow } from './work-rows';
 
-const AMBER: CSSProperties = { backgroundColor: 'var(--color-amber-source-a12)' };
-const AMBER_EDGE = 'border border-[color:var(--color-amber-source-a42)]';
-
 export interface WorkRowItemProps {
   row: WorkRow;
   name: string;
-  hue: SessionHue;
   chosen: boolean;
-  /** Who waits longest is asked about in full. */
-  first: boolean;
-  /** The terminal it asks in is in front already, so its question is not said twice. */
-  isInFront: boolean;
+  /** Its request stands in it with the whole command; otherwise its second line is the question. */
+  isAskedInFull: boolean;
+  /** The person's hand is in the list, so the row keeps the height it has. */
+  held: boolean;
   /** Another repository than the one this screen reads. */
   repository: string | null;
   isStopping: boolean;
@@ -34,91 +30,89 @@ export interface WorkRowItemProps {
   stayedListed: boolean;
   endedAtMs: number | null;
   spell: TaskSpell;
+  /** What its task changed, told once its agent has finished. */
+  changes: TaskChangesRead | null;
   /** The stage beside the list offers Continue for it already. */
   continuesThere: boolean;
-  activity: WorktreeActivity | null;
   nowMs: number;
-  actions: MonitorActions;
   onChoose: () => void;
   onContinue: () => void;
-  /** Goes to the terminal the agent asks in; none when Atlas does not hold it. */
-  onAnswerThere?: () => void;
 }
 
-/** A task of the list, or an agent started elsewhere that waits: who it is, what it does, and what it asks. */
-export function WorkRowItem({ row, name, hue, chosen, first, isInFront, repository, isStopping, stayedListed, endedAtMs, spell, continuesThere, activity, nowMs, actions, onChoose, onContinue, onAnswerThere }: WorkRowItemProps) {
+/** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, changes, continuesThere, nowMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
-  const question = useAskQuestion();
   const { session } = row;
+  const task = row.kind === 'task' ? row.task : null;
   const waits = waitsForPerson(session);
-  const canGoOn = !waits && !continuesThere && row.kind === 'task' && row.task.canContinue && hasEnded(row.task) && !runsElsewhere(row.task, session);
-  const isUnseen = row.kind === 'task' && !hasEnded(row.task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
-  const isAskedInFull = waits && !isInFront && (first || chosen);
+  const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
+  const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
+  const glyph = glyphOf(task, session, spell);
+  const askedAtMs = waits ? session.agent.ask!.sinceMs : null;
+  const line = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    const element = line.current;
+    if (!held || !element) return;
+    const { offsetHeight } = element;
+    if (offsetHeight > 0) element.style.height = `${offsetHeight}px`;
+    return () => void element.style.removeProperty('height');
+  }, [held]);
   return (
     <li
+      ref={line}
       data-testid="work-row"
       data-glide={row.key}
       data-kind={row.kind}
       data-state={session?.agent.state}
       data-waits={waits || undefined}
-      style={waits ? AMBER : undefined}
-      className={cn(
-        'relative mb-1.5 ml-2',
-        // The chosen row runs into what it opened.
-        chosen ? 'rounded-l-panel pr-2' : 'mr-2 rounded-panel',
-        waits ? isAskedInFull && [AMBER_EDGE, chosen && 'border-r-transparent'] : chosen ? 'bg-[color:var(--color-elevated)]' : 'transition-colors hover:bg-[color:var(--color-overlay-2)]',
-      )}
+      className={cn('relative overflow-hidden transition-colors', chosen ? 'bg-[color:var(--color-overlay-3)]' : waits ? 'bg-[color:var(--color-amber-source-a06)] hover:bg-[color:var(--color-overlay-2)]' : 'hover:bg-[color:var(--color-overlay-2)]')}
     >
       <button
         type="button"
         data-row-button={row.key}
         aria-current={chosen || undefined}
-        title={name}
+        title={repository ? `${name}, ${repository}` : name}
         onClick={onChoose}
-        className={cn('flex w-full gap-2.5 rounded-panel px-3 pt-3 text-left', isAskedInFull ? 'pb-0' : 'pb-2.5', FOCUS_CLASS)}
+        className={cn('grid min-h-12 w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] content-start items-center gap-x-2.25 px-4 py-1.25 text-left', FOCUS_CLASS)}
       >
-        {row.kind === 'task' ? <TaskMark hue={hue} /> : <span className="flex w-5 flex-none justify-center"><SessionTile number={row.session.number} hue={hue} /></span>}
-        <span className="min-w-0 flex-1">
-          <span className={cn('block truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-          {row.kind === 'task' ? <TaskState task={row.task} session={session} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /> : <WaitWord sinceMs={row.session.agent.ask?.sinceMs ?? null} nowMs={nowMs} />}
-          {repository ? <span className="mt-0.5 block truncate text-label leading-label text-[color:var(--color-text-secondary)]">{repository}</span> : null}
-          {waits && !isAskedInFull && !isInFront && isQuestionKnown(session.agent.ask!) ? <span className="mt-0.5 block truncate text-body leading-body text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span> : null}
+        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} /> : null}</span>
+        <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
+        <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : repository}</span>
+        <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
+          {isAskedInFull ? <Asked session={session!} /> : (
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 flex-1"><TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
+              {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
+            </span>
+          )}
         </span>
       </button>
       {canGoOn ? (
-        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-1.5 right-2 h-7 rounded-card px-2 text-body leading-body text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
-      ) : null}
-      {isAskedInFull ? (
-        <div className="pl-7.5">
-          <WaitCard narrow ask={session.agent.ask!} actions={actions} seeCommits={<Commits activity={activity} />} onAnswerThere={onAnswerThere} />
-        </div>
+        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.25 right-2 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}
     </li>
   );
 }
 
-/** The commits a push would send, opened under the question on a press. */
-function Commits({ activity }: { activity: WorktreeActivity | null }) {
-  const t = useTranslations('workStatus.row');
-  const [isOpen, setIsOpen] = useState(false);
-  const commits = activity?.onBase ? [] : (activity?.commits ?? []);
-  if (commits.length === 0) return null;
+/** What a waiting agent asks: its whole command, the agent's own note of one that would not fit, or its question where no command is known. */
+function Asked({ session }: { session: ListRow }) {
+  const t = useTranslations('workStatus.startWork');
+  const question = useAskQuestion(t('answerThere'));
+  const ask = session.agent.ask!;
+  const command = askedCommandOf(session);
+  if (command.is === 'whole') {
+    return (
+      <code data-testid="work-asked-command" className="block pb-0.75 font-terminal text-code leading-code text-[color:var(--color-text-primary)] [font-variant-ligatures:none]">
+        {command.words.map((word, index) => <span key={index}>{index > 0 ? ' ' : null}<span className="inline-block max-w-full align-top wrap-anywhere">{word}</span></span>)}
+      </code>
+    );
+  }
+  const count = command.is === 'long' ? command.letters : 0;
+  const long = command.is === 'unknown' ? null : command.note ? { says: command.note, under: t('noteOf', { count }) } : { says: t('wantsCommand'), under: t(ask.kind === 'atlas' ? 'readInChat' : 'readThere', { count }) };
   return (
-    <>
-      <button
-        type="button"
-        data-testid="monitor-see-commits"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        className={cn('-ml-1.5 h-8 rounded-card px-1.5 text-body leading-body text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}
-      >
-        {t('seeCommits', { count: commits.length })}
-      </button>
-      {isOpen ? (
-        <ul className="basis-full text-label leading-label">
-          {commits.map((commit) => <li key={commit.hash} title={commit.subject} className="truncate py-0.5 text-[color:var(--color-text-secondary)]">{commit.subject}</li>)}
-        </ul>
-      ) : null}
-    </>
+    <span data-testid="work-asked" className="block pb-0.75">
+      <span className="line-clamp-2 wrap-anywhere text-body leading-body text-[color:var(--color-text-primary)]">{long ? long.says : question(ask)}</span>
+      {long ? <span data-testid="work-asked-length" className="block text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{long.under}</span> : null}
+    </span>
   );
 }

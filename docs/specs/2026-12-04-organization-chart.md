@@ -240,3 +240,5 @@ only the grouping.
   rooms are dealt into columns by weight so no column stands half empty.
 - 2026-12-08: the legend says "Only on paper", the words the flow uses for the same thing.
 - 2026-12-19: status set to historical. Built: organization_chart.rs; revisions record the built screen through 2026-12-08.
+- 2026-12-25: a folder that holds a work opens on the list, which is ordered by its work; one with a unit or a
+  seat and no work still opens on the org chart.

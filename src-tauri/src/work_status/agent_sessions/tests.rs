@@ -110,6 +110,7 @@ fn only_claude_code_programs_are_sessions() {
         tool,
         started_at: Some(5),
         folder: PathBuf::from(folder),
+        stands_here: true,
         terminal: None,
     };
     let sessions = claude_sessions(&[

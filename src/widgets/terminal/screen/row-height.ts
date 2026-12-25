@@ -1,5 +1,5 @@
-/** A row's share of the letters' size: room between lines for hours of reading, the same in every font. */
-const ROW_PER_SIZE = 1.58;
+/** A row's share of the letters' size: 14px D2Coding stands on 18px. A font taller than its row keeps its own height. */
+const ROW_PER_SIZE = 1.29;
 
 /**
  * The library's `lineHeight` that gives a row of whole device pixels. It rounds a letter's height up and the

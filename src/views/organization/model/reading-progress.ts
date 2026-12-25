@@ -8,9 +8,3 @@ export function readingStep({ sent, read, written }: { sent: number; read: numbe
   if (written > 0) return 'written';
   return sent > 0 && read >= sent ? 'allRead' : 'reading';
 }
-
-/** Whether a press leaves sources waiting: only then does the page say how many it reads first. */
-export function readsFewerThanWait(sent: number, waiting: number): boolean {
-  return sent > 0 && sent < waiting;
-}
-

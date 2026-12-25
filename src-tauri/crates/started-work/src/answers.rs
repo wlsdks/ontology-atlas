@@ -197,7 +197,7 @@ pub struct StartedTask {
     pub session: Uuid,
     /// The top of the repository it was started in.
     pub repository: PathBuf,
-    /// The first line of what was typed.
+    /// The first sentence of what was typed as Atlas keeps it, or the branch.
     pub title: String,
     /// The name the person gave the work.
     pub name: Option<String>,

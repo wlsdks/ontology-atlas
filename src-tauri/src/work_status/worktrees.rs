@@ -88,7 +88,7 @@ pub(crate) struct WorktreeRow {
     lock: Option<WorktreeLock>,
     /// The agent of each Atlas conversation whose folder lies in this worktree, by ascending pid.
     acp_agents: Vec<AcpAgent>,
-    /// Agent programs whose own working folder lies in this worktree and in no deeper one.
+    /// Agent programs that stand in this worktree, or run a command in it, and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
     /// Agent programs that worked here and do so no more, the last to leave first. One that is at
     /// work in another folder is not told, nor one from before Atlas started.
@@ -155,6 +155,8 @@ pub(crate) struct WorktreeProcess {
     tool: AgentTool,
     /// Seconds since the epoch.
     started_at: Option<i64>,
+    /// Its own working folder lies here. Otherwise it stands elsewhere and only ran a command here.
+    stands_here: bool,
     /// The terminal program it runs in, from its ancestors' kernel names; none when none is in
     /// the closed list (tmux, a launchd job, an unknown program).
     terminal: Option<TerminalProgram>,
@@ -653,18 +655,19 @@ pub(crate) fn attach_agent_processes(rows: &mut [WorktreeRow], processes: &[Agen
         let Some(row) = deepest_row(&paths, &folder).and_then(|index| rows.get_mut(index)) else {
             continue;
         };
-        if row.missing
-            || row
-                .agent_processes
-                .iter()
-                .any(|known| known.pid == process.pid)
-        {
+        if row.missing {
+            continue;
+        }
+        let mut known = row.agent_processes.iter_mut();
+        if let Some(known) = known.find(|known| known.pid == process.pid) {
+            known.stands_here |= process.stands_here;
             continue;
         }
         row.agent_processes.push(WorktreeProcess {
             pid: process.pid,
             tool: process.tool.into(),
             started_at: process.started_at,
+            stands_here: process.stands_here,
             terminal: process.terminal,
         });
     }

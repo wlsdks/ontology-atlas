@@ -58,6 +58,7 @@ test("the file's rename and delete doors stand beside its name and open product 
       };
     };
     return {
+      holder: measure("doc-holder"),
       path: measure("docs-editor-path"),
       title: measure("docs-reading-title"),
       rename: measure("docs-file-rename"),
@@ -67,8 +68,9 @@ test("the file's rename and delete doors stand beside its name and open product 
   console.log("[docs-file-actions/geometry]", JSON.stringify(geometry));
   expect(geometry.rename, "the rename door is on the page").not.toBeNull();
   expect(geometry.remove, "the delete door is on the page").not.toBeNull();
-  expect(geometry.title!.top, "the name stands under the file's line").toBeGreaterThanOrEqual(geometry.path!.bottom);
-  const name = geometry.path!;
+  expect(geometry.title!.top, "the name stands under what holds the document").toBeGreaterThanOrEqual(geometry.holder!.bottom);
+  expect(geometry.path!.top, "the file stands under the name").toBeGreaterThanOrEqual(geometry.title!.bottom);
+  const name = geometry.holder!;
   for (const door of [geometry.rename!, geometry.remove!]) {
     expect(door.onTop, "the door is what a press at its centre reaches").toBe(true);
     expect(Math.min(door.width, door.height), "the head's icon tile").toBe(32);

@@ -1295,6 +1295,8 @@ Two or three plain sentences.
 - One question per line that the sources raise and do not answer, written as a question a
   person at the organization could answer. End with who could answer, when the sources
   suggest it: (ask organization/roles/it-lead). Never write about this shape or its keys here.
+- Where sources disagree, write both claims and no question asking which is right: Atlas shows
+  both and asks the person.
 
 ## My reading
 ```

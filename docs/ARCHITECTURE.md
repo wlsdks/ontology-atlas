@@ -413,6 +413,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `saved-constellations` | rule | vault | `src-tauri/crates/saved-constellations` |
 | `source-reads` | rule | connected-source | `src-tauri/crates/source-reads` |
 | `source-scan` | rule | connected-source | `src-tauri/crates/source-scan` |
+| `task-changes` | rule | hosted-sessions | `src-tauri/crates/task-changes` |
 | `turn-judge` | rule | conversations | `src-tauri/crates/turn-judge` |
 | `vault-edit` | rule | vault | `src-tauri/crates/vault-edit` |
 | `vault-records` | rule | vault | `src-tauri/crates/vault-records` |
@@ -1560,7 +1561,7 @@ in a test browser that installs the faked app runtime). The bundled
                            tasks handed to agents, each in its own terminal; the sessions at
                            work in the repository, the files they work in, this computer's
                            load and ports, and every worktree
-                           (docs/specs/2026-12-22-work-monitor.md). `?view=` opens Timeline,
+                           (docs/specs/2026-12-24-start-work.md, 2026-12-22-work-monitor.md). `?view=` opens Timeline,
                            Resources or Worktrees, none Sessions; `session=` is the page's own
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
                            and `at=` hold Timeline's picture. A key from before a restart is

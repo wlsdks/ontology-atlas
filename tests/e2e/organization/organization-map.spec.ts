@@ -302,11 +302,10 @@ test.describe("organization map", () => {
       await page.waitForURL(/\/en\/organization\/\?/);
       await expect(page.getByTestId("organization-detail-title")).toHaveText("Claims team lead", { timeout: 30_000 });
       await page.goto("/en/organization/?view=list");
-      const arrival = await page.getByTestId("organization-detail-title").textContent({ timeout: 30_000 });
-      // The arrival rule opens another document, so landing on this one above came from the address.
-      expect(arrival).not.toBe("Claims team lead");
+      // The arrival rule opens the folder by its work, so landing on this document above came from the address.
+      await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "work", { timeout: 30_000 });
       await page.goto("/en/organization/?view=list&document=organization/roles/nobody");
-      await expect(page.getByTestId("organization-detail-title")).toHaveText(arrival!, { timeout: 30_000 });
+      await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "work", { timeout: 30_000 });
     });
     await test.step("the Map is a stage: no page header, Find in the floating list opens a document, a unit in the list brings its hub into view, and at rest no line runs under a mark or behind a title not its own", async () => {
       await page.goto("/en/organization-map/?e2e=1");

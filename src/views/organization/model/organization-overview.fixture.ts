@@ -19,7 +19,7 @@ export function document(slug: string, type: OrganizationType, partial: Partial<
 
 export function overview(partial: Partial<OrganizationOverview> = {}): OrganizationOverview {
   return {
-    documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [],
+    documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], workBands: [], unattached: [],
     sourcesUnread: [], problems: [], documentsRead: 0, documentsUnreadable: 0, ...partial,
   };
 }
