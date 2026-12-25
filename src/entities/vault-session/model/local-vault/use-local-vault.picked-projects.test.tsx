@@ -1,16 +1,24 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { waitFor } from '@/tests/helpers/wait-for';
+import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import type { PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 
 const mocks = vi.hoisted(() => ({
   projects: null as unknown,
   opens: [] as { rootPath: string; picked: string | null }[],
   panels: 0,
+  listed: [] as unknown[],
+  open: [] as string[],
+  gone: [] as string[],
 }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: async () => null }));
 vi.mock('@/shared/config/several-projects', () => ({ SEVERAL_PROJECTS: true }));
-vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ pickProjectsFolder: async () => mocks.projects }));
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({
+  pickProjectsFolder: async () => mocks.projects,
+  folderChoices: async () => ({ kind: 'ok', value: { choices: [{ folder: '/dev', open: mocks.open }] } }),
+}));
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   readPickedFolder: async () => ({ projectRoot: null, map: null, mapElsewhere: null, isCode: false, atlasTaken: false }),
@@ -22,12 +30,12 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
     throw new Error('read-failed');
   },
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async () => true }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async (path: string) => !mocks.gone.includes(path) }));
 vi.mock('@/entities/local-fs-handle', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   putLocalFsHandle: async () => {},
-  getLocalFsHandle: async () => null,
-  listRecentLocalFsHandles: async () => [],
+  getLocalFsHandle: async () => mocks.listed[0] ?? null,
+  listRecentLocalFsHandles: async () => mocks.listed,
   touchLocalFsHandle: async () => {},
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', async (importOriginal) => ({
@@ -44,6 +52,9 @@ beforeEach(() => {
   mocks.projects = null;
   mocks.opens = [];
   mocks.panels = 0;
+  mocks.listed = [];
+  mocks.open = [];
+  mocks.gone = [];
 });
 const hook = () => renderHook(() => useLocalVaultInternal()).result;
 
@@ -84,4 +95,19 @@ it('asks again about a folder without the panel, as another pick', async () => {
   expect(result.current.pickedProjects?.pick).not.toBe(before?.pick);
   expect(mocks.panels).toBe(0);
   expect(mocks.opens).toEqual([]);
+});
+
+const listed = (rootPath: string) => ({ id: 'current', name: rootPath.split('/').at(-1), desktopRootPath: rootPath, handle: createTauriVaultHandle(rootPath), createdAt: 1, lastAccessedAt: 1 });
+
+it.each([
+  ['the project that was in front', [], '/dev/shop'],
+  ['another of them where that one is gone', ['/dev/shop'], '/dev/blog'],
+])('a launch opens the projects of one folder without asking which: %s', async (_, gone, front) => {
+  mocks.listed = [listed('/dev/shop'), listed('/dev/blog')];
+  mocks.open = ['/dev/shop', '/dev/blog'];
+  mocks.gone = gone;
+  const result = hook();
+  await waitFor(() => expect(mocks.opens.map(({ rootPath }) => rootPath)).toEqual([front]));
+  expect(result.current.awaitingVaultChoice).toBe(false);
+  expect(result.current.recentVaults).toHaveLength(1);
 });

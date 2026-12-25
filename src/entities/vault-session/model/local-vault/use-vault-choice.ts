@@ -403,15 +403,15 @@ export function useVaultChoice({
        * `restoreAttempted` turns true, so the flag is set in `finally` and a failure carries
        * `access-failed` (the code the first-run screen already turns into a sentence).
        */
-      const record = await getLocalFsHandle();
+      const stored = await getLocalFsHandle();
       if (!isCurrent()) return;
       // Read the list here, not via `refreshRecentVaults`: the decision below needs the value.
       const recent = await listFolders();
       if (isCurrent()) {
         setRecentVaults(recent);
-        setStoredVaultRecord(record ?? null);
+        setStoredVaultRecord(stored ?? null);
       }
-      if (!record) {
+      if (!stored) {
         return;
       }
       if (!isCurrent()) return;
@@ -427,6 +427,11 @@ export function useVaultChoice({
         setAwaitingVaultChoice(true);
         return;
       }
+      // Where the project that was in front is gone, another of those that open with it, so the others are not lost with it.
+      const row = recent.find((listed) => listed.choice && pathsOf(listed).includes(stored.desktopRootPath ?? ''));
+      const isStoredGone = row !== undefined && (await tauriVaultRecordResolves(stored)) === 'missing';
+      if (!isCurrent()) return;
+      const record = isStoredGone ? row : stored;
       const storedHandle = record.handle;
       session = beginVaultReadSession(storedHandle);
       const permission = await verifyRead(storedHandle, false);

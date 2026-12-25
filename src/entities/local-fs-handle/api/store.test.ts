@@ -55,6 +55,13 @@ afterEach(() => {
 });
 
 describe('local-fs-handle store', () => {
+  it('stores nothing of the picked folder a row stood for', async () => {
+    const record: LocalFsHandleRecord = { id: CURRENT_LOCAL_FS_HANDLE_ID, handle: fakeHandle('shop'), desktopRootPath: '/dev/shop', name: 'shop', createdAt: 0, lastAccessedAt: 0 };
+    await putLocalFsHandle({ ...record, choice: { folder: '/dev', name: 'dev', count: 2, records: [record] } });
+    expect(await getLocalFsHandle()).not.toHaveProperty('choice');
+    expect((await listRecentLocalFsHandles())[0]).not.toHaveProperty('choice');
+  });
+
   it('put → get round-trip', async () => {
     const record: LocalFsHandleRecord = {
       id: CURRENT_LOCAL_FS_HANDLE_ID,

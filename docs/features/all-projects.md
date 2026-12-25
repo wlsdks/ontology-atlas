@@ -35,7 +35,7 @@ started in each project (`docs/specs/2026-12-25-several-projects-at-once.md`).
   that cannot be found, with a way to show where it is or to take it off the list. None is called lost while Atlas
   still looks for it, and taking one off touches no file.
 - **Lists of folders** (the first screen, the folder menu, the settings) have one row for the picked folder, with
-  the number of projects that open with it. A press opens the one that was in front last, and the others with it.
+  the number of projects that open with it. A press opens the one that was in front last, and the others with it; where that one's folder is gone, another of them.
   Taking the row off takes the choice and what Atlas keeps of each of its projects.
 - **Reading**: one project at a time, none while the window is hidden, again after a minute away. The page keeps
   the drawing alone; the notes of a project that is not in front stay in no memory. Notes kept in the cloud alone are not downloaded for
