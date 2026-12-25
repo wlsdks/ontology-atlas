@@ -91,7 +91,7 @@ test("an answer ruled out is put back from its record, long after the message wi
   await detail.getByTestId("organization-put-back").click();
   await expect(detail.getByTestId("organization-put-back")).toHaveCount(0);
   await expect(detail.locator("[data-compare-title]")).toBeFocused();
-  await expect(detail.getByTestId("organization-settle")).toHaveCount(2);
+  await expect(detail.getByTestId("organization-compare").getByTestId("organization-settle")).toHaveCount(2);
   const { restored } = await page.evaluate(() => (window as unknown as OrganizationBridgeWindow).__organization);
   expect(restored).toHaveLength(1);
 });
