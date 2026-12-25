@@ -81,11 +81,11 @@
       },
       "server_stop": {
         "title": "Atlas closed before it recorded how stopping the server on {on} ended",
-        "look": "It may have stopped or still run. Resources in Monitor lists it if it still uses the port."
+        "look": "It may have stopped or still run. Resources in Work lists it if it still uses the port."
       },
       "build_output_clear": {
         "title": "Atlas closed before it recorded how clearing build output ended",
-        "look": "Your code is as it was. Anything left shows in Monitor, under Resources, once it has been unused for an hour."
+        "look": "Your code is as it was. Anything left shows in Work, under Resources, once it has been unused for an hour."
       }
     },
     "about": "About",
@@ -203,7 +203,7 @@
       "when": "Cancel it",
       "then": "Nothing is written."
     },
-    "workshop": "Opens Monitor. Answer in the terminal or app this session runs in."
+    "workshop": "Opens Work. Answer in the terminal or app this session runs in."
   },
   "document": {
     "includes": "Covers",
@@ -234,7 +234,7 @@
   "action": {
     "answerInDocument": "Answer in the document",
     "conversation": "Open the conversation",
-    "workshop": "Show in Monitor",
+    "workshop": "Show in Work",
     "document": "Open the document",
     "keep": "Keep",
     "improve": "Open in Improve",
@@ -308,7 +308,7 @@
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "Monitor",
+    "sessions": "Work",
     "harness": "Harness",
     "vault": "Unverified"
   },

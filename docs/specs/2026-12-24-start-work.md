@@ -386,3 +386,6 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: slice 3, the screen. A row says when the work began, since nobody saw when it stopped. A moved folder gets the
   command that moves it back, because Claude Code finds the conversation only in the first place. "Cannot tell" is never
   worded as gone. What was taken off the list is forgotten as the screen is left, or it would be back after a restart.
+- 2026-12-25: Work is in every build and has the rail's name; the build variable is out. After a restart nothing on this
+  computer tells whether a conversation began, so the row says what Continue does either way. Git lists a folder moved by hand
+  as it lists a deleted one, so its words hold for both. The first screen counts the tasks when no folder is open.

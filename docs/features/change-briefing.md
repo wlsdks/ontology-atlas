@@ -10,7 +10,7 @@ routes: [/changes]
 
 Review answers "after an agent's work, what should I look at again, which lines are not verified,
 and what was merged?" The rail and the title bar call it Review; its route stays `/changes`. On a
-code folder's rail it stands between Monitor and Git. With a folder open it has three tabs:
+code folder's rail it stands between Work and Git. With a folder open it has three tabs:
 **To review · N**, **Unverified · N** ([`unknowns.md`](unknowns.md), the lines concept documents
 mark as not verified) and **Merged**, the merged digest for a connected source repository, without
 reading each commit in another Git application. To review and Unverified read the folder, so only

@@ -65,8 +65,6 @@ export default defineConfig(({ command, mode }) => ({
   optimizeDeps: { exclude: [...FROZEN_INTRINSICS_PACKAGES] },
   define: {
     'import.meta.env.ATLAS_PUBLIC_RELEASE_VERSION': JSON.stringify(packageJson.version),
-    // Written into the code, so a build without it drops the screen and its files.
-    'import.meta.env.ATLAS_PUBLIC_WORK_SCREEN': JSON.stringify(process.env.ATLAS_PUBLIC_WORK_SCREEN ?? 'off'),
   },
   build: {
     outDir: mode === 'site' ? SITE_FOLDER : APP_FOLDER,

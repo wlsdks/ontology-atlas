@@ -1,5 +1,5 @@
 {
-  "title": "Monitor",
+  "title": "Work",
   "tool": {
     "acp": "Agent in Atlas",
     "hosted": "{agent} in Atlas",
@@ -19,7 +19,7 @@
       "on": "On",
       "off": "Off"
     },
-    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor, Needs you or Git is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
+    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Work, Needs you or Git is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
     "off": "Atlas does not read the {tool} session list, so it cannot say which session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "absent": "{tool} is not on this computer.",
@@ -62,20 +62,20 @@
     "files": {
       "label": "File names",
       "caption": "Draws one dot for each file of this repository.",
-      "status": "While Monitor is open, Atlas asks Git for the names of the files it tracks in this repository. It opens none of them, keeps the names in memory only and sends nothing."
+      "status": "While Work is open, Atlas asks Git for the names of the files it tracks in this repository. It opens none of them, keeps the names in memory only and sends nothing."
     }
   },
   "names": {
-    "status": "Monitor shows the name {tool} gives each session, so you can match it to the terminal or window it runs in. A name can be a title {tool} wrote from your conversation. Atlas keeps the last names it read in memory until you switch names or the session list off, or quit the app; it never writes them to a file or a log, sends them anywhere, or gives them to an agent.",
+    "status": "Work shows the name {tool} gives each session, so you can match it to the terminal or window it runs in. A name can be a title {tool} wrote from your conversation. Atlas keeps the last names it read in memory until you switch names or the session list off, or quit the app; it never writes them to a file or a log, sends them anywhere, or gives them to an agent.",
     "off": "Atlas does not read session names. It calls a session by its tool and number, such as {example}.",
     "needsList": "Session names come from the session list, which is off."
   },
   "pulse": {
-    "status": "While Monitor is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. While Git is in front, it does so for the open folder's worktree. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
+    "status": "While Work is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. While Git is in front, it does so for the open folder's worktree. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. It opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "status": "Every 5 seconds while Work is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. It opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
     "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
@@ -190,7 +190,7 @@
     "cancel": "Cancel"
   },
   "live": {
-    "status": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+    "status": "Every 5 seconds while Work is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {
@@ -330,7 +330,7 @@
     "failed": "Failed"
   },
   "tab": {
-    "label": "Views of Monitor",
+    "label": "Views of Work",
     "sessions": "Sessions",
     "timeline": "Timeline",
     "resources": "Resources",
@@ -500,7 +500,6 @@
   },
   "startWork": {
     "screen": "Work",
-    "hint": "Hand a task to an agent here, and see which one needs you",
     "new": "New task",
     "ask": "What should it do?",
     "start": "Start",
