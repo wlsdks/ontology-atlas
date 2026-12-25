@@ -3,7 +3,7 @@ import { remarkSectionHeadings } from "@/shared/lib/vault-document/concept-secti
 import { useSectionHeading } from "@/shared/lib/vault-document/use-section-heading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { Check, Clipboard, Link2, CircleAlert, TriangleAlert } from "lucide-react";
+import { Link2, CircleAlert, TriangleAlert } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import ReactMarkdown from "react-markdown";
@@ -14,6 +14,7 @@ import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
+import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import { CloseButton, controlClass, LastEditSubjectRow, useToast } from "@/shared/ui";
 import type { BodyDocument } from "../model/use-body-draft";
@@ -21,6 +22,7 @@ import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { morphName, morphTargetProps } from "@/shared/motion/shared-element";
 import { formatFullDetailHandoffChain, type FullDetailReachDepth } from "../lib/full-detail-handoff";
 import type { FullDetailGroups } from "../lib/full-detail-groups";
+import { CodeLocationsSection } from "./CodeLocationsSection";
 import { FullDetailBodyEdit } from "./FullDetailBodyEdit";
 import { FullDetailGroupsPanel } from "./FullDetailGroupsPanel";
 import { FullDetailReachPanel, type FullDetailReach } from "./FullDetailReachPanel";
@@ -97,8 +99,8 @@ export interface FullDetailProps {
    */
   mentionDocumentAddress?: AppAddress | null;
   /**
-   * The node's real code evidence (`deriveCodeLocations`); empty hides the section, never
-   * fabricated.
+   * The node's real code evidence (`deriveCodeLocations`), never fabricated; empty hides the
+   * section unless a file can be linked.
    */
   codeLocations?: readonly string[];
   /**
@@ -108,6 +110,8 @@ export interface FullDetailProps {
   codePath?: string | null;
   /** The cited file that changed, or left its path, after the document was written; the panel's code row says the same. */
   changedEvidence?: { path: string; gone: boolean } | null;
+  /** Naming the concept's code file by hand; `null` where no person can. */
+  codeLink?: ConceptCodeLink | null;
   /** Who said the document was right and when, once it changed after that; the panel and the document say the same. */
   changedSinceReview?: PastReview | null;
   /** Same public, versioned receipt the compact project inspector and agent
@@ -150,6 +154,7 @@ export function FullDetail({
   codeLocations = [],
   codePath = null,
   changedEvidence = null,
+  codeLink = null,
   changedSinceReview = null,
   projectSource = null,
   projectSourceLabels = null,
@@ -164,7 +169,6 @@ export function FullDetail({
   // Same editProvenance namespace as DocFrontmatterBlock and OntologyMapDetailPanel, so the
   // three cannot drift.
   const tProvenance = useTranslations("editProvenance");
-  const tCode = useTranslations("codeReader");
   const tDatasheet = useTranslations("topology.nodeDatasheet");
   const getKindLabel = useOntologyKindLabel();
   const { show } = useToast();
@@ -366,36 +370,7 @@ export function FullDetail({
           )}
         </section>
 
-        {codePaths.length > 0 || changedEvidence ? (
-          <section data-fulldetail-code-locations className="order-first min-w-0 @[44rem]:order-none @[44rem]:col-start-2">
-            <h3 className={SECTION_HEADING_CLASS}>{t("codeLocations.heading")}</h3>
-            <ul className="-mx-1.5 mt-1.5 flex flex-col gap-1">
-              {codePaths.map((path) => (
-                <FullDetailCodeLocationRow
-                  key={path}
-                  path={path}
-                  copyLabel={t("codeLocations.copy")}
-                  copiedLabel={t("codeLocations.copied")}
-                />
-              ))}
-            </ul>
-            {changedEvidence ? (
-              <p
-                data-testid="full-detail-code-changed"
-                className="mt-1.5 flex min-w-0 items-start gap-2 text-label leading-label text-[color:var(--map-panel-text-secondary)]"
-              >
-                <span className="flex h-[1lh] shrink-0 items-center" aria-hidden>
-                  <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
-                </span>
-                <span className="min-w-0 break-words">
-                  {codePaths.length === 1 && codePaths[0] === changedEvidence.path
-                    ? tCode(changedEvidence.gone ? "row.goneHere" : "row.changedHere")
-                    : tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
-                </span>
-              </p>
-            ) : null}
-          </section>
-        ) : null}
+        <CodeLocationsSection paths={codePaths} changedEvidence={changedEvidence} link={codeLink} headingClass={SECTION_HEADING_CLASS} />
 
         {/* Its relations left the map with its file, so "none yet" would be untrue. */}
         {node.isGone ? null : (
@@ -548,59 +523,5 @@ export function FullDetail({
         ) : null}
       </div>
     </div>
-  );
-}
-
-/**
- * One code location row, duplicated from the datasheet's `CodeLocationRow` because FSD forbids
- * widget-to-widget imports.
- */
-/** The end of a path names its file, so it stays whole and the folders give way to the column's width. */
-const PATH_END = 16;
-
-function FullDetailCodeLocationRow({
-  path,
-  copyLabel,
-  copiedLabel,
-}: {
-  path: string;
-  copyLabel: string;
-  copiedLabel: string;
-}) {
-  const { state, copy } = useCopyFeedback();
-  return (
-    <li
-      data-fulldetail-code-location={path}
-      className="flex min-h-[32px] w-full items-center gap-2 rounded-chip px-1.5 py-1.5"
-    >
-      <span
-        title={path}
-        className="flex min-w-0 flex-1 font-mono text-label text-[color:var(--map-panel-text-tertiary)]"
-      >
-        <span className="min-w-0 truncate">{path.slice(0, -PATH_END)}</span>
-        <span className="shrink-0">{path.slice(-PATH_END)}</span>
-      </span>
-      <button
-        type="button"
-        onClick={() => void copy(path)}
-        aria-label={state === "copied" ? copiedLabel : copyLabel}
-        title={state === "copied" ? copiedLabel : copyLabel}
-        data-testid="full-detail-code-location-copy"
-        /*
-         * The box uses the square ramp's `sm` (24px); the row is already `min-h-[32px]`, so height
-         * is unchanged.
-         */
-        className={controlClass({
-          shape: "icon",
-          size: "sm",
-          tone: "muted",
-          scope: "panel",
-          className:
-            "shrink-0 hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-secondary)]",
-        })}
-      >
-        {state === "copied" ? <Check size={ICON_SIZE.sm} aria-hidden /> : <Clipboard size={ICON_SIZE.sm} aria-hidden />}
-      </button>
-    </li>
   );
 }

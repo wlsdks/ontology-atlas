@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
 use folder_answers::evidence::{
-    CitingNotes, CodeFacts, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
-    EvidenceRows, FileAnswer, FileConcepts, GitFacts, SourceChoice, doc_dates,
+    CitingNotes, CodeFacts, ConceptCodeFolder, DocDatesQuestion, DocDatesReply, EvidenceQuestion,
+    EvidenceReply, EvidenceRows, FileAnswer, FileConcepts, GitFacts, SourceChoice, doc_dates,
 };
 use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
@@ -91,6 +91,10 @@ pub(crate) async fn open_vault_evidence_states(
             };
             return run_blocking(answer).await;
         }
+        EvidenceQuestion::CodeFolderOf { slug } => {
+            let folder = concept_code_folder(&folders, webview.label(), at, slug).await?;
+            return Ok(EvidenceReply::CodeFolderOf { folder });
+        }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
         EvidenceQuestion::MovedCode => GitEvidence::MovedCode,
@@ -100,6 +104,21 @@ pub(crate) async fn open_vault_evidence_states(
     };
     let app = webview.app_handle().clone();
     run_blocking(move || Ok(evidence(&app.state::<Arc<KeptDates>>(), &read, &question))).await
+}
+
+/// The folder the code of the concept at `slug` is looked for in, as its evidence reads it.
+pub(crate) async fn concept_code_folder(
+    folders: &HeldFolders,
+    window: &str,
+    at: OpenVaultIdentity,
+    slug: String,
+) -> Result<ConceptCodeFolder, String> {
+    let (root, rows) = taken(folders, window, at).await?;
+    run_blocking(move || {
+        let code = CodeSources::of_any(&root);
+        Ok(code.folder(rows.source_of(&slug, &code.choice)))
+    })
+    .await
 }
 
 /// Answers when the notes of the folder held at `at` last changed. `look` as above.

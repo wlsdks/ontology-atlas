@@ -8,6 +8,21 @@
     "changedHere": "这篇文档写成后，代码有改动。",
     "goneHere": "此仓库中的该路径下没有这个文件。"
   },
+  "link": {
+    "why": "关联代码文件后，那段代码变化时会出现在审阅里。",
+    "pick": "关联代码文件",
+    "pickAnother": "关联其他文件",
+    "pickerTitle": "选择此概念的代码文件",
+    "linked": "已在文档中写入路径 {path}。提交后会与代码对照。",
+    "linkedOnly": "已在文档中写入路径 {path}。",
+    "unlink": "取消关联",
+    "unlinked": "已从文档中删除路径 {path}。",
+    "outside": "此文件在代码文件夹 {folder} 之外，所以没有关联。",
+    "secret": "此文件可能存放密钥或密码，所以没有关联。",
+    "failed": "没能选择文件。请再按一次。",
+    "unconnected": "连接代码文件夹后，就能选择此概念的代码文件。",
+    "unread": "现在无法读取已连接的代码文件夹。"
+  },
   "title": "{concept} 的代码",
   "lines": {
     "range": "L{start}–{end}",

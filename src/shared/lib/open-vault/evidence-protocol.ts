@@ -17,13 +17,26 @@ from: string | null,
 /**
  * The slug of a project's note: a concept only other projects contain is left out.
  */
-project: string | null, };
+project: string | null, } | { "ask": "code-folder-of", slug: string, };
 
 export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>, untold: Array<UntoldConcept>,
 /**
  * Where the cited code was looked for. The first is the repository around the folder.
  */
-sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "concepts-of", files: Array<FileAnswer>, };
+sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "concepts-of", files: Array<FileAnswer>, } | { "answer": "code-folder-of", folder: ConceptCodeFolder, };
+
+/**
+ * The one folder a concept's `path:` is read from.
+ */
+export type ConceptCodeFolder = { "state": "unconnected" } | { "state": "unread" } | { "state": "ready",
+/**
+ * The top folder on this computer.
+ */
+root: string,
+/**
+ * Whether Git dates its files and the notes, so a change after a note is seen.
+ */
+isCompared: boolean, };
 
 /**
  * What the map says of one file.

@@ -76,6 +76,11 @@ impl EvidenceRows {
         NoteSources { by_slug, loose }
     }
 
+    /// The source of the code of the note at `slug`.
+    pub fn source_of(&self, slug: &str, choice: &SourceChoice) -> usize {
+        self.note_sources(choice).of(slug)
+    }
+
     /// The source of each note's code, by its path under the folder.
     pub fn sources_by_path(&self, choice: &SourceChoice) -> HashMap<String, usize> {
         let sources = self.note_sources(choice);

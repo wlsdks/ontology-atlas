@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use folder_answers::evidence::{AROUND, CodeSource, SourceChoice};
+use folder_answers::evidence::{AROUND, CodeSource, ConceptCodeFolder, SourceChoice};
 use project_source::{BindingsRead, read_source_bindings};
 
 use super::repo::{RepositoryTop, find_repo_root, repository_around};
@@ -84,6 +84,34 @@ impl CodeSources {
             sources,
             choice: SourceChoice::new(by_project, AROUND),
             is_in_repository,
+        }
+    }
+
+    /// The folder that source `at` is, for a concept whose code it holds.
+    pub(crate) fn folder(&self, at: usize) -> ConceptCodeFolder {
+        let Some(source) = self.sources.get(at) else {
+            return ConceptCodeFolder::Unconnected;
+        };
+        let ready = |is_compared| ConceptCodeFolder::Ready {
+            root: source.root.clone(),
+            is_compared,
+        };
+        if !source.connected {
+            return if self.is_in_repository {
+                ready(true)
+            } else {
+                ConceptCodeFolder::Unconnected
+            };
+        }
+        if source.reached {
+            return ready(self.is_in_repository);
+        }
+        // A repository that is not reached is one of two folders one project is connected to.
+        let named = Path::new(&source.root);
+        if repository_at(named).is_none() && GrantedSource::named(&source.root).is_ok() {
+            ready(false)
+        } else {
+            ConceptCodeFolder::Unread
         }
     }
 

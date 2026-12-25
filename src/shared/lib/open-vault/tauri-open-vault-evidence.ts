@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-import { FILES_PER_QUESTION_MAX, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileAnswer } from './evidence-protocol';
+import { FILES_PER_QUESTION_MAX, type ConceptCodeFolder, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileAnswer } from './evidence-protocol';
 import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
@@ -56,6 +56,11 @@ export async function conceptsOfFilesInOpenVault(
     questions.push(askEvidence(at, look, { ask: 'concepts-of', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX), from: workingFolder, project }));
   }
   return (await Promise.all(questions)).flatMap((reply) => reply.files);
+}
+
+/** The folder the code of the concept at `slug` is looked for in, whether or not it cites any. */
+export async function codeFolderOfConceptInOpenVault(at: OpenVaultIdentity, look: number, slug: string): Promise<ConceptCodeFolder> {
+  return (await askEvidence<Extract<EvidenceReply, { answer: 'code-folder-of' }>>(at, look, { ask: 'code-folder-of', slug })).folder;
 }
 
 /** The notes each commit changed last; a note in no list is dated by its file. */

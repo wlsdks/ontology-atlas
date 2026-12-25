@@ -60,6 +60,8 @@ pub enum EvidenceQuestion {
         /// The slug of a project's note: a concept only other projects contain is left out.
         project: Option<String>,
     },
+    /// Where the code of the concept with this note is looked for, whether or not it cites any.
+    CodeFolderOf { slug: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -91,6 +93,30 @@ pub enum EvidenceReply {
     /// What the map says of each file asked, in the order asked.
     ConceptsOf {
         files: Vec<FileAnswer>,
+    },
+    CodeFolderOf {
+        folder: ConceptCodeFolder,
+    },
+}
+
+/// The one folder a concept's `path:` is read from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(
+    tag = "state",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum ConceptCodeFolder {
+    /// The concept's project has no connected folder and the map is in no repository.
+    Unconnected,
+    /// A folder is connected and nothing in it can be read now.
+    Unread,
+    Ready {
+        /// The top folder on this computer.
+        root: String,
+        /// Whether Git dates its files and the notes, so a change after a note is seen.
+        is_compared: bool,
     },
 }
 

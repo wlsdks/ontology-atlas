@@ -4,6 +4,7 @@
 )]
 pub(crate) mod act_door;
 pub(crate) mod app_log;
+pub(crate) mod concept_code_file;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;

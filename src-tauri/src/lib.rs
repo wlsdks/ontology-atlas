@@ -499,6 +499,7 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
+            app_shell::concept_code_file::concept_code_file_pick,
             app_shell::terminal::terminal_attach,
             app_shell::terminal::terminal_detach,
             app_shell::terminal::terminal_write,

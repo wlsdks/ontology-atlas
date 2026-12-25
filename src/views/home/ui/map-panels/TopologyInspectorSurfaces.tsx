@@ -15,8 +15,8 @@ import type { useTopologySourceReadiness } from "../../model/project-source/use-
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 
-import { docsVaultAddress } from "@/entities/docs-vault";
-import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
+import { docsVaultAddress, type VaultDoc } from "@/entities/docs-vault";
+import { buildTopologyReturnMarker, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { MeaningEditorPanel } from "@/features/ontology-meaning-editor";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { Dialog, Surface, controlClass } from "@/shared/ui";
@@ -37,6 +37,7 @@ import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
 import { useWaitingQuestions } from "../../model/inspector/use-waiting-questions";
+import { useConceptCodeLink } from "../../model/inspector/use-concept-code-link";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
 import { READER_GAP_PX, useCodeReaderPlacement } from "../../model/inspector/use-code-reader-placement";
 import type { CodeReaderRoom } from "../../model/inspector/use-code-reader-room";
@@ -135,6 +136,7 @@ interface TopologyInspectorSurfacesProps {
     | "createNodePlaces"
     | "renameConcept"
     | "saveConceptDescription"
+    | "saveCodePath"
     | "conceptUnwritten"
     | "unreadableDocument"
     | "deleteReferrers"
@@ -146,6 +148,9 @@ interface TopologyInspectorSurfacesProps {
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "drawerProject">;
   codeReaderRoom: CodeReaderRoom;
 }
+
+const NO_DOCS: readonly VaultDoc[] = [];
+const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
 export function TopologyInspectorSurfaces({
   grayAreaOpen, grayAreaAction,
@@ -165,7 +170,7 @@ export function TopologyInspectorSurfaces({
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
     closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodePlaces,
-    renameConcept, saveConceptDescription, conceptUnwritten, unreadableDocument, deleteReferrers, deleteLeft, deleteConcept
+    renameConcept, saveConceptDescription, saveCodePath, conceptUnwritten, unreadableDocument, deleteReferrers, deleteLeft, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
   // A description being written there asks before the sheet closes over it.
@@ -230,6 +235,17 @@ export function TopologyInspectorSurfaces({
   const changedEvidenceOf = (nodeId: string | undefined) =>
     nodeId && mapEvidence.availability === "measured" ? mapEvidence.stalePaths.get(nodeId) ?? null : null;
   const changedEvidence = changedEvidenceOf(panelDatasheetModel?.nodeId);
+  const codeLink = useConceptCodeLink({
+    node: selectedOntologyNode,
+    target: conceptWritable ? nodeEditTarget : null,
+    vaultHandle: gitVaultPath === null ? null : vault.handle,
+    docs: vault.manifest?.docs ?? NO_DOCS,
+    nodes: ontologyInsight?.nodes ?? NO_NODES,
+    gonePath: changedEvidence?.gone ? changedEvidence.path : null,
+    savePath: saveCodePath,
+  });
+  // Held as the code row's file is, so the leaving panel keeps its height.
+  const heldCodeLink = useHeldValue(codeLink, codeLink && `${selectedOntologyNode?.id}\0${codeLink.folder}\0${codeLink.isWanted}\0${codeLink.refusal}`);
   useEffect(() => {
     if (askedAgent === null || answeredAgentAsk.current === askedAgent || askedAgent.nodeId !== selectedOntologyNode?.id) return;
     answeredAgentAsk.current = askedAgent;
@@ -552,6 +568,7 @@ export function TopologyInspectorSurfaces({
                 onToggle: conceptCode.toggle,
                 changedEvidence: changedEvidence ? { path: changedEvidence.path, gone: changedEvidence.gone } : null,
               } : undefined}
+              codeLink={panelShown && !selectedOntologyNode ? heldCodeLink : codeLink}
             />
             </div>
           ) : null}
@@ -727,6 +744,7 @@ export function TopologyInspectorSurfaces({
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
           changedEvidence={changedEvidenceOf(heldFullDetailModel.node.id)}
+          codeLink={heldFullDetailModel.node.id === selectedOntologyNode?.id ? codeLink : null}
           changedSinceReview={heldFullDetailModel.node.id === panelDatasheetModel?.nodeId ? conceptReview.changedSinceReview : null}
           projectSource={projectSource.view}
           projectSourceLabels={projectSourceLabels}
