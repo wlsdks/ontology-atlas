@@ -20,16 +20,18 @@ use super::super::repo::read_head;
 use super::super::repository_files::joined;
 use super::super::runner::{hardened_repository, run_git};
 use super::{NamedCommit, is_inside};
-use crate::code_reader::HIDDEN;
 use crate::code_reader::refusal::path_refusal;
+use crate::code_reader::{HIDDEN, OUTSIDE};
 use crate::coded_error::coded;
 
+mod of_task;
 mod origin;
 mod raw_diff;
 mod secret_lines;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use of_task::TextOfTask;
 pub(in super::super) use origin::came_from_secret;
 use raw_diff::{Change, RENAMES_OVER, TEXTS_GONE, moved_names, read_changes};
 pub(in super::super) use raw_diff::{DiffedFile, RENAMES, UNPAIRED};
@@ -79,17 +81,35 @@ pub(in super::super) enum Withheld {
     NotAFile,
 }
 
-/// Whether the name says that the file holds a secret, or cannot be judged. A hidden file that is no
-/// secret is none here: a person reads their own change, where the code reader opens any file.
-pub(in super::super) fn is_secret_name(path: &str) -> bool {
-    match path_refusal(path) {
-        None => false,
-        Some(HIDDEN) => {
-            let lower = path.to_ascii_lowercase();
-            LOGIN_FILES.iter().any(|end| lower.ends_with(end)) || lower.contains(".secrets/")
-        }
-        Some(_) => true,
+/// What a name says of the text under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrivateName {
+    Secret,
+    /// A hidden settings file with a place for a login.
+    LoginFile,
+    /// It cannot be judged.
+    Unclear,
+}
+
+impl PrivateName {
+    /// `None` for a name that says nothing. A hidden file that is no secret is such a one: a person
+    /// reads their own change, where the code reader opens any file.
+    pub(crate) fn of(path: &str) -> Option<Self> {
+        Some(match path_refusal(path)? {
+            HIDDEN => {
+                let lower = path.to_ascii_lowercase();
+                let is_login = LOGIN_FILES.iter().any(|end| lower.ends_with(end));
+                return (is_login || lower.contains(".secrets/")).then_some(Self::LoginFile);
+            }
+            OUTSIDE => Self::Unclear,
+            _ => Self::Secret,
+        })
     }
+}
+
+/// Whether the name says that the file holds a secret, or cannot be judged.
+pub(in super::super) fn is_secret_name(path: &str) -> bool {
+    PrivateName::of(path).is_some()
 }
 
 /// One change, a commit's or the uncommitted one, and the names whose text it withholds: a secret

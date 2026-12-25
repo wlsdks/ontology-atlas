@@ -1,0 +1,30 @@
+[package]
+name = "changed-file"
+version = "0.1.0"
+description = "What changed in one file of a started task, line by line, or why its text is not shown"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The answer is typed as it crosses to the page.
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+# Which files changed, from which commit, by the same runs of Git the counts come from.
+task-changes = { path = "../task-changes" }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true
