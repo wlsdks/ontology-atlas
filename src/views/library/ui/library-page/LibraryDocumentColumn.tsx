@@ -336,7 +336,7 @@ export function LibraryDocumentColumn({
         />
         {selectedAnswer ? null : (
           <WikiPageBand
-            key={selectedWikiDoc.slug}
+            key={`band:${selectedWikiDoc.slug}`}
             content={band}
             onOpenSource={(path) => choose({ kind: "source", path })}
             onMend={canEdit ? write : null}
@@ -435,7 +435,7 @@ export function LibraryDocumentColumn({
           />
         ) : null}
         <CitationPopover
-          key={selectedWikiDoc.slug}
+          key={`foot:${selectedWikiDoc.slug}`}
           ref={citationPopoverRef}
           rootPath={nativeVaultRootPath}
           isChanged={(path, hash) => changedSinceWritten(recordedHash(path), hash)}
@@ -447,7 +447,7 @@ export function LibraryDocumentColumn({
         {selectedAnswer ? (
           <>
             <WikiPageBand
-              key={selectedWikiDoc.slug}
+              key={`basis:${selectedWikiDoc.slug}`}
               content={draft ? null : band}
               onOpenSource={(path) => choose({ kind: "source", path })}
               onMend={null}

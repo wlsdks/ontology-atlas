@@ -44,6 +44,7 @@ date and slug, or the page named.
 | Download page | Three systems given equal weight, every note open | The visitor's own file beside a piece of the real map | It read as an install manual | 2026-12-14 download-one-file |
 | Running | Everything on one left edge at one size; then a tidy column of cards beside a detail | Not settled that day | "Nothing is told apart"; then "no wow feeling" | [screen judgement](screen-judgement.md) |
 | Monitor | Processor, memory and ports at the bottom | Four tabs, those figures in the toolbar of each | Hard to see there; the look and the name were refused too | 2026-12-22 page-becomes-monitor |
+| Documents | The list and the page on one dark ground, told apart by thin lines | The page one step lighter, the open row and tab joined to it, and the document's place on the map beside its title | The parts were not told apart, and nothing on it was Atlas's own | `docs/DESIGN-SYSTEM.md`, "A list and its opened page" |
 
 ## What runs through them
 

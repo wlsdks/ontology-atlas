@@ -1,5 +1,5 @@
 import { openLibrary, press } from '@/tests/helpers/library-page-harness';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const files = {
@@ -52,5 +52,20 @@ describe('the Sources place entered from Check results', () => {
     await screen.findByTestId('library-sources');
     expect(screen.queryByTestId('library-report-pane')).toBeNull();
     expect(state()).toBe('nothing-open');
+  });
+});
+
+describe('one wiki page opened after another', () => {
+  it('leaves nothing of the page before over the new one', async () => {
+    await openLibrary({
+      files: { ...files, 'wiki/returns.md': files['wiki/refunds.md'].replace('Refunds', 'Returns') },
+      address: '/en/library/?tab=wiki&page=wiki/refunds',
+    });
+    await screen.findByTestId('library-wiki-band');
+    for (const name of ['Returns', 'Refunds', 'Returns']) {
+      press(within(screen.getByTestId('library-index')).getByRole('button', { name: new RegExp(`^${name}`) }));
+      await waitFor(() => expect(screen.getByTestId('library-wiki-title')).toHaveTextContent(name));
+      expect(screen.getAllByTestId('library-wiki-band'), 'the notice of the open page alone').toHaveLength(1);
+    }
   });
 });

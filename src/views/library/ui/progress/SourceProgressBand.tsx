@@ -98,7 +98,7 @@ export function SourceProgressBand({
        */}
       <div
         className={cn(
-          "flex items-start gap-x-7 gap-y-3 border-b border-[color:var(--color-border-soft)] px-10 py-5 @max-[40rem]:px-5 @min-[60rem]:py-5.5",
+          "relative flex items-start gap-x-7 gap-y-3 px-10 after:absolute after:inset-x-10 after:bottom-0 after:h-px after:bg-[color:var(--color-border-soft)] @max-[40rem]:after:inset-x-5 py-5 @max-[40rem]:px-5 @min-[60rem]:py-5.5",
           saysWhyNot ? "@max-[60rem]:min-h-[136px] @min-[60rem]:min-h-[124px]" : "@max-[60rem]:h-[136px] @min-[60rem]:h-[124px]",
         )}
       >

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { RowButton } from "@/shared/ui";
+import { pageRowClass } from "@/shared/ui/page-ground";
 import { BrandMark } from "@/shared/ui/marks/brand-mark";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -35,7 +36,7 @@ function ViewRow({
       <span className="col-start-3 flex items-center gap-1.5 whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]">{value}</span>
     </>
   );
-  const shape = "grid h-8 w-full flex-none grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0";
+  const shape = cn("grid h-8 flex-none grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0", pageRowClass(active, "pr-4.5"));
   return (
     <RowButton
       size="sm"
@@ -97,7 +98,7 @@ export function WikiViewRows({
   sources,
 }: WikiViewRowsProps) {
   return (
-    <div data-testid="library-index-views" className="flex flex-none flex-col px-2 pb-1.5">
+    <div data-testid="library-index-views" className="flex flex-none flex-col pb-1.5 pl-2">
       {home ? (
         <ViewRow
           testId={INDEX_HOME_ROW_TEST_ID}
