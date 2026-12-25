@@ -63,6 +63,7 @@ export const HARNESS_EDITS = [
         let place = place.map(|place: PathBuf| place.display().to_string());
 `,
   ),
+  edit("src-tauri/src/app_shell/agent_accounts.rs", "rfd::FileDialog::new().set_title(title).pick_folder()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/src/app_shell/save_text_file.rs", "panel.save_file()", 'crate::hidden_walk::picked("save")'),
   edit("src-tauri/src/harness_scopes/mod.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),

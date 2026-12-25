@@ -1,6 +1,3 @@
-/** An agent's command line tool that signs a person in itself. */
-export type SignInTool = 'claude' | 'codex';
-
 /** What the tool itself says, asked in the person's own shell. */
 export type SignIn =
   /** `address` is null where the tool names none, as Codex. */
@@ -121,7 +118,7 @@ export interface AgentAccountsLink {
    * Null after 20 seconds without an answer. The tool is still asked: call again to wait for it.
    */
   whoIsSignedIn(
-    tool: SignInTool,
+    tool: 'claude' | 'codex',
     account?: AccountId,
   ): Promise<SignInSeen | { is: 'refused'; why: AccountRefusal } | null>;
   /**

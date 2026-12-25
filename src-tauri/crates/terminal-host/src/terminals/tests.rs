@@ -1574,7 +1574,7 @@ fn claude_code_is_handed_a_line_that_tells_the_figures_and_runs_the_person_s_own
             };
             assert_eq!(five_hour.unwrap().percent.to_bits(), 43_f64.to_bits());
             let file = text.split("at=").nth(1).unwrap().split('=').next().unwrap();
-            let folder = Path::new(file).parent().unwrap();
+            let folder = Path::new(file.strip_suffix("/settings.json").unwrap());
             assert!(folder.is_absolute() && !folder.exists(), "{file}");
         }
     }
