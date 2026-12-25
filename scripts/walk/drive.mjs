@@ -242,6 +242,8 @@ export const STEPS = {
     const now = JSON.parse(await drive.send("place", { chars: state }));
     return { ...now, seenByPage: (await drive.page("return document.visibilityState")) === "visible" };
   },
+  /** Closes the window as its red button does. */
+  close: (drive) => drive.send("close").then(() => "asked"),
   /** What the menu bar would show; with `open`, `needs-you`, `work` or `quit` that line is pressed first. */
   menubar: async (drive, line) => {
     if (line) await drive.send("menu-bar", { chars: line });

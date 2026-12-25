@@ -7,7 +7,7 @@
 use std::ffi::OsString;
 use std::mem::{MaybeUninit, size_of};
 use std::os::unix::ffi::OsStringExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::process_key::{ProcessKey, StartTime};
 use crate::processes::{ProcessRecord, SessionTerminal, Unlisted};
@@ -294,7 +294,6 @@ pub fn wakeups(pid: u32) -> Option<u64> {
 
 /// The app macOS holds answerable for a process: for one of WebKit's, the app whose page it serves,
 /// though it is no child of it.
-#[cfg(any(test, feature = "test-hooks"))]
 pub fn answerable_for(pid: u32) -> Option<u32> {
     unsafe extern "C" {
         fn responsibility_get_pid_responsible_for_pid(pid: libc::pid_t) -> libc::pid_t;
@@ -305,9 +304,48 @@ pub fn answerable_for(pid: u32) -> Option<u32> {
     u32::try_from(answerable).ok().filter(|pid| *pid > 0)
 }
 
+/// Whether this is one of the programs of macOS's WebKit, which draw and fetch for a page. The kernel
+/// names them below `/System/Volumes/Preboot/Cryptexes/OS`, where macOS puts them since 13, and `ps`
+/// without that.
+fn is_of_webkit(program: &Path) -> bool {
+    let program = program.to_string_lossy();
+    program.starts_with("/System/")
+        && program.contains("/System/Library/Frameworks/WebKit.framework/")
+}
+
+/// Ends WebKit's processes that this program alone is answerable for, and says how many. They do not
+/// listen to `TERM`. Started from a terminal, a program is not answerable for its own, and none ends.
+pub fn end_own_webkit() -> usize {
+    let own = std::process::id();
+    let is_own = |pid: &u32| {
+        answerable_for(*pid) == Some(own)
+            && executable(*pid).is_some_and(|program| is_of_webkit(&program))
+    };
+    let own_ones = process_ids().unwrap_or_default().into_iter().filter(is_own);
+    // The number may be another process's by now, so the question is asked again of the one the key names.
+    let keys = own_ones.filter_map(|pid| {
+        record_of(pid, own_uid())
+            .map(|record| record.key)
+            .filter(|_| is_own(&pid))
+    });
+    keys.filter(|key| key.signal(rustix::process::Signal::KILL).is_ok())
+        .count()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{listening_tcp_ports, login_parent, own_uid, short_record, text_of};
+    use super::{is_of_webkit, listening_tcp_ports, login_parent, own_uid, short_record, text_of};
+
+    #[test]
+    fn webkit_is_known_by_both_of_its_names() {
+        let own = "System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU";
+        for before in ["/", "/System/Volumes/Preboot/Cryptexes/OS/"] {
+            assert!(is_of_webkit(format!("{before}{own}").as_ref()), "{before}");
+        }
+        for other in [format!("/Users/one/{own}"), "/System/Library/one".into()] {
+            assert!(!is_of_webkit(other.as_ref()), "{other}");
+        }
+    }
 
     /// The short record names this test's own process: its parent, its real user and its name.
     #[test]

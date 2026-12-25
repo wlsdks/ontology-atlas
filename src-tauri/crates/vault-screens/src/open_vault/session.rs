@@ -176,7 +176,6 @@ impl HeldFolders {
     }
 
     /// The folder the window holds.
-    #[cfg(target_os = "macos")]
     pub fn folder_of(&self, window: &str) -> Option<PathBuf> {
         let by_window = locked(&self.by_window);
         by_window.get(window).map(|session| session.root.clone())
