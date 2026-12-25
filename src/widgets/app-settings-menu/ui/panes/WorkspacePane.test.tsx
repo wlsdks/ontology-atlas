@@ -189,7 +189,7 @@ describe('the Ontology folder pane', () => {
       contents: {
         docCount: 65,
         conceptCount: 0,
-        organizationDocumentCount: 58, taughtJobCount: 0,
+        organizationDocumentCount: 58, taughtJobCount: 0, taughtJobNames: [],
         sourceCount: 5,
         folderKind: 'fde',
         shape: { map: false, wiki: false, organization: true, organizationDocuments: true, sources: false },

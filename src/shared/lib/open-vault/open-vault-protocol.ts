@@ -521,6 +521,10 @@ organizationDocumentCount: number,
  */
 taughtJobCount: number,
 /**
+ * The names of the taught jobs, by name: at most `JOB_NAMES`, each at most `JOB_NAME_CHARS` long.
+ */
+taughtJobNames: Array<string>,
+/**
  * The files under `sources/`.
  */
 sourceCount: number,
