@@ -1,6 +1,6 @@
 use super::super::{Host, Platform, read_scopes, scope_locations};
 use super::fields::{UNKNOWN_MAX_CHARS, capped};
-use crate::terminal_profiles::{MAX_TERMINAL_PROFILES, TERMINAL_PROFILE_ROOT};
+use machine_calls::terminal_profiles::{MAX_TERMINAL_PROFILES, TERMINAL_PROFILE_ROOT};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -667,7 +667,7 @@ fn the_settings_reader_holds_no_write_call() {
         include_str!("mod.rs"),
         include_str!("fields.rs"),
         include_str!("rules.rs"),
-        include_str!("../../terminal_profiles.rs"),
+        include_str!("../../../crates/machine-calls/src/terminal_profiles.rs"),
     ];
     for source in sources {
         // An inline test module writes its fixtures; the reader above it is what is checked.

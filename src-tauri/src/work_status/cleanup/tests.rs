@@ -354,7 +354,7 @@ fn a_read_of_origins_refs_that_never_ends_leaves_nothing_to_remove() {
 
     let stand_ins = repo.dir.join("stand-ins");
     fs::create_dir_all(&stand_ins).unwrap();
-    crate::test_git::stand_in::git_that_never_finishes(&stand_ins, "refs/remotes/origin");
+    test_git_settings::git_that_never_finishes(&stand_ins, "refs/remotes/origin");
     let _installed =
         crate::test_git::stand_in::install(&stand_ins, std::time::Duration::from_secs(1));
     let census = Census::read(&repo.main, None, FetchState::Fetched);

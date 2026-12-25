@@ -8,7 +8,7 @@ use agent_accounts::Accounts;
 use uuid::Uuid;
 
 #[cfg(target_os = "macos")]
-use crate::terminal_profiles::terminal_profile_homes;
+use machine_calls::terminal_profiles::terminal_profile_homes;
 
 /// Claude Code cuts a longer folder name and adds a hash of the whole.
 const FOLDER_NAME_MAX: usize = 200;

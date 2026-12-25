@@ -198,7 +198,7 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S27. On Windows a timeout ends what it started, and a vault write is checked on its handle** |
 |---|---|
 | Does | a start on Windows puts every started program in its own job object, closed to end it, built in `src-tauri/src/child_process/job.rs` (new; S05b moves it into `machine-calls`); the Git runner and the agent start both use it. The confined vault write on Windows opens the file with reparse points refused, checks the open handle's final path inside the granted folder, and writes through that handle ([layers.md](layers.md), section 8) |
-| Owns | `src-tauri/src/git/runner.rs`; `src-tauri/crates/hardened-git`; `src-tauri/src/acp/session.rs` (the spawn, `session.rs:448-455`) and `acp/session/agent_process.rs`; `src-tauri/src/child_process/`; `src-tauri/crates/granted-vault/src/write.rs` |
+| Owns | `src-tauri/crates/git-calls/src/runner.rs`; `src-tauri/crates/hardened-git`; `src-tauri/src/acp/session.rs` (the spawn, `session.rs:448-455`) and `acp/session/agent_process.rs`; `src-tauri/src/child_process/`; `src-tauri/crates/granted-vault/src/write.rs` |
 | Needs | S03, which owns `child_process/signal.rs` and `agent_process.rs` first |
 | Keeps | every start, stop and write on macOS and Linux unchanged |
 | Fails today | on the Windows runner: (1) a stand-in `git` that starts a grandchild and never exits, past Q5: Git itself is killed (`hardened-git/src/runner.rs:272-277`), but the grandchild is still alive, because off Unix there is no group to end (`git/runner.rs:198-205`); after, it is gone; (2) an agent that starts a grandchild and exits: after End the grandchild is gone; (3) a junction planted inside the vault that points outside it, swapped in between the check and the open: today the path is checked before the open (`granted-vault/src/write.rs:464-465`, `windows_checks::check_writable` at `:171`) and the write follows it; after, it is refused with `outside` |
@@ -702,7 +702,7 @@ start at once. S32 was dropped.
 | `rfc3339` | `iso-time` | S09's resolver, if it is reopened |
 | `child_process` | `machine-calls` | S07, with the Git runner |
 | `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
-| `terminal_profiles` | `agent-facts` | S09's resolver, if it is reopened |
+| `terminal_profiles` | `machine-calls`, beside `home` | S40, before the areas that read it leave |
 | `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
 | `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
 
@@ -797,6 +797,25 @@ start at once. S32 was dropped.
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
 | Size | L |
+
+**How S38 to S41 are judged.** Written on 2026-12-26, before the first area left, so that the result cannot choose
+its own measure. *Before* is `e02cdc8fae`, the last commit with every module in the app crate; *after* is `main`
+when S41 has landed. Both are built in turn on the same quiet machine, three rounds each, and counted in
+processor instructions beside the seconds. The `tech-writer` writes one post in `docs/experiments/`, also when a
+row fails.
+
+| Question | Measure | A large effect | None |
+|---|---|---|---|
+| Is work inside an area quicker? | one changed line in each area to its built tests, the median of the areas | a tenth of *before*, or less | more than three quarters |
+| Is a real change quicker? | the last 20 landed changes that touch the app's Rust, drawn before the measurement: the app built again, then the tests of what each touched | a tenth of *before* at the median, or less | less than 10 % saved |
+| Is a feature cheaper to add and to take out? | the change trial once more, by an agent that built none of this | fewer files edited outside the feature, and no more tokens | the same or more |
+| What did it cost? | a build from nothing; the app's start and its size | — | more than 5 % dearer stops the series |
+| Is anything lost? | tests by name, commands and operations by name, a walk of each moved area | — | one is missing |
+
+The replay over lines in [layers.md](layers.md) 4.4 warns of the likely limit: with every crate of the workspace counted,
+a typical change compiles as much as before.
+The owner asks for nine tenths less (2026-12-26). The crates alone do not promise that for a real change, so what else
+it takes is looked for before the remaining areas are cut, and a result between the two marks is reported as what it is.
 
 ### What a slice that moves a family must show
 

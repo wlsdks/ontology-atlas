@@ -42,15 +42,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 
-use super::activity::main_folder;
 use super::agent_processes::AgentProcess;
-use super::fingerprint::common_dir;
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 #[cfg(target_os = "macos")]
 use super::step_trail;
 use super::switch::Switch;
-use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
+use crate::git::{normalize, worktree_folders};
 pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 #[cfg(target_os = "macos")]
@@ -78,7 +76,6 @@ pub(crate) fn holds_conversation(_: &Path, _: &Path, _: &[uuid::Uuid]) -> bool {
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;
-const MAIN_CHECKOUT_ID: &str = "main";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionRow"))]
@@ -838,31 +835,6 @@ pub(crate) fn listed_from(
 #[cfg(not(target_os = "macos"))]
 fn read_list(_working_folder: &Path, _keep_names: bool) -> ListRead {
     ListRead::of_nobody(ReadStatus::Unsupported)
-}
-
-/// The main checkout and each linked worktree Git records that lies under it or names this
-/// repository's record in its own `.git` file, as the worktree read admits them: a stray record
-/// cannot bring another project's session onto the page. Reads Git's small administrative files;
-/// spawns no process.
-pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
-    let Some(common) = common_dir(root) else {
-        return vec![];
-    };
-    // A bare repository has no main checkout: its parent is any folder of the person's.
-    let main = main_folder(&common).map(|folder| normalize(&folder.to_string_lossy()));
-    let mut linked = admin_ids_by_worktree(&common)
-        .into_iter()
-        .filter(|(folder, id)| {
-            main.as_ref().is_some_and(|main| folder.starts_with(main))
-                || points_back(folder, &common, id)
-        })
-        .collect::<Vec<_>>();
-    // Git's records have no order of their own, and a caller may show the first.
-    linked.sort();
-    main.map(|main| (main, MAIN_CHECKOUT_ID.to_string()))
-        .into_iter()
-        .chain(linked)
-        .collect()
 }
 
 /// A listed session counts when the process read shows the same pid as Claude Code, started no

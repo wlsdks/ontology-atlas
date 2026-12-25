@@ -364,6 +364,37 @@ fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
 }
 
 #[test]
+fn a_crate_takes_of_the_model_calls_what_its_line_names() {
+    let of = |place: &str, text: &str| front_doors::past_its_line(&[planted_file(place, text)]);
+    let (vault, review) = (
+        "crates/granted-vault/src/grants.rs",
+        "crates/git-review/src/briefing.rs",
+    );
+    let whole = "model_calls under another name or whole";
+    for (place, text, taken) in [
+        (
+            vault,
+            "fn f() { ::model_calls::secrets::read_secret(\"openai\") }",
+            "model_calls::secrets",
+        ),
+        (review, "use model_calls::secrets;", "model_calls::secrets"),
+        (
+            review,
+            "use granted_vault::model_calls::meaning;",
+            "granted_vault::model_calls::meaning",
+        ),
+        (vault, "use model_calls as calls;", whole),
+        (vault, "use model_calls::*;", whole),
+    ] {
+        only(&of(place, text), &format!("[T24] `{place}` takes `{taken}"));
+    }
+    let on_its_line = "use model_calls::meaning::{EmbedError, RunEnd};";
+    assert_eq!(of(vault, on_its_line), NONE);
+    let its_own = "use model_calls::secrets::KEYS_STAND_IN;";
+    assert_eq!(of("crates/model-calls/tests/keys.rs", its_own), NONE);
+}
+
+#[test]
 fn a_command_named_past_a_front_door_is_refused() {
     let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)]);
     for text in [
@@ -452,6 +483,34 @@ fn a_command_named_past_a_front_door_is_refused() {
         of("src/open_vault/operations/folder_opened.rs", of_its_own),
         NONE
     );
+}
+
+#[test]
+fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
+    let of = |place: &str, text: &str| front_doors::past_who_lends(&[planted_file(place, text)]);
+    for (place, text, library) in [
+        ("src/jev.rs", "use git_calls::runner::run_git;", "git_calls"),
+        ("src/jev.rs", "use git_calls as calls;", "git_calls"),
+        ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
+        (
+            "src/git/recheck.rs",
+            "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
+            "connected_code",
+        ),
+    ] {
+        only(
+            &of(place, text),
+            &format!("[T24] `{place}` names `{library}`"),
+        );
+    }
+    let lent = "use git_calls::{repo, runner};";
+    for place in ["src/git.rs", "src/git/recheck.rs", "src/lib.rs"] {
+        assert_eq!(of(place, lent), NONE);
+    }
+    assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
+    assert_eq!(of("src/jev.rs", "use crate::git::run_local;"), NONE);
+    let counted = "fn f(git_calls: usize) -> usize { git_calls }";
+    assert_eq!(of("src/jev.rs", counted), NONE);
 }
 
 #[test]

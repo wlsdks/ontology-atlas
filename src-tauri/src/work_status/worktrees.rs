@@ -9,7 +9,7 @@ mod remote;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,12 +18,14 @@ use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
 use crate::acp::session::HostedAgent;
-use crate::git::{LocalReadFailure, Refusal};
+use crate::git::{
+    LocalReadFailure, Refusal, admin_ids_by_worktree, modified, normalize, points_back,
+};
 
 use super::agent_processes::{AgentProcess, TerminalProgram};
 use super::agent_roll::{Agents, Left, Program};
-use super::fingerprint::{modified, repository_stamp};
-use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
+use super::fingerprint::repository_stamp;
+use super::git_read::{git_read, read_first_line, unless_late};
 use super::unread::Unread;
 use crate::vault::SourceRefusal;
 use kept_listing::Listing;
@@ -381,61 +383,6 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
 fn folder_name(root: &Path) -> String {
     root.file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned())
-}
-
-/// The canonical path, or for a folder that is gone, its nearest existing ancestor's canonical
-/// path with the rest joined on, so a removed worktree compares in the same spelling as live ones
-/// (Windows canonical paths are `\\?\C:\...`, Git's listing `C:/...`).
-pub(super) fn normalize(path: &str) -> PathBuf {
-    let path = PathBuf::from(path);
-    if let Ok(canonical) = crate::verbatim::canonicalize(&path) {
-        return canonical;
-    }
-    let mut rest = Vec::new();
-    let mut current = path.as_path();
-    while let Some(parent) = current.parent() {
-        rest.extend(current.file_name());
-        if let Ok(canonical) = crate::verbatim::canonicalize(parent) {
-            return rest
-                .iter()
-                .rev()
-                .fold(canonical, |joined, part| joined.join(part));
-        }
-        current = parent;
-    }
-    path
-}
-
-/// `<common>/worktrees/<id>/gitdir` names `<worktree>/.git`; this maps each worktree back to its id.
-pub(super) fn admin_ids_by_worktree(common_dir: &Path) -> HashMap<PathBuf, String> {
-    let Ok(entries) = std::fs::read_dir(common_dir.join("worktrees")) else {
-        return HashMap::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let id = entry.file_name().to_string_lossy().into_owned();
-            let gitdir = read_admin_file(&entry.path().join("gitdir"))?;
-            let worktree = Path::new(gitdir.trim())
-                .parent()?
-                .to_string_lossy()
-                .into_owned();
-            Some((normalize(&worktree), id))
-        })
-        .collect()
-}
-
-/// A worktree outside the chosen folder counts only when its `.git` file names this repository's
-/// record for it, so a stray record cannot pull an unrelated folder onto the screen.
-pub(super) fn points_back(worktree: &Path, common_dir: &Path, id: &str) -> bool {
-    let Some(text) = read_admin_file(&worktree.join(".git")) else {
-        return false;
-    };
-    let Some(target) = text.trim().strip_prefix("gitdir:") else {
-        return false;
-    };
-    let expected = common_dir.join("worktrees").join(id);
-    normalize(target.trim()) == normalize(&expected.to_string_lossy())
 }
 
 fn base_row(

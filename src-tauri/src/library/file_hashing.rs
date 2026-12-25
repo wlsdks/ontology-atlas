@@ -7,39 +7,9 @@
 use std::fs;
 use std::path::Path;
 
-use sha2::{Digest, Sha256};
+use ::confined_files::copy_hashing;
 
-use crate::lower_hex::lower_hex;
 use crate::vault::GrantedVault;
-
-#[expect(
-    clippy::large_stack_arrays,
-    reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
-)]
-/// 64 KiB chunks keep a 200 MB scan out of resident memory.
-pub(crate) fn copy_hashing(
-    input: &mut impl std::io::Read,
-    output: &mut impl std::io::Write,
-) -> std::io::Result<(String, u64)> {
-    let mut hasher = Sha256::new();
-    let mut buffer = [0_u8; 64 * 1024];
-    let mut length = 0_u64;
-    loop {
-        let read = match input.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(read) => read,
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error),
-        };
-        let chunk = buffer.get(..read).ok_or_else(|| {
-            std::io::Error::other("a read returned more bytes than the buffer holds")
-        })?;
-        hasher.update(chunk);
-        output.write_all(chunk)?;
-        length += read as u64;
-    }
-    Ok((lower_hex(&hasher.finalize()), length))
-}
 
 fn hash_file(mut file: fs::File) -> Result<String, String> {
     copy_hashing(&mut file, &mut std::io::sink())

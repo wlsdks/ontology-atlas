@@ -1,9 +1,9 @@
-//! Where a command of a vault waits (`actor_kit::blocking`), on Tauri's runtime, as the app's
-//! `blocking.rs` does.
+//! Where a command waits (`actor_kit::blocking`), on Tauri's runtime, as the app's `blocking.rs` does:
+//! for this crate and those cut from the app that stand on it, as `actor-kit` cannot name Tauri.
 
 pub(crate) use actor_kit::blocking::in_place;
 
-pub(crate) async fn run_blocking<T, F>(work: F) -> Result<T, String>
+pub async fn run_blocking<T, F>(work: F) -> Result<T, String>
 where
     F: FnOnce() -> Result<T, String> + Send + 'static,
     T: Send + 'static,

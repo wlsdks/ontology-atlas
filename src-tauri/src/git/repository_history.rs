@@ -10,8 +10,7 @@ use std::path::Path;
 use name_match::{NameQuery, normalize_for_match};
 use serde::Serialize;
 
-use super::briefing::valid_hash;
-use super::repo::{find_repo_root, read_head};
+use super::repo::{find_repo_root, read_head, valid_hash};
 use super::runner::run_git_while;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;

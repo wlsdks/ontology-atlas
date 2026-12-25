@@ -20,6 +20,10 @@ test-hooks = []
 # The account's record of its home folder, while no variable names one; the same dirs 7 tauri
 # already resolves.
 dirs = "7"
+# One runtime for each program whose output is awaited, so that a deadline ends it. Both came with
+# `command_output` from the app, which links them already.
+futures-util = "0.3"
+tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "sync", "time"] }
 
 [target.'cfg(unix)'.dependencies]
 # The process records of macOS, which `rustix` does not wrap.
@@ -37,6 +41,7 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Secu
 # This crate with its scripted source, which its own tests hold to the real one.
 machine-calls = { path = ".", features = ["test-hooks"] }
 tempfile = "3"
+tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
 
 [lints]
 workspace = true
