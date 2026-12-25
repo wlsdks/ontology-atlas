@@ -85,7 +85,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Mint** | one of three values that alone can make a caller, each handed to one transport module | capability token |
 | **Scope** | a named pure function that says which targets a caller may touch, from facts alone: its own task agents, its own attempt, what this run made, a branch merged or clean, a target named by the bot's definition. It never reads a mandate; that is the judge's | policy predicate |
 | **Receipt** | the recorded result of one act, kept under its request id. The receipt query answers it, `InFlight` while the act runs, `Waiting` while it waits on a card, or none | idempotency record |
-| **Unrecorded stop** | the one exception to "logged before done": a stop that ran while the act log could not be written. It is marked so on screen, and a note line is written when the log returns (record D7) | emergency stop |
+| **Unrecorded stop** | an exception to "logged before done": a stop that ran while the act log could not be written. It is marked so on screen, and a note line is written when the log returns (record D7) | emergency stop |
 | **Judged allow** | `JudgedAllow`: the proof that only the judge's `Allow` makes, in the conversation actor, for one permission request: the conversation, the agent's request number, the option, the shown hash and the mandate's revision. The door's admit takes it in place of the cell, so an automatic Allow passes the door without a second judge call, and an agent cannot make one | approval token |
 | **Unsettled** | a receipt's value when Atlas cannot tell whether the effect happened. Only an observation or the person closes it | in doubt |
 | **Act log** | the append-only local file of every act: one line before it and one after | audit log |
@@ -163,7 +163,7 @@ Used by the files under [detail/](detail/).
 | Word | Meaning |
 |---|---|
 | **Budget** | a count or a size that must hold on a fixture, with the slice that must first meet it |
-| **Ratchet** | a count that may only fall |
+| **Ratchet** | a committed list of names or a count that may only fall, held by a test. A count no test holds is a target, not a ratchet |
 | **Fleet fixture** | the scripted test world of many agents and worktrees |
 | **Architecture test** | a test that reads the code's structure and fails with the fix in its message |
 

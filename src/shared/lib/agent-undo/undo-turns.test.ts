@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteUndoToolSettled, noteUndoToolStarted, setAsideOthersChanges, subscribeToOpenUndoTurns, undoTurnOpenIn } from './undo-turns';
+import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteAppKeptUndoTurn, noteUndoToolSettled, noteUndoToolStarted, setAsideOthersChanges, subscribeToOpenUndoTurns, subscribeToUndoChanges, undoTurnOpenIn } from './undo-turns';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock('@tauri-apps/api/core', () => tauri);
@@ -187,5 +187,28 @@ describe('undo turns', () => {
     await endUndoTurn('chat-f', '2');
     expect(tauri.invoke).toHaveBeenLastCalledWith('agent_undo_end_turn', expect.objectContaining({ turnId: '2' }));
     expect(isUndoReady('chat-f')).toBe(false);
+  });
+});
+
+describe('a turn whose undo the app keeps', () => {
+  it('has its folder open until it ends, and then tells that the changes moved', () => {
+    const heard = vi.fn();
+    const stop = subscribeToUndoChanges(heard);
+    const turn = noteAppKeptUndoTurn('/kept', 'kept-a');
+    turn.opened(true);
+    expect(undoTurnOpenIn('/kept')).toBe(true);
+    turn.ended();
+    expect(undoTurnOpenIn('/kept')).toBe(false);
+    expect(heard).toHaveBeenCalledWith('kept-a');
+    stop();
+  });
+
+  it('leaves the folder open to the next turn when a stopped one ends late, and closes it when no copy was taken', () => {
+    const stopped = noteAppKeptUndoTurn('/kept', 'kept-b');
+    const next = noteAppKeptUndoTurn('/kept', 'kept-b');
+    stopped.ended();
+    expect(undoTurnOpenIn('/kept')).toBe(true);
+    next.opened(false);
+    expect(undoTurnOpenIn('/kept')).toBe(false);
   });
 });

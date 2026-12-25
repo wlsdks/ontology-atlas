@@ -2,7 +2,7 @@ import { FolderGit2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { FirstWordsChip } from '@/features/vault-agent';
-import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
+import { ChatChoice } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { AgentFirstWords } from './AgentFirstWords';
@@ -33,20 +33,14 @@ export function AgentEmptyStage({
       {build && build.code === 'connected' ? (
         <BuildFromCode build={build} />
       ) : connectSource ? (
-        <button
-          type="button"
+        <ChatChoice
           data-testid="construction-connect-source"
-          onPointerMove={followChoicePointer}
-          onClick={connectSource}
-          className={CHAT_CHOICE_CLASS}
-        >
-          <ChatChoiceFace
-            glyph={<FolderGit2 size={ICON_SIZE.md} aria-hidden />}
-            label={tChat('suggest.connectSource.label')}
-            detail={tChat('suggest.connectSource.because')}
-            wraps
-          />
-        </button>
+          onChoose={connectSource}
+          glyph={<FolderGit2 size={ICON_SIZE.md} aria-hidden />}
+          label={tChat('suggest.connectSource.label')}
+          detail={tChat('suggest.connectSource.because')}
+          wraps
+        />
       ) : build?.code === 'out-of-reach' ? (
         <p data-testid="construction-out-of-reach" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
           {t('construction.outOfReach')}

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { useLocalVaultState } from "@/entities/vault-session";
 import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
-import { installLinkAskedAtLaunch } from "@/shared/lib/desktop-shell/tauri-install-link";
+import { installLinkAskedAtLaunch } from "@/shared/lib/navigation/tauri-install-link";
 import { isBareMapAddress, placeKeysOnly, withoutFolderKeys } from "@/shared/lib/navigation/last-place";
 import { addressIsOtherFolders, arriveAtLastPlace, lastPlaceStands, placeToOpen } from "@/shared/lib/navigation/last-place-store";
 import { stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";

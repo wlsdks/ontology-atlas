@@ -7,7 +7,7 @@ use std::path::Path;
 use folder_answers::evidence::{
     ChangedConcept, CodeSource, DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion,
     EvidenceReply, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileMark, FileReason,
-    MovedCode, NotLookedAt, RecentConcept, StaleNote,
+    MovedCode, NotLookedAt, RecentConcept, StaleNote, UntoldConcept,
 };
 use ts_rs::{Config, TS};
 
@@ -42,6 +42,7 @@ fn generated_bindings() -> String {
         ),
         declaration::<CodeSource>(&config),
         declaration::<ChangedConcept>(&config),
+        declaration::<UntoldConcept>(&config),
         declaration::<StaleNote>(&config),
         declaration::<MovedCode>(&config),
         declaration::<DocDatesQuestion>(&config),

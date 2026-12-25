@@ -66,8 +66,12 @@ View › **Show workarounds** opens the lens (`?lens=workarounds`), switching He
 or Neural to Flat, the only view that draws it; Escape or `W` closes it.
 Concepts with none dim, counted ones show their count by their name, and the
 five places with the most, mapped and off the map ranked together, carry 1-5 in
-amber, listed at the left inset and fitted into view. A concept the map gives
-no title for is listed by its own name in the folder (`capabilities/checkout`). The place chosen last and the
+amber, listed at the left inset and fitted into view. The list then says how many more places are
+counted, and a press shows them with no number. A place whose fix is under way, waits to be merged
+or came to nothing says so under its name (`fixMarkOf`), and is listed with the five wherever it
+ranks. A concept the map gives
+no title for is listed by its own name in the folder (`capabilities/checkout`). The chosen place is on the address (`?lensPlace=`), so Back, the menu's Map
+and a relaunch return to it. The place chosen last and the
 concept chosen last share one seat at the right, so the newer closes the other. A place (pressed, or `1`-`5`)
 opens its inspector at the right inset: its count and the count eight weeks ago,
 the most copied shapes with one real line and `file:line`, and its files. An
@@ -85,10 +89,14 @@ brief: the place, each workaround of that shape the commit holds there, and what
 counts as fixed. A place whose workarounds stand only in changes that are not
 committed starts no fix, and says so. **Stop** ends the turn that runs, or takes
 back a brief no turn has taken, and leaves **Discard the fix**; during the check it
-leaves **Check again** too. **Show the running fix** opens its conversation. What the agent may do there without a card is in
+leaves **Check again** too. **Show the running fix** opens its conversation. The
+dock keeps that conversation, with its answer and a half-typed sentence, when the
+turn ends; nothing but a press puts another in its place, and **Open the
+conversation** on the result leads back to it while Atlas runs. A sentence sent
+there after the result is work on the fix again, and its end is checked again. What the agent may do there without a card is in
 [the agent panel](agent-panel.md#fix-sessions-2026-12-20-desktop-app-only).
 When the turn ends Atlas recounts the worktree, and a second, fresh
-conversation runs the checks the fix added on the old code and on the new and
+conversation, out of sight until **Show the running fix**, runs the checks the fix added on the old code and on the new and
 reports one result line. A fix counts only when its workarounds are gone, it
 adds none, and an added check fails on the old code and passes on the new: the
 result then shows the count before and after, strikes the removed lines and

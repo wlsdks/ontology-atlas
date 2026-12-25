@@ -6,6 +6,8 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
+import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
 import type {
   AcpAutoDecision,
@@ -80,33 +82,18 @@ export interface OpeningRequest {
   saysEnded?: boolean;
 }
 
-interface DraftSnapshot {
-  text: string;
-  prefillNonce: number | null;
-}
-
-export interface DraftStore {
-  read: () => DraftSnapshot;
-  write: (draft: DraftSnapshot) => void;
-}
-
 export interface MeaningTransitionContext {
   handle: FileSystemDirectoryHandle;
   fileHandles: ReadonlyMap<string, FileSystemFileHandle>;
   writable: boolean;
 }
 
-export interface SeatedDetail {
-  lead: string;
-  detail: string;
-  full: string;
-}
-
 /** A request pressed while the agent starts; it goes out once, to the runtime and folder it was written for. */
 export interface HeldRequest {
   text: string;
   lead: string;
-  seatedDetail: SeatedDetail | null;
+  /** The app's request it was written from; null for the person's own words. */
+  request: SeatedRequest | null;
   runtimeId: string;
   vaultRoot: string | null;
 }
@@ -187,8 +174,10 @@ export interface AcpChatPanelProps {
    * `panelGone` when the panel threw with the request still waiting, not when its session refused it.
    */
   onOpeningRequestUnsent?: (nonce: number, panelGone?: true) => void;
-  /** Keeps the unsent sentence for a host that unmounts the panel; read once on mount. */
+  /** Keeps the unsent sentence for a host that unmounts the panel, or that shows two chats over one box. */
   draftStore?: DraftStore;
+  /** The host's other chat is open over that box: this panel takes no request, writes nothing in it, and reads it again after. */
+  isBoxElsewhere?: boolean;
   /** Checks a file write before the person decides; null for a request no check will ever come for. */
   judgeWrite?: (request: {
     requestId?: string | number | null;

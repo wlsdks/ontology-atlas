@@ -1,12 +1,8 @@
-import {
-  resolveActiveNavDestination,
-  type AppNavDestinationId as AppNavRailItemId,
-} from "@/shared/lib/navigation/nav-destination";
+import { litTileOf, type RailDestinationId } from "@/shared/config/destinations";
+import { resolveActiveNavDestination } from "@/shared/lib/navigation/nav-destination";
 
-export type { AppNavRailItemId };
-
-/** The tile an address lights. Domains has none of its own: it opens from Map's View menu, so Map stays lit. */
-export function resolveActiveNavRailItem(pathname: string): AppNavRailItemId | null {
+/** The tile an address lights: its destination's own, or the one that destination opens from. */
+export function resolveActiveNavRailItem(pathname: string): RailDestinationId | null {
   const destination = resolveActiveNavDestination(pathname);
-  return destination === "projects" ? "map" : destination;
+  return destination && litTileOf(destination);
 }

@@ -26,6 +26,7 @@ fn try_hardened(
 ) -> Result<GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.network = matches!(args.first(), Some(&("fetch" | "pull" | "push")));
     invocation.environment = Some(environment);
     run_git(invocation)
@@ -501,7 +502,14 @@ mod planted_programs {
             let path = format!("{}:/usr/bin:/bin", bin.display());
             environment.push(("PATH".into(), path.into()));
             let argv: Vec<String> = args.iter().map(ToString::to_string).collect();
-            hardened_git::hardened_command(repo, &argv, false, Some(environment)).expect("command");
+            hardened_git::hardened_command(
+                repo,
+                &argv,
+                support::in_a_turn(),
+                false,
+                Some(environment),
+            )
+            .expect("command");
             std::fs::read_to_string(&log)
                 .unwrap_or_default()
                 .lines()

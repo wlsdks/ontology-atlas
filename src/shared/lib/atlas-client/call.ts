@@ -5,14 +5,15 @@ import type { WorkStatusOperations } from '@/shared/contract/work-status';
 import type { GrayAreaOperations } from '@/shared/contract/gray-area';
 import type { GitOperations } from '@/shared/contract/git';
 import type { VaultOperations } from '@/shared/contract/vault';
+import type { OrganizationOperations } from '@/shared/contract/organization';
 import type { CutOffActsOperations } from '@/shared/contract/cut-off-acts';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 /** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
-export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations, CutOffActsOperations {}
+export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations, CutOffActsOperations, OrganizationOperations {}
 
-/** Each domain's generated map of acts joins here, by `act.ts`, as its operations join above. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no act is listed yet
+/** Empty here: the wrapper of each domain adds its generated map of acts (`declare module`). */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
 export interface Acts {}
 
 /** An input as a caller holds it: its lists may be read-only. */

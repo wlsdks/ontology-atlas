@@ -247,6 +247,7 @@
     "test:mcp:registration": "node scripts/ci/run-focused-node-test.mjs --test-name-pattern \"MCP registration templates\" scripts/packaging/check-package-contracts.test.mjs",
     "test:mcp:package": "node scripts/ci/run-focused-node-test.mjs --test-name-pattern \"MCP package test script|init package test|allows only the parser smoke fixture|init entrypoint\" scripts/packaging/check-package-contracts.test.mjs",
     "lint": "eslint --max-warnings 0 --concurrency auto --cache --cache-location node_modules/.cache/eslint/",
+    "pretypecheck": "node scripts/i18n/build-messages.mjs",
     "typecheck": "tsc -b",
     "knip": "node scripts/quality/dead-code/check.mjs",
     "check:tokens": "node scripts/design/check-no-raw-color.mjs",

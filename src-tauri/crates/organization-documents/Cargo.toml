@@ -15,6 +15,8 @@ domain = "organization"
 doctest = false
 
 [dependencies]
+# What the page is told of a taught job, one type for the rules and the wire.
+atlas-contract = { path = "../atlas-contract" }
 # Every file read: the folder's listing, a document, a source under `sources/`.
 confined-files = { path = "../confined-files" }
 # Splits a document into frontmatter and body as the vault reads every file.
@@ -35,6 +37,9 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 # Documents and sources are read on the caller's pool (the app's read pool). Already in the graph.
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
+# The request for a job and each line of its answer are JSON (`src/job_request.rs`). MIT OR
+# Apache-2.0; already in the graph.
+serde_json = "1.0.157"
 # The organization map's placement (`src/organization_map.rs`) lays the folder's graph out by unit
 # with the map's own layout, and Find ranks the map's titles with the app's name matcher, so the
 # map and its Find answer the same on every OS the crate is tested on.
@@ -42,7 +47,6 @@ map-layout = { path = "../map-layout" }
 name-match = { path = "../name-match" }
 
 [dev-dependencies]
-serde_json = "1.0.157"
 # The DOCX source test plants a temporary folder.
 tempfile = "3"
 

@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use agent_writes::{Copies, OpenedFolders};
 use serde_json::Value;
 
 use super::agent_turn::protocol::ProviderName;
@@ -44,6 +45,15 @@ pub(crate) struct WriteToHold<'a> {
     pub arguments: String,
 }
 
+/// The undo record of one turn, open until it is dropped.
+pub(crate) trait TurnUndo {
+    /// Called before the turn writes: what others saved since its last write is set apart, so an
+    /// undo leaves it alone.
+    fn before_write(&mut self);
+    /// Called once that write has landed, failed or been given up.
+    fn after_write(&mut self);
+}
+
 pub(crate) trait FolderSide: Send + Sync {
     /// The folder the page names, resolved, when it is a granted one.
     fn granted_vault(&self, vault_path: &str) -> Result<PathBuf, String>;
@@ -55,6 +65,13 @@ pub(crate) trait FolderSide: Send + Sync {
     /// The code folder a connection of `project` means when it names none; `None` when no folder
     /// is certain.
     fn folder_to_connect(&self, vault_path: &str, project: Option<&str>) -> Option<String>;
+    /// The folders a call may name without the person being asked.
+    fn opened_folders(&self, vault_path: &str) -> OpenedFolders;
+    /// Whether an undo can put back every one of these files.
+    fn copies_of(&self, vault_path: &str, files: &[String]) -> Copies;
+    /// Takes the copy an undo of the turn restores. `Err` is led by its code.
+    fn begin_undo(&self, vault_path: &str, conversation: &str)
+    -> Result<Box<dyn TurnUndo>, String>;
     fn hold(&self, write: WriteToHold<'_>);
     fn forget_held(&self, conversation: Conversation<'_>);
     /// Every tool reply `body` carries, for its audit line.

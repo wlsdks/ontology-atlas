@@ -6,8 +6,8 @@
 //! only `initialize` and `tools/call`, and a call whose tool is not on the allowlist is refused
 //! before a vault is resolved or a child is started. The allowlist is the server's construction
 //! profile (no delete, merge or rename) plus `get_constellation`. The server runs with write
-//! consent off: the WebView answers before each write whether it waits for the person, with the
-//! policy the ACP chat uses, and a write that waits is held here with its exact arguments. The
+//! consent off: the turn asks the one rule of `agent-writes` before each write whether it waits for the
+//! person, and a write that waits is held here with its exact arguments. The
 //! card's Apply names the held write's id and this module sends what it held, nothing the WebView
 //! sends back.
 //!
@@ -39,6 +39,7 @@ pub(crate) mod code_reach;
 mod connected_folder;
 #[cfg(test)]
 pub(crate) mod tests;
+mod turn_undo;
 
 pub(crate) use agent_folder::AgentFolder;
 pub(crate) use connected_folder::folder_to_connect;

@@ -23,7 +23,7 @@ import {
 } from "@/widgets/app-nav-rail";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { useChangedFileCount } from "@/widgets/git-repository";
-import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useArrivingManifest, useDataSourceMode, useLocalVault, useMapAddress, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import {
   folderMappingRun,
   isMappingActive,
@@ -58,12 +58,12 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
+import { FolderScreen } from "./FolderScreen";
 import { useSteadyFolderShape } from "./use-steady-folder-shape";
 import { beginMapNavigation, cancelMapNavigation, landMapNavigationFocus, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
-import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
-import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
+import { TeachFolderFollower } from "@/views/teach-ai";
 import { useForYouCount } from "@/views/for-you";
 import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
@@ -99,6 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         */}
         <LibraryRoundsProvider>
           <LibraryFolderMirror />
+          <TeachFolderFollower />
           <ShellColumn>{children}</ShellColumn>
         </LibraryRoundsProvider>
       </AppUpdateProvider>
@@ -121,6 +122,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     [openNewFolder],
   );
   const folderScope = useVaultSessionIdentityScope();
+  const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
@@ -158,7 +160,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     >
       <PaneNavigationContext.Provider value={paneNavigation}>
         <VaultRouteIdentityBoundary pathname={pathname}>
-          {children}
+          <FolderScreen pathname={pathname} busy={automationsBusy ? AUTOMATIONS_BUSY : undefined}>{children}</FolderScreen>
         </VaultRouteIdentityBoundary>
       </PaneNavigationContext.Provider>
     </ShellFrame>
@@ -288,10 +290,7 @@ function AppNavRailSlot() {
   useEffect(() => rememberAppScreen(address.pathname, address.searchString), [address]);
   const dataSourceMode = useDataSourceMode();
   const vault = useLocalVault("example", "handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
-  const readingContext = useMapReadingContext(vault.handle);
-  const mapReturnAddress = !isMapCanvasRoute(pathname) && readingContext.selectedId
-    ? topologyReturnAddress(readingContext.selectedId)
-    : undefined;
+  const mapAddress = useMapAddress();
   /*
    * The Projects door opens the selected project when there is one. The rail, its shortcut and the
    * mobile tab bar all read this hook, or they disagree about where one destination leads.
@@ -344,7 +343,7 @@ function AppNavRailSlot() {
     onBlockedByOverlay: () => {
       toast.show(tShortcutRows("navBlockedByOverlay"), "info");
     },
-    addressOverrides: { map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}) },
+    addressOverrides: { map: mapAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}) },
     visible: desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations,
   });
 
@@ -363,9 +362,7 @@ function AppNavRailSlot() {
         meaningRunId={meaningRunId}
         settingsSlot={utilityTier}
         hidden={railHidden}
-        contextAddresses={
-          { map: mapReturnAddress }
-        }
+        contextAddresses={{ map: mapAddress }}
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
         forYouCount={forYouCount}

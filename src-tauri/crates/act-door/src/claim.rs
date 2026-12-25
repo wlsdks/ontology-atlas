@@ -4,10 +4,10 @@ use atlas_contract::Act;
 use confined_files::Place;
 
 /// What a change holds until it ends. Two changes whose claims meet never run at once.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Claim(Held);
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Held {
     Act(&'static str),
     Repository(Place),

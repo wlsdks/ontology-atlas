@@ -37,6 +37,8 @@ export interface FixRunShown {
   leftOut?: FixRun['leftOut'];
   reason?: string;
   verdict?: FixRun['verdict'];
+  /** The fixing conversation can be opened: this app session holds one. */
+  hasConversation: boolean;
 }
 
 /** The presses the lens hands to the fix loop. */
@@ -95,8 +97,9 @@ export function useWorkaroundsFixLoop({
 
   const runs = useMemo(
     () =>
-      state.runs.map(({ conversations: _conversations, startedAt, ...run }) => ({
+      state.runs.map(({ conversations, startedAt, ...run }) => ({
         ...run,
+        hasConversation: conversations.fixing !== undefined,
         minutes: Math.max(0, Math.floor((nowMs - startedAt) / MINUTE_MS)),
       })),
     [state.runs, nowMs],
@@ -123,30 +126,45 @@ export function useWorkaroundsFixLoop({
   };
 }
 
-/** The fix conversation the agent dock seats, and what the dock tells the loop about it. */
-export interface ShownFixConversation {
+/** A fix conversation a map draws, and what that tells the loop about it. */
+export interface DrawnFixConversation {
   conversation: FixConversation;
   branch: string;
+  onTurnStarted: () => null;
   onTurnEnded: (end: FixTurnEnd) => void;
   onTurnStopChange: (stop: (() => void) | null) => void;
   onRequestSent: (nonce: number) => void;
-  hide: () => void;
 }
 
 /** Handlers stay the same per conversation, since a parked panel keeps the ones it last had. */
-const handlersOf = new Map<string, Pick<ShownFixConversation, 'onTurnEnded' | 'onTurnStopChange' | 'onRequestSent'>>();
-function handlers(fixId: string, stage: FixStage) {
-  const key = `${stage}:${fixId}`;
+const handlersOf = new Map<string, Omit<DrawnFixConversation, 'conversation' | 'branch'>>();
+function handlers(key: string) {
   let held = handlersOf.get(key);
   if (!held) {
     held = {
-      onTurnEnded: (end) => fixRuns.turnEnded(fixId, stage, end),
-      onTurnStopChange: (stop) => fixRuns.stopChanged(fixId, stage, stop),
-      onRequestSent: (nonce) => fixRuns.requestSent(fixId, stage, nonce),
+      onTurnStarted: () => {
+        fixRuns.turnStarted(key);
+        return null;
+      },
+      onTurnEnded: (end) => fixRuns.turnEnded(key, end),
+      onTurnStopChange: (stop) => fixRuns.stopChanged(key, stop),
+      onRequestSent: (nonce) => fixRuns.requestSent(key, nonce),
     };
     handlersOf.set(key, held);
   }
   return held;
+}
+
+/** Before the map's dock opens to the conversation `key`: a fix's own takes it, and any other takes it from a fix. */
+export function seatConversation(key: string): void {
+  const run = fixRuns.read().runs.find(({ conversations }) => Object.values(conversations).some((held) => held.key === key));
+  if (run) fixRuns.show(run.branch);
+  else fixRuns.hide();
+}
+
+function drawn(run: FixRun, stage: FixStage): DrawnFixConversation | null {
+  const conversation = run.conversations[stage];
+  return conversation ? { conversation, branch: run.branch, ...handlers(conversation.key) } : null;
 }
 
 /**
@@ -163,11 +181,44 @@ export function seatAsker(door: AppAddress, fixId: string | null): boolean {
   return fixRuns.read().shown?.fixId === fixId;
 }
 
-export function useShownFixConversation(): ShownFixConversation | null {
-  const state = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
-  const shown = state.shown;
-  const run = shown ? state.runs.find((candidate) => candidate.branch === shown.fixId) : undefined;
-  const conversation = shown ? run?.conversations[shown.stage] : undefined;
-  if (!shown || !run || !conversation || run.phase === 'result' || run.phase === 'startFailed') return null;
-  return { conversation, branch: run.branch, ...handlers(shown.fixId, shown.stage), hide: fixRuns.hide };
+/**
+ * The fix conversation the agent dock seats, with its way out. It stays through its turn's end, the
+ * check and the result: only a press takes it away, or the fix's own end.
+ */
+export function useShownFixConversation(): (DrawnFixConversation & { hide: () => void }) | null {
+  const { runs, shown } = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
+  useEffect(() => fixRuns.mapLeft, []);
+  const run = shown ? runs.find((candidate) => candidate.branch === shown.fixId) : undefined;
+  if (!shown || !run || run.phase === 'startFailed') return null;
+  const seated = drawn(run, shown.stage);
+  return seated && { ...seated, hide: fixRuns.hide };
+}
+
+/**
+ * The checks under way, which the map runs out of sight while its dock shows something else. One being
+ * readied is not among them: to draw the check before it starts an agent in a worktree that is gone.
+ */
+export function useFixChecksUnderWay(): readonly DrawnFixConversation[] {
+  const { runs } = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
+  return useMemo(() => runs.flatMap((run) => (run.phase === 'checking' && !run.conversations.checking?.isOver ? (drawn(run, 'checking') ?? []) : [])), [runs]);
+}
+
+/**
+ * Opens the map's dock once for each press that asks for a fix's conversation, also for one pressed
+ * before the map was left. `openDock` is null while the map has no agent to show it with.
+ */
+export function useDockForFix(openDock: (() => void) | null): void {
+  const { opensDock } = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
+  useEffect(() => {
+    if (!opensDock || !openDock) return;
+    openDock();
+    fixRuns.dockOpened();
+  }, [opensDock, openDock]);
+}
+
+/** A request pressed for the map's own conversation, by its nonce, takes the dock from a fix. */
+export function useMapRequestTakesDock(nonce: number | null): void {
+  useEffect(() => {
+    if (nonce !== null) fixRuns.hide();
+  }, [nonce]);
 }

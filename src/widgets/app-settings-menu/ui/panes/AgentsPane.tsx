@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { KeyRound, Plug } from 'lucide-react';
-import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
 import { AgentDefaultsSettings } from '../pane-settings/AgentDefaultsSettings';

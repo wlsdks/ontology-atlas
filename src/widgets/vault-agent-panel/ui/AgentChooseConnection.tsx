@@ -11,7 +11,7 @@ import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-cha
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { Disclosure } from '@/shared/ui';
-import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
+import { ChatChoice } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { AgentFirstWords } from './AgentFirstWords';
@@ -65,40 +65,40 @@ export function AgentChooseConnection({ open, chips, onPrefill }: { open: boolea
         {onShow ? <AgentSetupCard runtimeId={CLAUDE} onReady={openChat} onOpenChat={openChat} opensOnRequest /> : null}
         <Disclosure summary={tSetup('card.other')} summaryTestId="vault-agent-other-ways">
           <div className="mt-2 flex flex-col gap-2">
-            <button
-              type="button"
+            <ChatChoice
               data-testid="vault-agent-open-settings"
               aria-label={t('choose.key')}
-              onPointerMove={followChoicePointer}
-              onClick={() => void navigate(AGENTS_MODELS_ADDRESS)}
-              className={CHAT_CHOICE_CLASS}
-            >
-              <ChatChoiceFace glyph={<KeyRound size={ICON_SIZE.md} aria-hidden />} label={t('choose.key')} detail={t('choose.keyLine')} tone="neutral" wraps />
-            </button>
-            <button
-              type="button"
+              onChoose={() => void navigate(AGENTS_MODELS_ADDRESS)}
+              glyph={<KeyRound size={ICON_SIZE.md} aria-hidden />}
+              label={t('choose.key')}
+              detail={t('choose.keyLine')}
+              tone="neutral"
+              wraps
+            />
+            <ChatChoice
               data-testid="vault-agent-use-local"
               aria-label={t('choose.local')}
-              onPointerMove={followChoicePointer}
-              onClick={() => void navigate(AGENTS_MODELS_ADDRESS)}
-              className={CHAT_CHOICE_CLASS}
-            >
-              <ChatChoiceFace glyph={<Cpu size={ICON_SIZE.md} aria-hidden />} label={t('choose.local')} detail={t('choose.localLine')} tone="neutral" wraps />
-            </button>
+              onChoose={() => void navigate(AGENTS_MODELS_ADDRESS)}
+              glyph={<Cpu size={ICON_SIZE.md} aria-hidden />}
+              label={t('choose.local')}
+              detail={t('choose.localLine')}
+              tone="neutral"
+              wraps
+            />
             {codexNeedsNode ? (
-              <button
-                type="button"
+              <ChatChoice
                 data-testid="vault-agent-codex-set-up"
                 aria-label={tSetup('codex.setUp')}
-                onPointerMove={followChoicePointer}
-                onClick={() => {
+                onChoose={() => {
                   selectOnAgentsPage(CODEX);
                   void navigate(AGENTS_CHAT_ADDRESS);
                 }}
-                className={CHAT_CHOICE_CLASS}
-              >
-                <ChatChoiceFace glyph={<SquareTerminal size={ICON_SIZE.md} aria-hidden />} label={tSetup('codex.setUp')} detail={tSetup('codex.needsNode')} tone="neutral" wraps />
-              </button>
+                glyph={<SquareTerminal size={ICON_SIZE.md} aria-hidden />}
+                label={tSetup('codex.setUp')}
+                detail={tSetup('codex.needsNode')}
+                tone="neutral"
+                wraps
+              />
             ) : (
               // Codex signs in only from the terminal for now, so it gets the sentence and no press that cannot finish.
               <p data-testid="vault-agent-codex-terminal" className="flex min-w-0 items-start gap-2 px-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">

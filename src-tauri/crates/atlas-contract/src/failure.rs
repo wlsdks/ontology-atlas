@@ -48,7 +48,7 @@ pub struct OperationFailure {
 /// The kebab-case word a caller reads when an operation did not happen, and whose move it is.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no code a caller could read",
-    note = "a failure is an enum with `#[lists_codes] impl FailureCode`, or `Infallible` when there is none"
+    note = "[R-ERR-5] a failure is an enum with `#[lists_codes] impl FailureCode`, or `Infallible` when there is none"
 )]
 pub trait FailureCode {
     fn code(&self) -> &'static str;

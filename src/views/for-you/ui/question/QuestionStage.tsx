@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Button } from '@/shared/ui';
 import { LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/acp-chat-panel';
 
@@ -212,7 +213,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
         {holdsWords ? (
           // Keyed apart from Record, so a focused Record never turns into Discard under the next Enter; a double
           // click's second press must not reach the words of the item that takes this one's place.
-          <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) onDiscard(); }}>
+          <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={firstPress(onDiscard)}>
             {t('answer.discard')}
           </Button>
         ) : done}

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
+import { caretAfterText } from "@/shared/lib/focus-intent/caret-after-text";
+
 import { useEscapeLayer } from "./escape-layers";
 
 const FOCUSABLE_SELECTOR =
@@ -84,7 +86,9 @@ export function useDialogFocusTrap<T extends HTMLElement>({
       );
 
     if (initialFocus === "first") {
-      (focusables()[0] ?? container).focus({ preventScroll: true });
+      const first = focusables()[0] ?? container;
+      first.focus({ preventScroll: true });
+      caretAfterText(first);
     } else if (initialFocus === "container" || !container.contains(active)) {
       container.focus({ preventScroll: true });
     }

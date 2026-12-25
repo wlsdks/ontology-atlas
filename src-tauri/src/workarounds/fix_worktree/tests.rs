@@ -411,9 +411,9 @@ fn a_start_that_cannot_write_its_files_is_taken_back() {
         super::pinned_args(&scene.repo, &made.worktree).unwrap()[0].replace("--git-dir=", "");
     let index_lock = Path::new(&index_lock).join("index.lock");
     fs::write(&index_lock, "").unwrap();
-    assert!(made.fill().is_err());
+    assert!(made.fill(&turn).is_err());
     fs::remove_file(index_lock).unwrap();
-    made.fill().unwrap();
+    made.fill(&turn).unwrap();
     assert_eq!(
         fs::read_to_string(made.worktree.join("a.ts")).unwrap(),
         "one\n"
@@ -424,6 +424,48 @@ fn a_start_that_cannot_write_its_files_is_taken_back() {
     assert_eq!(fs::read_dir(fixes).unwrap().count(), 0);
     assert!(!made.worktree.exists() && !scene.has_branch(&made.branch));
     assert!(starts.known_repository_of(&made.branch).is_err());
+}
+
+/// The repository is free while the files are written, and the wait for it again can last.
+#[test]
+fn a_start_that_somebody_worked_in_meanwhile_is_not_taken_back() {
+    let commits = |scene: &Scene, worktree: &Path| {
+        fs::write(worktree.join("theirs.ts"), "theirs\n").unwrap();
+        scene.git_in(worktree, &["add", "theirs.ts"]);
+        scene.git_in(worktree, &["commit", "--quiet", "-m", "theirs"]);
+    };
+    let writes = |_: &Scene, worktree: &Path| {
+        fs::write(worktree.join("theirs.ts"), "theirs\n").unwrap();
+    };
+    for work in [&commits as &dyn Fn(&Scene, &Path), &writes] {
+        let scene = Scene::new();
+        let turn = turn_in(&scene.repo);
+        let (starts, fixes) = (&scene.starts, &scene.fixes);
+        let made = super::make_in(&turn, starts, fixes, &scene.repo, FOLDER, SHAPE).unwrap();
+        made.fill(&turn).unwrap();
+        work(&scene, &made.worktree);
+        let tip = scene.git(&["rev-parse", &made.branch]);
+
+        made.take_back(&turn);
+        let kept = fs::read_to_string(made.worktree.join("theirs.ts"));
+        assert_eq!(kept.unwrap(), "theirs\n");
+        assert_eq!(scene.git(&["rev-parse", &made.branch]), tip);
+    }
+}
+
+#[test]
+fn a_start_with_no_file_yet_is_taken_back_with_its_settings() {
+    let scene = Scene::new();
+    let turn = turn_in(&scene.repo);
+    let (starts, fixes) = (&scene.starts, &scene.fixes);
+    let made = super::make_in(&turn, starts, fixes, &scene.repo, FOLDER, SHAPE).unwrap();
+    made.take_back(&turn);
+    assert!(!made.worktree.exists() && !scene.has_branch(&made.branch));
+    assert!(
+        !scene
+            .git(&["config", "--local", "--list"])
+            .contains(&made.branch)
+    );
 }
 
 /// Git writes CR LF on Windows, which no commit holds.

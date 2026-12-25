@@ -28,7 +28,9 @@ Needs input), and the waiting count stays on its tile.
   been read. While one is still being read and no row waits, the page shows its reading mark; when one
   could not be read, a line names it and links to the screen that shows why.
 - While Review holds something, the page with nothing waiting says how many instead and opens Review;
-  the rail's count stays what waits here.
+  the rail's count stays what waits here. Concepts whose cited code could not be compared (a history cut
+  short, a connected folder out of reach) keep the calm sentence away too: the page says how many and
+  opens Review, which says why.
 - From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
   (`?concept=<slug>`, dropped from the address once the row is open).
 - Read the queue on the left, from the title bar to the window's foot, in four groups with their

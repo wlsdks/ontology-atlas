@@ -52,7 +52,7 @@ which is cheap exactly because today's code already passes.
 | **R-NAME-2** | A file or folder is named for what it owns. Never a kind (`utils`, `helpers`, `common`, `misc`, `types`, `manager`) and never a label (`v2`, `new`, `old`, `tmp`, an option letter) | Kept from `architecture.md:34-41`, which is prose today. Rejected: allowing `types.rs` per module (it becomes the file every change touches); a version in a name (allowed only for a data format's own version) | architecture test over paths: "`vault/vectors/types.rs` is named for a kind: name it for what its types describe" |
 | **R-NAME-3** | A module with children is `name.rs` beside `name/`. No new `mod.rs` | Twenty open tabs called `mod.rs` tell a person nothing, and a search for a module's name should find its file. Rejected: `mod.rs` everywhere (the older form); leaving both (two answers to one question) | architecture test: "new `mod.rs`: write `name.rs` beside the folder". A list that only shrinks for the 69 that exist |
 | **R-NAME-4** | An operation's name is snake_case, at least two words, **subject first**. A query or a fetch is a noun phrase for what it returns (`listening_ports`, `git_history`); it never starts with `get_`, `read_`, `list_` or `fetch_`. An act is `<target>_<verb>` (`dev_server_end`, `worktree_remove`) | Subject first sorts a domain's operations together in the catalogue, in a diff and in an agent's tool list, and today's largest families already do it (1.1). A query's kind is known from its trait, so a verb in front adds nothing and `read_` would suggest I/O a query never does. Rejected: verb first (`end_dev_server`), which scatters one subject over the alphabet; a dotted form (`agent.ports`), which is not a Rust identifier and would change today's names | test T4 in the generator: "`get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" |
-| **R-NAME-5** | An act's last word is one of a closed list of verbs, each with one meaning: `start`, `end` (a program or an agent); `add`, `remove` (a thing in Git or on disk); `write` (a vault file); `set`, `clear` (a setting); `grant`, `withdraw` (consent); `prompt`, `cancel`, `answer` (a turn and its requests); `pause`, `resume` (a run); `report` (a task agent's one report); `seen`, `dismiss` (Atlas's own view); `put_back` (undo of a removal) | One verb, one meaning (`architecture.md:90-94`), made checkable. An agent choosing among tools reads the verb first, so `stop`, `kill`, `end` and `terminate` for one thing is four chances to pick wrong. Rejected: free verbs with review; a verb per authority class (too coarse: `set` and `grant` differ in what the person is asked) | T4: "`dev_server_kill` ends in `kill`, which is not an act verb: use `end`, or add the verb to `ACT_VERBS` in `atlas-contract` with its one meaning" |
+| **R-NAME-5** | Withdrawn: a closed list of verbs for an act's last word. The four acts that exist are named `work_status_cleanup`, `work_status_cleanup_put_back`, `server_stop` and `fix_worktree_delete`, none of them by such a verb, and what each does is clear from its name and its summary. One meaning for one verb stays `architecture.md`'s, held by review | | |
 | **R-NAME-6** | An operation's types are named from its name: the type `ListeningPorts`, its input `ListeningPortsInput`, its failures `ListeningPortsFailure`. Its output is a domain noun (`PortRow`) | The scaffold writes them, a reader finds them without a search, and the generated TypeScript gets the same names for free. Rejected: `Request` and `Response` suffixes (they describe transport, and one operation has four transports); free naming | T4: "`ListeningPorts::NAME` is `agent_port_list`: name the type `AgentPortList`" |
 | **R-NAME-7** | A failure code names what is wrong as `<thing>-<state>` (`agent-unknown`, `worktree-dirty`). It never contains `error`, `failed` or `invalid` alone and never names a remedy. That it is kebab-case, unique and not a door-level code is errors.md's (R-ERR-2) | The page turns a code into a sentence and an agent reads the code first; "what is wrong" is stable while "what to do" changes with the caller. Kept from `coded_error.rs:1-4` (at `abd83933b4`). The shape of a failure is `errors.md`'s | the catalogue suite (testing.md): "`ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" |
 | **R-NAME-8** | A topic is an UpperCamel noun for the facts it covers (`Machine`, `Worktrees`); a stream is the singular of what flows (`conversation`). Nothing is announced to the page by a named event | A signal is declared only through `topics!` (invariant I7). The seven event names of today are the old road; a new one is a second way to do one thing. Rejected: keeping named events for "small" notices, which is how seven of them appeared | architecture test: "`emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`". A list that only shrinks for the 8 |
@@ -81,15 +81,15 @@ page words for the code     messages: failure.agent-unknown   (four locales)
 One name, spelled by rule in each place. A person who knows `listening_ports` can write every other
 line of this table without opening a file, and so can an agent.
 
-The package's worked example, `dev_server_end`, follows R-NAME-5: the glossary says a program
-*ends*, and `stop` is reserved for the stop acts as a group.
+The act that stops a dev server is `server_stop`, which is what its button says. The glossary keeps
+*end* for an agent and its conversation.
 
 ### 1.4 Names that already exist
 
 The package keeps a command's name when it moves behind the dispatcher, so that no page call and no
-browser fake changes. So R-NAME-4 and R-NAME-5 bind an operation **created** after the check lands.
+browser fake changes. So R-NAME-4 binds an operation **created** after the check lands.
 A moved command keeps its name on a committed list (`read_vault_text_file` stays). Renaming one is a
-separate, optional change with its own pull request; nothing forces it. The list only shrinks.
+separate, optional change with its own pull request; nothing forces it.
 
 ---
 
@@ -129,7 +129,7 @@ file. What can be checked is the shape.
 
 | Id | Rule | Why, and what was rejected | Held by, and what it prints |
 |---|---|---|---|
-| **R-SIZE-1** | A file over 800 lines is on a committed list by name, with one line saying why it is one job. The count only falls | Splitting for length produces files that must be read together anyway. A named list makes each long file a decision someone made. Rejected: a hard cap (it would force exactly the split the rule file forbids); no rule (16 files in the app crate are over the line and nothing notes a seventeenth) | ratchet R9: "`x.rs` crossed 800 lines: split it by job (`architecture.md`, 'When to split a file'), or add it to the list with its one-sentence job" |
+| **R-SIZE-1** | A file over 800 lines is one job, or it is split by job, never by length | Splitting for length produces files that must be read together anyway. Rejected: a hard cap (it would force exactly the split the rule file forbids); a committed list of long files (it asks for the same split, one file later) | review; `pnpm review:facts` says which files crossed the line |
 | **R-SIZE-2** | Withdrawn: stated by R-NAME-16 (one operation, wholly in one file) | | |
 | **R-SIZE-3** | A function takes at most seven arguments | More than seven is a missing type. This is clippy's own default, on today because CI denies warnings | `clippy::too_many_arguments` (enforced; VERIFIED `windows-beta-check.yml`, the clippy steps, `-D warnings`) |
 | **R-SIZE-4** | An operation's definition, as an agent receives it, stays under its byte budget | A long tool definition is paid for by every turn that is offered it | the generator test, against Q36 |
@@ -211,22 +211,22 @@ behaviour behind a variable).
 
 ## 7. The checks a person or an agent runs
 
-One loop, in this order. Each step is a command that exists today unless marked *new*.
+One loop, in this order. Each step is a command that exists today.
 
 | When | Command | What it answers |
 |---|---|---|
-| before writing | `pnpm catalogue:find <word>` (*new*) | does this operation exist already? |
-| before writing | `pnpm rules:for <path…>` (*new*) | which rules of the rulebook bind these paths, with their ids |
-| to start | `pnpm operation:new …` and its siblings (*new*) | the files, the one list line, and what is left to fill in |
+| before writing | `pnpm catalogue:find <word>` | does this operation exist already? |
+| before writing | `pnpm architecture:check -- --rule <id>` | what a rule says, and where it is argued |
+| to start | `pnpm operation:new …`; its siblings come with S17 and S23 ([ai-extension.md](../ai-extension.md), section 5.2) | the files, the one list line, and what is left to fill in |
 | while editing | `cargo check -p <crate>`, `cargo test -p <crate> <name>`, `tsc` on the project | seconds (`testing.md`, "Cadence") |
 | when the change is whole | `pnpm checks:changed -- --run` | the checks this change maps to, skipping what already passed on the same inputs |
 | before the pull request | `pnpm review:facts` | which files grew, which crossed 800 lines |
-| before the pull request | `pnpm catalogue:check` (*new*) | are the generated files current, and the command that makes them so |
+| before the pull request | `pnpm catalogue:check` | are the generated files current, and the command that makes them so |
 | on push | the pre-push hook: typecheck, lint, scripts, `family_boundary` | 14 s at the median (M6) |
 
 | Id | Rule | Why, and what was rejected | Held by, and what it prints |
 |---|---|---|---|
-| **R-CHECK-1** | Every check that holds a rule prints the rule's id first: `[R-NAME-4] …` | A person or an agent who meets a failure can look the rule up, and a script can tell which rules have a check. Rejected: ids only in documents (the failure and the rule then drift apart) | a test of the rulebook itself: every rule marked enforced or ratcheted has exactly one check that prints its id, and every id a check prints is in the rulebook: "check prints `[R-NAME-40]`, which the rulebook does not hold" |
+| **R-CHECK-1** | Every check that holds a rule prints the rule's id first: `[R-NAME-4] …` | A person or an agent who meets a failure can look the rule up, and a script can tell which rules have a check. Rejected: ids only in documents (the failure and the rule then drift apart) | a test of the rulebook itself: every rule marked enforced or ratcheted has a check that prints its id, no rule is planned for a slice that is over, and every id a check prints is in the rulebook: "check prints `[R-NAME-40]`, which the rulebook does not hold" |
 | **R-CHECK-2** | A pull request that adds an operation, an agent program, a provider or a playbook is made from its scaffold | The scaffold is the only place where the file list of budget Q24 is kept true. Rejected: a written checklist (it goes stale, and the always-loaded instructions have 3 bytes left, M11) | T15 |
 | **R-CHECK-3** | Withdrawn: stated by R-TEST-14 ([testing.md](testing.md), section 8), which owns how a check is proven | | |
 | **R-CHECK-4** | The pull request names the rule ids it touches when it adds an opt-out, a list entry or a switch | These are the three places a rule can be weakened quietly. Rejected: naming every rule that applies (noise that nobody reads) | `pnpm review:facts` lists new `#[expect]` lines, new entries on any committed list and new switches; a person reads that list. It sees `#[allow(`, `#[expect(` and either one inside `cfg_attr` (`scripts/harness/weakened-checks.mjs`), so the one opt-out form R-LINT-2 allows too |
@@ -242,7 +242,7 @@ across every boundary, applied by a generator and never by hand.
 |---|---|---|
 | Rust to the page | an operation's name | `listening_ports` in Rust and on the wire; `listeningPorts` as the generated TypeScript function. Nobody types the second form (T2) |
 | Rust to an agent | the same name | `listening_ports` as the tool's name, with the `SUMMARY` and the field docs (R-DOC-2) |
-| Rust to the act log | the same name | a query never appears there; `dev_server_end` appears exactly as declared |
+| Rust to the act log | the same name | a query never appears there; `server_stop` appears exactly as declared |
 | a failure to a person | a code | `agent-unknown` on every wire; the page's message key is the code |
 | a failure to an agent | the same code | plus one fixed English line from the operation's file |
 | a file on disk | a setting, a log line | field names follow the wire rule of validation-and-config.md, section 4 |

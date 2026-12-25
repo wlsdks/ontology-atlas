@@ -332,7 +332,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const detailScroll = useKeptScroll(rootPath && selectedDocument && `${rootPath}:organization:detail:${selectedDocument.slug}`);
 
   const agent = useOrganizationAgent(rootPath);
-  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const owner = `organization:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);

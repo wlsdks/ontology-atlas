@@ -134,7 +134,9 @@
       "copy": "复制",
       "copied": "已复制",
       "copyFailed": "无法复制",
-      "saveAsNew": "另存为新文档"
+      "saveAsNew": "另存为新文档",
+      "cannotSave": "文档已不在文件夹中，或无法再作为概念读取，因此无法保存。关闭之前请先复制你写的内容。",
+      "discard": "放弃我写的内容"
     },
     "saveIdentityUid": "这一行（uid）是文档的永久 ID，即使重命名也能认出它，所以不能修改。请恢复 uid 这一行，或只删除这一行再保存，Atlas 会写入正确的 ID。",
     "saveIdentityHistory": "这一行（merged_uids）记录了被合并进来的文档，所以不能在这里编辑。恢复这一行后就能保存。",

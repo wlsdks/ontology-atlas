@@ -152,7 +152,7 @@ pub(crate) struct Made<'starts> {
 }
 
 impl Made<'_> {
-    pub(crate) fn fill(&self) -> Result<(), String> {
+    pub(crate) fn fill(&self, turn: &Turn) -> Result<(), String> {
         let [record, worktree] = pinned_args(&self.repo_root, &self.worktree)?;
         let holds = ["ls-tree", "--name-only", &self.base_commit];
         let is_empty = git_ok(&self.repo_root, LocalRun::Read, &holds, "add")?.is_empty();
@@ -164,7 +164,7 @@ impl Made<'_> {
             &checkout
         };
         let args = [&[record.as_str(), &worktree], writes].concat();
-        git_ok(&self.repo_root, LocalRun::Write, &args, "add").map(drop)
+        git_ok(&self.repo_root, LocalRun::Write(turn), &args, "add").map(drop)
     }
 
     /// What is counted here is what the agent finds in the worktree.
@@ -181,10 +181,10 @@ impl Made<'_> {
     }
 
     /// Every file is there: from here on it is a fix.
-    pub(crate) fn finish(&self, _: &Turn) -> Result<(), String> {
+    pub(crate) fn finish(&self, turn: &Turn) -> Result<(), String> {
         let name = format!("branch.{}.{STARTING_KEY}", self.branch);
         let unset = ["config", "--local", "--unset", &name];
-        git_ok(&self.repo_root, LocalRun::Write, &unset, "mark").map(drop)
+        git_ok(&self.repo_root, LocalRun::Write(turn), &unset, "mark").map(drop)
     }
 
     /// `brief` is the fixing conversation's first message.
@@ -198,17 +198,43 @@ impl Made<'_> {
         }
     }
 
-    /// Nobody wrote in it, so it goes with all it holds.
-    pub(crate) fn take_back(&self, _: &Turn) {
-        let path = self.worktree.to_string_lossy();
-        let removal = ["worktree", "remove", "--force", &path];
-        let _ = git(&self.repo_root, LocalRun::Write, &removal);
-        let deletion = ["branch", "-D", &self.branch];
-        let _ = git(&self.repo_root, LocalRun::Write, &deletion);
+    /// Others may have worked in it while the files were written. With a commit or a change of
+    /// theirs it stays, as a start that stopped: the list says what it holds and offers to delete it.
+    pub(crate) fn take_back(&self, turn: &Turn) {
+        if !self.goes_without_loss(turn) {
+            return;
+        }
+        let reference = format!("refs/heads/{}", self.branch);
+        let deletion = ["update-ref", "-d", &reference, &self.base_commit];
+        if git(&self.repo_root, LocalRun::Write(turn), &deletion).is_ok_and(|run| run.ok) {
+            unmark(turn, &self.repo_root, &self.branch);
+        }
         if let Some(folder) = self.worktree.parent() {
             remove_empty(folder);
         }
         self.under_way.starts.forget(&self.branch);
+    }
+
+    /// Removes the worktree when nothing is lost by it; Git refuses one with a change in it.
+    fn goes_without_loss(&self, turn: &Turn) -> bool {
+        let tip = head_commit(&self.worktree);
+        if tip.as_ref() != Ok(&self.base_commit) {
+            return false;
+        }
+        let path = self.worktree.to_string_lossy();
+        // Without its files, every one of them counts as a change.
+        let removal: &[&str] = if self.holds_no_file() {
+            &["worktree", "remove", "--force", &path]
+        } else {
+            &["worktree", "remove", &path]
+        };
+        git(&self.repo_root, LocalRun::Write(turn), removal).is_ok_and(|run| run.ok)
+    }
+
+    fn holds_no_file(&self) -> bool {
+        fs::read_dir(&self.worktree).is_ok_and(|mut inside| {
+            inside.all(|entry| entry.is_ok_and(|entry| entry.file_name() == ".git"))
+        })
     }
 }
 
@@ -314,14 +340,21 @@ pub(crate) fn make_in<'starts>(
         &made.base_commit,
     ];
     // The settings stand before the branch: one without them Atlas would not recognise.
-    mark(repo_root, &made.branch, place_id, shape, &made.base_commit)
-        .and_then(|()| git_ok(repo_root, LocalRun::Write, &add, "add"))
-        .inspect_err(|_| {
-            if let Some(folder) = made.worktree.parent() {
-                remove_empty(folder);
-            }
-            unmark(repo_root, &made.branch);
-        })?;
+    mark(
+        turn,
+        repo_root,
+        &made.branch,
+        place_id,
+        shape,
+        &made.base_commit,
+    )
+    .and_then(|()| git_ok(repo_root, LocalRun::Write(turn), &add, "add"))
+    .inspect_err(|_| {
+        if let Some(folder) = made.worktree.parent() {
+            remove_empty(folder);
+        }
+        unmark(turn, repo_root, &made.branch);
+    })?;
     starts.remember(&made.branch, repo_root);
     Ok(made)
 }
@@ -337,7 +370,7 @@ pub(crate) fn start_in(
     shape: &str,
 ) -> Result<FixStarted, String> {
     let made = make_in(turn, starts, fixes_root, repo_root, place_id, shape)?;
-    made.fill()?;
+    made.fill(turn)?;
     made.finish(turn)?;
     Ok(made.started(String::new()))
 }
@@ -372,6 +405,7 @@ fn free_name(
 
 /// Writes the settings that make the branch a fix Atlas recognises, one that is starting.
 fn mark(
+    turn: &Turn,
     repo_root: &Path,
     branch: &str,
     place_id: &str,
@@ -387,7 +421,7 @@ fn mark(
         let name = format!("branch.{branch}.{key}");
         git_ok(
             repo_root,
-            LocalRun::Write,
+            LocalRun::Write(turn),
             &["config", "--local", &name, value],
             "mark",
         )?;

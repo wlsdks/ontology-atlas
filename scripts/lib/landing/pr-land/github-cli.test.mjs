@@ -28,3 +28,31 @@ describe('what a gh reply means', () => {
     assert.deepEqual(protectionFrom(readOutcome('{"contexts":["Unit · Contract"]}')).contexts, ['Unit · Contract']);
   });
 });
+
+describe('a pull request read while the connection drops', () => {
+  const dropped = new Error('gh pr view 7 failed: Post "https://api.github.com/graphql": dial tcp 192.0.2.1:443: connect: operation timed out');
+  const readPr = (answers) => {
+    const waited = [];
+    const run = () => {
+      const answer = answers.length > 1 ? answers.shift() : answers[0];
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+    return { waited, read: () => createGithub('owner/repo', run, (seconds) => waited.push(seconds)).readPr(7) };
+  };
+
+  it('is asked for again, and stops when the connection stays away', () => {
+    const back = readPr([dropped, dropped, '{"number":7}']);
+    assert.deepEqual(back.read(), { number: 7 });
+    assert.deepEqual(back.waited, [5, 15]);
+    const gone = readPr([dropped]);
+    assert.throws(gone.read, /dial tcp/);
+    assert.equal(gone.waited.length, 4);
+  });
+
+  it('is not asked for again when GitHub answered', () => {
+    const refused = readPr([new Error('gh pr view 7 failed: Could not resolve to a PullRequest')]);
+    assert.throws(refused.read, /Could not resolve/);
+    assert.deepEqual(refused.waited, []);
+  });
+});

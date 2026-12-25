@@ -13,7 +13,7 @@ afterEach(() => chatWaits.reset());
 
 function arrive(folderRoot: string | null, door: AppAddress) {
   const open = vi.fn();
-  const hook = renderHook(({ root }) => useOpenWhereWaiting(root, door, open), { initialProps: { root: folderRoot } });
+  const hook = renderHook(({ root }) => useOpenWhereWaiting(root, door, open, false), { initialProps: { root: folderRoot } });
   return { open, hook };
 }
 
@@ -31,5 +31,35 @@ describe('useOpenWhereWaiting', () => {
     chatWaits.open('s:1', { agent: 'Claude', folderName: 'shop', folderRoot: '/shop', since: 1, door: MAP });
     expect(arrive('/other', MAP).open).not.toHaveBeenCalled();
     expect(arrive('/shop', LIBRARY).open).not.toHaveBeenCalled();
+  });
+
+  describe('a dock that its screen remembers', () => {
+    const FOLDER = { left: '/left', closed: '/closed' };
+    const visit = (root: string, isOpen: boolean) => {
+      const open = vi.fn();
+      const view = renderHook((shown: { root: string | null; isOpen: boolean | undefined }) => useOpenWhereWaiting(shown.root, MAP, open, shown.isOpen), {
+        initialProps: { root, isOpen } as { root: string | null; isOpen: boolean | undefined },
+      });
+      return { ...view, open };
+    };
+
+    it('opens again where it was left open, and not where the person closed it', () => {
+      visit(FOLDER.left, true).unmount();
+      const closing = visit(FOLDER.closed, true);
+      closing.rerender({ root: FOLDER.closed, isOpen: false });
+      closing.unmount();
+      expect(visit(FOLDER.left, false).open.mock.calls).toEqual([['leftOpen']]);
+      expect(visit(FOLDER.closed, false).open).not.toHaveBeenCalled();
+    });
+
+    it('keeps each folder’s own, also while the app keeps it closed for a moment', () => {
+      const view = visit('/one', true);
+      view.rerender({ root: '/one', isOpen: undefined });
+      view.rerender({ root: '/two', isOpen: true });
+      view.rerender({ root: '/two', isOpen: false });
+      view.unmount();
+      expect(visit('/one', false).open).toHaveBeenCalledOnce();
+      expect(visit('/two', false).open).not.toHaveBeenCalled();
+    });
   });
 });

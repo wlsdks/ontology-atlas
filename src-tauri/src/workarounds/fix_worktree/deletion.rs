@@ -3,7 +3,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
+use act_door::{Became, Claim, Cleared, OfferId, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -170,10 +170,11 @@ impl Performs<FixWorktreeDelete> for Fixes {
         }
         let mut aside = Vec::new();
         for folder in &seen.folders {
-            match Aside::of(cleared.turn(), folder) {
+            match Aside::of(cleared.turn(), cleared.press(), folder) {
                 Ok(folder) => aside.push(folder),
                 Err(error) => {
-                    log::warn!("a fix's folder kept its name: {}", error.kind());
+                    let (request, why) = (cleared.press(), error.kind());
+                    log::warn!("a fix's folder kept its name (request {request}): {why}");
                     aside.iter().for_each(Aside::put_back);
                     return Became::NotDone(FixDeleteFailure::InUse);
                 }
@@ -236,10 +237,11 @@ struct Aside<'seen> {
     files: &'seen Files,
     /// It had the name before, from a deletion that stopped on the way.
     had_the_name: bool,
+    press: OfferId,
 }
 
 impl<'seen> Aside<'seen> {
-    fn of(turn: &Turn, folder: &'seen Folder) -> io::Result<Self> {
+    fn of(turn: &Turn, press: OfferId, folder: &'seen Folder) -> io::Result<Self> {
         let had_the_name = is_being_deleted(&folder.path);
         let path = if had_the_name {
             folder.path.clone()
@@ -251,6 +253,7 @@ impl<'seen> Aside<'seen> {
             record: folder.record.clone(),
             files: &folder.files,
             had_the_name,
+            press,
         })
     }
 
@@ -265,7 +268,8 @@ impl<'seen> Aside<'seen> {
 
     fn put_back(&self) {
         if !self.had_the_name && put_back(&self.path, self.record.as_deref()).is_err() {
-            log::warn!("a fix's folder kept the name of one that is being deleted");
+            let request = self.press;
+            log::warn!("a fix's folder kept the name of one being deleted (request {request})");
         }
     }
 }
@@ -293,11 +297,11 @@ fn delete(folders: &[Aside<'_>]) -> Result<(), FixDeleteFailure> {
 }
 
 /// Only while it still points at the commit that was looked at.
-fn delete_branch(_: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
+fn delete_branch(turn: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
     let reference = format!("refs/heads/{}", place.branch);
     let is_there = || atlas_branches(&place.repo_root).map(|all| all.contains_key(&place.branch));
     let deleted = ["update-ref", "-d", &reference, tip];
-    match changed(&place.repo_root, &deleted, is_there) {
+    match changed(turn, &place.repo_root, &deleted, is_there) {
         Changed::Done | Changed::CannotTell(Ok(false)) => {}
         Changed::NotDone | Changed::CannotTell(Ok(true)) => return Became::NotDone(()),
         Changed::CannotTell(Err(_)) => return Became::Unknown,
@@ -305,6 +309,7 @@ fn delete_branch(_: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
     let section = format!("branch.{}", place.branch);
     // The branch is gone either way.
     let _ = changed(
+        turn,
         &place.repo_root,
         &["config", "--local", "--remove-section", &section],
         || (),
@@ -313,4 +318,4 @@ fn delete_branch(_: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

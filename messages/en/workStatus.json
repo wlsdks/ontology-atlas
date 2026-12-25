@@ -424,6 +424,31 @@
     "morePorts": "+{count}",
     "processes": "{count} programs"
   },
+  "disk": {
+    "heading": "Disk {total} GB",
+    "line": "About {size} GB of build output to clear",
+    "measuring": "Measuring build output",
+    "clear": "Clear",
+    "clearMore": "Clear {size} GB more",
+    "clearing": "Clearing build output",
+    "stop": "Stop",
+    "result": "{when} · Cleared build output, {size} GB more free",
+    "resultShort": "{when} · {size} GB more free",
+    "noGain": "Cleared, but free space did not grow",
+    "failed": "Build output could not be cleared",
+    "partly": "Some build output could not be deleted",
+    "nothing": "No build output to clear",
+    "cleanUp": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
+    "none": "No Cargo build output",
+    "note": {
+      "slower": "Your code and finished apps stay. Only the next build is slower.",
+      "startsOver": "Your code stays. The next build starts over.",
+      "stays": "Your code stays.",
+      "inUse": "All in use or just used. Your code and finished apps stay.",
+      "inUseMerged": "All in use or just used. Cleaning up worktrees keeps your code.",
+      "noGain": "Space can come back late, or other files were saved."
+    }
+  },
   "trees": {
     "unfinished": "Unfinished",
     "unchanged": "No changes",
@@ -536,6 +561,7 @@
       "limit": "{count} terminals are open, the most Atlas holds. End one to start another.",
       "timedOut": "The folder was not ready within 2 minutes, so Atlas stopped. Your text is still here.",
       "stopped": "You ended this while it was starting. Your text is still here.",
+      "repositoryBusy": "Another change of this repository was still going on after 30 seconds, so nothing was made. Your text is still here.",
       "folderGone": "The folder of this task is gone. Take it off the list and start a new task.",
       "busy": "The folder or Claude Code is still being prepared. Try again in a moment.",
       "agentRuns": "Claude Code already runs in another terminal of this task. Go on in that tab.",

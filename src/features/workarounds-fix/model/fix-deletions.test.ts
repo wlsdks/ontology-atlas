@@ -41,7 +41,7 @@ describe('deleting a fix', () => {
   it('asks with what is lost, and deletes only once it is confirmed', async () => {
     const { deletions, pressed, onGone, onLookAgain, now } = deletionsOf({ shown: SOME });
     await deletions.ask(FIX);
-    expect(now()).toEqual({ step: 'asking', loss: SOME });
+    expect(now()).toEqual({ step: 'asking', loss: SOME, isChanged: false });
     expect(pressed).not.toHaveBeenCalled();
 
     await Promise.all([deletions.confirm(FIX), deletions.confirm(FIX)]);
@@ -62,7 +62,6 @@ describe('deleting a fix', () => {
 
   it.each<[string, ActFake<Act>['press'], object, boolean]>([
     ['the branch stayed', () => done('branch-kept'), { step: 'branchKept' }, true],
-    ['it changed since', () => ({ refused: refusedWith('target-changed') }), { step: 'refused', code: 'target-changed' }, false],
     ['a part of it went', () => [{ kind: 'not-done', failure: refusedWith('fix-worktree-partly-deleted') }], { step: 'refused', code: 'fix-worktree-partly-deleted' }, false],
     ['nobody can tell', () => [{ kind: 'unknown' }], { step: 'unknown' }, false],
     ['the answer was lost', () => ({ refused: refusedWith('atlas-defect') }), { step: 'unknown' }, false],
@@ -73,6 +72,17 @@ describe('deleting a fix', () => {
     expect(now()).toEqual(said);
     expect(onGone).toHaveBeenCalledTimes(isGone ? 1 : 0);
     expect(onLookAgain).toHaveBeenCalledOnce();
+  });
+
+  it('asks again with what is there now when the fix changed after the question, and deletes nothing', async () => {
+    const { deletions, onGone, now, pressed } = deletionsOf({ press: () => ({ refused: refusedWith('target-changed') }) });
+    await deletions.ask(FIX);
+    expect(now()).toMatchObject({ step: 'asking', isChanged: false });
+    await deletions.confirm(FIX);
+    expect(now()).toMatchObject({ step: 'asking', isChanged: true });
+    expect(onGone).not.toHaveBeenCalled();
+    await deletions.confirm(FIX);
+    expect(pressed).toHaveBeenCalledTimes(2);
   });
 
   it('a refused look says why, and lets go of a fix that is no longer there', async () => {

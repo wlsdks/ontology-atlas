@@ -33,6 +33,7 @@
     "src/shared/lib/agent-undo/undo-turns.test.ts",
     "src/shared/lib/clipboard/copy-text.test.ts",
     "src/shared/lib/clipboard/use-copy-feedback.test.ts",
+    "src/shared/lib/connectors/connector-consent.test.ts",
     "src/shared/lib/connectors/machine-approvals.test.ts",
     "src/shared/lib/connectors/tauri-connector-secrets.test.ts",
     "src/shared/lib/desktop-shell/desktop-shell.test.ts",

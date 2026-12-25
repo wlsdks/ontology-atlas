@@ -338,7 +338,7 @@ impl DiskSource {
 /// way was planted since, and is refused: macOS refuses it during the open, and elsewhere on Unix
 /// the open handle says where it is.
 #[cfg(target_vendor = "apple")]
-fn open_in_place(real: &Path) -> io::Result<File> {
+pub(crate) fn open_in_place(real: &Path) -> io::Result<File> {
     use rustix::fs::{Mode, OFlags};
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
     Ok(File::from(rustix::fs::open(real, flags, Mode::empty())?))

@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import { isTrackedByUndo, isUndoReady } from '@/shared/lib/agent-undo';
+import type { HostedVerdict } from '@/shared/contract/vault';
+import { isUndoReady } from '@/shared/lib/agent-undo';
 import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
@@ -17,7 +18,7 @@ import { isCodeFolderLookup } from './code-folder-read';
 import { fixWorktreeEdit } from './fix-worktree-edit';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { refuseOpenAsk } from './refuse-open-ask';
-import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
+import { ASKS, writeVerdict } from './write-verdict';
 import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface PendingPermission {
@@ -103,6 +104,8 @@ export interface PermissionAskSession {
 interface Settled {
   optionId: string | null;
   whenSent?: () => void;
+  /** Nobody was asked because Ask before every write is off: switched on before it is sent, it asks. */
+  bySetting?: true;
 }
 
 const REFUSED: Settled = { optionId: null };
@@ -147,6 +150,7 @@ export function askPermission(
   const generation = generationRef.current;
   // A request that arrived while every write asked still shows its card after the switch.
   const withoutCardAtArrival = writesWithoutCardNow() && activeTurnRef.current?.investigation !== true;
+  const allowsOnce = request.options.filter((option) => option.kind === 'allow_once');
   const readOnlyTurn = activeTurnRef.current?.readOnly === true;
   const arrivalTurn = activeTurnRef.current;
   const activeStart = arrivalTurn?.start ?? null;
@@ -222,21 +226,21 @@ export function askPermission(
       // A screen's rule may still refuse or ask for a fitting document, never allow it unasked.
       if (organizationFits !== null && typeof decided === 'string') decided = null;
     }
-    // A file edit applies unasked only where the undo store copies it, by the store's own walk rules.
-    const editedPath = decided === null && withoutCardAtArrival && request.reviewKind === 'permission'
-      && request.toolKind === 'edit' && request.pathVerdict !== 'allow-inside-fix-worktree' ? request.filePath : null;
-    const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
+    const mayGoUnasked = decided === null && arrivalTurn !== null && !readOnlyTurn && withoutCardAtArrival && writesWithoutCardNow();
+    const ruled = mayGoUnasked && allowsOnce.length === 1
+      ? await writeVerdict(request, { vaultRoot, mcpServers, organizationFits, turn: arrivalTurn })
+      : ASKS;
     if (closed()) return REFUSED;
-    return presentDecided(decided, tracked, organizationFits, pageFits);
+    return presentDecided(decided, ruled, pageFits);
   };
-  const presentDecided = (decided: SettledDecision, tracked: boolean, organizationFits: string | null, pageFits: string | null) => new Promise<Settled>((resolve) => {
+  const presentDecided = (decided: SettledDecision, ruled: HostedVerdict, pageFits: string | null) => new Promise<Settled>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject, ...(decided.because ? { because: decided.because } : {}) });
       resolve(REFUSED);
       return;
     }
     const note = typeof decided === 'string' && request.reviewKind === 'permission' && origin.turn && !readOnlyTurn ? decided : null;
-    const allow = note !== null ? request.options.find((option) => option.kind === 'allow_once') : undefined;
+    const allow = note !== null ? allowsOnce[0] : undefined;
     if (note !== null && allow) {
       resolve({
         optionId: allow.optionId,
@@ -247,51 +251,44 @@ export function askPermission(
     // After the surface's own rule, so a round that refuses outside paths still refuses this one.
     const codeFolderAllow = decided === null && origin.turn
       && isCodeFolderLookup(request, hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null)
-      ? request.options.find((option) => option.kind === 'allow_once')
+      ? allowsOnce[0]
       : undefined;
     if (codeFolderAllow) {
       resolve({ optionId: codeFolderAllow.optionId });
       return;
     }
-    const planMode = modeCopyKey(choicesRef.current.currentModeId) === 'plan';
+    // Asked again here: the switch or the mode may have moved while Rust answered. A plan-mode turn
+    // runs nothing to apply.
+    const settingAllows = withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan';
     // In a fix's own worktree an edit applies without a card under the same setting as vault writes;
     // deleting the worktree undoes it, so it waits for no restore point.
-    const fixEdit = decided === null && origin.turn && !readOnlyTurn && withoutCardAtArrival
-      && writesWithoutCardNow() && !planMode ? fixWorktreeEdit(request) : null;
-    const fixAllow = fixEdit !== null ? request.options.find((option) => option.kind === 'allow_once') : undefined;
+    const fixEdit = decided === null && origin.turn && !readOnlyTurn && settingAllows ? fixWorktreeEdit(request) : null;
+    const fixAllow = fixEdit !== null ? allowsOnce[0] : undefined;
     if (fixEdit !== null && fixAllow) {
       resolve({
         optionId: fixAllow.optionId,
+        bySetting: true,
         whenSent: () => push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: fixEdit }),
       });
       return;
     }
-    // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.
-    const withoutCard = decided === null && origin.turn && !readOnlyTurn && tracked
-      ? standingApproval(request, {
-          enabled: withoutCardAtArrival && writesWithoutCardNow() && !planMode,
-          vaultRoot,
-          vaultMcpServerName: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null,
-          organizationFits,
-        })
-      : null;
+    const verdict = settingAllows ? ruled : ASKS;
     // Without a restore point a write applied unasked could not be taken back, so the turn asks and says why once.
-    const undoMissing = withoutCard !== null && origin.turn !== null && !isUndoReady(origin.turn.sessionId);
+    const undoMissing = verdict.kind !== 'asks' && origin.turn !== null && !isUndoReady(origin.turn.sessionId);
     if (undoMissing && arrivalTurn && !arrivalTurn.undoNoticeShown) {
       arrivalTurn.undoNoticeShown = true;
       push({ kind: 'notice', id: nextEventId(), text: 'undo-not-ready' });
     }
-    const overBudget = withoutCard?.removes != null && arrivalTurn !== null && !arrivalTurn.removalsAllowed
-      && arrivalTurn.removedConcepts.length >= REMOVALS_PER_TURN_WITHOUT_CARD;
-    if (withoutCard && !undoMissing && !overBudget) {
-      if (withoutCard.removes !== null) arrivalTurn?.removedConcepts.push(withoutCard.removes);
+    if (verdict.kind === 'applies' && !undoMissing) {
       const concept = request.reviewKind === 'ontology-write' ? readToolConceptArgument(request.rawInput) : null;
       resolve({
-        optionId: withoutCard.optionId,
+        optionId: allowsOnce[0].optionId,
+        bySetting: true,
         whenSent: () => {
+          if (verdict.removes !== null) arrivalTurn?.removedConcepts.push(verdict.removes);
           push(pageFits !== null
             ? { kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: pageFits }
-            : { kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target, ...(concept ? { concept } : {}) });
+            : { kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: verdict.target, ...(concept ? { concept } : {}) });
           if (request.reviewKind !== 'ontology-write') return;
           recordOntologyWrite('allowed', true);
           setApprovedOntologyWriteTracked(request);
@@ -299,8 +296,8 @@ export function askPermission(
       });
       return;
     }
-    const removing = overBudget && !undoMissing && withoutCard?.removes != null && arrivalTurn
-      ? { turn: arrivalTurn, slug: withoutCard.removes }
+    const removing = verdict.kind === 'asks-over-budget' && !undoMissing && arrivalTurn
+      ? { turn: arrivalTurn, slug: verdict.removes }
       : null;
     // One answer counts: a card already answered, refused or taken back hears no later press.
     let isSettled = false;
@@ -345,38 +342,44 @@ export function askPermission(
     setPending({
       request,
       origin,
-      ...(removing && withoutCard ? {
+      ...(removing ? {
         removals: {
           slugs: [...removing.turn.removedConcepts, removing.slug],
           allowRest: () => {
             removing.turn.removalsAllowed = true;
-            answer(withoutCard.optionId);
+            answer(allowsOnce[0].optionId);
           },
         },
       } : {}),
       resolve: answer,
     });
   });
-  const decide = async (): Promise<string | null> => {
-    const { optionId, whenSent } = await present();
-    const isAllowed = request.options.some((option) => option.optionId === optionId && option.kind.startsWith('allow'));
-    if (!isAllowed) return optionId;
-    // The turn's end or Stop refuses the ask through the same slot, and does not wait for the folder.
-    const isStopped = await new Promise<boolean>((resolve) => {
-      const stop = () => resolve(true);
-      pendingResolverRef.current = stop;
-      void beforeWrite(request.toolCallId, request.toolKind).finally(() => {
-        if (pendingResolverRef.current === stop) pendingResolverRef.current = null;
-        resolve(false);
-      });
+  // The turn's end or Stop refuses the ask through the same slot, and does not wait for the folder.
+  const isStoppedBeforeWrite = () => new Promise<boolean>((resolve) => {
+    const stop = () => resolve(true);
+    pendingResolverRef.current = stop;
+    void beforeWrite(request.toolCallId, request.toolKind).finally(() => {
+      if (pendingResolverRef.current === stop) pendingResolverRef.current = null;
+      resolve(closed());
     });
-    if (isStopped || closed()) {
-      if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
-      return null;
+  });
+  const decide = async (): Promise<string | null> => {
+    let settled = await present();
+    for (;;) {
+      const { optionId, bySetting, whenSent } = settled;
+      if (!request.options.some((option) => option.optionId === optionId && option.kind.startsWith('allow'))) return optionId;
+      if (await isStoppedBeforeWrite()) {
+        if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
+        return null;
+      }
+      if (!bySetting || writesWithoutCardNow()) {
+        noteAllowed(request);
+        whenSent?.();
+        return optionId;
+      }
+      // Switched on while the folder was read: this write asks too.
+      settled = await presentDecided({ ask: true }, ASKS, null);
     }
-    noteAllowed(request);
-    whenSent?.();
-    return optionId;
   };
   const answered = async (): Promise<string | null> => {
     const takeDown = () => {

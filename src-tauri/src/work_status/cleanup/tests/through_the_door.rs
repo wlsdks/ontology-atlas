@@ -13,6 +13,7 @@ use tokio::runtime::Builder;
 
 use super::*;
 use crate::acp::session::AcpSessions;
+use crate::act_crash_tests::Scene;
 use crate::compositions::cut_off_acts::operations::ActsCutOff;
 use crate::compositions::cut_off_acts::reads::Reads;
 use crate::git::{Part, claims_of};
@@ -72,6 +73,38 @@ impl Atlas {
     pub(super) fn ends(&self, offer: &Value) -> Vec<String> {
         let all = self.pressed(offer).unwrap();
         all.as_array().unwrap().iter().map(end_of).collect()
+    }
+}
+
+/// A merged worktree.
+pub(crate) fn removal_scene(door: Door) -> Scene {
+    let repo = Repo::new("crash-removal");
+    let path = repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<WorkStatusCleanup>(atlas.domain.clone());
+    Scene {
+        catalogue,
+        input: json!({ "repositoryPath": repo.main }),
+        flips: path,
+        keeps: Box::new((repo, atlas)),
+    }
+}
+
+/// A worktree that this Atlas removed, by a door of its own.
+pub(crate) fn put_back_scene(door: Door) -> Scene {
+    let repo = Repo::new("crash-put-back");
+    let path = repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing"]);
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<WorkStatusCleanupPutBack>(atlas.domain.clone());
+    Scene {
+        catalogue,
+        input: json!({ "removal": removal["id"] }),
+        flips: path,
+        keeps: Box::new((repo, atlas)),
     }
 }
 
@@ -316,7 +349,7 @@ fn a_removal_ended_on_the_way_is_unknown() {
     fs::create_dir(&stand_ins).unwrap();
     crate::test_git::stand_in::git_that_never_finishes(&stand_ins, "remove");
     let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(3));
-    let became = remove(Some("feat/one"), &seen);
+    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen);
     assert_eq!(became, act_door::Became::Unknown);
     assert!(path.exists());
 }

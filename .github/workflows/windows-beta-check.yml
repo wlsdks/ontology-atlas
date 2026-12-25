@@ -1,4 +1,7 @@
 name: Rust Checks
+# A run by hand that is not a whole one says so in its title, which `scripts/desktop/whole-rust-run.mjs`
+# reads: a release or `main` never takes it, green or red, for a whole run. Empty keeps GitHub's title.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.systems != 'all' && (inputs.systems != '' || !(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && format('Rust Checks of {0}', inputs.systems || 'no named system') || '' }}
 
 # Two kinds of run (2026-12-24):
 #
@@ -8,8 +11,9 @@ name: Rust Checks
 #   (`pnpm checks:changed -- --run`).
 # - A whole run tests and lints every crate on Windows and macOS, compares the goldens on Windows, and
 #   checks, lints and tests the app on Linux. It runs on `main` every four hours, unless a run already
-#   passed it on the same tree, and by hand: `gh workflow run windows-beta-check.yml --ref <branch>` for
-#   an author whose change needs Windows or macOS.
+#   passed it on the same tree. An author whose change needs one system starts that one by hand on the
+#   branch: `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows` (or `macos`,
+#   `linux`, two of them in quotes, or `all`).
 #
 # Nothing waits for a whole run and it holds no merge. `pnpm pr:land` and `pnpm main:health` name a red
 # one with what merged since the last green one, and a release needs a green one of its exact Git tree
@@ -51,16 +55,22 @@ on:
   schedule:
     - cron: "23 */4 * * *"
   workflow_dispatch:
+    inputs:
+      systems:
+        description: "On a branch: windows, macos, linux, two of them, or all. Empty on main and on a tag."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 # Each `check-main` run keeps a group of its own, so the next never cancels the one `pnpm pr:land`
-# reads, and it never cancels a manual run on main; pull requests and manual runs still cancel
-# their superseded runs. A running scheduled run is never cancelled, or slow runners would leave main
+# reads, and it never cancels a manual run on main; pull requests still cancel their superseded runs,
+# and a manual run the earlier one of the same ref and systems. A running scheduled run is never cancelled, or slow runners would leave main
 # without a verdict. One still waiting gives way to the next.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && format('main-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && format('main-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || format('{0} {1}', github.ref, inputs.systems) }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
@@ -151,7 +161,9 @@ jobs:
     outputs:
       crates: ${{ steps.impact.outputs.crates }}
       portable: ${{ steps.impact.outputs.portable }}
-      whole: ${{ steps.impact.outputs.whole }}
+      windows: ${{ steps.impact.outputs.windows }}
+      macos: ${{ steps.impact.outputs.macos }}
+      linux: ${{ steps.impact.outputs.linux }}
       run: ${{ steps.impact.outputs.run }}
     steps:
       - name: Checkout
@@ -190,10 +202,12 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           GREEN_COMMITS: ${{ steps.green.outputs.commits }}
+          SYSTEMS: ${{ inputs.systems }}
+          REF: ${{ github.ref }}
           RUSTUP_TOOLCHAIN: stable
         run: >-
           node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --green="$GREEN_COMMITS"
-          --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+          --systems="$SYSTEMS" --ref="$REF" --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
 
       # A release and `pnpm main:health` read the reused run from this step's name (`whole-rust-run.mjs`).
       - name: Reuse run ${{ steps.impact.outputs.run }}
@@ -214,8 +228,8 @@ jobs:
   # - Test and lint jobs place an empty stand-in for the sidecar: Tauri's `externalBin` needs the file
   #   to exist, and no test starts it (the MCP tests start the binary Cargo builds for them).
   #
-  # Only main saves a Rust cache, and every whole run of it saves each job's, so a pull request restores
-  # one at most a whole run old. `RUST_CRATES` is set on the cargo steps alone, never on a job:
+  # Only main saves a Rust cache, and every whole run of it saves each one a job has, so a pull request
+  # restores one at most a whole run old. `RUST_CRATES` is set on the cargo steps alone, never on a job:
   # `Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable it sees into its key, so a
   # job-level selection gave pull requests a key main never saved
   # (`tests/contract/ci-gates/rust-cache-refresh.contract.test.ts`).
@@ -282,7 +296,7 @@ jobs:
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
@@ -351,7 +365,7 @@ jobs:
   lint-rust-windows:
     name: Lint Rust on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
     # Cargo.lock change; clippy alone took 142 to 167 s inside the job it left)
@@ -397,7 +411,7 @@ jobs:
   test-rust-windows:
     name: Test Rust on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
     # budget: 1560s (estimated: the sum above; the three parts of 2026-12-24 took 11.2 minutes each on
     # average, which sums to about 20 on one machine)
@@ -425,12 +439,8 @@ jobs:
         with:
           toolchain: 1.100.1
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # No Rust cache here or in the app's check on Linux, because both cost more than they saved
+      # (`docs/improvements/checks/two-build-caches-cost-more-than-they-gave.md`).
 
       # The tests write thousands of small files in the temporary folder, which is on C:, the system
       # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
@@ -500,7 +510,7 @@ jobs:
   lint-rust-macos:
     name: Lint Rust on macOS
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
     runs-on: macos-15
     # budget: 320s (measured on 2026-12-24: 138 to 311 s)
     timeout-minutes: 15
@@ -539,7 +549,7 @@ jobs:
   test-rust-macos:
     name: Test Rust on macOS
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
     runs-on: macos-15
     # budget: 1280s (measured on 2026-12-24: 945 to 1279 s; a 15-minute limit cut it off twice before)
     timeout-minutes: 40
@@ -593,7 +603,7 @@ jobs:
   check-rust-linux:
     name: Check and lint the app on Linux
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
@@ -637,13 +647,8 @@ jobs:
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
             libssl-dev libxdo-dev libdbus-1-dev
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          shared-key: linux-app-check
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # No Rust cache here or in the Windows tests, because both cost more than they saved
+      # (`docs/improvements/checks/two-build-caches-cost-more-than-they-gave.md`).
 
       # Tauri's build script requires the `externalBin` file to exist; check and clippy never run it,
       # so an empty stand-in saves building the MCP program.

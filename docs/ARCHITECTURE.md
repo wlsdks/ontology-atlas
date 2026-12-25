@@ -47,6 +47,8 @@ stays in this file.
 │ ├─ /library                wiki: sources + pages       │
 │ ├─ /unknowns               compatibility → /changes    │
 │ │                          ?view=unverified            │
+│ ├─ /teach                  teach the AI a job, then    │
+│ │                          have it done                │
 │ ├─ /today                  what might break, what is   │
 │ │                          owed, what arrived          │
 │ ├─ /organization-map       an organization folder's    │
@@ -294,16 +296,16 @@ Every workspace crate states its kind and its domain in its manifest, under
   depends only on other foundation crates.
 - **rule**: pure rules over what foundation hands it, with no state between
   calls; it carries the family's lint file. It depends on foundation crates, and
-  on another rule crate only along the eleven edges `RULE_EDGES` lists, a list
-  that only shrinks.
+  on another rule crate only along the edges `RULE_EDGES` lists; a new one
+  needs its line there and its reason in the pull request.
 - **service**: state that lives while the app runs, and the topics that announce
   it. It depends on foundation and rule crates and never on another service
-  crate; services meet through a fact, a composition or a port. None exists yet.
+  crate; services meet through a fact, a composition or a port. The first are `machine-facts` and `turn-engine`.
 - **program**: the app (`ontology-atlas`) and the tool server (`mcp-server`)
   compose the rest; no program depends on another.
 
-A domain is one of the architecture's thirteen (`vault`, `library`,
-`connected-source`, `repository`, `hosted-sessions`, `machine`,
+A domain is one of the architecture's fourteen (`vault`, `library`,
+`organization`, `connected-source`, `repository`, `hosted-sessions`, `machine`,
 `conversations`, `standing-work`, `agent-setup`, `harness`,
 `consent-and-settings`, `record`, `shell`) or `shared`, for a crate that serves
 every domain and owns none of their facts.
@@ -386,9 +388,11 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
+| `agent-writes` | rule | conversations | `src-tauri/crates/agent-writes` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
+| `build-output` | rule | machine | `src-tauri/crates/build-output` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
 | `folder-answers` | rule | vault | `src-tauri/crates/folder-answers` |
 | `folder-views` | rule | vault | `src-tauri/crates/folder-views` |
@@ -452,6 +456,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
+| `/teach` | `_app` | yes | `src/app/routes/$locale/_app/teach.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
@@ -1486,13 +1491,19 @@ in a test browser that installs the faked app runtime). The bundled
                            Unverified tab (docs/specs/2026-12-19-nav-names-ade.md); other
                            parameters, `line` among them, travel with it, and `g q` opens the
                            same tab
+/teach                     where a person teaches the AI a job in an organization folder and has
+                           it done (docs/specs/2026-12-24-teach-the-ai-a-job.md). Only an
+                           organization folder shows it, first on its rail, and the app's `/`
+                           opens it there until a typed document exists; in any other folder
+                           the app moves to that folder's map
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a
                            few questions to ask and of whom, drafts waiting and sources not
                            yet read, and one field that keeps a typed sentence as a note,
                            all read from `organization_today`. Only an organization folder
-                           shows it, first on its rail, and the app's `/` opens it there; in
+                           shows it, after Teach the AI, and the app's `/` opens it there once
+                           a typed document exists; in
                            any other folder the address lands where an unknown one does
 /organization-map          an organization folder's documents as a graph to touch
                            (docs/specs/2026-12-04-organization-map.md): `organization_map`
@@ -1511,7 +1522,7 @@ in a test browser that installs the faked app runtime). The bundled
                            the address lands where an unknown one does
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
-                           Only an organization folder shows it, first on its rail; today it
+                           Only an organization folder shows it, after Flow on its rail; today it
                            shows the lede and how many documents of each type the folder
                            holds, a stage that opens Sources when it holds none, or the
                            open-a-folder stage with no folder open
@@ -1624,7 +1635,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs you (`/for-you`), Monitor (`/work-status`), Review and Git, then
-after another gap Agents (`/agents`, agent setup) (`RAIL_ORDER`, `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
+after another gap Agents (`/agents`, agent setup) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
@@ -1641,9 +1652,11 @@ files under `sources/` before any page is written, and no concept shows Wiki, Au
 Agents and Git, and the app's `/` opens the Wiki. A folder opened with nothing in it keeps the
 rail it opened with until the next opening (`useSteadyFolderShape`), so no tile leaves while
 someone adds documents. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`), Flow,
-Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Today, Map, Organization, Measures and Deliverables, and the app's
-`/` opens `/today` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
+`organization/` and no concept is an organization folder: its rail is Teach the AI (`/teach`), Today (`/today`), Map (`/organization-map`), Flow,
+Organization, Measures, Deliverables, Git, Agents and Automations, and the app's `/` opens `/today`. While no
+document carries one of the seven types, the rail is Teach the AI, Organization, Git and Agents, `/` opens `/teach`,
+and the tiles left out keep their addresses and `G` keys; the first typed document brings them at once. A folder change that leaves the person on a screen the new
+rail does not draw opens that folder's first screen with a notice (`src/app/providers/FolderScreen.tsx`). Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

@@ -147,6 +147,8 @@ programs:
     checks: []
   - command: node scripts/ci/classify-change.mjs
     checks: []
+  - command: node scripts/ci/date-unchanged-files.mjs
+    checks: []
   - command: node scripts/ci/prepush-times-record.mjs
     checks: []
   - command: node scripts/ci/program-inputs.mjs

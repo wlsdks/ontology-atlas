@@ -11,7 +11,6 @@ import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { useTypedDraft } from '@/shared/lib/navigation/unsaved-text';
 import { MOTION } from '@/shared/motion';
 import { turnRunsAway } from '../model/kept-panels';
 import { useCommandLeft } from '../model/use-command-left';
@@ -28,6 +27,7 @@ import {
   type MappingFiguresReader,
   type MappingRunDriver,
 } from '../model/use-mapping-run';
+import { useMessageBox } from '@/shared/lib/agent-chat/use-message-box';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { answererPicker, directProviderOf } from '@/shared/ui/agent-dock/answerer-picker';
 import { turnRequestOf } from '../model/turn-request';
@@ -47,6 +47,7 @@ import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
 import { turnTailOf } from './chat-panel/turn/turn-tail';
@@ -66,7 +67,6 @@ import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
-import { usePrefillSeating } from './chat-panel/composer/use-prefill-seating';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
 import { useTranscriptModel } from './chat-panel/transcript-pane/use-transcript-model';
@@ -147,6 +147,7 @@ export function AcpChatPanelBody({
   openingRequest,
   requestScopeKey,
   draftStore,
+  isBoxElsewhere = false,
   onOpeningRequestSent,
   onOpeningRequestRejected,
   onOpeningRequestUnsent,
@@ -329,12 +330,11 @@ export function AcpChatPanelBody({
   const doctor = useAgentDoctor(runtimeId, undefined, { pressSignIn: pressSignInRef });
   const showDoctor = Boolean(runtimeId);
 
-  const [restoredDraft] = useState(() => {
-    const restored = draftStore?.read() ?? { text: '', prefillNonce: null };
-    return { full: restored.text, prefillNonce: restored.prefillNonce, ...splitAppRequest(restored.text) };
+  const { box, arrivals, setBox, setDraft, seat, takeBack: takeWordsBack } = useMessageBox({
+    draftStore, prefillRequest, split: splitAppRequest, shownAt: isBoxElsewhere ? null : '',
   });
-  const [draft, setDraft] = useState(restoredDraft.lead);
-  const markTyped = useTypedDraft(draft, restoredDraft.prefillNonce === null && restoredDraft.lead !== '');
+  const { draft, request: seatedRequest } = box;
+  const seatedRequestWaiting = seatedRequest !== null;
 
   const { slashMatches, slashOpen, slashActiveIndex, slashMenuRef, setSlashDismissed, setSlashActive } =
     useSlashMenu({ draft, slashCommands });
@@ -357,16 +357,13 @@ export function AcpChatPanelBody({
   const mirrorRef = useRef<HTMLTextAreaElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
 
-  const { seatedDetail, setSeatedDetail, seatedRequestWaiting } = usePrefillSeating({
-    prefillRequest,
-    restoredDraft,
-    draft,
-    setDraft,
-    draftStore,
-    onDraftPresenceChange,
-  });
-
-  useReturnedQuestion({ failed, draft, setDraft, setSeatedDetail, markTyped });
+  const draftPresent = draft.trim() !== '';
+  // Its host reads the box again too when a request came or went beside words of the person's.
+  useEffect(() => {
+    onDraftPresenceChange?.(draftPresent);
+  }, [draftPresent, seatedRequest, onDraftPresenceChange]);
+  useEffect(() => () => onDraftPresenceChange?.(false), [onDraftPresenceChange]);
+  useReturnedQuestion({ failed: isBoxElsewhere ? null : failed, draft, setBox });
 
   const {
     pendingHeld,
@@ -415,8 +412,7 @@ export function AcpChatPanelBody({
     vaultRoot,
     status: sessionStatus,
     connectStopped,
-    setDraft,
-    setSeatedDetail,
+    setBox,
     sendAsPerson,
     setNextStepsDismissed,
     onTypedRequestChange,
@@ -452,7 +448,7 @@ export function AcpChatPanelBody({
   });
 
   /** The request waits in sight for an agent that starts, or starts again, or for another conversation of the folder to end. */
-  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'seatedDetail'>) => {
+  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request'>) => {
     returnHeld();
     setHeldRequest({ ...request, runtimeId, vaultRoot });
   }, [returnHeld, runtimeId, setHeldRequest, vaultRoot]);
@@ -463,12 +459,12 @@ export function AcpChatPanelBody({
     const request = t(`suggest.${suggestion.kind}.prompt`, suggestion.params);
     // A row whose slug fails the shape is read by the person before anything leaves.
     if (!isSendableSuggestion(suggestion)) {
-      setDraft(request);
+      seat(request);
       inputRef.current?.focus();
       return;
     }
     if (mustWait) {
-      holdRequest({ text: request, lead: request, seatedDetail: null });
+      holdRequest({ text: request, lead: request, request: null });
       return;
     }
     if (status !== 'ready') return;
@@ -512,23 +508,24 @@ export function AcpChatPanelBody({
 
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest });
   /* A request the app wrote for the person waits to be read and sent, so the caret goes to it. */
-  const seatedNonce = prefillRequest?.nonce ?? null;
   useEffect(() => {
-    if (seatedNonce !== null && seatedNonce !== restoredDraft.prefillNonce) requestComposerFocus();
-  }, [seatedNonce, restoredDraft.prefillNonce, requestComposerFocus]);
+    if (arrivals > 0) requestComposerFocus();
+  }, [arrivals, requestComposerFocus]);
 
+  /** A second press would hold the words that came back in the place of the request the first one held. */
+  const holdsBeforeReturned = heldRequest !== null && box.isReturned;
   const submit = useCallback(() => {
-    const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, seatedDetail, selected: selectedConcept });
+    if (holdsBeforeReturned) return;
+    const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept });
     if (!plan) return;
     setDraft('');
-    setSeatedDetail(null);
     if (plan.hold) {
-      holdRequest({ text: plan.text, lead: plan.lead, seatedDetail });
+      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
       return;
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, holdRequest, mustWait, seatedDetail, selectedConcept, sendAsPerson, sessionStatus, setNextStepsDismissed, setSeatedDetail]);
+  }, [connecting, draft, holdRequest, holdsBeforeReturned, mustWait, seatedRequest, selectedConcept, sendAsPerson, sessionStatus, setDraft, setNextStepsDismissed]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
@@ -749,7 +746,7 @@ export function AcpChatPanelBody({
     setPresentationSceneIndex,
     inputRef,
     setHistoryOpen,
-    setDraft,
+    seat,
     onMapIntent,
     onPresentationVisibilityChange,
     t,
@@ -1030,15 +1027,22 @@ export function AcpChatPanelBody({
           />
         ) : null}
 
-        {seatedDetail ? <SeatedDetailDisclosure t={t} detail={seatedDetail} /> : null}
+        <WordsAside
+          words={box.aside}
+          label={t('wordsAside.label')}
+          addLabel={t('wordsAside.add')}
+          onAdd={() => {
+            takeWordsBack();
+            requestComposerFocus();
+          }}
+        />
+        {seatedRequest?.detail ? <SeatedDetailDisclosure t={t} detail={seatedRequest.detail} /> : null}
         <ComposerInput
           t={t}
           inputRef={inputRef}
           mirrorRef={mirrorRef}
           draft={draft}
           setDraft={setDraft}
-          onTyped={markTyped}
-          setSeatedDetail={setSeatedDetail}
           composerFocused={composerFocused}
           setComposerFocused={setComposerFocused}
           composerSubject={composerSubject}
@@ -1106,7 +1110,7 @@ export function AcpChatPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting) || busy || draft.trim().length === 0}
+          sendDisabled={(!canSend && !connecting) || busy || holdsBeforeReturned || draft.trim().length === 0}
           onSend={submit}
         />
 

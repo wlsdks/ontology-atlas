@@ -29,6 +29,7 @@ members = [
   "crates/source-reads",
   "crates/meaning-findings",
   "crates/build-depth",
+  "crates/build-output",
   "crates/vault-validation",
   "crates/vault-edit",
   "crates/raw-source-text",
@@ -64,6 +65,7 @@ members = [
   "crates/source-rules",
   "crates/test-git-settings",
   "crates/turn-engine",
+  "crates/agent-writes",
   "crates/terminal-host",
   "crates/started-work",
 ]
@@ -250,8 +252,11 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
+agent-writes = { path = "crates/agent-writes" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
+# Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
+build-output = { path = "crates/build-output" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # The one owner of which processes run, for everything that shows them (`src/work_status/`).

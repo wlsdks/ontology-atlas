@@ -88,9 +88,12 @@ function allowancesFor(seedRounds: boolean): string {
   return serializeApprovals(entries);
 }
 
-/** Timestamps are built at page time so "today" and "yesterday" are the runner's, not the author's. */
+/** Timestamps are built at page time so the days are the runner's, not the author's. */
 const SEED_SCRIPT = `
   const day = (offsetDays, h, m, s = 0) => { const d = new Date(); d.setDate(d.getDate() + offsetDays); d.setHours(h, m, s, 0); return d; };
+  // Before 9:03 today's last pass would still lie ahead, so the seeded days then end on yesterday.
+  const shift = Date.now() < day(0, 9, 3).getTime() ? -1 : 0;
+  const past = (offsetDays, h, m, s) => day(offsetDays + shift, h, m, s);
   const iso = (d) => d.toISOString();
   const nextWeekday = (h, m) => {
     const d = day(1, h, m);
@@ -98,18 +101,18 @@ const SEED_SCRIPT = `
     return d;
   };
   const clock = {
-    "r-consistency": { createdAt: iso(day(-3, 9, 0)), lastPassAt: iso(day(0, 9, 0)), nextDueAt: iso(day(1, 9, 0)) },
-    "r-confluence": { createdAt: iso(day(-3, 9, 0)), lastPassAt: iso(day(0, 7, 30)), nextDueAt: iso(nextWeekday(7, 30)) },
+    "r-consistency": { createdAt: iso(past(-3, 9, 0)), lastPassAt: iso(past(0, 9, 0)), nextDueAt: iso(day(1, 9, 0)) },
+    "r-confluence": { createdAt: iso(past(-3, 9, 0)), lastPassAt: iso(past(0, 7, 30)), nextDueAt: iso(nextWeekday(7, 30)) },
   };
-  const rounds = { v: 1, rounds: definitions.map((round) => ({ ...round, ...clock[round.id] })), lastAway: { from: iso(day(-1, 18, 30)), to: iso(day(0, 9, 2)) } };
+  const rounds = { v: 1, rounds: definitions.map((round) => ({ ...round, ...clock[round.id] })), lastAway: { from: iso(past(-1, 18, 30)), to: iso(past(0, 9, 2)) } };
   const held = (id, d) => ({ v: 1, id, roundId: "r-consistency", roundName: "Pages still match", kind: "consistency", startedAt: iso(d), endedAt: iso(new Date(d.getTime() + 3000)), outcome: "held", checked: 4, stale: [], written: [], refused: [], called: [], agentTurns: 0, summary: "", trigger: "clock" });
   const ledger = [
-    held("p1", day(-1, 19, 0)),
-    held("p2", day(-1, 20, 0)),
-    { v: 1, id: "gap1", startedAt: iso(day(0, 1, 12)), endedAt: iso(day(0, 7, 28)), outcome: "asleep", checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 0, summary: "", trigger: "clock" },
-    { v: 1, id: "p3", roundId: "r-confluence", roundName: "Confluence", kind: "service", startedAt: iso(day(0, 7, 30)), endedAt: iso(day(0, 7, 33)), outcome: "redrafted", checked: 4, stale: [], written: ["sources/onboarding.md", "wiki/onboarding.md"], refused: ["mcp__confluence__create_page"], called: ["mcp__confluence__search"], agentTurns: 1, summary: "", trigger: "catch-up" },
-    { v: 1, id: "p4", roundId: "r-consistency", roundName: "Pages still match", kind: "consistency", startedAt: iso(day(0, 8, 0)), endedAt: iso(day(0, 8, 0, 4)), outcome: "stale", checked: 4, stale: ["wiki/design-system"], written: [], refused: [], called: [], agentTurns: 0, summary: "", trigger: "catch-up" },
-    held("p5", day(0, 9, 0)),
+    held("p1", past(-1, 19, 0)),
+    held("p2", past(-1, 20, 0)),
+    { v: 1, id: "gap1", startedAt: iso(past(0, 1, 12)), endedAt: iso(past(0, 7, 28)), outcome: "asleep", checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 0, summary: "", trigger: "clock" },
+    { v: 1, id: "p3", roundId: "r-confluence", roundName: "Confluence", kind: "service", startedAt: iso(past(0, 7, 30)), endedAt: iso(past(0, 7, 33)), outcome: "redrafted", checked: 4, stale: [], written: ["sources/onboarding.md", "wiki/onboarding.md"], refused: ["mcp__confluence__create_page"], called: ["mcp__confluence__search"], agentTurns: 1, summary: "", trigger: "catch-up" },
+    { v: 1, id: "p4", roundId: "r-consistency", roundName: "Pages still match", kind: "consistency", startedAt: iso(past(0, 8, 0)), endedAt: iso(past(0, 8, 0, 4)), outcome: "stale", checked: 4, stale: ["wiki/design-system"], written: [], refused: [], called: [], agentTurns: 0, summary: "", trigger: "catch-up" },
+    held("p5", past(0, 9, 0)),
   ];
   files[".ontology-atlas/rounds.json"] = JSON.stringify(rounds, null, 2) + "\\n";
   files[".ontology-atlas/rounds-ledger.jsonl"] = ledger.map((e) => JSON.stringify(e)).join("\\n") + "\\n";

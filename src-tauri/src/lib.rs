@@ -20,6 +20,9 @@ use tauri::{Manager, RunEvent};
 use test_git_settings as _;
 
 mod acp;
+#[cfg(test)]
+#[cfg(unix)]
+mod act_crash_tests;
 mod agent_files;
 mod agent_setup;
 mod agent_undo;
@@ -123,6 +126,7 @@ fn register_operations<R: tauri::Runtime>(
         &workarounds::fix_worktree::deletion::Fixes::of(app),
     );
     features::register(app, catalogue);
+    organization::operations::register(catalogue, &organization::reads::Reads);
     compositions::cut_off_acts::operations::register(
         catalogue,
         &compositions::cut_off_acts::reads::Reads::through(
@@ -599,6 +603,7 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
+            organization::jobs::organization_keep_job_answer,
             vault::commands::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
@@ -791,6 +796,8 @@ pub fn run() {
     app.run(|app_handle, event| {
         let door = app_handle.state::<act_door::Door>();
         let cut_short = shut_down(shutdown_for(&event), &door, || {
+            // First, so that a delete under way ends before its next file and not with the drain's limit.
+            work_status::build_output::stop_on_exit(app_handle);
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
             vault::launch::stop_all_on_exit();
@@ -977,6 +984,25 @@ mod shutdown_tests {
         );
         assert!(!stopped);
         assert!(!crate::blocking::is_closing());
+    }
+
+    /// The door is closed before this closure and drained after it. The tests of build output prove what
+    /// this does to a delete under way.
+    #[test]
+    fn a_quit_cuts_a_clear_before_it_ends_anything_else() {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod shutdown_tests {")
+            .expect("the shutdown tests follow the code they pin");
+        let lines = code.lines().map(str::trim);
+        let code: String = lines.filter(|line| !line.starts_with("//")).collect();
+        let first = [
+            "shutdown_for(&event), &door, || {",
+            "work_status::build_output::stop_on_exit(app_handle);",
+        ];
+        assert!(
+            code.contains(&first.concat()),
+            "a quit leaves a clear running"
+        );
     }
 
     /// The three commands that install need the running app, so their hold on a quit is pinned in

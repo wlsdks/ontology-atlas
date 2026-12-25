@@ -3,10 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
-use act_door::Turns;
+use act_door::{Claim, Turns};
+use atlas_contract::FailureCode;
 use workaround_count::FixStarted;
 
-use super::briefs::{self, FixBrief};
+use super::briefs::{self, FixBrief, Install};
 use super::count::{self, Concepts, CountCache};
 use super::fix_check::FixVerdicts;
 use super::fix_worktree::{self, FixStarts};
@@ -53,7 +54,12 @@ impl Starter<'_> {
             branch: made.branch(),
         };
         let brief = fix.told_by(briefs::fix, &concepts, self.counted);
-        let filled = brief.and_then(|brief| made.fill().map(|()| brief));
+        let filled = brief.and_then(|brief| {
+            // Only of what is new: others change the repository while the files are written.
+            let turn = self.turns.wait([Claim::file(made.worktree())]);
+            let turn = turn.map_err(|refused| refused.code().to_string())?;
+            made.fill(&turn).map(|()| brief)
+        });
         // Without a turn it stays as a start that stopped, which the list says and offers to delete.
         let (_running, turn) = turn_told(&self.turns, &repo_root)?;
         let brief = filled
@@ -127,6 +133,7 @@ impl Task<'_> {
             findings: &place.findings,
             worktree: &worktree.to_string_lossy(),
             branch,
+            install: Install::of(worktree),
         }))
     }
 }

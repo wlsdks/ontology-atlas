@@ -1,6 +1,8 @@
 // What the panel holds: closing = stopping · the scope sheet comes first · the reflow contract.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
+import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
+import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -170,6 +172,11 @@ beforeEach(() => {
   codeReach.finalizedAt = null;
 });
 
+let draftStore = createChatDraftStore(null);
+beforeEach(() => {
+  draftStore = createChatDraftStore(null);
+});
+
 function renderPanel(overrides: Partial<PanelProps> = {}) {
   return render(panelElement(overrides));
 }
@@ -192,6 +199,7 @@ function panelElement(overrides: Partial<PanelProps> = {}) {
           visibleNodeCount: 12,
         }}
         onFocusNode={vi.fn()}
+        draftStore={draftStore}
         {...overrides}
       />
     </IntlProvider>
@@ -563,13 +571,15 @@ describe('VaultAgentPanel', () => {
     native.setupPlan = FROM_NOTHING;
     vi.mocked(runAgentTurn).mockClear();
     loadQueueFolder();
-    const onWaitingDraft = vi.fn();
-    renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never, onWaitingDraft });
+    const waiting = () => draftStore.read().box.draft;
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of' }, prefillNonce: null });
+    renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never });
     const box = await screen.findByTestId<HTMLTextAreaElement>('vault-agent-input');
-    expect(onWaitingDraft, 'an empty box would erase a kept draft').not.toHaveBeenCalled();
+    expect(box, 'the words the dock kept').toHaveValue('Which parts of');
     fireEvent.click(screen.getAllByTestId('agent-first-words-chip')[0]!);
     expect(box.value).toContain('결제 처리');
-    expect(onWaitingDraft).toHaveBeenLastCalledWith(box.value);
+    expect(waiting()).toBe(box.value);
+    expect(screen.getByTestId('chat-words-aside')).toHaveTextContent('Which parts of');
     expect(screen.getByTestId('vault-agent-send')).toBeDisabled();
     expect(screen.getByTestId('vault-agent-seat')).toHaveTextContent(messages.vaultAgentPanel.locked.draftWaits);
 
@@ -578,7 +588,9 @@ describe('VaultAgentPanel', () => {
     expect(setUp, 'Enter goes to the press that makes someone ready').toHaveFocus();
     expect(runAgentTurn).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: '' } });
-    expect(onWaitingDraft).toHaveBeenLastCalledWith('');
+    expect(box, 'the chip’s sentence is gone, so the person’s own are back').toHaveValue('Which parts of');
+    fireEvent.change(box, { target: { value: '' } });
+    expect(waiting()).toBe('');
     secrets.stored = true;
   });
 

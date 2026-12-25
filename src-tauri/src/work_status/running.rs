@@ -15,6 +15,7 @@ use crate::acp::session::{AcpSessions, HostedAgent};
 
 use super::agent_processes::agents_told;
 use super::agent_roll::Agents;
+use super::build_output::BuildOutput;
 #[cfg(not(windows))]
 use super::cleanup::removed::{LastRemoval, last_removal_of};
 use super::load::script_name::script_name;
@@ -76,6 +77,7 @@ pub(crate) struct Running {
     agents: Arc<dyn AtlasAgents>,
     machine: MachineFacts,
     pub(super) stops: Stops,
+    pub(super) build_output: BuildOutput,
     pub(super) data_folder: Option<PathBuf>,
     #[cfg(not(windows))]
     pub(super) last_removal: LastRemoval,
@@ -90,6 +92,7 @@ impl Running {
             agents: Arc::new(app.clone()),
             machine: machine_of(app),
             stops: Stops::on_this_computer(),
+            build_output: BuildOutput::of(app),
             data_folder: app.path().app_data_dir().ok(),
             #[cfg(not(windows))]
             last_removal: last_removal_of(app),

@@ -1,14 +1,14 @@
 import { selectedConceptLine, type SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
-import type { HeldRequest, SeatedDetail, SessionState } from '../chat-panel-props';
+import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
+import type { HeldRequest, SessionState } from '../chat-panel-props';
 
 /**
  * What a draft sends: the lead the person sees, or, while the seated lead is untouched, the whole
  * request it stands for, and otherwise the edited lead followed by the seated detail.
  */
-export function seatedRequestText(lead: string, seatedDetail: SeatedDetail | null): string {
-  return seatedDetail
-    ? (lead === seatedDetail.lead ? seatedDetail.full : `${lead}\n\n${seatedDetail.detail}`)
-    : lead;
+export function seatedRequestText(lead: string, request: SeatedRequest | null): string {
+  if (!request?.detail) return lead;
+  return lead === request.lead ? request.full : `${lead}\n\n${request.detail}`;
 }
 
 /**
@@ -22,21 +22,21 @@ export function planSubmit({
   status,
   connecting,
   mustWait = false,
-  seatedDetail,
+  request,
   selected = null,
 }: {
   draft: string;
   status: SessionState['status'];
   connecting: boolean;
   mustWait?: boolean;
-  seatedDetail: SeatedDetail | null;
+  request: SeatedRequest | null;
   selected?: SelectedConcept | null;
 }): { lead: string; text: string; hold: boolean } | null {
   const lead = draft.trim();
   if (!lead || (status !== 'ready' && !connecting && !mustWait)) return null;
-  const text = selected && !seatedDetail && !lead.startsWith('/')
+  const text = selected && !request?.detail && !lead.startsWith('/')
     ? `${lead}\n\n${selectedConceptLine(selected)}`
-    : seatedRequestText(lead, seatedDetail);
+    : seatedRequestText(lead, request);
   return { lead, text, hold: mustWait || status !== 'ready' };
 }
 

@@ -61,7 +61,7 @@ describe('an act asked in two calls', () => {
     app({ press: () => running.promise });
     const made = await offered();
     const both = [press(made), press(made)];
-    expect(asked()).toEqual(['offer', 'press']);
+    expect(asked(), '[R-PAGE-16] two presses of one offer are one call').toEqual(['offer', 'press']);
     running.resolve([done('Emma')]);
     const [first, second] = await Promise.all(both);
     expect(second).toBe(first);
@@ -79,7 +79,7 @@ describe('what a press leaves open', () => {
         throw new Error('the reply could not cross');
       },
     });
-    expect(await press(await offered())).toEqual({ kind: 'unknown' });
+    expect(await press(await offered()), '[R-PAGE-19] a press whose answer was lost is unknown').toEqual({ kind: 'unknown' });
     expect(labelled).toEqual(['Emma']);
   });
 

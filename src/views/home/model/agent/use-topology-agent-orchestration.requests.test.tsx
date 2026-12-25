@@ -27,7 +27,8 @@ beforeEach(() => {
   conversations.reset();
 });
 
-const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent, fixKey }: { agent: boolean; fixKey: string | null }) => {
+const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent, fixKey, folder = FOLDER }: { agent: boolean; fixKey: string | null; folder?: string }) => {
+  const [prepared, setPrepared] = useState<{ text: string } | null>(null);
   const [request, setRequest] = useState<Request>(null);
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   const [frameOpen, setFrameOpen] = useState(false);
@@ -44,7 +45,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
   const [runtimes] = useState([runtime]);
   const runtimeNow = agent ? runtime : null;
   const orchestration = useTopologyAgentOrchestration({
-    setOntologySearchOpen: noop, setVaultAgentPrefill: noop, setRouteState: noop, agentDockTouchedRef, agentDockDefaultOpen: false,
+    setOntologySearchOpen: noop, setVaultAgentPrefill: setPrepared, setRouteState: noop, agentDockTouchedRef, agentDockDefaultOpen: false,
     routeState: { askIntent: null, askBusinessFlow }, codeReaderRoom: { state: 'none', withdraw: noop },
     topologyIndexPresentation: { handleIndexTabExpand: noop }, topologyPreferences: { businessFlowRequestText: 'Explain the main flows.' }, topologyAuthoring: { setCreateNodeOpen: noop },
     homeWorkbenchController: {
@@ -56,11 +57,11 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
       requestedAcpRuntimeRef, setAcpRuntimeId: noop, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId: setPending, pendingAgentChatRuntimeId: pending,
     },
     topologyGraphProjection: { realmTitle: null, ontologyMapGraph: { nodes: [] } },
-    topologyVaultReadModel: { selectedOntologyNode: null, spotlightOn: false, gitVaultPath: FOLDER, tAgent: (key: string) => key, vaultConceptGaps: [], vault },
+    topologyVaultReadModel: { selectedOntologyNode: null, spotlightOn: false, gitVaultPath: folder, tAgent: (key: string) => key, vaultConceptGaps: [], vault },
   } as unknown as Options);
   useMapRequestsGivenBack({ vaultRoot: FOLDER, runtimeId: runtimeNow?.id ?? null, fixKey, request, setRequest });
-  return { ...orchestration, request, frameOpen, mounted, keyOpen };
-}, { initialProps: { agent: ready, fixKey: null as string | null } });
+  return { ...orchestration, prepared, request, frameOpen, mounted, keyOpen };
+}, { initialProps: { agent: ready, fixKey: null } as { agent: boolean; fixKey: string | null; folder?: string } });
 
 const send = (text: string) => act(async () => {
   requestAgentChat('claude-acp', text, FOLDER, 'send');
@@ -104,6 +105,14 @@ it('gives a waiting request back when a fix takes the dock, which would hide it'
   expect(told()).toEqual([['connectStopped.body', 'Find the owners.']]);
   map.rerender({ agent: true, fixKey: null });
   expect(map.result.current.request).toBeNull();
+});
+
+it('takes a request prepared for one folder’s chat away as another opens', async () => {
+  const map = openMap(true);
+  act(() => map.result.current.askAgentAboutMissingName('Refunds'));
+  expect(map.result.current.prepared).not.toBeNull();
+  map.rerender({ agent: true, fixKey: null, folder: '/other' });
+  expect(map.result.current.prepared).toBeNull();
 });
 
 it.each([

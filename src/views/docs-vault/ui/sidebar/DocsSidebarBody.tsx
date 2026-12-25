@@ -33,7 +33,7 @@ import {
   type DocsTreeSearch,
   type DocsTreeSort,
 } from "@/widgets/docs-vault";
-import { useOntologyInsight, useOpenVaultRevisionState, useRecentNotes } from "@/features/vault-ontology";
+import { useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, type ToReviewCounts } from "@/features/vault-ontology";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
@@ -90,7 +90,9 @@ function useDocumentNameFilter(query: string): HeldAnswerState<DocsTreeSearch> {
 }
 
 export interface DocsSidebarBodyProps {
-  reviewCount: number;
+  toReview: ToReviewCounts | null;
+  /** Stands over every row of the list: the documents that left the folder with words never saved. */
+  above?: ReactNode;
   pinnedSlugs: string[];
   recentSlugs: string[];
   selectedSlug: string | null;
@@ -215,7 +217,8 @@ function OrderOption({
 }
 
 export function DocsSidebarBody({
-  reviewCount,
+  toReview,
+  above,
   pinnedSlugs,
   recentSlugs,
   selectedSlug,
@@ -529,7 +532,8 @@ export function DocsSidebarBody({
       ) : null}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <ReviewQueueSection count={reviewCount} t={t} />
+        {above}
+        <ReviewQueueSection toReview={toReview} t={t} />
         {/* Drawn before Git has answered and with nothing to list, so the tree below never moves when dates arrive. */}
         {docsBySlug.size > 0 ? (
           <section className="flex-none border-b border-[color:var(--color-overlay-2)] pb-1">

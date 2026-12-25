@@ -1,4 +1,4 @@
-import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
+import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/hidden-character';
 import { FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX } from '@/shared/lib/open-vault/evidence-protocol';
 
 import { asRecord } from '../adapter-json';

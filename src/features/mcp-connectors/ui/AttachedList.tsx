@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { Checkbox, IconButton, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { badgeClass } from '@/shared/ui/badge-class';
+import { controlClass } from '@/shared/ui/control-class';
 import { readConnectorAddress } from '@/shared/lib/connectors/connector-address';
 import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/shared/lib/connectors/connector-record';
 
 import { connectorPlace } from '../model/connector-place';
+import { lineOf, lineProblem } from '../model/connector-line';
 import { ownRefs } from '../model/connector-secrets';
 import { coversValue, markSubject, whatRuns } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
@@ -40,6 +42,8 @@ export function AttachedList({
   onToggle,
   onAllow,
   onOpenDetail,
+  onRename,
+  onChangeLine,
   testIdPrefix,
   countStatedAbove,
 }: {
@@ -55,6 +59,8 @@ export function AttachedList({
   onToggle: (connector: ConnectorRecord, enabled: boolean) => void;
   onAllow: (connector: ConnectorRecord) => void;
   onOpenDetail: (connector: ConnectorRecord) => void;
+  onRename: (connector: ConnectorRecord) => void;
+  onChangeLine: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
   countStatedAbove?: boolean;
 }) {
@@ -105,6 +111,27 @@ export function AttachedList({
         const isAllowed = allowedHere(connector);
         const mayTurnOn = problems.length === 0 && !awaitsKeychain && (isAllowed || isShown || !coversValue(connector));
         const collides = registeredNames.has(connector.name.trim());
+        const needsName = problems.some((problem) => problem === 'name-empty' || problem === 'name-not-unique');
+        const rename = (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-item-rename`}
+            className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
+            onClick={() => onRename(connector)}
+          >
+            {t('rename')}
+          </button>
+        );
+        const changeLine = lineProblem(connector, lineOf(connector)) === null ? null : (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-item-change-line`}
+            className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
+            onClick={() => onChangeLine(connector)}
+          >
+            {t(connector.transport === 'stdio' ? 'changeCommand' : 'changeUrl')}
+          </button>
+        );
         const runs = whatRuns(connector);
         const exposed = [...connector.env, ...connector.headers].filter((entry) => entry.exposed).map((entry) => entry.name);
         const on = isOnHere(connector);
@@ -190,6 +217,8 @@ export function AttachedList({
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
                 {problems.map((problem) => t(`problem.${problem}` as ProblemKey)).join(' ')}
+                {needsName ? <> {rename}</> : null}
+                {changeLine ? <> {changeLine}</> : null}
               </p>
             ) : null}
 
@@ -224,13 +253,23 @@ export function AttachedList({
               </p>
             ) : null}
 
+            {address?.unencrypted ? (
+              <p
+                data-testid={`${testIdPrefix}-item-unencrypted`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('addressUnencrypted', { host: address.host })}
+              </p>
+            ) : null}
+
             {collides ? (
               <p
                 role="status"
                 data-testid={`${testIdPrefix}-item-collision`}
-                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]"
               >
                 {t('collision', { name: markHidden(connector.name) })}
+                {needsName ? null : <> {rename}</>}
               </p>
             ) : null}
 

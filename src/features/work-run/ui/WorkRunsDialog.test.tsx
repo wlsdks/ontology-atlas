@@ -14,6 +14,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };
 });
+vi.mock("@/entities/vault-session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/entities/vault-session")>()),
+  useMapAddress: () => ({ to: "/$locale/topology/", search: { lens: "workarounds" } }),
+}));
 vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
   useCommittedAddress: () => ({ pathname: '/topology/', searchString: "" }),

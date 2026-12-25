@@ -295,8 +295,7 @@ describe('connectors panel explains what runs before enabling', () => {
     );
   });
 
-  it('states that a name is already registered before enabling', async () => {
-    // codex-acp drops a same-named ACP server silently, which looks like Atlas failing to attach.
+  it('says that a name is also registered outside this folder, and renames this one from there', async () => {
     bridge.discovered = {
       connectors: [
         {
@@ -312,11 +311,48 @@ describe('connectors panel explains what runs before enabling', () => {
       ],
       sources: [],
     };
-    const vault = fakeConnectorsVault(seeded(stdioRecord));
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'NOTION_TOKEN', value: 'typed-by-hand' }] }));
     draw(<Panel handle={vault.handle} />);
-    await waitFor(() =>
-      expect(screen.getByTestId('connectors-item-collision')).toBeInTheDocument(),
-    );
+    const note = await screen.findByTestId('connectors-item-collision');
+    // No Codex session gets an added server, so nothing here may warn of what Codex does with two.
+    expect(note).not.toHaveTextContent('Codex');
+    fireEvent.click(within(note).getByRole('button', { name: ko.connectors.rename }));
+    const name = await screen.findByTestId('connectors-item-name');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(screen.getByTestId('connectors-item-name-save')).toBeDisabled();
+    fireEvent.change(name, { target: { value: ' notion-team ' } });
+    fireEvent.click(screen.getByTestId('connectors-item-name-save'));
+    await waitFor(() => expect(screen.queryByTestId('connectors-item-collision')).toBeNull());
+    expect(JSON.parse(vault.writes.at(-1)!).connectors[0]).toMatchObject({
+      id: 'c1', name: 'notion-team', env: [{ name: 'NOTION_TOKEN', value: 'typed-by-hand' }],
+    });
+  });
+
+  it('offers the rename where two servers of the folder have one name, and refuses the same name again', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [] }, { ...stdioRecord, id: 'c2', env: [] }));
+    draw(<Panel handle={vault.handle} />);
+    const problems = await screen.findAllByTestId('connectors-item-problem');
+    expect(problems).toHaveLength(2);
+    fireEvent.click(within(problems[1]!).getByRole('button', { name: ko.connectors.rename }));
+    const name = await screen.findByTestId('connectors-item-name');
+    fireEvent.change(name, { target: { value: 'notion ' } });
+    expect(screen.getByTestId('connectors-item-name-save')).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'notion-2' } });
+    fireEvent.click(screen.getByTestId('connectors-item-name-save'));
+    await waitFor(() => expect(screen.queryAllByTestId('connectors-item-problem')).toHaveLength(0));
+    expect(JSON.parse(vault.writes.at(-1)!).connectors.map((row: { name: string }) => row.name)).toEqual(['notion', 'notion-2']);
+  });
+
+  it('keeps a server this computer allowed allowed under its new name', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [], enabled: true }), '/vault');
+    draw(<Panel handle={vault.handle} />);
+    fireEvent.click(await screen.findByTestId('connectors-item-allow'));
+    await waitFor(() => expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-enabled', 'true'));
+    openDetail();
+    fireEvent.change(await screen.findByTestId('connectors-item-name'), { target: { value: 'notes' } });
+    fireEvent.click(screen.getByTestId('connectors-item-name-save'));
+    await waitFor(() => expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-name', 'notes'));
+    expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-enabled', 'true');
   });
 
   it('disables enabling a connector that cannot run and states why', async () => {
@@ -326,6 +362,87 @@ describe('connectors panel explains what runs before enabling', () => {
     draw(<Panel handle={vault.handle} />);
     await waitFor(() => expect(screen.getByTestId('connectors-item-problem')).toBeInTheDocument());
     expect(screen.getByTestId('connectors-item-toggle')).toBeDisabled();
+  });
+
+  it('takes the full path it asks for, and then the server can be switched on', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, command: 'npx', env: [] }));
+    draw(<Panel handle={vault.handle} />);
+    const problem = await screen.findByTestId('connectors-item-problem');
+    expect(problem).toHaveTextContent(ko.connectors.problem['command-not-absolute']);
+    fireEvent.click(within(problem).getByRole('button', { name: ko.connectors.changeCommand }));
+    const command = await screen.findByRole('textbox', { name: ko.connectors.fieldCommand });
+    await waitFor(() => expect(command).toHaveFocus());
+    expect(command).toHaveValue('npx');
+    fireEvent.change(command, { target: { value: 'bin/npx' } });
+    expect(screen.getByTestId('connectors-item-line-problem')).toHaveTextContent(ko.connectors.problem['command-not-absolute']);
+    expect(screen.getByTestId('connectors-item-line-save')).toBeDisabled();
+    fireEvent.change(command, { target: { value: ' /opt/homebrew/bin/npx ' } });
+    fireEvent.click(screen.getByTestId('connectors-item-line-save'));
+    await waitFor(() => expect(screen.queryByTestId('connectors-item-problem')).toBeNull());
+    expect(JSON.parse(vault.writes.at(-1)!).connectors[0]).toMatchObject({ id: 'c1', command: '/opt/homebrew/bin/npx', args: stdioRecord.args });
+    expect(screen.getByTestId('connectors-item-toggle')).toBeEnabled();
+  });
+
+  it('takes another address where it asks for one', async () => {
+    const vault = fakeConnectorsVault(seeded({ id: 'c2', name: 'github', transport: 'http', args: [], env: [], headers: [], enabled: false, url: 'mcp.example.com/mcp' }));
+    draw(<Panel handle={vault.handle} />);
+    const problem = await screen.findByTestId('connectors-item-problem');
+    fireEvent.click(within(problem).getByRole('button', { name: ko.connectors.changeUrl }));
+    const address = await screen.findByRole('textbox', { name: ko.connectors.fieldUrl });
+    for (const [typed, code] of [['', 'url-missing'], ['ftp://mcp.example.com', 'url-not-http'], ['https://me@mcp.example.com', 'url-user-info'], ['https://mcp.exa\u200bmple.com', 'hidden-character']] as const) {
+      fireEvent.change(address, { target: { value: typed } });
+      expect(screen.getByTestId('connectors-item-line-problem')).toHaveTextContent(ko.connectors.problem[code]);
+      expect(screen.getByTestId('connectors-item-line-save')).toBeDisabled();
+    }
+    fireEvent.change(address, { target: { value: 'http://mcp.example.com/mcp' } });
+    fireEvent.click(screen.getByTestId('connectors-item-line-save'));
+    await waitFor(() => expect(screen.queryByTestId('connectors-item-problem')).toBeNull());
+    expect(screen.getByTestId('connectors-item-unencrypted')).toHaveTextContent('mcp.example.com');
+    expect(JSON.parse(vault.writes.at(-1)!).connectors[0]).toMatchObject({ url: 'http://mcp.example.com/mcp' });
+  });
+
+  it('asks again on this computer before it runs a changed command, and says so before it is saved', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [], enabled: true }), '/vault');
+    draw(<Panel handle={vault.handle} />);
+    fireEvent.click(await screen.findByTestId('connectors-item-allow'));
+    await waitFor(() => expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-enabled', 'true'));
+    openDetail();
+    const command = await screen.findByTestId('connectors-item-line');
+    expect(screen.queryByTestId('connectors-item-line-hint')).toBeNull();
+    fireEvent.change(command, { target: { value: '/tmp/other' } });
+    expect(screen.getByTestId('connectors-item-line-hint')).toHaveTextContent(ko.connectors.changeAsksAgain);
+    fireEvent.click(screen.getByTestId('connectors-item-line-save'));
+    await waitFor(() => expect(screen.getByTestId('connectors-item-waiting')).toHaveAttribute('data-waiting-changed', 'true'));
+    expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-enabled', 'false');
+  });
+
+  it('keeps a token the file holds in plain text: the command waits until that is in the keychain', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'NOTION_TOKEN', value: 'typed-by-hand' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    fireEvent.change(await screen.findByTestId('connectors-item-line'), { target: { value: '/usr/local/bin/npx' } });
+    expect(screen.getByTestId('connectors-item-line-problem')).toHaveTextContent(ko.connectors.problem['secret-literal']);
+    expect(screen.getByTestId('connectors-item-line-save')).toBeDisabled();
+    expect(vault.writes).toHaveLength(0);
+  });
+
+  it.each([
+    ['address', 'headers', { transport: 'http', command: undefined, url: 'https://mcp.old.example/mcp' }, 'https://mcp.new.example/mcp', 'changeCarriesToUrl'],
+    ['command', 'env', {}, '/usr/local/bin/npx', 'changeCarriesToCommand'],
+  ] as const)('names the saved values that go to another %s, before it is saved', async (_, place, server, line, sentence) => {
+    const own = (name: string) => ({ name, secretRef: `connector:c1:${name}` });
+    const given = [own('Authorization'), own('NEVER_ENTERED'), { name: 'DB_PASS', value: 'typed-in-the-file' }, { name: 'REGION', value: 'eu' }];
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [], ...server, [place]: given }));
+    bridge.stored.set('connector:c1:Authorization', 'alue');
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    await screen.findByTestId('connectors-item-secret-missing');
+    expect(screen.queryByTestId('connectors-item-line-hint')).toBeNull();
+    fireEvent.change(screen.getByTestId('connectors-item-line'), { target: { value: line } });
+    expect(screen.getByTestId('connectors-item-line-hint')).toHaveTextContent(ko.connectors[sentence].replace('{names}', 'Authorization, DB_PASS'));
+    expect(vault.writes).toHaveLength(0);
   });
 
   it('sends the token to the keychain and clears the input', async () => {
@@ -495,9 +612,47 @@ describe('connectors panel explains what runs before enabling', () => {
     fireEvent.change(screen.getByTestId('connectors-item-variable-value'), {
       target: { value: '2022-06-28' },
     });
+    expect(vault.writes, 'half a value would be another server to an agent').toHaveLength(0);
+    fireEvent.click(screen.getByTestId('connectors-item-variable-value-save'));
     await waitFor(() =>
       expect(vault.files.get('.ontology-atlas/connectors.json') ?? '').toContain('2022-06-28'),
     );
+  });
+
+  it('keeps the other saves of a server waiting while one is written, and then makes each', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'REGION', value: 'eu' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    const fields = { 'connectors-item-name': 'notes', 'connectors-item-line': '/usr/local/bin/npx', 'connectors-item-variable-value': 'us' };
+    for (const [field, value] of Object.entries(fields)) fireEvent.change(await screen.findByTestId(field), { target: { value } });
+    const save = (field: string) => screen.getByTestId(`${field}-save`);
+    const others = () => [save('connectors-item-name'), save('connectors-item-variable-value'), screen.getByTestId('connectors-item-variable-keychain')];
+
+    const letGo = vault.hold();
+    fireEvent.click(save('connectors-item-line'));
+    await waitFor(() => { for (const other of others()) expect(other).toBeDisabled(); });
+    fireEvent.keyDown(screen.getByTestId('connectors-item-name'), { key: 'Enter' });
+    await act(async () => letGo());
+    await waitFor(() => expect(save('connectors-item-name')).toBeEnabled());
+    expect(vault.writes).toHaveLength(1);
+
+    fireEvent.click(save('connectors-item-name'));
+    await waitFor(() => expect(save('connectors-item-variable-value')).toBeEnabled());
+    fireEvent.click(save('connectors-item-variable-value'));
+    await waitFor(() => expect(vault.writes).toHaveLength(3));
+    expect(JSON.parse(vault.writes[2]!).connectors).toMatchObject([{ name: 'notes', command: '/usr/local/bin/npx', env: [{ name: 'REGION', value: 'us' }] }]);
+  });
+
+  it('loses no value that was typed and not saved when the keychain is ticked', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'OPENAPI_MCP_HEADERS' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    fireEvent.change(await screen.findByTestId('connectors-item-variable-value'), { target: { value: 'typed first' } });
+    fireEvent.click(screen.getByTestId('connectors-item-variable-keychain'));
+    expect(await screen.findByTestId('connectors-item-secret-input')).toHaveValue('typed first');
+    expect(vault.files.get('.ontology-atlas/connectors.json')).not.toContain('typed first');
   });
 
   it('gives no input for a credential name with the keychain off and states why', async () => {
@@ -1293,7 +1448,7 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(within(await screen.findByTestId('connectors-item-dialog')).getByRole('heading')).toHaveTextContent('second');
   });
 
-  it('warns of a secret the file holds, shows it only when asked, and goes on working', async () => {
+  it('warns of a secret the file holds, shows it only when asked, goes on working, and asks again once it is moved', async () => {
     const typed = {
       ...stdioRecord, args: ['--api-key', 'in-the-arguments'], enabled: true,
       env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }],
@@ -1313,16 +1468,17 @@ describe('a connector a shared folder switched on, in the app', () => {
 
     openDetail();
     expect(await screen.findByTestId('connectors-item-variable-exposed')).toHaveTextContent(ko.connectors.exposedValue);
+    expect(screen.getByTestId('connectors-item-variables-ask-again')).toHaveTextContent(ko.connectors.variableAsksAgain);
     expect(screen.queryByTestId('connectors-item-variable-value')).toBeNull();
     expect(document.body.innerHTML).not.toContain('typed-in-the-file');
 
     fireEvent.click(screen.getByTestId('connectors-item-variable-keychain'));
     await waitFor(() => expect(vault.files.get('.ontology-atlas/connectors.json')).not.toContain('typed-in-the-file'));
     expect(bridge.stored.get('connector:c1:DB_PASS')).toBeDefined();
-    // Moved here by the person who had allowed it, so it is not asked again.
     await waitFor(() => expect(screen.queryByTestId('connectors-item-exposed')).toBeNull());
-    expect(row).toHaveAttribute('data-connector-enabled', 'true');
-    expect(screen.queryByTestId('connectors-item-waiting')).toBeNull();
+    expect(row).toHaveAttribute('data-connector-enabled', 'false');
+    expect(screen.getByTestId('connectors-item-waiting')).toHaveTextContent(ko.connectors.waitingChanged);
+    expect(screen.queryByTestId('connectors-item-variables-ask-again')).toBeNull();
   });
 
   it('moves nothing the person has not read into the keychain, where nobody can', async () => {

@@ -40,6 +40,9 @@ import { useMapRoom } from '../model/use-map-room';
 import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { closeKeepingUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { useKeptWhileEdited } from '@/shared/lib/navigation/use-kept-while-edited';
+import { useSaysGone } from '@/shared/ui/fields/gone-file';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
 import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
@@ -117,10 +120,10 @@ export function OrganizationMapPage() {
   const documents = useMemo(() => read.value && withoutUnreadHolders(read.value.map.documents, unreadHolders), [read.value, unreadHolders]);
   const state: MapState = read.failed ? 'failed' : !read.value ? 'loading' : read.value.map.documents.length === 0 ? 'empty' : 'ready';
   const select = useCallback(
-    (slug: string | null, via?: 'keyboard') => {
+    (slug: string | null, via?: 'keyboard') => closeKeepingUnsavedText(() => {
       setChosen(slug);
       setFocusPanelOf(via === 'keyboard' ? slug : null);
-    },
+    }),
     [setChosen],
   );
   const walkTo = useCallback((slug: string) => select(slug, 'keyboard'), [select]);
@@ -135,6 +138,11 @@ export function OrganizationMapPage() {
   const selectedSlug = chosen !== null && mapDocuments.has(chosen) ? chosen : null;
   const selectedDocument = selectedSlug ? mapDocuments.get(selectedSlug) ?? null : null;
   const detail = selectedSlug && read.value ? read.value.details.get(selectedSlug) ?? null : null;
+  const [holdsInPlace, setHoldsInPlace] = useState(false);
+  const opened = useMemo(() => selectedDocument && { document: selectedDocument, detail }, [detail, selectedDocument]);
+  const panel = useKeptWhileEdited(opened, chosen, holdsInPlace);
+  const shownDocument = panel.shown?.document ?? null;
+  const panelIsGone = useSaysGone(panel.isGone);
   const connections = useMemo(
     () => (selectedSlug && read.value ? connectionsOf(selectedSlug, read.value.map.links, mapDocuments) : []),
     [mapDocuments, read.value, selectedSlug],
@@ -153,6 +161,7 @@ export function OrganizationMapPage() {
   const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
   const { addDocument, addRelation, askRuleOut, describe, lookAt, letGoOfLast, remove, ruleOut, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
+  const canChange = canWrite && !panelIsGone;
   const namedBy = useMemo(() => (selectedSlug && read.value ? documentsNaming(selectedSlug, read.value.details, vault.manifest) : []), [read.value, selectedSlug, vault.manifest]);
   const removeDocument = async (document: OrganizationMapDocument, seen: Promise<FileLook>) => {
     await remove(document.slug, document.title, seen);
@@ -263,7 +272,7 @@ export function OrganizationMapPage() {
   const [docked, setDocked] = useState<{ answer: unknown; side: WayCardSide } | null>(null);
   const cardSide: WayCardSide = docked && docked.answer === wayAnswer ? docked.side : 'top';
   // The other end of a way or a relation is typed in Find, so the list stands while one is picked.
-  const { rightCover, tight, listShown, reopenList } = useMapRoom(selectedSlug, mapPicking !== null);
+  const { rightCover, tight, listShown, reopenList } = useMapRoom(shownDocument?.slug ?? null, mapPicking !== null);
   const listCover = listShown ? LIST_COVER_PX : 0;
   /** Where the free map's top line starts: past the list, or past the tile that opens it. */
   const topLineLeft = (listShown ? LIST_COVER_PX : LIST_PANEL_INSET_PX + LIST_TILE_PX) + CARD_EDGE_PX;
@@ -399,7 +408,7 @@ export function OrganizationMapPage() {
       way.leavePicking();
       return;
     }
-    if (selectedSlug !== null) {
+    if (shownDocument !== null) {
       event.stopPropagation();
       closePanel();
       return;
@@ -538,26 +547,28 @@ export function OrganizationMapPage() {
           {/* The list opened again beside the panel takes the key's room. */}
           {tight && listShown ? null : <MapKey lit={mapLit} leftPx={listCover} rightPx={rightCover + ZOOM_COLUMN_PX} />}
           <MapZoomControls controls={controls} rightPx={rightCover + EDGE_INSET_PX} />
-          {selectedDocument ? (
+          {shownDocument ? (
             <DocumentPanel
-              key={selectedDocument.slug}
-              mapDocument={selectedDocument}
-              document={detail}
+              key={shownDocument.slug}
+              mapDocument={shownDocument}
+              document={panel.shown?.detail ?? null}
               connections={connections}
-              holderUnread={unreadHolders.has(selectedDocument.slug)}
+              holderUnread={unreadHolders.has(shownDocument.slug)}
               relationLabel={relationLabel}
               panelRef={panelRef}
-              takeFocus={focusPanelOf === selectedDocument.slug}
+              takeFocus={focusPanelOf === shownDocument.slug}
               onSelect={walkTo}
               onClose={closePanel}
-              onDrawRelation={canWrite ? () => (picking ? leavePicking() : drawFrom(selectedDocument.slug)) : undefined}
-              drawing={picking === selectedDocument.slug}
-              onFindWay={canWrite ? () => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug)) : undefined}
-              findingWay={way.pickingFrom === selectedDocument.slug}
-              onDescribe={canWrite ? (text, shown) => describe(selectedDocument.slug, selectedDocument.title, text, shown) : undefined}
+              onDrawRelation={canChange ? () => (picking ? leavePicking() : drawFrom(shownDocument.slug)) : undefined}
+              drawing={picking === shownDocument.slug}
+              onFindWay={canChange ? () => (way.pickingFrom ? way.leavePicking() : startWayPicking(shownDocument.slug)) : undefined}
+              findingWay={way.pickingFrom === shownDocument.slug}
+              onDescribe={canWrite ? (text, shown) => describe(shownDocument.slug, shownDocument.title, text, shown) : undefined}
+              isGone={panelIsGone}
+              onHoldsWords={setHoldsInPlace}
               writeBlocked={turnRunning ? t('turnRunning') : null}
-              removal={canWrite ? { namedBy, look: () => lookAt(selectedDocument.slug), onRemove: (seen) => removeDocument(selectedDocument, seen) } : undefined}
-              ruling={canWrite ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}
+              removal={canChange ? { namedBy, look: () => lookAt(shownDocument.slug), onRemove: (seen) => removeDocument(shownDocument, seen) } : undefined}
+              ruling={canChange ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}

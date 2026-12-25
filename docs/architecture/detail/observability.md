@@ -21,7 +21,7 @@ date: 2026-12-21
 
 Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`.
 
-## 1. Today, measured
+## 1. Before the refactor, measured on 2026-12-21
 
 | What exists | Where |
 |---|---|
@@ -29,7 +29,7 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`.
 | File-watcher targets are switched off "so paths never reach the log" | VERIFIED `lib.rs:111-122` |
 | A panic is written to `panic.log` by a hook that never touches the logger | VERIFIED `app_shell/app_log.rs:90-102` |
 | The plugin can keep all, one, or some old files | VERIFIED `tauri-plugin-log-2.9.0/src/lib.rs:124-131` |
-| The act log of cleanup: time, action, branch, sha, "Never a path" | VERIFIED `work_status/cleanup/act_log.rs:1-2` |
+| The act log of cleanup: time, action, branch, sha, "Never a path" | then `work_status/cleanup/act_log.rs`; now the act log of `crates/act-door` |
 | The tool server writes `activity.jsonl` in the vault; an LLM transfer writes `llm-audit.jsonl` | public contracts; unchanged |
 
 MEASURED at `7cfd84fb46`, app crate, production text: 15 `log::error!`, 37 `warn!`, 26 `info!`,
@@ -38,7 +38,8 @@ no Atlas crate uses it.
 
 ## 2. A coded line, not a sentence
 
-**R-OBS-1. A log line has a fixed code and typed fields.**
+**R-OBS-1. A log line has a fixed code and typed fields.** Not built: there is no `log_line!`, and it comes with
+the first service crate that writes a log line.
 
 ```rust
 log_line!(Warn, "lane-read-timed-out", source = SourceKind::SessionList, after_ms = 10_000, request_id);
@@ -70,8 +71,7 @@ knows patterns, not meaning, and misses a name. (c) Chosen: what cannot be passe
 cost is that a developer cannot log an arbitrary string, and that is the point.
 *Held by.* The trait bound ("a log field must be a LogValue: log an id or a closed enum, not
 text"). Clippy `disallowed-macros` for `log::info!`, `warn!`, `error!`, `debug!`, `println!` and
-`eprintln!` in service crates ("use log_line!: free text may carry the person's data"); a ratchet in
-the app crate.
+`eprintln!` in service crates ("use log_line!: free text may carry the person's data"). In the app crate, review.
 
 **Why not `tracing`.** It would add spans, subscribers and a second way to log beside the plugin's
 sink, for one need: joining lines. A request id on each log line does that. Systems this size that
@@ -149,7 +149,8 @@ hand.
 
 ## 6. Counters a developer can read
 
-**R-OBS-5. Counts live in memory, in `actor-kit`, and are read through one query.**
+**R-OBS-5. Counts live in memory, in `actor-kit`, and are read through one query.** Built is its last line alone,
+that nothing is exported; the counters and the query come with the first slice that shows a person a count.
 
 | Counter | Says |
 |---|---|
@@ -161,7 +162,6 @@ hand.
 | the hub: slots held, frames sent | |
 | streams: stops for a slow page, resumes | |
 | the door: acts by outcome, open unsettled, receipts held | |
-| `ignore`: drops by reason | are results being dropped for the stated reason |
 
 - The query `diagnostics.counters` is an ordinary query in the catalogue. Settings shows it under
   "Copy details", next to the button that opens the log folder, which exists today. No route is

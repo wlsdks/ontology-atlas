@@ -60,9 +60,10 @@ export function PlaceInspector({
       aria-label={offMap ? t('offMapRow', { folder: place.folder }) : title}
       data-testid="workarounds-inspector"
       data-place={place.id}
-      className={`${LENS_PANEL_FRAME} pointer-events-auto flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
+      className={`${LENS_PANEL_FRAME} pointer-events-auto flex min-h-0 max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
     >
-      <div className="min-h-0 overflow-y-auto">
+      {/* Branch, folder and file names have no spaces: every line here may break inside a word that is wider than it. */}
+      <div className="min-h-0 overflow-y-auto [overflow-wrap:anywhere]">
         <header className="flex items-start gap-2 px-[var(--map-panel-pad)] py-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="truncate text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]" title={offMap ? place.folder : title}>

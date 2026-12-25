@@ -13,6 +13,8 @@ interface Shown {
   folder: string | null;
   node: KnowledgeGraphNode;
   doc: VaultDoc | undefined;
+  /** What the folder held when it last held this document. */
+  beside: readonly VaultDoc[];
 }
 
 interface Options {
@@ -47,7 +49,7 @@ const documentOf = (node: KnowledgeGraphNode | null) => (node ? resolveNodeDocum
  */
 export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScope, ready, documents, openPage, follow, openDocument, toast, t }: Options) {
   const [shown, setShown] = useState<Shown | null>(null);
-  // Words a draft keeps are not asked about, yet with the file gone nothing would lead back to them.
+  // Words a draft keeps are not asked about, yet the page that shows them here would close over them.
   const shownDocument = documentOf(shown?.node ?? null);
   const heldInEditor = useSyncExternalStore(
     subscribeEditorHolds,
@@ -60,12 +62,14 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
   const typing = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false) || heldInEditor;
   const sameConcept = shown !== null && shown.slug === selectedSlug && shown.folder === folder;
   const lost = sameConcept && ready && documentOf(found) === null;
-  const moved = useMemo(() => (lost && shown.doc ? movedDocument(shown.doc, documents) : null), [documents, lost, shown]);
+  const moved = useMemo(() => (lost && shown.doc ? movedDocument(shown.doc, documents, shown.beside) : null), [documents, lost, shown]);
   const pageKept = lost && shown.node.id === openPage && !moved && removing !== shownDocument && docAt(shownDocument) === undefined;
   if (removing !== null && !sameConcept) setRemoving(null);
   // Adjusted during render, so no frame draws a panel without the text it held.
   if (found && selectedSlug && documentOf(found) !== null) {
-    if (!sameConcept || shown.node !== found) setShown({ slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)) });
+    if (!sameConcept || shown.node !== found || shown.beside !== documents) {
+      setShown({ slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)), beside: documents });
+    }
   } else if (shown && (!sameConcept || (lost && !typing && !pageKept))) setShown(null);
 
   const own = useRef<Set<string>>(new Set());
@@ -81,7 +85,7 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
   const last = useRef<Shown | null>(null);
   useEffect(() => {
     if (found && selectedSlug && documentOf(found) !== null) {
-      last.current = { slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)) };
+      last.current = { slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)), beside: documents };
       return;
     }
     const before = last.current;
@@ -96,7 +100,7 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
       last.current = null;
       return;
     }
-    const at = before.doc && movedDocument(before.doc, documents);
+    const at = before.doc && movedDocument(before.doc, documents, before.beside);
     // The words being typed keep their panel; it follows once they are saved or let go of.
     if (at && typing) return;
     last.current = null;

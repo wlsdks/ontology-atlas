@@ -1,7 +1,7 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { followInstallLinks } from '@/shared/lib/desktop-shell/tauri-install-link';
+import { followInstallLinks } from '@/shared/lib/navigation/tauri-install-link';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { addressOfText, addressSearch } from '@/shared/lib/navigation/app-address';
 import { cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';

@@ -75,7 +75,8 @@ export function dogfoodEvidenceVault(): DogfoodVault {
     changes[docKey] = { exists: true, isDir: false, lastChangedAt: gitTime(path.join("docs/ontology", doc.rel)) };
     const paths = new Set<string>();
     if (doc.path) paths.add(doc.path);
-    for (const e of doc.elements) {
+    // The code of an element speaks for a concept only when the concept names none itself.
+    else for (const e of doc.elements) {
       const p = pathBySlug.get(e);
       if (p) paths.add(p);
     }

@@ -3,7 +3,7 @@ import {
   type ConnectorRecord,
   type ConnectorValueEntry,
 } from '@/shared/lib/connectors/connector-record';
-import type { ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
+import type { ConnectorEdit, ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
 import {
   connectorSecretRef,
   connectorSecretSet,
@@ -15,7 +15,7 @@ import { forgetToken, inTurn, type TokenUses } from './connector-secrets';
 export interface MovesToken extends TokenUses {
   isShown: (connector: ConnectorRecord) => Promise<boolean>;
   /** Says a refusal itself. */
-  onUpsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
+  onEdit: (connector: ConnectorRecord, to: ConnectorEdit) => Promise<ConnectorWriteResult | null>;
 }
 
 export type VariableSlot = 'env' | 'headers';
@@ -23,13 +23,15 @@ export type VariableSlot = 'env' | 'headers';
 /** What the variable's own line has to say, or null. */
 export type KeychainNote = 'keychainRefused' | 'keychainOccupied' | null;
 
-export function withVariable(
-  connector: ConnectorRecord,
-  slot: VariableSlot,
-  next: ConnectorValueEntry,
-): ConnectorRecord {
-  return { ...connector, [slot]: connector[slot].map((entry) => (entry.name === next.name ? next : entry)) };
-}
+/** Puts `next` where `shown` stands, and nothing over what another press has made of the variable. */
+export const withVariable = (slot: VariableSlot, shown: ConnectorValueEntry, next: ConnectorValueEntry): ConnectorEdit => (now) => {
+  const held = now[slot].find(({ name }) => name === shown.name);
+  if (held?.value !== shown.value || held?.secretRef !== shown.secretRef) return null;
+  return { ...now, [slot]: now[slot].map((entry) => (entry === held ? next : entry)) };
+};
+
+/** A save of the server as it stands, which leaves out what the file should not hold. */
+export const asItStands: ConnectorEdit = (now) => now;
 
 /** A name that stands twice in one list: which of the two a change means, nobody can say. */
 export function namesTwice({ env, headers }: ConnectorRecord): string[] {
@@ -42,15 +44,16 @@ export function namesTwice({ env, headers }: ConnectorRecord): string[] {
 export function keepInKeychain(
   connector: ConnectorRecord,
   slot: VariableSlot,
-  { name, value }: ConnectorValueEntry,
-  { isShown, onUpsert, ...uses }: MovesToken,
+  entry: ConnectorValueEntry,
+  { isShown, onEdit, ...uses }: MovesToken,
 ): Promise<KeychainNote> {
+  const { name, value } = entry;
   const secretRef = connectorSecretRef(connector.id, name);
   return inTurn(secretRef, async () => {
     if (value) {
       if (!(await isShown(connector))) {
         // Refused, which says that the server changed and shows what it is now.
-        await onUpsert(connector);
+        await onEdit(connector, asItStands);
         return null;
       }
       try {
@@ -60,7 +63,7 @@ export function keepInKeychain(
         return 'keychainRefused';
       }
     }
-    const saved = await onUpsert(withVariable(connector, slot, { name, secretRef }));
+    const saved = await onEdit(connector, withVariable(slot, entry, { name, secretRef }));
     if (!value || saved?.status === 'saved') return null;
     return (await forgetToken(connector.id, secretRef, uses, value)) === 'refused' ? 'keychainOccupied' : null;
   });
@@ -74,9 +77,10 @@ export async function letGoOfKeychain(
   connector: ConnectorRecord,
   slot: VariableSlot,
   entry: ConnectorValueEntry,
-  { onUpsert, ...uses }: MovesToken,
+  { onEdit, ...uses }: MovesToken,
 ): Promise<KeychainNote> {
-  const letGo = async () => (await onUpsert(withVariable(connector, slot, { name: entry.name })))?.status === 'saved';
+  const emptied = { name: entry.name };
+  const letGo = async () => (await onEdit(connector, withVariable(slot, entry, emptied)))?.status === 'saved';
   if (!ownsSecretRef(connector.id, entry)) {
     await letGo();
     return null;
@@ -84,7 +88,7 @@ export async function letGoOfKeychain(
   const place = entry.secretRef!;
   return inTurn(place, async () => {
     if (!(await letGo()) || (await forgetToken(connector.id, place, uses)) !== 'refused') return null;
-    await onUpsert(connector);
+    await onEdit(connector, withVariable(slot, emptied, entry));
     return 'keychainRefused';
   });
 }

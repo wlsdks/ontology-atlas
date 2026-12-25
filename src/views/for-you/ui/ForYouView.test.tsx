@@ -63,7 +63,7 @@ const calm: ForYouSourceReads = {
   cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
   ledger: null,
-  toReview: 0,
+  toReview: { kind: 'none' },
   documents: null,
 };
 
@@ -424,13 +424,23 @@ describe('For you with nothing waiting', () => {
   it('points to Review, and never says nothing is left, while Review holds something', () => {
     const { update } = renderView({ ...calm, toReview: null });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
-    update({ ...calm, toReview: 64 });
+    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, raised: 0, due: new Set(), untold: 0 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('64 things are waiting in Review');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
     update(calm);
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
     expect(screen.queryByTestId('for-you-to-review')).toBeNull();
+  });
+
+  it('never says nothing needs the person while concepts could not be compared, and leads to Review', () => {
+    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65 } });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('65 concepts could not be compared with the code');
+    expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
+    expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
+    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: 0, due: new Set(), untold: 46 } });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('13 things are waiting in Review');
+    expect(screen.getByTestId('for-you-untold')).toHaveTextContent('46 not compared with code');
   });
 
   it('says what came of each decision in a word and a sentence: judged, watched, put off', () => {
@@ -1577,6 +1587,16 @@ describe('a change without an ending', () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
+  it('tells of a clear of build output, whose line names nothing, in words of its own', () => {
+    const onOpen = vi.fn();
+    renderView(cutOff({ ...removal, act: 'build_output_clear', on: null }), { onOpen });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(words.act.build_output_clear.title);
+    expect(within(stage()).getByText(words.act.build_output_clear.look)).toBeInTheDocument();
+    expect(within(stage()).queryByTestId('for-you-fact-act')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['an act this Atlas does not know', { ...removal, act: 'retired_act' }, words.title, words.look],
     ['an act that named nothing', { ...removal, on: null }, words.title, words.look],
@@ -1608,6 +1628,7 @@ describe('a change without an ending', () => {
     ['work_status_cleanup', { view: 'worktrees' }],
     ['work_status_cleanup_put_back', { view: 'worktrees' }],
     ['server_stop', { view: 'resources' }],
+    ['build_output_clear', { view: 'resources' }],
     ['fix_worktree_delete', { lens: 'workarounds' }],
   ])('leads a cut-off %s to the tab that shows it', (act, search) => {
     expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });

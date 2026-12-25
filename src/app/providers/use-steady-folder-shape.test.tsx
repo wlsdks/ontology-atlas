@@ -1,6 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { destinationsForVaultShape, railDestinationsForVaultShape } from "@/shared/config/destinations";
 import type { FolderShape } from "@/shared/lib/open-vault/open-vault-protocol";
 
 import { useSteadyFolderShape } from "./use-steady-folder-shape";
@@ -32,6 +33,14 @@ describe("useSteadyFolderShape", () => {
     expect(result.current?.map).toBe(true);
     then({ ...EMPTY, organization: true });
     expect(result.current?.organization).toBe(true);
+  });
+
+  it("draws an organization folder's other tiles as soon as its first typed document arrives", () => {
+    const { result, then } = open("/a", { ...EMPTY, organization: true });
+    expect([...railDestinationsForVaultShape(result.current)]).toEqual(["teach", "organization", "agents", "git"]);
+    then({ ...EMPTY, organization: true, organizationDocuments: true });
+    expect([...railDestinationsForVaultShape(result.current)]).toEqual([...destinationsForVaultShape(result.current)]);
+    expect(railDestinationsForVaultShape(result.current).has("today")).toBe(true);
   });
 
   it("gives a folder of documents its own shape on opening, also after another folder", () => {

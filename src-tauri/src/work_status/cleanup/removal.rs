@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, ByteSize, Halt, Moment};
 
 use super::grant::{RepositoryRefused, repository, still_granted};
@@ -170,7 +170,7 @@ impl Performs<WorkStatusCleanup> for Running {
         });
         let free = || free_bytes(&seen.root).map(ByteSize::of);
         let free_before_bytes = free();
-        let became = remove(target.branch.as_deref(), seen);
+        let became = remove(cleared.turn(), target.branch.as_deref(), seen);
         match &became {
             Became::NotDone(_) => self.last_removal.forget(press, &target.key),
             Became::Done(left) => {
@@ -197,8 +197,13 @@ impl Performs<WorkStatusCleanup> for Running {
         // Its remote too: what is on it made these safe to remove.
         let repository = targets.first();
         let repository = repository.map(|(_, seen)| claims_of(&seen.root, Part::Both));
+        // A start of work still writes in the one it is making.
+        let folders = targets
+            .iter()
+            .filter_map(|(_, seen)| seen.worktree.as_ref());
         std::iter::once(Claim::act::<WorkStatusCleanup>())
             .chain(repository.into_iter().flatten())
+            .chain(folders.map(|worktree| Claim::file(&worktree.path)))
             .collect()
     }
 }
@@ -214,11 +219,12 @@ pub(super) fn named(branch: Option<&str>, worktree: Option<&WorktreeTarget>) -> 
 
 /// The worktree, and once it is gone its branch.
 pub(super) fn remove(
+    turn: &Turn,
     branch: Option<&str>,
     seen: &MergedSeen,
 ) -> Became<CleanupLeft, CleanupFailure> {
     if let Some(worktree) = &seen.worktree {
-        match remove_worktree(seen, worktree) {
+        match remove_worktree(turn, seen, worktree) {
             Became::Done(CleanupLeft::Nothing) => {}
             otherwise => return otherwise,
         }
@@ -226,7 +232,7 @@ pub(super) fn remove(
     let Some(name) = branch else {
         return Became::Done(CleanupLeft::Nothing);
     };
-    match (delete_branch(name, seen), &seen.worktree) {
+    match (delete_branch(turn, name, seen), &seen.worktree) {
         (BranchEnd::Deleted, _) | (BranchEnd::WasGone, Some(_)) => {
             Became::Done(CleanupLeft::Nothing)
         }
@@ -239,6 +245,7 @@ pub(super) fn remove(
 }
 
 fn remove_worktree(
+    turn: &Turn,
     seen: &MergedSeen,
     worktree: &WorktreeTarget,
 ) -> Became<CleanupLeft, CleanupFailure> {
@@ -247,11 +254,11 @@ fn remove_worktree(
     }
     let path = worktree.arg();
     let unlock = ["worktree", "unlock", &path];
-    if worktree.stale_lock && !matches!(changed(&seen.root, &unlock, || ()), Changed::Done) {
+    if worktree.stale_lock && !matches!(changed(turn, &seen.root, &unlock, || ()), Changed::Done) {
         return Became::NotDone(CleanupFailure::GitStopped);
     }
     let now = || WorktreeNow::read(&seen.root, worktree);
-    match changed(&seen.root, &["worktree", "remove", &path], now) {
+    match changed(turn, &seen.root, &["worktree", "remove", &path], now) {
         Changed::Done | Changed::CannotTell(WorktreeNow::Gone) => {
             Became::Done(CleanupLeft::Nothing)
         }
@@ -277,14 +284,14 @@ enum BranchEnd {
 }
 
 /// Only while it still points at the sha that was judged, and no worktree is on it.
-fn delete_branch(name: &str, seen: &MergedSeen) -> BranchEnd {
+fn delete_branch(turn: &Turn, name: &str, seen: &MergedSeen) -> BranchEnd {
     if is_branch_in_use(&seen.root, name) {
         return BranchEnd::InUse;
     }
     let now = || BranchNow::read(&seen.root, name);
     let reference = format!("refs/heads/{name}");
     let deleted = ["update-ref", "-d", &reference, &seen.sha];
-    match changed(&seen.root, &deleted, now) {
+    match changed(turn, &seen.root, &deleted, now) {
         Changed::Done | Changed::CannotTell(BranchNow::Free) => {}
         Changed::NotDone => {
             return match now() {
@@ -298,7 +305,12 @@ fn delete_branch(name: &str, seen: &MergedSeen) -> BranchEnd {
     if !seen.settings.is_empty() {
         let section = format!("branch.{name}");
         // The branch is gone either way.
-        let _ = changed(&seen.root, &["config", "--remove-section", &section], || ());
+        let _ = changed(
+            turn,
+            &seen.root,
+            &["config", "--remove-section", &section],
+            || (),
+        );
     }
     BranchEnd::Deleted
 }

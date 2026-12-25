@@ -18,7 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::window::show_main_window;
 use crate::MAIN_WINDOW_LABEL;
 
-/// Asks the page to show the question; `src/shared/lib/desktop-shell/tauri-quit.ts` listens.
+/// Asks the page to show the question; `src/app/router/tauri-quit.ts` listens.
 const QUIT_ASKED_EVENT: &str = "quit-asked";
 
 /// How long the page has to show the question. Quitting too early loses the words this module is for,

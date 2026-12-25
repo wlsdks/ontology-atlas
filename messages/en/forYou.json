@@ -82,6 +82,10 @@
       "server_stop": {
         "title": "Atlas closed before it recorded how stopping the server on {on} ended",
         "look": "It may have stopped or still run. Resources in Monitor lists it if it still uses the port."
+      },
+      "build_output_clear": {
+        "title": "Atlas closed before it recorded how clearing build output ended",
+        "look": "Your code is as it was. Anything left shows in Monitor, under Resources, once it has been unused for an hour."
       }
     },
     "about": "About",
@@ -248,6 +252,7 @@
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
   "toReview": {
     "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
+    "untold": "{count, plural, one {# concept} other {# concepts}} could not be compared with the code",
     "body": "No agent's question waits here. Review lists the concepts whose description may no longer fit the code.",
     "open": "Open Review"
   },

@@ -12,7 +12,7 @@ import type { ReviewDepth } from './task-review/use-task-review-state';
 
 /**
  * What the request is, in one line, and for a task-bound change which change of the batch is open
- * and how deep to look. Focus lands on the title when the card is task-bound (`titleRef`).
+ * and how deep to look. Focus lands on the title (`titleRef`).
  */
 export function PermissionHeader({
   titleRef,
@@ -57,7 +57,7 @@ export function PermissionHeader({
         id="acp-permission-title"
         ref={titleRef}
         tabIndex={-1}
-        data-waits-for-person={taskBound ? '' : undefined}
+        data-waits-for-person=""
         className="wrap-anywhere text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] focus-visible:outline-none"
       >
         {titleIcon ? <span className="mr-2 inline-flex h-[1lh] items-center align-top">{titleIcon}</span> : null}

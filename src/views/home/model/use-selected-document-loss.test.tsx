@@ -23,7 +23,7 @@ const ABOUT = { offer: "document:capabilities/refund" };
 const RENAMED = file("capabilities/give-back", "u1");
 
 /** The concept open on the map, or on its own page (`openPage`); `after` is what the folder holds once `found` is not. */
-function open(after: readonly string[] | readonly VaultDoc[] = [], openPage: string | null = null) {
+function open(after: readonly string[] | readonly VaultDoc[] = [], openPage: string | null = null, before = BEFORE) {
   const show = vi.fn();
   const openDocument = vi.fn();
   const follow = vi.fn(() => true);
@@ -32,7 +32,7 @@ function open(after: readonly string[] | readonly VaultDoc[] = [], openPage: str
   const view = renderHook(
     ({ found, typing }: { found: KnowledgeGraphNode | null; typing: boolean }) => {
       useUnsavedText(typing);
-      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "local:shop#1", draftScope: SCOPE, ready: true, documents: found === REFUND ? BEFORE : left, openPage, follow, openDocument, toast: { show } as never, t });
+      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "local:shop#1", draftScope: SCOPE, ready: true, documents: found === REFUND ? before : left, openPage, follow, openDocument, toast: { show } as never, t });
     },
     { initialProps: { found: REFUND as KnowledgeGraphNode | null, typing: false } },
   );
@@ -45,6 +45,14 @@ describe("useSelectedDocumentLoss", () => {
     view.rerender({ found: null, typing: false });
     expect(show.mock.calls).toEqual([["documentGone:Refund", "warning", undefined, ABOUT]]);
     expect(view.result.current.keptNode).toBeNull();
+  });
+
+  it("says it is gone when only a copy that stood beside it is left, and does not go there", () => {
+    const copy = file("capabilities/payment", "u1");
+    const { view, show, follow } = open([copy], null, [OWN, copy]);
+    view.rerender({ found: null, typing: false });
+    expect(follow).not.toHaveBeenCalled();
+    expect(show.mock.calls).toEqual([["documentGone:Refund", "warning", undefined, ABOUT]]);
   });
 
   it("keeps the concept on screen while its panel holds unsaved text, and lets it go after", () => {

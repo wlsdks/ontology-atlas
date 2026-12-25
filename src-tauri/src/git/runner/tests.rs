@@ -8,6 +8,16 @@ use std::time::Instant;
 mod ended_runs;
 mod until_stopped;
 
+fn commit_command(cwd: &Path, args: &[&str]) -> Command {
+    let purpose = Purpose::change(&a_turn());
+    let environment = app_environment();
+    let mut command =
+        hardened_git::hardened_command(cwd, args, purpose, false, environment).unwrap();
+    let (name, value) = untranslated(args);
+    command.env(name, value);
+    command
+}
+
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     let scratch = crate::git::test_support::Scratch::new("drains-large-output");
@@ -68,7 +78,7 @@ fn a_read_refuses_lazy_fetch_and_every_transport_and_reads_paths_as_names() {
             "{conflicting} is not inherited"
         );
     }
-    let commit = git_command(&cwd, &["commit", "-m", "x"]).unwrap();
+    let commit = commit_command(&cwd, &["commit", "-m", "x"]);
     assert!(!envs_of(&commit).contains_key(OsStr::new("GIT_ALLOW_PROTOCOL")));
     assert!(!args_of(&commit).contains(&"core.hooksPath=/dev/null".to_string()));
 }
@@ -341,7 +351,7 @@ fn a_hostile_clean_filter_is_neutralised_on_add() {
             .stdout
     };
     let before = staged();
-    let refused = run_git(&repo, &["add", "-A", "--", "."]).err();
+    let refused = run_git_write(&a_turn(), &repo, &["add", "-A", "--", "."]).err();
     assert_eq!(refused.as_deref(), Some("git-repository-filter: note.md"));
     assert!(
         !marker.exists(),
@@ -393,7 +403,9 @@ fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
     fs::remove_file(&marker).unwrap();
 
     fs::write(repo.join("note.md"), b"# three\n").unwrap();
-    let _ = run_git(&repo, &["checkout", "--", "note.md"]);
+    let checkout = run_git_write(&a_turn(), &repo, &["checkout", "--", "note.md"]).unwrap();
+    assert!(checkout.success, "{}", checkout.stderr);
+    assert_eq!(fs::read(repo.join("note.md")).unwrap(), b"# one\n");
     assert!(
         !marker.exists(),
         "a repo hook must not run on a non-commit verb (hooks are off for all but commit)"
@@ -475,7 +487,7 @@ fn a_filter_hidden_behind_include_path_or_worktree_config_is_still_neutralised()
         }
         fs::write(repo.join("note.md"), b"# two changed\n").unwrap();
 
-        let refused = run_git(&repo, &["add", "-A", "--", "."]).err();
+        let refused = run_git_write(&a_turn(), &repo, &["add", "-A", "--", "."]).err();
         assert_eq!(
             refused.as_deref(),
             Some("git-repository-filter: note.md"),
@@ -497,7 +509,7 @@ fn every_runner_hands_git_the_rebuilt_search_path() {
     assert!(!expected.is_empty());
     for command in [
         git_command(&cwd, &["status"]).unwrap(),
-        git_command(&cwd, &["commit", "-m", "x"]).unwrap(),
+        commit_command(&cwd, &["commit", "-m", "x"]),
         git_command(&cwd, &["log"]).unwrap(),
         git_version_command(),
     ] {
@@ -577,8 +589,7 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
     // What a Dock launch inherits: the hook's program is in none of these.
     let launch_path = OsStr::new("/usr/bin:/bin");
     let commit = |path: &OsStr| {
-        git_command(&repo, &["commit", "-qm", "one"])
-            .unwrap()
+        commit_command(&repo, &["commit", "-qm", "one"])
             .env("PATH", path)
             .output()
             .unwrap()
@@ -642,7 +653,7 @@ fn every_app_git_reads_git_untranslated() {
         read.get(OsStr::new("LC_ALL")),
         Some(&Some(OsString::from("C")))
     );
-    let commit = envs_of(&git_command(&cwd, &["commit", "-m", "x"]).unwrap());
+    let commit = envs_of(&commit_command(&cwd, &["commit", "-m", "x"]));
     // The person's own LC_ALL may come through the app's environment; Atlas never sets it to C.
     assert_ne!(
         commit.get(OsStr::new("LC_ALL")),

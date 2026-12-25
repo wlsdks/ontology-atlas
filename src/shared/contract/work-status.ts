@@ -4,6 +4,10 @@
 import type { Reading } from './reading';
 
 export interface WorkStatusOperations {
+  /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
+  build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
+  /** Ends a clear of build output after the folder being cleared. */
+  build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
   /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
   /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
@@ -35,6 +39,8 @@ export interface WorkStatusOperations {
 }
 
 export interface WorkStatusActs {
+  /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
+  build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
   /** Asks one development server that an agent session started to end, and says whether it did. */
   server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
   /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
@@ -190,6 +196,68 @@ export type AskedRepository = string;
  */
 export type AskedVault = string;
 
+export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep, };
+
+/**
+ * A clear under way.
+ */
+export type BuildOutputClearing = { phase: ClearPhase,
+/**
+ * What was pressed, for a page that opened meanwhile.
+ */
+step: ClearingStep, };
+
+/**
+ * What a clear would give back: files nothing else holds, in folders that no build and no program
+ * uses. A folder that would give back under 1 GB counts for nothing. Exact: the page rounds.
+ */
+export type BuildOutputFigure = { incrementalBytes: ByteSize,
+/**
+ * `incremental` among it.
+ */
+wholeProfileBytes: ByteSize,
+/**
+ * False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
+ * elsewhere is not looked for.
+ */
+hasOutput: boolean, readAt: Moment, };
+
+/**
+ * The disk of the open repository and the Cargo build output of all its worktrees.
+ */
+export type BuildOutputRead = { "kind": "not-offered", why: WhyNotOffered, } | { "kind": "offered", diskBytes: ByteSize, freeBytes: ByteSize,
+/**
+ * The last one read, with its time; `null` before the first and from the end of a clear until
+ * the next is read.
+ */
+figure: BuildOutputFigure | null,
+/**
+ * A figure is being read now: ask again in a second.
+ */
+isMeasuring: boolean,
+/**
+ * `null` while no clear is under way.
+ */
+clearing: BuildOutputClearing | null,
+/**
+ * The last clear since Atlas started, `null` before the first.
+ */
+lastClear: LastBuildOutputClear | null, };
+
+export type BuildOutputReadInput = { repositoryPath: AskedRepository,
+/**
+ * Read the figure again, as the screen that shows it opens. An ask without it reads the disk's
+ * free space alone; a figure nobody asks after for 15 seconds is given up.
+ */
+readsFigure: boolean, };
+
+/**
+ * How much a press clears.
+ */
+export type BuildOutputStep = "incremental" | "whole-profile";
+
+export type BuildOutputStopInput = Record<symbol, never>;
+
 /**
  * `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
  */
@@ -259,6 +327,37 @@ keys: Array<string>, };
 export type CleanupRemoved = { left: CleanupLeft, freeBeforeBytes: ByteSize | null, freeAfterBytes: ByteSize | null, };
 
 export type CleanupRestored = "whole" | "folder-taken" | "folder-stopped" | "settings-stopped" | "still-stands";
+
+export type ClearEnding = { "kind": "cleared",
+/**
+ * How much the free space of the disk grew.
+ */
+gainedBytes: ByteSize, } | { "kind": "cleared-in-part",
+/**
+ * How much the free space of the disk grew, 0 included.
+ */
+gainedBytes: ByteSize, } | { "kind": "free-space-did-not-grow" } | { "kind": "nothing-to-clear" } | { "kind": "failed" };
+
+export type ClearPhase = "clearing" | "stopping" | "awaiting-space";
+
+/**
+ * How much of a folder's build parts went. What is left is built upon.
+ */
+export type ClearedExtent = "whole" | "cut-short" | "partly";
+
+/**
+ * One folder that was cleared.
+ */
+export type ClearedFolder = {
+/**
+ * Free space right after it; `null` where the disk did not say.
+ */
+freeBytes: ByteSize | null, extent: ClearedExtent, };
+
+/**
+ * A [`BuildOutputStep`], as the page is told it.
+ */
+export type ClearingStep = "incremental" | "whole-profile";
 
 export type CommandLineRead = { line: StepLine, push: PushTarget | null,
 /**
@@ -389,6 +488,8 @@ export type HandKey = { pid: number, subagent: number | null, };
  * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
  */
 export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
+
+export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding, };
 
 export type LeftAgent = { pid: number, tool: AgentTool,
 /**
@@ -728,6 +829,8 @@ files: Array<StepFile>, };
  * Why nothing was read of a repository.
  */
 export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
+
+export type WhyNotOffered = "system" | "volume" | "unread";
 
 export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktreeId: string, baseBranch?: string | null, };
 

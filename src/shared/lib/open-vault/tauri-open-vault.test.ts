@@ -32,7 +32,7 @@ import {
   startOpenVault,
   startOpenVaultOfFiles,
 } from './tauri-open-vault';
-import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) => installInvokeCalls(tauriApiMock, handler);
 

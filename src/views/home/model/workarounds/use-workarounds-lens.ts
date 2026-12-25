@@ -30,21 +30,27 @@ import {
   type WorkaroundLensMark,
   type WorkaroundsChip,
 } from '../../lib/workarounds/lens-marks';
-import type { HomeRouteState } from '../route-state/url-state';
+import { selectLensPlaceRouteState, type HomeRouteState } from '../route-state/url-state';
 import type { HomeRouteStateUpdateOptions } from '../route-state/use-home-route-state';
 
 const RANK_KEYS = ['1', '2', '3', '4', '5'] as const;
 
 interface Options {
   routeLens: HomeRouteState['lens'];
+  /** The chosen place, kept on the address as a chosen concept is, so Back, the menu and a relaunch return to it. */
+  routePlaceId: HomeRouteState['lensPlaceId'];
   /** Whether the map shows one path alone. */
   pathShown: boolean;
-  /** Leaves whatever view would keep a concept off the map. */
-  showConcept: (nodeId: string) => void;
+  /** The map out of whatever view would keep a concept off it. */
+  showingConcept: (current: HomeRouteState, nodeId: string) => HomeRouteState;
   /** The concept whose card is open; the card and a place's details stand in one seat, so the last chosen has it. */
   openConceptId: string | null;
-  closeConcept: () => void;
-  setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
+  /** Lets the open concept go everywhere but the address, which the choice of a place writes itself. */
+  leaveConcept: () => void;
+  setRouteState: (
+    updater: Partial<HomeRouteState> | ((current: HomeRouteState) => HomeRouteState),
+    options?: HomeRouteStateUpdateOptions,
+  ) => void;
   /** The open folder's path in the app; null on the website and before a folder opens. */
   vaultRoot: string | null;
   /** The map's concepts, for the marks, the ring and the names in the list. */
@@ -53,8 +59,6 @@ interface Options {
   agentLabel: string | null;
   /** Opens the agent dock with Atlas's text about `folder` as the conversation's first message. */
   sendToAgent: (text: string, folder: string) => void;
-  /** Opens the agent dock on a fix's conversation already seated in it. */
-  openDock: () => void;
   /** A press whose command failed: the screen says so, since nothing else on the lens changes. */
   onFailed: (error: unknown) => void;
   /** Whether a blocking surface (the create composer, a permission card) holds the keyboard. */
@@ -88,16 +92,16 @@ export interface WorkaroundsLensWiring {
  */
 export function useWorkaroundsLens({
   routeLens,
+  routePlaceId,
   pathShown,
-  showConcept,
+  showingConcept,
   openConceptId,
-  closeConcept,
+  leaveConcept,
   setRouteState,
   vaultRoot,
   nodes,
   agentLabel,
   sendToAgent,
-  openDock,
   onFailed,
   keysBlocked,
 }: Options): WorkaroundsLensWiring {
@@ -109,14 +113,11 @@ export function useWorkaroundsLens({
   const { fixes, reload: reloadFixes } = useWorkaroundFixes(vaultRoot, open || report !== null);
   const fixLoop = useWorkaroundsFixLoop({ vaultRoot, agent: agentLabel, fixes, onFixesChanged: reloadFixes, onWorktreeGone: recount });
   const view = useMapView();
-  const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
+  // Chosen only while it is counted, so one a merge emptied holds neither the seat nor an Escape.
+  const isCounted = routePlaceId !== null && (report?.places.some((place) => place.id === routePlaceId) || shownWeek?.byPlace[routePlaceId] !== undefined);
+  const selectedPlaceId = open && isCounted ? routePlaceId : null;
 
-  const [conceptSeen, setConceptSeen] = useState(openConceptId);
-  if (conceptSeen !== openConceptId) {
-    setConceptSeen(openConceptId);
-    if (openConceptId !== null) setSelectedPlaceId(null);
-  }
   const [pathSeen, setPathSeen] = useState(pathShown);
   /** The path was opened over the lens, so Escape leaves it first. */
   const [pathInFront, setPathInFront] = useState(false);
@@ -124,23 +125,21 @@ export function useWorkaroundsLens({
   const [lensFor, setLensFor] = useState({ open, vaultRoot });
   if (lensFor.open !== open || lensFor.vaultRoot !== vaultRoot) {
     setLensFor({ open, vaultRoot });
-    setSelectedPlaceId(null);
     setShownWeek(null);
     setPathInFront(false);
   }
   const nodeByDocument = useMemo(() => nodesByDocument(nodes), [nodes]);
   /** A chosen place's concept is always on the map: choosing one leaves a view that hides it, and a path opened after it lets it go. */
   const selectPlace = useCallback((placeId: PlaceId | null) => {
-    setSelectedPlaceId(placeId);
-    if (placeId && openConceptId !== null) closeConcept();
+    if (placeId && openConceptId !== null) leaveConcept();
     const conceptId = placeId ? conceptOf(placeId) : null;
     const node = conceptId ? nodeByDocument.get(conceptId) : undefined;
-    if (node) showConcept(node.id);
-  }, [closeConcept, nodeByDocument, openConceptId, showConcept]);
+    // One write, so Back leaves the place in one press.
+    setRouteState((current) => selectLensPlaceRouteState(node ? showingConcept(current, node.id) : current, placeId));
+  }, [leaveConcept, nodeByDocument, openConceptId, setRouteState, showingConcept]);
   if (pathSeen !== pathShown) {
     setPathSeen(pathShown);
     setPathInFront(pathShown && open);
-    if (pathShown) setSelectedPlaceId(null);
   }
   // A merge since the last count lowers it: opening the lens counts the checkout and lists Git's fixes again.
   const wasOpen = useRef(open);
@@ -207,7 +206,7 @@ export function useWorkaroundsLens({
     open,
     onEscape: () => {
       if (pathInFront) return false;
-      if (selectedPlaceId) setSelectedPlaceId(null);
+      if (selectedPlaceId) selectPlace(null);
       else setLens(false);
       return true;
     },
@@ -248,10 +247,7 @@ export function useWorkaroundsLens({
           onSendBack: fixLoop.sendBack,
           onStop: fixLoop.stop,
           onCheckAgain: fixLoop.checkAgain,
-          onShowFix: (fixId) => {
-            fixLoop.show(fixId);
-            openDock();
-          },
+          onShowFix: fixLoop.show,
           deletions: fixLoop.deletions,
           onAskToDelete: fixLoop.onAskToDelete,
           onDelete: fixLoop.onDelete,
@@ -267,11 +263,10 @@ export function useWorkaroundsLens({
       if (!open || pathShown) return false;
       const place = report?.places.find((entry) => entry.conceptId !== null && nodeByDocument.get(entry.conceptId)?.id === conceptId && entry.count > 0);
       if (!place) return false;
-      setSelectedPlaceId(place.id);
-      if (openConceptId !== null) closeConcept();
+      selectPlace(place.id);
       return true;
     },
-    [closeConcept, nodeByDocument, open, openConceptId, pathShown, report],
+    [nodeByDocument, open, pathShown, report, selectPlace],
   );
 
   const selectedConcept = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;

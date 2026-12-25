@@ -6,6 +6,15 @@ use std::process::{Command, Stdio};
 
 /// A folder the operating system's temporary area holds, removed when it goes out of scope.
 /// `path` is the canonical spelling (on macOS `/private/var`, not `/var`), as git reports it.
+/// Nobody else changes the repositories of these tests.
+pub struct Alone;
+
+impl hardened_git::MayChange for Alone {}
+
+pub fn in_a_turn() -> hardened_git::Purpose {
+    hardened_git::Purpose::change(&Alone)
+}
+
 pub struct TempDir {
     path: PathBuf,
     _folder: tempfile::TempDir,

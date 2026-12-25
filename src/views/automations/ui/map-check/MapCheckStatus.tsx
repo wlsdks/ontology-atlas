@@ -7,7 +7,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 
 import { useUnrecordedText, WARNING_INK } from '../AutomationRunHistory';
-import { NothingComparedStep } from './NothingComparedStep';
+import { LeftOutByHistory, NothingComparedStep } from './NothingComparedStep';
 import { useMapCheckSentences } from './use-map-check-sentences';
 
 /**
@@ -23,6 +23,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
   const said = last ? sentences(last.outcome) : null;
   const inProgress = now === 'working' || now === 'waiting' ? t(`mapCheck.${now}`) : null;
   const found = last !== null && 'totalFindings' in last.outcome && last.outcome.totalFindings > 0;
+  const leftOut = last !== null && 'notes' in last.outcome && last.outcome.notes.notDated > 0;
   return (
     <div data-testid="map-check-status" data-map-check-now={now} data-map-check-outcome={last?.outcome.kind}
       className="flex min-h-8 flex-row items-center gap-6">
@@ -33,6 +34,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
             <p key={note} data-map-check-note className="break-words text-pretty text-body text-[color:var(--color-text-tertiary)]">{note}</p>
           )) : null}
           {inProgress === null && last?.outcome.kind === 'nothingCompared' ? <NothingComparedStep /> : null}
+          {inProgress === null && leftOut ? <LeftOutByHistory /> : null}
           {last && row.unrecordedFiles.length > 0 ? (
             <p className={`break-words text-body ${WARNING_INK}`}>{unrecordedText({ endedAt: last.endedAt, files: row.unrecordedFiles })}</p>
           ) : null}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TabBar } from './tab-bar';
 
 const ITEMS = [
@@ -44,6 +44,17 @@ describe('TabBar', () => {
     fireEvent.click(screen.getByRole('tab', { name: /관계/ }));
     expect(onSelect).toHaveBeenCalledWith('relations');
     expect(onReselect).toHaveBeenCalledTimes(1);
+  });
+
+  it('cuts a long label in the toolbar row alone and says it whole on hover', () => {
+    const items = [{ key: 'a', label: 'A job someone named at length', title: 'A job someone named at length' }];
+    const show = (placement?: 'toolbar') => render(<TabBar items={items} activeKey="a" onSelect={() => {}} ariaLabel="tabs" placement={placement} />);
+    show('toolbar');
+    expect(screen.getByRole('tab')).toHaveAttribute('title', items[0]!.title);
+    expect(screen.getByText(items[0]!.label)).toHaveClass('truncate');
+    cleanup();
+    show();
+    expect(screen.getByText(items[0]!.label)).not.toHaveClass('truncate');
   });
 
   it('closes a tab by its cross or by Delete, without showing it, and no tab that cannot be closed', () => {

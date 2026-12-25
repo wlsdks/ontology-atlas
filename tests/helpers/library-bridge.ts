@@ -25,6 +25,7 @@ import { createOpenVaultBridge } from './open-vault-bridge';
 import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
+import { writeRuleFakes } from './write-rule-stand-in';
 
 const CONNECTORS = '.ontology-atlas/connectors.json';
 
@@ -366,7 +367,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
-  const operation = invokeOf(recordFakes(text, () => files.keys()), (command, args) => {
+  const operation = invokeOf({ ...recordFakes(text, () => files.keys()), ...writeRuleFakes }, (command, args) => {
     if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
     if (openVault.answers(command)) return openVault.invoke(command, args);
     return options.fallback?.(command, args as JsonRecord) ?? null;

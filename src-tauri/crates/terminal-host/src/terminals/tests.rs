@@ -427,6 +427,13 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
         let (id, screen) = desk.shell();
         let runs = || desk.terminals.runs_a_program(&id).unwrap();
         assert_eq!(runs(), Some(false), "{shell}, nothing typed yet");
+        let begun = |line: &str| {
+            until(
+                &format!("{line} in {shell}"),
+                || runs() == Some(true),
+                || format!("{:?} {}", runs(), screen.text()),
+            );
+        };
         let at_a_prompt = |after: &str| {
             until(
                 &format!("prompt after {after}"),
@@ -450,16 +457,23 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
             ("/bin/bash", "exit\r"),
         ] {
             desk.run(&id, line);
-            thread::sleep(Duration::from_millis(400));
-            assert_eq!(runs(), Some(true), "{shell}, {line}: {}", screen.text());
+            begun(line);
             fs::write(desk.work().join("stop"), "").unwrap();
             desk.terminals.write(&id, stop).unwrap();
             at_a_prompt(line);
         }
         desk.run(&id, "sleep 61");
-        thread::sleep(Duration::from_millis(400));
+        begun("sleep 61");
         desk.terminals.write(&id, "\u{1a}").unwrap();
-        thread::sleep(Duration::from_millis(400));
+        until(
+            "word that it is paused",
+            || {
+                ["Stopped", "suspended"]
+                    .iter()
+                    .any(|word| screen.text().contains(word))
+            },
+            || screen.text(),
+        );
         assert_eq!(runs(), Some(true), "{shell}, paused: {}", screen.text());
         desk.terminals.end(&id).unwrap();
         assert_eq!(runs(), Some(false), "{shell}, ended");

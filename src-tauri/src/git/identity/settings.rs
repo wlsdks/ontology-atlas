@@ -55,13 +55,16 @@ impl Surroundings {
             .find_map(|(given, value)| (*given == name).then_some(value))
     }
 
-    /// A run that changes no file of the person's: a new text of the settings is Atlas's own until it
-    /// takes their place.
-    pub(super) fn git(&self, repo_root: &Path, args: &[&str]) -> Result<GitOutput, String> {
+    pub(super) fn git(
+        &self,
+        repo_root: &Path,
+        kind: LocalRun<'_>,
+        args: &[&str],
+    ) -> Result<GitOutput, String> {
         let given = |(name, value): &(_, OsString)| (*name, Some(value.clone()));
         let removed = VARIABLES.iter().map(|name| (*name, None));
         let variables: Vec<_> = removed.chain(self.0.iter().map(given)).collect();
-        run_local_with_variables(repo_root, LocalRun::Read, args, &variables)
+        run_local_with_variables(repo_root, kind, args, &variables)
     }
 
     /// The entries that `git config` prints for `options`, in the order Git reads them.
@@ -71,7 +74,7 @@ impl Surroundings {
         options: &[&str],
     ) -> Result<Vec<Vec<u8>>, String> {
         let asked = [&["config"], options, &["-z", "--get-regexp", READ]].concat();
-        let output = self.git(repo_root, &asked)?;
+        let output = self.git(repo_root, LocalRun::Read, &asked)?;
         match output.code {
             Some(0) => Ok(fields_of(&output.stdout)),
             Some(NO_MATCH) => Ok(Vec::new()),

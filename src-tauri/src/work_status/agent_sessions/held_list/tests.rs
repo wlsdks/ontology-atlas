@@ -188,7 +188,11 @@ mod through_the_read {
                         .into_iter()
                         .find(|listed| listed.pid as usize == pid)
                         .cloned();
-                    assert_eq!(shown.is_some(), session.told.is_some(), "{seed}: {pid}");
+                    assert_eq!(
+                        shown.is_some(),
+                        session.told.is_some(),
+                        "[R-EVT-2] {seed}: a list that did not come took session {pid} away"
+                    );
                     let (Some(shown), Some((word, told_at_ms))) = (shown, session.told) else {
                         continue;
                     };

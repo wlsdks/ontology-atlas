@@ -5,10 +5,11 @@ import { cn } from '@/shared/lib/cn';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { ROW, RowItem, RowList } from '@/shared/ui/controls/row-list';
 import { NotKnownMark, StepMark } from '@/widgets/organization-claim';
 
 import { partiesOf, riskMarkStep } from '../model/today-layout';
-import { RiskNumber, ROW, RowItem, RowList, TWO_LINES } from './today-parts';
+import { RiskNumber, TWO_LINES } from './today-parts';
 import type { TodayWords } from './today-words';
 
 /** The words "copy what to ask" puts on the clipboard: what it is about, why it matters, what it rests on, and whom to ask. */

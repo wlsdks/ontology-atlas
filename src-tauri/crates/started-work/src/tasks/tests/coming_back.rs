@@ -62,7 +62,7 @@ fn the_kept_line_holds_the_approved_fields_and_nothing_else_of_the_message() {
         branch: Some(TOKEN.into()),
         ..desk.ask("typed")
     };
-    let StartAnswer::Started { task: typed } = desk.work.start(&ask) else {
+    let StartAnswer::Started { task: typed } = desk.work.start(&Turns::of_the_app(), &ask) else {
         panic!()
     };
     assert_eq!(line_of(&desk, typed.session)["branch"], TOKEN);
@@ -225,7 +225,7 @@ fn a_folder_git_removed_is_noticed_by_the_next_list() {
     let desk = Desk::new();
     let task = desk.started("fix login");
     desk.wait_for_begin(task.id);
-    desk.work.end(task.id).unwrap();
+    desk.work.end(&Turns::of_the_app(), task.id).unwrap();
     assert_eq!(place(&desk), Place::There);
     let folder = task.folder.to_str().unwrap();
     git(&desk.at("shop"), &["worktree", "remove", "--force", folder]);
@@ -396,7 +396,12 @@ fn two_atlases_lose_no_line_of_each_other() {
         .map(|number| {
             let work = [&desk.work, &other][number % 2].clone();
             let ask = desk.ask(&format!("work {number}"));
-            thread::spawn(move || matches!(work.start(&ask), StartAnswer::Started { .. }))
+            thread::spawn(move || {
+                matches!(
+                    work.start(&Turns::of_the_app(), &ask),
+                    StartAnswer::Started { .. }
+                )
+            })
         })
         .collect();
     let begun = starts.into_iter().map(|start| start.join().unwrap());
@@ -422,7 +427,7 @@ fn a_line_that_cannot_be_written_stops_no_start_and_is_said() {
     assert!(!task.is_kept);
     desk.wait_for_begin(task.id);
     fs::remove_file(desk.at("home/kept")).unwrap();
-    desk.work.end(task.id).unwrap();
+    desk.work.end(&Turns::of_the_app(), task.id).unwrap();
     desk.work.continue_task(task.id, SIZE).unwrap();
     assert!(desk.row(task.id).is_kept, "the next press keeps it");
     desk.restart();
@@ -655,7 +660,7 @@ fn a_removed_worktree_is_gone_beside_a_stray_file_and_a_longer_number() {
             branch: Some(branch.into()),
             ..desk.ask(branch)
         };
-        let StartAnswer::Started { task } = desk.work.start(&ask) else {
+        let StartAnswer::Started { task } = desk.work.start(&Turns::of_the_app(), &ask) else {
             panic!()
         };
         desk.wait_for_begin(task.id);

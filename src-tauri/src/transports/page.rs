@@ -1,10 +1,11 @@
 use std::collections::HashSet;
+use std::fmt;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use act_door::{
-    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure, OnStep,
-    PageMint, PendingFetch, Step,
+    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure, OfferId,
+    OnStep, PageMint, PendingFetch, Step,
 };
 use atlas_contract::FailureClass;
 use serde::Deserialize;
@@ -31,7 +32,7 @@ pub(crate) fn handler<R: Runtime>(
     PageTransport::new(Arc::new(mint), register).before(command_list)
 }
 
-fn catalogue_of<R: Runtime>(
+pub(crate) fn catalogue_of<R: Runtime>(
     app: &AppHandle<R>,
     register: Register<R>,
 ) -> Result<Catalogue, CatalogueFault> {
@@ -66,35 +67,36 @@ impl<R: Runtime> PageTransport<R> {
         move |invoke| match self.dispatch(&invoke) {
             Err(Failure::UnknownOperation) => command_list(invoke),
             Ok(Dispatched::Pending(fetch)) => {
-                self.wait_for(invoke, fetch);
+                self.wait_for(Call::of(invoke), fetch);
                 true
             }
             Ok(Dispatched::Acting(press)) => {
-                match steps_of(&invoke) {
-                    Ok(on_step) => self.wait_for(invoke, press.telling(on_step)),
-                    Err(failure) => self.failures_logged.reply(invoke, Err(failure)),
+                let call = Call::pressing(press.request(), invoke);
+                match steps_of(&call) {
+                    Ok(on_step) => self.wait_for(call, press.telling(on_step)),
+                    Err(failure) => self.failures_logged.reply(call, Err(failure)),
                 }
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
-                self.failures_logged.reply(invoke, Ok(answer));
+                self.failures_logged.reply(Call::of(invoke), Ok(answer));
                 true
             }
             Err(failure) => {
-                self.failures_logged.reply(invoke, Err(failure));
+                self.failures_logged.reply(Call::of(invoke), Err(failure));
                 true
             }
         }
     }
 
-    fn wait_for(&self, invoke: Invoke<R>, fetch: PendingFetch) {
+    fn wait_for(&self, call: Call<R>, fetch: PendingFetch) {
         let failures_logged = Arc::clone(&self.failures_logged);
         tauri::async_runtime::spawn(async move {
             let asked_at = Instant::now();
             let answer = fetch.run().await;
             let took_ms = asked_at.elapsed().as_millis();
-            log::debug!("operation {} took {took_ms} ms", invoke.message.command());
-            failures_logged.reply(invoke, answer);
+            log::debug!("operation {} took {took_ms} ms", call.asked);
+            failures_logged.reply(call, answer);
         });
     }
 
@@ -120,24 +122,63 @@ impl<R: Runtime> PageTransport<R> {
     }
 }
 
+/// What the page waits for an answer to, by the name the app log gives it.
+struct Call<R: Runtime> {
+    invoke: Invoke<R>,
+    asked: Asked,
+}
+
+/// The operation, and the request that a press is a part of: a person reports a failure by it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Asked {
+    operation: String,
+    request: Option<OfferId>,
+}
+
+impl<R: Runtime> Call<R> {
+    fn of(invoke: Invoke<R>) -> Self {
+        let asked = Asked {
+            operation: invoke.message.command().to_string(),
+            request: None,
+        };
+        Self { invoke, asked }
+    }
+
+    fn pressing(request: OfferId, invoke: Invoke<R>) -> Self {
+        let mut call = Self::of(invoke);
+        call.asked.request = Some(request);
+        call
+    }
+}
+
+impl fmt::Display for Asked {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.operation)?;
+        match self.request {
+            Some(request) => write!(formatter, " (request {request})"),
+            None => Ok(()),
+        }
+    }
+}
+
 /// Where a press tells each step: the channel the page sent with it, if it wants to hear them.
 #[derive(Deserialize)]
 struct ToldSteps {
     steps: Option<JavaScriptChannelId>,
 }
 
-fn steps_of<R: Runtime>(invoke: &Invoke<R>) -> Result<OnStep, Failure> {
-    let message = &invoke.message;
+fn steps_of<R: Runtime>(call: &Call<R>) -> Result<OnStep, Failure> {
+    let message = &call.invoke.message;
     let told = match message.payload() {
         InvokeBody::Json(asked) => ToldSteps::deserialize(asked).map_err(Failure::InvalidInput)?,
         InvokeBody::Raw(_) => ToldSteps { steps: None },
     };
     let steps: Option<Channel<Step>> = told.steps.map(|id| id.channel_on(message.webview()));
-    let act = message.command().to_string();
+    let asked = call.asked.clone();
     Ok(Box::new(move |step| {
         if let Some(error) = step.disk_error() {
             let disk = kind_and_number(error);
-            log::warn!("a line of {act} is not in the act log{disk}");
+            log::warn!("a line of {asked} is not in the act log{disk}");
         }
         if let Some(steps) = &steps {
             // A window that is gone hears nothing; the change goes on without it.
@@ -155,25 +196,25 @@ fn kind_and_number(error: &std::io::Error) -> String {
     }
 }
 
-/// The failures in the app log, by operation and code, of each operation since it last answered. A
-/// read that fails at every poll is one line, not one a second.
+/// The failures in the app log, by what was asked and code, of each operation since it last answered.
+/// A read that fails at every poll is one line, not one a second; each request that fails has its own.
 #[derive(Default)]
-struct FailuresLogged(Mutex<HashSet<(String, &'static str)>>);
+struct FailuresLogged(Mutex<HashSet<(Asked, &'static str)>>);
 
 impl FailuresLogged {
     /// The page receives what a `#[tauri::command]` would send it: the value alone, or the
     /// failure as the rejection. The app log names the operation and the code; an error under
     /// the failure is not written, since it can quote what the page sent: of a disk's, its kind.
-    fn reply<R: Runtime>(&self, invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
-        let operation = invoke.message.command();
+    fn reply<R: Runtime>(&self, call: Call<R>, answer: Result<AnswerJson, Failure>) {
+        let Call { invoke, asked } = call;
         match answer {
             Ok(answer) => {
-                self.forget(operation);
+                self.forget(&asked.operation);
                 invoke.resolver.resolve(Response::new(answer.into_string()));
             }
             Err(failure) => {
                 let code = failure.code();
-                if self.is_new(operation, code) {
+                if self.is_new(&asked, code) {
                     let level = match failure.class() {
                         FailureClass::Defect => log::Level::Error,
                         FailureClass::Invalid
@@ -185,20 +226,20 @@ impl FailuresLogged {
                     };
                     let disk = failure.disk_error().map(kind_and_number);
                     let disk = disk.unwrap_or_default();
-                    log::log!(level, "operation {operation} failed: {code}{disk}");
+                    log::log!(level, "operation {asked} failed: {code}{disk}");
                 }
                 invoke.resolver.reject(failure.told());
             }
         }
     }
 
-    fn is_new(&self, operation: &str, code: &'static str) -> bool {
+    fn is_new(&self, asked: &Asked, code: &'static str) -> bool {
         let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        logged.insert((operation.to_string(), code))
+        logged.insert((asked.clone(), code))
     }
 
     fn forget(&self, operation: &str) {
         let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        logged.retain(|(failed, _)| failed != operation);
+        logged.retain(|(failed, _)| failed.operation != operation);
     }
 }

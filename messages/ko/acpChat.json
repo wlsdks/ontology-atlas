@@ -297,6 +297,10 @@
   "sentRequest": "보낸 내용 보기",
   "firstMapRequest": "코드를 읽고 첫 지도를 만들어 줘",
   "seatedDetail": "이 화면이 추가한 지시 {lines, number}줄",
+  "wordsAside": {
+    "label": "쓰던 글은 보낸 뒤 돌아와요",
+    "add": "지금 넣기"
+  },
   "toolRepeat": "같은 호출 {count}번",
   "toolOutcome": {
     "foundUnit": "개 찾음",
@@ -440,8 +444,8 @@
     "appliedWithoutReview": "리뷰 없이 반영했어요: {target}",
     "appliedWithoutReviewCount": "리뷰 없이 반영한 파일 {count}개",
     "questionWithdrawn": "에이전트가 이 질문을 거뒀어요: {target}. 허용된 건 없어요.",
-    "stoppedAfterAllow": "멈추기 직전에 허용했어요: {target}. 이미 쓰였을 수 있어요.",
-    "stoppedAfterAllowRun": "멈추기 직전에 허용했어요: {target}. 이미 실행됐을 수 있어요.",
+    "stoppedAfterAllow": "중지하기 직전에 허용했어요: {target}. 이미 쓰였을 수 있어요.",
+    "stoppedAfterAllowRun": "중지하기 직전에 허용했어요: {target}. 이미 실행됐을 수 있어요.",
     "modeMovedAsking": "에이전트가 이 대화를 {from} 방식에서 {mode} 방식으로 옮겼어요.",
     "modeMovedUnchecked": "에이전트가 이 대화를 {from} 방식에서 {mode} 방식으로 옮겼어요. 이 방식이 쓰기 전에 묻는지는 Atlas가 확인하지 못했어요.",
     "modeSettingBack": "「쓰기 전에 매번 묻기」가 켜져 있어서 Atlas가 에이전트에게 {from} 방식에서 나오라고 요청하고 있어요.",

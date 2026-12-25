@@ -45,7 +45,7 @@ pub(crate) use agent_turn::{protocol::ApplyHeldReply, tool_branches::ServerReply
 /// What the questions of a [`FolderSide`] carry.
 pub(crate) use folder_side::{Conversation, ToolCall, WriteToHold};
 /// The questions a turn asks, and the one that is installed.
-pub(crate) use folder_side::{FolderSide, InstalledFolderSide};
+pub(crate) use folder_side::{FolderSide, InstalledFolderSide, TurnUndo};
 
 // How does another module reach the network? A body goes with its line, and a GET has no body.
 

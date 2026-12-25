@@ -159,6 +159,8 @@ export function DocsVaultDocumentPane({
         }
         onClose={() => setEditing(false)}
         onSaveAsNew={isGone ? saveAsNew : null}
+        // Its tab and its row left the lists with its file, so the page itself names it.
+        {...(isGone ? { title: resolveLocaleDisplayName(selectedDoc.frontmatter, locale, selectedDoc.title) } : {})}
         allDocs={manifest.docs}
         note={editorNote}
         openAtLine={openAtLine}

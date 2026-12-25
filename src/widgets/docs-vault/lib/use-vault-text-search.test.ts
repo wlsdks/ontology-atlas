@@ -21,6 +21,7 @@ vi.mock('@/entities/vault-session', () => {
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));
+vi.mock('@/shared/lib/preferences/vault-index-preference', () => ({ vaultIndexPreference: { use: () => 'on' } }));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
   onVaultIndexUpdated: async (onUpdate: (update: VaultIndexUpdate) => void) => {
     bridge.updated.push(onUpdate);
@@ -28,7 +29,6 @@ vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
   },
   searchVaultIndex: bridge.search,
   vaultIndexStatus: bridge.status,
-  vaultIndexPreference: { use: () => 'on' },
 }));
 
 import { useVaultTextSearch } from './use-vault-text-search';

@@ -414,6 +414,18 @@
     "listTitle": "우회 코드가 가장 많은 곳",
     "listTitleEqual": "우회 코드가 있는 곳",
     "rowGrowth": "8주 동안 +{count, number}",
+    "morePlaces": "{count, plural, other {그 밖에 #곳}}",
+    "rowFix": {
+      "working": "고치는 중",
+      "checking": "고침 확인 중",
+      "waitingMerge": "고침, 아직 머지 안 됨",
+      "merged": "고침 머지됨",
+      "notCounted": "고침 세지 않음",
+      "notCountedYet": "고침 아직 세지 않음",
+      "stopped": "고치다가 멈춤",
+      "notStarted": "고침 시작 못 함",
+      "worktreeGone": "고침의 워크트리 없음"
+    },
     "offMapRow": "지도 밖: {folder}",
     "offMapHint": "이 폴더를 맡은 개념이 없어서, 이 코드가 하지 말아야 할 일을 적어 둔 곳이 없어요.",
     "putOnMap": "이 폴더를 지도에 올리기",
@@ -442,7 +454,7 @@
       "working": "{agent}가 {branch}에서 “{shape}” 고치는 중 · {minutes, number}분",
       "meanwhile": "지도는 계속 쓸 수 있어요. 결과는 여기로 돌아와요.",
       "checking": "고침 확인 중: {check} 검사를 옛 코드에서, 이어서 새 코드에서 돌려요.",
-      "stop": "멈추기"
+      "stop": "중지"
     },
     "commandsAsk": "이 에이전트는 고침의 명령을 자기 샌드박스에서 실행할 수 없어서, 명령마다 먼저 물어봐요.",
     "leftOut": "Atlas가 고침에서 다음을 뺐어요: 에이전트·도구 설정, 안에 든 저장소, 읽을 수 없는 이름. 고침의 워크트리에만 남고, 워크트리를 정리하면 함께 지워져요: {paths}",
@@ -501,6 +513,7 @@
       "worktreeStays": "워크트리를 그대로 두었어요. 다른 곳에 없는 작업이 들어 있어요: {path}",
       "branchKept": "워크트리는 없어졌어요. Atlas가 브랜치 {branch}를 지우지 못해서 브랜치는 남아 있어요.",
       "notDeleted": "워크트리를 지우지 않았어요.",
+      "changedSince": "물어본 뒤에 내용이 바뀌어서 아무것도 지우지 않았어요. 지금 상태는 이래요.",
       "deletionUnknown": "모두 지워졌는지 Atlas가 확인하지 못했어요. 터미널에서 git worktree list와 git branch로 {branch}가 남아 있는지 확인해 주세요.",
       "nothingLost": "사라지는 것이 없어요. 이 브랜치에만 있는 커밋도, 커밋하지 않은 파일도 없어요.",
       "lost": "사라지는 것",
@@ -532,7 +545,7 @@
     "strip": {
       "title": "주별 우회 코드",
       "replay": "{weeks, number}주 다시 보기",
-      "stop": "다시 보기 멈추기",
+      "stop": "다시 보기 중지",
       "week": "{date} 주: {count, plural, other {우회 코드 #곳}}",
       "fixed": "−{count, number} 고침",
       "shortHistory": "기록이 {date}에 시작해서 12주보다 적게 보여요.",
@@ -544,7 +557,8 @@
     "calmHeadline": "{count, plural, =0 {하나도 남지 않았어요} other {#곳 남았어요}}. {date}에는 {peak, number}곳이었어요",
     "calmWatch": "새로 생기면 생긴 주에 여기 나타나요.",
     "shapeGone": "이번 수정으로 {count, number}곳 사라짐",
-    "showRunningFix": "진행 중인 수정 보기"
+    "showRunningFix": "진행 중인 수정 보기",
+    "openConversation": "대화 열기"
   },
   "agentWork": {
     "reading": "읽는 중",

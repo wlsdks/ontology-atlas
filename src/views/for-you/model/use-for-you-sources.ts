@@ -7,7 +7,7 @@ import { cutOffActs, isSameProject, type CutOffActs, type CutOffProject } from '
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
-import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts } from '@/features/vault-ontology';
+import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts, type ToReviewCounts } from '@/features/vault-ontology';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -54,8 +54,8 @@ export interface ForYouSourceReads {
   working: readonly string[] | null;
   /** Improve's decisions; `null` until Improve has read. */
   ledger: ForYouLedger | null;
-  /** What Review lists, asked only while nothing waits here: 0 until then, `null` while it is read. */
-  toReview: number | null;
+  /** What Review lists, asked only while nothing waits here: none until then, `null` while it is read. */
+  toReview: ToReviewCounts | null;
   /** The open folder's concept count, as its record holds it; `null` when it holds none. */
   documents: number | null;
 }
@@ -336,14 +336,16 @@ export function useHarnessRows(folderStamp: unknown, { root, unread, settled }: 
 
 const isEmpty = (read: SourceRead<unknown>) => read.status === 'ready' && read.rows.length === 0;
 
-/** How much Review holds, so a page with nothing waiting never reads as all done; 0 where Git cannot say. */
-function useReviewLeft(nothingWaits: boolean): number | null {
+const NOT_ASKED: ToReviewCounts = { kind: 'none' };
+
+/** What Review holds, so a page with nothing waiting never reads as all done; none outside a repository. */
+function useReviewLeft(nothingWaits: boolean): ToReviewCounts | null {
   const { insight } = useOntologyInsight();
   const nodes = nothingWaits ? insight?.nodes : undefined;
   const evidence = useMapEvidenceStates({ nodes, enabled: nothingWaits });
   const counts = useToReviewCounts(nodes, evidence);
-  if (!nothingWaits) return 0;
-  return counts === null || evidence.availability === 'reading' ? null : counts.total;
+  if (!nothingWaits) return NOT_ASKED;
+  return evidence.availability === 'reading' ? null : counts;
 }
 
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */

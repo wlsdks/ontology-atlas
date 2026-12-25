@@ -134,4 +134,6 @@ export async function openResources(page: Page, load: LoadRead, options: OpenOpt
   await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load, ...rest });
   await page.getByTestId("monitor-tab-resources").click();
   await page.getByTestId("monitor-port").first().waitFor();
+  // The disk's answer comes after the ports and settles how far down they stand.
+  await page.getByTestId("monitor-disk-pending").waitFor({ state: "detached" });
 }

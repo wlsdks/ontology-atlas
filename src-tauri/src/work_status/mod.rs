@@ -18,11 +18,12 @@ mod agent_processes;
 mod agent_roll;
 mod agent_sessions;
 pub(crate) mod asked_repository;
+pub(crate) mod build_output;
 pub(crate) mod cleanup;
 mod command_line;
 #[cfg(test)]
 mod contract_samples;
-mod dev_server_stop;
+pub(crate) mod dev_server_stop;
 mod field;
 mod file_pulse;
 mod fingerprint;

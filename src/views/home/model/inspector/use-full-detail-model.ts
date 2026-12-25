@@ -97,7 +97,7 @@ export function useFullDetailModel({
       nodeBody.slug === nodeEditTarget.vaultSlug
         ? {
             onSave: onSaveExplanation,
-            document: { vaultScope, slug: nodeBody.slug, raw: nodeBody.raw, body: nodeBody.body, mtime: nodeEditTarget.mtime, isGone: documentLost },
+            document: { vaultScope, slug: nodeBody.slug, title: nodeFocus.title, raw: nodeBody.raw, body: nodeBody.body, mtime: nodeEditTarget.mtime, isGone: documentLost },
           }
         : null;
     return {

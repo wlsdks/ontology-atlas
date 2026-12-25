@@ -67,7 +67,7 @@ export function ConnectorsPanel({
   const discovery = useConnectorDiscovery(vaultPath);
   const discovered = discovery.status === 'done' ? discovery.connectors : null;
 
-  /** Names already held by a config layer this machine reads: codex-acp silently drops an ACP-supplied server under such a name, so the person is told first. */
+  /** Names in an agent's own settings on this machine: a person who changes that server may think they changed this one. */
   const registeredNames = useMemo(
     () => new Set((discovered ?? []).map((server) => server.name)),
     [discovered],
@@ -112,6 +112,11 @@ export function ConnectorsPanel({
 
   const [addOpen, setAddOpen] = useState(false);
   const [detailPlace, setDetailPlace] = useState<string | null>(null);
+  const [askedFor, setAskedFor] = useState<'name' | 'line' | null>(null);
+  const openDetail = (connector: ConnectorRecord, toChange: 'name' | 'line' | null) => {
+    setAskedFor(toChange);
+    setDetailPlace(connectorPlace(store.connectors, connector));
+  };
   const detail = store.connectors.find((connector) => connectorPlace(store.connectors, connector) === detailPlace) ?? null;
   // Held, not looked up: the confirmation outlives the row, and a title derived from `store.connectors` would blank mid-sentence.
   const [pending, setPending] = useState<ConnectorRecord | null>(null);
@@ -296,7 +301,9 @@ export function ConnectorsPanel({
         changedSinceAllowed={store.changedSinceAllowed}
         onToggle={(connector, enabled) => void sayIfRefused(store.setEnabled(connector, enabled))}
         onAllow={(connector) => void store.allowHere(connector)}
-        onOpenDetail={(connector) => setDetailPlace(connectorPlace(store.connectors, connector))}
+        onOpenDetail={(connector) => openDetail(connector, null)}
+        onRename={(connector) => openDetail(connector, 'name')}
+        onChangeLine={(connector) => openDetail(connector, 'line')}
         testIdPrefix={testIdPrefix}
       />
 
@@ -335,6 +342,8 @@ export function ConnectorsPanel({
 
       <ConnectorDetailDialog
         connector={detail}
+        siblings={store.connectors}
+        askedFor={askedFor}
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
         onClose={() => setDetailPlace(null)}
@@ -342,7 +351,9 @@ export function ConnectorsPanel({
         isShown={store.isShown}
         placesNamed={store.placesNamed}
         isAllowedElsewhere={store.isAllowedElsewhere}
-        onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
+        onEdit={(connector, to) => sayIfRefused(store.edit(connector, to))}
+        onRename={(connector, name) => sayIfRefused(store.rename(connector, name))}
+        onChangeLine={(connector, line) => sayIfRefused(store.changeLine(connector, line))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
           setDetailPlace(null);

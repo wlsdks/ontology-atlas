@@ -15,6 +15,7 @@ dependencies = [
  "actor-kit",
  "atlas-contract",
  "confined-files",
+ "hardened-git",
  "serde",
  "serde_json",
  "tempfile",
@@ -72,6 +73,15 @@ dependencies = [
  "tempfile",
  "test-git-settings",
  "vault-index",
+]
+
+[[package]]
+name = "agent-writes"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "serde_json",
 ]
 
 [[package]]
@@ -624,6 +634,10 @@ dependencies = [
  "tempfile",
  "vault-document",
 ]
+
+[[package]]
+name = "build-output"
+version = "0.1.0"
 
 [[package]]
 name = "bumpalo"
@@ -4142,6 +4156,7 @@ dependencies = [
  "act-door",
  "agent-file-scan",
  "agent-undo",
+ "agent-writes",
  "analysis-archive-format",
  "answer-format",
  "apple-native-keyring-store",
@@ -4149,6 +4164,7 @@ dependencies = [
  "automation-flow",
  "base64 0.23.1",
  "build-depth",
+ "build-output",
  "candle-core",
  "candle-nn",
  "candle-transformers",
@@ -4337,6 +4353,7 @@ dependencies = [
 name = "organization-documents"
 version = "0.1.0"
 dependencies = [
+ "atlas-contract",
  "confined-files",
  "icu_normalizer",
  "icu_properties",
@@ -5819,6 +5836,8 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 name = "started-work"
 version = "0.1.0"
 dependencies = [
+ "act-door",
+ "atlas-contract",
  "confined-files",
  "hardened-git",
  "icu_properties",

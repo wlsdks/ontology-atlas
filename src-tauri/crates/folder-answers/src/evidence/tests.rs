@@ -49,6 +49,7 @@ fn code(root: &str, connected: bool, cited: &[(&str, PathChange)]) -> CodeFacts 
             .map(|(path, change)| ((*path).to_string(), change.clone()))
             .collect(),
         baselines: None,
+        is_cut_short: false,
     }
 }
 
@@ -282,6 +283,68 @@ fn each_note_is_judged_by_the_files_of_its_own_project_s_code_folder() {
         slugs(changed.iter().map(|changed| changed.concept).collect()),
         ["capabilities/loose", "capabilities/near"]
     );
+}
+
+/// A shallow clone dates neither a note nor a file last changed before it begins: each concept that
+/// leaves unknown is named with the repository whose history is short, and a whole one names none.
+#[test]
+fn a_concept_nothing_can_be_told_of_is_named_with_the_repository_that_keeps_it_so() {
+    let capability = "---\nkind: capability\ntitle: C\npath: src/a.ts\n---\n";
+    let rows = rows(&[
+        ("capabilities/old-note.md", capability),
+        ("capabilities/shop.md", capability),
+        ("capabilities/told.md", capability),
+        (
+            "near.md",
+            "---\nkind: project\ntitle: Near\ncontains: [capabilities/old-note, capabilities/told]\n---\n",
+        ),
+        (
+            "shop.md",
+            "---\nkind: project\ntitle: Shop\ncontains: [capabilities/shop]\n---\n",
+        ),
+    ]);
+    let choice = SourceChoice::new(HashMap::from([("shop".to_string(), 1)]), AROUND);
+    let citing = CitingNotes::of_concepts(&rows, &choice);
+    let untold = |around_is_cut: bool, shop_is_cut: bool| -> Vec<(String, u32)> {
+        let mut facts = GitFacts {
+            code: vec![
+                code("/map", false, &[("src/a.ts", dated(Some(NEWER)))]),
+                code("/shop", true, &[("src/a.ts", dated(None))]),
+            ],
+            ..git(&rows, &[])
+        };
+        facts
+            .documents
+            .insert("capabilities/old-note.md".to_string(), dated(None));
+        facts.code[0].is_cut_short = around_is_cut;
+        facts.code[1].is_cut_short = shop_is_cut;
+        let EvidenceReply::Measured {
+            current,
+            changed,
+            untold,
+            ..
+        } = citing.states(&facts, &[])
+        else {
+            panic!("a measured answer");
+        };
+        assert_eq!(current, Vec::<u32>::new());
+        let told: Vec<&str> = changed
+            .iter()
+            .map(|changed| slug_at(&rows, changed.concept))
+            .collect();
+        assert_eq!(told, ["capabilities/told"], "what can be told still is");
+        let named = untold.iter().map(|one| {
+            let name = slug_at(&rows, one.concept).to_string();
+            (name, one.source)
+        });
+        named.collect()
+    };
+    let old_note = ("capabilities/old-note".to_string(), 0);
+    let shop = ("capabilities/shop".to_string(), 1);
+    assert_eq!(untold(true, true), [old_note.clone(), shop.clone()]);
+    assert_eq!(untold(true, false), [old_note]);
+    assert_eq!(untold(false, true), [shop]);
+    assert_eq!(untold(false, false), [], "never committed, not cut");
 }
 
 #[test]

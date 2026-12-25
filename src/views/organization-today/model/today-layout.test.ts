@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { dayLine, daysFrom, newGroups, nextDays, nextRowIndex, partiesOf, partiesWording, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
+import { dayLine, daysFrom, newGroups, nextDays, partiesOf, partiesWording, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
 
 const risk = (parts: Partial<OrganizationRisk>): OrganizationRisk => ({
   kind: 'differingOnPath', about: [{ slug: 'organization/decisions/limit', title: 'Limit' }], reasons: [], ask: [], mine: false, linkedFrom: 0, daysLate: null, daysUntil: null, ...parts,
@@ -82,18 +82,6 @@ describe('the questions', () => {
     const { toOthers, mine } = splitQuestions([question('one', false), question('two', true), question('three', false), question('four', true)]);
     expect(toOthers.map((entry) => entry.text)).toEqual(['one', 'three']);
     expect(mine.map((entry) => entry.text)).toEqual(['two', 'four']);
-  });
-});
-
-describe('the arrow keys', () => {
-  it('walk a section’s rows and stop at its ends', () => {
-    expect(nextRowIndex(0, 'ArrowDown', 3)).toBe(1);
-    expect(nextRowIndex(2, 'ArrowDown', 3)).toBe(2);
-    expect(nextRowIndex(0, 'ArrowUp', 3)).toBe(0);
-    expect(nextRowIndex(1, 'End', 3)).toBe(2);
-    expect(nextRowIndex(2, 'Home', 3)).toBe(0);
-    expect(nextRowIndex(1, 'Enter', 3)).toBeNull();
-    expect(nextRowIndex(0, 'ArrowDown', 0)).toBeNull();
   });
 });
 

@@ -102,6 +102,10 @@ impl<const MAX: usize> ts_rs::TS for Text<MAX> {
 pub struct List<T, const MAX: usize>(Vec<T>);
 
 impl<T, const MAX: usize> List<T, MAX> {
+    pub fn as_slice(&self) -> &[T] {
+        &self.0
+    }
+
     pub fn into_vec(self) -> Vec<T> {
         self.0
     }
@@ -163,6 +167,10 @@ macro_rules! quantity {
             /// One over 2^53 - 1 is told as that, the largest the page reads exactly.
             pub fn of(value: u64) -> Self {
                 Self(value.min(EXACT))
+            }
+
+            pub const fn get(self) -> u64 {
+                self.0
             }
         }
 

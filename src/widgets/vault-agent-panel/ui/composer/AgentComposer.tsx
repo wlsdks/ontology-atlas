@@ -4,7 +4,9 @@ import { useTranslations } from 'use-intl';
 
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
+import { useCaretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { WorkingText } from '@/shared/ui/agent-dock/working-text';
+import { firstPress } from '@/shared/lib/first-press';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Chip, Textarea } from '@/shared/ui';
 import { CHAT_COMPOSER_CARD_CLASS, CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
@@ -20,6 +22,7 @@ export function AgentComposer({
   mirrorRef,
   draft,
   onDraftChange,
+  aside = null,
   hidesTop,
   onHidesTopChange,
   subject,
@@ -35,6 +38,8 @@ export function AgentComposer({
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
   draft: string;
   onDraftChange: (text: string) => void;
+  /** Above the box: the person's words that wait beside a request the app put in it. */
+  aside?: ReactNode;
   hidesTop: boolean;
   onHidesTopChange: (hidesTop: boolean) => void;
   /** The concept the question is about, named in the placeholder. */
@@ -49,6 +54,7 @@ export function AgentComposer({
   onStop: () => void;
 }) {
   const tChat = useTranslations('acpChat');
+  useCaretAfterText(inputRef);
   const elapsedLabel = (elapsed: number) => {
     const { hours, minutes, seconds } = elapsedParts(elapsed * 1000);
     if (hours > 0) return tChat('elapsedHours', { hours, minutes });
@@ -57,6 +63,7 @@ export function AgentComposer({
   };
   return (
     <div data-testid="vault-agent-composer" className={CHAT_COMPOSER_CARD_CLASS}>
+      {aside}
       <div className="relative">
         <Textarea
           ref={inputRef}
@@ -85,7 +92,7 @@ export function AgentComposer({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !isImeComposing(event)) {
               event.preventDefault();
-              onSubmit();
+              if (!event.repeat) onSubmit();
             }
           }}
         />
@@ -131,7 +138,7 @@ export function AgentComposer({
           aria-label={tChat('send')}
           data-testid="vault-agent-send"
           disabled={!canSend}
-          onClick={onSubmit}
+          onClick={firstPress(onSubmit)}
           className={CHAT_SEND_BUTTON_CLASS}
         >
           <ArrowUp size={ICON_SIZE.md} aria-hidden />

@@ -92,6 +92,26 @@ fn a_quit_waits_for_a_command_that_changes_and_refuses_the_next() {
 }
 
 #[test]
+fn a_long_change_keeps_what_it_made_and_lets_others_have_the_rest() {
+    let [shop, made] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let turns = Turns::shared_with_nobody();
+    let claims = [Claim::repository(shop.path()), Claim::file(made.path())];
+    let turn = turns.wait(claims).unwrap();
+    thread::scope(|scope| {
+        let waits = scope.spawn(|| turns.wait(repository(shop.path())).map(drop));
+        until_waiting(&turns, 1);
+        let turn = turn.keeping_only(&Claim::file(made.path()));
+        assert_eq!(waits.join().unwrap(), Ok(()));
+        let asks = scope.spawn(|| turns.now([Claim::file(made.path())]).err());
+        assert_eq!(asks.join().unwrap(), Some(DoorCode::Busy));
+        turns.close();
+        assert_eq!(turns.drain(Instant::now()), Drained::SomeStillRun);
+        drop(turn);
+        assert_eq!(turns.drain(Instant::now()), Drained::All);
+    });
+}
+
+#[test]
 fn a_turn_asked_for_now_passes_nobody_and_never_waits() {
     let [shop, yard, street] = [(); 3].map(|()| tempfile::tempdir().unwrap());
     let turns = Turns::shared_with_nobody();

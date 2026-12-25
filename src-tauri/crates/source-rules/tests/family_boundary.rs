@@ -58,11 +58,12 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 44] = [
+const FAMILY: [(&str, &[&str]); 46] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
     ),
+    ("build-output", &[]),
     ("iso-time", &[]),
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
@@ -74,6 +75,8 @@ const FAMILY: [(&str, &[&str]); 44] = [
             "actor-kit",
             "atlas-contract",
             "confined-files",
+            // A `Turn` is what a Git command that changes a repository asks for.
+            "hardened-git",
             "serde",
             "serde_json",
             "thiserror",
@@ -88,6 +91,10 @@ const FAMILY: [(&str, &[&str]); 44] = [
     ),
     // Reads and writes lines: the pipe they cross is not its own.
     ("turn-engine", &["serde", "serde_json", "whole-characters"]),
+    (
+        "agent-writes",
+        &["atlas-contract", "confined-files", "serde_json"],
+    ),
     (
         "analysis-archive-format",
         &[
@@ -332,6 +339,8 @@ const FAMILY: [(&str, &[&str]); 44] = [
     (
         "organization-documents",
         &[
+            // What the page is told of a taught job.
+            "atlas-contract",
             "confined-files",
             "icu_normalizer",
             "icu_properties",
@@ -342,6 +351,8 @@ const FAMILY: [(&str, &[&str]); 44] = [
             "saphyr",
             "saphyr-parser",
             "serde",
+            // The request for a job and its answer's lines (`job_request.rs`).
+            "serde_json",
             "vault-document",
         ],
     ),
@@ -462,6 +473,8 @@ const FAMILY: [(&str, &[&str]); 44] = [
     (
         "started-work",
         &[
+            "act-door",
+            "atlas-contract",
             "confined-files",
             "hardened-git",
             "icu_properties",
@@ -835,6 +848,15 @@ const PLANTED: [(&str, &str); 11] = [
     ),
 ];
 
+/// What a family crate could do if its lint file let the planted `name` through.
+fn reached_as(name: &str) -> &'static str {
+    match name {
+        "spawn" => "[R-LIFE-5] a family crate may start a program of its own",
+        "open_options" => "[R-PERS-2] a family crate may write a file of its own",
+        _ => "[R-LINT-1] a family crate may reach the disk by itself",
+    }
+}
+
 /// What a family crate may write: paths and bytes, no disk.
 const CLEAN: &str = "use std::path::{Path, PathBuf};\nuse std::io::Write;\n\
 pub fn f(p: &Path) -> PathBuf { let mut out = Vec::new(); let _ = out.write(b\"x\"); p.join(\"a\") }\n";
@@ -938,7 +960,8 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
             report
                 .lines()
                 .any(|line| line.contains(&places) && line.contains("disallowed")),
-            "{name} was not refused:\n{report}"
+            "{}: {name} was not refused:\n{report}",
+            reached_as(name)
         );
     }
     assert!(
@@ -1341,9 +1364,8 @@ const DOMAINS: [&str; 15] = [
     "shared",
 ];
 
-/// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
-/// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
-/// removed.
+/// The only edges from a rule crate to another rule crate. A new edge needs a line here and
+/// its reason in the pull request, and a line whose edge is gone fails until it is removed.
 const RULE_EDGES: [(&str, &str); 31] = [
     // The page is told these two records by the judge the agents are answered by.
     ("vault-records", "analysis-archive-format"),

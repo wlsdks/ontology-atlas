@@ -138,6 +138,11 @@ async function agentAnswers(folder: string) {
   await waitFor(() => expect(inFolder()).toHaveLength(1));
   replyTo('session/new', { sessionId: `s-${folder}` });
 }
+/** The page's store runs a check until it ends, in the next test too. */
+async function checkEnds() {
+  await act(async () => replyTo('session/prompt', { stopReason: 'end_turn' }));
+  await screen.findByTestId('workarounds-result-not-run');
+}
 const press = (testId: string) => act(async () => { fireEvent.click(await screen.findByTestId(testId)); });
 const pressNamed = (name: string) => act(async () => { fireEvent.click(await screen.findByRole('button', { name })); });
 
@@ -152,6 +157,7 @@ beforeEach(() => {
       return { fixId, branch: fixId, worktree, baseCommit: 'c1', brief: BRIEF };
     }
     if (command === 'workarounds_fix_check_prepare') return { fixId, baseWorktree: `/fixes/${fixes}/check`, worktree, checkFiles: ['a.test.ts'], brief: CHECK_BRIEF, leftOut: [] };
+    if (command === 'workarounds_fix_judge') return { kind: 'notRun', reason: 'noReport' };
     return null;
   };
   const answers = invokeOf({ fix_task_again: () => TASK_AGAIN, fix_worktree_delete: { offer: () => ({ refused: { code: 'fix-operation-open', class: 'changed', retry: { kind: 'never' } } as const }), press: () => [] } }, rustHalf);
@@ -177,6 +183,7 @@ it('hands the agent the brief of the press, in the worktree of the fix', async (
   await agentAnswers(`/fixes/${fixes}/check`);
   await waitFor(() => expect(prompts()).toHaveLength(2));
   expect(prompts()[1]).toContain(CHECK_BRIEF);
+  await checkEnds();
 });
 
 it('ends by Stop before the agent took the brief, which it then never reads, and offers the discard', async () => {
@@ -203,6 +210,7 @@ it('goes on with a fix that only Git still knows, as after a restart: it is chec
   await agentAnswers(`/fixes/${fixes}/check`);
   await waitFor(() => expect(prompts()).toHaveLength(1));
   expect(prompts()[0]).toContain(CHECK_BRIEF);
+  await checkEnds();
 });
 
 it('tells the agent the whole task when a fix is sent back after a restart', async () => {

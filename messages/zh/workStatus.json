@@ -424,6 +424,31 @@
     "morePorts": "另外 {count} 个",
     "processes": "{count} 个程序"
   },
+  "disk": {
+    "heading": "磁盘 {total} GB",
+    "line": "可清除的构建产物约 {size} GB",
+    "measuring": "正在测量构建产物",
+    "clear": "清除",
+    "clearMore": "再清除 {size} GB",
+    "clearing": "正在清除构建产物",
+    "stop": "停止",
+    "result": "{when} · 已清除构建产物，剩余空间多了 {size} GB",
+    "resultShort": "{when} · 剩余空间多了 {size} GB",
+    "noGain": "已清除，但剩余空间没有增加",
+    "failed": "无法清除构建产物",
+    "partly": "部分构建产物无法删除",
+    "nothing": "没有可清除的构建产物",
+    "cleanUp": "{count, plural, =0 {查找已合并的} other {清理 # 个已合并的工作树}}",
+    "none": "没有 Cargo 构建产物",
+    "note": {
+      "slower": "代码和已完成的应用都会保留，只是下次构建会变慢。",
+      "startsOver": "代码会保留，下次构建从头开始。",
+      "stays": "代码会保留。",
+      "inUse": "都在使用或刚刚用过。代码和已完成的应用都会保留。",
+      "inUseMerged": "都在使用或刚刚用过。清理工作树后，代码仍会保留。",
+      "noGain": "空间可能稍后才恢复，或期间保存了其他文件。"
+    }
+  },
   "trees": {
     "unfinished": "未完成",
     "unchanged": "没有改动",
@@ -536,6 +561,7 @@
       "limit": "已有 {count} 个终端开着，这是 Atlas 的上限。结束一个后才能再开始。",
       "timedOut": "文件夹没有在 2 分钟内准备好，因此已停止。你写的内容还在。",
       "stopped": "你在启动过程中结束了它。你写的内容还在。",
+      "repositoryBusy": "这个仓库的另一项更改过了 30 秒仍未结束，因此没有创建任何内容。你写的内容还在。",
       "folderGone": "这个任务的文件夹已经不在了。请从列表中移除，然后开始新任务。",
       "busy": "文件夹或 Claude Code 还在准备中。请稍后再试。",
       "agentRuns": "Claude Code 已在这个任务的另一个终端中运行。请在那个标签页继续。",

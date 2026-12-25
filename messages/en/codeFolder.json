@@ -11,5 +11,6 @@
   "gone": "The code folder is no longer at {path}, or its drive is not connected.",
   "unreadable": "Atlas cannot read the connected code folder at {path} on this computer.",
   "unreadableWhy": "Choose it once to let Atlas read it here, or connect another folder.",
+  "historyCut": "This computer holds only part of the Git history of {folder}. For {count, plural, one {# concept} other {# concepts}}, Atlas cannot tell whether the code changed after the document was written. To bring the rest, run <code>{command}</code> in that folder.",
   "note": "Recorded only in this ontology folder. Nothing is sent."
 }

@@ -9,7 +9,7 @@ area: process
 
 Each file here describes one thing we made faster, lighter, more reliable or easier to work with:
 what was wrong, what we did, what it saved and what it can miss. The reader saw none of the work.
-[INDEX.md](INDEX.md) lists every file with its result.
+`pnpm improvements:index` lists every file with its result.
 
 Use one before you change the part it describes, so you know why it is the way it is. Use several
 as the source for an article.
@@ -27,7 +27,6 @@ as the source for an article.
 
 ```sh
 pnpm doc:new -- --type=improvement --group=memory --area=map --slug=give-back-a-canvas
-pnpm improvements:index
 ```
 
 The folder is the group: `checks`, `app-speed`, `map`, `memory`, `agents-and-mcp`, `release`,
@@ -67,10 +66,9 @@ names no alternative".
 
 ## The list
 
-`pnpm improvements:index` writes [INDEX.md](INDEX.md) from the `title`, `result`, `date` and
-`status` of each file. `pnpm docs:meta`, which runs before a push and on every pull request, fails
-while the list differs. Lines are in file-name order, so two branches seldom write the same place;
-when they do, `pnpm conflicts:resolve` writes the list again.
+`pnpm improvements:index` prints one line for each file, from its `title`, `result`, `date` and
+`status`. The list is kept in no file: every new improvement would change it, and two branches would
+meet there.
 
 ## The architecture series
 
@@ -158,6 +156,11 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 48. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
 49. [The tests make half the file changes](checks/the-app-s-tests-make-half-the-file-changes.md): a target that was not reached.
 50. [Tests take their folders away](checks/tests-take-their-temporary-folders-away.md): 20,154 that nobody had seen.
+
+**Agent writes and scheduled runs:**
+
+51. [One rule says which writes wait](architecture/one-rule-says-which-writes-wait.md): recorded as data first, then compared at random.
+52. [A scheduled run is paid for once](reliability/a-round-is-paid-for-once.md): one write in the right order, not two new crates.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

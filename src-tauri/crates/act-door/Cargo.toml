@@ -19,6 +19,8 @@ actor-kit = { path = "../actor-kit" }
 atlas-contract = { path = "../atlas-contract" }
 # The act log's file and its lock.
 confined-files = { path = "../confined-files" }
+# A `Turn` is what a Git command that changes a repository asks for.
+hardened-git = { path = "../hardened-git" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2"

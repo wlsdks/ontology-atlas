@@ -97,6 +97,10 @@ To review asks one question at a time: does what this document says still hold f
 (`src/views/change-briefing/ui/recheck/QuestionView.tsx`)? It reads the same review queue the Documents view
 reads, the same Git walk the map's evidence uses, and the last finished map check's file
 ([`automations.md`](automations.md)), so it makes no other request. The tab counts the questions left.
+In a clone that holds only part of the history, a document or a file last changed before that part begins has no
+date. A line then says of how many concepts it cannot be told whether their code changed, in which repository, and
+that `git fetch --unshallow` brings the rest. The page never says there that nothing changed, the tab shows no 0, and
+the questions that can be told are still asked.
 
 - On the left: the question, what the document says above its first section without its cites and marks, its
   area, **Open document** and **Show on map**, then one sentence that counts how many of the lines it cites
@@ -107,14 +111,15 @@ reads, the same Git walk the map's evidence uses, and the last finished map chec
 - Under both: the cited lines as they were when the document was last checked beside what they are now
   (`cited_code`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
   marked. Lines that stayed the same open and close under one line that says so, and stand open when none of
-  the cited lines changed. A place that is withheld or unread says so in one line; one whose file or lines are
+  the cited lines changed. This box keeps at least 20rem however much stands above it, the Git name's
+  fields or a long list of commits, and the page scrolls. A place that is withheld or unread says so in one line; one whose file or lines are
   gone has nothing on the right and says why.
 
 Chips beside the page's settings part the questions into heaps, in the order they are asked, and are absent when
 there is one heap (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
 lines changed), **Tidy-up commits only**, **File gone**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
 Answering asks the question that followed, also where the answered one stays listed because its file is gone; an Undo brings its question back. The question on screen stands
-when the person leaves and returns.
+when the person leaves and returns. The first one is chosen only once everything that sorts the questions was read.
 
 A concept is asked about for one of these reasons:
 
@@ -163,7 +168,9 @@ right**; an open question has **Decide in the document** alone.
   until the person marks the document as decided there.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
   branch. With that branch checked out, or while Git can make no commit, the press is disabled and a line under it
-  says so; an answer that needs no commit shows no such line. No screen switches a branch,
+  says so; an answer that needs no commit shows no such line. Where only a name and email for the commit are
+  missing, the press opens the Git screen's two fields under it, and once they are set the same answer is given
+  (`ui/recheck/NameForAnswer.tsx`). No screen switches a branch,
   so on the default branch the line offers **Ask an agent for a branch**, which leaves a request in the map's
   conversation for the person to read and send; a branch switched there or in a terminal is seen when the
   window is focused again, or within a minute.

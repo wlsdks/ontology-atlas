@@ -48,9 +48,10 @@ fn a_change_with_its_ending_is_named_no_more() {
             offer,
             n: usize::try_from(n).unwrap(),
         };
-        log.will(change, "probe", record).unwrap();
+        log.will(change, "probe", &record).unwrap();
     }
-    log.became(Change { offer, n: 0 }, "done").unwrap();
+    let after = Record::default();
+    log.became(Change { offer, n: 0 }, "done", &after).unwrap();
     drop(log);
     let log = ActLog::take(folder.path()).unwrap();
     let [one] = log.unended() else {
@@ -189,13 +190,13 @@ fn a_line_knows_its_repository_again_from_any_worktree_and_holds_no_path_of_it()
             n: 0,
         };
         let record = Record::default().in_repository(&shop);
-        log.will(change, "probe", record).unwrap();
+        log.will(change, "probe", &record).unwrap();
     }
     let without = Change {
         offer: OfferId::new(),
         n: 0,
     };
-    log.will(without, "probe", Record::default()).unwrap();
+    log.will(without, "probe", &Record::default()).unwrap();
     drop(log);
 
     let log = ActLog::take(folder.path()).unwrap();

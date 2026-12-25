@@ -414,6 +414,18 @@
     "listTitle": "その場しのぎが多い場所",
     "listTitleEqual": "その場しのぎがある場所",
     "rowGrowth": "8週間で +{count, number}",
+    "morePlaces": "{count, plural, other {ほか#か所}}",
+    "rowFix": {
+      "working": "修正中",
+      "checking": "修正を確認中",
+      "waitingMerge": "修正済み、未マージ",
+      "merged": "修正をマージ済み",
+      "notCounted": "修正は数えません",
+      "notCountedYet": "修正はまだ数えません",
+      "stopped": "修正の途中で停止",
+      "notStarted": "修正を開始できず",
+      "worktreeGone": "修正のワークツリーなし"
+    },
     "offMapRow": "地図の外：{folder}",
     "offMapHint": "このフォルダーを受け持つ概念がないため、このコードがしてはいけないことを書いた場所がありません。",
     "putOnMap": "このフォルダーを地図に載せる",
@@ -442,10 +454,10 @@
       "working": "{agent}が{branch}で「{shape}」を修正中 · {minutes, number}分",
       "meanwhile": "地図はそのまま使えます。結果はここに戻ってきます。",
       "checking": "修正を確認中：{check}を古いコードで、続いて新しいコードで実行しています。",
-      "stop": "止める"
+      "stop": "停止"
     },
     "commandsAsk": "このエージェントは修正のコマンドを自分のサンドボックスで実行できないため、コマンドごとに先に確認します。",
-    "leftOut": "Atlasは次を修正から除きました：エージェントやツールの設定、中にあるリポジトリ、読めない名前。修正のワークツリーにだけ残り、ワークツリーを片付けると一緒に消えます：{paths}",
+    "leftOut": "Atlasは次を修正から除きました：エージェントやツールの設定、中にあるリポジトリ、読めない名前。修正のワークツリーにだけ残り、ワークツリーを整理すると一緒に消えます：{paths}",
     "result": {
       "fixed": "{count, plural, other {その場しのぎ#か所が消えました}}",
       "beforeAfter": "{before, number} → {after, number}",
@@ -501,6 +513,7 @@
       "worktreeStays": "ワークツリー{path}は残しました。ほかのどこにもない作業が入っています。",
       "branchKept": "ワークツリーはなくなりました。Atlasはブランチ{branch}を削除できなかったため、ブランチは残っています。",
       "notDeleted": "ワークツリーは削除していません。",
+      "changedSince": "確認のあとで内容が変わったため、何も削除していません。今の状態は次のとおりです。",
       "deletionUnknown": "すべて削除されたかどうか、Atlasは確認できませんでした。ターミナルでgit worktree listとgit branchを実行し、{branch}が残っているか確認してください。",
       "nothingLost": "失われるものはありません。このブランチにしかないコミットも、コミットしていないファイルもありません。",
       "lost": "失われるもの",
@@ -544,7 +557,8 @@
     "calmHeadline": "{count, plural, =0 {残りはゼロ} other {残り#か所}}、{date}の{peak, number}か所から減りました",
     "calmWatch": "新しく増えたら、その週にここに出ます。",
     "shapeGone": "この修正で{count, number}か所なくなる",
-    "showRunningFix": "実行中の修正を表示"
+    "showRunningFix": "実行中の修正を表示",
+    "openConversation": "会話を開く"
   },
   "agentWork": {
     "reading": "読み取り中",

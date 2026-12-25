@@ -7,6 +7,7 @@ type Screen = (typeof DESTINATION_IDS)[number];
 
 /** The concept of this repository's own map that says what each rail screen is for. */
 const CONCEPT_OF: Record<Screen, string> = {
+  teach: 'capabilities/organization-folder',
   today: 'capabilities/organization-folder',
   organizationMap: 'capabilities/organization-folder',
   flow: 'capabilities/organization-folder',

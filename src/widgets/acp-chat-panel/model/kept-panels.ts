@@ -1,10 +1,12 @@
 import type { StaysFor } from '@/features/acp-session';
+import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
+import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 import { folderHolder, folderHolds, type FolderHold } from '@/shared/lib/agent-chat/folder-holds';
 
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { chatScreenOf, type FolderBusy } from './folder-busy';
 import { openingLedger } from './opening-ledger';
-import { sameDock, strayWords, type UnsentWords } from './stray-words';
+import { dockOf, sameDock, strayWords, type UnsentWords } from './stray-words';
 
 /** Why a turn ended before its answer: the switch to another tool, or its own closing. */
 type CutOffReason = 'cutOff' | 'closed';
@@ -42,6 +44,8 @@ export interface KeptPanel {
   key: string;
   props: AcpChatPanelProps;
   node: HTMLDivElement;
+  /** Its dock's unsent words, which outlive this panel. A screen may hand its own. */
+  drafts: DraftStore;
   seated: boolean;
   busy: boolean;
   /** Its agent program runs, so what it started may too; its session ends it (`leftAtRest`). */
@@ -378,7 +382,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, agentUp: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, busy: false, agentUp: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }

@@ -8,6 +8,7 @@ import {
   parseHomeRouteState as parseHomeSearch,
   resolveRealmNodeId,
   resolveTopologyNodeClickRouteState,
+  selectLensPlaceRouteState,
   selectTopologyNodeRouteState,
   showConceptRouteState,
   selectTopologyPathRouteState,
@@ -72,6 +73,7 @@ describe("parseHomeRouteState", () => {
       constellationIntent: null,
       mapView: null,
       lens: null,
+      lensPlaceId: null,
     });
   });
 
@@ -313,6 +315,7 @@ describe("applyHomeRouteState", () => {
       constellationIntent: null,
       mapView: null,
       lens: null,
+      lensPlaceId: null,
     });
 
     expect(params.toString()).toBe(
@@ -342,6 +345,7 @@ describe("applyHomeRouteState", () => {
       constellationIntent: null,
       mapView: null,
       lens: null,
+      lensPlaceId: null,
     });
 
     expect(params.toString()).toBe(
@@ -369,6 +373,7 @@ describe("applyHomeRouteState", () => {
       constellationIntent: null,
       mapView: null,
       lens: null,
+      lensPlaceId: null,
     });
 
     expect(hidden.toString()).toBe("");
@@ -398,6 +403,7 @@ describe("applyHomeRouteState", () => {
       constellationIntent: null,
       mapView: null,
       lens: null,
+      lensPlaceId: null,
       },
     );
 
@@ -904,6 +910,7 @@ describe("clearVaultScopedRouteState", () => {
     "p=capability:alpha&c=cat&hub=domain:h&open=domain:x,domain:y&realm=domain:r" +
     "&workbench=edit&edit=domain:h&constellation=11111111-1111-4111-8111-111111111111" +
     "&impact=upstream&pulse=7d&recent=7";
+  const LENS_SEARCH = "lens=workarounds&lensPlace=folder:src/legacy";
   const PATH_SEARCH = "mode=path&pathFrom=capability:a&pathTo=domain:b&from=capability:a&to=domain:b";
 
   it("clears selection state that carries vault names and keeps enum keys", () => {
@@ -936,7 +943,7 @@ describe("clearVaultScopedRouteState", () => {
   });
 
   it("the keys leave the address too: writing the cleared state back to the URL omits them", () => {
-    for (const search of [SELECTION_SEARCH, PATH_SEARCH]) {
+    for (const search of [SELECTION_SEARCH, PATH_SEARCH, LENS_SEARCH]) {
       const cleared = clearVaultScopedRouteState(
         parseHomeRouteState(new URLSearchParams(search)),
       );
@@ -967,13 +974,13 @@ describe("clearVaultScopedRouteState", () => {
 describe("isDeeplinkRouteState", () => {
   it("counts an address naming anything in the vault as a deep link", () => {
     for (const key of VAULT_SCOPED_HOME_QUERY_KEYS) {
-      const params = new URLSearchParams({ workbench: "edit", [key]: "capability:alpha" });
+      const params = new URLSearchParams({ workbench: "edit", lens: "workarounds", [key]: key === "lensPlace" ? "folder:src" : "capability:alpha" });
       expect(isDeeplinkRouteState(parseHomeRouteState(params)), key).toBe(true);
     }
   });
 
   it("leaves enum keys and empty names to the plain open", () => {
-    const params = new URLSearchParams("p=&realm=&mode=health&impact=upstream&pulse=7d&recent=7&view=hex&workbench=edit");
+    const params = new URLSearchParams("p=&realm=&mode=health&impact=upstream&pulse=7d&recent=7&view=hex&workbench=edit&lens=workarounds");
     expect(isDeeplinkRouteState(parseHomeRouteState(params))).toBe(false);
     expect(isDeeplinkRouteState(DEFAULT_HOME_ROUTE_STATE)).toBe(false);
   });
@@ -1017,6 +1024,38 @@ describe("business-flow ask value", () => {
       expect(state.askIntent).toBeNull();
       expect(state.askBusinessFlow).toBe(false);
     }
+  });
+});
+
+describe("the place chosen in the lens (?lensPlace=)", () => {
+  const place = "folder:src/legacy/checkout-glue" as const;
+  const inLens = parseHomeRouteState(new URLSearchParams({ lens: "workarounds" }));
+  /** The state as the address gives it back, which is all that Back or the menu's Map has to go on. */
+  const throughAddress = (state: HomeRouteState) => parseHomeRouteState(applyHomeRouteState(new URLSearchParams(), state));
+
+  it("comes back from the address, a concept or a folder", () => {
+    expect(throughAddress(selectLensPlaceRouteState(inLens, place)).lensPlaceId).toBe(place);
+    expect(throughAddress(selectLensPlaceRouteState(inLens, "concept:capabilities/faq")).lensPlaceId).toBe("concept:capabilities/faq");
+    expect(throughAddress(selectLensPlaceRouteState(selectLensPlaceRouteState(inLens, place), null)).lensPlaceId).toBeNull();
+    for (const text of ["concept:", "capability:faq", "x"]) expect(parseHomeRouteState(new URLSearchParams({ lens: "workarounds", lensPlace: text })).lensPlaceId).toBeNull();
+  });
+
+  it("takes the seat of the open concept, and gives it to one opened after it", () => {
+    const withConcept = { ...inLens, selectedSlug: "capability:faq", impactMode: "network", analysisMode: "focus" } as const;
+    const chosen = selectLensPlaceRouteState(withConcept, place);
+    expect(chosen).toMatchObject({ lensPlaceId: place, selectedSlug: null, impactMode: "none", analysisMode: "overview" });
+    const reopened = throughAddress({ ...chosen, selectedSlug: "capability:faq" });
+    expect(reopened).toMatchObject({ lensPlaceId: null, selectedSlug: "capability:faq" });
+    expect(applyHomeRouteState(new URLSearchParams(), { ...chosen, selectedSlug: "capability:faq" }).has("lensPlace")).toBe(false);
+  });
+
+  it("goes with the lens, and with a path opened over it, but not with one shown before it was chosen", () => {
+    const chosen = selectLensPlaceRouteState(inLens, place);
+    expect(applyHomeRouteState(new URLSearchParams(), { ...chosen, lens: null }).toString()).toBe("");
+    const path = { sourceSlug: "capability:faq", targetSlug: null };
+    const overPath = selectTopologyPathRouteState(chosen, path);
+    expect(overPath.lensPlaceId).toBeNull();
+    expect(selectTopologyPathRouteState(selectLensPlaceRouteState(overPath, place), { ...path, targetSlug: "domain:orders" }).lensPlaceId).toBe(place);
   });
 });
 

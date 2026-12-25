@@ -39,7 +39,7 @@ or a test that parses them pins their path.
 | `contracts/` | on-disk formats and their boundaries | yes |
 | `design/` | design rules beyond `DESIGN-SYSTEM.md` | yes |
 | `engineering/` | build, deploy, stack and testability | yes |
-| `improvements/` | what we made faster, lighter or more reliable and how, one file each ([list](improvements/INDEX.md)) | no |
+| `improvements/` | what we made faster, lighter or more reliable and how, one file each (`pnpm improvements:index` lists them) | no |
 | `specs/` | dated feature design specs | yes |
 | `research/` | answered questions, each source with its terms | no |
 | `ontology/` | the project's dogfood ontology vault | yes |

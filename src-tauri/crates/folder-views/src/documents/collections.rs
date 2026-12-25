@@ -131,6 +131,7 @@ impl Traits {
             counts_as_concept: place != Place::Wiki && states_concept,
             is_on_map: place == Place::Elsewhere && is_map_kind,
             is_drawn: place == Place::Organization
+                && !slug.starts_with("organization/rules/")
                 && !slug.rsplit('/').next().unwrap_or(slug).starts_with('_')
                 && frontmatter
                     .text("type")

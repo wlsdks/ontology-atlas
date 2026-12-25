@@ -14,6 +14,8 @@ interface Props {
   project: Project;
   displayName: string | null;
   canManage: boolean;
+  /** The project's document left the folder while words are held. */
+  isGone: boolean;
   fullEditAddress: AppAddress;
   projectReturnTo: string;
   documentAddress: AppAddress;
@@ -33,6 +35,7 @@ export function ProjectActions({
   project,
   displayName,
   canManage,
+  isGone,
   fullEditAddress,
   projectReturnTo,
   documentAddress,
@@ -133,6 +136,7 @@ export function ProjectActions({
         <div ref={quickEditRef} className="contents [&>button]:hidden">
           <ProjectQuickEditPanel
             project={project}
+            isGone={isGone}
             settingsAddress={fullEditAddress}
             triggerVariant="outline"
             displayName={displayName}

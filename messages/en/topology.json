@@ -414,6 +414,18 @@
     "listTitle": "Most workarounds",
     "listTitleEqual": "Where the workarounds are",
     "rowGrowth": "+{count, number} in 8 weeks",
+    "morePlaces": "{count, plural, one {# more place} other {# more places}}",
+    "rowFix": {
+      "working": "Being fixed",
+      "checking": "Checking the fix",
+      "waitingMerge": "Fixed, not merged yet",
+      "merged": "Fix merged",
+      "notCounted": "Fix not counted",
+      "notCountedYet": "Fix not counted yet",
+      "stopped": "Fix stopped before the end",
+      "notStarted": "Fix did not start",
+      "worktreeGone": "The fix's worktree is gone"
+    },
     "offMapRow": "Not on the map: {folder}",
     "offMapHint": "No concept covers this folder, so nothing says what its code should not do.",
     "putOnMap": "Put this folder on the map",
@@ -501,6 +513,7 @@
       "worktreeStays": "The worktree {path} stays: it holds work that stands nowhere else.",
       "branchKept": "The worktree is gone. Atlas could not delete the branch {branch}, so it is still there.",
       "notDeleted": "The worktree was not deleted.",
+      "changedSince": "It changed after you were asked, so nothing was deleted. This is what is there now.",
       "deletionUnknown": "Atlas could not tell whether all of this was deleted. Run git worktree list and git branch in a terminal to see whether {branch} is still there.",
       "nothingLost": "Nothing is lost: no commit is only on this branch, and no file here is uncommitted.",
       "lost": "What is lost",
@@ -544,7 +557,8 @@
     "calmHeadline": "{count, plural, =0 {None left} other {# left}}, down from {peak, number} on {date}",
     "calmWatch": "A new one shows here the week it is added.",
     "shapeGone": "{count, number} gone in the fix",
-    "showRunningFix": "Show the running fix"
+    "showRunningFix": "Show the running fix",
+    "openConversation": "Open the conversation"
   },
   "agentWork": {
     "reading": "Reading",

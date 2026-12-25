@@ -28,7 +28,7 @@ tasks to agents.
 | Rounds run only while the app is open | record `0e82da66`, kept |
 | The rule crate for standing work exists | `automation-flow`, kind `rule`, domain `standing-work` (VERIFIED its manifest) |
 | Nothing can start an agent but a screen | [turn-engine.md](turn-engine.md), section 1 |
-| No run state survives the page | the runner's state is React state |
+| Of a run, only its start survives the page | `started` in `rounds.json`, written before the agent is asked (S19, `run-claim.ts`); the rest of the runner's state is React state |
 
 ## 2. The design
 
@@ -240,7 +240,7 @@ on their own computer, while models cannot be trusted to keep limits.
 |---|---|---|---|---|---|
 | **A. Keep today's**: rounds on a page timer, no task agents | − state dies with the page | + | ++ | − page tests | − a round kind is about 9 files |
 | **B. A model-led bot**: the planner calls tools freely; limits are in its prompt | −− a limit in a prompt is a request | − the planner polls; tokens burn while waiting | + | −− needs a model to test | + |
-| **C. A code-led supervisor with a planner that proposes; state in vault files** (chosen) | ++ limits cannot be talked past; a cut attempt resumes from files | ++ no model call while waiting | 0 three slices (S19, S22, S23) | ++ a scripted planner and scripted agents, no model | + a playbook is one Markdown file |
+| **C. A code-led supervisor with a planner that proposes; state in vault files** (chosen) | ++ limits cannot be talked past; a cut attempt resumes from files | ++ no model call while waiting | 0 two slices (S22, S23); S22 begins with the attempts that S19 was to bring | ++ a scripted planner and scripted agents, no model | + a playbook is one Markdown file |
 | **D. Supervisor state in a database the app owns** | − a second store of truth | + | 0 | + | 0 |
 | **E. An embedded durable-execution library**: workflow code replayed against a step log in a local database | + resumes by itself | 0 | − workflow code must be deterministic and versioned | + | − a second vocabulary; a young dependency |
 

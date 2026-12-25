@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useLayoutEffect, useState } from 'react';
 
 import type { UnreadRows } from '@/shared/contract/vault';
-import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { allowConnector, approvesLine } from '@/shared/lib/connectors/connector-consent';
+import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import {
+  type ConnectorEdit,
   type ConnectorReadResult,
   type ConnectorStore,
   type ConnectorWriteResult,
@@ -14,13 +16,12 @@ import {
   forgetLineTexts,
   listMachineApprovals,
   readMachineApprovals,
-  recordApproval,
   useMachineApprovals,
-  type MachineApprovals,
 } from '@/shared/lib/connectors/machine-approvals';
 import { createConnectorSetup, type ConnectorSetup } from '@/shared/lib/connectors/connector-setup';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
+import { withLine } from './connector-line';
 import type { TokenUses } from './connector-secrets';
 
 /** The file is the source of truth: each change is made by Rust on the version it re-read (`connector-store.ts`) and its answer updates the screen, since an optimistic copy could disagree with a folder edited elsewhere. Keychain tokens and agent spawning stay app-only. */
@@ -48,7 +49,12 @@ export interface VaultConnectorsState extends TokenUses {
   reload: () => Promise<void>;
   isShown: (connector: ConnectorRecord) => Promise<boolean>;
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
+  /** A new server; what one becomes is an `edit`, made on the row as it stands in its turn. */
   upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
+  edit: (connector: ConnectorRecord, to: ConnectorEdit) => Promise<ConnectorWriteResult | null>;
+  rename: (connector: ConnectorRecord, name: string) => Promise<ConnectorWriteResult | null>;
+  /** Another command or address, which this computer has not allowed. */
+  changeLine: (connector: ConnectorRecord, line: string) => Promise<ConnectorWriteResult | null>;
   remove: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
 }
 
@@ -93,17 +99,6 @@ function toLoaded(store: ConnectorStore, result: ConnectorReadResult): Loaded {
   };
 }
 
-/** By the digest Rust tells; by the text of the line only until `forgetLineTexts` has been over the entry. */
-function approvesLine(approvals: MachineApprovals, vaultRoot: string | null, connector: ConnectorRecord): boolean {
-  if (connector.line === undefined) return false;
-  return [connector.line, connectorFingerprint(connector)]
-    .some((line) => approvals.approves('connector', vaultRoot, connector.id, line));
-}
-
-function allowLine(vaultRoot: string | null, { id, line }: ConnectorRecord): boolean {
-  return line !== undefined && recordApproval('connector', vaultRoot, id, line);
-}
-
 function createSetupLifetime(identity: object) {
   let active = false;
   return {
@@ -132,7 +127,7 @@ export function useVaultConnectors(
     leaseIdentity: handle!,
     current: session.isCurrent,
     approved: (record) => approvesLine(readMachineApprovals(), vaultRoot, record),
-    approve: (record) => allowLine(vaultRoot, record),
+    approve: (record) => allowConnector(vaultRoot, record),
   }) : null, [store, vaultRoot, session, handle]);
 
   useEffect(() => { void forgetLineTexts(); }, []);
@@ -207,7 +202,7 @@ export function useVaultConnectors(
   }, [approvals, vaultRoot, waitingHere]);
 
   // A press consents to the record as the screen shows it.
-  const allowHere = (connector: ConnectorRecord) => allowLine(vaultRoot, connector);
+  const allowHere = (connector: ConnectorRecord) => allowConnector(vaultRoot, connector);
 
   return {
     setup,
@@ -232,15 +227,10 @@ export function useVaultConnectors(
       if (enabled) allowHere(connector);
       return run((s) => s.setEnabled(connector.id, enabled));
     },
-    upsert: (connector) => {
-      const before = connectors.find(({ rowVersion }) => rowVersion !== undefined && rowVersion === connector.rowVersion);
-      const isAllowed = before !== undefined && allowedHere(before);
-      return run((s) => s.upsert(connector), (after) => {
-        // Rust saved it over the very row that was allowed, so what it is now is this person's own.
-        const its = after.filter(({ id }) => id === connector.id);
-        if (isAllowed && its.length === 1) allowHere(its[0]!);
-      });
-    },
+    upsert: (connector) => run((s) => s.upsert(connector)),
+    rename: (connector, name) => run((s) => s.rename(connector, name)),
+    edit: (connector, to) => run((s) => s.edit(connector, to)),
+    changeLine: (connector, line) => run((s) => s.edit(connector, (now) => withLine(now, line))),
     remove: (connector) => run((s) => s.remove(connector), (after) => {
       if (!after.some(({ id }) => id === connector.id)) forgetApproval('connector', vaultRoot, connector.id);
     }),

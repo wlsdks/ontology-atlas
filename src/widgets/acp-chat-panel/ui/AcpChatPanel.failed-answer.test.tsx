@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 
 import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';
@@ -123,8 +124,7 @@ describe('an answer that failed', () => {
   });
 
   it('keeps the returned question for the dock that opens next', async () => {
-    let kept = { text: '', prefillNonce: null as number | null };
-    const draftStore = { read: () => kept, write: (draft: typeof kept) => { kept = draft; } };
+    const draftStore = createChatDraftStore(null);
     await bootSession({ draftStore });
     await startUserTurn('What is a refund?');
     await failWith('fetch failed');

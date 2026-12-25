@@ -19,7 +19,7 @@ routes: []
   while a run is going or unread. Monitor and Agents are two tiles
   (decision `5b83163d`, 2026-12-21). Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
-  and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `RAIL_GROUP` names the groups and `railGroupStarts` places the gaps:
+  and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `rail` in `DESTINATIONS` names the group and `railGroupStarts` places the gaps:
   a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
   tiles shows a one-line meaning (`navRail.hints.<id>`) to its right on hover and keyboard focus;
   leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
@@ -45,12 +45,13 @@ routes: []
 
 The rail draws only the destinations the folder earns (`railDestinationsForVaultShape`):
 a wiki without a map shows Library, then after a gap Git, Agents and Automations (the Library holds
-`sources/` for any folder); an organization folder shows Today, Map (its own graph at
+`sources/` for any folder); an organization folder shows Teach the AI, Today, Map (its own graph at
 `/organization-map`, under the code map's label and icon), Flow, Organization, Measures,
 Deliverables, then after a gap Git, Agents and Automations, with no Library, since its files are added on
-Organization; a map, an empty folder, or no folder shows the codebase rail above.
+Organization, and until its first typed document only Teach the AI, Organization, Git and Agents
+(Automations also while a run is going or unread); a map, an empty folder, or no folder shows the codebase rail above.
 The `G` keys and the shortcut sheet read `destinationsForVaultShape`, which keeps Automations
-for a codebase folder; the phone tabs read it too and never held it or Monitor.
+for a codebase folder and every screen of an organization folder; the phone tabs read it too and never held it or Monitor.
 In the installed app with no folder open, a page that opens without one (Library, Monitor,
 Review, Agents) keeps a rail of Library, then Monitor and Review, then Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`).

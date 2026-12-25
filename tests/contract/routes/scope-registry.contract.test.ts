@@ -73,6 +73,7 @@ const URL_KEY_REGISTRY: Record<string, { scope: Scope; place?: true; note: strin
   ask: { scope: "global", note: "enumeration of intent kinds" },
   view: { scope: "global", note: "map view enumeration: hex, neural; coupling reads as neural, and a retired view as the flat map" },
   lens: { scope: "global", place: true, note: "workarounds: the lens over the flat map, recounted for each folder" },
+  lensPlace: { scope: "vault-scoped", place: true, note: "the place chosen in the workarounds lens: a concept or a folder of this repository" },
 };
 
 interface StorageEntry {
@@ -134,6 +135,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:glyph-set:v1", kind: "storage", scope: "global", note: "glyph set preference" },
   { key: "ontology-atlas:vault-index:v1", kind: "storage", scope: "global", note: "search index on/off preference" },
   { key: "ontology-atlas:organization-seat:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/organization-seat-preference.ts", note: "One machine-wide map from an organization folder's absolute path to the role the person sits in there, which Today reads its promises and risks for; the path keys each folder's entry" },
+  { key: "ontology-atlas:taught-jobs:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/taught-job-preference.ts", note: "One machine-wide map from an organization folder's absolute path to the name that signs its rules and the jobs last used there; the path keys each folder's entry" },
   { key: "ontology-atlas:vault-vectors:v1", kind: "storage", scope: "global", file: "src/shared/lib/vault-folder/vault-vectors/vault-vector-source.ts", note: "One machine-wide map from a folder's absolute path to its search-by-meaning choice and pause; the path keys each folder's entry" },
   { key: "ontology-atlas:footprint:v1", kind: "storage", scope: "global", note: "footprint trail preference" },
   // Expansion affordance, structure, and three numbers. Screen preferences like the

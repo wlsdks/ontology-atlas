@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { commandShownOf, permissionScope, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand } from '@/features/acp-session';
@@ -97,15 +97,17 @@ export function AcpPermissionCard({
       })
     : t(`taskReview.${summary.coverage}`);
 
-  const rejectRef = useRef<HTMLButtonElement | null>(null);
   const titleRef = useRef<HTMLParagraphElement | null>(null);
   const { scrollRef, contentRef, edge, measure, mask } = useScrollEdgeFade();
   const { scrollRef: questionRef, contentRef: headerRef, edge: questionEdge, measure: measureQuestion, mask: questionMask } = useScrollEdgeFade();
-  const initiallyTaskBound = useRef(taskBound);
+  /* A card may come in the middle of a sentence: the focus then stays there, and it never goes to an answer, or the next space would press it. */
+  const [cameWhileWriting] = useState(() => {
+    const field = document.activeElement;
+    return (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) && field.value !== '';
+  });
   useEffect(() => {
-    if (initiallyTaskBound.current) titleRef.current?.focus({ preventScroll: true });
-    else rejectRef.current?.focus();
-  }, []);
+    if (!cameWhileWriting) titleRef.current?.focus({ preventScroll: true });
+  }, [cameWhileWriting]);
 
   const pageChecking = writeCheck?.state === 'checking';
   const allowDisabled = isAllowOnceDisabled({
@@ -319,7 +321,6 @@ export function AcpPermissionCard({
           answer={answer}
           answeredText={answeredText}
           legendId={legendId}
-          rejectButtonRef={rejectRef}
           allowDisabled={allowDisabled}
           allowOnce={allowOnce}
           rejectOnce={rejectOnce}
@@ -331,6 +332,7 @@ export function AcpPermissionCard({
           resolve={resolve}
         />
       </section>
+      {cameWhileWriting && answeredText === '' ? <span role="alert" className="sr-only">{titleText}</span> : null}
       <span role="status" className="sr-only">
         {answeredText}
       </span>

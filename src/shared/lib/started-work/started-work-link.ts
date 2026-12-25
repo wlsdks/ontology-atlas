@@ -96,8 +96,8 @@ export interface TaskTerminal {
   agent: TaskAgent | null;
 }
 
-/** `stopped`: by the person's End. */
-export type SetUpEnd = 'failed' | 'timedOut' | 'stopped';
+/** `stopped`: by the person's End. `busy`: another change of this repository did not end in time, and nothing was begun. */
+export type SetUpEnd = 'failed' | 'timedOut' | 'stopped' | 'busy';
 
 /** Where a work's folder stands now, as Git and the disk say it. Only `there` can be continued. */
 export type FolderPlace =

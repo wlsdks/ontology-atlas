@@ -32,8 +32,7 @@ pub struct Line {
     pub format: Option<Format>,
     pub format_field: Option<String>,
     pub format_of: Option<String>,
-    #[serde(rename = "cap")]
-    _cap: Option<String>,
+    pub cap: Option<String>,
     pub newer_case: Option<String>,
     pub told_apart_by: Option<String>,
 }

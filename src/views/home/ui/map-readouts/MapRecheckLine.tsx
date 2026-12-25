@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useToReviewCounts, useUntoldPhrase } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recheckLineState } from "./recheck-line-counts";
@@ -11,7 +11,8 @@ const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
 /**
  * The map's one line to Changes: how many concepts to recheck, or, while code was never compared,
- * the way to connect the code folder. Hidden when nothing is due and the evidence is measured. A
+ * the way to connect the code folder. With nothing due it says how many could not be told, and is hidden
+ * once every one was. A
  * folder held only in memory (the bundled example, `vaultHandle` null) is read only: it still counts
  * what is due and opens Changes, but has no code folder to connect.
  */
@@ -22,26 +23,28 @@ export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: 
   onSelectNode: (nodeId: string) => void;
 }) {
   const t = useTranslations("topology.recheckLine");
+  const untoldPhrase = useUntoldPhrase();
   const navigate = useNavigate({ from: "/$locale" });
   const evidence = useMapEvidenceStates({ nodes, enabled: true });
   const counts = useToReviewCounts(nodes, evidence);
   const state = recheckLineState(counts, evidence.availability, readiness.state);
   if (state.kind === "hidden") return null;
   if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
-  const { total, changed, raised } = state.counts;
-  const full = t("due", { total, changed, raised });
+  const untold = state.untold > 0 ? untoldPhrase(state.untold) : null;
+  const total = state.kind === "due" ? state.total : null;
+  const said = [state.kind === "due" ? t("due", { total: state.total, changed: state.changed, raised: state.raised }) : null, untold].filter((part) => part !== null).join(". ");
   return (
     <ChromeSegment
       onClick={() => void navigate({ to: "/$locale/changes/" })}
-      aria-label={full}
-      title={`${full}. ${t("opensReview")}`}
+      aria-label={said}
+      title={`${said}. ${t("opensReview")}`}
       data-testid="topology-recheck-line"
-      data-recheck-state="due"
-      data-recheck-total={state.counts.total}
+      data-recheck-state={state.kind}
+      data-recheck-total={total ?? undefined}
       icon={<ListChecks aria-hidden />}
       tone="secondary"
     >
-      <FoldingText word={t("dueShort", { total: state.counts.total })} least={String(state.counts.total)} />
+      <FoldingText word={total === null ? said : t("dueShort", { total })} least={total === null ? null : String(total)} />
     </ChromeSegment>
   );
 }

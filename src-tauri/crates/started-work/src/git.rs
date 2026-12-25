@@ -2,7 +2,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use hardened_git::{GitInvocation, GitOutput, run_git};
+use act_door::Turn;
+use hardened_git::{GitInvocation, GitOutput, Purpose, run_git};
 
 /// The branch work is measured from, and the full name of the reference it is read at.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,7 +15,7 @@ pub struct BaseLine {
 /// Finds the base branch by the Git reads it is given: each answers what Git printed when it exited 0.
 pub type FindBase = fn(&dyn Fn(&[&str]) -> Option<String>) -> Option<BaseLine>;
 
-/// Hardened reads in one folder.
+/// Hardened runs in one folder.
 pub(crate) struct Git {
     folder: PathBuf,
     environment: Vec<(OsString, OsString)>,
@@ -37,10 +38,20 @@ impl Git {
         self.run_within(args, None)
     }
 
+    /// [`Self::run`] for a command that changes the repository.
+    pub(crate) fn change(&self, turn: &Turn, args: &[&str]) -> Option<GitOutput> {
+        self.start(Purpose::change(turn), args, None)
+    }
+
     pub(crate) fn run_within(&self, args: &[&str], limit: Option<Duration>) -> Option<GitOutput> {
+        self.start(Purpose::Ask, args, limit)
+    }
+
+    fn start(&self, purpose: Purpose, args: &[&str], limit: Option<Duration>) -> Option<GitOutput> {
         const MOST_OUTPUT: usize = 64 * 1024 * 1024;
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         let mut invocation = GitInvocation::new(&self.folder, &args);
+        invocation.purpose = purpose;
         invocation.max_output = MOST_OUTPUT;
         invocation.environment = Some(self.environment());
         if let Some(limit) = limit {

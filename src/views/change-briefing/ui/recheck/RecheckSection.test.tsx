@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
@@ -11,6 +12,8 @@ vi.mock('@/shared/ui/routing/link', () => ({
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
+import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import { buildRecheck, type Recheck } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
@@ -28,6 +31,9 @@ const cited = vi.hoisted(() => ({ counts: vi.fn(), lines: vi.fn() }));
 vi.mock('../../model/use-cited-code', () => ({ useCitedCounts: () => ({ cited: cited.counts(), isRead: true }), useCitedLines: (row: { docSlug: string } | null) => cited.lines(row) }));
 vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
 vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
+const identity = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn() }));
+vi.mock('@/shared/lib/git/repository/identity', () => ({ gitIdentity: identity.read, gitIdentitySet: identity.set, gitIdentityUndo: vi.fn() }));
+vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault' }));
 import { useRecheckTabLabel } from './recheck-copy';
 
 const nodes = [
@@ -58,15 +64,16 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
+const untoldIn = (source: CodeSource, count: number): RecheckReading['untold'] => new Map(Array.from({ length: count }, (_, at) => [`capability:untold-${at}`, source]));
 const onOpenFolder = vi.fn();
 function Reviewed(props: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
-  const queue = useReviewQueue(props.board);
+  const queue = useReviewQueue(props.board, !props.reading.reading && !props.board.readingCauses);
   return <><ReviewHeaps queue={queue} /><RecheckSection {...props} queue={queue} onOpenFolder={onOpenFolder} /></>;
 }
-const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
+const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'untold' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
     <LocalVaultProvider>
-      <Reviewed reading={{ unread: false, intact: 0, searched: [AROUND], unreached: [], ...reading }} board={board} onSeeMerged={onSeeMerged} />
+      <Reviewed reading={{ unread: false, intact: 0, searched: [AROUND], unreached: [], untold: new Map(), ...reading }} board={board} onSeeMerged={onSeeMerged} />
     </LocalVaultProvider>
   </IntlProvider>
 );
@@ -143,7 +150,7 @@ describe('Review', () => {
 
   it('says a connected code folder could not be read, not that nothing is due or that Git is missing', () => {
     const payments = { root: '/work/payments', connected: true, reached: false, cited: true };
-    const nothing = { recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), reading: false, mapCheck: null, unreached: [payments] };
+    const nothing = { recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), reading: false, mapCheck: null, unreached: [payments], untold: untoldIn(payments, 1) };
     const onSeeMerged = vi.fn();
     const { rerender } = render(view({ ...nothing, availability: 'unreadable' }, 'en', undefined, onSeeMerged));
     const line = screen.getByTestId('recheck-code-unreached');
@@ -153,6 +160,22 @@ describe('Review', () => {
     expect(onSeeMerged).toHaveBeenCalled();
     rerender(view({ ...nothing, availability: 'measured' }));
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+  });
+
+  it('says in a shallow clone what cannot be told and how to bring the rest, and claims nothing of it', () => {
+    const untold = untoldIn(AROUND, 65);
+    const none = { recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), availability: 'measured', reading: false, mapCheck: null, untold } as const;
+    const { rerender } = render(view(none));
+    const note = screen.getByTestId('history-cut');
+    expect(note).toHaveTextContent('This computer holds only part of the Git history of atlas-code. For 65 concepts, Atlas cannot tell whether the code changed after the document was written.');
+    expect(note).toHaveTextContent('git fetch --unshallow');
+    expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+    rerender(view(none, 'en', boardFor(none.recheck, { settled: 2 })));
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^2 settled$/);
+    // What the history does hold is still asked.
+    rerender(view({ ...none, recheck: sample }));
+    expect(screen.getByTestId('history-cut')).toBeInTheDocument();
+    expect(screen.getByTestId('review-question')).toBeInTheDocument();
   });
 
   it('takes a check for a file that is gone, then says why the question stays, and offers Undo', () => {
@@ -210,10 +233,21 @@ describe('Review', () => {
     expect(screen.getByTestId('recheck-map-check')).toHaveTextContent(copy.changeBriefing.recheck.checkNone);
 
     const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale={locale} messages={copy}>{children}</IntlProvider>;
-    const label = renderHook(({ unread }) => useRecheckTabLabel({ unread }, unread ? 0 : 66), { wrapper, initialProps: { unread: true } });
-    expect(label.result.current).toBe(copy.changeBriefing.tabs.recheckUncounted);
-    label.rerender({ unread: false });
-    expect(label.result.current).toBe(`${copy.changeBriefing.tabs.recheckUncounted} · 66`);
+    const uncounted = copy.changeBriefing.tabs.recheckUncounted;
+    const known = { unread: false, availability: 'measured' as MapEvidenceAvailability, untold: untoldIn(AROUND, 0) };
+    const label = renderHook(({ reading, total }) => useRecheckTabLabel(reading, total), { wrapper, initialProps: { reading: { ...known, unread: true }, total: 0 } });
+    expect(label.result.current).toBe(uncounted);
+    label.rerender({ reading: known, total: 66 });
+    expect(label.result.current).toBe(`${uncounted} · 66`);
+    label.rerender({ reading: known, total: 0 });
+    expect(label.result.current).toBe(`${uncounted} · 0`);
+    // A 0 is a claim about every concept, and these were not all judged.
+    for (const partly of [{ untold: untoldIn(AROUND, 1) }, { untold: untoldIn({ ...AROUND, reached: false }, 1) }, { availability: 'unreadable' as const }]) {
+      label.rerender({ reading: { ...known, ...partly }, total: 0 });
+      expect(label.result.current).toBe(uncounted);
+      label.rerender({ reading: { ...known, ...partly }, total: 3 });
+      expect(label.result.current).toBe(`${uncounted} · 3`);
+    }
   });
 
   const withCheck = (found: MapCheckRecheck, scheduleId: string | null = null, locale: 'en' | 'ko' = 'en') =>
@@ -351,6 +385,61 @@ describe('Review', () => {
     rerender(page([], { settle }));
     fireEvent.click(still());
     expect(settle).toHaveBeenCalledWith('row:capability:p0', [recheck.groups[0]!.rows.find((row) => row.name === 'part 0')], expect.objectContaining({ tier: 'first' }));
+  });
+
+  describe('without a name for the commit', () => {
+    const NAMELESS = { reason: 'git' as const, detail: 'no name or email for commits' };
+    const nobody = { name: null, email: null, source: null, sourceName: null, draw: true, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
+    const fill = () => {
+      fireEvent.change(screen.getByTestId('git-name-name'), { target: { value: 'Dana' } });
+      fireEvent.change(screen.getByTestId('git-name-email'), { target: { value: 'dana@example.com' } });
+      fireEvent.click(screen.getByTestId('git-name-set'));
+    };
+    beforeEach(() => {
+      identity.read.mockResolvedValue(nobody);
+      identity.set.mockResolvedValue({ state: 'set', undo: 1, identity: { ...nobody, name: 'Dana', email: 'dana@example.com', source: 'repository' } });
+      git.look.mockClear();
+    });
+
+    it('asks for it under the answer that needs it, and gives that answer once it is set', async () => {
+      const { page, recheck } = parts(2);
+      const settle = vi.fn();
+      render(page([], { hold: NAMELESS, settle }));
+      expect(screen.getByTestId('review-question')).not.toHaveTextContent('git config');
+      expect(screen.queryByTestId('git-name-fields')).toBeNull();
+      fireEvent.click(still());
+      await waitFor(() => expect(screen.getByTestId('git-name-name')).toHaveFocus());
+      expect(settle, 'nothing is written before there is a name').not.toHaveBeenCalled();
+      const question = asked();
+      fill();
+      await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
+      expect(identity.set).toHaveBeenCalledWith('/vault', { name: 'Dana', email: 'dana@example.com' });
+      expect(settle).toHaveBeenCalledWith('row:capability:p0', [recheck.groups[0]!.rows.find((row) => row.name === 'part 0')], expect.objectContaining({ tier: 'first' }));
+      expect(git.look, 'Git is asked again whether it still refuses').toHaveBeenCalled();
+      expect(asked()).toBe(question);
+    });
+
+    it('gives no answer when the name could not be set, and says why there', async () => {
+      identity.set.mockResolvedValue({ state: 'elsewhere', file: '/etc/shared.config', why: 'outside' });
+      const { page } = parts(1);
+      const settle = vi.fn();
+      render(page([], { hold: NAMELESS, settle }));
+      fireEvent.click(still());
+      await screen.findByTestId('git-name-name');
+      fill();
+      expect(await screen.findByText(/Nothing was written.*shared\.config/)).toBeInTheDocument();
+      expect(settle).not.toHaveBeenCalled();
+    });
+
+    it('opens the fields for a press Git refused only then, in place of a word about it, and closes them with the question', async () => {
+      const { page } = parts(2);
+      const held = { hold: NAMELESS, notices: { 'row:capability:p0': { kind: 'held' as const, ...NAMELESS } } };
+      render(page([], held));
+      expect(await screen.findByTestId('git-name-fields')).toBeInTheDocument();
+      expect(screen.queryByTestId('recheck-notice')).toBeNull();
+      fireEvent.click(screen.getByTestId('review-next'));
+      expect(screen.queryByTestId('git-name-fields')).toBeNull();
+    });
   });
 
   it('says before any press why it cannot be marked on the default branch, and drafts the request that changes it', () => {

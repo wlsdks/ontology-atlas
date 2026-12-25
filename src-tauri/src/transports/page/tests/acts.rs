@@ -9,6 +9,7 @@ use act_door::{
     Became, CatalogueBuilder, Cleared, Door, Drained, OfferOf, Offered, Performs, Record, Turns,
 };
 use atlas_contract::{Act, Budget, Operation, Text, wire};
+use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeResponse, InvokeResponseBody};
 use tauri::test::MockRuntime;
@@ -17,6 +18,8 @@ use tauri::{AppHandle, Manager};
 use super::{Body, MINT, Page};
 use crate::transports::page::PageTransport;
 
+/// Its two halves and its flush.
+const OPERATIONS_OF_A_FIRST_LINE: usize = 3;
 const HANG_DETECTOR: Duration = Duration::from_secs(20);
 
 /// Labels stuck on a shelf, each of which can be held back by the test.
@@ -232,20 +235,42 @@ fn a_change_goes_on_to_its_ending_when_its_window_goes_away() {
     assert_eq!(log.matches(r#""became":"done""#).count(), 2, "{log}");
 }
 
-/// The disk's answer reaches the app log by its kind and number; its text may name a path.
+/// The disk's answer reaches the app log by its kind and number; its text may name a path. The id is
+/// the one the page shows and the act log holds.
 #[test]
-fn the_app_log_says_why_the_disk_kept_an_act_from_its_line() {
+fn the_app_log_says_why_the_disk_kept_an_act_from_its_line_and_of_which_request() {
     log::set_logger(&super::APP_LOG).expect("no other test of this process keeps a log");
     log::set_max_level(log::LevelFilter::Warn);
     let data = tempfile::tempdir().unwrap();
     let in_the_way = data.path().join("a-file-where-the-folder-would-be");
     std::fs::write(&in_the_way, "").unwrap();
     let page = Acting::through(&Door::with_log_in(in_the_way, Turns::shared_with_nobody()));
-    let refused = page.press(&page.offer("Emma", None)).reply().unwrap_err();
-    assert_eq!(refused["code"], "cannot-record");
+    let mut said = Vec::new();
+    for book in ["Emma", "Silas Marner"] {
+        let offered = page.offer(book, None);
+        let refused = page.press(&offered).reply().unwrap_err();
+        assert_eq!(refused["code"], "cannot-record");
+        said.push(format!(
+            "operation shelf_label (request {}) failed: cannot-record (",
+            offered["id"].as_str().unwrap()
+        ));
+    }
+    let door = Door::with_log_in(data.path().join("app"), Turns::shared_with_nobody());
+    door.unended().unwrap();
+    let no_ending = {
+        let log = data.path().join("app/acts.log");
+        let _fails = FaultRun::under(&log, OPERATIONS_OF_A_FIRST_LINE, Fault::Fails);
+        let page = Acting::through(&door);
+        let offered = page.offer("Emma", None);
+        page.press(&offered).reply().unwrap();
+        let request = offered["id"].as_str().unwrap().to_string();
+        format!("a line of shelf_label (request {request}) is not in the act log (")
+    };
+    said.push(no_ending);
     let lines = super::APP_LOG.0.lock().unwrap().join("\n");
-    let said = "operation shelf_label failed: cannot-record (";
-    assert!(lines.contains(said), "{lines}");
+    for said in said {
+        assert!(lines.contains(&said), "[R-OBS-4] {said}: {lines}");
+    }
     assert!(
         !lines.contains("in-the-way") && !lines.contains("a-file-where"),
         "{lines}"

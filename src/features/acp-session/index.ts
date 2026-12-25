@@ -7,6 +7,9 @@ export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/ch
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";
+export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
+export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
+export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-session";
 export { isWorkRow } from "./model/conversation/acp-events";
@@ -60,7 +63,6 @@ export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { foldedSegment, PATH_SEPARATOR, segmentsBelow } from "./model/permissions/path-below";
 export { pathsNamedBy } from "./model/permissions/permission-request";
-export { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from "./model/permissions/standing-approval";
 export {
   canonicalToolTitle,
   commandRowWords,

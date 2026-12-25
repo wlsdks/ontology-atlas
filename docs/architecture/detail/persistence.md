@@ -25,7 +25,7 @@ date: 2026-12-21
 
 Words: `glossary.md`. Failure shape: `errors.md`. Numbers: provisional ids at the end.
 
-## 1. Today, measured
+## 1. Before the refactor, measured on 2026-12-21
 
 The helpers below exist and are right. The rules of this file make them the only way.
 
@@ -38,7 +38,7 @@ The helpers below exist and are right. The rules of this file make them the only
 | A log of acts: a line before and a line after, trimmed past a size | the act log, `crates/act-door`; Cleanup's own writer is gone |
 | The person's Markdown is not normalised: byte-order mark, CRLF and comments are kept; a file with one CRLF is written with CRLF | VERIFIED `crates/vault-document/src/document.rs:5,196-204` |
 
-What is not held (MEASURED at `7cfd84fb46`, production text of each file, lower bounds):
+What was not held (MEASURED at `7cfd84fb46`, production text of each file, lower bounds):
 
 | What | App crate | Other crates |
 |---|---|---|
@@ -60,7 +60,7 @@ scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to t
 | **App data** | consent (grants, allowances, switches); records (the act log); what can be rebuilt (the line per live hosted agent, the agent undo store, folder records) | the rebuildable part, yes; Atlas then reads again | the one module that owns each file |
 | **The cache** | the derived index, models, generated previews | always | its owner |
 | **The log folder** | the app log, `panic.log`, a keeper's counts | always | the log sink; a keeper |
-| **Scratch** | files that live for one operation | always | whoever asked `scratch-files` for one |
+| **Scratch** | files that live for one operation | always | the owner on its line of `app-files.toml` |
 
 - The list is a committed file, `app-files.toml`: path pattern, owner module, kind (record,
   derived, log, scratch; section 2.1), whether it holds the person's consent, format number, size
@@ -232,10 +232,10 @@ other's index on every switch, at the price of one more copy on disk.
 number +1 is read by this build and the kind's behaviour is asserted (bytes unchanged for a record,
 the other folder untouched for derived, the count shown for a log).
 
-**Today, file by file.** Twelve vault sidecar files, four sidecar folders and ten app data kinds
-are written; these break the kind they belong to and change in the slice named:
+**File by file, before S25 and since.** These broke the kind they belong to. The first column of what was wrong
+is of 2026-12-21; every row but the last is met by the slice named, each with its case in `app-files.toml`:
 
-| File | Kind | Today | Slice |
+| File | Kind | What was wrong, or how it is met | Slice |
 |---|---|---|---|
 | `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`harness_improve/runtime/store.rs:186-203`) | S25 |
 | `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:795-800`) | S25 |
@@ -248,10 +248,10 @@ are written; these break the kind they belong to and change in the slice named:
 | `server-stop.log` | log | an older Atlas wrote it and no screen ever showed it; the act log replaces it, and the file stays on disk, untouched and unread | S11 |
 | `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
 | `analyses/`, `library-collections.json`, `acp-work.jsonl` | record, record, log | Rust reads them (S28g): newer records and lines are counted, a newer set file answers `newer`, and a screen says so. The page writes them; a write over a newer set file, or one that leaves out a newer line, is refused | met; the writing moves with S19 and S10 |
-| `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule, against "the page reads no note" (`connectors.json` was a third until S30) | S19 |
+| `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule, against "the page reads no note" (`connectors.json` was a third until S30) | S16: S19 was built as something smaller and left them |
 
-A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
-calls; its inventory test fails on day one for each file this table and S04's walk find.
+`src-tauri/app-files.toml`, which S04 wrote from the write calls of the code, names every file; its inventory
+test fails for one it does not name.
 
 ## 3. Two ways to write
 
@@ -341,9 +341,9 @@ How the act log and the ledger agree after a crash between their lines is one ta
 
 *Why no transaction across files.* It needs a journal, which is a second store, for a case the door
 already handles: the receipt says per target what happened, and `Unsettled` covers the rest.
-*Held by.* One suite, the same for every file on the list: write, cut the write at each step (a
-test double of the file port fails at step n), start again, read. A file kind with no entry in that
-suite fails ("add app-files.toml's new kind to the crash suite").
+*Held by.* Review. The replace, the append and the sweep each have their tests of a cut
+(`atomic_write.rs`, `own_log/tests.rs`, `temporary_name.rs`), and each reader its own of a torn file; no
+suite runs over the whole list.
 
 ## 5. Locks
 
@@ -392,9 +392,9 @@ for truth.
 *Why not normalise the person's files.* A changed line ending or a removed byte-order mark shows as
 a whole-file diff in Git, for a change the person did not ask for (trust promise 4: the data stays
 ordinary Markdown).
-*Held by.* Clippy `disallowed-methods` for `String::from_utf8_lossy` outside the process port ("this
-text may be written back: read it as UTF-8 and fail with not-utf8"). The crash suite's round-trip
-case: a CRLF file with a byte-order mark is read, patched and written with every other byte equal.
+*Held by.* The round-trip tests of `document.rs`: a CRLF file with a byte-order mark is read, patched and
+written with every other byte equal. That no text read with `from_utf8_lossy` is written back is held by
+review.
 
 ## 7. Permissions, scratch and size
 
@@ -402,28 +402,22 @@ case: a CRLF file with a byte-order mark is read, patched and written with every
 folders are mode `0700`; files in them `0600`; a socket `0600` in a `0700` folder. A replaced vault
 file keeps the mode it had.
 
-**R-PERS-9. A scratch file comes from `scratch-files`, never from a path built by hand.**
-
-```rust
-let scratch = scratch.dir("nvidia-probe")?;      // <cache>/scratch/<start id>/nvidia-probe-<n>/
-```
-
-- One folder per start of the app. A new start removes the folders of earlier starts. So a crash
-  needs no cleanup code of its own: cleanup happens at the next start, where it always runs.
-- A scratch file never holds vault text longer than the operation that made it.
+**R-PERS-9. Withdrawn: scratch files made by one crate, `scratch-files`.** It was never built. Each scratch
+file has its line and its owner on `app-files.toml` (R-PERS-1), and the owner removes what it made.
 
 **R-PERS-10. Every file Atlas grows has a cap on the list, and something that enforces it.** The act
 log is trimmed (Q13); the app log rotates (`observability.md`); a keeper's counts file is replaced,
 not grown; the ledger is cut into one file per run when its fold at start becomes slow (`bot.md`).
 
-*Held by.* The inventory test: a file of kind record or log with no cap fails ("add a cap to
-app-files.toml, and name what trims it").
+*Held by.* The inventory test: a line of kind log with no `cap` fails. Four have none, by name in the test:
+the two `llm-audit.jsonl`, of which nothing is dropped, `map-analysis.jsonl` and `panic.log`. That
+something enforces the bound it names is held by review.
 
 ## 8. Across the joints
 
 | Joint | How this file's rules cross it |
 |---|---|
-| an operation → the disk | through a port (`confined-files`, the log port, `scratch-files`); an operation holds no path it built itself |
+| an operation → the disk | through a port (`confined-files`, the log port); an operation holds no path it built itself |
 | a write failure → the caller | `WriteError` already has a class and a public code (`atomic_write.rs:47,58`); each maps to one failure code: a conflict is `changed`; permission denied, disk full and read-only are `outside` with `what: disk` and the OS number |
 | the page | reads no file and writes none; it sends an act and shows a failure sentence |
 | the tool server | the same `confined-files` helpers and the same temporary names, so the app's sweep knows its debris |

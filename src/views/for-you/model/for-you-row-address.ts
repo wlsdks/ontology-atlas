@@ -16,21 +16,25 @@ interface CutOffScreen {
   button: 'map' | 'workshop';
   /** Which folder of the project it shows. */
   shows: 'inOpenFolder' | 'inCodeFolder';
+  /** Its line names no single thing it was to change, and its sentences do without. */
+  isUnnamed?: true;
 }
 
 const MONITOR = { button: 'workshop', shows: 'inCodeFolder' } as const;
+const RESOURCES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' }) };
 const WORKTREES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'worktrees' }) };
 const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   work_status_cleanup: WORKTREES,
   work_status_cleanup_put_back: WORKTREES,
-  server_stop: { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' }) },
+  server_stop: RESOURCES,
+  build_output_clear: { ...RESOURCES, isUnnamed: true },
   fix_worktree_delete: { address: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }), button: 'map', shows: 'inOpenFolder' },
 };
 
 /** The screen of a change without an ending, and whether it was made in what that screen shows of the open project. */
 export function cutOffWhere({ act, on, isOfANewerAtlas, ...isIn }: CutOffAct): { screen: CutOffScreen | null; place: 'here' | 'elsewhere' | 'unknown' } {
-  const hasScreen = !isOfANewerAtlas && on !== null && Object.hasOwn(CUT_OFF_SCREENS, act);
-  const screen = hasScreen ? (CUT_OFF_SCREENS[act as keyof Acts] ?? null) : null;
+  const known = !isOfANewerAtlas && Object.hasOwn(CUT_OFF_SCREENS, act) ? CUT_OFF_SCREENS[act as keyof Acts] : undefined;
+  const screen = known && (on !== null || known.isUnnamed) ? known : null;
   const isHere = isIn[screen?.shows ?? 'inCodeFolder'];
   if (isHere === null) return { screen, place: screen ? 'unknown' : 'here' };
   return { screen, place: isHere ? 'here' : 'elsewhere' };

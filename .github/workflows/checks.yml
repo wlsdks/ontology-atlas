@@ -132,6 +132,7 @@ jobs:
           echo "mcp=$mcp" >> "$GITHUB_OUTPUT"
           echo "layout=$layout" >> "$GITHUB_OUTPUT"
           echo "rules=$rules" >> "$GITHUB_OUTPUT"
+          { echo "crates<<END"; for crate in src-tauri/crates/*/; do echo "src-tauri/target/local/build/$(basename "$crate")"; done; echo "END"; } >> "$GITHUB_OUTPUT"
 
       - name: Restore the built MCP program
         id: mcp-program
@@ -211,12 +212,32 @@ jobs:
           save-if: false
 
       - name: Cache Rust build
+        id: rust-cache
         if: (steps.mcp-program.outputs.cache-hit != 'true' && steps.own-mcp-program.outputs.cache-hit != 'true') || (steps.layout-lookup.outputs.cache-hit != 'true' && steps.own-layout-lookup.outputs.cache-hit != 'true') || (steps.rule-tests.outputs.cache-hit != 'true' && steps.own-rule-tests.outputs.cache-hit != 'true') || steps.rust-cache-lookup.outputs.cache-hit == 'false'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           shared-key: helper-programs-linux
           save-if: ${{ env.SAVE == 'true' }}
+
+      # The Rust cache holds outside libraries alone. Main compiles all of our crates from their sources
+      # and keeps them here; a pull request starts from the newest entry and compiles the crates that
+      # differ, and those that use them. What it compiles stays with that pull request.
+      - name: Restore our crates as main compiled them
+        id: compiled-crates
+        if: env.KEEP == 'true' && steps.rust-cache.outcome == 'success'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ${{ steps.inputs.outputs.crates }}
+            src-tauri/target/local/compiled-from
+          key: compiled-crates-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: compiled-crates-${{ runner.os }}-${{ runner.arch }}-
+
+      # Cargo asks a file's time whether it changed, and a checkout gives every file a new one.
+      - name: Date the files that main compiled as old
+        if: steps.compiled-crates.outputs.cache-matched-key != ''
+        run: node scripts/ci/date-unchanged-files.mjs --since=src-tauri/target/local/compiled-from
 
       # After the Rust cache, whose restore replaces `src-tauri/target`.
       - name: Restore the built layout program
@@ -240,16 +261,18 @@ jobs:
           key: pull-request-site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}
 
       # Cargo compiles for all of them at once: two calls side by side, or two profiles, would each
-      # compile the crates the programs share.
+      # compile the crates the programs share. Main builds all of them whenever one is missing, so what it
+      # keeps of our crates is whole.
       - name: Build the missing programs
+        id: build
         if: (steps.mcp-program.outputs.cache-hit != 'true' && steps.own-mcp-program.outputs.cache-hit != 'true') || (steps.layout-program.outputs.cache-hit != 'true' && steps.own-layout-program.outputs.cache-hit != 'true') || (steps.rule-tests.outputs.cache-hit != 'true' && steps.own-rule-tests.outputs.cache-hit != 'true') || steps.rust-cache-lookup.outputs.cache-hit == 'false'
         env:
           CARGO_PROFILE_LOCAL_OPT_LEVEL: "1"
           CARGO_PROFILE_LOCAL_DEBUG: "false"
           CARGO_PROFILE_LOCAL_INCREMENTAL: "false"
-          MCP: ${{ (steps.mcp-program.outputs.cache-hit != 'true' && steps.own-mcp-program.outputs.cache-hit != 'true') || steps.rust-cache-lookup.outputs.cache-hit == 'false' }}
-          LAYOUT: ${{ (steps.layout-program.outputs.cache-hit != 'true' && steps.own-layout-program.outputs.cache-hit != 'true') || steps.rust-cache-lookup.outputs.cache-hit == 'false' }}
-          RULES: ${{ (steps.rule-tests.outputs.cache-hit != 'true' && steps.own-rule-tests.outputs.cache-hit != 'true') || steps.rust-cache-lookup.outputs.cache-hit == 'false' }}
+          MCP: ${{ (steps.mcp-program.outputs.cache-hit != 'true' && steps.own-mcp-program.outputs.cache-hit != 'true') || env.SAVE == 'true' }}
+          LAYOUT: ${{ (steps.layout-program.outputs.cache-hit != 'true' && steps.own-layout-program.outputs.cache-hit != 'true') || env.SAVE == 'true' }}
+          RULES: ${{ (steps.rule-tests.outputs.cache-hit != 'true' && steps.own-rule-tests.outputs.cache-hit != 'true') || env.SAVE == 'true' }}
         run: |
           rustup toolchain install
           programs=()
@@ -260,6 +283,7 @@ jobs:
           if [ "$MCP" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=mcp-server; fi
           if [ "$LAYOUT" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=site-data; fi
           if [ "$RULES" = "true" ]; then node scripts/ci/program-inputs.mjs record --program=source-rules; fi
+          if [ "$SAVE" = "true" ]; then git rev-parse HEAD > src-tauri/target/local/compiled-from; fi
 
       - name: Refuse a program of other sources
         if: steps.impact.outputs.machines != '[]'
@@ -271,6 +295,15 @@ jobs:
           node scripts/ci/program-inputs.mjs check --program=mcp-server
           node scripts/ci/program-inputs.mjs check --program=site-data
           node scripts/ci/program-inputs.mjs check --program=source-rules
+
+      - name: Save our compiled crates
+        if: env.SAVE == 'true' && steps.build.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ${{ steps.inputs.outputs.crates }}
+            src-tauri/target/local/compiled-from
+          key: compiled-crates-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Save the built MCP program
         if: env.SAVE == 'true' && steps.mcp-program.outputs.cache-hit != 'true'

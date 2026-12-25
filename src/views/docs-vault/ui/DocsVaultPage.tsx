@@ -3,7 +3,7 @@ import { useSectionHeading } from '@/shared/lib/vault-document/use-section-headi
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
-import { showDocument } from '@/entities/docs-vault';
+import { isReadInWiki, showDocument } from '@/entities/docs-vault';
 import { useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey, useForgetFolders } from '@/features/vault-switch';
@@ -25,7 +25,7 @@ import {
 } from '@/shared/ui';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
-import { DocsVaultUnifiedPalette, useFollowMovedDocument } from '@/widgets/docs-vault';
+import { DocsVaultUnifiedPalette, StrandedDocumentRows, useFollowMovedDocument, useStrandedDocuments } from '@/widgets/docs-vault';
 import { useDocAccess } from '../model/use-doc-access';
 import { useDocCollection } from '../model/use-doc-collection';
 import { useDocOutline } from '../model/use-doc-outline';
@@ -152,7 +152,8 @@ function DocsVaultContent({
   const draftScope = useDocumentDraftScope();
   // A new document here is a concept, which an organization folder does not hold.
   const createsDocuments = !legacyDocumentMode && !isOrganizationFolder(manifest);
-  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: draftScope });
+  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, selectedIsGone, vaultScope: draftScope });
+  const stranded = useStrandedDocuments(draftScope, isLocalSourceLoaded ? manifest.docs : null);
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing, openAtLine } = access;
   const shownSlug = selectedDoc?.slug ?? null;
   useEffect(() => (shownSlug === null ? undefined : showDocument(shownSlug)), [shownSlug]);
@@ -217,7 +218,7 @@ function DocsVaultContent({
   useDocumentTitle(
     selectedDoc ? `${selectedDocDisplayTitle} · ${siteT('siteName')}` : null,
   );
-  const { reviewCount, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
+  const { toReview, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
     scopedDocs,
     selectedSlug,
     selectedDoc,
@@ -326,7 +327,7 @@ function DocsVaultContent({
   const bodyTitle = paintedBody?.doc === shownSlug ? paintedBody.title : selectedDetail ? (outlinedTitle ? plainHeadingText(outlinedTitle.text) : null) : undefined;
   const pageTitle = bodyTitle === undefined ? '\u00a0' : bodyTitle ?? selectedDocDisplayTitle;
   // With nothing to list, find or order, only the way to a first document is drawn.
-  const emptyFolder = localVault.status === 'loaded' && selectedDoc === null && scopedDocs.length === 0;
+  const emptyFolder = localVault.status === 'loaded' && selectedDoc === null && scopedDocs.length === 0 && stranded.length === 0;
   const headerTreeTools =
     documentScope === 'ontology' && !legacyDocumentMode && !docListCollapsed && !showDesktopWelcome;
 
@@ -453,7 +454,8 @@ function DocsVaultContent({
         >
           {(placement) => (
             <DocsSidebarBody
-              reviewCount={reviewCount}
+              toReview={toReview}
+              above={<StrandedDocumentRows documents={stranded.filter(({ slug }) => !isReadInWiki(slug))} selectedSlug={selectedSlug} addressOf={getDocAddress} />}
               pinnedSlugs={collectionPinnedSlugs}
               recentSlugs={collectionRecentSlugs}
               selectedSlug={selectedSlug}

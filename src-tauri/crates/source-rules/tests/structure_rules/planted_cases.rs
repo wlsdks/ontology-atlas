@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::app_crate::{self, Lists};
 use crate::inputs;
+use crate::lines_afterwards;
 use crate::machine_reads;
 use crate::module_cycles;
 use crate::operations::{self, OperationFile};
@@ -664,6 +665,19 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
 }
 
 #[test]
+fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
+    let of = |path: &str| {
+        let declares = "impl Performs<NoteAdd> for Notes { const REMOVES_REMADE: Option<Effect> = Some(add); }";
+        lines_afterwards::offences(&planted(path, declares)).len()
+    };
+    assert_eq!(
+        of("ontology_atlas::work_status::operations::build_output_clear"),
+        0
+    );
+    assert_eq!(of("ontology_atlas::notes::operations::note_add"), 1);
+}
+
+#[test]
 fn a_turn_is_taken_by_a_command_off_the_async_threads_and_nowhere_else() {
     let of = |path: &str, text: &str| turns::offences(&planted(path, text)).len();
     let command = |body: &str| format!("#[tauri::command] async fn git_pull() {{ {body} }}");
@@ -692,6 +706,20 @@ fn a_turn_is_taken_by_a_command_off_the_async_threads_and_nowhere_else() {
         "use act_door::Turns as Table;".to_owned(),
     ] {
         assert_eq!(of(git, &refused), 1, "{refused}");
+    }
+}
+
+#[test]
+fn nothing_but_a_turn_says_that_it_may_change_a_repository() {
+    let of = |path: &str, text: &str| turns::second_rights(&planted(path, text)).len();
+    let given = "use hardened_git::MayChange; impl MayChange for Turn {}";
+    assert_eq!(of("act_door::turns", given), 0);
+    for refused in [
+        "struct Me; impl hardened_git::MayChange for Me {}",
+        "use hardened_git::*; impl MayChange for Me {}",
+        "use hardened_git::MayChange as Mine; impl Mine for Me {}",
+    ] {
+        assert_eq!(of("started_work::making", refused), 1, "{refused}");
     }
 }
 

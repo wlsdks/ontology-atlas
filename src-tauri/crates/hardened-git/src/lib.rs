@@ -26,6 +26,7 @@ mod persons_worktree;
 mod pre_read;
 mod program;
 mod program_keys;
+mod purpose;
 mod renames;
 mod replaced_filters;
 mod repo_path;
@@ -50,6 +51,7 @@ pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use named_programs::only_answers_yes;
 pub use persons_worktree::{PersonsWorktree, add_persons_worktree};
+pub use purpose::{MayChange, Permit, Purpose};
 pub use renames::Renames;
 pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
@@ -57,7 +59,8 @@ pub use repository::{
     BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
 };
 pub use runner::{
-    GitInvocation, GitOutput, GitRunError, Heard, ResumeSuspended, hardened_command, run_git,
+    GitInvocation, GitOutput, GitRunError, Heard, ResumeSuspended, check_run, hardened_command,
+    run_git,
 };
 pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};
@@ -109,4 +112,7 @@ pub enum HardeningError {
     /// does not start.
     #[error("the files this repository's own filters cover could not be listed")]
     FilteredFilesUnread,
+    /// The run would change the repository and was started as a question ([`Purpose::Ask`]).
+    #[error("git {0} changes a repository and was started without a turn")]
+    ChangeWithoutTurn(String),
 }

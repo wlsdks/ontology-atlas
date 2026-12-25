@@ -42,11 +42,17 @@ export interface FakeFix {
   checkLine: string;
   /** How Rust starts the fix's agent so its commands run in its own sandbox; null when it cannot. */
   agentStart: FixAgentStart | null;
+  /** Keeps the fixing conversation at work until `endFixTurn`; without it every turn ends at once. */
+  holdsFixTurn?: boolean;
+  /** How many checks end without the result line before one reports it. */
+  silentChecks?: number;
 }
 
 export interface FakeWorkarounds {
   /** Answers every count asked so far and every later one with `report`. */
   answer(report: WorkaroundReport): void;
+  /** Ends the held turn of the fixing conversation with its answer. */
+  endFixTurn(): void;
   /** What Git lists from now on. */
   list(fixes: FixRecord[]): void;
   /** The lens's commands in the order the page asked them. */
@@ -74,6 +80,10 @@ export async function answerWorkarounds(page: Page, report: WorkaroundReport): P
 
 export async function listWorkaroundFixes(page: Page, fixes: FixRecord[]): Promise<void> {
   await page.evaluate((listed) => (window as unknown as FakeWorkaroundsWindow).__fakeWorkarounds.list(listed), fixes);
+}
+
+export async function endFixTurn(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as FakeWorkaroundsWindow).__fakeWorkarounds.endFixTurn());
 }
 
 export const fakeWorkarounds = (page: Page) =>
@@ -118,23 +128,48 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
       case "workarounds_fix_start":
         return fix ? Promise.resolve(fix.started) : Promise.reject(new Error("no-repository"));
       case "workarounds_fix_check_prepare":
-        return fix ? Promise.resolve(fix.prepared) : Promise.reject(new Error("worktree-gone"));
-      case "workarounds_fix_judge":
-        judged.push((args.checkLine as string | null) ?? null);
-        return fix ? Promise.resolve(fix.verdict) : Promise.reject(new Error("worktree-gone"));
+        endFixAgents();
+        if (!fix) return Promise.reject(new Error("worktree-gone"));
+        // Git takes about this long to commit the fix and check out its base; until then the worktree is not there.
+        return new Promise((resolve) => setTimeout(() => {
+          baseStands = true;
+          resolve(fix.prepared);
+        }, 300));
+      case "workarounds_fix_judge": {
+        const line = (args.checkLine as string | null) ?? null;
+        judged.push(line);
+        endFixAgents();
+        baseStands = false;
+        if (!fix) return Promise.reject(new Error("worktree-gone"));
+        return Promise.resolve(line === null && fix.prepared.checkFiles.length > 0 ? { kind: "notRun", reason: "noReport" } : fix.verdict);
+      }
       default:
         return Promise.resolve(null);
     }
   };
 
+  type AgentEvent = { kind: "message"; line: string } | { kind: "exit"; code: number | null };
   /** A fix's agent: one ACP session per `acp_start` that names a fix. */
-  const sessions = new Map<string, { channel: Channel<{ kind: "message"; line: string }>; cwd: string }>();
+  const sessions = new Map<string, { channel: Channel<AgentEvent>; cwd: string }>();
+  let heldTurn: (() => void) | null = null;
+  /** What each conversation heard and said, which a later agent of the same folder tells again. */
+  const told = new Map<string, { cwd: string; updates: unknown[] }>();
+  /** The check's worktree on the base stands from the moment a check is prepared until it is judged. */
+  let baseStands = false;
+  let checksLeftSilent = fix?.silentChecks ?? 0;
+  let started = 0;
+  /** Rust ends every agent of a fix, the fixing one and its check's, before it prepares a check and before it judges one (`end_fix_conversations`). */
+  const endFixAgents = () => {
+    const ending = [...sessions.values()];
+    sessions.clear();
+    for (const { channel } of ending) channel.onmessage({ kind: "exit", code: null });
+  };
   const agentAnswer = (sessionId: string, line: string) => {
     const session = sessions.get(sessionId)!;
     const message = JSON.parse(line) as {
       id?: number;
       method?: string;
-      params?: { prompt?: { text?: string }[]; _meta?: { claudeCode?: unknown }; modeId?: string };
+      params?: { sessionId?: string; prompt?: { text?: string }[]; _meta?: { claudeCode?: unknown }; modeId?: string };
     };
     if (message.id === undefined || !message.method) return;
     if (message.method === "session/new" || message.method === "session/set_mode" || message.method === "session/prompt") {
@@ -144,27 +179,46 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     const say = (payload: unknown) => session.channel.onmessage({ kind: "message", line: JSON.stringify(payload) });
     // After the send settles, as an adapter's reply arrives on its own.
     void Promise.resolve().then(() => {
+      const conversation = message.params?.sessionId ?? sessionId;
+      const tell = (update: unknown) => say({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation, update } });
+      const record = (update: unknown) => told.get(conversation)?.updates.push(update);
       if (message.method === "session/prompt" && fix) {
         prompts.push({ cwd: session.cwd, text: (message.params?.prompt ?? []).map((block) => block.text ?? "").join("") });
-        const text = session.cwd === fix.prepared.baseWorktree ? `Ran the check on both.\n${fix.checkLine}` : "Changed what made the wait necessary and added a check.";
-        say({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } } });
-        say({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+        const checks = session.cwd === fix.prepared.baseWorktree;
+        const silent = checks && checksLeftSilent > 0;
+        if (silent) checksLeftSilent -= 1;
+        const text = silent ? "Looked at the check." : checks ? `Ran the check on both.\n${fix.checkLine}` : "Changed what made the wait necessary and added a check.";
+        record({ sessionUpdate: "user_message_chunk", content: message.params?.prompt?.[0] });
+        const end = () => {
+          const answer = { sessionUpdate: "agent_message_chunk", content: { type: "text", text } };
+          record(answer);
+          tell(answer);
+          say({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+        };
+        if (fix.holdsFixTurn && !checks) heldTurn = end;
+        else end();
         return;
       }
-      const result = message.method === "initialize" ? { protocolVersion: 1 }
+      if (message.method === "session/new") told.set(sessionId, { cwd: session.cwd, updates: [] });
+      if (message.method === "session/load") told.get(conversation)?.updates.forEach(tell);
+      const past = () => [...told].filter(([, { cwd, updates }]) => cwd === session.cwd && updates.length > 0).map(([id], index) => ({ sessionId: id, cwd: session.cwd, title: id, updatedAt: new Date(Date.UTC(2026, 11, 14, 10, index)).toISOString() }));
+      const result = message.method === "initialize" ? { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: {} } }
         : message.method === "session/new" ? { sessionId }
-          : message.method === "session/list" ? { sessions: [] } : {};
+          : message.method === "session/list" ? { sessions: past().reverse() } : {};
       say({ jsonrpc: "2.0", id: message.id, result });
     });
   };
   const fixSession = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
     if (command === "acp_start" && typeof args.fixId === "string") {
-      const sessionId = `fix-session-${sessions.size + 1}`;
-      sessions.set(sessionId, { channel: args.onEvent as Channel<{ kind: "message"; line: string }>, cwd: String(args.cwd) });
+      if (args.cwd === fix?.prepared.baseWorktree && !baseStands) return Promise.reject(new Error("worktree-gone"));
+      started += 1;
+      const sessionId = `fix-session-${started}`;
+      sessions.set(sessionId, { channel: args.onEvent as Channel<AgentEvent>, cwd: String(args.cwd) });
       return Promise.resolve(sessionId);
     }
     const sessionId = String(args.sessionId ?? "");
-    if (!sessions.has(sessionId)) return null;
+    if (!/^fix-session-/.test(sessionId)) return null;
+    if (!sessions.has(sessionId)) return Promise.resolve(null);
     if (command === "acp_send") agentAnswer(sessionId, String(args.line ?? "{}"));
     if (command === "acp_fix_agent_start") return Promise.resolve(fix?.agentStart ?? null);
     return Promise.resolve(command === "acp_permission_verdict" ? "ask" : null);
@@ -185,6 +239,11 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     answer(report) {
       answered = report;
       for (const resolve of waiting.splice(0)) resolve(report);
+    },
+    endFixTurn() {
+      const end = heldTurn;
+      heldTurn = null;
+      end?.();
     },
     list(listed) {
       fixes = listed;

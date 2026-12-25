@@ -11,29 +11,28 @@ import {
   closeUndoGroup,
   endUndoTurn,
   isAgentUndoAvailable,
+  noteAppKeptUndoTurn,
   noteUndoToolSettled,
   setAsideOthersChanges,
 } from '@/shared/lib/agent-undo';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
-import { refuseGate, runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import { FINALIZE_TOOL, noteBuildStarted, noteFinalized } from './build-unfinished';
 import { conversations, type AgentConnection, type AgentSessionSummary } from './conversation-store';
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
-import { decideGate } from './write-gate';
 
 /**
  * Runs one turn of the built-in agent, and the card it may leave, against the conversation store.
  * Neither needs the page it was started on. The app runs the turn (`runAgentTurn`): it asks the
- * model, runs the bundled MCP server's tools and records every send; here its events are folded and
- * the gate before each tool call is answered. A turn takes its undo snapshot before the first round
- * trip; a write then applies at once when the ACP chat's write policy lets it, Ask before every
- * write is off and the snapshot was taken. Any other write waits on one card at the end of the turn,
- * which shows the exact text the person decides on.
+ * model, runs the bundled MCP server's tools, records every send, keeps the turn's undo and judges
+ * each write; here its events are folded, and the setting Ask before every write is read when it
+ * asks. A write that waits is on one card at the end of the turn, which shows the exact text the
+ * person decides on.
  */
 
 export interface TurnRequest {
@@ -60,8 +59,8 @@ function countWrite(name: string, args: Record<string, unknown>): AgentSessionSu
 let approvalSequence = 0;
 
 /** A write the runner held, as the card shows it; Apply names it by the id the app holds it under. */
-function waitingCall(event: Extract<AgentTurnEvent, { kind: 'writeHeld' }>): WaitingToolCall {
-  return { id: event.heldId, name: event.name, args: event.args as Record<string, unknown>, shown: event.shown, shownKind: event.shownKind };
+function waitingCall(event: Extract<AgentTurnEvent, { kind: 'writeHeld' }>, files: string[] | null): WaitingToolCall {
+  return { id: event.heldId, name: event.name, args: event.args as Record<string, unknown>, shown: event.shown, shownKind: event.shownKind, files };
 }
 
 /** Whether an applied finalize left the map finished: written now, or already as the server would write it. */
@@ -69,7 +68,7 @@ function isFinished(reply: { isError: boolean } | { rejected: string }): boolean
   return 'rejected' in reply ? parseNativeError(reply.rejected).code === 'tools-wrote-nothing' : !reply.isError;
 }
 
-/** Takes the undo snapshot and says in the conversation when there is none; null leaves nothing to end. */
+/** Takes the undo snapshot of a card's writes and says in the conversation when there is none; null leaves nothing to end. */
 async function openUndo(folder: string, conversationId: string): Promise<string | null> {
   if (!isAgentUndoAvailable()) return null;
   // The MCP server writes, not the app's write commands, so a write through the app during
@@ -106,23 +105,19 @@ export async function runTurn({ folder, connection, text, construction, system, 
   const publish = (next: AgentTurn) => {
     conversations.change(folder, conversationId, ({ turns }) => ({ turns: turns.map((existing) => (existing.id === next.id ? next : existing)) }));
   };
-  let undoTurnId: string | null = null;
+  const undo = noteAppKeptUndoTurn(folder, conversationId);
   const held: WaitingToolCall[] = [];
-  let writesSent = 0;
-  /** A write let through the gate whose result has not landed. */
-  let writeOut = false;
+  /** The writes the app may have sent and not answered yet, by call; a provider may use an id again in its next reply. */
+  const writesOut = new Set<string>();
+  let mayHaveWritten = false;
+  const waitingFiles = new Map<string, string[] | null>();
   let reason: AgentToolApproval['reason'] = 'policy';
 
   // Everything below runs in try/finally: the turn reaches the app's bridge, which can reject,
   // and a skipped reset would leave the conversation "running" forever.
   try {
-    // The snapshot comes before the model hears the request: a write without a card needs it.
-    undoTurnId = await openUndo(folder, conversationId);
-    if (!active()) throw new DOMException('The turn was stopped.', 'AbortError');
     // Switched on mid-turn, the next write asks; switched off, it waits for the next turn.
     let askEveryWrite = readAskBeforeEveryWrite();
-    folded = { ...folded, status: 'running' };
-    publish(folded);
     const ran = await runAgentTurn({
       signal: running.signal,
       turn: {
@@ -137,37 +132,40 @@ export async function runTurn({ folder, connection, text, construction, system, 
         screenContextBlock: formatScreenContextBlock(screenContext),
         construction,
       },
-      async onEvent(event) {
+      asksEveryWrite: () => (askEveryWrite ||= readAskBeforeEveryWrite()),
+      onEvent(event) {
         folded = foldTurnEvent(folded, event, notices);
-        if (event.kind === 'toolResult' && writeOut) {
-          writeOut = false;
-          noteUndoToolSettled(conversationId, event.callId, true);
-          closeUndoGroup(conversationId);
-          if (event.applied && event.outcome !== 'error') addToSummary(folder, conversationId, countWrite(event.name, event.args as Record<string, unknown>));
+        switch (event.kind) {
+          case 'undoOpened':
+            undo.opened(event.unavailable === null);
+            conversations.change(folder, conversationId, () => ({ undoUnavailable: event.unavailable }));
+            // The model hears the question from here on.
+            if (!active()) return;
+            folded = { ...folded, status: 'running' };
+            publish(folded);
+            return;
+          case 'toolCall':
+            askEveryWrite ||= readAskBeforeEveryWrite();
+            if (event.gate === 'write') writesOut.add(event.callId);
+            waitingFiles.delete(event.callId);
+            break;
+          case 'writeWaits':
+            writesOut.delete(event.callId);
+            waitingFiles.set(event.callId, event.files);
+            if (event.because !== 'policy') reason = event.because;
+            break;
+          case 'writeHeld':
+            held.push(waitingCall(event, waitingFiles.get(event.callId) ?? null));
+            break;
+          case 'toolResult':
+            if (writesOut.delete(event.callId)) {
+              mayHaveWritten = true;
+              if (event.applied && event.outcome !== 'error') addToSummary(folder, conversationId, countWrite(event.name, event.args as Record<string, unknown>));
+            }
+            if (event.name === FINALIZE_TOOL && event.outcome === 'ok') noteFinalized(folder);
         }
-        if (event.kind === 'toolResult' && event.name === FINALIZE_TOOL && event.outcome === 'ok') noteFinalized(folder);
-        if (event.kind === 'writeHeld') held.push(waitingCall(event));
         // A turn's words and totals are drawn with the tool row that follows them, as they always were.
         if (redrawsAfter(event) && (endsTurn(event) || active())) publish(folded);
-        if (event.kind !== 'toolCall' || event.gate === null) return;
-        if (!active()) return refuseGate(event);
-        askEveryWrite ||= readAskBeforeEveryWrite();
-        const decision = await decideGate(event, { vaultPath: folder, conversationId, askEveryWrite });
-        if (decision.heldBecause) reason = decision.heldBecause;
-        if (decision.answer.kind === 'write' && decision.answer.apply) {
-          await setAsideOthersChanges(conversationId, event.callId);
-          if (!active()) return refuseGate(event);
-          askEveryWrite ||= readAskBeforeEveryWrite();
-          if (askEveryWrite) {
-            reason = 'ask-every-write';
-            noteUndoToolSettled(conversationId, event.callId, true);
-            closeUndoGroup(conversationId);
-            return { ...decision.answer, apply: false };
-          }
-          writesSent += 1;
-          writeOut = true;
-        }
-        return decision.answer;
       },
     });
     if (!ran) throw new Error('desktop_bridge_unavailable');
@@ -193,11 +191,11 @@ export async function runTurn({ folder, connection, text, construction, system, 
       ],
     });
   } finally {
-    await closeUndo(conversationId, undoTurnId);
+    undo.ended();
     conversations.end(folder, running);
   }
   // The folder watch follows too; this makes the map current before the next question.
-  if (writesSent > 0) readWrittenFolder();
+  if (mayHaveWritten || writesOut.size > 0) readWrittenFolder();
 }
 
 /** Sends the card's writes, in order, exactly as the app held them, as one undo turn of their own. */

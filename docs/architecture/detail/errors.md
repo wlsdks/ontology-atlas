@@ -31,7 +31,7 @@ Words: `glossary.md` of the package. Numbers: `quality-and-budgets.md` of the pa
 listed at the end with provisional ids. Research: `docs/research/2026-12-21-architecture-styles.md`
 ("styles") and `docs/research/2026-12-21-open-source-system-architectures.md` ("systems"), by S-id.
 
-## 1. Today, measured
+## 1. Before the refactor, measured on 2026-12-21
 
 Counted at `7cfd84fb46` in each file's text before its first `#[cfg(test)]`, so each count is a
 lower bound (MEASURED, a Python scan over `src-tauri/src` and `src-tauri/crates`).
@@ -99,7 +99,7 @@ One reply type serves every caller: the page, the turn socket, a run and the too
 Between the page and Rust a read does not carry it: the call resolves with the bare value and rejects
 with the `failure` object, and the page's one `call` builds the reply below from either
 ([acts.md](../acts.md), section 2). A read's failure holds `code`, `class` and `retry`;
-`details` and `requestId` arrive with S10, since no read has a detail to say. Field names
+`details` come with the first failure whose sentence needs a value, and `requestId` with the last part of S10. Field names
 are camelCase and a union is tagged with `kind`, like every wire type (`validation-and-config.md`).
 
 ```jsonc
@@ -290,9 +290,9 @@ dependency, and no Atlas crate uses it). (c) One app-wide enum: every crate depe
 change rebuilds everything. (d) Chosen: typed where it is made, mapped where it crosses a transport. The
 cost is the match; the gain is that a new failure is a compile error in every place that must decide
 about it.
-*Held by.* Clippy `disallowed-types` for `anyhow::Error` and `Box<dyn std::error::Error>` in the
-service lint file ("use a typed error enum: see errors.md R-ERR-5"). An architecture test counts
-`Result<_, String>` in the app crate, a ratchet that only falls, and allows none in a service crate.
+*Held by.* For an operation, the type: its `Failure` implements `FailureCode`, whose compile error names this
+rule, so no text and no boxed error can stand there. Inside a crate, and for the `Result<_, String>` of the
+commands older than the catalogue (er-1), review.
 *Across joints.* A rule crate's enum never crosses a transport; only `Failure` does, so the page and an
 agent never meet two shapes.
 
@@ -317,9 +317,8 @@ unwinds through whatever was half done; a returned `Defect` runs the normal exit
 defect is a value with one arrival form.
 *Held by.* Clippy `unwrap_used`, `indexing_slicing`, `panic` (on today), plus `expect_used`,
 `unreachable`, `todo`, `unimplemented`, `exit`, `dbg_macro`. A new crate denies all of them from its
-first commit. In the app crate `expect_used` is a ratchet: each remaining site carries
-`#[expect(clippy::expect_used, reason = "…")]`, as `llm/agent_turn/compile/review.rs:20` already
-does, and the count only falls.
+first commit. `expect_used` is not on for the workspace, so whether an `expect` in older code is right is held
+by review (er-2).
 
 **R-ERR-8. The app process unwinds, and a panic stops at one of four edges.**
 
@@ -351,25 +350,12 @@ edges can each be tested with one planted panic (styles S6: a restart guard rest
 
 ## 6. Handled exactly once
 
-**R-ERR-9. A `Result` is returned, turned into a value, or dropped through `ignore` with a reason.**
-`let _ = fallible()` is refused.
-
-```rust
-ignore(reply.send(answer), Dropped::ReceiverGone);          // the asker went away
-ignore(fs::remove_file(&temp), Dropped::BestEffortCleanup);
-```
-
-`Dropped` is a closed enum (`ReceiverGone`, `BestEffortCleanup`, `AlreadyClosing`). `ignore` counts
-each drop by reason (`observability.md`) and logs nothing.
-
-*Why.* (a) Today's 199 silent `let _ =`: nobody can tell a considered drop from a forgotten one.
-(b) Log every dropped error: a flood of "receiver gone" at every reload. (c) Chosen: a reason a
-reader can check and a counter a developer can read.
-*Held by.* Clippy `let_underscore_must_use` in the service lint file ("a dropped Result needs a
-reason: use ignore(result, Dropped::…)"); a ratchet in the app crate.
+**R-ERR-9. Withdrawn: a `Result` dropped through a helper with a closed list of reasons.** The helper was
+never built. `unused_must_use`, which the build denies, already makes a dropped `Result` a visible
+`let _ =`, and whether the drop is right is a reviewer's question.
 
 **R-ERR-10. An error is logged once, at the edge where it stops being an error, and nowhere on the
-way.** The edges are the four of R-ERR-8, a lane that turns a failed read into a gap, and `ignore`.
+way.** The edges are the four of R-ERR-8, and a lane that turns a failed read into a miss.
 A function that returns an error does not log it.
 
 | Failure class | Level | Why |
@@ -432,7 +418,7 @@ The form, which the 22 sentences of `failures` already follow (`messages/en.json
 *Held by.* `coded-failure-sentences.contract.test.ts`: every code of the catalogue, of the door and of
 the page's own list has a sentence in all four locales, or a row in
 `coded-failures-read-elsewhere.json` that says who reads it instead; a sentence no code uses is named.
-With S10: the agent line, the details, and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
+Not built: the agent line (S17), the details (the first failure that needs one), and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
 
 ## 9. The page, by failure class
 
@@ -475,12 +461,12 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 ## 11. Migration
 
 - A read's value stays bare on the wire (section 3); it rejects with the `failure`
-  object, and `call` makes both a `Reply`. An act's replies begin with S10.
+  object, and `call` makes both a `Reply`. An act's replies are `offer`'s and `press`'s ([acts.md](../acts.md), section 4).
 - A family's errors become the failure object in the first slice after that which touches it. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
   both.
 - The table that guesses a code from OS text (`failure-code.ts:133-141`) may not grow, and is deleted
   with the last legacy command. The page's sentences are already one `failures` catalogue.
-- The 110 English sentences returned as errors are a ratchet that only falls.
+- The 110 English sentences returned as errors (er-4) go with the commands that return them.
 
 ## 12. Why, in one table
 

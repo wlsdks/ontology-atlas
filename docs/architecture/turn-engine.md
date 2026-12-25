@@ -16,7 +16,7 @@ Every request an agent makes is answered by one pure function, the *judge*, from
 holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
 [quality-and-budgets.md](quality-and-budgets.md).
 
-## 1. What is wrong today
+## 1. What was wrong on 2026-12-21
 
 | Fault | Evidence |
 |---|---|

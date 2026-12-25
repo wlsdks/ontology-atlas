@@ -41,6 +41,8 @@ mod write;
 
 // May Atlas touch this folder?
 
+/// All that a feature gets of an [`AskedVault`]: names below it, and never a path.
+pub(crate) use asked_vault::VaultFiles;
 /// The vault an operation's caller names, opened once its grant is asked, and why it was not.
 pub(crate) use asked_vault::{AskedVault, VaultRefused};
 /// A folder that passed the check, and what is read in it.
@@ -91,7 +93,7 @@ pub(crate) use write::{
 };
 
 /// Where the copies of a vault's agent turns are, and a path as they name it.
-pub(crate) use undo_store::{store_key, store_of, stores_root};
+pub(crate) use undo_store::{begin_turn, copied_files, copies_of, store_of, stores_root};
 
 // A folder opens, and changes on the disk.
 

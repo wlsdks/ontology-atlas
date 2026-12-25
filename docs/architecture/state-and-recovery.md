@@ -24,20 +24,26 @@ date: 2026-12-21
 
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
-## 1. What is wrong today
+**What runs today.** The page still joins the sources and decides the headline
+(`src/shared/lib/work-status/signals/`). In Rust, S09 keeps the last word of each source: a list that did not
+come takes no session away, and only a program that ended is told as ended. The resolver, the crate
+`agent-status`, `agent-facts` and the precedence table below are not built; they come with S08, if it is
+opened again, or with the first run that must read a status with no page (S22).
+
+## 1. What was wrong on 2026-12-21
 
 | Fault | Evidence |
 |---|---|
-| The rule for "needs you", "quiet" and "finished" is in TypeScript, in three places | R7; integration branch `integration/running-list-2026-12-21`, `src/shared/lib/work-status/signals/running-board.ts:29-39` (thresholds), `use-for-you-sources.ts`, `work-tracks.ts` (audit finding 4) |
-| What Atlas remembers between reads lives in the page, so it is lost on a reload and never exists while Running is hidden | same branch, `running-board.ts:246-255` ("in page memory only") |
-| An agent is called departed because a read no longer lists it | same branch, `running-board.ts:253-254` |
-| "Quiet for ten minutes" is counted on the wall clock, which runs while the lid is closed | same branch, `running-board.ts:31`; M8 |
+| The rule for "needs you", "quiet" and "finished" is in TypeScript, in three places | `src/shared/lib/work-status/signals/running-board.ts:29-39` (thresholds), `use-for-you-sources.ts`, `work-tracks.ts` (audit finding 4) |
+| What Atlas remembers between reads lives in the page, so it is lost on a reload and never exists while Running is hidden | `running-board.ts:246-255` ("in page memory only") |
+| An agent is called departed because a read no longer lists it | `running-board.ts:253-254`; since S09 only a list that came says so |
+| "Quiet for ten minutes" is counted on the wall clock, which runs while the lid is closed | `running-board.ts:31`; M8 |
 | A worktree row can carry one hosted agent only | VERIFIED `work_status/worktrees.rs:498-507` (`row.acp_pid = Some(*pid)`) |
 | A process is signalled by its number alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`) |
 | A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` against `:63-70` |
 | A conversation's own state is not in Rust at all | audit finding 1 |
 
-What is right today and is kept: the session list already names a session by process id **and**
+What was right and is kept: the session list already names a session by process id **and**
 start time, with a two-second slack (VERIFIED `agent_sessions/parse.rs:69-71`,
 `agent_sessions.rs:45`); a tail knows when it skipped bytes (`tail.rs:32-34`); the subagent read
 already has an unknown value (`session_files.rs:114-117`); a read in flight answers "nothing new"
@@ -380,10 +386,10 @@ consumer (a run) would be a fourth.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: the page joins and decides (R7) | − no status while hidden; lost on reload; the wall clock | 0 | ++ | − needs a page and a real clock | −− a new source is wired into three files |
+| **A. Keep today's**: the page joins and decides | − no status while hidden; lost on reload; the wall clock | 0 | ++ | − needs a page and a real clock | −− a new source is wired into three files |
 | **B. Each source reports a status; the newest wins** | −− a stale list overwrites a fresh exit; two sources flap | + | + | − order-dependent | + |
 | **C. Only the agent's own word** (hooks, the list): no process or file evidence | − a hung agent says "working" for ever | ++ | + | + | + |
-| **D. One resolver over observations, with a precedence table** (chosen) | ++ one answer for the page and a run; unknown when the best source fails | + pure and cheap (PRIOR E21: 16 ns a word) | 0 S09, after the owners exist | ++ every row of section 5 is a test with no window | ++ a new source is new rows in one table |
+| **D. One resolver over observations, with a precedence table** (chosen) | ++ one answer for the page and a run; unknown when the best source fails | + pure and cheap (PRIOR E21: 16 ns a word) | 0 with the owners | ++ every row of section 5 is a test with no window | ++ a new source is new rows in one table |
 
 **Evidence.** `AGENTS.md`: a rule the app and agents share goes in Rust. Audit finding 4. SOURCE runtime S15: two status producers, one precedence rule and one resolver decide what is shown.
 PRIOR core spec 3.7 and E18, E25: the fold from hook words is already written as order-safe rules
@@ -442,7 +448,7 @@ handle gives the same certainty by another call; that is the lane's second imple
 | **A. Keep today's**: the wall clock in the page (`Date.now()`) | − a closed lid is quiet time; a clock set back makes ages negative | ++ | ++ | − | + |
 | **B. One clock that runs through sleep, everywhere** | − the same fault | ++ | + | + | + |
 | **C. Ask the system for sleep and wake notices** | + exact | 0 a platform call per system | − new platform code on each system | − hard to script | 0 |
-| **D. Both clocks through one port; ages on the awake clock; a jump between them makes facts "known as of"** (chosen) | ++ no notice needed; a missed wake cannot happen because it is computed | ++ two clock reads a beat | + the lint arrives with S05c, the continuous clock with S09, the first slice that shows `Woke` | ++ tests own both clocks | + nobody calls a clock directly |
+| **D. Both clocks through one port; ages on the awake clock; a jump between them makes facts "known as of"** (chosen) | ++ no notice needed; a missed wake cannot happen because it is computed | ++ two clock reads a beat | + the lint came with S05c; the continuous clock comes with the first slice that shows `Woke` | ++ tests own both clocks | + nobody calls a clock directly |
 
 **Evidence.** M8: 1.21 h of difference on this Mac. Core spec 9.4 already requires that timed
 behaviour is tested with a clock the test owns. Record `0e82da66` already records a sleep's missed starts for standing work.

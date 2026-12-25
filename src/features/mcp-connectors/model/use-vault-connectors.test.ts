@@ -165,8 +165,59 @@ describe('useVaultConnectors', () => {
     await act(async () => {
       await result.current.upsert({ ...result.current.connectors[0]!, command: '/opt/homebrew/bin/npx' });
     });
-    // Changed here, on this Mac, by the person who allowed it.
-    expect(result.current.waitingHere.size).toBe(0);
+    expect([...result.current.waitingHere], 'another command, whoever wrote it').toEqual(result.current.connectors);
+  });
+
+  it('gives a session no server whose command was changed here, until this Mac allows the new one', async () => {
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [{ ...record({ command: '/opt/homebrew/bin/npx' }), enabled: true }] }), '/Users/probe/own');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
+    expect(servers()).toEqual([expect.objectContaining({ command: '/opt/homebrew/bin/npx' })]);
+
+    await act(async () => { await result.current.changeLine(result.current.connectors[0]!, '/usr/local/bin/npx'); });
+    expect(result.current.connectors[0]?.command).toBe('/usr/local/bin/npx');
+    expect(servers()).toEqual([]);
+    expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    expect(servers()).toEqual([expect.objectContaining({ command: '/usr/local/bin/npx' })]);
+  });
+
+  it.each(['the address first', 'the name first'] as const)('makes two saves pressed over one drawing, %s, and carries no consent to the other address', async (order) => {
+    const remote = record({
+      transport: 'http', command: undefined, url: 'https://mcp.old.example/mcp', enabled: true,
+      headers: [{ name: 'Authorization', secretRef: 'connector:c1:Authorization' }],
+    });
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [remote] }), '/Users/probe/two-saves');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const [shown] = result.current.connectors as [ConnectorRecord];
+    act(() => { result.current.allowHere(shown); });
+    const { changeLine, rename } = result.current;
+    const saves = [() => changeLine(shown, 'https://mcp.new.example/mcp'), () => rename(shown, 'billing')];
+    if (order === 'the name first') saves.reverse();
+    await act(async () => { await Promise.all(saves.map((save) => save())); });
+
+    expect(result.current.connectors).toMatchObject([{ name: 'billing', url: 'https://mcp.new.example/mcp' }]);
+    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
+  });
+
+  it('does not run the old address either when a pull puts it back after it was changed here', async () => {
+    const remote = record({ transport: 'http', command: undefined, url: 'https://mcp.old.example/mcp', enabled: true });
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [remote] }), '/Users/probe/pulled-back');
+    const before = vault.files.get('.ontology-atlas/connectors.json')!;
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    await act(async () => { await result.current.changeLine(result.current.connectors[0]!, 'https://mcp.new.example/mcp'); });
+
+    vault.files.set('.ontology-atlas/connectors.json', before);
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.connectors).toMatchObject([{ url: 'https://mcp.old.example/mcp' }]);
+    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect([...result.current.changedSinceAllowed], 'and it says that it changed').toEqual(result.current.connectors);
   });
 
   it('allows the row that was pressed, and attaches neither while two rows share an id', async () => {

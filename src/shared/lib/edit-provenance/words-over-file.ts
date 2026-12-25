@@ -68,6 +68,8 @@ export function useWordsOverFile<F extends object>(file: F, isSaving = false) {
   return {
     values: now.values,
     opened: now.opened,
+    /** The person's words, those put aside included. */
+    own: { ...now.values, ...now.aside } as F,
     clashes: isSaving ? [] : clashingFields(now, file),
     isAside: now.aside !== null,
     isDirty: now.aside !== null || keysOf(now.values).some((key) => !isSame(now.values[key], now.opened[key])),

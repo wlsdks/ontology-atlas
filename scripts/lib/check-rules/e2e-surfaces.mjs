@@ -129,10 +129,21 @@ export const rules = [
     reason: 'the Organization screen, its judge or its reader changed — three e2e specs drive its door, rows, turns and long list',
     matches: [
       /^src\/views\/organization\//,
-      /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|standing-approval)\.ts$/,
+      /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|write-verdict)\.ts$/,
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-organization\.ts$/,
       /^src-tauri\/crates\/open-folder\/src\/contents\.rs$/,
       /^src-tauri\/(?:src\/organization|crates\/organization-documents\/src)\//,
+    ],
+  },
+  {
+    order: 882,
+    command: 'pnpm exec playwright test tests/e2e/organization/teach-job.spec.ts',
+    reason: 'Teach the AI, its quiet turn or its files changed — one spec teaches a job, leaves, returns and goes on after a failure',
+    matches: [
+      /^src\/views\/teach-ai\//,
+      /^src\/features\/acp-session\/model\/quiet-turn\//,
+      /^src\/shared\/lib\/organization\/taught-jobs\.ts$/,
+      /^tests\/e2e\/organization\/teach-job\.spec\.ts$/,
     ],
   },
   {

@@ -601,6 +601,18 @@ describe("AtlasGitPanel step rows name concepts", () => {
     },
   ];
 
+  it("says beside a changed document that its code could not be compared, with the way to Review", async () => {
+    installDesktopGit({ diff: { ...DIFF_WITH_CHANGES, count: 1, files: [{ ...DIFF_WITH_CHANGES.files[0], status: "modified" }], diff: "diff --git a/docs/capabilities/foo.md b/docs/capabilities/foo.md\n+new line\n" } });
+    const id = GRAPH.nodes[0].id;
+    const view = renderPanel(<Panel vaultPath="/repo/vault" graph={GRAPH} codeStates={new Map([[id, "untold"]])} />);
+    const tag = await screen.findByTestId("atlas-git-untold-tag");
+    expect(tag).toHaveTextContent("코드와 비교 못 함");
+    expect(tag).toHaveAttribute("href", "/changes/");
+    view.rerender(inKorean(<Panel vaultPath="/repo/vault" graph={GRAPH} codeStates={new Map([[id, "stale"]])} />));
+    expect(screen.getByTestId("atlas-git-stale-tag")).toBeInTheDocument();
+    expect(screen.queryByTestId("atlas-git-untold-tag")).toBeNull();
+  });
+
   it("leads a step row with concept names, not the commit title", async () => {
     installDesktopGit({ history: HISTORY_WITH_FILES });
     renderPanel(<Panel vaultPath="/repo/vault" graph={GRAPH} />);

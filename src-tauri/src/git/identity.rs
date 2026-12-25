@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::repo::find_repo_root;
 use super::repository_commit::running::Doing;
-use super::runner::run_git;
+use super::runner::{LocalRun, run_git};
 use super::turn::in_turn;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
@@ -217,7 +217,7 @@ fn carried(
 ) -> Result<Option<(String, String)>, String> {
     // Without this Git makes an email up from the computer's name.
     let args = ["-c", "user.useConfigOnly=true", "var", "GIT_AUTHOR_IDENT"];
-    let output = surroundings.git(repo_root, &[settings, &args].concat())?;
+    let output = surroundings.git(repo_root, LocalRun::Read, &[settings, &args].concat())?;
     if !output.success() {
         return Ok(None);
     }

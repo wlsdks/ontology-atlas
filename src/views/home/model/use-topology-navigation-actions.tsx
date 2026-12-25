@@ -14,7 +14,7 @@ import { useCallback, useMemo } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { restoreTopologyFocusAfterDatasheetClose, rowHoldingSelection } from "../lib/keyboard/topology-focus-return";
-import { resolveTopologyNodeClickRouteState } from "./route-state/url-state";
+import { closeConceptRouteState, resolveTopologyNodeClickRouteState } from "./route-state/url-state";
 
 interface Options {
   setExpandAllActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -104,23 +104,17 @@ export function useTopologyNavigationActions({
     return true;
   }, [closeVaultAgent, handleSelect, unboundProjectSource]);
 
-  const handleClose = useCallback(() => {
+  /** Lets the open concept go everywhere but the address, for a press that writes the address itself. */
+  const leaveConcept = useCallback(() => {
     interactionSelectedSlugRef.current = null;
     setFullDetailSlug(null);
     setSelectedRelationActive(false);
-    setRouteState((current) => ({
-      ...current,
-      selectedSlug: null,
-      focusedHubSlug: null,
-      impactMode: "none",
-      meaningEditorIntent: false,
-      meaningEditParam: null,
-      // A background click, Esc or the popover's ✕ collapse the expansion: click selects, badge
-      // expands, close collapses.
-      analysisMode:
-        current.analysisMode === "focus" ? "overview" : current.analysisMode,
-    }));
-  }, [interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setRouteState]);
+  }, [interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive]);
+
+  const handleClose = useCallback(() => {
+    leaveConcept();
+    setRouteState(closeConceptRouteState);
+  }, [leaveConcept, setRouteState]);
 
   const openedFromId = selectedEdge?.openedFromId;
   const closeRelation = useCallback(() => {
@@ -139,7 +133,7 @@ export function useTopologyNavigationActions({
     }
     intent.step(() => restoreTopologyFocusAfterDatasheetClose(focusReturnRows) !== null);
   }, [handleClose, intent, panelDatasheetModel?.nodeId, neural, setNodePopoverDismissed]);
-  return { handleClose, handleSelect, closeRelation, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
+  return { handleClose, leaveConcept, handleSelect, closeRelation, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
 }
 
 function useAcpMapIntent({

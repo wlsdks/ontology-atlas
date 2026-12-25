@@ -192,7 +192,7 @@ function routeWorkshopCommands() {
   target.__TAURI_INTERNALS__ = internals;
   target.__TAURI_EVENT_PLUGIN_INTERNALS__ = events;
   const runtime = internals.invoke.bind(internals);
-  internals.invoke = (command, args) => (command.startsWith("work_status_") ? workshop.invoke(command, args) : runtime(command, args));
+  internals.invoke = (command, args) => (/^(work_status|build_output)_/.test(command) ? workshop.invoke(command, args) : runtime(command, args));
 }
 
 /**

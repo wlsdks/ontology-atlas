@@ -8,6 +8,8 @@ export interface VaultOperations {
   vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The writes agents in the app asked for in a vault. */
   vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** Whether one read or write an agent asks for in a vault goes without a card. */
+  vault_agent_write: { kind: 'fetch'; input: VaultAgentWriteInput; output: HostedVerdict; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The newest answers agents gave from the map of a vault. */
   vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The concept sets and Library folders a person saved in a vault. */
@@ -190,7 +192,7 @@ export type ConnectorAsked = { id: ConnectorId, name: string, transport: Connect
 /**
  * What a person did to one server.
  */
-export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
+export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "rename", id: ConnectorId, name: string, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
 
 /**
  * Stays when the server is renamed, so its keychain places do.
@@ -253,7 +255,7 @@ export type ConnectorsChangeAsked = { change: ConnectorChange,
  */
 seen?: string | null,
 /**
- * The version of the row a save or a removal is about, as the screen showed it; none for a server
+ * The version of the row a save, a rename or a removal is about, as the screen showed it; none for a server
  * the screen did not have.
  */
 shown?: string | null,
@@ -369,6 +371,16 @@ staleAt: Moment, };
  */
 export type HeartbeatRead = { "kind": "absent" } | { "kind": "written", heartbeat: Heartbeat, } | { "kind": "newer" } | { "kind": "damaged" };
 
+export type HostedVerdict = { "kind": "asks" } | { "kind": "asks-over-budget", target: string, removes: string, } | { "kind": "applies",
+/**
+ * What the conversation says was applied.
+ */
+target: string,
+/**
+ * The concept a confirmed removal deletes, which counts against the turn.
+ */
+removes: string | null, };
+
 export type KeptFinding = {
 /**
  * The concept's slug.
@@ -455,7 +467,7 @@ copy: string | null, };
 
 export type PassKind = "consistency" | "service" | "ontology" | "recheck";
 
-export type PassNote = "no-agent" | "stopped";
+export type PassNote = "no-agent" | "stopped" | "cut-short";
 
 export type PassOutcome = "rechecked" | "held" | "reviewed" | "stale" | "redrafted" | "refused" | "failed" | "asleep";
 
@@ -463,6 +475,11 @@ export type PassOutcome = "rechecked" | "held" | "reviewed" | "stale" | "redraft
  * What started a run; one this build does not know is the clock's.
  */
 export type PassTrigger = "clock" | "manual" | "catch-up" | "saved";
+
+/**
+ * Where the session's own check places the path of the request once links resolve.
+ */
+export type Placed = "in-vault" | "elsewhere";
 
 export type RecheckConcept = { slug: string,
 /**
@@ -582,6 +599,8 @@ unlisted: Count | null,
  * Whether undo history that clearing everything was to delete is still there.
  */
 undoLeft: boolean, };
+
+export type Review = "permission" | "ontology-write";
 
 /**
  * One pass of a schedule, or a gap.
@@ -714,11 +733,21 @@ codeFolders: Array<string>,
 unchecked: boolean, };
 
 /**
+ * Whether the tool's name is the call's own, or may be the words of a shell command.
+ */
+export type ToolName = "verified" | "stated";
+
+/**
  * A message of the conversation the answer came from.
  */
 export type TurnEventId = string;
 
 export type TurnOutcome = "completed" | "cancelled" | "failed";
+
+/**
+ * The concept files the turn has removed without a card.
+ */
+export type TurnRemovals = { "kind": "counted", soFar: number, } | { "kind": "rest-allowed", };
 
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 
@@ -738,6 +767,24 @@ hasSecret: boolean, };
  * has under a credential's name, since the page is not told it.
  */
 export type VariableAsked = { name: string, secretRef?: string | null, value?: string | null, };
+
+/**
+ * What a hosted agent asked, as the session read it. The caller applies nothing on this answer alone:
+ * it reads the setting and the undo of its turn once it has it.
+ */
+export type VaultAgentWriteInput = { vaultPath: AskedVault, tool?: string | null, nameIs: ToolName, toolKind?: string | null, review: Review, path?: string | null, placed: Placed,
+/**
+ * The tool's arguments, a JSON object as text.
+ */
+arguments: string,
+/**
+ * The name the session gave the Atlas server; null when it has none.
+ */
+atlasServer?: string | null,
+/**
+ * The organization document Atlas's judge found fitting, below the vault.
+ */
+organizationFits?: string | null, removals: TurnRemovals, };
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 
