@@ -5,13 +5,14 @@
 )]
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use atlas_contract::Moment;
 use control_tower::{Answer, Doing, IconState, Sentence};
 use tokio::runtime::Handle;
+use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 use tower_watch::{Surroundings, ToldHome, ToldSession, TowerWatch};
 
@@ -19,7 +20,7 @@ use tower_watch::{Surroundings, ToldHome, ToldSession, TowerWatch};
 #[derive(Clone)]
 struct Claude {
     settings: PathBuf,
-    does: Arc<Mutex<Option<Doing>>>,
+    does: Arc<watch::Sender<Option<Doing>>>,
     takes: Duration,
     lists: Arc<AtomicU32>,
 }
@@ -28,14 +29,14 @@ impl Claude {
     fn in_folder(settings: &Path) -> Self {
         Self {
             settings: settings.into(),
-            does: Arc::new(Mutex::new(None)),
+            does: Arc::default(),
             takes: Duration::ZERO,
             lists: Arc::default(),
         }
     }
 
     fn now_does(&self, doing: Doing) {
-        *self.does.lock().unwrap() = Some(doing);
+        self.does.send_replace(Some(doing));
     }
 
     fn asked(&self) -> u32 {
@@ -62,7 +63,7 @@ impl Surroundings for Claude {
             folder: "/code/shop/src".into(),
             doing,
         };
-        let doing = *self.does.lock().unwrap();
+        let doing = *self.does.borrow();
         Some(vec![ToldHome {
             settings: self.settings.clone(),
             sessions: Some(doing.map(session).into_iter().collect()),
@@ -89,9 +90,8 @@ impl Surroundings for Claude {
 fn in_real_time(test: impl Future<Output = ()>) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
-        .build()
-        .unwrap();
-    runtime.block_on(test);
+        .build();
+    runtime.expect("a runtime").block_on(test);
 }
 
 /// The clock jumps to the next thing due whenever nothing runs.
@@ -99,9 +99,8 @@ fn on_a_held_clock(test: impl Future<Output = ()>) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .start_paused(true)
-        .build()
-        .unwrap();
-    runtime.block_on(test);
+        .build();
+    runtime.expect("a runtime").block_on(test);
 }
 
 async fn until(watch: &TowerWatch, limit: Duration, is_it: impl Fn(&Answer) -> bool) -> bool {

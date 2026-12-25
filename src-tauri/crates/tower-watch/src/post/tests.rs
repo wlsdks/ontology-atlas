@@ -169,7 +169,6 @@ fn a_settings_folder_with_no_sessions_yet_is_looked_at_now_and_then() {
 #[test]
 fn sessions_that_change_without_a_notice_twice_are_looked_at_every_minute() {
     let mut desk = Desk::new();
-    let does = |doing| told([session(1, "/code/shop", doing)]);
     desk.look(0, does(Doing::Works));
     desk.look(300_000, does(WAITS));
     desk.look(600_000, does(WAITS));
@@ -179,30 +178,70 @@ fn sessions_that_change_without_a_notice_twice_are_looked_at_every_minute() {
     assert_eq!(desk.next_after(1_200_000), Some(EVERY_MINUTE), "twice");
 }
 
-#[test]
-fn a_change_that_is_told_early_or_late_or_was_never_compared_is_no_change_without_a_notice() {
+/// Goes through `round` four times, 1,000 s apart, and tells whether the looks still wait for notices.
+fn still_trusts_notices(round: impl Fn(&mut Desk, u64)) -> bool {
     let mut desk = Desk::new();
-    let does = |doing| told([session(1, "/code/shop", doing)]);
-    let mut now = 0;
-    for round in 0..4 {
-        now = round * 1_000_000;
-        // Before the look that sees it.
-        desk.look(now, does(Doing::Works));
-        desk.changes(now + 100_000, 1);
-        desk.look(now + 110_000, does(WAITS));
-        // After it.
-        desk.look(now + 200_000, does(Doing::Works));
-        desk.changes(now + 200_100, 1);
-        // During a list that could not be read, and while a notice may have been lost.
-        desk.look(now + 300_000, unread());
-        desk.look(now + 400_000, does(WAITS));
-        let lost = desk.at(now + 450_000);
-        desk.post.anything_changed(lost);
-        desk.look(now + 500_000, does(Doing::Replied));
-        desk.changes(now + 990_000, 1);
+    desk.some_unwatched = true;
+    for start in [0, 1_000_000, 2_000_000, 3_000_000] {
+        round(&mut desk, start);
     }
-    desk.look(now + 1_000_000, does(Doing::Replied));
-    assert_eq!(desk.next_after(now + 1_000_000), Some(UNWATCHED_EVERY));
+    // Two looks alike: the first settles what the round left open.
+    for milliseconds in [4_000_000, 4_100_000] {
+        desk.changes(milliseconds - 5_000, 1);
+        desk.look(milliseconds, does(Doing::Works));
+    }
+    desk.next_after(4_100_000) == Some(UNWATCHED_EVERY)
+}
+
+fn does(doing: Doing) -> Vec<ToldHome> {
+    told([session(1, "/code/shop", doing)])
+}
+
+#[test]
+fn a_change_told_of_before_or_just_after_the_look_that_saw_it_is_a_notice() {
+    assert!(still_trusts_notices(|desk, start| {
+        desk.changes(start + 90_000, 1);
+        desk.look(start + 100_000, does(Doing::Works));
+        desk.look(start + 200_000, does(WAITS));
+        desk.changes(start + 200_100, 1);
+        desk.look(start + 300_000, does(WAITS));
+    }));
+}
+
+#[test]
+fn a_list_that_could_not_be_read_says_of_no_session_that_it_changed() {
+    assert!(still_trusts_notices(|desk, start| {
+        desk.changes(start + 90_000, 1);
+        desk.look(start + 100_000, does(Doing::Works));
+        desk.look(start + 200_000, unread());
+        desk.look(start + 300_000, does(Doing::Works));
+        desk.look(start + 400_000, does(Doing::Works));
+    }));
+}
+
+#[test]
+fn a_change_whose_notice_may_be_among_the_lost_ones_does_not_count() {
+    assert!(still_trusts_notices(|desk, start| {
+        desk.changes(start + 90_000, 1);
+        desk.look(start + 100_000, does(Doing::Works));
+        let lost = desk.at(start + 150_000);
+        desk.post.anything_changed(lost);
+        desk.look(start + 200_000, does(WAITS));
+        desk.look(start + 300_000, does(WAITS));
+    }));
+}
+
+#[test]
+fn a_repository_inside_a_chosen_folder_is_a_project_of_its_own() {
+    let chosen = ["/code", "/code/shop"].map(PathBuf::from);
+    let projects = Projects::of(&chosen, |folder| match folder.to_str() {
+        Some("/code/shop") => vec![folder.to_path_buf()],
+        _ => vec![],
+    });
+    let name = |folder: &str| Some(projects.holding(folder.as_ref())?.name.clone());
+    assert_eq!(name("/code/shop/src").as_deref(), Some("shop"));
+    assert_eq!(name("/code/notes").as_deref(), Some("code"));
+    assert_eq!(name("/elsewhere"), None);
 }
 
 #[test]
