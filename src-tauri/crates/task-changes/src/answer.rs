@@ -64,7 +64,8 @@ pub struct Total {
 pub enum Extent {
     Whole,
     /// Files or lines were left out of the count: too many, too large, late, under a secret's name or a
-    /// filter, or in another repository inside the worktree.
+    /// filter, in another repository inside the worktree, or landed in main in a way Git does not tell
+    /// from the work of others.
     AtLeast,
 }
 

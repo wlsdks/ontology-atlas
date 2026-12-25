@@ -563,7 +563,7 @@
       "now": "刚刚",
       "deleted": "已删除",
       "none": "还没有文件更改",
-      "noneFound": "未发现更改，但有些文件无法比较",
+      "noneFound": "未发现更改，可能有 Atlas 看不到的更改",
       "total": "已更改的文件 {count, number}",
       "atLeast": "已更改的文件至少 {count, number} 个",
       "reading": "正在读取已更改的文件",

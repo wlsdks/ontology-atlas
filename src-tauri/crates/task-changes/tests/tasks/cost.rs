@@ -40,17 +40,20 @@ fn a_worktree_that_did_not_change_is_not_compared_again() {
 #[test]
 fn a_commit_and_a_moved_main_are_seen() {
     let mut shop = Shop::new();
-    let task = shop.start("task");
+    let [helper, task] = ["helper", "task"].map(|name| shop.start(name));
+    write(&helper, "helper.ts", "a\n");
+    commit(&helper, "helper");
+    git(&task, &["merge", "-q", "helper"]);
     write(&task, "mine.ts", "a\n");
     commit(&task, "mine");
     sleep(SETTLED);
     let mut kept = Kept::default();
     let before = of(&shop.read_again(&mut kept), "task").unwrap();
-    // `main` takes the branch as it is, so nothing in the worktree moves.
-    git(&shop.main(), &["merge", "-q", "--ff-only", "task"]);
+    // `main` takes the helper's branch as it is, so nothing in the worktree moves.
+    git(&shop.main(), &["merge", "-q", "--ff-only", "helper"]);
     let after = of(&shop.read_again(&mut kept), "task").unwrap();
-    assert_eq!(names(&before), ["mine.ts"]);
-    assert_eq!(names(&after), [""; 0]);
+    assert_eq!(names(&before), ["helper.ts", "mine.ts"]);
+    assert_eq!(names(&after), ["mine.ts"]);
 }
 
 #[test]

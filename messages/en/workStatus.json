@@ -563,7 +563,7 @@
       "now": "just now",
       "deleted": "deleted",
       "none": "No file has changed yet",
-      "noneFound": "No change found, but some files could not be compared",
+      "noneFound": "No change found, though Atlas may not see every one",
       "total": "Changed files {count, number}",
       "atLeast": "At least {count, number} changed files",
       "reading": "Reading the changed files",
