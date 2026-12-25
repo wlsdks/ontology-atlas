@@ -4,7 +4,7 @@ use super::*;
 
 impl Desk {
     /// Atlas is closed and opened again: its terminals end, and only the disk is left.
-    fn open_again(&mut self) {
+    pub(super) fn open_again(&mut self) {
         self.open_again_with(SETTINGS);
     }
 

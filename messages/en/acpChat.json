@@ -383,13 +383,10 @@
     "auth": {
       "title": "Saved sign-in has expired",
       "titleClaude": "Claude could not confirm your sign-in",
-      "hint": "Press \"Try again\"; if it fails again, press \"Sign in to Claude\".",
-      "hintApp": "Press \"Sign in to Claude\" and finish in your browser.",
-      "hintTerminal": "\"Try again\" uses the sign-in your terminal has now; if it fails again, press \"Sign in to Claude\".",
+      "hint": "Press \"Try again\"; if it fails again, connect Claude again in Agents.",
+      "hintApp": "Connect Claude again in Agents. Then come back here.",
       "kept": "This chat is kept.",
       "keptAgain": "This chat is kept; if it keeps failing, press \"New chat\" below.",
-      "signIn": "Sign in to Claude",
-      "signInFailed": "The sign-in did not finish. You can press it again.",
       "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
       "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below."
     },
@@ -538,8 +535,7 @@
     "fixing": "Fixing",
     "signIn": "Sign in",
     "signingIn": "Signing in in your browser",
-    "signInHint": "The app couldn't use the terminal's Claude sign-in. If the terminal is signed in, press Reconnect to bring it over again. If not, press Sign in and finish in your browser; the app uses that sign-in at once.",
-    "signInHintNobody": "Claude is not signed in here or in the terminal. Press Sign in and finish in your browser; the app uses that sign-in at once.",
+    "signInHint": "Chats here need a Claude sign-in of their own. Press Sign in and choose how.",
     "reset": "Reconnect",
     "resetting": "Reconnecting",
     "install": "Install for this app",
@@ -566,7 +562,6 @@
       "npx-cache": "Is the downloaded copy intact",
       "config-dir": "Is the app's own config ready",
       "credentials-link": "Does it reuse your terminal sign-in",
-      "shadow-keychain": "Is an old sign-in record in the way",
       "login": "Is this folder signed in",
       "gate": "Can the app hold work outside the folder for you to answer"
     },

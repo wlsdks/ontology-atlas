@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use super::reviews::{EN, KO, Shop, repository, saved};
+use super::reviews::{EN, KO, Shop, repository_root, saved};
 use super::*;
 
 /// `(question, a line that contradicts its answer)`, in the folder the name says.
@@ -223,7 +223,7 @@ fn borrowed(files: &[(String, String)]) -> Vec<(&str, &str)> {
 }
 
 fn store(folder: &str) -> Vec<(String, String)> {
-    std::fs::read_dir(repository(folder).join("capabilities"))
+    std::fs::read_dir(repository_root().join(folder).join("capabilities"))
         .unwrap()
         .map(|entry| {
             let entry = entry.unwrap();
@@ -235,7 +235,8 @@ fn store(folder: &str) -> Vec<(String, String)> {
 }
 
 fn cold_chain() -> Vec<(String, String)> {
-    let vault = std::fs::read(repository("tests/fixtures/meaning-search/vault.json")).unwrap();
+    let vault =
+        std::fs::read(repository_root().join("tests/fixtures/meaning-search/vault.json")).unwrap();
     let vault: Value = serde_json::from_slice(&vault).unwrap();
     let files = vault["files"].as_object().unwrap().iter();
     files

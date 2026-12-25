@@ -509,6 +509,18 @@
     "nothing": "没有未提交的文件，也没有仍在运行的 Node.js、Python 或 Java 服务器。",
     "noFiles": "没有未提交的文件。"
   },
+  "taskAccount": {
+    "label": "智能体",
+    "pick": "选择账户",
+    "once": "仅此任务使用此账户打开。",
+    "keep": "在此项目中一直使用",
+    "signedOut": "开始后，先在 {agent} 中登录。",
+    "startSwitched": "使用更改后的账户开始",
+    "pickOne": "此项目使用的账户不在列表中。",
+    "gone": "{whose, select, computer {终端账户} other {{name} 账户}}的文件夹不存在，因此无法继续",
+    "goneKept": "此任务的文件夹和分支仍然保留。",
+    "manage": "管理账户"
+  },
   "startWork": {
     "screen": "工作",
     "hint": "把任务交给智能体，并查看哪一个在等我",

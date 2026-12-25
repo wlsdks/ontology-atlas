@@ -106,8 +106,17 @@ pub(crate) struct ListedFolder {
     pub(crate) path: PathBuf,
     pub(crate) branch: Option<String>,
     pub(crate) is_bare: bool,
-    /// Git holds this lock until the files are there, so a killed Git leaves it.
-    pub(crate) is_unfinished: bool,
+    pub(crate) lock: Lock,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Lock {
+    #[default]
+    Open,
+    /// Git's own until the files are there, so a killed Git leaves it.
+    Unfinished,
+    /// Someone's, by `git worktree lock`.
+    Held,
 }
 
 /// `None` when Git did not answer.
@@ -132,7 +141,8 @@ fn folders_of(listing: &str) -> Vec<ListedFolder> {
         match key {
             "branch" => folder.branch = value.strip_prefix("refs/heads/").map(str::to_string),
             "bare" => folder.is_bare = true,
-            "locked" => folder.is_unfinished = value == "initializing",
+            "locked" if value == "initializing" => folder.lock = Lock::Unfinished,
+            "locked" => folder.lock = Lock::Held,
             _ => {}
         }
     }
@@ -151,11 +161,15 @@ mod tests {
         let folders = folders_of(listing);
         let told: Vec<_> = folders
             .iter()
-            .map(|one| (one.branch.as_deref(), one.is_unfinished))
+            .map(|one| (one.branch.as_deref(), one.lock))
             .collect();
         assert_eq!(
             told,
-            [(Some("main"), false), (None, false), (Some("x/y"), true)]
+            [
+                (Some("main"), Lock::Open),
+                (None, Lock::Held),
+                (Some("x/y"), Lock::Unfinished)
+            ]
         );
         assert_eq!(folders[1].path, Path::new("/b\nc"));
     }

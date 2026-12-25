@@ -374,6 +374,11 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   second half. `stopped` no longer says when: the owner allowed a start time in the line and no stop time, and after a crash
   nothing on the disk knows it. A line without a conversation id is of a start that Atlas died in, and the next run names
   what it left. The commit a branch began at is read from Git's own history of the branch, so it is not in the line.
+- 2026-12-25: the read behind the right pane is built, without a screen (`src-tauri/crates/task-changes`). A branch that took in
+  more of the main branch counts from the newest commit of main it has, so main's changes are never the task's. A task in
+  the middle of a rebase, a merge or a bisect answers so in place of counts. Two tasks overlap on a concept that cites the files
+  of both or on one path; `pane.folderOf` and a folder's name are no overlap. A file under a Git filter, such as Git LFS, is
+  named without line counts, because counting them would start the filter.
 - 2026-12-25: the second half of slice 3 is built: the tile, the title and the public words say Work, the build switch is
   gone, and Windows and Linux keep the Sessions tab under `macOnly`.
 - 2026-12-25: the owner chose one of three drawn directions: list, agent and result, with both side panels foldable. These
@@ -383,3 +388,4 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   narrow window becomes one panel in the other's place. A waiting row shows its whole command and is itself the button, so
   **Answer in its terminal** and **See commits** leave it. Plain terminals moved from tabs over the agent to the result panel.
   Counting, the order held while a folder is read, largest first, and files as plain text until slice 4b stand.
+||||||| be3e15d2c0

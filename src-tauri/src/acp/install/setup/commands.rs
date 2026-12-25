@@ -111,24 +111,14 @@ fn read_plan(
 ) -> Result<Plan, InstallError> {
     with_real_probe(home, path_env, app_data, |probe| {
         let sign_in = |cli: &Path, path_env: &str| {
-            let terminal = || {
-                let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
-                (probe.login_ok)(runtime_id, cli, args, path_env)
-            };
             ClaudeFolder {
                 cli,
                 app_data_dir: app_data,
                 path_env,
             }
-            .current_login(home, terminal)
-            .unwrap_or_else(|| {
-                // No answer is not "signed out": a login is here, and a chat can still say better.
-                if acp::isolation::signed_in_here(&agent_folder(app_data, runtime_id)) {
-                    CurrentLogin::App
-                } else {
-                    CurrentLogin::Terminal
-                }
-            })
+            .current_login()
+            // No answer is not "signed out": a login may be here, and a chat can still say better.
+            .unwrap_or(CurrentLogin::App)
         };
         super::plan(&super::Inputs {
             runtime_id,
@@ -246,8 +236,7 @@ pub(crate) enum SignInState {
     Unknown,
 }
 
-/// The card asks this after a sign-in press, where the terminal's login would answer for a sign-in
-/// that never finished, and when it comes back while one waits.
+/// The card asks this after a sign-in press, and when it comes back while one waits.
 #[tauri::command(async)]
 pub(crate) fn acp_setup_signed_in(
     app: tauri::AppHandle,
@@ -434,9 +423,8 @@ pub(crate) fn run_doctor_node_install(
 mod tests {
     use super::*;
 
-    /// Opening the map or the Agents page reads the plan and asks detection. With the terminal
-    /// signed in, both call Claude ready, and neither makes a folder, file, link or keychain item;
-    /// the card's own check is not taken in by the terminal's sign-in.
+    /// Opening the map or the Agents page reads the plan and asks detection. The terminal's sign-in
+    /// answers neither, and neither makes a folder, file, link or keychain item.
     #[test]
     fn a_screen_that_opens_leaves_nothing_on_this_computer() {
         let base = crate::test_folder::TestFolder::new("setup-reads");
@@ -456,14 +444,17 @@ mod tests {
         let path_env = Some(bin.as_os_str());
 
         let plan = read_plan("claude-acp", &app_data, Some(&home), path_env).unwrap();
-        assert_eq!(plan.facts.sign_in, CurrentLogin::Terminal);
+        assert_eq!(plan.facts.sign_in, CurrentLogin::SignedOut);
         assert!(!plan.facts.atlas_installed);
 
         let runtimes = with_real_probe(Some(&home), path_env, &app_data, |probe| {
-            acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
+            acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data), true)
         });
         let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
-        assert_eq!(claude.map(|claude| claude.state.as_str()), Some("ready"));
+        assert_eq!(
+            claude.map(|claude| claude.state.as_str()),
+            Some("login-needed")
+        );
 
         assert_eq!(
             folder_signed_in("claude-acp", &app_data, Some(&home), path_env),
@@ -559,12 +550,14 @@ mod tests {
         let folder = agent_folder(&app_data, "claude-acp");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(folder.join(file), "{}").unwrap();
+        }
         let state = || sign_in_state("claude-acp", &app_data, None, Some(bin.as_os_str()));
         for (answer, expected) in [
             ("exit 7", SignInState::Unknown),
-            (r#"echo '{"loggedIn":false}'"#, SignInState::Ended),
-            (r#"echo '{"loggedIn":true}'"#, SignInState::SignedIn),
+            ("exit 1", SignInState::Ended),
+            ("exit 0", SignInState::SignedIn),
         ] {
             crate::test_program::write_stand_in(
                 &bin.join("claude"),
@@ -590,10 +583,12 @@ mod tests {
         let folder = agent_folder(&app_data, "claude-acp");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(folder.join(file), "{}").unwrap();
+        }
         crate::test_program::write_stand_in(
             &bin.join("claude"),
-            r#"[ "$1" = --version ] && { echo 2.1.237; exit 0; }; echo '{"loggedIn":true}'"#,
+            "[ \"$1\" = --version ] && echo 2.1.237; exit 0",
         );
         let state = || sign_in_state("claude-acp", &app_data, None, Some(bin.as_os_str()));
         let press = acp::isolation::SignInPress::now(&folder);
@@ -617,22 +612,21 @@ mod tests {
         for name in ["node", "npm", "npx"] {
             crate::test_program::write_stand_in(&bin.join(name), "echo v24.0.0");
         }
-        // The terminal answers "signed out"; about Atlas's folder it says nothing.
         crate::test_program::write_stand_in(
             &bin.join("claude"),
-            "[ \"$1\" = --version ] && { echo 2.1.237; exit 0; }; [ -z \"$CLAUDE_CONFIG_DIR\" ] && exit 1; exit 7",
+            "[ \"$1\" = --version ] && { echo 2.1.237; exit 0; }; exit 7",
         );
-        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(folder.join(file), "{}").unwrap();
+        }
         let path_env = Some(bin.as_os_str());
         let sign_in = || {
             let plan = read_plan("claude-acp", &app_data, Some(&home), path_env).unwrap();
             plan.facts.sign_in
         };
-        assert_eq!(sign_in(), CurrentLogin::Terminal);
-        std::fs::write(folder.join(".atlas-signed-in-here"), "").unwrap();
         assert_eq!(sign_in(), CurrentLogin::App);
         let runtimes = with_real_probe(Some(&home), path_env, &app_data, |probe| {
-            acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
+            acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data), true)
         });
         let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
         assert_eq!(

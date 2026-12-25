@@ -42,8 +42,8 @@ pub(crate) struct Project {
 
 /// A checkout the person granted, and the repository it belongs to.
 pub(crate) struct Checkout {
-    top: PathBuf,
-    shared: PathBuf,
+    pub(crate) top: PathBuf,
+    pub(crate) shared: PathBuf,
     is_linked: bool,
     pub(crate) git: Git,
     pub(crate) folders: Vec<ListedFolder>,

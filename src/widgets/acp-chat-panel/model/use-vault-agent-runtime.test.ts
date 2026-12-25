@@ -13,6 +13,16 @@ describe("selectVaultAgentRuntimes", () => {
     expect(picked.map((item) => item.id)).toEqual(["claude"]);
   });
 
+  it("keeps a signed-out agent used before, after every signed-in one", () => {
+    const tool = (id: string, state: string, chattedBefore: boolean) => ({ id, label: id, state, chattedBefore, verified: true, isolated: true });
+    const picked = selectVaultAgentRuntimes([
+      tool("claude-acp", "login-needed", true),
+      tool("codex-acp", "ready", false),
+      tool("gemini", "login-needed", false),
+    ] as never);
+    expect(picked.map((item) => item.id)).toEqual(["codex-acp", "claude-acp"]);
+  });
+
   it("returns nothing for an absent list", () => {
     expect(selectVaultAgentRuntimes(null)).toEqual([]);
   });

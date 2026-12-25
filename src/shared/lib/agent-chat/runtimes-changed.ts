@@ -13,6 +13,23 @@ export function announceAcpRuntimesChanged(signedIn: string | null = null): void
   for (const listener of [...listeners]) listener(signedIn);
 }
 
+/**
+ * Agents asked every agent and this one is signed in, however that came about: a sign-in made in a
+ * terminal is announced by nobody. Apart from the news above, which makes Agents ask.
+ */
+const readyListeners = new Set<(runtimeId: string) => void>();
+
+export function announceAgentReady(runtimeId: string): void {
+  for (const listener of [...readyListeners]) listener(runtimeId);
+}
+
+export function onAgentReady(listener: (runtimeId: string) => void): () => void {
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
+
 export function onAcpRuntimesChanged(listener: Listener): () => void {
   listeners.add(listener);
   return () => {

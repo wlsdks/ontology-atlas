@@ -26,7 +26,7 @@ fn git(root: &Path, minute: u32, args: &[&str]) {
     assert!(ran.status.success(), "git {args:?}");
 }
 
-fn commit(root: &Path, minute: u32, files: &[(&str, &str)]) {
+pub(super) fn commit(root: &Path, minute: u32, files: &[(&str, &str)]) {
     for (path, text) in files {
         let file = root.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -36,7 +36,7 @@ fn commit(root: &Path, minute: u32, files: &[(&str, &str)]) {
     git(root, minute, &["commit", "-qm", "change"]);
 }
 
-const PAY: &str = "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n";
+pub(super) const PAY: &str = "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n";
 const SHIP: &str = "---\nkind: capability\ntitle: Ship\npath: src/ship.ts\n---\n";
 
 fn rows(vault: &Path) -> EvidenceRows {

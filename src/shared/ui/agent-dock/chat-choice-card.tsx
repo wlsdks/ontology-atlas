@@ -47,7 +47,7 @@ function followChoicePointer(event: PointerEvent<HTMLButtonElement>) {
 }
 
 /**
- * A choice in a chat: a glyph tile, the choice in words, and one line on why or what it does. Many send
+ * A choice in a chat: an optional glyph tile, the choice in words, and one line on why or what it does. Many send
  * at once, so no choice answers the second press of a double click on what stood there before.
  */
 export function ChatChoice({ glyph, label, detail, badge, tone, wraps, onChoose, className, ...button }: ChoiceFace & {
@@ -61,7 +61,7 @@ export function ChatChoice({ glyph, label, detail, badge, tone, wraps, onChoose,
 }
 
 interface ChoiceFace {
-  glyph: ReactNode;
+  glyph?: ReactNode;
   label: ReactNode;
   detail?: ReactNode;
   badge?: ReactNode;
@@ -71,7 +71,7 @@ interface ChoiceFace {
 }
 
 function ChatChoiceFace({
-  glyph,
+  glyph = null,
   label,
   detail = null,
   badge = null,
@@ -82,14 +82,16 @@ function ChatChoiceFace({
     <span className={CARD_CLASS}>
       <span aria-hidden className={LIFT_LAYER_CLASS} />
       <span aria-hidden className={SPOTLIGHT_CLASS} />
-      <span
-        className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-chip border',
-          GLYPH_CLASS[tone],
-        )}
-      >
-        {glyph}
-      </span>
+      {glyph ? (
+        <span
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-chip border',
+            GLYPH_CLASS[tone],
+          )}
+        >
+          {glyph}
+        </span>
+      ) : null}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
           <span

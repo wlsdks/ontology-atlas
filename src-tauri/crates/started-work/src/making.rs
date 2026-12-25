@@ -9,7 +9,7 @@ use confined_files::{is_same_folder, remove_empty_folder};
 use hardened_git::{GitOutput, GitRunError, PersonsWorktree, add_persons_worktree};
 
 use crate::answers::{Left, SetUp, SetUpEnd};
-use crate::git::{CREATED, Git, listed_folders};
+use crate::git::{CREATED, Git, Lock, listed_folders};
 use crate::last_lines::LastLines;
 use crate::project::{Project, is_something_at};
 
@@ -155,7 +155,8 @@ fn make_branch(turn: &Turn, git: &Git, project: &Project, branch: &str) -> Optio
 /// Git lists the folder and has written its files. Its exit code says neither: a hook gives its own.
 fn finished_folder(git: &Git, folder: &Path) -> Option<PathBuf> {
     let listed = listed_folders(git)?.into_iter();
-    let mut finished = listed.filter(|one| !one.is_unfinished && is_same_folder(&one.path, folder));
+    let mut finished =
+        listed.filter(|one| one.lock != Lock::Unfinished && is_same_folder(&one.path, folder));
     Some(finished.next()?.path)
 }
 

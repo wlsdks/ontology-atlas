@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -23,7 +23,8 @@ needs a decision record and a section here.
 Seven of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth
 and twentieth) live in `surface-exceptions-workshop.md`, in the same order and
 numbering; a folder a Workshop slice creates adds its path to that file in the
-same commit.
+same commit. The fifteenth, a terminal profile's Claude login, is gone
+(`cbd5ffbb`): no code reads a Claude sign-in.
 
 ## Reading the person's agent config files
 
@@ -142,11 +143,6 @@ model (`babe4baa`):
 | Record | every remembered reply a request body carries, as `toolReplies` (tool, characters, SHA-256; never the text) in `.ontology-atlas/llm-audit.jsonl` |
 
 Another tool, folder, recipient or record needs a record.
-
-## Agents: a terminal profile's Claude login
-
-The fifteenth, built: the Claude login mirror reads terminal profile
-logins. Scope and gate: record `e0c8ea7b`.
 
 ## Harness › Conflicts: lines two worktrees both changed
 
