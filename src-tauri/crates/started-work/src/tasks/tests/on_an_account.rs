@@ -728,9 +728,9 @@ fn a_question_that_hung_once_holds_no_start_back_for_good() {
     let mut desk = Desk::new();
     let turn = Duration::from_millis(500);
     desk.work.sign_ins = sign_ins(&desk.at("home")).with_turn(turn);
-    // The first question never answers until the test is over; every later one does.
+    // The first question never answers until the test is over, or its home is gone; every later one does.
     let hangs_once = r#"echo "$PWD" >> "$HOME/said/asked"
-  if mkdir "$HOME/hung"; then while [ ! -e "$HOME/over" ]; do /bin/sleep 0.05; done; fi"#;
+  if mkdir "$HOME/hung"; then while [ -d "$HOME/said" ] && [ ! -e "$HOME/over" ]; do /bin/sleep 0.05; done; fi"#;
     let asked = r#"echo "$PWD" >> "$HOME/said/asked""#;
     let claude = SAYS_WHO.replace(asked, hangs_once);
     assert_ne!(claude, SAYS_WHO);
