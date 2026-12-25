@@ -66,11 +66,14 @@ means signed in; where the tool names none, as Codex, the word stands there. For
 names `~/.claude-*` and in the one place it already lists for terminal profiles, and takes any folder they choose. It keeps
 the path letter for letter, asks only when a person looks, one question at a time, and never ends one; the tool finishes.
 
+**The person's shell comes first.** Where an alias, a function or a script of theirs names an account's folder itself, perhaps
+by project, Atlas cannot know which account opens. It then says so (`shellDecides`) and names none.
+
 **How much of the plan is used, only as the tool says it** (slice 4). Atlas starts the agent of a task with a settings file of
 its own for that run. Its status line passes on four figures, the five-hour and the weekly percentage and when each starts
 anew, then runs the person's own line on the same data and shows what that prints. So Atlas reads their `statusLine` entry,
-and nothing else of those files, when a terminal opens. Where what their shell calls `claude` already carries `--settings`,
-Atlas hands over nothing. A figure is as of the last answer and says its time; it goes when its window starts anew. Codex's
+and nothing else of those files, when a terminal opens. Where what their shell calls `claude` is more than Claude Code with
+plain options, as with `--settings` or a script of their own, Atlas hands over nothing. A figure is as of the last answer and says its time; it goes when its window starts anew. Codex's
 own server answers the same (`account/rateLimits/read`), asked in slice 6 when a person looks.
 
 **What comes along is a checkbox they see.** `add.share`, on at first, with `shareWhat` and `apart` behind its mark. It links
@@ -104,10 +107,12 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 | Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start: the tool asks first, and the message goes once, after it |
 | Another account than the one last accepted | amber dot, the new address, `before`; `switched` in the list and under the box | `accept`; in the box `startSwitched`, or another account |
 | A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, once above the list, with the radios off | Start goes on, on the key |
+| Their shell decides the account (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before; another account is refused with the same words |
+| Claude Code too old to ask, or its answer not readable (*words only*) | the grey address, and `updateToSee` or `notRead`; never `signedOut` | go on |
 | Usage in Agents (*words only*) | under the address, in the rail's own words: "5-hour limit: 43% used", "Resets 17:40", the same for the week, "as of 14:20" | go on |
 | No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
 | Folder gone, in Agents | amber dot, `folderGone`, the path; no radio | `repick`; `takeOff` in the menu |
-| Folder gone, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
+| Folder gone, or made anew without the task's conversation, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
 | The project's account left the list (*words only*) | the box's line reads the tool and `pick`; under it `pickOne`; Start is off | pick one: it becomes the project's, without `once` |
 | Looking for accounts; the largest case, 16 | `add.looking`; rows join from the top as each answers, and the pane scrolls; a signed-out folder is not listed | `add.use`, `add.chooseFolder` |
 
@@ -146,14 +151,16 @@ looked at. Slice 1 they left to the lead, who chose it; they see its screen befo
 4. Making a folder for a new account and linking skills and instructions.
 5. Later that day: signing in only in Agents, the chat apart from the terminal; and showing how much of the plan is used.
 
+6. Reading the one `statusLine` entry of the person's Claude settings as Atlas opens a terminal, so that their own line goes on
+   showing; and keeping on this computer the last percentages, when each limit starts anew and when they were read. Nothing
+   else of a settings file is read or kept, and none is written.
+
 **Waiting for the owner's word:** the press "Change" beside the program, which the pictures show (`change`, `choose`,
-`unchoose`, `notIt`); when a sign-in ends (`endsSoon`); reading the `statusLine` entry, without which slice 4 does not start;
-and keeping the last figures on disk, since point 2 says "only". Until then they are in memory, gone after a restart, though
-someone choosing an account in the morning wants the weekly one.
+`unchoose`, `notIt`); and when a sign-in ends (`endsSoon`).
 
 **Rules that change, each with its record:** exception fifteen goes with slice 1; `local-first.md`, promise 3; the thirteenth
-exception (the question, the variable, the folders, and for slice 4 the settings file and the read of `statusLine`, which it
-forbids today); the fifth and its Session files (homes).
+exception (the question, the variable, the folders, and for slice 4 the settings file and the read of `statusLine`, allowed
+since `15542cd2`); the fifth and its Session files (homes).
 
 **Open risks.** Anthropic's page for the Agent SDK, which chats use, does not let other developers offer a claude.ai sign-in
 without its approval. Whether Atlas's chats may use a plan, and whether its Commercial Terms reach an app on the person's own
@@ -198,3 +205,8 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
 - 2026-12-25: after the research, the end of copied sign-ins became slice 1. Then approved.
 - 2026-12-25: slice 1 built (`cbd5ffbb`). Where an organization sets Bedrock, Vertex or Foundry, no question comes.
 - 2026-12-25: the owner moved every sign-in to Agents, so the chat's card went, and asked for usage, now slice 4.
+- 2026-12-25: the owner approved reading `statusLine` and keeping the last figures. The Rust side and the link of slices 2 to 4
+  are built (`faba1f0b`, `276d65d0`, `15542cd2`); no screen is joined yet. A changed `statusLine` shows from the next agent on.
+- 2026-12-25: a review found that a shell function which picks the folder opened another account than the one shown. Now the
+  person's shell comes first (`14172c8d`): no address, no usage and no choice there. Figures count only from a terminal opened
+  after the last change of the sign-in, and Continue needs the conversation in the account's folder.
