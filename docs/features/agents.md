@@ -61,7 +61,8 @@ the row can undo in place.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
 lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Signing in to a
-new account inside Atlas is not built. Codex has one row, which says whether it is signed in, and how to sign in where nobody
+new account inside Atlas is not built. Codex has one row, which says whether it is signed in (and, once a chat was refused with that
+sign-in, to sign in again until a chat is answered, since `codex login status` calls an expired one signed in), and how to sign in where nobody
 is, also while its chat lacks Node.js; its usage is not shown yet.
 
 **The chat's row** gives the one press that moves the chat forward. Claude signs in for itself (`OwnSignInPlate.tsx`, its

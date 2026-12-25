@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { AccountList, AccountRow, AccountTold, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
+import { noteSignIn } from '@/shared/lib/agent-chat/refused-sign-ins';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -209,4 +210,28 @@ it('says what a chat with Codex lacks first, and how to sign in where only the t
   expect(within(codex).getByTestId('agents-account')).toHaveTextContent('codex login');
   expect(within(codex).getByTestId('agents-chat-command')).toBeInTheDocument();
   expect(within(codex).getByTestId('agents-chat-state').textContent).toMatch(/needs Node\.js\. .*Check and fix/);
+});
+
+it('says to sign in to Codex again once a chat was refused, though Codex calls itself signed in, until a chat is answered', async () => {
+  const seen = { now: { is: 'signedIn', address: null } as Parameters<typeof says>[0] };
+  await show({ whoIsSignedIn: async (tool: string) => (tool === 'codex' ? says(seen.now) : atHome) }, 'ready');
+  const account = () => within(screen.getByTestId('agents-plate-codex-acp')).getByTestId('agents-account');
+  expect(account()).toHaveTextContent(en.agents.chat.signedIn);
+
+  act(() => noteSignIn('codex-acp', 'refused'));
+  expect(account()).toHaveTextContent(en.agents.accounts.signInAgain);
+  expect(account()).toHaveTextContent('codex login');
+  expect(within(account()).getByTestId('agents-chat-command')).toBeInTheDocument();
+  act(() => noteSignIn('codex-acp', 'holds'));
+  expect(account()).toHaveTextContent(en.agents.chat.signedIn);
+
+  act(() => noteSignIn('codex-acp', 'refused'));
+  seen.now = { is: 'signedOut' };
+  await press(within(account()).getByTestId('agents-account-menu'));
+  await press(await screen.findByTestId('agents-account-check'));
+  expect(account()).toHaveTextContent(en.agents.accounts.signedOut);
+  seen.now = { is: 'signedIn', address: null };
+  await press(within(account()).getByTestId('agents-account-menu'));
+  await press(await screen.findByTestId('agents-account-check'));
+  expect(account(), 'a new sign-in is not the refused one').toHaveTextContent(en.agents.chat.signedIn);
 });

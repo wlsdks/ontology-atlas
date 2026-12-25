@@ -69,6 +69,36 @@ pub fn folder_to_look_through(picked: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// Whether a project of a picked folder may be opened: a real place that a picker accepts, so not one
+/// that a link took the place of.
+pub fn may_open_project(project: &Path) -> bool {
+    // In whichever spelling Windows gives a long path.
+    let is_itself = confined_files::real_path(project).is_ok_and(|real| {
+        confined_files::is_within(&real, project) && confined_files::is_within(project, &real)
+    });
+    is_itself && project.is_dir() && vault_root_rejection(project).is_none()
+}
+
+/// The folder at `path`, where Atlas may read it.
+pub fn open_granted(path: &Path) -> Option<confined_files::VaultRoot> {
+    let granted = super::GrantedVault::named(&path.to_string_lossy()).ok()?;
+    granted.open().ok()
+}
+
+/// Lets Atlas open each of `projects`, which [`may_open_project`] accepted, until it quits.
+pub fn allow_chosen_projects(projects: &[PathBuf]) {
+    grants::grant_chosen_projects(projects);
+    for project in projects {
+        super::undo_store::chosen_again(project);
+    }
+}
+
+/// Lets Atlas open the folder at `place`, which [`may_open_project`] accepted, as one. Opening it then
+/// records it, as after the system's panel.
+pub fn allow_as_one(place: &Path) {
+    choose(place);
+}
+
 /// The person picked `resolved`, a real path past the picker's refusals.
 pub(super) fn choose(resolved: &Path) {
     grants::grant_picked_root(resolved);

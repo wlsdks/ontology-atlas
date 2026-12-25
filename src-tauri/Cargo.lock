@@ -2028,6 +2028,9 @@ dependencies = [
  "atlas-contract",
  "confined-files",
  "folder-answers",
+ "log",
+ "serde",
+ "serde_json",
  "sha2",
  "tempfile",
  "test-git-settings",
@@ -2574,6 +2577,7 @@ dependencies = [
  "confined-files",
  "dunce",
  "folder-answers",
+ "folder-projects",
  "futures-util",
  "libc",
  "log",
@@ -3572,7 +3576,9 @@ name = "map-model"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "atlas-contract",
  "flate2",
+ "libm",
  "map-layout",
  "open-folder",
  "serde",

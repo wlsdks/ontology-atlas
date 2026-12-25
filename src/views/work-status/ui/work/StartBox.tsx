@@ -7,10 +7,13 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import type { StartingPoint, StartPreview } from '@/shared/lib/started-work/started-work-link';
 import { Button, Textarea } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
+import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { watchDroppedFiles } from '@/widgets/terminal';
 
+import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
 import { useAge } from '../sessions/use-age';
@@ -21,9 +24,17 @@ import { FOCUS_CLASS } from './work-classes';
 /** A pause in typing this long asks what Start would do. */
 const PAUSE_MS = 250;
 
+export interface ProjectChoice {
+  projects: readonly TaskProject[];
+  chosen: TaskProject | null;
+  onChoose: (path: string) => void;
+}
+
 export interface StartBoxProps {
   box: Box;
   nowMs: number;
+  /** Where several projects are open: the one it starts in, which the person chooses before anything can start. */
+  choice?: ProjectChoice | null;
   /** What Start says. */
   word: string;
   /** How often the person pressed for this box; each press gives it the typing focus, and 0 leaves the focus alone. */
@@ -36,7 +47,7 @@ export interface StartBoxProps {
 }
 
 /** Where a person says what to do. The agent, the branch and the folder are filled in, and can be looked at. */
-export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
+export function StartBox({ box, nowMs, choice = null, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
@@ -46,7 +57,8 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
   const [hasPastedPicture, setHasPastedPicture] = useState(false);
   const { text, branch, areOptionsOpen, preview, isStarting } = box;
   const isEmpty = text.trim() === '';
-  const would = unusable === undefined && preview?.is === 'would' ? preview : null;
+  const lacksProject = choice !== null && choice.chosen === null;
+  const would = unusable === undefined && !lacksProject && preview?.is === 'would' ? preview : null;
 
   useEffect(() => {
     const element = field.current;
@@ -55,7 +67,7 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
     element.setSelectionRange(element.value.length, element.value.length);
   }, [presses]);
 
-  const asked = useDebounced(JSON.stringify([text, branch]), PAUSE_MS);
+  const asked = useDebounced(JSON.stringify([text, branch, choice?.chosen?.path]), PAUSE_MS);
   useEffect(() => {
     void onPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a pause in typing asks, not a new function of the parent
@@ -88,7 +100,7 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
     if (event.key !== 'Enter' || event.shiftKey || isImeComposing(event)) return;
     event.preventDefault();
     // An empty box is started with the button alone: Enter there is a slip more often than a wish.
-    if (!event.repeat && !isEmpty && unusable === undefined) onStart();
+    if (!event.repeat && !isEmpty && unusable === undefined && !lacksProject) onStart();
   };
   const onPaste = ({ clipboardData }: ClipboardEvent) => {
     if (clipboardData.getData('text/plain') === '' && [...clipboardData.items].some(({ kind, type }) => kind === 'file' && type.startsWith('image/'))) setHasPastedPicture(true);
@@ -125,6 +137,7 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
           onPaste={onPaste}
           className="px-4.5 pt-4.5"
         />
+        {choice ? <ChooseProject choice={choice} isStarting={isStarting} /> : null}
         {areOptionsOpen && would ? <Options id={optionsId} would={would} branch={branch} isNameAtFault={isNameAtFault} nowMs={nowMs} onBranch={(name) => onEdit({ branch: name === '' ? null : name, refusal: null })} /> : null}
         <div className="flex h-12 items-center gap-1 pl-3 pr-2">
           <span className="px-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{tool('claudeCode')}</span>
@@ -143,7 +156,7 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
               <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', areOptionsOpen && 'rotate-180')} />
             </button>
           ) : null}
-          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto flex-none" busy={isStarting} disabled={unusable !== undefined || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{word}</Button>
+          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto flex-none" busy={isStarting} disabled={unusable !== undefined || lacksProject || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{!choice ? word : choice.chosen ? t('startIn', { project: choice.chosen.name }) : t('pickProject')}</Button>
         </div>
       </div>
       <p
@@ -151,9 +164,42 @@ export function StartBox({ box, nowMs, word, presses, unusable, onEdit, onPrevie
         data-testid="work-box-says"
         className={cn('min-h-10 px-4.5 pt-2.5 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
       >
-        {says ?? t('keeps')}
+        {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
       </p>
       {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
+    </div>
+  );
+}
+
+/** More would fill the box, so from here on they stand in a list. */
+const MOST_PILLS = 6;
+
+function ChooseProject({ choice: { projects, chosen, onChoose }, isStarting }: { choice: ProjectChoice; isStarting: boolean }) {
+  const t = useTranslations('workStatus.startWork');
+  const labelId = useId();
+  return (
+    <div data-testid="work-box-projects" className="grid gap-2 px-4.5 pt-3">
+      <p id={labelId} className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('whichProject')}</p>
+      {projects.length > MOST_PILLS ? (
+        <Select size="md" className="w-78 max-w-full" ariaLabelledby={labelId} data-testid="work-box-project" value={chosen?.path ?? ''} placeholder={t('pickProject')} disabled={isStarting} options={projects.map(({ path, name }) => ({ value: path, label: name }))} onChange={onChoose} />
+      ) : (
+        <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-1.5">
+          {projects.map(({ path, name }) => (
+            <button
+              key={path}
+              type="button"
+              data-testid="work-box-project"
+              aria-pressed={path === chosen?.path}
+              title={path}
+              disabled={isStarting}
+              onClick={() => onChoose(path)}
+              className={controlClass({ shape: 'pill', size: 'md', tone: 'secondary', active: path === chosen?.path, hoverSurface: 'lift', hoverBorder: 'strong', className: cn('max-w-full', path !== chosen?.path && 'border-[color:var(--color-border-strong)]') })}
+            >
+              <span className="truncate">{name}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -340,6 +340,25 @@ describe('taking a folder off the list', () => {
     expect(vaultVectorSource.read('/Users/dana/vaults/old-notes')).not.toBeNull();
   });
 
+  it('takes a picked folder off with every choice that has no other row, and keeps its row on any refusal', async () => {
+    const [shop, blog, kept] = ['dev/shop', 'dev/blog', 'dev'].map((name) => record(name));
+    const row = { ...shop!, choice: { folder: '/Users/dana/vaults/dev', name: 'dev', count: 2, alsoIn: ['/Users/dana/vaults/dev/shop'], records: [shop!, blog!] } };
+    store.listRecentLocalFsHandles.mockResolvedValue([shop!, blog!, kept!]);
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    forgetVaultIndex.mockRejectedValueOnce('the index folder is in use');
+    await act(async () => {
+      await expect(hook.result.current.forgetRecent(row)).rejects.toMatchObject({ others: [row] });
+    });
+    expect(store.forgetRecentLocalFsHandle).not.toHaveBeenCalled();
+    forgetVaultIndex.mockClear();
+    await act(() => hook.result.current.forgetRecent(row));
+    // The folder itself, opened as one, has a row of its own that stays.
+    const staying = ['/Users/dana/vaults/dev'];
+    expect(forgetVaultIndex.mock.calls).toEqual([['/Users/dana/vaults/dev', staying], ['/Users/dana/vaults/dev/shop', staying]]);
+    expect(store.forgetRecentLocalFsHandle.mock.calls).toEqual([[shop], [blog]]);
+  });
+
   it('takes the other folders off and reads the list again when one of several is refused', async () => {
     forgetVaultIndex.mockRejectedValueOnce('folder-list-newer: a newer Atlas wrote the record');
     const hook = renderHook(() => useLocalVaultInternal());

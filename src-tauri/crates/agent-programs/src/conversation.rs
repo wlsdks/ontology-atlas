@@ -16,6 +16,8 @@ pub struct Adapter {
     pub running_turn: RunningTurn,
     /// The machine name of a call's tool, where the program puts it beside the title.
     pub tool_name: fn(&ToolCall) -> Option<String>,
+    /// Whether it says of a call that failed that it was refused and never ran.
+    pub never_ran: fn(&ToolCall) -> bool,
     /// The person's plan limits, from what the program adds to its word of usage.
     pub limits: fn(&Meta) -> Limits,
     pub told_work: fn(&Unknown) -> Option<ToldWork>,
@@ -37,6 +39,7 @@ impl Adapter {
         opens_in: OpensIn::LastSeen,
         running_turn: RunningTurn::GoesOnUnasked,
         tool_name: |_| None,
+        never_ran: |_| false,
         limits: |_| Limits {
             five_hours: None,
             week: None,

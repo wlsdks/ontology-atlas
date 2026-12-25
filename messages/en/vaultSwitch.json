@@ -17,6 +17,7 @@
     "fde": "FDE"
   },
   "contents": "{docs, plural, one {# document} other {# documents}} · {concepts, plural, one {# concept} other {# concepts}}",
+  "projects": "{count, plural, one {# project} other {# projects}}",
   "organizationContents": "{documents, plural, one {# organization document} other {# organization documents}} · {sources, plural, one {# source} other {# sources}}",
   "taughtContents": "{jobs, plural, one {# taught job} other {# taught jobs}}{documents, plural, =0 {} one { · # organization document} other { · # organization documents}} · {sources, plural, one {# source} other {# sources}}",
   "organizationUnit": "{count, plural, one {document} other {documents}}",

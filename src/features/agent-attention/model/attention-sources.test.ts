@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { workRuns } from '@/features/work-run';
 import type { AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
+import { tellOpenProjectNames } from '@/shared/lib/projects-folder/open-project-names';
 
 import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionMoment } from './attention-moments';
 import { knownAgentName, observeChatWaits, observeHostedRuns, observeLogSessions } from './attention-sources';
@@ -102,6 +103,16 @@ describe('observeChatWaits', () => {
       ['chat:s-1:7', 'waiting', 'Codex', 'launch', 'chat'],
       ['chat:s-1:8', 'waiting', null, null, 'chat'],
     ]);
+  });
+});
+
+describe('a request beside other open projects', () => {
+  afterEach(() => tellOpenProjectNames(new Map()));
+
+  it('is told by its project, not by the folder of the map in it', () => {
+    tellOpenProjectNames(new Map([['/dev/side/shop', 'side/shop']]));
+    const [asked] = observeChatWaits(new Map([['s-1:7', { agent: 'Codex', folderName: 'ontology', folderRoot: '/dev/side/shop/docs/ontology', since: 1 }]]));
+    expect(asked!.folderName).toBe('side/shop');
   });
 });
 

@@ -34,3 +34,23 @@ describe('the files a tool call names', () => {
     expect(call(many).locations).toHaveLength(FILES_PER_QUESTION_MAX);
   });
 });
+
+describe('a command that was refused', () => {
+  const exit = (code: unknown) => ({ _meta: { terminal_exit: { exit_code: code, signal: null, terminal_id: 'c' } } });
+  const failed = (told: Record<string, unknown> = {}) => toolRowOf({ toolCallId: 'c', kind: 'execute', title: 'ls', status: 'failed', ...told }, false);
+
+  it('is told from one that failed or was stopped by its exit, live and as Codex tells its history', () => {
+    const live = toolRowOf({ toolCallId: 'c', kind: 'execute', title: 'ls', status: 'pending' }, false);
+    for (const [code, refused] of [[null, true], [1, undefined], [-1, undefined], [undefined, undefined]] as const) {
+      expect(withToolUpdate(live, { status: 'failed', ...exit(code) }, false).refused, `live ${code}`).toBe(refused);
+      expect(withToolUpdate(failed(), exit(code), false).refused, `history ${code}`).toBe(refused);
+      expect(failed(exit(code)).refused, `at once ${code}`).toBe(refused);
+    }
+  });
+
+  it('is no word of a call that did not fail, such as one a Stop took back', () => {
+    for (const status of ['completed', 'cancelled', 'in_progress']) {
+      expect(withToolUpdate(failed(), { status, ...exit(null) }, false).refused, status).toBeUndefined();
+    }
+  });
+});

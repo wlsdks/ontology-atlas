@@ -20,6 +20,7 @@ use crate::acp::conversations::tests::scenes::{
     answer_scene, choice_scene, end_scene, prompt_scene, start_scene,
 };
 use crate::acp::session::AcpSessions;
+use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::ask_answer_scene;
 use crate::test_folder::TestFolder;
@@ -56,6 +57,7 @@ const SCENES: &[(&str, SceneBehind)] = &[
     #[cfg(target_os = "macos")]
     ("build_output_rule_set", rule_scene),
     ("fix_worktree_delete", deletion_scene),
+    ("projects_folder_change", change_scene),
     ("request_answer", answer_scene),
     ("server_stop", stop_scene),
     #[cfg(target_os = "macos")]

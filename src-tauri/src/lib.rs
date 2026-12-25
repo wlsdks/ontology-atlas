@@ -111,8 +111,8 @@ use vault::VaultWatcherState;
 use webview_verify::stays_out_of_sight;
 pub(crate) use webview_verify::write_verify_line;
 use webview_verify::{
-    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
-    map_entry_diagnostic,
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
+    map_entry_diagnostic, starts_without_a_window,
 };
 
 // A release that has the vault's `test-hooks` would open a folder nobody granted.
@@ -142,7 +142,14 @@ fn register_operations<R: tauri::Runtime>(
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     git::operations::register(catalogue, &git::reads::Reads::of(app));
-    vault::operations::register(catalogue, &vault::reads::Reads);
+    vault::operations::register(
+        catalogue,
+        &vault::reads::Reads::beside(
+            app.state::<app_shell::projects_folder::ProjectsFolder>()
+                .desk()
+                .clone(),
+        ),
+    );
     acp::operations::register(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
@@ -195,9 +202,20 @@ fn register_operations<R: tauri::Runtime>(
     );
 }
 
+fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
+    let folder = app.state::<app_shell::projects_folder::ProjectsFolder>();
+    folder.desk().clone()
+}
+
 fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
     app_shell::projects_folder::ProjectsFolder::new(
-        folder_projects::Desk::new(home::home_folder),
+        folder_projects::Desk::new(folder_projects::Needs {
+            home: home::home_folder,
+            may_open: vault::may_open_project,
+            allow: vault::allow_chosen_projects,
+            allow_as_one: vault::allow_as_one,
+            open: vault::open_granted,
+        }),
         vault::folder_to_look_through,
     )
 }
@@ -311,6 +329,9 @@ pub fn run() {
     llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
+    if starts_without_a_window() {
+        make_no_window(context.config_mut());
+    }
     let isolated_window_count =
         isolate_verify_webview_storage(context.config_mut(), verify_webview);
     if verify_webview {
@@ -403,6 +424,7 @@ pub fn run() {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
             clear_kept_indexes: git::clear_kept_indexes,
+            chosen_projects,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
@@ -487,6 +509,9 @@ pub fn run() {
                         machine_calls::terminal_profiles::terminal_profile_homes,
                     );
                 }
+                app.state::<app_shell::projects_folder::ProjectsFolder>()
+                    .desk()
+                    .keep_in(&store);
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
@@ -519,6 +544,9 @@ pub fn run() {
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
+            }
+            #[cfg(target_os = "macos")]
+            if !stays_out_of_sight() || starts_without_a_window() {
                 if let Ok(data_folder) = app.path().app_data_dir() {
                     app_shell::control_tower::watch_from_now_on(
                         app.handle(),
@@ -542,6 +570,10 @@ pub fn run() {
                             data_folder,
                         },
                     );
+                }
+                // Only the page knows how the person has this, and here is none to say it.
+                if starts_without_a_window() {
+                    work_status::work_status_set_agent_sessions_read(true);
                 }
             }
 
@@ -647,7 +679,10 @@ pub fn run() {
             app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
             vault::commands::pick_source_directory,
+            app_shell::projects_folder::projects_folder_add,
+            app_shell::projects_folder::projects_folder_find,
             app_shell::projects_folder::projects_folder_pick,
+            app_shell::projects_folder::projects_folder_show_settings,
             app_shell::started_work::started_work_preview,
             app_shell::started_work::started_work_start,
             app_shell::started_work::started_work_list,
@@ -1340,7 +1375,7 @@ mod startup_tests {
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
-             clear_kept_indexes:git::clear_kept_indexes,})",
+             clear_kept_indexes:git::clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",

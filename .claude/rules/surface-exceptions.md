@@ -197,11 +197,26 @@ The twenty-second, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`
 | Read | names in the folder the person picked, four folders down, and at a project's top, source folders and map places; of each repository its `.git` line, both ends of `logs/HEAD` and of its worktrees', and `config`: regular files, 64 KB at most; of each folder above, up to home, whether `.git` is there (`crates/folder-projects`) |
 | When | on that pick, or a press of "again"; the page names no folder |
 | Returned | names, paths, a date, a language, whether a map is there, which is a copy of which |
-| Never | a program, Git included; a link followed anywhere on the way; an address, a name or a line of those files, told, logged or kept; a grant; anything only in the cloud listed or read; more than 2 seconds for one folder |
+| Opened as one | the picked folder, or the one project the look told, on a press or where the look left nothing to ask; the page names no path, and what a folder opened today is granted is granted then (`projects_folder_as_one`) |
+| Never | a program, Git included, but `open` with the fixed address of the system's Files & Folders page, on that press; a link followed anywhere on the way; an address, a name or a line of those files, told, logged or kept; a grant; anything only in the cloud listed or read; more than 2 seconds for one folder |
 | Gate | `crates/folder-projects/tests/planted/`; `a_look_through_a_folder_grants_nothing_in_it` (`src-tauri/src/compositions/projects_folder/`) |
 | Record | `8f1d16f6` |
 
 Another file, or a folder nobody picked, needs a record.
+
+## The projects chosen in a picked folder
+
+The twenty-third, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`:
+
+| | |
+|---|---|
+| Write | `<app data>/chosen-projects.json`: of each picked folder its place, and of each project found there its place, those it had before, a hash of its Git log's first line, and whether it is open; the places offered as new, whether the last look saw everything, and whether a damaged record was replaced |
+| When | on a press of Open, Close or No thanks, on a press that takes the place shown in the system's panel, and when a look at an open folder ends |
+| Granted | what this record says was opened, also what was closed since, for one run at a time: each project alone, never the picked folder, one above it or the repository around it; one that moved, when it is gone from its place and the one place with its hash was not there at the look before, both looks having seen everything and read every log |
+| Gone | with the folder's row in the app's list; what it held is granted no more at the next launch, but for a row at a project or in one |
+| Never | a path the page names that no look, panel or earlier choice gave; an address, a name or a line of a log |
+| Gate | `crates/folder-projects/tests/planted/chosen.rs` and `chosen_safely.rs`; `src-tauri/src/vault/chosen_projects.rs`; `only_the_chosen_projects_are_granted_and_nothing_beside_or_above_them` |
+| Record | `4bc6e789` |
 
 ## Other programs' windows: whether they hide Atlas
 

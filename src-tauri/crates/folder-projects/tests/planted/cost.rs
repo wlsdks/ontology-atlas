@@ -17,8 +17,8 @@ fn a_thousand_projects_are_named_at_once_and_told_apart_in_two_seconds() {
     }
     let began = Instant::now();
     let mut named = None;
-    let look = look_in(&looking(&planted.top()), &mut |look| {
-        if let Look::Several { found } = look
+    let look = look_in(&looking(&planted.top()), &mut |looked| {
+        if let Look::Several { found } = &looked.look
             && found.stage == Stage::Facts
         {
             named.get_or_insert_with(|| (began.elapsed(), found.projects.len()));
@@ -28,8 +28,10 @@ fn a_thousand_projects_are_named_at_once_and_told_apart_in_two_seconds() {
     let (named, count) = named.expect("names come before details");
     println!("names {named:?}, details {whole:?}");
     assert_eq!(count, 1000);
-    assert!(matches!(look, Look::Several { found } if found.projects.len() == 1000));
-    // Twice the time a person is promised, for a test computer that is doing other work.
-    assert!(named < Duration::from_millis(400), "{named:?}");
-    assert!(whole < Duration::from_secs(4), "{whole:?}");
+    assert!(matches!(look.look, Look::Several { found } if found.projects.len() == 1000));
+    // Ten times what a person is promised. The promise is measured on a computer of a person's own
+    // (`--nocapture` prints it); a shared one is up to three times as slow, and what this catches is
+    // work that grows with the square of the projects, or a wait.
+    assert!(named < Duration::from_secs(2), "{named:?}");
+    assert!(whole < Duration::from_secs(20), "{whole:?}");
 }

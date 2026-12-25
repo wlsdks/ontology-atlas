@@ -106,6 +106,10 @@ impl Meta {
     pub fn is_true(&self) -> bool {
         self.0.text() == "true"
     }
+
+    pub fn is_null(&self) -> bool {
+        self.0.text() == "null"
+    }
 }
 
 /// One message as it is written, its members in the order JSON-RPC names them.

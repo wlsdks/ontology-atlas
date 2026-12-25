@@ -19,7 +19,7 @@ export interface Operations extends WorkStatusOperations, GrayAreaOperations, Gi
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
 export interface Acts {}
 
-/** Empty here, as `Acts`: each domain adds its generated map of streams. */
+/** Empty here: each domain adds its generated map of streams. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
 export interface Streams {}
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SEVERAL_PROJECTS } from '@/shared/config/several-projects';
 import {
   CURRENT_LOCAL_FS_HANDLE_ID,
   deleteLocalFsHandle,
@@ -11,12 +12,14 @@ import {
 } from '@/entities/local-fs-handle';
 import type { RemovalsTold } from '@/shared/contract/vault';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
+import { pickProjectsFolder, type PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { NO_AGENT_WORK } from '@/shared/lib/agent-activity/agent-work';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   pickTauriVaultDirectory,
   vaultRootRejectionReason,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
+import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import {
   getTauriVaultRootPath,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -34,6 +37,7 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
+import { foldersOf, listFolders, pathsOf, recordsOf } from './rows-by-choice';
 import { FoldersNotForgotten, leftOver } from './folders-not-forgotten';
 import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
@@ -82,10 +86,13 @@ export function useVaultChoice({
   /** A picked code folder with no map, waiting for the person to confirm `<project>/atlas`. */
   const [pickedCodeProject, setPickedCodeProject] = useState<string | null>(null);
   const dismissPickedCodeProject = useCallback(() => setPickedCodeProject(null), []);
+  /** A picked folder that may hold several projects, with the number of its pick: the window asks which to open. */
+  const [pickedProjects, setPickedProjects] = useState<(PickedProjects & { pick: number }) | null>(null);
+  const dismissPickedProjects = useCallback(() => setPickedProjects(null), []);
   const [recentVaults, setRecentVaults] = useState<LocalFsHandleRecord[]>([]);
 
   const refreshRecentVaults = useCallback(async () => {
-    setRecentVaults(await listRecentLocalFsHandles());
+    setRecentVaults(await listFolders());
   }, []);
 
   const recentVaultsRef = useLatestRef(recentVaults);
@@ -121,21 +128,22 @@ export function useVaultChoice({
   );
 
   /**
-   * Picks a folder and opens it. `options.starter` is a creation door's request, written before
-   * the folder is first shown if it holds no documents. The result says whether each landed.
+   * Opens the folder that `choose` answers, which may ask the person. Nothing on screen changes before it
+   * answered, and nothing at all where it answers `null`.
    */
-  const open = useCallback(async (options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
+  const openChosen = useCallback(async (
+    choose: (pick: number) => Promise<{ handle: FileSystemDirectoryHandle; picked: string | null } | null>,
+    options: VaultOpenOptions = {},
+  ): Promise<VaultOpenResult> => {
     const pickerSequence = ++pickerSequenceRef.current;
     let session = vaultReadSessionRef.current;
     const isCurrent = () => mountedRef.current && pickerSequenceRef.current === pickerSequence &&
       vaultReadSessionRef.current === session;
     try {
-      // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
-      // drawn while the picker is up: nothing has been chosen yet.
-      const handle = await pickTauriVaultDirectory(pickerTitle);
+      const chosen = await choose(pickerSequence);
       if (!isCurrent()) return NOT_OPENED;
-      // Nothing changed while the picker was up, so a cancel leaves the state as it now is.
-      if (!handle) return NOT_OPENED;
+      if (!chosen) return NOT_OPENED;
+      const { handle, picked } = chosen;
       /*
        * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
        * another folder than the picked one. Code with no map is handed to the create confirm.
@@ -175,7 +183,7 @@ export function useVaultChoice({
        * Add to the recent list only after the read succeeds: updating it first removes the
        * first-run surface, so a failed read would leave a silent sample map.
        */
-      const loaded = await load(openHandle, { ...options, picked: getTauriVaultRootPath(handle) });
+      const loaded = await load(openHandle, { ...options, picked });
       if (!isCurrent()) return NOT_OPENED;
       await refreshRecentVaults();
       if (!isCurrent()) return NOT_OPENED;
@@ -207,7 +215,39 @@ export function useVaultChoice({
       }));
       return NOT_OPENED;
     }
-  }, [pickerTitle, beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+  }, [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+
+  /**
+   * Picks a folder and opens it. `options.starter` is a creation door's request, written before
+   * the folder is first shown if it holds no documents. The result says whether each landed.
+   */
+  const open = useCallback(
+    (options: VaultOpenOptions = {}) =>
+      openChosen(async (pick) => {
+        // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
+        // drawn while the picker is up: nothing has been chosen yet.
+        if (SEVERAL_PROJECTS && !options.starter) {
+          const projects = await pickProjectsFolder(pickerTitle);
+          if (projects && mountedRef.current && pickerSequenceRef.current === pick) setPickedProjects({ ...projects, pick });
+          return null;
+        }
+        const handle = await pickTauriVaultDirectory(pickerTitle);
+        return handle && { handle, picked: getTauriVaultRootPath(handle) ?? null };
+      }, options),
+    [openChosen, pickerTitle, mountedRef, pickerSequenceRef],
+  );
+
+  /** Asks which projects of `folder` to open, which is open already: no panel of the system comes first. */
+  const chooseProjects = useCallback((folder: string) => {
+    setPickedProjects({ folder, isOpen: false, pick: ++pickerSequenceRef.current });
+  }, [pickerSequenceRef]);
+
+  /** Opens the folder at `path`, which Rust let Atlas open. `isOfChoice`: a project chosen among several, whose permission is kept with that choice. */
+  const openAt = useCallback(
+    (path: string, { isOfChoice }: { isOfChoice: boolean }) =>
+      openChosen(() => Promise.resolve({ handle: createTauriVaultHandle(path), picked: isOfChoice ? null : path })),
+    [openChosen],
+  );
 
   const openRecent = useCallback(
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
@@ -303,7 +343,7 @@ export function useVaultChoice({
   /** What each press that takes one of `removals` off the list would take with it, or `untold`. */
   const tellRemovals = useCallback(
     async (removals: readonly (readonly LocalFsHandleRecord[])[]): Promise<RemovalsTold | 'untold'> =>
-      askRemovals(await listedPaths(), removals.map((records) => records.flatMap((record) => record.desktopRootPath ?? []))),
+      askRemovals(await listedPaths(), removals.map((records) => records.flatMap(pathsOf))),
     [listedPaths],
   );
 
@@ -318,12 +358,15 @@ export function useVaultChoice({
       const isGone = (path: string) => forgotten.some((record) => record.desktopRootPath === path);
       for (const record of records) {
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
+        const paths = recordsOf(record).flatMap(({ desktopRootPath }) => desktopRootPath ?? []);
         if (record.desktopRootPath) {
           try {
-            const staying = (await listedPaths()).filter((path) => path !== record.desktopRootPath && !isGone(path));
-            await forgetVaultIndex(record.desktopRootPath, staying);
+            const staying = (await listedPaths()).filter((path) => !paths.includes(path) && !isGone(path));
+            // The choice of several goes with what Atlas keeps of each of them.
+            for (const folder of record.choice ? foldersOf(record) : [record.desktopRootPath]) await forgetVaultIndex(folder, staying);
           } catch (error) {
-            const where = leftOver(error);
+            // A choice opens its projects at the next launch, so its row stays wherever it may still be there.
+            const where = leftOver(error) ?? (record.choice ? 'others' : null);
             if (where) listed[where].push(record);
             // A folder whose permission is nowhere to be found leaves the list all the same.
             if (where && where !== 'permissionNotFound') continue;
@@ -332,10 +375,12 @@ export function useVaultChoice({
             if (!where) reportWebviewError('unhandledrejection', error);
           }
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
-          vaultVectorSource.clear(record.desktopRootPath);
+          for (const path of paths) vaultVectorSource.clear(path);
         }
-        await forgetRecentLocalFsHandle(record);
-        forgotten.push(record);
+        for (const one of recordsOf(record)) {
+          await forgetRecentLocalFsHandle(one);
+          forgotten.push(one);
+        }
       }
       // A folder that would not open and is now forgotten is no longer the one to restore: kept, every
       // launch would report it missing with nothing left in the list to say which folder that is.
@@ -359,15 +404,15 @@ export function useVaultChoice({
        * `restoreAttempted` turns true, so the flag is set in `finally` and a failure carries
        * `access-failed` (the code the first-run screen already turns into a sentence).
        */
-      const record = await getLocalFsHandle();
+      const stored = await getLocalFsHandle();
       if (!isCurrent()) return;
       // Read the list here, not via `refreshRecentVaults`: the decision below needs the value.
-      const recent = await listRecentLocalFsHandles();
+      const recent = await listFolders();
       if (isCurrent()) {
         setRecentVaults(recent);
-        setStoredVaultRecord(record ?? null);
+        setStoredVaultRecord(stored ?? null);
       }
-      if (!record) {
+      if (!stored) {
         return;
       }
       if (!isCurrent()) return;
@@ -383,6 +428,11 @@ export function useVaultChoice({
         setAwaitingVaultChoice(true);
         return;
       }
+      // Where the project that was in front is gone, another of those that open with it, so the others are not lost with it.
+      const row = recent.find((listed) => listed.choice && pathsOf(listed).includes(stored.desktopRootPath ?? ''));
+      const isStoredGone = row !== undefined && (await tauriVaultRecordResolves(stored)) === 'missing';
+      if (!isCurrent()) return;
+      const record = isStoredGone ? row : stored;
       const storedHandle = record.handle;
       session = beginVaultReadSession(storedHandle);
       const permission = await verifyRead(storedHandle, false);
@@ -390,7 +440,7 @@ export function useVaultChoice({
       if (permission === 'granted') {
         const resolution = await tauriVaultRecordResolves(record);
         if (!isCurrent()) return;
-        if (resolution === 'missing' && !recent.some((listed) => listed.desktopRootPath === record.desktopRootPath)) {
+        if (resolution === 'missing' && !recent.some((listed) => pathsOf(listed).includes(record.desktopRootPath ?? ''))) {
           // Gone from the disk and already taken off the list: no row names it, so it is not restored.
           await deleteLocalFsHandle();
           if (isCurrent()) setStoredVaultRecord(null);
@@ -420,6 +470,9 @@ export function useVaultChoice({
           }
           return;
         }
+        // The replacement is the one in front from here on, and its facts are written with its own record.
+        if (isStoredGone) await putLocalFsHandle({ ...record, id: CURRENT_LOCAL_FS_HANDLE_ID });
+        if (!isCurrent()) return;
         /*
          * Stamped only once the folder answers, so a missing folder keeps its real last use. Not
          * awaited: an extra await delays the vault past the map's `?edit=` deeplink consumption.
@@ -516,6 +569,10 @@ export function useVaultChoice({
     openedInsidePickedFolder,
     pickedCodeProject,
     dismissPickedCodeProject,
+    pickedProjects,
+    dismissPickedProjects,
+    chooseProjects,
+    openAt,
     setOpenedInsidePickedFolder,
     recentVaults,
     readListedPictures,

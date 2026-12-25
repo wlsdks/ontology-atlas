@@ -117,6 +117,38 @@
       "limits": { "*": { "2000": 0.5, "20000": 0.5, "50000": 0.5 } }
     },
     {
+      "id": "rest-processes",
+      "label": "At rest: processes, none of them WebKit's",
+      "unit": "",
+      "command": "perf:app-open",
+      "walk": "rest",
+      "limits": { "*": { "50000": 1 } }
+    },
+    {
+      "id": "rest-footprint",
+      "label": "At rest: all of its processes together",
+      "unit": "MB",
+      "command": "perf:app-open",
+      "walk": "rest",
+      "limits": { "*": { "50000": 60 } }
+    },
+    {
+      "id": "rest-cpu",
+      "label": "At rest: CPU of one core over 10 minutes, ended programs included",
+      "unit": "%",
+      "command": "perf:app-open",
+      "walk": "rest",
+      "limits": { "*": { "50000": 0.1 } }
+    },
+    {
+      "id": "rest-wakeups",
+      "label": "At rest: wakeups",
+      "unit": "a second",
+      "command": "perf:app-open",
+      "walk": "rest",
+      "limits": { "*": { "50000": 1 } }
+    },
+    {
       "id": "row-pick-first-frame",
       "label": "Sources home row pick, first frame",
       "unit": "ms",

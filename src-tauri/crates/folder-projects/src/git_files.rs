@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use atlas_contract::Moment;
 use confined_files::ProbedEnds;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::answer::Worked;
@@ -57,8 +58,23 @@ pub(crate) fn read_log(ends: &ProbedEnds, now_ms: i64) -> LogSays {
 }
 
 /// A hash of what tells a repository from others. The text itself may hold a password or a name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
 pub(crate) struct Sign([u8; 16]);
+
+impl From<Sign> for String {
+    fn from(sign: Sign) -> Self {
+        format!("{:032x}", u128::from_be_bytes(sign.0))
+    }
+}
+
+impl TryFrom<String> for Sign {
+    type Error = std::num::ParseIntError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        u128::from_str_radix(&text, 16).map(|number| Self(number.to_be_bytes()))
+    }
+}
 
 impl Sign {
     pub(crate) fn of(text: &str) -> Self {

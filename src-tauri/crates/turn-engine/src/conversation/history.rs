@@ -118,8 +118,7 @@ impl History {
                 if let Some(known) = updated_call(rows, call, adapter) {
                     return patched(known);
                 }
-                let name = (adapter.tool_name)(call);
-                let row = CallRow::read(Told::InHistory, call, name.as_deref());
+                let row = CallRow::read(Told::InHistory, call, adapter);
                 Some(RowChange::Added {
                     row: ids.row(RowBody::Call {
                         call: Box::new(row),
@@ -202,8 +201,7 @@ pub(super) fn words_of(chunk: &Chunk) -> Option<&str> {
 /// `None` when no row is of this call. The patch is empty when its row says all of it already.
 fn updated_call(rows: &Rows, call: &ToolCall, adapter: &Adapter) -> Option<(RowId, CallPatch)> {
     let (row, shown) = rows.call(call.tool_call_id.as_ref()?)?;
-    let name = (adapter.tool_name)(call);
-    Some((row, CallPatch::between(shown, call, name.as_deref())))
+    Some((row, CallPatch::between(shown, call, adapter)))
 }
 
 fn patched((row, patch): (RowId, CallPatch)) -> Option<RowChange> {

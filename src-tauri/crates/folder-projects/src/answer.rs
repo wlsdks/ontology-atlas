@@ -21,6 +21,7 @@ pub enum Look {
         found: Found,
     },
     /// No project in the folders looked at. `found` says how many those were, and what was not seen.
+    /// Until its stage is `Done`, one may have been found that a page is not told of yet.
     Nothing {
         found: Found,
     },
@@ -28,6 +29,16 @@ pub enum Look {
     Refused,
     /// It is not there, or its disk gave no answer.
     Gone,
+}
+
+impl Look {
+    pub(crate) fn of(found: Found) -> Self {
+        if found.projects.is_empty() {
+            Self::Nothing { found }
+        } else {
+            Self::Several { found }
+        }
+    }
 }
 
 #[wire(output)]
