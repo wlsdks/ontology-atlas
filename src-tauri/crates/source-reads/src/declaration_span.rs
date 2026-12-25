@@ -51,6 +51,11 @@ pub fn declares(declaration: &OutlineDeclaration, name: &str) -> bool {
             .is_some_and(|before| before.ends_with('.'))
 }
 
+/// The name a caller writes for a declaration: `total` for `Cart.total`.
+pub fn last_name(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
+}
+
 /// The type a declaration is a body of: `Cart` for `Cart`, for the Rust blocks `Cart<T>` and
 /// `fmt::Display for shop::Cart<T>`.
 fn owner_named_by(name: &str) -> &str {

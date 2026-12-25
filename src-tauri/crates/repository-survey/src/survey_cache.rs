@@ -282,7 +282,49 @@ fn files_to_read_again(old: &RepositoryState, new: &RepositoryState) -> Option<H
     }
 }
 
+/// The repository as it is now, in the terms of `before` when there is an earlier state to compare
+/// with.
+fn state_now(
+    source: &dyn SourceFiles,
+    root: &SourceRoot,
+    asked: &SurveyAsked,
+    before: Option<&RepositoryState>,
+) -> Option<RepositoryState> {
+    let exclusion = asked.vault_exclusion.as_deref();
+    match before {
+        Some(RepositoryState::Git { prefix, .. }) => git_state(source, root, prefix, exclusion),
+        // A folder that was none may be one now, and a repository's state is one cheap `status`
+        // where a folder's is a walk that stamps every file.
+        Some(RepositoryState::Folder { .. }) | None => placed_prefix(root.as_path())
+            .and_then(|prefix| git_state(source, root, &prefix, exclusion))
+            .or_else(|| folder_state(source, root)),
+    }
+}
+
 impl SurveyCache {
+    fn kept(
+        &self,
+        root: &SourceRoot,
+        asked: &SurveyAsked,
+    ) -> Option<(RepositoryState, Arc<Survey>)> {
+        locked(&self.slots)
+            .iter()
+            .find(|slot| slot.asked == *asked && slot.root == root.as_path())
+            .map(|slot| (slot.state.clone(), Arc::clone(&slot.survey)))
+    }
+
+    /// The kept survey, when there is one and the repository is as it was: for a caller that can do
+    /// without one, because making a survey costs more than what it needs.
+    pub fn survey_if_current(
+        &self,
+        root: &SourceRoot,
+        source: &dyn SourceFiles,
+        asked: &SurveyAsked,
+    ) -> Option<Arc<Survey>> {
+        let (before, survey) = self.kept(root, asked)?;
+        (state_now(source, root, asked, Some(&before))? == before).then_some(survey)
+    }
+
     /// The survey of `source`'s folder: the one kept when the repository is as it was, else a new
     /// one that reads again only the source files that changed.
     pub fn survey(
@@ -303,25 +345,9 @@ impl SurveyCache {
         asked: &SurveyAsked,
         listing: &dyn Fn(&Path) -> Option<HashSet<String>>,
     ) -> Arc<Survey> {
-        let kept = {
-            let slots = locked(&self.slots);
-            slots
-                .iter()
-                .find(|slot| slot.asked == *asked && slot.root == root.as_path())
-                .map(|slot| (slot.state.clone(), Arc::clone(&slot.survey)))
-        };
-        let source = files.source();
-        let exclusion = asked.vault_exclusion.as_deref();
-        let now = match &kept {
-            Some((RepositoryState::Git { prefix, .. }, _)) => {
-                git_state(source, root, prefix, exclusion)
-            }
-            // A folder that was none may be one now, and a repository's state is one cheap
-            // `status` where a folder's is a walk that stamps every file.
-            Some((RepositoryState::Folder { .. }, _)) | None => placed_prefix(root.as_path())
-                .and_then(|prefix| git_state(source, root, &prefix, exclusion))
-                .or_else(|| folder_state(source, root)),
-        };
+        let kept = self.kept(root, asked);
+        let before = kept.as_ref().map(|(before, _)| before);
+        let now = state_now(files.source(), root, asked, before);
         if let (Some((before, survey)), Some(now)) = (&kept, &now)
             && before == now
         {

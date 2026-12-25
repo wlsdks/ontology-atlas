@@ -5985,6 +5985,7 @@ dependencies = [
  "answer-format",
  "confined-files",
  "memchr",
+ "rayon",
  "regex",
  "repository-survey",
  "serde_json",

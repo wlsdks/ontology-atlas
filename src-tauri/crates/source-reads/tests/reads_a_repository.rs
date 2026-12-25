@@ -6,10 +6,13 @@
     reason = "a test plants the files a read opens, which the crate otherwise never writes"
 )]
 
-use confined_files::{ScanRoots, SourceRoot};
+use std::sync::Arc;
+
+use confined_files::{DiskSource, ScanRoots, SourceRoot};
+use repository_survey::{Survey, SurveyAsked, SurveyCache, SurveyFiles};
 use source_reads::{
-    RefusalReason, SessionReads, SourceEvidence, SourceRow, parse_source_reads,
-    read_source_evidence,
+    ReadRequest, RefusalReason, Searched, SessionReads, SourceEvidence, SourceReadSelector,
+    SourceRow, parse_source_reads, read_source_evidence,
 };
 
 fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, SourceRoot) {
@@ -27,9 +30,25 @@ fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, SourceRoot) {
     (base, root)
 }
 
+fn asking<'a>(
+    root: &'a SourceRoot,
+    selectors: &'a [SourceReadSelector],
+    current_survey: &'a dyn Fn() -> Option<Arc<Survey>>,
+    cancelled: &'a dyn Fn() -> bool,
+) -> ReadRequest<'a> {
+    ReadRequest {
+        root,
+        selectors,
+        ignore: &[],
+        vault_exclusion: None,
+        current_survey,
+        cancelled,
+    }
+}
+
 fn evidence(root: &SourceRoot, selectors: &serde_json::Value) -> SourceEvidence {
     let selectors = parse_source_reads(selectors).expect("selectors");
-    read_source_evidence(root, &selectors, &[], &|| false)
+    read_source_evidence(&asking(root, &selectors, &|| None, &|| false))
 }
 
 fn refusal_of(row: &SourceRow) -> Option<RefusalReason> {
@@ -158,10 +177,10 @@ fn a_cancelled_call_reads_no_more_selectors() {
     ]))
     .expect("selectors");
     let asked = std::cell::Cell::new(0);
-    let read = read_source_evidence(&root, &selectors, &[], &|| {
+    let read = read_source_evidence(&asking(&root, &selectors, &|| None, &|| {
         asked.set(asked.get() + 1);
         asked.get() > 2
-    });
+    }));
     assert_eq!(read.rows.len(), 2, "cancelled before the third selector");
 }
 
@@ -264,4 +283,89 @@ fn a_path_in_other_letters_than_the_disk_holds_is_served_on_ntfs() {
         "{:?}",
         read.rows
     );
+}
+
+/// Five files that call `charge`, the first and the last of them twice.
+fn repository_of_callers() -> (tempfile::TempDir, SourceRoot) {
+    let caller = |name: &str, calls: &str| {
+        format!("import {{ charge }} from './pay';\nexport function {name}() {{\n{calls}}}\n")
+    };
+    let files: Vec<(String, String)> = ["a", "b", "c", "d", "e"]
+        .iter()
+        .map(|name| {
+            let calls = if ["a", "e"].contains(name) { 2 } else { 1 };
+            (
+                format!("src/{name}.ts"),
+                caller(name, &"  charge(1);\n".repeat(calls)),
+            )
+        })
+        .chain([(
+            "src/pay.ts".to_string(),
+            "export function charge(n) {\n  charge(n - 1);\n}\nexport function refund() {}\n"
+                .to_string(),
+        )])
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    repository(&files)
+}
+
+#[test]
+fn a_deciding_line_counts_only_the_call_sites_it_does_not_name() {
+    let (_base, root) = repository_of_callers();
+    let read = evidence(
+        &root,
+        &serde_json::json!([{ "path": "src/pay.ts", "symbol": "charge" }]),
+    );
+    let Some(SourceRow::Read(row)) = read.rows.first() else {
+        panic!("the symbol is read: {:?}", read.rows.first());
+    };
+    let deciding = row.deciding.as_deref().expect("a deciding line");
+    assert!(
+        deciding.contains("d (src/d.ts:L3) and 2 more call sites."),
+        "{deciding}"
+    );
+}
+
+#[test]
+fn a_survey_that_is_still_true_is_asked_for_once_and_one_cut_short_is_said_to_be() {
+    let (_base, root) = repository_of_callers();
+    let asked = SurveyAsked {
+        label: ".".to_string(),
+        ignore: Vec::new(),
+        vault_exclusion: None,
+    };
+    let disk = DiskSource::new(&root, 1024 * 1024);
+    let survey = SurveyCache::default().survey(&root, &SurveyFiles::new(&disk), &asked);
+    let mut survey = Arc::into_inner(survey).expect("the cache is gone");
+    survey.collection.truncated = true;
+    survey
+        .collection
+        .files
+        .retain(|file| file.path != "src/a.ts");
+    let survey = Arc::new(survey);
+    let selectors = parse_source_reads(&serde_json::json!([
+        { "path": "src/pay.ts", "symbol": "charge" },
+        { "path": "src/pay.ts", "symbol": "refund" },
+    ]))
+    .expect("selectors");
+    let times_asked = std::cell::Cell::new(0);
+    let read = read_source_evidence(&asking(
+        &root,
+        &selectors,
+        &|| {
+            times_asked.set(times_asked.get() + 1);
+            Some(Arc::clone(&survey))
+        },
+        &|| false,
+    ));
+    assert_eq!(times_asked.get(), 1);
+    let Some(SourceRow::Read(row)) = read.rows.first() else {
+        panic!("the symbol is read: {:?}", read.rows.first());
+    };
+    let callers: Vec<&str> = row.callers.iter().map(|row| row.path.as_str()).collect();
+    assert_eq!(callers, ["src/b.ts", "src/c.ts", "src/d.ts", "src/e.ts"]);
+    assert_eq!(row.searched, Searched::FilesUpToTheLimit);
 }

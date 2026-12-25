@@ -335,7 +335,7 @@ impl SessionReads {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{parse_source_reads, read_source_evidence};
+    use crate::{ReadRequest, parse_source_reads, read_source_evidence};
     use confined_files::ScanRoots;
 
     #[expect(
@@ -354,7 +354,14 @@ mod tests {
             &serde_json::json!([{ "path": "a.ts", "startLine": 1, "maxLines": 1 }]),
         )
         .expect("selectors");
-        let evidence = read_source_evidence(&root, &selectors, &[], &|| false);
+        let evidence = read_source_evidence(&ReadRequest {
+            root: &root,
+            selectors: &selectors,
+            ignore: &[],
+            vault_exclusion: None,
+            current_survey: &|| None,
+            cancelled: &|| false,
+        });
         let Some(SourceRow::Read(read)) = evidence.rows.first() else {
             panic!("the line is served");
         };
