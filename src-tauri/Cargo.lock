@@ -4573,7 +4573,6 @@ dependencies = [
  "raw-source-text",
  "rayon",
  "reqwest",
- "rfc3339-time",
  "rfd",
  "rustix",
  "semver",

@@ -442,7 +442,6 @@ modules = [
   "child_process",
   "git",
   "llm",
-  "lower_hex",
   "open_vault",
   "organization",
   "secrets",

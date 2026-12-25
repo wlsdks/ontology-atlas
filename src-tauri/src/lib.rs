@@ -22,7 +22,6 @@ use connected_code::code_reader;
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
-use rfc3339_time as rfc3339;
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
@@ -57,9 +56,6 @@ mod git;
 #[cfg(test)]
 mod keychain_scan;
 mod llm;
-mod lower_hex {
-    pub(crate) use ::confined_files::hex_digest as lower_hex;
-}
 #[cfg(test)]
 mod area_crates;
 mod open_vault;

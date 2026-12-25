@@ -333,8 +333,6 @@ source-library = { path = "crates/source-library" }
 work-screen = { path = "crates/work-screen" }
 # The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
 vault-archives = { path = "crates/vault-archives" }
-# A moment as RFC 3339 text: `lib.rs` names it `rfc3339`.
-rfc3339-time = { path = "crates/rfc3339-time" }
 # The settings, files and memory notes that instruct agents: `lib.rs` names its three modules.
 agent-harness = { path = "crates/agent-harness" }
 # A model's turn with the folder's tools, the Jev check and the server Connect writes: `lib.rs` names its
