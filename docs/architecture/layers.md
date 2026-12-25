@@ -258,7 +258,7 @@ reason".
 **Would make us switch.** A domain whose owner cannot be one actor. Then `owner.rs` becomes a folder;
 the rest stays.
 
-### 4.4 The app crate has five named places, and everything else leaves it in twelve named crates
+### 4.4 The app crate has five named places, and everything else leaves it in eleven named crates
 
 **Problem.** The app crate was where rules stopped: any of its 51 modules could use any other.
 
@@ -307,7 +307,7 @@ for it, and its manifest, its member line and its dependency line are three more
   transport can reach a domain around the dispatcher.
 
 **Growth inside a module** is held once its crate stands: a crate of more than 30,000 lines with its tests takes no new
-file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). S39 builds the rule.
+file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). The slice that takes out the first crate over it builds the rule.
 
 **The legacy list.** `modules` and `edges` of `src-tauri/shrinking-lists.toml` name today's modules and
 their edges. The test fails on a new edge, and on a listed edge that no longer exists until its line is
@@ -325,19 +325,19 @@ or keeps beside a vault (`harness_source`, `agent_undo`, `connectors`, `source_t
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
 
-**The twelve crates.** With today's edges they stand in no circle. All that ties them to the app is four
+**The eleven crates.** With today's edges they stand in no circle. All that ties them to the app is four
 modules' use of small helpers in `app_shell` (show a file in Finder, the trash, the limit of open files),
 which go down first. Lines are of 2026-12-25 with tests; the names are working names, settled as each leaves.
 
 | Crate | Modules | Lines | Stands on |
 |---|---|---|---|
-| model calls (`model-calls`, left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 36,782 | foundations |
+| model calls (`model-calls`, left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 19,696 | foundations |
 | open vault | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
 | kept beside a vault | `harness_source`, `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 6,558 | open vault, model calls |
 | Git review | `git`, `code_reader` | 63,726 | kept beside a vault, open vault, model calls |
 | library | `library`, `project_source` | 9,855 | Git review, open vault |
 | upkeep | `workarounds`, `gray_area` | 12,464 | library, Git review, kept beside a vault, open vault |
-| the vault's agent | `vault_agent_tools`, `jev`, and `agent_turn` with `folder_side` of `llm` | 3,244 | Git review, model calls, kept beside a vault, open vault |
+| the vault's agent | `vault_agent_tools`, `jev`, and `agent_turn` with `folder_side` of `llm` | 20,205 | Git review, model calls, kept beside a vault, open vault |
 | agent hosting | `acp` | 27,034 | upkeep, library, Git review, model calls, kept beside a vault, open vault |
 | work screen | `work_status`, `terminal_profiles` | 37,667 | agent hosting, Git review, open vault |
 | harness | `harness_improve`, `harness_scopes`, `harness_conflicts` | 22,725 | work screen, Git review, kept beside a vault, open vault |
@@ -348,8 +348,15 @@ kind. The walk of an open folder, the long spelling of a Windows path and the te
 `confined-files`, `coded_error` is in `atlas-contract`, and what hides a console window is in
 `machine-calls`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
 
-The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Model calls*, *Git
-review* and *work screen* are cut again inside, into about seven parts, once their own files stand in no circle.
+The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
+review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
+
+*Why this order, and not the largest gain first.* By lines and by the 1,329 commits of two weeks, *Git review* would
+save a build the most, about 30 %, *work screen* 21 % and all of `llm` 11 %. But nothing leaves before what it stands
+on. `git` uses `vault` and the web reads of `llm`; `vault` uses the built-in model of `llm`; `work_status` uses `git`.
+What has to be outside first is 5,094 lines for `llm`, 68,494 for `git` and 179,346 for `work_status`. So *model calls*
+is first because the others stand on it, not for its gain, and only the half they stand on left: the agent turn uses the
+vault's tools, and goes with them.
 
 *What it buys, measured.* One changed line to a built test program, on an M5 Pro, the second and third of
 three rounds, which agree (the last row: the second of two):
@@ -362,12 +369,12 @@ three rounds, which agree (the last row: the second of two):
 | `worktree-conflicts` | 2,552 | 0.3 | 2.3 |
 | `confined-files`, then the app | — | 11.2 | 256 |
 
-So a crate of about 27,000 lines is small enough, and more crates than these buy little. The three above it, *model
-calls*, *Git review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
+So a crate of about 27,000 lines is small enough, and more crates than these buy little. The two far above it, *Git
+review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
 this does not better: a change to what everything stands on compiles all of it again, today and after.
 
 *What it does not buy.* Counted with every crate of the workspace, even 63 crates cut the lines a landed change
-compiles again by only about 12 % at the median; twelve were not replayed that way. 101 of the 168 changes of those 14 days also edit a crate beside the app. The largest tenth of
+compiles again by only about 12 % at the median; eleven were not replayed that way. 101 of the 168 changes of those 14 days also edit a crate beside the app. The largest tenth of
 changes edits a median of 50 files in 8 domains, and no cut makes that small.
 
 *Weighed and left.* About 50 to 120 crates with ports (90 % fewer lines at the median, for 85 names behind ports and a
