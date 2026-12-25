@@ -32,6 +32,25 @@ Over the last two weeks' commits, with today's lists:
 
 The seconds add up every test's own time, so the wait on the clock is shorter.
 
+## It fell behind in three days, and what holds it now
+
+By 25 December the app's crate, whose 3,671 tests take the longest, started them all again after every
+commit, for two reasons:
+
+- new tests had climbed in seven files nobody declared, so it counted all 15,486 files. Each run said so,
+  254 times in the logs of two days, but the line was addressed to nobody;
+- three tests that start Git also read recorded answers, so its key held the commit. Their Git runs in
+  temporary folders. An independent review found this one, after we had counted without it.
+
+Both kinds are declared now. A declaration may name files by pattern, `src/features/*/contract.ts` in
+place of all page code, and a folder it leaves out has to be listed with the statement that climbs to it.
+`tests/contract/ci-gates/rust-reads-declared.contract.test.ts`, which every pull request runs, is red
+while a crate climbs somewhere undeclared or holds the commit.
+
+Of the last 150 merges 67 leave the app's key as it was (calculated from their file lists); before it was
+none. The commit that made this change moved no key of the 54 crates (measured). In a copy that held
+only the declared files, 3,942 of 15,486, all 3,914 tests of the app and two more crates passed.
+
 ## What we compared it with
 
 Judging from the source alone. It first told us that 603 of the 619 seconds had to rerun, which was
@@ -50,4 +69,4 @@ The owner asked whether every one of those runs was needed. No outside source.
 
 ## Commits or pull requests
 
-`90c49cf364`.
+`90c49cf364`, `0aa32e1b9f`, `7d6ea1ed90`.

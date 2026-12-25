@@ -152,27 +152,28 @@ pub(crate) fn acp_start(
             .path()
             .app_data_dir()
             .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-        // No start without a verified app-owned boundary. Shadow checks need the CLI's
-        // absolute path because a GUI app's PATH differs from the shell's.
-        let isolation_cli = acp::registry::registry_agent(&runtime_id)
-            .and_then(|agent| agent.cli.as_deref())
-            .and_then(|name| {
-                let dirs = acp::detection::command_lookup::candidate_bin_dirs(
-                    home.as_deref(),
-                    std::env::var_os("PATH").as_deref(),
-                    &probe,
-                    managed_bin.as_deref(),
-                    managed_node_bin.as_deref(),
-                );
-                acp::detection::command_lookup::resolve_command(name, &dirs, &probe)
-            });
-        let (isolation_env, isolation_dir) = acp::isolation::prepare_runtime_isolation(
-            &runtime_id,
-            &app_data,
-            home.as_deref(),
-            isolation_cli.as_deref(),
-            &launch.path_env,
-        )?;
+        // No start without a verified app-owned boundary.
+        let (isolation_env, isolation_dir) =
+            acp::isolation::prepare_runtime_isolation(&runtime_id, &app_data, home.as_deref())?;
+        if runtime_id == "claude-acp" {
+            let dirs = acp::detection::command_lookup::candidate_bin_dirs(
+                home.as_deref(),
+                std::env::var_os("PATH").as_deref(),
+                &probe,
+                managed_bin.as_deref(),
+                managed_node_bin.as_deref(),
+            );
+            if let Some(cli) =
+                acp::detection::command_lookup::resolve_command("claude", &dirs, &probe)
+            {
+                acp::isolation::ClaudeFolder {
+                    cli: &cli,
+                    app_data_dir: &app_data,
+                    path_env: &launch.path_env,
+                }
+                .may_start()?;
+            }
+        }
 
         let spawned = matches!(
             npx_preflight,

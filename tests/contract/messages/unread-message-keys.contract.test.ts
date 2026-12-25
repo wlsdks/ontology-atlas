@@ -18,6 +18,31 @@ const ROOT = process.cwd();
 
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
+  'docs/specs/2026-12-25-agent-accounts.md': [
+    'agents.accounts.newTasks', 'agents.accounts.opensWith', 'agents.accounts.usedIn',
+    'agents.accounts.usedInMany', 'agents.accounts.computer', 'agents.accounts.menu',
+    'agents.accounts.chatRow', 'agents.accounts.chatOwn', 'agents.accounts.program',
+    'agents.accounts.change', 'agents.accounts.alias', 'agents.accounts.missing',
+    'agents.accounts.choose', 'agents.accounts.unchoose', 'agents.accounts.notIt',
+    'agents.accounts.checking', 'agents.accounts.noAnswer', 'agents.accounts.signedOut',
+    'agents.accounts.endsSoon', 'agents.accounts.keyUsed', 'agents.accounts.switched',
+    'agents.accounts.before', 'agents.accounts.accept', 'agents.accounts.folderGone',
+    'agents.accounts.repick', 'agents.accounts.otherAccount', 'agents.accounts.rename',
+    'agents.accounts.showFolder', 'agents.accounts.signIn', 'agents.accounts.takeOff',
+    'agents.accounts.takenOff', 'agents.accounts.putBack', 'agents.accounts.signOut.action',
+    'agents.accounts.signOut.ask', 'agents.accounts.signOut.body', 'agents.accounts.signOut.confirm',
+    'agents.accounts.signOut.cancel', 'agents.accounts.signOut.failed', 'agents.accounts.inUse',
+    'agents.accounts.add.action', 'agents.accounts.add.here', 'agents.accounts.add.elsewhere',
+    'agents.accounts.add.elsewhereWhat', 'agents.accounts.add.looking', 'agents.accounts.add.none',
+    'agents.accounts.add.use', 'agents.accounts.add.chooseFolder', 'agents.accounts.add.notSignedIn',
+    'agents.accounts.add.listed', 'agents.accounts.add.fresh', 'agents.accounts.add.share',
+    'agents.accounts.add.shareWhat', 'agents.accounts.add.apart', 'agents.accounts.add.waiting',
+    'agents.accounts.add.consoleWarn', 'agents.accounts.add.stop', 'agents.accounts.add.notFinished',
+    'agents.accounts.add.same', 'workStatus.taskAccount.label', 'workStatus.taskAccount.pick',
+    'workStatus.taskAccount.once', 'workStatus.taskAccount.keep', 'workStatus.taskAccount.signedOut',
+    'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne', 'workStatus.taskAccount.gone',
+    'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
+  ],
   'docs/specs/2026-12-24-start-work.md': [
     'workStatus.startWork.pane.changedFiles', 'workStatus.startWork.pane.code',
     'workStatus.startWork.pane.test', 'workStatus.startWork.pane.doc', 'workStatus.startWork.pane.folderOf', 'workStatus.startWork.pane.rest',

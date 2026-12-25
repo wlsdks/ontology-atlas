@@ -116,6 +116,7 @@ it('takes back a check that found nobody signed in once the card signed in', asy
   fireEvent.click(screen.getByTestId('agent-doctor-scan'));
   await screen.findByTestId('agent-doctor-check-login');
   fireEvent.click(screen.getByTestId('agents-chat-sign-in'));
+  fireEvent.click(await screen.findByTestId('sign-in-way-plan'));
   await waitFor(() => expect(screen.queryByTestId('agent-doctor-check-login')).toBeNull());
 });
 
