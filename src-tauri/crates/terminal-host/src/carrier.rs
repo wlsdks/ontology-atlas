@@ -15,6 +15,7 @@ use rustix::io::Errno;
 
 use crate::agent_marks::AgentMarks;
 use crate::flow::{Flow, Life, Turn};
+use crate::opening::Agent;
 use crate::pseudo_terminal::{AtlasSide, resize};
 
 const READ_AT_ONCE: usize = 64 * 1024;
@@ -76,13 +77,21 @@ impl Carried {
     }
 }
 
+/// What a terminal's thread does once something ended.
+pub(crate) struct After<Agent, Program> {
+    /// Claude Code left the person in the shell. Called for each output from then on.
+    pub(crate) the_agent: Agent,
+    /// Before the end is told.
+    pub(crate) the_program: Program,
+}
+
 /// Carries a terminal's output, input and end until nobody will ask for it again.
 pub(crate) fn carry(
     carried: &Carried,
     listener: &Listener,
     atlas_side: Arc<AtlasSide>,
     program: Child,
-    before_the_end: impl Fn(),
+    after: &After<impl Fn(), impl Fn()>,
 ) {
     let mut terminal = Some(atlas_side);
     let mut program = Some(program);
@@ -110,7 +119,7 @@ pub(crate) fn carry(
         {
             let _ = ended.wait();
             buffer = Vec::new();
-            before_the_end();
+            (after.the_program)();
             carried.changed_life(Flow::has_ended);
             continue;
         }
@@ -130,9 +139,16 @@ pub(crate) fn carry(
         if happened.writable {
             type_into(file, carried);
         }
-        if happened.readable && read_from(file, carried, &mut buffer) == Left::Closed {
-            terminal = None;
-            carried.changed_life(Flow::has_closed);
+        if happened.readable {
+            let left = read_from(file, carried, &mut buffer);
+            let agent = carried.flow().agent();
+            if matches!(agent, Some(Agent::Left(_))) {
+                (after.the_agent)();
+            }
+            if left == Left::Closed {
+                terminal = None;
+                carried.changed_life(Flow::has_closed);
+            }
         }
     }
 }
@@ -251,8 +267,8 @@ mod tests {
     use std::thread;
 
     use super::*;
+    use crate::Size;
     use crate::pseudo_terminal::{Start, start};
-    use crate::{Agent, Size};
 
     /// How Claude Code stands when `close` comes before anything of `line` was read.
     fn unread(
@@ -287,7 +303,12 @@ mod tests {
             unread(line, |carried, listener, side, program| {
                 carried.flow().close();
                 carried.flow().dismiss();
-                carry(carried, listener, Arc::new(side), program, || {});
+                let nothing = || {};
+                let after = After {
+                    the_agent: nothing,
+                    the_program: nothing,
+                };
+                carry(carried, listener, Arc::new(side), program, &after);
             })
         };
         assert_eq!(closed(AgentMarks::runs), Some(Agent::Running));

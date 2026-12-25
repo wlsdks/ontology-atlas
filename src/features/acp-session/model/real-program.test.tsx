@@ -4,6 +4,7 @@ import path from 'node:path';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { KeptAllow } from '@/shared/contract/acp';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { waitFor } from '@/tests/helpers/wait-for';
 
@@ -27,6 +28,8 @@ const program = vi.hoisted(() => ({
   onSetMode: null as ((id: unknown, modeId: string) => void) | null,
   /** The answer to an opening instead of the one `openedIn` makes. */
   openResult: null as ((method: string) => unknown) | null,
+  /** What Rust says of the allows its files keep. */
+  keptAllow: 'none' as KeptAllow | Promise<KeptAllow>,
 }));
 const undo = vi.hoisted(() => ({ ready: true, store: false, scans: [] as Array<{ scan: string; atWork: boolean }> }));
 
@@ -37,6 +40,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => {
     ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
     invoke: invokeOf({
       agent_request_verdict: ({ tool }) => (tool === 'mcp__atlas-vault__get_concepts' ? { kind: 'reads', place: 'open-folder' } : { kind: 'asks' }),
+      agent_kept_allow: () => program.keptAllow,
     }),
   };
 });
@@ -159,6 +163,7 @@ afterEach(async () => {
   program.setMode = 'ok';
   program.onSetMode = null;
   program.openResult = null;
+  program.keptAllow = 'none';
   undo.ready = true;
   undo.store = false;
   undo.scans = [];
@@ -488,6 +493,20 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     expect(notices()).toEqual(['mode-set-back', 'mode-stopped']);
     expect(cancels()).toBe(1);
     expect(methods().filter((said) => said.startsWith('session/set_mode'))).toHaveLength(1);
+  });
+
+  it('sets it back at once, while Rust still reads what the program was allowed for good', async () => {
+    const { chat, ask, notices } = await opened({ rememberChoices: true });
+    await ask();
+    await hear(movedTo('acceptEdits'));
+    program.setMode = 'silent';
+    let says!: (kept: KeptAllow) => void;
+    program.keptAllow = new Promise((resolve) => { says = resolve; });
+    await act(async () => { writeAskBeforeEveryWrite(true); });
+    expect(methods().at(-1)).toBe('session/set_mode default');
+    await act(async () => { says('goes-unasked'); });
+    await waitFor(() => expect(chat.current.resting).toBe(true));
+    expect(notices(), 'one ending is told once').toEqual(['mode-moved', 'allow-taken-back']);
   });
 
   it('stops a running Codex turn, which takes the change and goes on writing unasked', async () => {

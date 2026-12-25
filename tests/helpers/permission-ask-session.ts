@@ -62,6 +62,8 @@ export function session(vaultRoot: string, organizationJudge: OrganizationWriteJ
     askChainRef: ref(Promise.resolve()),
     setPending: (next) => { if (next && typeof next !== 'function') pending.push(next); },
     writesWithoutCardNow: () => setting.writesWithoutCard ?? true,
+    asksEveryWriteNow: () => setting.writesWithoutCard === false,
+    noteLastingAllow: () => {},
     beforeWrite: vi.fn(async () => {}),
     noteAllowed: () => {},
     emitWorkReceipt: () => {},

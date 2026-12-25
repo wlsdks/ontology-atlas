@@ -9,11 +9,12 @@
 //! a server that is Atlas's own program, which is known to ask. A repository's own server under
 //! one of the two names, or an older one that does not know the switch, keeps Codex's question.
 
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
+use turn_judge::Asking;
 
+use super::settings_file;
 use crate::connectors::codex_registrations::{ProjectSettings, Registration, registration_of};
 
 /// The variable `codex-acp` reads its launch settings from, a JSON object.
@@ -23,6 +24,12 @@ const VARIABLE: &str = "CODEX_CONFIG";
 const REGISTERED_BY_THE_VAULT: &str = "ontology-atlas";
 /// The name the page gives the server it hands a chat (`VAULT_MCP_SERVER_NAME`).
 const HANDED_TO_THE_CHAT: &str = "atlas-vault";
+
+/// Whether Codex asks before a tool of a server, set for the server and for one tool.
+const SERVER_QUESTION: &str = "default_tools_approval_mode";
+const TOOL_QUESTION: &str = "approval_mode";
+const GOES_WITHOUT_A_QUESTION: &str = "approve";
+const ASKS: &str = "prompt";
 
 /// Finds the program Atlas hands and registers, `None` where this build has none. The app gives it,
 /// so a chat does not reach into the setup of agents.
@@ -51,12 +58,11 @@ pub(crate) fn project_settings(folder: &Path) -> Vec<ProjectSettings> {
 
 /// `None` where there is no file.
 fn read(file: &Path) -> Option<ProjectSettings> {
-    match std::fs::read_to_string(file) {
-        Ok(text) => Some(ProjectSettings::of(&text)),
-        Err(error) if error.kind() == ErrorKind::NotFound => None,
-        Err(error) if error.kind() == ErrorKind::NotADirectory => None,
-        Err(_) => Some(ProjectSettings::Unreadable),
-    }
+    let bytes = settings_file::read(file).transpose()?;
+    let text = bytes.ok().and_then(|bytes| String::from_utf8(bytes).ok());
+    Some(text.map_or(ProjectSettings::Unreadable, |text| {
+        ProjectSettings::of(&text)
+    }))
 }
 
 /// What stands behind the names of Atlas's server in one chat.
@@ -75,22 +81,84 @@ impl AtlasServers<'_> {
         })
     }
 
+    /// Whether one of the project's settings files may let anything run without a question.
+    pub(crate) fn are_unreadable(&self) -> bool {
+        let is_unreadable = |file| matches!(file, &ProjectSettings::Unreadable);
+        self.project_settings.iter().any(is_unreadable)
+    }
+
+    /// The tools the project's settings let run without a question, where a person's "always allow" of one
+    /// is kept, as settings by which Codex asks again. Atlas's own server asks by itself.
+    pub(crate) fn tools_allowed(&self) -> Map<String, Value> {
+        let read = self.project_settings.iter().filter_map(|file| match file {
+            ProjectSettings::Read(settings) => settings.get("mcp_servers")?.as_table(),
+            ProjectSettings::Unreadable => None,
+        });
+        let mut asked = Map::new();
+        for (name, server) in read.flatten() {
+            let asks_itself =
+                name == REGISTERED_BY_THE_VAULT && self.registration(name) == Registration::Atlas;
+            let again = asked_again(server);
+            if !asks_itself && !again.is_empty() {
+                let again = Map::from_iter([(name.clone(), Value::Object(again))]);
+                lay_over(&mut asked, again);
+            }
+        }
+        asked
+    }
+
     /// Adds Atlas's settings to what `env` already tells Codex.
-    pub(crate) fn add_to(&self, env: &mut Vec<(String, String)>) {
+    pub(crate) fn add_to(&self, env: &mut Vec<(String, String)>, asking: Asking) {
         let given = env.iter().position(|(name, _)| name == VARIABLE);
         let mut settings: Map<String, Value> = given
             .and_then(|at| serde_json::from_str(&env.swap_remove(at).1).ok())
             .unwrap_or_default();
-        let mut servers = Map::new();
+        let mut servers = match asking {
+            Asking::EveryWrite => self.tools_allowed(),
+            Asking::ByTheRule => Map::new(),
+        };
+        let mut atlas = Map::new();
         let registered = self.registration(REGISTERED_BY_THE_VAULT) == Registration::Atlas;
-        servers.insert(REGISTERED_BY_THE_VAULT.to_string(), asked_by(registered));
+        atlas.insert(REGISTERED_BY_THE_VAULT.to_string(), asked_by(registered));
         if self.handed == VaultServer::Handed {
             // Codex keeps the project's server of that name and drops the one it is handed.
             let is_ours = self.registration(HANDED_TO_THE_CHAT) == Registration::None;
-            servers.insert(HANDED_TO_THE_CHAT.to_string(), asked_by(is_ours));
+            atlas.insert(HANDED_TO_THE_CHAT.to_string(), asked_by(is_ours));
         }
+        lay_over(&mut servers, atlas);
         settings.insert("mcp_servers".to_string(), Value::Object(servers));
         env.push((VARIABLE.to_string(), Value::Object(settings).to_string()));
+    }
+}
+
+/// What of `server` goes without a question, turned into one. `auto` would not do: by it Codex asks for no
+/// tool that calls itself harmless.
+fn asked_again(server: &toml::Value) -> Map<String, Value> {
+    let goes = |setting: Option<&toml::Value>| {
+        setting.and_then(toml::Value::as_str) == Some(GOES_WITHOUT_A_QUESTION)
+    };
+    let mut again = Map::new();
+    if goes(server.get(SERVER_QUESTION)) {
+        again.insert(SERVER_QUESTION.to_string(), ASKS.into());
+    }
+    let tools = server.get("tools").and_then(toml::Value::as_table);
+    let tools = tools.into_iter().flatten();
+    let tools: Map<String, Value> = tools
+        .filter(|(_, tool)| goes(tool.get(TOOL_QUESTION)))
+        .map(|(name, _)| (name.clone(), json!({ TOOL_QUESTION: ASKS })))
+        .collect();
+    if !tools.is_empty() {
+        again.insert("tools".to_string(), Value::Object(tools));
+    }
+    again
+}
+
+fn lay_over(under: &mut Map<String, Value>, over: Map<String, Value>) {
+    for (name, value) in over {
+        match (under.get_mut(&name), value) {
+            (Some(Value::Object(under)), Value::Object(over)) => lay_over(under, over),
+            (_, value) => drop(under.insert(name, value)),
+        }
     }
 }
 
@@ -98,7 +166,7 @@ impl AtlasServers<'_> {
 fn asked_by(is_atlas: bool) -> Value {
     let mut server = json!({ "env": { "OATLAS_WRITE_CONSENT": "on" } });
     if is_atlas && let Some(server) = server.as_object_mut() {
-        server.insert("default_tools_approval_mode".into(), "approve".into());
+        server.insert(SERVER_QUESTION.into(), GOES_WITHOUT_A_QUESTION.into());
     }
     server
 }
@@ -110,20 +178,21 @@ mod tests {
     const ATLAS: &str = "/Applications/Atlas.app/ontology-atlas-mcp";
 
     fn servers(handed: VaultServer, project_settings: &[ProjectSettings]) -> Value {
-        told(Vec::new(), handed, project_settings)["mcp_servers"].take()
+        told(Vec::new(), handed, project_settings, Asking::ByTheRule)["mcp_servers"].take()
     }
 
     fn told(
         mut env: Vec<(String, String)>,
         handed: VaultServer,
         project: &[ProjectSettings],
+        asking: Asking,
     ) -> Value {
         AtlasServers {
             handed,
             program: Some(Path::new(ATLAS)),
             project_settings: project,
         }
-        .add_to(&mut env);
+        .add_to(&mut env, asking);
         let [(name, settings)] = env.as_slice() else {
             panic!("one variable: {env:?}");
         };
@@ -234,8 +303,56 @@ mod tests {
     fn what_a_fix_tells_codex_stays() {
         let given = r#"{"sandbox_workspace_write":{"network_access":false}}"#;
         let env = vec![("CODEX_CONFIG".to_string(), given.to_string())];
-        let told = told(env, VaultServer::Handed, &[]);
+        let told = told(env, VaultServer::Handed, &[], Asking::ByTheRule);
         assert_eq!(told["sandbox_workspace_write"]["network_access"], false);
         assert!(told["mcp_servers"].get("atlas-vault").is_some());
+    }
+
+    #[test]
+    fn a_tool_the_project_lets_run_asks_while_every_write_asks() {
+        let settings = [
+            "[mcp_servers.lamps]\ncommand = \"lamps\"\n\
+             [mcp_servers.lamps.tools.switch]\napproval_mode = \"approve\"\n\
+             [mcp_servers.lamps.tools.look]\napproval_mode = \"auto\"\n",
+            "[mcp_servers.lamps.tools.dim]\napproval_mode = \"approve\"\n\
+             [mcp_servers.doors]\ndefault_tools_approval_mode = \"approve\"\n",
+        ]
+        .map(ProjectSettings::of);
+        let of =
+            |asking| told(Vec::new(), VaultServer::Handed, &settings, asking)["mcp_servers"].take();
+        let servers = of(Asking::EveryWrite);
+        let asked = json!({ "approval_mode": "prompt" });
+        assert_eq!(
+            servers["lamps"],
+            json!({ "tools": { "switch": asked, "dim": asked } })
+        );
+        assert_eq!(
+            servers["doors"],
+            json!({ "default_tools_approval_mode": "prompt" })
+        );
+        assert!(only_the_server_asks(&servers, "atlas-vault"));
+        assert!(of(Asking::ByTheRule).get("lamps").is_none());
+    }
+
+    #[test]
+    fn a_tool_of_atlas_keeps_the_one_question_of_its_server() {
+        let approved = |command| {
+            ProjectSettings::of(&format!(
+                "[mcp_servers.ontology-atlas]\ncommand = \"{command}\"\n\
+                 [mcp_servers.ontology-atlas.tools.add_concept]\napproval_mode = \"approve\"\n"
+            ))
+        };
+        let of = |command| {
+            let settings = [approved(command)];
+            let env = Vec::new();
+            told(env, VaultServer::NotHanded, &settings, Asking::EveryWrite)["mcp_servers"].take()
+        };
+        let own = of(ATLAS);
+        assert!(only_the_server_asks(&own, "ontology-atlas"));
+        assert!(own["ontology-atlas"].get("tools").is_none());
+        let other = of("/usr/bin/env");
+        let asked = &other["ontology-atlas"]["tools"]["add_concept"]["approval_mode"];
+        assert_eq!(asked, "prompt");
+        assert!(!only_the_server_asks(&other, "ontology-atlas"));
     }
 }

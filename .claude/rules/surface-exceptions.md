@@ -75,8 +75,8 @@ The fourth, for Harness only:
 | Record | `4923bef1` |
 
 The Local settings file stays in `DENIED_NAMES` for the second exception's
-text reads; only this reader opens it. A new path, or any value, needs a new
-decision record.
+text reads; only this reader and the twenty-third's open it. A new path, or any
+value, needs a new decision record.
 
 ## Harness › Improve: agent memory and session files
 
@@ -235,3 +235,19 @@ its landing 1a; until a command stands, nothing here runs:
 
 Signing in with a chosen key, a switch, a stash, or a Git command not named
 here needs a record.
+
+## Agent chat: allows an agent program keeps in a file
+
+The twenty-third, so that Ask before every write holds for what an agent was
+allowed for good (`src-tauri/src/acp/session/kept_allows.rs`).
+
+| | |
+|---|---|
+| Files | Claude Code's `.claude/settings.local.json` and `.claude/settings.json` in the folder a chat starts in, in the folders above it up to the repository's root, and at the same places of a linked worktree's main checkout, found by its `.git` file and `commondir`; the project's `.codex/config.toml`, read already for its servers |
+| When | an agent program of a chat starts; the setting goes on; before each request while it is on |
+| Used | the strings of `permissions.allow`, given to that same agent program as its `permissions.ask`; the names of the servers and tools whose approval is `approve`, given to Codex as ones to ask about |
+| Told to the page | one word: whether an allow is kept that the program was not told to ask about; never a rule, a path or a name |
+| Bound | a regular file once links are followed, of 1 MiB at most; anything else there counts as a file that allows |
+| Written | nothing outside the app's folder; with the setting on, `rules/` in the Codex folder Atlas keeps for its chats is removed as Codex starts |
+| Gate | the `kept_allows` and `codex_config` tests |
+| Record | `242b231a` |

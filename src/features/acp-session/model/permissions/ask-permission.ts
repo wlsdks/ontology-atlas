@@ -93,6 +93,9 @@ export interface PermissionAskSession {
   setPending: Dispatch<SetStateAction<PendingPermission | null>>;
   /** Whether writes may apply without a card for this caller right now; undo readiness is checked apart. */
   writesWithoutCardNow: () => boolean;
+  asksEveryWriteNow: () => boolean;
+  /** The program is about to hear an allow it keeps. */
+  noteLastingAllow: () => void;
   /** An allow goes to the agent now: from here the call may happen whatever comes after. */
   noteAllowed: (request: AcpPermissionRequest) => void;
   /** Runs before a tool is allowed, so the undo keeps what others saved until then. */
@@ -143,6 +146,8 @@ export function askPermission(
     askChainRef,
     setPending,
     writesWithoutCardNow,
+    asksEveryWriteNow,
+    noteLastingAllow,
     beforeWrite,
     noteAllowed,
     emitWorkReceipt,
@@ -364,15 +369,21 @@ export function askPermission(
     let settled = await present();
     for (;;) {
       const { optionId, bySetting, whenSent } = settled;
-      if (!request.options.some((option) => option.optionId === optionId && option.kind.startsWith('allow'))) return optionId;
+      const chosen = request.options.find((option) => option.optionId === optionId);
+      if (!chosen?.kind.startsWith('allow')) return optionId;
       if (await isStoppedBeforeWrite()) {
         if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
         return null;
       }
       if (!bySetting || writesWithoutCardNow()) {
+        const isLasting = chosen.kind === 'allow_always';
+        // Pressed as the setting went on, it lets this one go and no later one.
+        const sent = isLasting && asksEveryWriteNow() ? allowsOnce[0] : chosen;
+        if (!sent) return null;
+        if (sent.kind === 'allow_always') noteLastingAllow();
         noteAllowed(request);
         whenSent?.();
-        return optionId;
+        return sent.optionId;
       }
       // Switched on while the folder was read: this write asks too.
       settled = await presentDecided({ ask: true }, ASKS, null);

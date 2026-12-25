@@ -1,11 +1,20 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
+import { invokeOf } from '@/tests/helpers/fake-operations';
+
 import enMessages from '../../../../../messages/en.json';
 import { AskBeforeEveryWriteSettings } from './AskBeforeEveryWriteSettings';
+
+const told = vi.hoisted(() => [] as boolean[]);
+vi.mock('@tauri-apps/api/core', async (original) => ({
+  ...await original<typeof import('@tauri-apps/api/core')>(),
+  invoke: (command: string, args: unknown) => TELL(command, args as never),
+}));
+const TELL = invokeOf({ agents_asking: ({ everyWrite }) => { told.push(everyWrite); return null; } });
 
 function mount() {
   return render(
@@ -26,6 +35,14 @@ describe('asking before every agent write is a setting', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'On' }));
     expect(readAskBeforeEveryWrite()).toBe(true);
-    expect(row.textContent).toContain('Every agent write waits for your answer.');
+    expect(row.textContent).toContain('Every agent write waits for your answer, except');
+  });
+
+  it('tells the app too, which ends an agent that no chat holds any more', () => {
+    mount();
+    told.length = 0;
+    fireEvent.click(screen.getByRole('radio', { name: 'On' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Off' }));
+    expect(told).toEqual([true, false]);
   });
 });

@@ -46,6 +46,11 @@ impl HostedAgents {
         matches!(self.0.sessions().fix_session(session_id), Ok(Some(_)))
     }
 
+    /// Whether an allow this session's program keeps in a file lets a write of it go without a question.
+    pub(in crate::acp) fn keeps_an_allow(&self, session_id: &str) -> bool {
+        self.0.sessions().keeps_an_allow(session_id)
+    }
+
     /// Whether `folder` is where this session was started.
     pub(in crate::acp) fn runs_in(&self, session_id: &str, folder: &Path) -> bool {
         let started_in = self.0.sessions().vault_root(session_id);
