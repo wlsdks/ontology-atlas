@@ -1,9 +1,12 @@
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'tooMany' | 'unknown';
+type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'tooMany' | 'stillRuns' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
+
+/** The agent was asked to end and nobody can tell that it did, so none starts beside it. */
+export const AGENT_STILL_RUNS = 'agent-still-runs';
 
 /** The error of an agent that did not take the mode Atlas needs; the mode follows. */
 export const MODE_FAILED = 'gate-mode-failed:';
@@ -41,6 +44,8 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
     ? 'exited'
     : detail === 'agent-too-many'
     ? 'tooMany'
+    : detail === AGENT_STILL_RUNS
+    ? 'stillRuns'
     : detail.startsWith(MODE_FAILED)
     ? 'mode'
     : detail.startsWith(NEW_CHAT_MODE_FAILED)

@@ -43,6 +43,8 @@ class App {
   ways: EndHow[] = [];
   /** Whether the agent ends when it is asked to. */
   listens = true;
+  /** Nobody can tell that it ended, even when it was ended at once. */
+  runsOn = false;
   prompts: string[] = [];
   answers: RequestAnswerInput[] = [];
   stopped: number[] = [];
@@ -79,7 +81,7 @@ class App {
         offer: ({ conversation, keeps, how }) => ((ending = [conversation, keeps]), (way = how), { shown: null }),
         press: () => {
           this.ways.push(way);
-          if (way === 'asked' && !this.listens) return [{ kind: 'unknown' }];
+          if (this.runsOn || (way === 'asked' && !this.listens)) return [{ kind: 'unknown' }];
           this.ended.push(ending);
           this.phase({ kind: 'at-rest' });
           return [{ kind: 'done', did: null }];
@@ -490,6 +492,45 @@ describe('a conversation the app holds', () => {
     await goes(session);
     await settled();
     expect(app.ways, '[R-LIFE-8] ended at once, though nobody pressed End').toEqual(['asked']);
+  });
+
+  it.each([
+    ['stopped', (session: Session) => session.stop().then(() => session.start())],
+    ['left for another conversation', (session: Session) => session.switchSession('S9')],
+    ['begun again', (session: Session) => session.reopen()],
+  ])('starts nothing beside an agent that did not end, says so, and ends it first when the person tries again: %s', async (_, goes) => {
+    const session = await opened();
+    app.works('Go.');
+    app.rests();
+    app.runsOn = true;
+    await goes(session);
+    expect(app.started, 'a second agent beside the one that still runs').toHaveLength(1);
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-still-runs', resting: false });
+    await session.retry();
+    expect(app.started).toHaveLength(1);
+    expect(session.read().error).toBe('agent-still-runs');
+    app.runsOn = false;
+    await session.retry();
+    expect(app.ended).toHaveLength(1);
+    expect(app.started).toHaveLength(2);
+  });
+
+  it('says at once that a stopped agent did not end', async () => {
+    const session = await opened();
+    app.runsOn = true;
+    await session.stop();
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-still-runs' });
+  });
+
+  it('starts again after an agent that ended by itself, though its end was not known', async () => {
+    const session = await opened();
+    app.works('Go.');
+    app.rests();
+    app.runsOn = true;
+    await session.reopen();
+    app.phase({ kind: 'at-rest' });
+    await session.retry();
+    expect(app.started).toHaveLength(2);
   });
 
   it('forces no end of a chat it cannot read', async () => {
