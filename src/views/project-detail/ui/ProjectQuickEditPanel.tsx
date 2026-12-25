@@ -28,10 +28,12 @@ import { fieldClass } from '@/shared/ui/control-class';
 import { OutsideChangeChoice, useSaveOverLabel } from '@/shared/ui/fields/outside-change-choice';
 import { useWordsOverFile } from '@/shared/lib/edit-provenance/words-over-file';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { CopyWords, GoneFileNote, wordsUnderLabels } from "@/shared/ui/fields/gone-file";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 interface Props {
   project: Project;
+  isGone?: boolean;
   documentNewAddress?: AppAddress | null;
   settingsAddress?: AppAddress | null;
   triggerVariant?: "ghost" | "outline";
@@ -160,6 +162,7 @@ function toProjectPatch(values: QuickEditValues): ProjectFrontmatterPatch {
 
 export function ProjectQuickEditPanel({
   project,
+  isGone = false,
   documentNewAddress,
   settingsAddress,
   triggerVariant = "ghost",
@@ -190,6 +193,16 @@ export function ProjectQuickEditPanel({
   const sessionFolder = useVaultSessionIdentityScope();
   const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
   const { runManualWrite } = useManualWriteUndo({ vault, folder, expectRemoval: NOTHING_LEAVES, chooseAgain: NOTHING_CHOSEN, toast, t: useTranslations("topology") });
+
+  const ownWords = () => {
+    const own = words.own;
+    return wordsUnderLabels([
+      own.name !== baseline.name ? [t("labelName"), own.name] : null,
+      own.description !== baseline.description ? [t("labelDescription"), own.description] : null,
+      own.owner !== baseline.owner ? [t("labelOwner"), own.owner] : null,
+      own.tags !== baseline.tags ? [t("labelTags"), own.tags] : null,
+    ].filter((field): field is [string, string] => field !== null));
+  };
 
   const applyLabel = useSaveOverLabel(hasClash, t("apply"));
 
@@ -375,8 +388,9 @@ export function ProjectQuickEditPanel({
               </label>
             </div>
 
+            {isGone ? <GoneFileNote testId="public-quick-edit-gone" /> : null}
             <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} />
-            {error && !hasClash ? (
+            {error && !hasClash && !isGone ? (
               <p
                 role="alert"
                 data-failure-detail={error.detail ?? undefined}
@@ -414,16 +428,18 @@ export function ProjectQuickEditPanel({
               >
                 {t("reset")}
               </Button>
-              <Button
-                type="button"
-                data-testid="public-quick-edit-apply"
-                onClick={() => void handleSubmit()}
-                busy={pending}
-                busyLabel={t("applying")}
-                disabled={!hasChanges}
-              >
-                {applyLabel}
-              </Button>
+              {isGone ? <CopyWords text={ownWords()} testId="public-quick-edit-copy" /> : (
+                <Button
+                  type="button"
+                  data-testid="public-quick-edit-apply"
+                  onClick={() => void handleSubmit()}
+                  busy={pending}
+                  busyLabel={t("applying")}
+                  disabled={!hasChanges}
+                >
+                  {applyLabel}
+                </Button>
+              )}
             </div>
           </div>
         </QuickEditDrawerFrame>

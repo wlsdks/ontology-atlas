@@ -12,6 +12,7 @@ import { caretAfterText } from "@/shared/lib/focus-intent/caret-after-text";
 import { useWordsOverFile } from "@/shared/lib/edit-provenance/words-over-file";
 import { closeKeepingUnsavedText, useTypedWords, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { fieldClass } from '@/shared/ui/control-class';
+import { GoneFileChoice } from './gone-file';
 import { Textarea } from './input';
 import { OutsideChangeChoice } from './outside-change-choice';
 
@@ -31,6 +32,10 @@ interface Props {
   allowEmpty?: boolean;
   ariaLabel?: string;
   dataTestId?: string;
+  /** The document left the folder: nothing can be saved, and the words stay to be copied. */
+  isGone?: boolean;
+  /** Says whether the open field holds words, so its page can stay for them. */
+  onHoldsWords?: (holds: boolean) => void;
 }
 
 /**
@@ -51,6 +56,8 @@ export function InlineEditable({
   allowEmpty = false,
   ariaLabel,
   dataTestId,
+  isGone = false,
+  onHoldsWords,
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -58,8 +65,14 @@ export function InlineEditable({
   const draft = words.values.text;
   const hasClash = editing && words.clashes.length > 0;
   /** Two texts wait for the person's choice, so nothing here saves or lets go on its own. */
-  const asks = hasClash || (editing && words.isAside);
-  useTypedWords(editing && words.isDirty && !asks);
+  const asks = editing && (hasClash || words.isAside || (isGone && words.isDirty));
+  const holds = editing && words.isDirty;
+  useTypedWords(holds && !asks);
+  useEffect(() => {
+    if (!holds) return undefined;
+    onHoldsWords?.(true);
+    return () => onHoldsWords?.(false);
+  }, [holds, onHoldsWords]);
   const releaseUnsaved = useUnsavedText(asks);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -88,7 +101,7 @@ export function InlineEditable({
   };
 
   const commit = async () => {
-    if (saving) return;
+    if (saving || isGone) return;
     const next = draft.trim();
     if (words.isAside && next === value) return;
     if (!words.isDirty || next === value) {
@@ -183,7 +196,9 @@ export function InlineEditable({
     return (
       <>
         {field}
-        {asks ? (
+        {isGone && words.isDirty ? (
+          <GoneFileChoice text={words.own.text} onDiscard={cancel} testId="inline-gone" className="mt-2" />
+        ) : asks ? (
           <OutsideChangeChoice
             className="mt-2"
             hasClash={hasClash}
