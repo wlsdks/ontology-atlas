@@ -1,4 +1,4 @@
-import type { Amount, BuildOutputRead, BuildOutputStep, RuleNews } from '@/shared/contract/work-status';
+import type { Amount, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
 
 import { offer, press } from '../atlas-client/act';
 import { call, type Reply } from '../atlas-client/call';
@@ -28,12 +28,8 @@ export async function setBuildOutputRule(repositoryPath: string, amount: Amount 
   return offered.kind === 'ok' ? press(offered.value) : offered;
 }
 
-/** What Atlas cleared by itself, and whether a disk runs out all the same; `null` where that is not known. */
-export async function readRuleNews(): Promise<RuleNews | null> {
-  if (!isWorkStatusAvailable()) return null;
-  const reply = await call('build_output_rule_news', {});
-  return reply.kind === 'ok' ? reply.value : null;
-}
+/** What Atlas cleared by itself, and whether a disk runs out all the same. */
+export const readRuleNews = () => call('build_output_rule_news', {});
 
 /** Ends a clear after the folder that goes now. */
 export const stopClearingBuildOutput = () => call('build_output_stop', {});

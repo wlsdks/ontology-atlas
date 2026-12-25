@@ -53,9 +53,9 @@ export function useDiskNews(): void {
   };
   const ask = useEffectEvent(async () => {
     const news = await readRuleNews();
-    if (news === null) return;
-    sayCleared(news);
-    await tellShort(news);
+    if (news.kind !== 'ok') return;
+    sayCleared(news.value);
+    await tellShort(news.value);
   });
 
   useEffect(() => {

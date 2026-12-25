@@ -457,7 +457,7 @@
       "checked": "自动清除已开启",
       "missed": "已有 {age} 未能检查磁盘",
       "refused": "无法保存所选的值",
-      "result": "自动清除已开启 · {when}腾出 {size} GB"
+      "result": "自动清除已开启 · {when} · 腾出 {size} GB"
     }
   },
   "trees": {

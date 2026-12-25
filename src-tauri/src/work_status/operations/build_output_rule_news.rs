@@ -21,7 +21,8 @@ pub(crate) struct RuleNews {
 
 impl Operation for BuildOutputRuleNews {
     const NAME: &'static str = "build_output_rule_news";
-    const SUMMARY: &'static str = "What Atlas cleared of build output by itself, and whether a disk runs out all the same.";
+    const SUMMARY: &'static str =
+        "What Atlas cleared of build output by itself, and whether a disk runs out all the same.";
 }
 
 impl Fetch for BuildOutputRuleNews {
