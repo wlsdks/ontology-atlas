@@ -42,7 +42,7 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSSavePanel must open on the main thread; the one text a screen holds is written when it closes',
   },
   {
-    file: 'harness_scopes/mod.rs',
+    file: '../crates/agent-harness/src/harness_scopes.rs',
     fn: 'pick_harness_scope_file',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },

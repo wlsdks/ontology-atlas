@@ -432,6 +432,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
 | `tower-watch` | service | hosted-sessions | `src-tauri/crates/tower-watch` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
+| `agent-harness` | area | harness | `src-tauri/crates/agent-harness` |
 | `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
 | `git-calls` | area | repository | `src-tauri/crates/git-calls` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
@@ -664,7 +665,7 @@ Improve (`improve`, below), then one tab per step of the agent's loop
 (`docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`):
 Context (`context`: instruction files, rules, skills by directory, subagents, MCP and config files,
 ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude Code's settings that
-skip asking, resolved in `src-tauri/src/harness_scopes/skip_asking/` and drawn by
+skip asking, resolved in `src-tauri/crates/agent-harness/src/harness_scopes/skip_asking/` and drawn by
 `HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
 arrives on Improve when it is drawn and has read something (a proposal, or its last check read a
@@ -695,7 +696,7 @@ Context. The measured/null availability contract, scanner, join, and write
 authority remain unchanged; declaration counts, discovered tests, and execution evidence are not merged.
 
 `?view=improve` (Improve, `docs/specs/2026-11-27-harness-self-improvement.md`, records `a5248290`
-and `d73dd377`) is app only. `src-tauri/src/harness_improve/` owns all of it: `contract.rs` the
+and `d73dd377`) is app only. `src-tauri/crates/agent-harness/src/harness_improve/` owns all of it: `contract.rs` the
 shared types and the one `ConfigFs` door every read under a config home goes through, `analysis/`
 session files to ledger rows and findings, `runtime/` the background schedule, the store in the
 app data folder (`harness-improve/<SHA-256 of the repository's real path>/`) and the commands,
@@ -887,8 +888,8 @@ desktop-only ability. The canonical roster is the bridge table in
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the whole repository around the open folder: changes, commits, Fetch, Pull, Push and history |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
-| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
-| Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
+| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/crates/agent-harness/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
+| Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/crates/agent-harness/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts`, `src-tauri/crates/model-calls/src/secrets.rs` | Keeps API keys in the OS credential store |
 | LLM calls | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn and Compile's run in Rust, and the WebView answers its gates and applies held writes by id |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |

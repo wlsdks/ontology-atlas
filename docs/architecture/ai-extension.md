@@ -380,7 +380,7 @@ finding them all.
   `claude-mcp-client` and `claude-user`. About 15 lists in Rust and 14 in TypeScript name agents; eight
   pairs restate one list on both sides; six lists have no test that catches drift (trace, VERIFIED
   sample: `acp/registry.rs:74`; `acp/isolation.rs:33-48`; `acp/doctor.rs:81,86`;
-  `work_status/agent_processes.rs:31-34`; `harness_scopes/paths.rs:35-38`).
+  `work_status/agent_processes.rs:31-34`; `agent-harness/src/harness_scopes/paths.rs:35-38`).
 - Against B. An enum removes the spellings and keeps the lists: every `match` on it is still a place
   to edit.
 - Against D. An adapter decides how a program is started and which of its files are read. A data file
@@ -674,7 +674,7 @@ public contract.
 
 | | Today | Target |
 |---|---|---|
-| Rust | about 17 files: the lists and `match` arms in `acp/` (registry, isolation, doctor, install, detection, launch, runtime), `work_status/agent_processes.rs:31`, `agent_sessions`, `connectors.rs:65-124`, `harness_scopes/paths.rs:35`, the read scope | `programs/<id>.rs` in `agent-programs`; its test file with a hook-entry golden; one list line |
+| Rust | about 17 files: the lists and `match` arms in `acp/` (registry, isolation, doctor, install, detection, launch, runtime), `work_status/agent_processes.rs:31`, `agent_sessions`, `connectors.rs:65-124`, `agent-harness/src/harness_scopes/paths.rs:35`, the read scope | `programs/<id>.rs` in `agent-programs`; its test file with a hook-entry golden; one list line |
 | Page | about 18 files: copies of those lists, display names, config writers | generated list; no hand edit |
 | Wording | labels in four locales | none: a program's name is a proper noun the adapter carries |
 | Proof it works | six lists have no drift test | one suite run against every adapter with the stand-in agent |

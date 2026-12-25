@@ -64,7 +64,7 @@ pub const PASSES_ON: [&str; 82] = [
     "ontology_atlas::git::identity::own_config::create_with",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
-    "ontology_atlas::harness_improve::runtime::store::save",
+    "agent_harness::harness_improve::runtime::store::save",
     "model_calls::embed::builtin::convert::convert",
     "model_calls::embed::builtin::disk::open_for_sync",
     "model_calls::embed::builtin::disk::write_synced",
@@ -220,11 +220,11 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "nothing: it dates that copy",
     ),
     (
-        "ontology_atlas::harness_improve::memory::writes::keep_with",
+        "agent_harness::harness_improve::memory::writes::keep_with",
         "a note of the agent's memory folder, on Keep",
     ),
     (
-        "ontology_atlas::harness_improve::memory::writes::swap_index",
+        "agent_harness::harness_improve::memory::writes::swap_index",
         "the index of the agent's memory folder, on Keep",
     ),
     (

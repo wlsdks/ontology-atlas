@@ -320,7 +320,7 @@ a function defined in `lib.rs` and called as `crate::name()`, so define none the
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 `secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
 (`agent_undo`, `connectors`, `source_text`, the archives);
-`harness_improve`; `git`; `workarounds` and `vault_agent_tools`;
+`git`; `workarounds` and `vault_agent_tools`;
 `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
@@ -340,7 +340,7 @@ built. The names are working names, settled as each leaves.
 | `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` | `workarounds` | 5,357 | `git-calls` | 18 % |
 | `vault-agent` | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
-| `agent-harness` | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
+| `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
 | `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
 | `agent-hosting` | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
 | `gray-area` | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
