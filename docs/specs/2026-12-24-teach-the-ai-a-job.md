@@ -276,3 +276,6 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   the answer had no way into the file, so the next conversation would have asked again.
 - 2026-12-25: used in the app, the conversation came back blank after a look at another job: a conversation the agent does not list gave way
   to the folder's latest, which may be another job's. The review saw the other side: Organization's chat would have gone on with a job's. It is now opened by its own id, or a blank one says that it could not be.
+- 2026-12-25: the start screen names a folder's taught jobs. Someone who had taught three jobs saw an empty map and a "0" there. The folder
+  record keeps up to 12 names, and a record from before is read once more. A folder with map concepts stays a code folder and keeps its map:
+  it opens on the map and has no Teach the AI, so job names there would promise a page it does not open.

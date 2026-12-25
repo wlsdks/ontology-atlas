@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { countsOfFolder, folderCountsLabel, FolderPathLine, recentVaultRowKey } from '@/features/vault-switch';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/shared/lib/vault-folder/map-summary';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
@@ -11,7 +12,7 @@ import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
 import type { DoorStarter } from './DoorStarterCards';
 import { doorExample, exampleScene } from './stage/door-examples';
-import { codeScene, emptyScene, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type OrganizationNames, type PanelRowInput, type StarterNames } from './stage/door-scene';
+import { codeScene, emptyScene, organizationFolderScene, organizationScene, organizationFolderWords, placeholderScene, shownJobs, summaryScene, unreachedScene, vacantScene, type OrganizationFolderInput, type OrganizationNames, type PanelRowInput, type StarterNames } from './stage/door-scene';
 import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
 import { launchExample } from './stage/example-choice';
@@ -61,6 +62,31 @@ function TypeLegend() {
 }
 
 type Compose = DoorSceneSpec['compose'];
+
+/** What an organization folder's picture is drawn from; null for any other folder. */
+function useOrganizationFolder(record: LocalFsHandleRecord | null): OrganizationFolderInput | null {
+  const t = useTranslations('firstRun.stage');
+  const isOrganization = record?.folderKind === 'fde';
+  const jobCount = record?.taughtJobCount ?? null;
+  const documentCount = record?.organizationDocumentCount ?? 0;
+  const storedNames = record?.taughtJobNames;
+  return useMemo(() => {
+    if (!isOrganization) return null;
+    const jobNames = storedNames ? storedNames.toSorted(compareText) : null;
+    return {
+      jobNames,
+      jobCount,
+      documentCount,
+      words: {
+        noJob: t('noJob'),
+        noJobNext: t('noJobNext'),
+        jobs: t('jobs', { count: jobCount ?? 0 }),
+        moreJobs: t('moreJobs', { count: (jobCount ?? 0) - shownJobs(jobNames ?? [], jobCount ?? 0).length }),
+        documents: t('documents'),
+      },
+    };
+  }, [isOrganization, jobCount, documentCount, storedNames, t]);
+}
 
 /** The picture a starter's preview draws, from the rows its creation step would write; `previewNamesKey` holds the names its concepts carry on the map. */
 function previewComposer(starter: DoorStarter | null, rows: readonly PanelRowInput[], previewNamesKey: string): Compose | null {
@@ -172,17 +198,14 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const drawnConcepts = picture ? picture.nodes.length : null;
   const totalConcepts = picture ? MAP_SUMMARY_KINDS.reduce((sum, kind) => sum + picture.counts[kind], 0) : null;
   const unreachedNote = t('stage.unreached');
-  const composeRecord = useMemo(
-    () =>
-      unreached
-        ? (width: number, height: number) => unreachedScene(unreachedNote, width, height)
-        : picture && !vacant
-          ? (width: number, height: number) => summaryScene(picture, width, height)
-          : vacant
-            ? (width: number, height: number) => vacantScene(width, height)
-            : (width: number, height: number) => placeholderScene(conceptCount, width, height, folderPath),
-    [unreached, unreachedNote, picture, vacant, conceptCount, folderPath],
-  );
+  const organizationFolder = useOrganizationFolder(unreached ? null : record);
+  const composeRecord = useMemo((): Compose => {
+    if (unreached) return (width, height) => unreachedScene(unreachedNote, width, height);
+    if (organizationFolder) return (width, height) => organizationFolderScene(organizationFolder, width, height);
+    if (vacant) return (width, height) => vacantScene(width, height);
+    if (picture) return (width, height) => summaryScene(picture, width, height);
+    return (width, height) => placeholderScene(conceptCount, width, height, folderPath);
+  }, [unreached, unreachedNote, organizationFolder, picture, vacant, conceptCount, folderPath]);
 
   if (preview && composePreview) {
     return (
@@ -240,28 +263,31 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
 
   const key = recentVaultRowKey(record);
   /* Dated only when there is a map: a record without a picture, or with an empty one, has none to date. */
-  const counted = !unreached && drawnConcepts && !vacant && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
+  const counted = !unreached && !organizationFolder && drawnConcepts && !vacant && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
   const lastMap = counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null;
-  const state = unreached ? 'unreached' : vacant ? 'empty' : picture ? 'map' : 'placeholder';
-  /* A customer folder without a concept map says what it does hold; one with a map keeps the map's legend. */
-  const organizationNote = !unreached && state !== 'map' && record.folderKind === 'fde' ? folderCountsLabel(countsOfFolder(record), tSwitch) : null;
-  const footnote =
-    organizationNote ??
-    (state === 'empty'
-      ? t('stage.noConcepts')
-      : state === 'placeholder'
-        ? conceptCount !== null
-          ? t('stage.noPictureCounted', { count: conceptCount })
-          : t('stage.noPicture')
-        : state === 'map' && drawnConcepts !== null && totalConcepts !== null && drawnConcepts < totalConcepts
-          ? t('stage.drawn', { drawn: drawnConcepts, total: totalConcepts })
-          : null);
+  const state = unreached ? 'unreached' : organizationFolder ? 'organization' : vacant ? 'empty' : picture ? 'map' : 'placeholder';
+  const counts = organizationFolder ? countsOfFolder(record) : null;
+  const folderIsEmpty = counts?.organization !== undefined && counts.organization.jobs === 0 && counts.organization.documents === 0;
+  const footnote = (() => {
+    if (state === 'organization') {
+      if (counts === null) return folderCountsLabel(null, tSwitch);
+      return folderIsEmpty && counts.organization!.sources > 0 ? t('stage.sources', { count: counts.organization!.sources }) : null;
+    }
+    if (state === 'empty') return t('stage.noConcepts');
+    if (state === 'placeholder') return conceptCount !== null ? t('stage.noPictureCounted', { count: conceptCount }) : t('stage.noPicture');
+    const isPartial = state === 'map' && drawnConcepts !== null && totalConcepts !== null && drawnConcepts < totalConcepts;
+    return isPartial ? t('stage.drawn', { drawn: drawnConcepts, total: totalConcepts }) : null;
+  })();
+  const tip = organizationFolder ? (folderIsEmpty ? null : t('stage.organizationTip')) : t('stage.tip');
+  /* Names that arrive while the folder is shown replace its count by a swap, so they are a picture of their own. */
+  const namesAwaited = organizationFolder !== null && organizationFolder.jobNames === null;
   return (
     <StageFrame
       state={state}
       attributes={{ 'data-stage-folder': key }}
-      labelledBy="door-stage-title"
-      spec={{ key: `folder:${key}`, compose: composeRecord }}
+      labelledBy={organizationFolder ? undefined : 'door-stage-title'}
+      ariaLabel={organizationFolder ? [record.name, folderCountsLabel(counts, tSwitch), ...organizationFolderWords(organizationFolder)].join(' · ') : undefined}
+      spec={{ key: `folder:${key}${namesAwaited ? ':counted' : ''}`, compose: composeRecord }}
       header={
         /* Keyed by folder, so its words arrive with its picture rather than frames ahead of it. */
         <div key={key} className="door-stage-facts grid min-w-0 gap-0.5">
@@ -286,9 +312,9 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
         <>
           <div key={key} className="door-stage-facts grid gap-1">
             {footnote ? <p data-testid="door-stage-footnote" className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">{footnote}</p> : null}
-            {organizationNote ? null : <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />}
+            {organizationFolder ? null : <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />}
           </div>
-          <p className="text-label text-[color:var(--color-text-tertiary)]">{t('stage.tip')}</p>
+          {tip ? <p className="text-label text-[color:var(--color-text-tertiary)]">{tip}</p> : null}
         </>
       }
     />

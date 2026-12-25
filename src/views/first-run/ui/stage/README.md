@@ -26,6 +26,14 @@ The door's right pane. One picture fills it at every window size:
   with no halo. The folder's kind badge (Code or FDE) is the vault's own count
   (`VaultContents`: any folder with documents that is not an organization
   folder is Code), so a folder counted for the first time gains it then.
+- **An organization folder:** its hub with a line to one plain dot and name for
+  each taught job, 12 rows at most, and its documents as one counted disc at the
+  left (`organizationFolderScene`). A job is not a concept, so it wears no kind's
+  mark, and no light walks: the lines have no order. Where the box is narrow the
+  disc gives way first, then the lines, and a name is cut last. `DoorStage.tsx`
+  says the names in the stage's label, since the drawing is hidden from a screen
+  reader. Names that arrive while it is shown are a picture of their own, so they
+  replace the count by a swap.
 - **A starter's Preview, its creation step or the Code question:** what that
   starter makes. Code lifts concepts out of files (`codeScene`), FDE fills the
   seven type folders with documents (`organizationScene`), Empty grows one of

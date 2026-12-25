@@ -52,7 +52,12 @@ const LABEL_CLASS: Record<LabelStep, string> = {
   hub: 'text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]',
   major: 'text-body text-[color:var(--color-text-secondary)]',
   minor: 'text-label text-[color:var(--color-text-tertiary)]',
+  job: 'text-title leading-title text-[color:var(--color-text-primary)]',
+  place: 'text-body text-[color:var(--color-text-secondary)]',
+  disc: 'text-body leading-[18px] text-[color:var(--color-text-secondary)]',
 };
+/** The rest of the jobs, as a number, stands quieter than a name. */
+const MORE_CLASS = 'text-body text-[color:var(--color-text-tertiary)]';
 
 function cssVariables(values: Record<`--${string}`, string | number>): CSSProperties {
   return values as CSSProperties;
@@ -218,10 +223,13 @@ const SceneLayer = memo(function SceneLayer({
             key={`label-${node.id}`}
             data-scene-label={node.id}
             data-plated={plated.has(node.id) || undefined}
-            className={`door-scene-label absolute whitespace-nowrap rounded-chip ${plated.has(node.id) ? 'bg-[color:var(--door-stage-surface)]' : ''} ${node.labelSide === 'right' || node.labelSide === 'left' ? '' : '-translate-x-1/2'} ${LABEL_CLASS[labelStep(node)]}`}
+            title={node.labelRoom === undefined ? undefined : node.label ?? undefined}
+            className={`door-scene-label absolute whitespace-nowrap rounded-chip ${plated.has(node.id) ? 'bg-[color:var(--door-stage-surface)]' : ''} ${node.labelSide === 'right' || node.labelSide === 'left' ? '' : '-translate-x-1/2'} ${node.shape === 'more' ? MORE_CLASS : LABEL_CLASS[labelStep(node)]} ${node.labelRoom === undefined ? '' : 'pointer-events-auto'}`}
             style={{ ...cssVariables({ '--at': node.labelAt ?? node.at + 2 }), left: `${(node.labelSide === 'right' || node.labelSide === 'left' ? box.left : node.x).toFixed(1)}px`, top: `${box.top.toFixed(1)}px`, paddingInline: LABEL_PAD_PX }}
           >
-            {node.label}
+            {node.labelRoom === undefined ? node.label : <span className="block truncate" style={{ maxWidth: node.labelRoom }}>{node.label}</span>}
+            {node.count === undefined ? null : <span className="ml-1.5 text-label tabular-nums text-[color:var(--color-text-quaternary)]">{node.count}</span>}
+            {node.note ? <span className="absolute top-full mt-1 truncate text-[color:var(--color-text-tertiary)]" style={{ left: LABEL_PAD_PX, maxWidth: node.labelRoom }}>{node.note}</span> : null}
           </span>
         ) : null;
       })}
@@ -510,6 +518,7 @@ function SceneMark({ node }: { node: SceneNode }) {
     case 'project':
       return (
         <>
+          {node.ground === undefined ? null : <circle r={node.ground.toFixed(1)} fill="var(--color-overlay-1)" />}
           <polygon points={hexagonPoints(halfWidth)} {...paint} />
           <circle r={Math.max(2.2, halfWidth * 0.14)} fill={node.hub ? 'var(--door-stage-ink)' : 'var(--door-stage-node)'} />
         </>
@@ -552,6 +561,17 @@ function SceneMark({ node }: { node: SceneNode }) {
       );
     case 'speck':
       return <circle r={halfWidth} fill="var(--door-stage-node)" />;
+    case 'job':
+      return node.ghost ? <circle r={halfWidth} {...paint} /> : <circle r={halfWidth} fill="var(--color-text-secondary)" />;
+    case 'more':
+      return null;
+    case 'documents':
+      return (
+        <>
+          <circle r={halfWidth.toFixed(1)} fill="var(--color-overlay-1)" />
+          <path d={node.dots?.path} {...(node.dots?.filled ? { fill: 'var(--color-text-quaternary)' } : { fill: 'none', stroke: 'var(--door-stage-node)', strokeWidth: 1.5 })} />
+        </>
+      );
     default:
       return <circle r={halfWidth} fill="var(--door-stage-surface)" stroke="var(--door-stage-edge-main)" strokeWidth={1.25} />;
   }

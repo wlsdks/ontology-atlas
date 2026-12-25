@@ -640,17 +640,25 @@ describe('FirstRunPage', () => {
       tauriFsMocks.tauriVaultPathExists.mockImplementation(async () => true);
     });
 
-    it('counts a customer folder in its own documents and sources, on its row and on the stage', async () => {
-      mocks.vault.recentVaults = [{ ...folder('acme'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 1, taughtJobCount: 0, sourceCount: 2 }, { ...folder('older'), folderKind: 'fde', conceptCount: 0 }, { ...folder('shop'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 0, taughtJobCount: 2, sourceCount: 0 }];
+    it('counts an organization folder in its own things on its row, and the stage says them and the jobs by name', async () => {
+      mocks.vault.recentVaults = [{ ...folder('acme'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 1, taughtJobCount: 0, sourceCount: 2 }, { ...folder('older'), folderKind: 'fde', conceptCount: 0 }, { ...folder('shop'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 0, taughtJobCount: 2, taughtJobNames: ['Replies', 'quotes'], sourceCount: 0 }, { ...folder('new'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 0, taughtJobCount: 0, taughtJobNames: [], sourceCount: 4 }];
       mocks.vault.awaitingVaultChoice = true;
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
 
       render(<FirstRunPage />);
       const counts = (await screen.findAllByTestId('recent-vault-count')).map((count) => count.textContent);
-      expect(counts).toEqual(['1organizationUnit:{"count":1}', '—', '2jobUnit:{"count":2}']);
-      await waitFor(() => expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('organizationContents:{"documents":1,"jobs":0,"sources":2}'));
+      expect(counts).toEqual(['1organizationUnit:{"count":1}', '—', '2jobUnit:{"count":2}', '0jobUnit:{"count":0}']);
+      const stage = screen.getByTestId('door-stage');
+      await waitFor(() => expect(stage).toHaveAccessibleName('acme · organizationContents:{"documents":1,"jobs":0,"sources":2}'));
+      expect(screen.queryByTestId('door-stage-footnote')).toBeNull();
       fireEvent.focus(screen.getAllByTestId('recent-vault-open')[1]!);
       expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('contentsUncounted');
+      // The drawing is hidden from a screen reader, so the stage's name says the jobs, in the order drawn.
+      fireEvent.focus(screen.getAllByTestId('recent-vault-open')[2]!);
+      expect(stage).toHaveAccessibleName('shop · taughtContents:{"documents":0,"jobs":2,"sources":0} · quotes · Replies');
+      fireEvent.focus(screen.getAllByTestId('recent-vault-open')[3]!);
+      expect(stage).toHaveAccessibleName('new · organizationContents:{"documents":0,"jobs":0,"sources":4} · noJob · noJobNext');
+      expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('stage.sources:{"count":4}');
     });
 
     it('puts Open first with the list beside Browse, and the stage follows the row the pointer is on', async () => {
