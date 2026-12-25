@@ -15,7 +15,7 @@
  * have them and the command that runs them, which CI and `checks:changed` use.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { accessSync, constants as fsConstants, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { constants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,30 @@ export function nextestInstalled(result) {
 export function nextestArgs(argv) {
   const extra = argv[0] === '--' ? argv.slice(1) : argv;
   return ['nextest', 'run', '--manifest-path', MANIFEST, ...extra];
+}
+
+/** Apple's stand-in for the Git of its developer tools: it finds that one and starts it, on every call. */
+const LAUNCHER = '/usr/bin/git';
+
+/**
+ * `env` with the Git behind Apple's launcher first on its PATH, so that a test's Git starts once and
+ * not twice. As it was wherever another Git comes first, or the launcher does not say what it starts.
+ */
+export function withGitItself(env, { launcher = LAUNCHER, platform = process.platform } = {}) {
+  if (platform !== 'darwin') return env;
+  const first = (env.PATH ?? '').split(path.delimiter).map((folder) => path.join(folder, 'git')).find(starts);
+  if (first !== launcher) return env;
+  const folder = spawnSync(launcher, ['--exec-path'], { env, encoding: 'utf8' }).stdout?.trim();
+  return folder && starts(path.join(folder, 'git')) ? { ...env, PATH: `${folder}${path.delimiter}${env.PATH}` } : env;
+}
+
+function starts(file) {
+  try {
+    accessSync(file, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Runs `command` to its end and resolves its exit code. */
@@ -83,7 +107,7 @@ async function main(argv) {
       // nextest too, and one more from here would make nextest kill its tests at once. A run that still
       // waits for its slot has nothing to clean up, so a stop ends it.
       for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
-      return run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit', env });
+      return run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit', env: withGitItself(env) });
     });
   } catch (error) {
     console.error(`[rust:test] cannot start cargo: ${error.message}`);
