@@ -121,6 +121,10 @@ fn register_operations<R: tauri::Runtime>(
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     git::operations::register(catalogue, &git::reads::Reads::of(app));
     vault::operations::register(catalogue, &vault::reads::Reads);
+    acp::operations::register(
+        catalogue,
+        &acp::session::hosted_agents::HostedAgents::of(app),
+    );
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),
@@ -373,6 +377,7 @@ pub fn run() {
             vault::launch::initialize(app_data.as_deref(), |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
+            work_status::build_output::watch_from_now_on(app.handle());
             if let Some(store) = app_data {
                 let accounts = agent_accounts::Accounts::of_the_app();
                 accounts.keep_in(&store.join("agent-accounts"));
@@ -500,8 +505,6 @@ pub fn run() {
             acp::session::acp_fix_agent_start,
             acp::session::acp_send,
             acp::session::acp_stop,
-            acp::session::acp_permission_verdict,
-            acp::session::acp_command_verdict,
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,

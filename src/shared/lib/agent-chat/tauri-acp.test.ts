@@ -32,43 +32,13 @@ vi.mock('@tauri-apps/api/event', () => ({
   },
 }));
 
-import { acpPermissionVerdict, listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
+import { listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
 
 type SessionChannel = { onmessage: (event: unknown) => void };
 
 afterEach(() => {
   mocks.invoke.mockReset();
   mocks.isTauri.mockReturnValue(false);
-});
-
-describe('tauri ACP permission decision bridge', () => {
-  it('on the web it does not auto-allow paths it cannot decide', async () => {
-    expect(await acpPermissionVerdict('acp-session', '/vault/notes.md')).toBe('ask');
-    expect(mocks.invoke).not.toHaveBeenCalled();
-  });
-
-  it('hands Rust only the native session ID, not the root the screen picked', async () => {
-    mocks.isTauri.mockReturnValue(true);
-    mocks.invoke.mockResolvedValue('allow-inside-vault');
-
-    await expect(acpPermissionVerdict('acp-1-999', '/vault/notes.md')).resolves.toBe(
-      'allow-inside-vault',
-    );
-    expect(mocks.invoke).toHaveBeenCalledWith('acp_permission_verdict', {
-      sessionId: 'acp-1-999',
-      filePath: '/vault/notes.md',
-    });
-  });
-
-  it.each([
-    ['allow-inside-vault-hidden', 'allow-inside-vault-hidden'],
-    ['allow-inside-vault-maybe', 'ask'],
-    [null, 'ask'],
-  ])('passes the hidden verdict through and turns an unknown answer %j into ask', async (answer, expected) => {
-    mocks.isTauri.mockReturnValue(true);
-    mocks.invoke.mockResolvedValue(answer);
-    await expect(acpPermissionVerdict('acp-1-999', '/vault/.git/config')).resolves.toBe(expected);
-  });
 });
 
 describe('runtime login checks are shared between screens', () => {

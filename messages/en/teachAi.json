@@ -11,7 +11,8 @@
     "atWork": "{job}, {done} of {of} done",
     "progress": "{done} of {of}",
     "new": "New job",
-    "all": "Jobs {count}"
+    "all": "Jobs {count}",
+    "menu": "{job} menu"
   },
   "first": {
     "question": "Which job should it learn?",
@@ -42,6 +43,9 @@
   "rules": {
     "count": "Rules {count}",
     "first": "First description",
+    "add": "Add a rule",
+    "addPlaceholder": "For example: under $50, delivery is $3",
+    "addedAbout": "Added by hand",
     "correct": "Correct",
     "correctOne": "Correct: {words}",
     "signed": "{name}, {day}",
@@ -145,8 +149,59 @@
     "press": "Undo",
     "done": "Undone",
     "changedSince": "The file changed since, so nothing was undone.",
-    "failed": "It could not be undone, and nothing was changed."
+    "failed": "It could not be undone, and nothing was changed.",
+    "renamed": "Renamed",
+    "removed": "Job removed",
+    "removedLine": "Removed job",
+    "letGo": "Close Undo"
   },
   "keepFailed": "It was not kept. Your text is still here. {reason}",
-  "saveFailed": "It was not saved. {reason}"
+  "saveFailed": "It was not saved. {reason}",
+  "name": {
+    "press": "Rename",
+    "label": "Job name",
+    "confirm": "Rename",
+    "taken": "Another job already has this name."
+  },
+  "remove": {
+    "press": "Remove job",
+    "question": "Remove “{job}”?",
+    "rulesAndResults": "Its {count, plural, one {# rule} other {# rules}} and results go too.",
+    "rules": "Its {count, plural, one {# rule goes} other {# rules go}} too.",
+    "wordsAndResults": "What you wrote and the results go too.",
+    "words": "What you wrote goes too.",
+    "unread": "{count, plural, one {# part} other {# parts}} of its file that could not be read will go too.",
+    "atWork": "The work under way stops.",
+    "undoable": "You can undo this right after.",
+    "file": "This deletes the file {path}.",
+    "confirm": "Remove",
+    "failed": "It was not removed. {reason}",
+    "changed": "It was not removed: its file changed meanwhile. Look at what changed, then remove it again.",
+    "unsaved": "It was not removed: its file has text you have not saved. Save it in Documents first."
+  },
+  "copy": {
+    "press": "Copy all rules",
+    "done": "Rules copied",
+    "doneWithout": "{count, plural, one {Copied without # part that could not be read} other {Copied without # parts that could not be read}}",
+    "after": "Paste them into another AI chat. Later changes do not follow.",
+    "failed": "They were not copied. {reason}",
+    "lead": "These are the rules we decided. Follow them. Do not guess a fact or a decision they do not hold: leave it as [ ] in the answer, then ask what has to be decided. (Copied {day})",
+    "question": "Question",
+    "decidedBy": "Decided by",
+    "day": "Day"
+  },
+  "talk": {
+    "press": "Hand over in a conversation",
+    "when": "For a file, such as a spreadsheet",
+    "name": "Conversation",
+    "unsent": "Not sent",
+    "writing": "Writing",
+    "asks": "Waiting for your permission",
+    "answered": "Answered",
+    "ended": "Stopped",
+    "failed": "Something went wrong",
+    "line": "Do the job “{job}” by its rules. What the rules do not say, do not guess, not even whether it is possible: leave it as [ ] and ask me.",
+    "knows": "Claude in this folder follows the rules when you name the job.",
+    "files": "Put the file in this folder and type its name below. Phone and card numbers are not hidden here."
+  }
 }

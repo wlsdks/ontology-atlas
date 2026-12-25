@@ -9,7 +9,7 @@ import {
   withCopied, withFilled, withOpened, wordsInBlank, type JobWork, type Settled,
 } from './job-work';
 import { copiedText } from './result-text';
-import { TeachFolder, type TeachCalls } from './teach-folder';
+import { JobNameTaken, TeachFolder, type TeachCalls } from './teach-folder';
 
 const waitFor = (check: () => void) => vi.waitFor(check, { interval: 1 });
 
@@ -21,6 +21,7 @@ vi.mock('@/shared/lib/preferences/taught-job-preference', () => ({
   readTaughtJobPreference: () => preference,
   keepSignature: (_: string, signs: string | null) => { preference.signs = signs; },
   noteJobSplit: (_: string, path: string, isSplit: boolean) => { preference.split = [...preference.split.filter((other) => other !== path), ...(isSplit ? [path] : [])]; },
+  forgetJob: (_: string, path: string) => { preference.used = preference.used.filter((other) => other !== path); preference.split = preference.split.filter((other) => other !== path); },
   noteJobUsed: (_: string, path: string) => { preference.used = [path, ...preference.used.filter((other) => other !== path)]; },
 }));
 
@@ -69,6 +70,7 @@ function stage(files: Record<string, string[]> = {}) {
       files[path].pop();
       if (files[path].length === 1) delete files[path];
     },
+    renamed: (_, jobPath, name) => ok({ name, before: jobPath, after: name }),
     turn: (request, reports, signal) => new Promise<void>((resolve) => {
       const over = (end: Parameters<typeof reports.onEnd>[0]) => { reports.onEnd(end); resolve(); };
       signal.addEventListener('abort', () => over({ outcome: 'stopped' }));
@@ -247,6 +249,13 @@ describe('an answer', () => {
     await waitFor(() => expect(work()).toMatchObject({ run: null, left: [], failed: false }));
     expect(work().cases.map(({ result }) => result?.text)).toEqual(['A', 'b', 'C', 'd']);
     expect(turns).toHaveLength(2);
+  });
+
+  it('does the latest cases again after a rule no case asked for, and takes it back with its words', async () => {
+    const { folder, work, turn } = await tried();
+    const kept = await folder.keep(work().id, { kind: 'add', about: 'Added by hand', words: 'Delivery is $3' }, OWNER);
+    expect(numbersOf(await turn(1))).toEqual([1, 2]);
+    expect(kept).toMatchObject({ typed: { key: 'add', words: 'Delivery is $3' } });
   });
 
   it('counts each case of a run once, also through a redo on top of a redo, a stop and going on', async () => {
@@ -1173,5 +1182,96 @@ describe('a job in use', () => {
     await folder.undo(kept!);
     expect(work()).toMatchObject({ panel: null, drafts: { 'ask:tax': 'It is included.' } });
     expect(work().drafts).not.toHaveProperty([`correct:${kept!.rule}`]);
+  });
+});
+
+describe('a job itself', () => {
+  const three = async () => {
+    preference.used = ['A', 'B', 'C'];
+    const set = stage({ A: ['a'], B: ['b'], C: ['c'] });
+    await set.folder.arrive();
+    const names = () => set.folder.get().works!.map(({ name }) => name);
+    const idOf = (name: string) => set.folder.get().works!.find((work) => work.name === name)!.id;
+    return { ...set, names, idOf };
+  };
+
+  it('gets no name another job has, also one nothing is kept of, and its own again is no change', async () => {
+    const { folder, idOf } = await three();
+    await expect(folder.askRename(idOf('A'), ' b ')).rejects.toBeInstanceOf(JobNameTaken);
+    expect(await folder.askRename(idOf('A'), ' A ')).toBeNull();
+    expect(await folder.askRename(idOf('A'), '  ')).toBeNull();
+    expect(await folder.askRename(idOf('A'), 'Orders ')).toEqual({ workId: idOf('A'), from: 'A', to: 'Orders', file: { path: 'A', before: 'A', after: 'Orders' } });
+    expect(folder.work(idOf('A'))!.name).toBe('A');
+
+    const { folder: other, work } = await tried();
+    expect(await other.askRename(work().id, 'Orders')).toMatchObject({ to: 'Orders', file: null });
+  });
+
+  it('taken out opens the one after it, else the one before, and put back it stands where it stood', async () => {
+    const { folder, files, names, idOf } = await three();
+    const taken: [string, string | null][] = [['B', 'C'], ['C', 'A'], ['A', null]];
+    const removals = [];
+    for (const [name, next] of taken) {
+      await folder.open(idOf(name));
+      delete files[name];
+      removals.push(folder.takeOut(idOf(name))!);
+      expect(folder.get().open && folder.work(folder.get().open!)!.name).toBe(next);
+      expect(preference.used).not.toContain(name);
+    }
+    expect(names()).toEqual([]);
+    for (const removal of removals.reverse()) {
+      files[removal.work.name] = ['x'];
+      await folder.putBack(removal);
+      expect(folder.get().open).toBe(removal.work.id);
+    }
+    expect(names()).toEqual(['A', 'B', 'C']);
+    expect(preference.used[0]).toBe('B');
+  });
+
+  it('keeps its conversation when its file goes, and says that a turn it was taken out in has ended', async () => {
+    const { folder, files, idOf } = await three();
+    const talk = { nonce: 1, sessionId: 's1', state: 'writing' } as const;
+    const id = idOf('B');
+    folder.update(id, (work) => ({ ...work, talk }));
+    const [file] = [files.B!];
+    delete files.B;
+    await folder.reread();
+    expect(folder.work(id)).toMatchObject({ file: 'gone', talk });
+    const removal = folder.takeOut(id)!;
+    files.B = file;
+    await folder.putBack(removal);
+    expect(folder.work(id)!.talk).toEqual({ ...talk, state: 'ended' });
+  });
+
+  it('taken out while it works stops, and comes back with its results, its words and what was left', async () => {
+    const { folder, files, turn, work } = await pasted(['one', 'two']);
+    const run = await turn(0);
+    run.say({ cases: [result(1, 'done')] });
+    await waitFor(() => expect(work().cases[0]!.result).not.toBeNull());
+    folder.update(work().id, (now) => ({ ...now, field: 'half typed' }));
+    const { id } = work();
+    delete files.Quotes;
+    const removal = folder.takeOut(id)!;
+    expect(run.signal.aborted).toBe(true);
+    expect(folder.get()).toMatchObject({ works: [], open: null });
+    expect(preference.split).toEqual([]);
+    files.Quotes = ['Write quotes'];
+    await folder.putBack(removal);
+    expect(work()).toMatchObject({ id, file: 'there', field: 'half typed', run: null, left: [2], split: true });
+    expect(work().cases.map((one) => one.result?.text)).toEqual(['done', undefined]);
+    expect(preference.split).toEqual(['Quotes']);
+  });
+
+  it('is not brought back by a list that was read while its file stood', async () => {
+    const { folder, calls, names, idOf, files } = await three();
+    let answer = () => {};
+    const { jobs } = calls;
+    calls.jobs = (root) => { const old = jobs(root); return new Promise((resolve) => { answer = () => void old.then(resolve); }); };
+    const reading = folder.reread();
+    delete files.A;
+    folder.takeOut(idOf('A'));
+    answer();
+    await reading;
+    expect(names()).toEqual(['B', 'C']);
   });
 });

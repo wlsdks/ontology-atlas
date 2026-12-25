@@ -52,11 +52,11 @@ account. Pass: nothing missed.
 
 ## The choices
 
-**Chats sign in for themselves, in Agents** (slice 1). This overturns `e0c8ea7b` and the two sign-in records of 2026-09-08. A
-chat without a sign-in has one sentence, `inAgents.why`, and one button, `inAgents.open`. In Agents the row `chatRow` offers
-every way the tool offers (`ownSignIn`) and picks none. The words typed in the chat, past chats and the terminal's sign-in
-stay. The copy is deleted, never signed out, since it is the terminal's own. The row in Agents reads "Claude" and a chat
-"Claude Agent", the names Anthropic allows for what is built on the Agent SDK; the program stays "Claude Code".
+**Chats sign in for themselves** (slice 1). This overturns `e0c8ea7b` and the two sign-in records of 2026-09-08. The price is
+one sign-in, on Claude's row in Agents (`ownSignIn`), before any browser opens; the typed words, past chats and the terminal's
+sign-in stay. Nobody signs in inside a chat: it says so and leads to that row (`inAgents`). The row offers the ways that sign in Atlas's own folder and nothing else, and picks none; Anthropic Console, which signs in the whole computer, is made in a terminal. The copy is deleted,
+never signed out, since it is the terminal's own. What is built on the Agent SDK may be called "Claude Agent", or "Claude" in
+a menu of agents, so the row in Agents reads "Claude" and a chat "Claude Agent". The program stays "Claude Code".
 
 **Accounts are rows with a radio.** The filled one opens new tasks: one for all agents, so choosing Codex's empties Claude's.
 A project with an account of its own is named on that account's row (`usedIn`, `usedInMany`). A green dot with an address
@@ -123,8 +123,9 @@ asks once. In a task the folder must also hold its conversation. Another account
 
 The words are in `messages/{en,ko}`: `agents.json` (`accounts`), `workStatus.json` (`taskAccount`) and `agentSetup.json`
 (`inAgents`, `ownSignIn`); Japanese and Chinese are drafts. The box takes `switched`, `before` and `keyUsed` from `accounts`,
-and usage in Agents takes `limitFigure`, `resets` and `asOf` from `navRail.usage`, so that a limit has one name. Slice 2 makes
-`agents.workspace.agents` "Agents" and `agents.chat.showNotHere` "{count} other agents".
+and usage in Agents takes `limitFigure`, `resets` and `asOf` from `navRail.usage`, so that a limit has one name. Slice 1
+rewrites the lines that say a Claude chat uses the terminal's sign-in, and those that call the chat Claude Code. The redrawn page made
+`agents.workspace.agents` "Agents" and `agents.chat.others` "{count} other agents".
 
 An account taken off by mistake is put back (`putBack`); its folder was not touched. One a running task uses cannot be taken
 off (`inUse`). `signOut` is only for Atlas's folders, after one question, by the tool's own command; the conversations stay.
@@ -133,7 +134,7 @@ off (`inUse`). `signOut` is only for Atlas's folders, after one question, by the
 
 | Slice | True when it lands | Checks, all new |
 |---|---|---|
-| 1 Chats sign in for themselves | Atlas copies no Claude sign-in and ends no sign-in question halfway | From a home whose chats used a copy: the chat leads to Agents, no browser opens before a way is chosen there, the typed words are still in the chat, the terminal's keychain item is the same, Atlas's copy is gone |
+| 1 Chats sign in for themselves | Atlas copies no Claude sign-in and ends no sign-in question halfway | From a home whose chats used a copy: the chat leads to Agents, the typed words wait there and Send sends them after it, the terminal's keychain item is the same, Atlas's copy is gone |
 | 2 Who is signed in | Agents shows `computer`, its address or key, and the program | With a planted alias, slow shell file, key and missing program, the row says what a terminal of Work then shows. Ten openings in a minute ask once. A stand-in that answers after 8 s finishes, also when Atlas quits at 2 s |
 | 3 Accounts in use | Folders used in place; the project's account; another for one task; Work sees their sessions | Criteria 1 to 3 |
 | 4 Usage | Each Claude account shows its two limits, in Agents and in Work | With a made-up sign-in and a stand-in service: both figures and times arrive after one answer, on the right one of two accounts. The person's own line, from their settings and from the project's, prints what it prints without Atlas. An alias with `--settings` keeps all of it. No other field of the status line's data is kept, and no request of Atlas's own leaves |
@@ -202,11 +203,32 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
 
 ## Revisions
 
-- 2026-12-25: after the research, the end of copied sign-ins became slice 1. Then approved.
-- 2026-12-25: slice 1 built (`cbd5ffbb`). Where an organization sets Bedrock, Vertex or Foundry, no question comes.
-- 2026-12-25: the owner moved every sign-in to Agents, so the chat's card went, and asked for usage, now slice 4.
-- 2026-12-25: the owner approved reading `statusLine` and keeping the last figures. The Rust side and the link of slices 2 to 4
-  are built (`faba1f0b`, `276d65d0`, `15542cd2`); no screen is joined yet. A changed `statusLine` shows from the next agent on.
+- 2026-12-25: after the research, the end of copied sign-ins became slice 1 and Codex kept one account. Then approved, and
+  brought to the accepted pictures: rows with a radio, no name asked first, `repick`.
+- 2026-12-25: slice 1 built (`cbd5ffbb`). The three rows are flags of `claude auth login`, which has none for Bedrock, Vertex or
+  Foundry: an organization that sets one for the whole computer gets no card. Two things the plan had not listed: the
+  Settings line on what stays on this computer (`settingsMenu.runtimes.diskNote`) also said that chats use the terminal's
+  sign-in, and automations did not look again after a sign-in until Atlas restarted. A Claude never used in Atlas keeps the
+  setup card, whose install now ends at the same three rows.
+- 2026-12-25: the owner saw the built card in the chat and moved signing in to Agents. The chat and the setup card beside it end
+  in one button to Claude's row, the words typed wait for the person's own Send, and that row has Sign out.
+- 2026-12-25: a security review took Anthropic Console out of the ways to sign in inside Atlas. `claude auth login --console`
+  stores its sign-in outside Atlas's folder, so Sign out here did not undo it and it can end the computer's subscription sign-in.
+  One made in a terminal still works for chats. Sign out now asks again before it says anything, and is not offered
+  while the computer's own sign-in answers. A sign-in in Atlas's folder without the mark of one made in Atlas is not used, and stays until
+  the person presses a sign-in: that deletes it first, since `claude` could sign it out and it may be the terminal's, or starts none. A
+  waiting chat opens whenever Agents finds Claude signed in, also from a terminal. Slice 3 has to decide on `consoleWarn` again.
+- 2026-12-25: the Agents page was redrawn before slice 2, since a card per fact left no place for accounts. A list on the frame's
+  ground, one page of lines, and a section per question. Built first: the chat's section with every state of slice 1, and Details,
+  which took Check connection, the website and Remove. The section of the accounts new tasks open with comes with slice 2.
+  Taken out: the setup steps, the logos, the page's introduction and the card that repeated the MCP tab.
+- 2026-12-25: with an Anthropic Console sign-in on the computer and a plan signed in inside Atlas, `claude` uses the plan. The row
+  had said that chats use the computer's and hid Sign out; it now says that the computer has one, and offers Sign out whenever Atlas's
+  folder holds a sign-in. A sign-in there without the mark asks for a sign-in also when the computer has its own, as the chats do, and the
+  press deletes it as a file too, on Windows and Linux as on the Mac.
+- 2026-12-25: the owner asked for usage, now slice 4, and approved reading `statusLine` and keeping the last figures. The Rust
+  side and the link of slices 2 to 4 are built (`faba1f0b`, `276d65d0`, `15542cd2`); no screen is joined yet. A changed
+  `statusLine` shows from the next agent on.
 - 2026-12-25: a review found that a shell function which picks the folder opened another account than the one shown. Now the
   person's shell comes first (`14172c8d`): no address, no usage and no choice there. Figures count only from a terminal opened
   after the last change of the sign-in, and Continue needs the conversation in the account's folder.

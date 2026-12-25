@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { announceAcpRuntimesChanged, announceAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 
 import { keptPanels } from '../model/kept-panels';
@@ -25,11 +26,10 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
 const AUTH = 'Internal error: Failed to authenticate: OAuth session expired';
 const calls: string[] = [];
 
-function answerNative(signIn: () => Promise<string>, repair: () => Promise<unknown> = async () => [{ id: 'login', state: 'ok' }]) {
+function answerNative(signIn: () => Promise<string>) {
   native.invoke = async (command) => {
     calls.push(command);
     if (command === 'acp_setup_plan') return { facts: { signIn: await signIn() } };
-    if (command === 'acp_repair') return repair();
     return null;
   };
 }
@@ -78,9 +78,9 @@ async function reopenAtPrompt(initializes: number) {
   await waitFor(() => expect(count('session/prompt')).toBe(initializes));
 }
 
-const errorButtons = () => [...screen.getByTestId('acp-chat-error').querySelectorAll('button')]
+const errorButtons = () => [...screen.getByTestId('acp-chat-error').querySelectorAll<HTMLElement>('a, button')]
   .map((button) => button.dataset.testid)
-  .filter((id) => id === 'acp-chat-error-retry' || id === 'acp-chat-error-sign-in');
+  .filter((id) => id === 'acp-chat-error-retry' || id === 'connect-in-agents');
 
 describe('an answer that failed', () => {
   it('leaves the question in the box and the thread on screen, through two failures and a retry each', async () => {
@@ -285,126 +285,43 @@ describe('a Claude sign-in that ended', () => {
     await failWith(AUTH);
   }
 
-  it('leads with Sign in for a sign-in made in Atlas, then reopens the chat by itself without sending', async () => {
+  it('leads to Agents for a sign-in made in Atlas, then reopens the chat once signed in there, sending nothing', async () => {
     answerNative(async () => 'app');
     await failSignedOut();
-    await waitFor(() => expect(errorButtons()).toEqual(['acp-chat-error-sign-in', 'acp-chat-error-retry']));
+    await waitFor(() => expect(errorButtons()).toEqual(['connect-in-agents', 'acp-chat-error-retry']));
     expect(screen.getByTestId('acp-chat-error').textContent).toContain('trouble.auth.hintApp trouble.auth.kept');
-    fireEvent.click(screen.getByTestId('acp-chat-error-sign-in'));
-    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
+    expect(screen.queryByTestId('sign-in-ways')).toBeNull();
+    act(() => announceAcpRuntimesChanged());
+    act(() => announceAcpRuntimesChanged('codex-acp'));
+    expect(count('initialize'), 'only this agent\'s sign-in opens it').toBe(1);
+    act(() => announceAcpRuntimesChanged('claude-acp'));
     await reopenAt(2);
     expect(count('session/prompt')).toBe(1);
     expect(box().value).toBe('What is a refund?');
     expect(screen.queryByTestId('acp-chat-error')).toBeNull();
-
-    fireEvent.click(screen.getByTestId('acp-chat-send'));
-    await waitFor(() => expect(count('session/prompt')).toBe(2));
-    await failWith(AUTH);
-    expect(screen.queryByTestId('agent-doctor'), 'the check the first sign-in ended with').toBeNull();
   });
 
-  it('stays on the card when the sign-in did not finish', async () => {
-    answerNative(async () => 'signed-out', () => Promise.reject(new Error('repair-failed:sign-in')));
+  it('reopens once Agents finds a sign-in made in a terminal, and again only when it finds one again', async () => {
+    answerNative(async () => 'app');
     await failSignedOut();
-    await waitFor(() => expect(errorButtons()[0]).toBe('acp-chat-error-sign-in'));
-    fireEvent.click(screen.getByTestId('acp-chat-error-sign-in'));
-    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
-    await screen.findByTestId('acp-chat-sign-in-failed');
+    act(() => announceAgentReady('codex-acp'));
     expect(count('initialize')).toBe(1);
-    expect(errorButtons()).toHaveLength(2);
+    act(() => announceAgentReady('claude-acp'));
+    await reopenAt(2);
+    expect(count('session/prompt')).toBe(1);
+    act(() => announceAgentReady('claude-acp'));
+    expect(count('initialize'), 'a chat that is open stays as it is').toBe(2);
   });
 
-  describe('given up in the browser', () => {
-    /** As Rust does it: while the sign-in waits no chat finds one, and ending it ends the press that made it. */
-    async function signInWaiting() {
-      let end: (() => void) | null = null;
-      answerNative(async () => 'computer', () => new Promise((_, reject) => { end = () => reject(new Error('repair-failed:sign-in')); }));
-      const answered = native.invoke!;
-      native.invoke = async (command, args) => {
-        if (command === 'acp_setup_stop_sign_in') end?.();
-        return answered(command, args);
-      };
-      await failSignedOut();
-      fireEvent.click(await screen.findByTestId('acp-chat-error-sign-in'));
-      fireEvent.click(screen.getByTestId('sign-in-way-plan'));
-      return screen.findByTestId('acp-chat-error-cancel-sign-in');
-    }
-
-    it('goes back to the card on Cancel, which is not a sign-in that failed', async () => {
-      fireEvent.click(await signInWaiting());
-      await waitFor(() => expect(screen.getByTestId('acp-chat-error-sign-in')).toBeEnabled());
-      expect(calls.filter((command) => command === 'acp_setup_stop_sign_in')).toHaveLength(1);
-      expect(screen.queryByTestId('acp-chat-error-cancel-sign-in')).toBeNull();
-      expect(screen.queryByTestId('acp-chat-sign-in-failed')).toBeNull();
-      expect(screen.queryByTestId('agent-doctor-failure')).toBeNull();
-      expect(count('initialize'), 'a cancel starts nothing').toBe(1);
-    });
-
-    it('while it waits, leaves its own Cancel the one way out, and says that the chat goes on by itself', async () => {
-      const cancel = await signInWaiting();
-      const card = screen.getByTestId('acp-chat-error');
-      const lit = [...card.querySelectorAll('button')].filter((button) => !button.disabled);
-      expect(lit).toEqual([cancel]);
-      expect(screen.getByTestId('acp-chat-error-retry')).toBeDisabled();
-      expect(screen.queryByTestId('agent-doctor-scan')).toBeNull();
-      expect(card.textContent).toContain('trouble.auth.kept');
-      expect(card.textContent).not.toContain('trouble.auth.hint');
-      expect(screen.getByTestId('acp-chat-sign-in-waiting')).toHaveTextContent('waiting');
-      expect(screen.getByTestId('acp-chat-error-sign-in')).toHaveTextContent('doctor.signingIn');
-
-      const answered = native.invoke!;
-      native.invoke = (command, args) => (command === 'acp_setup_stop_sign_in' ? new Promise(() => undefined) : answered(command, args));
-      fireEvent.click(cancel);
-      expect(cancel).toBeDisabled();
-      expect(screen.getByTestId('acp-chat-error-sign-in')).toHaveTextContent('trouble.auth.signIn');
-      expect(screen.getByTestId('acp-chat-error-sign-in')).toBeDisabled();
-      expect(screen.queryByTestId('acp-chat-sign-in-waiting')).toBeNull();
-    });
-
-    it('chats again with Cancel, then Try again', async () => {
-      fireEvent.click(await signInWaiting());
-      await waitFor(() => expect(screen.getByTestId('acp-chat-error-retry')).toBeEnabled());
-      fireEvent.click(screen.getByTestId('acp-chat-error-retry'));
-      await reopenAt(2);
-      expect(screen.queryByTestId('acp-chat-error')).toBeNull();
-      expect(box().value).toBe('What is a refund?');
-    });
-
-    it('ends a sign-in that waits on another screen before Try again starts the chat', async () => {
-      answerNative(async () => 'computer');
-      const answered = native.invoke!;
-      let end!: () => void;
-      native.invoke = (command, args) => (command === 'acp_setup_stop_sign_in' ? new Promise((resolve) => { end = () => resolve(null); }) : answered(command, args));
-      await failSignedOut();
-      fireEvent.click(await screen.findByTestId('acp-chat-error-retry'));
-      await waitFor(() => expect(screen.getByTestId('acp-chat-error-retry')).toBeDisabled());
-      expect(count('initialize'), 'no chat finds a sign-in before it ended').toBe(1);
-      await act(async () => end());
-      await reopenAt(2);
-    });
-
-    it('goes on by itself after a sign-in pressed in the check on the card', async () => {
-      answerNative(async () => 'computer');
-      const answered = native.invoke!;
-      native.invoke = async (command, args) => (command === 'acp_diagnose' ? [{ id: 'login', state: 'problem', fixable: true, blocked: false }] : answered(command, args));
-      await failSignedOut();
-      fireEvent.click(await screen.findByTestId('agent-doctor-scan'));
-      fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
-      fireEvent.click(screen.getByTestId('sign-in-way-plan'));
-      await reopenAt(2);
-    });
-
-    it('still starts again when the sign-in could not be ended', async () => {
-      answerNative(async () => 'computer');
-      const answered = native.invoke!;
-      native.invoke = async (command, args) => {
-        if (command === 'acp_setup_stop_sign_in') throw 'sign-in-still-running';
-        return answered(command, args);
-      };
-      await failSignedOut();
-      fireEvent.click(await screen.findByTestId('acp-chat-error-retry'));
-      await reopenAt(2);
-    });
+  it('has the check lead to Agents too, and signs nobody in', async () => {
+    answerNative(async () => 'computer');
+    const answered = native.invoke!;
+    native.invoke = async (command, args) => (command === 'acp_diagnose' ? [{ id: 'login', state: 'problem', fixable: true, blocked: false }] : answered(command, args));
+    await failSignedOut();
+    fireEvent.click(await screen.findByTestId('agent-doctor-scan'));
+    expect(within(await screen.findByTestId('agent-doctor-check-login')).getByTestId('connect-in-agents')).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-doctor-fix-login')).toBeNull();
+    expect(calls).not.toContain('acp_repair');
   });
 
   it('leads with Try again for a sign-in of the whole computer, and names no terminal', async () => {
@@ -413,12 +330,12 @@ describe('a Claude sign-in that ended', () => {
     await failSignedOut();
     await waitFor(() => expect(answer, 'the panel has asked who holds the sign-in').toBeTypeOf('function'));
     await act(async () => answer('computer'));
-    expect(errorButtons()).toEqual(['acp-chat-error-retry', 'acp-chat-error-sign-in']);
+    expect(errorButtons()).toEqual(['acp-chat-error-retry', 'connect-in-agents']);
     expect(screen.getByTestId('acp-chat-error').textContent).toContain('trouble.auth.hint trouble.auth.kept');
   });
 
-  it('says what Reconnect ends, and what became of it after a sign-in that did not finish', async () => {
-    answerNative(async () => 'app', () => Promise.reject(new Error('repair-failed:sign-in')));
+  it('says what Reconnect ends, and what became of it', async () => {
+    answerNative(async () => 'app');
     const answered = native.invoke!;
     native.invoke = async (command, args) => {
       if (command === 'acp_diagnose') return [{ id: 'login', state: 'ok', detail: 'app', fixable: false, blocked: false }];
@@ -428,19 +345,15 @@ describe('a Claude sign-in that ended', () => {
     await failSignedOut();
     fireEvent.click(await screen.findByTestId('agent-doctor-scan'));
     expect((await screen.findByTestId('agent-doctor-reset-note')).textContent).toBe('resetNote');
-    fireEvent.click(screen.getByTestId('acp-chat-error-sign-in'));
-    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
-    await screen.findByTestId('acp-chat-sign-in-failed');
     fireEvent.click(await screen.findByTestId('agent-doctor-reset'));
     await waitFor(() => expect(screen.getByTestId('agent-doctor-failure').dataset.resetError).toBe('busy'));
-    expect(screen.queryByTestId('acp-chat-sign-in-failed')).toBeNull();
   });
 
   it('shows both while the answer is unknown, and moves neither under a hand', async () => {
     let answer!: (holder: string) => void;
     answerNative(() => new Promise((resolve) => { answer = resolve; }));
     await failSignedOut();
-    const retryFirst = ['acp-chat-error-retry', 'acp-chat-error-sign-in'];
+    const retryFirst = ['acp-chat-error-retry', 'connect-in-agents'];
     expect(errorButtons()).toEqual(retryFirst);
     fireEvent.pointerEnter(screen.getByTestId('acp-chat-error').parentElement!);
     await waitFor(() => expect(answer, 'the panel has asked who holds the sign-in').toBeTypeOf('function'));

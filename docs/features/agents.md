@@ -20,44 +20,47 @@ Every rail but the example's draws its tile, **Agent setup** (the Korean and Jap
 keep the shorter agents word, which fits the rail), after a gap below the work loop (decision
 `5b83163d`, 2026-12-21). The tile always opens this page
 and nothing else, and counts an install that finished elsewhere until the page is opened. The
-board of running sessions is another tile, [Monitor](./work-status.md).
+board of running sessions is another tile, [Work](./work-status.md).
 
-The page's tabs are Chat agents, MCP and Models, in the order of
+The page's tabs are Agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and
-`?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects Chat
-agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP for an open folder
+`?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects
+Agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP for an open folder
 whose agents read nothing yet (neither `.mcp.json` nor `.codex/config.toml` connects it), since one
 Connect there lets a coding agent read the map before it works; otherwise, with no folder, for a map
 connected by a command (below), and
-before the folder's config files are read, Chat agents. Doors that ask for a chat agent (the map
+before the folder's config files are read, Agents. Doors that ask for a chat agent (the map
 dock, a chat that failed to launch, Review's Unverified check) name `?tab=agents`
 (`AGENTS_CHAT_ADDRESS` in `src/shared/config/destinations.ts`). A tab a link opened is remembered as a
 chosen one is, and pressing the rail on this screen keeps the tab on show.
 
 **One sentence on what this screen does**: which agents can reach this folder, and by which of
-its two paths: a conversation inside the app (Chat agents), or MCP from the agent's own
+its two paths: a conversation inside the app (Agents), or MCP from the agent's own
 terminal (MCP).
 
-**Chat agents** is a list beside a detail. The list has a name search and three groups: the
-agents on this computer that can hold a conversation here (ready, signed out, login unknown, or missing Node.js or uv, counted only
-when detection found the program itself), then the ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
-GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order, and last, folded behind one line that counts them ("Show 44 agents you cannot chat with yet"; a search finds them without unfolding), the agents whose runtime the app cannot
-guard, installed or not (`chats` in `chat-agents.ts`): their detail shows no steps toward a chat,
-only what the agent is and its MCP path. An agent Atlas
-also writes MCP config for carries that tool's name, except Claude's: the row reads "Claude" and its chat
-"Claude Agent", while "Claude Code" names only the program and what runs in its terminal.
-A row selects; it shows a path mark (filled: open now, ring: one press away, dashed ring:
-install first, short bar: no in-app chat) and the reason in a word; a row to install shows the
-registry's one-line description only in English, which is the only language the registry writes.
-The detail opens with the agent's name, state, a website link and Check connection; the
-registry's description waits behind Details at the foot of what detection read. The next-step card owns
-the pane: the steps install, sign in, chat down its left with the current one marked, and beside
-them the one thing to do now, in a sentence, with its press (Open chat, Sign in, Install, Check
-and fix, or a guide). A Codex sign-in also shows `codex login` with Copy, because Codex reads the
-terminal's sign-in. Below, two cards of one height: what detection read (how it runs, the program
-path, the adapter, whether the app's permission check guards it, license, verified) and the
-agent's MCP path with a press that opens the MCP tab on it. The list, step and next-step models
-are pure functions (`src/views/agents/model/chat-agents.ts`, on top of `agent-paths.ts`). A runtime that is ready but runs without the app's permission guard says the
+**Agents** is a list on the frame's darker ground beside the chosen agent's page. The list holds the agents a
+chat opens for: the ones on this computer (counted only when detection found the program itself), then the ones
+to install, Claude and Codex first in each part, then the popular ones, then registry order. The agents whose
+runtime the app cannot guard, installed or not (`chats` in `chat-agents.ts`), stand behind one line that counts
+them; it opens a name search over them. A row says the name and one word of state; one of the others says its name alone. An agent Atlas also writes
+MCP config for carries that tool's name, except Claude's: the row reads "Claude" and its chat "Claude Agent",
+while "Claude Code" names only the program and what runs in its terminal. **Find agents again** stands at the
+list's foot.
+
+The page is lines, not cards: a name column and one edge every row starts on. **Chat by the map** says whether
+the agent is signed in and gives the one press that moves it forward. Claude signs in for itself
+(`OwnSignInDetail.tsx`, its state from `ownSignInStateOf`): Sign in opens the two ways, which are open already
+when a chat's "Connect in Agents" led here; the browser's sign-in waits in the row with Open the page again and
+Stop; an install, and why one failed, stand in the same row. Its menu holds **Sign out…**, which asks once and
+answers in the row, and is absent where Atlas's folder holds no sign-in; the row then says that chats use this computer's. Codex uses the terminal's sign-in,
+so its row shows `codex login` with Copy and has no menu. An agent that needs installing, Node.js or uv says so
+in a sentence with one press. One no chat opens for says why, and leads to its MCP tab where it has one.
+
+**Details**, closed, is where the program is; open, the connector, whether the app's permission check guards it, the
+licence, "not verified" where that is so, what a chat puts on this computer, then Check connection, the website
+and **Remove…**. What the check found, and what Remove did or could not do, stand under them. The registry's
+one-line description, which it writes in English only, shows there for an agent no chat opens for. The list and
+state models are pure functions (`src/views/agents/model/`). A runtime that is ready but runs without the app's permission guard says the
 app has no in-app chat for it; MCP still connects it. A missing Node.js or uv turns the press
 into Check and fix, whose result installs Node.js into the app's own folder after a hash check,
 never a link to a download page. Install, where the registry launch is its own npm package,
@@ -76,10 +79,12 @@ and the installer come from, refuses a command that differs from its line, and r
 when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
 Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with that
 step's own size, a bar that fills while Node.js arrives and only moves while npm works, since npm
-reports no bytes, and a Stop. When it ends the card asks how to sign in: a Claude subscription, a
-company sign-in (SSO) or Anthropic Console, none chosen, because no browser opens before the person
-said how. While the browser is open the card asks every 3 seconds whether the
-sign-in landed, and opens the chat when it did. The card can open the sign-in page again, the same way, which
+reports no bytes, and a Stop. When it ends the card on this page asks how to sign in: a Claude subscription or a
+company sign-in (SSO), none chosen, because no browser opens before the person said how. One line below says that an
+Anthropic Console sign-in made in a terminal is used here too: Atlas offers none of its own, since that one signs in the whole
+computer and can end its Claude subscription sign-in. Beside the map the same card ends in one button that opens Claude here, because this page
+is the only place that signs in. While the browser is open the card asks every 3 seconds whether the
+sign-in landed. Then the page says that the chat can be opened, and opens none by itself. The card can open the sign-in page again, the same way, which
 takes the place of the one that waits, or cancel the sign-in, which it says is ending until it has. A
 person who leaves during the install comes back to the step that runs, and during the sign-in
 finds the card still waiting; when that sign-in lands the page refreshes where it is. A card that finds
@@ -119,12 +124,12 @@ once (`npm config get cache`) and Atlas keeps the answer. One Node.js install ru
 **Whose sign-in.** Claude's chats sign in for themselves, in Atlas's own folder. No code of Atlas
 reads, copies, links or compares a Claude sign-in made in a terminal. Opening a screen changes nothing itself; it asks
 `claude` whether that folder is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in
-when Atlas's folder is, or when the sign-in is this computer's: a Console profile in the home folder, or an organization's
-managed settings, answers in an empty folder too, so nobody is asked. Claude's page
-names which one its chats use. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
+when Atlas's folder is, or when the sign-in is this computer's: an Anthropic Console sign-in made in a terminal, or an organization's
+managed settings, answers in an empty folder too, so nobody is asked. Where that is the only one, Claude's page
+says that chats use it. With both, `claude` uses the plan signed in inside Atlas, and the page reads as any signed-in one. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
 the question, also when the app quits, because one ended halfway can sign a person out. No answer is not read as signed out,
-and Agent setup still offers the chat. A chat whose folder has no sign-in does not start: it shows the card that asks how to
-sign in, over the box, whose words are sent once when the chat opens ([agent panel](map/agent-panel.md)). An automation
+and Agent setup still offers the chat. A chat whose folder has no sign-in does not start: it says over the box
+that Claude has to be connected once here, with one button to this row, and the typed words stay ([agent panel](map/agent-panel.md)). An automation
 that runs before the sign-in ends with the reason; the next one works. On the Mac the
 sign-in is an item in the login keychain, named `Claude Code-credentials-` and a hash of the folder's path; on Windows and
 Linux it is a file in the folder.
@@ -132,10 +137,18 @@ Linux it is a file in the folder.
 **The copy older versions made.** Before 2026-12-25 Atlas copied the terminal's sign-in into its folder. The first time the
 folder is prepared after that, Atlas deletes that copy, and never signs it out, because it is the terminal's own. It deletes only
 the keychain item named after its own folder, or its own link to the terminal's file, and only when the person did not sign in there
-from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there. If the keychain does not let the copy go,
-no chat starts on it, and the card asks for the sign-in.
+from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there, but no chat uses
+a sign-in without that file, such as a copy that an older Atlas, run once more, brought back: it asks to connect Claude, also when the computer has a sign-in of its own. The person's press of a sign-in there deletes that one first: only the
+item named after Atlas's own folder and the `.credentials.json` in it, never behind a link, only without that file, never signed out, because `claude` may sign the old one out before it
+stores the new, and it may be the terminal's. When it cannot be deleted, no sign-in starts and the page says so. If the keychain does not let the copy go,
+no chat starts on it, and it asks to connect Claude here.
 
-**Remove** is one row that names what Atlas holds of this agent: programs, a sign-in,
+**Sign out** is in the menu of the chat's row while Atlas's folder holds a sign-in. Where only the computer's own answers,
+a line says that Atlas cannot sign it out, and no Sign out is offered. After one question it deletes that sign-in from Atlas's folder, with an API key stored for that folder, and
+ends its open chats, by the same path as Reconnect; the programs, past chats and the terminal's sign-in stay. It is a deletion on this
+computer, not `claude auth logout`. Atlas then asks again, and says so when chats are still signed in through the computer or when it could not tell.
+
+**Remove** is a press under Details while Atlas holds more of this agent than its sign-in: programs,
 or a file an earlier press left. It is not offered because a keychain is silent, when
 nothing else of Atlas's is there. Its press asks once, in a dialog whose first Enter or Space
 deletes nothing; the question names only what goes, so Node.js only when it is Atlas's own. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
@@ -189,9 +202,9 @@ connectors section closes the tab (see below). The server's lifetime and
 traffic (not resident, no port, no network request; the agent talks to its own provider) sit in
 a hint beside the band's title.
 
-**Find agents again** in the title bar reruns detection with the login probe. When detection finds no agent at all, Chat agents' empty detail draws a centred stage (a small map beside an empty chat panel, "No chat agent on this computer yet", one sentence) and the press moves from the bar into it. Detection, the
+**Find agents again**, at the foot of the agents list and in the MCP tab's bar, reruns detection with the login probe. When detection finds no agent at all, the Agents tab draws no list but a centred stage (a small map beside an empty chat panel, "No chat agent on this computer yet", one sentence) that holds the press. Detection, the
 folder's config status and the connection check are the existing ones; the page adds no
-detection and no network call, and detection runs only while Chat agents or MCP is open.
+detection and no network call, and detection runs only while Agents or MCP is open.
 
 Opening a conversation preserves the selected runner across the quick detection and subsequent login scan. A temporarily empty usable-runner list does not replace the requested tool with the first later result. The existing readiness and isolation checks still apply.
 
@@ -239,7 +252,7 @@ The latest figures per agent live in memory (`src/entities/agent-usage/`) and
 change only when an update arrives: no timer, no file, no request of Atlas's
 own. The rail tile, the composer's limit note and the mapping row read them.
 
-- **Connection check** — Re-evaluate seven steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in, which asks how first; the app then runs Claude Code's own `auth login` with that way (`--claudeai`, `--sso` or `--console`) for its folder, and the person signs in in their browser or presses Cancel sign-in. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file.
+- **Connection check** — Re-evaluate seven steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in here, which asks how first (the check in a chat leads to this page instead); the app then runs Claude Code's own `auth login` with that way (`--claudeai` or `--sso`) for its folder, and the person signs in in their browser or presses Cancel sign-in. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file.
   CLI and Keychain probes drain stdout while the command runs, accept at most
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains
@@ -250,19 +263,17 @@ own. The rail tile, the composer's limit note and the mapping row read them.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 
-**Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent's chat detail names its MCP path and opens that tab on it (`docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
+**Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent no chat opens for leads to that tab (`docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
 
-**Layout.** Three tabs: Chat agents (`?tab=agents`), MCP (`?tab=mcp`) and Models (`?tab=models`). Chat agents is as tall as the window: a 280 to 360px list (on this computer, then available to install, with a name search) scrolls in its own column beside the chosen agent's detail: its state, one primary press, the connection check, the steps install, sign in, chat, and its MCP path. MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers. Chat agents and MCP are work areas and wear the title bar's own box, `PAGE_FRAME` (2026-12-12): their edges stand at the bar's folder name and its right edge (104 at 1440, 232 at 1920), and a wider window adds equal margins. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width.
+**Layout.** Three tabs: Agents (`?tab=agents`), MCP (`?tab=mcp`) and Models (`?tab=models`), under one bar whose frame is `panes`, so it does not move between them. Agents is as tall as the window: a 248px list from the rail, then the page to the window's edge, each scrolling by itself. The page's measure is 960px at the left, with a 152px name column that becomes 200 from 1280px (`page-parts.tsx`). MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers; it wears `PAGE_FRAME`, and Models `PAGE_FRAME_FORM`, the 960px column centred at every width. Past about 1730px those two bodies move right and the bar stays, as on every page of panes.
 
 Coding-tool mode lists exclude presets that bypass the permission checkpoint,
 including Codex's workspace-write preset. Codex starts in read-only mode; the
 Atlas MCP write checkpoint remains separate from the adapter's filesystem sandbox.
 That checkpoint now answers `allow_once` itself for the writes that apply without
-a card (`docs/features/map/agent-panel.md`). Whether Codex's own file writes ask
-is inferred from the adapter's source, not probed in a running session: since
-adapter 1.8.0 its read-only mode is a workspace-write sandbox, so such a write
-inside the vault may land with no card. The turn's undo snapshot covers it
-while undo is ready; otherwise Git is the only way back.
+a card (`docs/features/map/agent-panel.md`). Codex's own writes ask too: in 14
+runs on macOS with adapter 2.18.0 (2026-12-25), nothing was written in read-only
+mode without a card. Linux and Windows were not run.
 
 ### The API-key agent's tools
 
@@ -279,7 +290,7 @@ local-model proposal card is removed.
 ### `/agents?tab=models` — Models
 
 **One sentence on what this screen does**: which model the conversation beside the map calls,
-and with whose key. The strip reads Agents | Models. Decision:
+and with whose key. The strip reads Agents | MCP | Models. Decision:
 `docs/records/decisions/2026-09-25-agents-models-tab-1935d5cf-3a40-4a69-b8f0-f62b4eb4b3ff.md`.
 
 - **Local models** — Ollama (`localhost:11434`), LM Studio (`localhost:1234`), llama.cpp

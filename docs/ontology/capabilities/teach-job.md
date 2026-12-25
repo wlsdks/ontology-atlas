@@ -20,11 +20,14 @@ What nobody said stays a blank, never a guess. A new answer to a case is refused
 ## Includes
 - Four made-up cases from the first sentence, then one plain question at a time.
 - Doing cases again after a new, corrected or undone rule.
+- Renaming or removing a job, the last such change undone byte for byte.
+- Handing a job over in the app's conversation, its name and a ban on guessing typed and not sent.
+- Copying the standing rules for an AI that cannot see the folder.
 - Masking private numbers before a case leaves.
 
 ## Excludes
 - Sending, paying or changing another program; a result is text to copy.
-- Files, spreadsheets, pictures and scans.
+- Reading files, spreadsheets, pictures or scans on the page; the conversation reads what is in the folder.
 - Cases and results on disk: only the rules are written.
 
 ## Uncertainty

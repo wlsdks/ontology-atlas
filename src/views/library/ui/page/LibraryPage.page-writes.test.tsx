@@ -1,5 +1,5 @@
 import { openLibrary, press, prompted } from '@/tests/helpers/library-page-harness';
-import { HOLDS, writeRule } from '@/tests/helpers/write-rule-stand-in';
+import { HOLDS, writeRule, type PlacedFiles } from '@/tests/helpers/write-rule-stand-in';
 import { writeWikiWriteMode } from '@/shared/lib/preferences/library-preferences';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -48,7 +48,7 @@ interface Asked {
   /** Whether "Ask before every write" is on. */
   asksForAll?: boolean;
   /** Where Rust places the file. */
-  place?: 'allow-inside-vault' | 'allow-inside-vault-hidden' | 'ask';
+  place?: PlacedFiles;
   /** Rust's rule holds the write, as `src-tauri/crates/agent-writes` tests that it does. */
   ruleHolds?: boolean;
   /** What the app answers to a command in place of `folder()`, the folder's own answer. */
@@ -60,10 +60,10 @@ interface Asked {
  * app's own rule applies a Markdown edit without a card: Rust places the file in the folder, undo is
  * ready and "Ask before every write" is off.
  */
-async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase, asksForAll = false, place = 'allow-inside-vault', ruleHolds = false, answers = {} }: Asked = {}) {
+async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase, asksForAll = false, place = 'in-vault', ruleHolds = false, answers = {} }: Asked = {}) {
   if (ruleHolds) writeRule.answer = HOLDS;
   const page = await openLibrary({
-    files: FILES, foldsCase, permissionFile: file, permissionText: text, filePermission: true, pathVerdict: place,
+    files: FILES, foldsCase, permissionFile: file, permissionText: text, filePermission: true, placed: place,
     storage: { 'library.wikiWriteMode': mode, 'atlas.agents.askBeforeEveryWrite': asksForAll ? 'on' : 'off' }, address: '/en/library/?tab=sources',
   });
   const { invoke } = page.bridge;
@@ -101,17 +101,17 @@ describe('an agent write where the app applies a Markdown edit without a card', 
   /* A page that fits is still a file: it is saved unasked only where the app would save any other. */
   it.each([
     ['"Ask before every write" is on', 'wiki/storage.md', { asksForAll: true }],
-    ['a link takes it out of the folder', 'wiki/storage.md', { place: 'ask' }],
+    ['a link takes it out of the folder', 'wiki/storage.md', { place: 'elsewhere' }],
     ['the turn has no restore point', 'wiki/storage.md', { answers: { agent_undo_begin_turn: () => Promise.reject('undo-store-unavailable') } }],
     ['undo does not copy the file', 'wiki/storage.md', { ruleHolds: true }],
     ['agents read the file as instructions', 'wiki/CLAUDE.md', { ruleHolds: true }],
-    ['it lies in a hidden folder', 'wiki/.claude/commands/x.md', { place: 'allow-inside-vault-hidden' }],
+    ['it lies in a hidden folder', 'wiki/.claude/commands/x.md', { place: 'hidden-in-vault' }],
     ['the wiki is spelled Wiki and "Ask before every write" is on', 'Wiki/storage.md', { foldsCase: true, asksForAll: true }],
-    ['the wiki is spelled Wiki and a link takes it out of the folder', 'Wiki/storage.md', { foldsCase: true, place: 'ask' }],
+    ['the wiki is spelled Wiki and a link takes it out of the folder', 'Wiki/storage.md', { foldsCase: true, place: 'elsewhere' }],
     ['the path holds an empty step and "Ask before every write" is on', '/wiki/storage.md', { asksForAll: true }],
-    ['the path holds an empty step and a link takes it out of the folder', '/wiki/storage.md', { place: 'ask' }],
+    ['the path holds an empty step and a link takes it out of the folder', '/wiki/storage.md', { place: 'elsewhere' }],
     ['the path holds a dot step and "Ask before every write" is on', './wiki/storage.md', { asksForAll: true }],
-    ['the path holds a dot step and a link takes it out of the folder', './wiki/storage.md', { place: 'ask' }],
+    ['the path holds a dot step and a link takes it out of the folder', './wiki/storage.md', { place: 'elsewhere' }],
   ] satisfies [string, string, Asked][])('asks before a wiki page that fits is saved when %s', async (_why, file, options) => {
     const page = await agentWrites(file, options);
     expect(await screen.findByTestId('acp-permission-card')).toBeInTheDocument();

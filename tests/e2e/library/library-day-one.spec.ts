@@ -306,8 +306,8 @@ test.describe("the Library on its first day, with no agent", () => {
 
     await expect(page).toHaveURL(/\/en\/agents/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Agent setup");
-    /* The landing shows the shelf of agents to install, which the real detection fills. */
-    await expect(page.getByTestId("agents-shelf")).toBeVisible({
+    /* The landing shows the agents a chat opens for, which the real detection fills. */
+    await expect(page.getByTestId("agents-chat-here")).toBeVisible({
       timeout: 30_000,
     });
     await captureSettled(page, "3b-lands-on-agents.png");

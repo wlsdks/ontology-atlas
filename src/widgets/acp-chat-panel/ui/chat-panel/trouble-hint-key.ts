@@ -7,8 +7,6 @@ interface TroubleOnCard {
   authTool: AuthRepair['tool'];
   /** Whose Claude sign-in it is; null until the app has said. */
   signInHolder: SignInHolder | null;
-  /** The card's own browser sign-in waits, so the buttons its hint names are not there to press. */
-  signingIn: boolean;
   /** The last Try again ended in this same trouble. */
   failedAgain: boolean;
   /** The agent had answered part of the request or used a tool. */
@@ -30,13 +28,12 @@ export function troubleTitleKeyOf({ trouble, authTool }: Pick<TroubleOnCard, 'tr
  * limit. A mode trouble says itself whether New chat is the way.
  */
 export function troubleHintKeysOf({
-  trouble, canChooseAnotherTool, authTool, signInHolder, signingIn, failedAgain, begun,
+  trouble, canChooseAnotherTool, authTool, signInHolder, failedAgain, begun,
 }: TroubleOnCard): string[] {
   const kind = trouble?.kind ?? 'unknown';
   if (kind === 'limit') return [canChooseAnotherTool ? 'trouble.limit.hint' : 'trouble.limit.hintOnlyTool'];
   if (kind === 'auth' && authTool === 'claude') {
     const kept = failedAgain ? 'trouble.auth.keptAgain' : 'trouble.auth.kept';
-    if (signingIn) return [kept];
     return [signInHolder ? CLAUDE_HINT_KEY[signInHolder] : 'trouble.auth.hint', kept];
   }
   const own = kind !== 'auth' ? `trouble.${kind}.hint` : authTool === 'codex' ? 'trouble.auth.hintCodex' : 'trouble.auth.hintOther';

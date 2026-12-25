@@ -376,6 +376,10 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: No, then Continue, offers the words and sends nothing. Claude Code leaves with status 1 after a No and also at a
   broken settings file while its conversation exists, so that status proves nothing. Only where no agent was started does
   Continue still send the message by itself.
+- 2026-12-25: the first half of slice 3 is built: the kept line, Continue after a restart and Rename. The rail waits for the
+  second half. `stopped` no longer says when: the owner allowed a start time in the line and no stop time, and after a crash
+  nothing on the disk knows it. A line without a conversation id is of a start that Atlas died in, and the next run names
+  what it left. The commit a branch began at is read from Git's own history of the branch, so it is not in the line.
 - 2026-12-25: slice 3, the Rust side. A work may have two conversations, and its line holds both. Git leaves a worktree out of
   its list without a word when it cannot read the entry, so a line goes by itself only when that list is whole, has no such
   worktree, and nothing stands at the folder.
@@ -386,3 +390,9 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: slice 3, the screen. A row says when the work began, since nobody saw when it stopped. A moved folder gets the
   command that moves it back, because Claude Code finds the conversation only in the first place. "Cannot tell" is never
   worded as gone. What was taken off the list is forgotten as the screen is left, or it would be back after a restart.
+- 2026-12-25: Work is in every build and has the rail's name; the build variable is out. After a restart nothing on this
+  computer tells whether a conversation began, so the row says what Continue does either way. Git lists a folder moved by hand
+  as it lists a deleted one, so its words hold for both. The first screen counts the tasks when no folder is open.
+- 2026-12-25: slice 3 was built twice at the same time, and one build remains: a file per work in `started-work/`, not the one
+  `started-work.json` of the first build, which no release wrote. From the first build stay a line without a conversation,
+  the commit read from Git's history, a name the disk refuses, and no Continue while Claude Code runs in the folder elsewhere.

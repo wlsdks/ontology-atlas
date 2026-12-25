@@ -2,9 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale } from 'use-intl';
 
 import {
-  acpCommandVerdict,
   acpFixAgentStart,
-  acpPermissionVerdict,
   listenToAcpSession,
   prepareAcpAdapter,
   sendAcpLine,
@@ -14,7 +12,7 @@ import {
 import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 import { agentLeftRunning } from '@/shared/lib/work-status/agent-left-running';
 
-import { askingModeOf, isPermissionProfileMode, modeKeepsGate, tellsModeChanges } from './session-choices/mode-safety';
+import { askingModeOf, isPermissionProfileMode, modeKeepsGate, narrowsRunningTurn, tellsModeChanges } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
 import { rememberModel, rememberSeenMode } from './session-choices/remembered-choices';
 import type { ReportedPlan } from './investigation/reported-plan';
@@ -28,6 +26,7 @@ import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from '.
 import { orderSessionsByRecency } from './session-recency';
 import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
+import { requestVerdict } from './permissions/request-verdict';
 import { applyCurrentMode, askingChoices, isInAskingMode, modeAsks, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
@@ -89,8 +88,11 @@ export interface UseAcpSessionOptions {
   /**
    * With `resumeLatest`: the conversation the first start opens instead of the latest. One the agent
    * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
+   * Without it: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: string | null;
+  /** Its conversations are never the folder's latest for another panel. */
+  standsApart?: boolean;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
@@ -169,6 +171,7 @@ export function useAcpSession({
   systemPromptAppendix = null,
   resumeLatest = false,
   resumeFirst = null,
+  standsApart = false,
   putAway = false,
   leftAtRest = false,
   onWorkEnded,
@@ -292,6 +295,7 @@ export function useAcpSession({
   const freshRequestedRef = useRef(false);
   const resumeLatestRef = useRef(resumeLatest);
   const resumeFirstRef = useRef(resumeFirst);
+  const standsApartRef = useLatestRef(standsApart);
   useEffect(() => {
     resumeLatestRef.current = resumeLatest;
     resumeFirstRef.current = resumeFirst;
@@ -401,9 +405,10 @@ export function useAcpSession({
     activeTurnRef.current = null;
     lastTurnRef.current = { start: active.start, investigation: active.investigation, readOnly: active.readOnly };
     const cutShort = active.cancelRequested || stopReason === 'session_closed';
-    if (cutShort || outcome === 'failed') {
-      noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, cutShort ? 'stopped' : 'failed');
-    }
+    const endedEarly = cutShort ? 'stopped' : outcome === 'failed' ? 'failed' : stopReason === 'cancelled' ? 'refused' : null;
+    if (endedEarly) noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
+    // The panel tells of a stop the person pressed; of this one nothing else does.
+    if (endedEarly === 'refused') markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
     if (!cutShort) forgetEndedCalls(allowedCallsRef.current);
     finishTurnUndo(active.start.sessionId, active.undoTurnId, keepDiagnostic);
@@ -441,7 +446,7 @@ export function useAcpSession({
     } catch (error) {
       keepDiagnostic(`analysis-archive: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [keepDiagnostic, updateEvents]);
+  }, [keepDiagnostic, markEndedEarly, updateEvents]);
 
   // Stops the screen claiming a gate it no longer has; the checkpoint reassurance is attached only when `vaultWriteConsentOn`.
   const noteModeMoved = useCallback(
@@ -487,9 +492,10 @@ export function useAcpSession({
 
   /** Says how a set-back ended, in place of the line that said it was under way, and stops a running turn it failed in. */
   const settleSetBack = useCallback((left: string, line: string | null, asking: string | null) => {
-    const isHeld = isAskingNow();
     const turn = activeTurnRef.current;
-    const isStopping = !isHeld && turn?.isPrompted === true && !turn.cancelRequested;
+    const isRunning = turn?.isPrompted === true && !turn.cancelRequested;
+    const isHeld = isAskingNow() && (!isRunning || narrowsRunningTurn(runtimeId));
+    const isStopping = !isHeld && isRunning;
     const event: AcpEvent = {
       kind: 'notice',
       id: line ?? nextEventId(),
@@ -503,7 +509,7 @@ export function useAcpSession({
     if (!isHeld) keepDiagnostic(`gate-off:mode-not-set-back:${left}`);
     if (isStopping) stopTurnRef.current?.();
     return isHeld;
-  }, [isAskingNow, keepDiagnostic, updateEvents]);
+  }, [isAskingNow, keepDiagnostic, runtimeId, updateEvents]);
 
   /**
    * Ask before every write is a promise about the agent's own mode too: Atlas judges only what it is
@@ -600,6 +606,7 @@ export function useAcpSession({
     runtimeId,
     vaultRoot,
     mcpServers,
+    acpSessionRef,
     approvalSettleMs,
     generationRef,
     statusRef,
@@ -773,8 +780,7 @@ export function useAcpSession({
         tellsModeChanges: tellsModeChanges(runtimeId),
         // Pass the name only when wired, or someone else's `atlas-vault` server would inherit the auto-allow.
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
-        verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
-        commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
+        verdict: (request) => requestVerdict(request, { acpSessionId, vaultRoot, atlasServer: hasVaultMcp ? VAULT_MCP_SERVER_NAME : null }),
         askUser,
         onUnstatedChangeRefused: () => updateEvents(withUnstatedChangeNotice),
         onProtocolNotice: (message) => keepDiagnostic(message),
@@ -801,6 +807,7 @@ export function useAcpSession({
         resumeIdRef,
         resumeLatestRef,
         resumeFirstRef,
+        standsApartRef,
         freshRequestedRef,
         disposedRef,
         systemPromptAppendixRef,
@@ -884,6 +891,7 @@ export function useAcpSession({
       if (!stale()) startingRef.current = false;
     }
   }, [
+    standsApartRef,
     agentRests,
     applyUpdate,
     askUser,

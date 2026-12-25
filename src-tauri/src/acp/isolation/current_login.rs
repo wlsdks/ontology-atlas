@@ -13,10 +13,11 @@ use super::sign_in_question::{ANSWER_WAIT, About, ask};
 pub(crate) enum CurrentLogin {
     /// None: the conversation would open and be refused.
     SignedOut,
-    /// The one the person made for Atlas.
+    /// The one the person made for Atlas, and the only one: signing it out signs the chats out.
     App,
-    /// One that signs in every folder of this computer: a Console profile in the home folder, or an
-    /// organization's managed settings.
+    /// This computer has one that signs in every folder: an Anthropic Console sign-in made in a
+    /// terminal, or an organization's managed settings. Atlas's own folder may hold one too, which
+    /// `claude` then uses, so this never says that the computer's is the one in use.
     Computer,
 }
 
@@ -38,9 +39,7 @@ impl ClaudeFolder<'_> {
     pub(crate) fn signed_in(&self) -> Option<bool> {
         match held_in(&self.dir()) {
             // `claude` would make its files in a folder that holds no login, and might renew a copy.
-            #[cfg(target_os = "macos")]
-            Held::Copy => Some(false),
-            Held::Nothing => Some(false),
+            Held::Unmarked | Held::Nothing => Some(false),
             #[cfg(target_os = "macos")]
             Held::Unanswered => None,
             Held::Own => {
@@ -55,25 +54,43 @@ impl ClaudeFolder<'_> {
         }
     }
 
-    /// `None` when a login may be here and `claude` gives no answer about it.
-    pub(crate) fn current_login(&self) -> Option<CurrentLogin> {
+    /// Whether a conversation would be signed in. `None` when a login may be here and `claude` gives no
+    /// answer about it.
+    pub(crate) fn chats_are_signed_in(&self) -> Option<bool> {
         if self.signed_in()? {
-            return Some(CurrentLogin::App);
+            return Some(true);
         }
-        // One made here stays the person's choice even when it lapsed.
-        let everywhere = held_in(&self.dir()) != Held::Own && self.signed_in_everywhere()?;
-        Some(if everywhere {
+        // One made here stays the person's choice even when it lapsed, and no conversation starts over
+        // one that nobody made here, so the computer's own answers for neither.
+        if matches!(held_in(&self.dir()), Held::Own | Held::Unmarked) {
+            return Some(false);
+        }
+        self.signed_in_everywhere()
+    }
+
+    /// As [`Self::chats_are_signed_in`], and whose sign-in it is, which takes one question more.
+    pub(crate) fn current_login(&self) -> Option<CurrentLogin> {
+        Some(if !self.chats_are_signed_in()? {
+            CurrentLogin::SignedOut
+        } else if self.signed_in_everywhere() == Some(true) {
             CurrentLogin::Computer
         } else {
-            CurrentLogin::SignedOut
+            CurrentLogin::App
         })
     }
 
-    /// `Err` when a conversation started now would only be refused, so it does not start and the
-    /// screen asks for a sign-in. Asks `claude` nothing while the folder holds a sign-in, and an
-    /// unanswered question holds no one back.
+    /// `Err` when a conversation started now would only be refused, or would run on a sign-in the
+    /// person did not make for it, so it does not start and the screen asks for a sign-in. Asks
+    /// `claude` nothing while the folder holds a sign-in, and an unanswered question holds no one back.
     pub(crate) fn may_start(&self) -> Result<(), String> {
-        if held_in(&self.dir()) == Held::Nothing && self.signed_in_everywhere() == Some(false) {
+        let needs_one = match held_in(&self.dir()) {
+            Held::Own => false,
+            #[cfg(target_os = "macos")]
+            Held::Unanswered => false,
+            Held::Unmarked => true,
+            Held::Nothing => self.signed_in_everywhere() == Some(false),
+        };
+        if needs_one {
             return Err(super::SIGN_IN_NEEDED.to_owned());
         }
         Ok(())

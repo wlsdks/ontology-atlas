@@ -1,10 +1,11 @@
 import { useTranslations } from 'use-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { ModelConnections } from '@/widgets/app-settings-menu';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
@@ -29,11 +30,10 @@ import { ChatAgentsTab } from './chat/ChatAgentsTab';
 import { McpTab } from './mcp/McpTab';
 
 /**
- * The agent tabs are a work area, so they wear the title bar's own box: the body's edges stand where
- * the bar's folder name and last action do, and wider windows add equal margins. The rhythm under
- * the bar stays the tabs' own.
+ * The MCP tab's page box. The agents tab wears none: its list and page start at the rail and meet every
+ * edge, as the work screen's do, and the bar's frame is theirs on all three tabs so it never moves.
  */
-const WORK_FRAME = cn(PAGE_FRAME, 'md:pt-5 lg:pb-6');
+const WORK_FRAME = cn(PAGE_FRAME, 'pb-6 md:pt-5 lg:pb-12');
 
 /** Agent setup: installing, signing in to and connecting the coding agents, and the models Atlas's own agent uses. */
 export function AgentsPage({ search }: { search: AgentsSearch }) {
@@ -85,8 +85,6 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
 
   /* The chat tab is as tall as the window, so its list scrolls in its own column. */
   const fillsWindow = tab === 'agents';
-  /* With nothing found the chat tab's empty detail offers the search again, so the bar does not. */
-  const nothingFound = runtimes.runtimes !== null && runtimes.runtimes.length === 0;
   const strip = (
     <nav data-testid="agents-tabs" className="flex self-stretch">
       <TabBar
@@ -100,17 +98,22 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     </nav>
   );
   const findAgain =
-    tab === 'models' || (tab === 'agents' && nothingFound) ? null : (
+    tab !== 'mcp' ? null : (
       <Button
         variant="outline"
         size="sm"
         data-testid="agents-find-again"
         disabled={runtimes.checking || runtimes.runtimes === null}
-        onClick={runtimes.findAgain}
+        onClick={() => announceAcpRuntimesChanged()}
       >
         {runtimes.checking ? t('board.finding') : t('board.findAgain')}
       </Button>
     );
+  const back = current.returnTo === 'changes' ? (
+    <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>
+      {tBriefing('back')}
+    </Link>
+  ) : null;
   const panel = (
     <div
       ref={panelHostRef}
@@ -119,17 +122,13 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       aria-labelledby={`agents-tab-${tab}`}
       data-testid="agents-tabpanel"
       className={cn(
-        'min-w-0 pb-6',
-        tab === 'models' ? cn(PAGE_FRAME_FORM, 'md:pt-10') : WORK_FRAME,
+        'min-w-0',
         fillsWindow && 'flex min-h-0 flex-1 flex-col',
-        tab === 'mcp' && 'lg:pb-12',
+        tab === 'models' && cn(PAGE_FRAME_FORM, 'pb-6 md:pt-10'),
+        tab === 'mcp' && WORK_FRAME,
       )}
     >
-      {current.returnTo === 'changes' ? (
-        <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>
-          {tBriefing('back')}
-        </Link>
-      ) : null}
+      {fillsWindow ? null : back}
       {tab === 'models' ? (
         <>
           <p data-testid="agents-lede" className={`max-w-2xl ${PAGE_LEDE}`}>
@@ -140,7 +139,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           </section>
         </>
       ) : (
-        <AgentTabs tab={tab} search={current} runtimes={runtimes} mcpClient={mcpClient} onOpenChat={openChatOnMap} onOpenMcp={openMcp} />
+        <AgentTabs tab={tab} back={back} search={current} runtimes={runtimes} mcpClient={mcpClient} onOpenChat={openChatOnMap} onOpenMcp={openMcp} />
       )}
     </div>
   );
@@ -154,10 +153,10 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       id="main"
       tabIndex={-1}
       data-testid="agents-page"
-      className={cn('flex flex-1 flex-col', fillsWindow && 'min-h-[36rem]')}
+      className={cn('flex flex-col', fillsWindow ? 'h-full min-h-0' : 'flex-1')}
       data-agents-tab={tab}
     >
-      <PageHeaderBar frame="page" title={t('title')} tabs={strip} actions={findAgain} />
+      <PageHeaderBar frame="panes" title={t('title')} tabs={strip} actions={findAgain} />
       {panel}
     </main>
   );
@@ -165,9 +164,10 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
 
 const TAB_ITEMS: readonly AgentsTab[] = ['agents', 'mcp', 'models'];
 
-/** The two tabs that read the folder's MCP facts: the chat detail names its MCP path, the MCP tab is made of them. */
+/** The two tabs that read the folder's MCP facts: the agent's page leads to its MCP path, the MCP tab is made of them. */
 function AgentTabs({
   tab,
+  back,
   search,
   runtimes,
   mcpClient,
@@ -175,6 +175,7 @@ function AgentTabs({
   onOpenMcp,
 }: {
   tab: 'agents' | 'mcp';
+  back: ReactNode;
   search: AgentsSearch;
   runtimes: ReturnType<typeof useAgentRuntimes>;
   mcpClient: AgentClientId | null;
@@ -190,7 +191,7 @@ function AgentTabs({
   }).filter((row) => row.client !== null);
   if (tab === 'agents') {
     return (
-      <ChatAgentsTab runtimes={runtimes} mcpRows={rows} onOpenChat={onOpenChat} onOpenMcp={onOpenMcp} />
+      <ChatAgentsTab runtimes={runtimes} mcpClients={new Set(rows.flatMap((row) => row.client?.id ?? []))} above={back} onOpenChat={onOpenChat} onOpenMcp={onOpenMcp} />
     );
   }
   return (

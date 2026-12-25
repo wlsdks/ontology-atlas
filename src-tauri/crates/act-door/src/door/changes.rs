@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::caught::{caught, let_go};
 use super::{Door, NoRecord, OfferId};
-use crate::act_log::{Change, LineStands};
+use crate::act_log::{BegunBy, Change, LineStands};
 use crate::{Became, EffectOf, Failure, Performs, Record, Turn};
 
 /// The proof an effect asks for: this target has its line on the disk, and was read again after that
@@ -148,7 +148,7 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
     door: &Door,
     turn: &Turn,
     performer: &P,
-    offer: OfferId,
+    (offer, by): (OfferId, BegunBy),
     targets: &[(P::Target, P::Seen)],
     on_step: &OnStep,
 ) -> Arc<[Ended]> {
@@ -166,7 +166,7 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
         let has_no_turn = || (!turn.is_held()).then_some(DoorCode::Busy);
         let outcome = match stopped.or_else(|| door.closing()).or_else(has_no_turn) {
             Some(code) => Outcome::last(code),
-            None => make_one::<A, P>(door, turn, performer, Change { offer, n }, target, seen),
+            None => make_one::<A, P>(door, turn, performer, Change { offer, n, by }, target, seen),
         };
         stopped = outcome.stops_the_rest;
         tell(Step {

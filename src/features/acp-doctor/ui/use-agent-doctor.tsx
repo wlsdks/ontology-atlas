@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
 
-import { Chip, IconButton } from '@/shared/ui/controls/controls';
+import { Chip } from '@/shared/ui/controls/controls';
+import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
+import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
+import { TEXT_EDGE_FOCUS, TextPress, textPressClass } from '@/shared/ui/controls/text-press';
+import { GutterDot } from '@/shared/ui/marks/gutter-dot';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
-import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, keptAnOlderSignIn, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
 import {
-  type AcpCheck,
   type AcpInstallProgress,
   agentInstallPlan,
   diagnoseAgent,
@@ -34,9 +39,6 @@ import {
 /** An id absent here has no copy, and asking for it would print the key. */
 const NEXT_STEP = new Set(['cli', 'launcher', 'login', 'gate']);
 
-/** How a browser sign-in ended. A cancel is the person's own answer, so nothing calls it a failure. */
-export type SignInEnd = 'signedIn' | 'cancelled' | 'notFinished';
-
 /** What an install pressed here rejected with, whole: the program's own words, for Details only. */
 interface InstallFailure {
   code: 'install';
@@ -48,11 +50,13 @@ export function useAgentDoctor(
   runtimeId: string,
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
-  /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
-  { iconOnly = false, pressSignIn, onChecked }: {
-    iconOnly?: boolean;
-    /** What a way chosen on the check does, where a card beside it follows the sign-in to its end; null leaves it to the check. */
-    pressSignIn?: RefObject<((way: SignInWay) => void) | null>;
+  { asText = false, signsInOnAgents = false, signsInAbove = false, onChecked }: {
+    /** Check and Reconnect as words in a row of words, and what it found as lines of the page: on its text edge, marked in its gutter. */
+    asText?: boolean;
+    /** The check only leads to Agents for a sign-in: nobody signs in inside a chat. */
+    signsInOnAgents?: boolean;
+    /** The page already offers the sign-in, so the check only says that it is missing. */
+    signsInAbove?: boolean;
     /** What a check the person asked for found. */
     onChecked?: (checks: readonly AcpCheck[]) => void;
   } = {},
@@ -64,7 +68,7 @@ export function useAgentDoctor(
   const [busy, setBusy] = useState<string | null>(null);
   /** Sign in was pressed on the check, and the person has not said how yet. */
   const [choosingWay, setChoosingWay] = useState(false);
-  const [failed, setFailed] = useState<'check' | InstallFailure | ClearingError | null>(null);
+  const [failed, setFailed] = useState<'check' | 'oldSignIn' | InstallFailure | ClearingError | null>(null);
   /* `null` draws nothing: no 0% bar for work that has not started. */
   const [progress, setProgress] = useState<AcpInstallProgress | null>(null);
 
@@ -137,7 +141,7 @@ export function useAgentDoctor(
         onChanged?.();
         return after;
       } catch (raw) {
-        if (!(busyKey === 'login' && cancelled.current)) setFailed(failureOf(raw));
+        if (!(busyKey === 'login' && cancelled.current)) setFailed(busyKey === 'login' && keptAnOlderSignIn(raw) ? 'oldSignIn' : failureOf(raw));
         // It may have changed something before it stopped.
         onChanged?.();
         return null;
@@ -173,11 +177,11 @@ export function useAgentDoctor(
   }, [runtimeId, onChanged]);
   const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
 
-  const signIn = useCallback(async (way: SignInWay): Promise<SignInEnd> => {
+  const signIn = useCallback(async (way: SignInWay) => {
     const login = (await fix('login', way))?.find((check) => check.id === 'login');
-    if (login && login.state !== 'problem') return 'signedIn';
-    return cancelled.current ? 'cancelled' : 'notFinished';
-  }, [fix]);
+    // A chat that waits for this sign-in opens once it hears whose it was.
+    if (login && login.state !== 'problem') announceAcpRuntimesChanged(runtimeId);
+  }, [fix, runtimeId]);
 
   const forget = useCallback(() => {
     forgotten.current += 1;
@@ -239,7 +243,7 @@ export function useAgentDoctor(
   );
 
   /** One cut off partway leaves no check to stand on, and its sentence asks for this press again. */
-  const reconnectCutOff = failed !== null && failed !== 'check' && failed.code !== 'install' && beganDeleting(failed);
+  const reconnectCutOff = failed !== null && typeof failed !== 'string' && failed.code !== 'install' && beganDeleting(failed);
   const reconnectOffered = reconnectCutOff || (checks !== null && !prerequisiteBlocked);
 
   const blocked = useMemo(
@@ -247,31 +251,15 @@ export function useAgentDoctor(
     [checks],
   );
 
-  const scanButton = iconOnly ? (
+  const scanButton = asText ? (
     <>
-      <IconButton
-        size="sm"
-        tone="secondary"
-        hoverInk="strong"
-        label={busy === 'scan' ? t('scanning') : t('scan')}
-        data-testid="agent-doctor-scan"
-        disabled={busy !== null}
-        onClick={() => void run()}
-      >
-        <Stethoscope size={ICON_SIZE.sm} aria-hidden />
-      </IconButton>
+      <TextPress data-testid="agent-doctor-scan" busy={busy === 'scan'} disabled={busy !== null} onClick={() => void run()}>
+        {busy === 'scan' ? t('scanning') : t('scan')}
+      </TextPress>
       {reconnectOffered ? (
-        <IconButton
-          size="sm"
-          tone="secondary"
-          hoverInk="strong"
-          label={busy === 'reset' ? t('resetting') : t('reset')}
-          data-testid="agent-doctor-reset"
-          disabled={busy !== null}
-          onClick={() => void reset()}
-        >
-          <RotateCcw size={ICON_SIZE.sm} aria-hidden />
-        </IconButton>
+        <TextPress data-testid="agent-doctor-reset" busy={busy === 'reset'} disabled={busy !== null} onClick={() => void reset()}>
+          {busy === 'reset' ? t('resetting') : t('reset')}
+        </TextPress>
       ) : null}
     </>
   ) : (
@@ -317,7 +305,7 @@ export function useAgentDoctor(
       ? formatDownloadProgress(progress.received, progress.total)
       : null;
   const doneNow = progress?.stage === 'done';
-  const installFailure = failed !== null && failed !== 'check' && failed.code === 'install' ? failed : null;
+  const installFailure = failed !== null && typeof failed !== 'string' && failed.code === 'install' ? failed : null;
   // The sentence below says the same end once, with its reason.
   const progressRow = progress && !(installFailure && progress.stage === 'failed') ? (
     <div
@@ -384,12 +372,16 @@ export function useAgentDoctor(
     </div>
   ) : null;
 
+  /* A page of lines says the answer in its own size; a card beside a chat keeps it small. */
+  const line = asText ? 'text-body leading-prose' : 'text-label leading-prose';
+  const faint = asText ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-quaternary)]';
+  const inset = asText ? '' : 'pl-3.5';
   const result =
     failed || checks || progress || waitsForKeychain ? (
       <div
         data-testid="agent-doctor"
         data-blocked={blocked.length}
-        className="mt-1.5 min-w-0 border-t border-[color:var(--color-divider)] pt-2"
+        className={cn('min-w-0', asText ? 'max-w-[var(--measure-prose)]' : 'mt-1.5 border-t border-[color:var(--color-divider)] pt-2')}
       >
         {progressRow}
         {waitsForKeychain ? (
@@ -398,31 +390,24 @@ export function useAgentDoctor(
           </p>
         ) : null}
         {/* No `checks` means not measured, not fine: progress alone would render "no problems". */}
-        {failed === 'check' ? (
-          <p
-            data-testid="agent-doctor-failure"
-            className="break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
-          >
-            {t('failed')}
-          </p>
+        {typeof failed === 'string' ? (
+          <Failure asText={asText} sentence={failed === 'check' ? t('failed') : tSignIn('oldKept')} detail={null} />
         ) : failed?.code === 'install' ? (
-          <Failure sentence={t('installFailed')} detail={failed.detail} />
+          <Failure asText={asText} sentence={t('installFailed')} detail={failed.detail} />
         ) : failed ? (
-          <ResetFailure error={failed} agent={installedProgramName(runtimeId)} />
+          <ResetFailure asText={asText} error={failed} agent={installedProgramName(runtimeId)} />
         ) : !checks ? null : blocked.length === 0 ? (
           /* All-clear is one plain sentence with no count (the check count differs per tool). */
           <details data-testid="agent-doctor-all-clear" className="group">
             <summary
-              className={controlClass({
-                shape: 'link',
-                size: 'sm',
-                tone: 'muted',
-                hoverInk: 'strong',
-                className: 'list-none',
-              })}
+              className={
+                asText
+                  ? cn('flex w-fit list-none flex-wrap items-baseline gap-x-6 gap-y-1 rounded-chip text-body leading-body text-[color:var(--color-text-primary)]', TEXT_EDGE_FOCUS)
+                  : controlClass({ shape: 'link', size: 'sm', tone: 'muted', hoverInk: 'strong', className: 'list-none' })
+              }
             >
               {t('allClear')}
-              <span className="ml-1.5 inline-flex items-center gap-1 text-[color:var(--color-text-quaternary)]">
+              <span className={asText ? textPressClass() : 'ml-1.5 inline-flex items-center gap-1 text-[color:var(--color-text-quaternary)]'}>
                 {t('whatWeChecked')}
                 <ChevronDown
                   size={ICON_SIZE.sm}
@@ -438,7 +423,7 @@ export function useAgentDoctor(
               {(checks ?? []).map((check) => (
                 <li
                   key={check.id}
-                  className="break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                  className={cn('break-keep', line, inset, asText ? 'text-[color:var(--color-text-secondary)]' : faint)}
                 >
                   {t(`check.${check.id}`)}
                 </li>
@@ -452,33 +437,36 @@ export function useAgentDoctor(
                 key={check.id}
                 data-testid={`agent-doctor-check-${check.id}`}
                 data-state={check.state}
-                className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 break-keep text-label leading-prose"
+                className={cn('relative flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 break-keep', line)}
               >
-                <span
-                  aria-hidden
-                  className={`mt-[0.45em] size-1.5 shrink-0 rounded-full ${
-                    check.state === 'problem'
-                      ? 'bg-[color:var(--color-status-danger)]'
-                      : 'bg-[color:var(--color-text-quaternary)]'
-                  }`}
-                />
-                <span className="min-w-0 flex-1 text-[color:var(--color-text-secondary)]">
+                {asText ? (check.state === 'problem' ? <GutterDot /> : null) : (
+                  <span
+                    aria-hidden
+                    className={`mt-[0.45em] size-1.5 shrink-0 rounded-full ${
+                      check.state === 'problem'
+                        ? 'bg-[color:var(--color-status-danger)]'
+                        : 'bg-[color:var(--color-text-quaternary)]'
+                    }`}
+                  />
+                )}
+                <span className={cn('min-w-0 flex-1', asText ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
                   {t(`check.${check.id}`)}
-                  <span className="ml-1.5 text-[color:var(--color-text-quaternary)]">
+                  <span className={cn('ml-1.5', faint)}>
                     {t(`state.${check.state}`)}
                   </span>
                 </span>
-                {check.state === 'problem' && check.fixable ? (
-                  <Chip
-                    size="sm"
-                    tone="accent"
+                {check.id === 'login' && check.state === 'problem' && check.fixable && signsInOnAgents ? (
+                  <ConnectInAgents runtimeId={runtimeId} className={controlClass({ shape: 'chip', size: 'sm', tone: 'accent' })} />
+                ) : check.state === 'problem' && check.fixable && !(check.id === 'login' && signsInAbove) ? (
+                  <CheckPress
+                    asText={asText}
+                    lead
                     data-testid={`agent-doctor-fix-${check.id}`}
                     disabled={busy !== null || (check.id === 'login' && choosingWay)}
                     onClick={() => {
                       if (check.id === 'login') setChoosingWay(true);
                       else void fix(check.id);
                     }}
-                    className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
                   >
                     {check.id === 'login'
                       ? busy === check.id && !ending
@@ -487,38 +475,31 @@ export function useAgentDoctor(
                       : busy === check.id
                         ? t('fixing')
                         : t('fix')}
-                  </Chip>
+                  </CheckPress>
                 ) : null}
                 {check.id === 'login' && busy === 'login' ? (
-                  <Chip
-                    size="sm"
-                    tone="default"
-                    hoverInk="strong"
-                    hoverBorder="strong"
+                  <CheckPress
+                    asText={asText}
                     data-testid="agent-doctor-cancel-sign-in"
                     disabled={ending}
                     onClick={() => void cancelSignIn()}
-                    className="shrink-0 border-[color:var(--color-border-soft)]"
                   >
                     {tSignIn(ending ? 'stopping' : 'stop')}
-                  </Chip>
+                  </CheckPress>
                 ) : null}
-                {check.id === 'login' && check.state === 'problem' && check.fixable ? (
+                {check.id === 'login' && check.state === 'problem' && check.fixable && !signsInOnAgents && !signsInAbove ? (
                   <span
                     data-testid="agent-doctor-next-login-sign-in"
-                    className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                    className={cn('w-full basis-full break-keep', line, inset, faint)}
                   >
                     {t('signInHint')}
                   </span>
                 ) : null}
-                {check.id === 'login' && check.state === 'problem' && check.fixable && choosingWay ? (
-                  <div className="w-full basis-full pl-3.5 pt-1">
+                {check.id === 'login' && check.state === 'problem' && check.fixable && choosingWay && !signsInAbove ? (
+                  <div className={cn('w-full basis-full pt-1', inset)}>
                     <SignInWays
                       disabled={busy !== null}
-                      onChoose={(way) => {
-                        if (pressSignIn?.current) pressSignIn.current(way);
-                        else void fix('login', way);
-                      }}
+                      onChoose={(way) => void signIn(way)}
                     />
                   </div>
                 ) : null}
@@ -590,7 +571,7 @@ export function useAgentDoctor(
                 !(check.id === 'launcher' && nodePlan) ? (
                   <span
                     data-testid={`agent-doctor-next-${check.id}`}
-                    className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                    className={cn('w-full basis-full break-keep', line, inset, faint)}
                   >
                     {t(`next.${check.id}`)}
                   </span>
@@ -600,7 +581,7 @@ export function useAgentDoctor(
             {(checks?.length ?? 0) > blocked.length ? (
               <li
                 data-testid="agent-doctor-rest"
-                className="break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                className={cn('break-keep', line, inset, faint)}
               >
                 {t('restFine')}
               </li>
@@ -620,23 +601,26 @@ export function useAgentDoctor(
     result,
     scan: run,
     scanning: busy === 'scan',
-    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers how it ended. */
-    signIn,
     /** Drops the last check, once what it found may no longer hold. */
     forget,
-    signingIn: busy === 'login',
-    /** Ends the sign-in that waits, wherever it was started; only a press may, never an automatic start. */
-    cancelSignIn,
-    endingSignIn: ending && busy === 'login',
-    reconnecting: busy === 'reset',
   };
+}
+
+/** The press beside one check: words on a page of lines, a chip in a card. */
+function CheckPress({ asText, lead = false, ...props }: { asText: boolean; lead?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  if (asText) return <TextPress lead={lead} {...props} />;
+  return lead ? (
+    <Chip size="sm" tone="accent" {...props} className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]" />
+  ) : (
+    <Chip size="sm" tone="default" hoverInk="strong" hoverBorder="strong" {...props} className="shrink-0 border-[color:var(--color-border-soft)]" />
+  );
 }
 
 function installFailureOf(raw: unknown): InstallFailure {
   return { code: 'install', detail: raw instanceof Error ? raw.message : String(raw) };
 }
 
-function ResetFailure({ error, agent }: { error: ClearingError; agent: string }) {
+function ResetFailure({ asText, error, agent }: { asText: boolean; error: ClearingError; agent: string }) {
   const t = useTranslations('acpChat.doctor');
   const sentence = () => {
     switch (error.code) {
@@ -654,18 +638,19 @@ function ResetFailure({ error, agent }: { error: ClearingError; agent: string })
         return t('resetFailed');
     }
   };
-  return <Failure sentence={sentence()} detail={'detail' in error ? error.detail : null} code={error.code} refused={isRefusal(error)} />;
+  return <Failure asText={asText} sentence={sentence()} detail={'detail' in error ? error.detail : null} code={error.code} refused={isRefusal(error)} />;
 }
 
-function Failure({ sentence, detail, code, refused = false }: { sentence: string; detail: string | null; code?: ClearingError['code']; refused?: boolean }) {
+function Failure({ asText, sentence, detail, code, refused = false }: { asText: boolean; sentence: string; detail: string | null; code?: ClearingError['code']; refused?: boolean }) {
   const t = useTranslations('acpChat.trouble');
   return (
-    <div className="grid min-w-0 gap-1">
+    <div className="relative grid min-w-0 gap-1">
+      {asText ? <GutterDot /> : null}
       <p
         role="alert"
         data-testid="agent-doctor-failure"
         data-reset-error={code}
-        className={`break-keep [overflow-wrap:anywhere] text-label leading-prose ${refused ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]'}`}
+        className={cn('break-keep [overflow-wrap:anywhere]', asText ? 'text-body leading-body' : 'text-label leading-prose', refused || asText ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]')}
       >
         {sentence}
       </p>

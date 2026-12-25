@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use crate::acp;
 use crate::acp::clearing::Why;
+use crate::acp::isolation::CurrentLogin;
 
 /// A fact, not a sentence.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -90,7 +91,7 @@ pub(crate) struct DoctorContext<'a> {
     pub launcher: Option<&'a Path>,
     pub path_env: &'a str,
     /// `None` if it could not be queried.
-    pub isolated_logged_out: Option<bool>,
+    pub login: Option<CurrentLogin>,
     /// A half-written entry is a download in progress, not a broken one.
     pub adapter_fetching: bool,
 }
@@ -163,13 +164,10 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     folder_checks(ctx, spec, &mut out);
 
     let can_sign_in = SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id) && ctx.cli.is_some();
-    out.push(match ctx.isolated_logged_out {
-        Some(true) => AcpCheck::problem("login", can_sign_in, None),
-        Some(false) => {
-            let made_in_atlas = acp::isolation::isolation_for(ctx.runtime_id)
-                .is_some_and(|spec| acp::isolation::signed_in_here(&spec.dir(ctx.app_data_dir)));
-            AcpCheck::ok("login", made_in_atlas.then(|| "app".to_string()))
-        }
+    out.push(match ctx.login {
+        Some(CurrentLogin::SignedOut) => AcpCheck::problem("login", can_sign_in, None),
+        Some(CurrentLogin::App) => AcpCheck::ok("login", Some("app".to_string())),
+        Some(CurrentLogin::Computer) => AcpCheck::ok("login", None),
         None => AcpCheck::unknown("login", None),
     });
 
@@ -324,7 +322,7 @@ mod tests {
             cli: None,
             launcher: None,
             path_env: "",
-            isolated_logged_out: None,
+            login: None,
             adapter_fetching: false,
         }
     }
@@ -580,7 +578,7 @@ mod tests {
                 runtime_id,
                 cli: Some(cli),
                 launcher: Some(cli),
-                isolated_logged_out: Some(true),
+                login: Some(CurrentLogin::SignedOut),
                 ..ctx(&base, None)
             };
             diagnose(&c)
@@ -827,10 +825,45 @@ mod tests {
             assert!(first.join().unwrap().is_err());
         });
         let mut c = ctx(&app, Some(&home));
-        c.isolated_logged_out = Some(false);
+        c.login = Some(CurrentLogin::App);
         let checks = diagnose(&c);
         let login = checks.iter().find(|check| check.id == "login").unwrap();
         assert_eq!(login.detail.as_deref(), Some("app"), "made in Atlas");
+    }
+
+    /// The keychain keeps an old sign-in, or says nothing about it: `claude` is not started over it, and
+    /// the press learns why.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn no_sign_in_starts_over_one_the_keychain_keeps() {
+        use acp::isolation::test_keychain::{Deletion, KeychainStandIn};
+        let _one = acp::isolation::TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (base, home, app) = fresh_dirs("sign-in-over-kept");
+        let (cli, opened) = (base.join("claude"), base.join("opened"));
+        crate::test_program::write_stand_in(&cli, &format!("/usr/bin/touch {}", opened.display()));
+        let folder = app.join("agent-config").join("claude-acp");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(".atlas-copies-no-sign-in"), b"").unwrap();
+        let item = acp::isolation::test_sign_in_item(&folder);
+        for keychain in [
+            &(|| KeychainStandIn::holding(&item, 1, Deletion::Fails)) as &dyn Fn() -> _,
+            &KeychainStandIn::locked,
+        ] {
+            let _keychain = keychain();
+            let mut c = ctx(&app, Some(&home));
+            c.cli = Some(&cli);
+            let pressed = acp::isolation::SignInPress::now(&folder);
+            let answer = repair(
+                &c,
+                "login",
+                Some((pressed, acp::isolation::SignInWay::Plan)),
+            );
+            let why = answer.expect_err("the old sign-in is still there");
+            assert!(why.starts_with("repair-failed:sign-in-kept:"), "{why}");
+            assert!(!opened.exists(), "`claude` was started");
+        }
     }
 
     /// Cancel answers at once while the checks still run, so nothing the press would have done may

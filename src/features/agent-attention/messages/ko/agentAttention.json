@@ -24,6 +24,19 @@
     "test": {
       "title": "Atlas 알림이 도착했어요",
       "body": "에이전트가 부를 때 이렇게 알려 드려요."
+    },
+    "diskRuleOn": {
+      "title": "빌드 캐시 자동 비우기를 켰어요",
+      "body": "더 비울 수 있는 것이 없으면 여기로 알려 드려요."
+    },
+    "diskShort": {
+      "title": "디스크 {free} GB 남음",
+      "body": "Atlas가 더 비울 수 있는 것이 없어요. 곧 빌드가 멈출 수 있어요.",
+      "message": "디스크 {free} GB 남음: 더 비울 빌드 캐시가 없어요"
+    },
+    "diskCleared": {
+      "message": "빌드 캐시를 자동으로 비워 {size} GB 확보했어요",
+      "open": "보기"
     }
   },
   "settings": {

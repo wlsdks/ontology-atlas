@@ -10,6 +10,7 @@
   "stop": "Stop",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
   "stoppedMidway": "Stopped. What you see is everything that arrived.",
+  "endedOnRefusal": "This agent stops when a request is refused. Tell it what to do instead.",
   "unanswered": "No answer is kept for this. Send it again if you still need it.",
   "turnSilent": "The agent has not responded for {minutes, plural, one {# minute} other {# minutes}}",
   "turnSilentHint": "It may still be working, or it may have finished without saying so. Press Stop to type again.",
@@ -382,12 +383,10 @@
     "auth": {
       "title": "Saved sign-in has expired",
       "titleClaude": "Claude could not confirm your sign-in",
-      "hint": "Press \"Try again\"; if it fails again, press \"Sign in to Claude\".",
-      "hintApp": "Press \"Sign in to Claude\" and finish in your browser.",
+      "hint": "Press \"Try again\"; if it fails again, connect Claude again in Agents.",
+      "hintApp": "Connect Claude again in Agents. Then come back here.",
       "kept": "This chat is kept.",
       "keptAgain": "This chat is kept; if it keeps failing, press \"New chat\" below.",
-      "signIn": "Sign in to Claude",
-      "signInFailed": "The sign-in did not finish. You can press it again.",
       "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
       "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below."
     },

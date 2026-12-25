@@ -1,6 +1,7 @@
 {
   "card": {
     "title": "Set up Claude and it answers here",
+    "titleOnAgents": "Set up Claude to chat with it",
     "factFound": "{thing}: on this computer",
     "factMissing": "{thing}: not yet",
     "factUpdate": "{thing}: needs a security update",
@@ -32,7 +33,7 @@
     "deleteApp": "Deleting the app leaves all of this on this computer",
     "deleteAppHow": "To delete the programs and your sign-in, open Claude in Agent setup and press “Remove…” before you delete the app. Your chats and the connector stay either way.",
     "total": "Downloads about {size}.",
-    "thenSignIn": "Then you choose how to sign in to Claude.",
+    "thenSignIn": "Then you connect Claude in Agents.",
     "terminal": "Nothing changes in your terminal.",
     "fromBoth": "Node.js comes from nodejs.org, the rest from your npm registry.",
     "fromNpm": "Downloads come from your npm registry.",
@@ -51,7 +52,7 @@
     "stop": "Stop",
     "starting": "Starting…",
     "stepSize": "Step {n} of {total}: {step} · {size}",
-    "browserNext": "When this ends, you choose how to sign in."
+    "browserNext": "Then you connect Claude in Agents."
   },
   "checking": "Looking for Claude on this computer…",
   "signIn": {
@@ -60,7 +61,8 @@
     "waiting": "When you finish there, this moves on by itself.",
     "notFinished": "Sign-in did not finish. Claude is installed; sign in when you are ready.",
     "stop": "Cancel sign-in",
-    "stopping": "Ending the sign-in…"
+    "stopping": "Ending the sign-in…",
+    "oldKept": "Atlas could not delete an older Claude sign-in, so signing in did not start. Try again, and enter your password if macOS asks."
   },
   "error": {
     "servers": {
@@ -109,12 +111,7 @@
     "installing": "Nothing was deleted. Atlas is still installing {agent}. Try again when it ends.",
     "failedSignIn": "The Claude sign-in could not be deleted, so the rest stays too. Open chats have ended. Try again.",
     "done": "Removed. Your past chats were kept.",
-    "heldBoth": "Claude Code and sign-in Atlas set up",
-    "heldNodeSignIn": "Node.js and sign-in Atlas set up",
-    "heldPrograms": "Programs Atlas installed for Claude",
-    "heldSignIn": "The Claude sign-in Atlas keeps",
     "title": "Remove what Atlas set up?",
-    "titleSignIn": "Remove the sign-in Atlas keeps?",
     "bodySignIn": "Open chats end. Your next chat with Claude here asks you to sign in again.",
     "cancel": "Keep it",
     "confirm": "Remove",
@@ -129,7 +126,6 @@
     "staysPrograms": "Your past chats stay. So does a Claude Code you installed yourself.",
     "waitingKeychain": "Waiting for the keychain. If macOS asks for your password, enter it.",
     "failedKeychain": "The keychain did not let Atlas delete the Claude sign-in, so the rest stays too. Open chats have ended. Try again, and enter your password if macOS asks.",
-    "heldFiles": "Claude's files in Atlas's folder",
     "bodyFiles": "Deletes Claude's files in Atlas's folder, such as settings. Open chats end."
   },
   "ownSignIn": {
@@ -137,7 +133,22 @@
     "why": "Chats sign in separately from your terminal. Choose one and your browser opens.",
     "plan": "Claude subscription",
     "sso": "Your organization's sign-in (SSO)",
-    "console": "Anthropic Console",
-    "consoleWhat": "You pay for what you use. It can end your Claude subscription sign-in on this computer."
+    "console": "If you sign in to Anthropic Console in a terminal, chats here use that too."
+  },
+  "inAgents": {
+    "why": "To chat, connect Claude once in Agents.",
+    "open": "Connect in Agents"
+  },
+  "signOut": {
+    "action": "Sign out…",
+    "title": "Sign out of Claude in chats?",
+    "stays": "Your past chats and your terminal's sign-in stay.",
+    "confirm": "Sign out",
+    "doing": "Signing out…",
+    "done": "Signed out. Your past chats were kept.",
+    "computer": "This computer has a Claude sign-in of its own, which Atlas can't sign out.",
+    "doneComputer": "Atlas's own sign-in was deleted. Chats stay signed in through this computer's own sign-in.",
+    "doneUnknown": "Atlas's own sign-in was deleted. Atlas could not check whether chats are still signed in some other way.",
+    "computerOnly": "Chats use this computer's sign-in. Atlas cannot sign it out."
   }
 }

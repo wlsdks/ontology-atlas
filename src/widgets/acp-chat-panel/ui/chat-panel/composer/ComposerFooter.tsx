@@ -116,7 +116,7 @@ interface ComposerFooterProps {
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
-  /** Null while a card above says what the chat waits for: another conversation, or a sign-in. */
+  /** Null while a card above says what the chat waits for: another conversation, or an agent not connected yet. */
   footerStatus: FooterStatus | null;
   downloading: boolean;
   displayStatus: FooterStatus;

@@ -1,6 +1,7 @@
 {
   "card": {
     "title": "Claudeを準備すると、ここで答えます",
+    "titleOnAgents": "会話するには、Claudeを準備してください",
     "factFound": "{thing}: このコンピュータにあります",
     "factMissing": "{thing}: まだありません",
     "factUpdate": "{thing}: セキュリティ更新が必要です",
@@ -32,7 +33,7 @@
     "deleteApp": "アプリを削除しても、すべてこのコンピュータに残ります",
     "deleteAppHow": "プログラムとサインインも消すには、アプリを削除する前に、エージェント設定のClaudeで「削除…」を押してください。会話と接続ツールは、それでも残ります。",
     "total": "合計で約{size}をダウンロードします。",
-    "thenSignIn": "終わったら、Claudeへのサインイン方法を選びます。",
+    "thenSignIn": "終わったら、エージェントでClaudeを接続します。",
     "terminal": "ターミナルはそのままです。",
     "fromBoth": "Node.jsはnodejs.orgから、残りはお使いのnpmレジストリからダウンロードします。",
     "fromNpm": "お使いのnpmレジストリからダウンロードします。",
@@ -51,7 +52,7 @@
     "stop": "停止",
     "starting": "開始しています…",
     "stepSize": "ステップ{n}/{total}: {step} · {size}",
-    "browserNext": "終わったら、サインイン方法を選びます。"
+    "browserNext": "終わったら、エージェントでClaudeを接続します。"
   },
   "checking": "このコンピュータでClaudeを探しています…",
   "signIn": {
@@ -60,7 +61,8 @@
     "waiting": "サインインを終えると、自動で次に進みます。",
     "notFinished": "サインインが完了しませんでした。Claudeはインストール済みです。準備ができたらサインインしてください。",
     "stop": "サインインをやめる",
-    "stopping": "サインインを終了しています…"
+    "stopping": "サインインを終了しています…",
+    "oldKept": "以前のClaudeのサインインを削除できなかったため、サインインを始めませんでした。もう一度押し、macOSにパスワードを求められたら入力してください。"
   },
   "error": {
     "servers": {
@@ -109,12 +111,7 @@
     "installing": "何も削除していません。まだ{agent}をインストールしています。終わったらもう一度押してください。",
     "failedSignIn": "Claudeのサインインを削除できず、ほかも残っています。開いていた会話は終了しました。もう一度押してください。",
     "done": "削除しました。過去の会話は残してあります。",
-    "heldBoth": "Atlasが準備したClaude Codeとサインイン",
-    "heldNodeSignIn": "Atlasが準備したNode.jsとサインイン",
-    "heldPrograms": "AtlasがClaude用にインストールしたプログラム",
-    "heldSignIn": "Atlasが保管するClaudeのサインイン",
     "title": "Atlasが準備したものを削除しますか？",
-    "titleSignIn": "Atlasが保管するサインインを削除しますか？",
     "bodySignIn": "開いている会話は終了します。次にここでClaudeと会話するときは、もう一度サインインが必要です。",
     "cancel": "そのままにする",
     "confirm": "削除",
@@ -129,7 +126,6 @@
     "staysPrograms": "過去の会話は残ります。ご自身でインストールしたClaude Codeもそのままです。",
     "waitingKeychain": "キーチェーンの応答を待っています。macOSにパスワードを求められたら、入力してください。",
     "failedKeychain": "キーチェーンの許可が得られず、Claudeのサインインを削除できませんでした。ほかも残っています。開いていた会話は終了しました。もう一度押し、macOSにパスワードを求められたら入力してください。",
-    "heldFiles": "Atlasのフォルダ内のClaudeのファイル",
     "bodyFiles": "Atlasのフォルダ内の、設定などClaudeのファイルを削除します。開いている会話は終了します。"
   },
   "ownSignIn": {
@@ -137,7 +133,22 @@
     "why": "会話はターミナルとは別にサインインします。選ぶとブラウザが開きます。",
     "plan": "Claudeサブスクリプション",
     "sso": "組織のサインイン（SSO）",
-    "console": "Anthropic Console",
-    "consoleWhat": "使った分だけ支払います。このコンピュータのClaudeサブスクリプションのサインインが切れることがあります。"
+    "console": "Anthropic Consoleは、ターミナルでサインインするとここでも使われます。"
+  },
+  "inAgents": {
+    "why": "会話するには、エージェントでClaudeを一度接続してください。",
+    "open": "エージェントで接続"
+  },
+  "signOut": {
+    "action": "サインアウト…",
+    "title": "会話用のClaudeからサインアウトしますか？",
+    "stays": "過去の会話とターミナルのサインインはそのままです。",
+    "confirm": "サインアウト",
+    "doing": "サインアウトしています…",
+    "done": "サインアウトしました。過去の会話は残してあります。",
+    "computer": "このコンピュータには、別にClaudeのサインインがあります。Atlasからはサインアウトできません。",
+    "doneComputer": "Atlasのサインインは削除しました。会話はこのコンピュータ共通のサインインで、サインインしたままです。",
+    "doneUnknown": "Atlasのサインインは削除しました。ほかのサインインが残っているかは確認できませんでした。",
+    "computerOnly": "会話はこのコンピュータのサインインを使います。Atlasからはサインアウトできません。"
   }
 }

@@ -20,7 +20,8 @@ measured and what comes later live in
 `/teach` is first on the rail of an organization folder, and `g h` goes to it. A
 folder with no typed document opens here, with only Organization, Git and Agents
 beside it on the rail; one with a typed document opens on Today. A taught job is
-not a typed document, so teaching one adds no tile. In the app the address moves
+not a typed document, so teaching one adds no tile. A folder list counts a folder that
+holds only taught jobs by its jobs. In the app the address moves
 a codebase folder to its map and a notice says why; the website answers with the
 not-found screen.
 
@@ -98,18 +99,51 @@ Before the first job the panel holds one field and nothing else.
 - **A file that went or broke.** When the job's file is gone, the results and
   every typed word stay and **Save again** writes the file from the rules on the
   page. A file or a part of one that cannot be read says so with a press that opens
-  the file, and nothing asks to delete it: it may hold two people's rules after a
-  merge.
+  the file, and nothing asks to delete that file or that part: it may hold two
+  people's rules after a merge.
+- **Another name, or taking a job away.** A press on the open job's tab opens
+  **Rename** and **Remove job** under it. A new name changes the title in the
+  job's file, which keeps its place and its rules; a name another job has is
+  refused, and what was typed stays. A removal says what goes, any part of
+  the file that could not be read included, and which file it deletes, and
+  takes the file only while it still is what it was when the question opened;
+  with unsaved words on that file in the editor it is refused. The next job then
+  opens. Neither is offered for a file that cannot be read.
+- **Handing a job over in a conversation.** Under the field for a received text, a
+  row opens the app's own conversation with Claude in this folder, for work that is
+  no pasted text, such as a spreadsheet put in the folder. It stands where a letter
+  stands, with the rules beside it in a window of 1280 or wider. The box holds the
+  job's name and a request to leave what the rules do not say as `[ ]`, typed and
+  not sent. The row then says whether the agent writes, waits for a permission or
+  has answered. Each job has its own conversation, found again until Atlas quits;
+  behind an open case it stays as it was, and removing the job stops its turn. It
+  masks nothing, and says so over the box. No other screen of the folder opens it
+  as the latest conversation; a person can still open it from a chat's history. What a person settles there is not kept:
+  the agent is asked to name **Add a rule**, over the rules, which takes a rule no
+  case asked for and does the latest cases again. The row stands only while Claude is
+  ready and the job has a file, because Claude reads the rules from there.
+- **The rules somewhere else.** **Copy all rules**, first under the open tab, puts
+  every rule that stands on the clipboard with who decided it and the day, for a
+  chat that cannot see the folder. A request not to guess and the day of the copy
+  come first. Who typed a rule is left out, parts of the file that could not be
+  read are counted in the notice, and a rule changed later is not in a copy.
+- **Undo of the last change.** One change of the page can be taken back at a time,
+  the last one, from its notice and with Command+Z outside a field. After a
+  removal the title bar holds its Undo too, until another change, a press on its
+  cross or the end of Atlas: the file returns byte for byte, with the results and
+  the typed words, and what was still to be done waits for a press. A file somebody
+  changed or made there since is left alone, and the page says so.
 - **Coming back.** The last job used is open with its rules on the page and its
-  field ready. Opening another folder stops what was going on here; until Atlas
+  field ready. Opening another folder stops what the page was doing here, while a turn of a
+  conversation goes on; until Atlas
   quits, every typed word, case and result waits for the return, with a press that
   does the cases left. Quitting asks first while typed words or a job that was
   never saved would go; the Dock's Quit ends the app without that question,
   because macOS does not tell it.
 
-A run that Claude's missing sign-in stopped says so. **Sign in to Claude** then
-offers the same ways as the [chat's card](map/agent-panel.md), none chosen, and
-the run goes on by itself after it.
+A run that Claude's missing sign-in stopped says so. Its button
+opens Claude in [Agents](agents.md), where the sign-in is, and the press that
+does the cases left waits here.
 
 An answer of the agent that has the wrong shape, or names a rule that does not
 exist, shows that case with no result and says so.
@@ -120,10 +154,12 @@ exist, shows that case with no result and says so.
   person what to take or do for their body, are refused with a reason and what
   the page can do instead. The model judges this, so it is no guarantee.
 - It never sends, pays, orders or changes another program. A result is text to
-  copy. Files, spreadsheets, pictures and scans are not read yet: a job that needs
-  one is said not to work here, and the page asks for one that works from text.
+  copy. The page itself reads no files, spreadsheets, pictures or scans: a job that
+  needs one cannot be taught here, and the page asks for one that works from text.
 - The job's own file and the cases go to Claude, in a session with no tools that
-  saves no conversation. No other program does a job here, since none can be held
+  saves no conversation. A job handed over in a conversation is the app's ordinary
+  agent session instead: it reads the folder, follows the app's write rules as
+  elsewhere but can never write a job's file, and Claude keeps it. No other program does a job here, since none can be held
   to that; without Claude the page says so and keeps the text.
 - In a pasted case, phone numbers, e-mail addresses, resident registration, card
   and account numbers are masked before sending. They are found by their shape and

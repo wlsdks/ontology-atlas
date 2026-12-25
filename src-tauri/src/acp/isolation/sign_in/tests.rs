@@ -250,10 +250,6 @@ fn each_way_to_sign_in_is_asked_for_by_its_own_flag() {
     };
     assert_eq!(
         SignInWay::ALL.map(arguments),
-        [
-            "auth login --claudeai",
-            "auth login --console",
-            "auth login --sso"
-        ]
+        ["auth login --claudeai", "auth login --sso"]
     );
 }

@@ -157,6 +157,16 @@ newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "build-output-rule.json"
+owner = "ontology_atlas::work_status::build_output::rule"
+written_by = ["RuleStore::set"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_rule_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "harness-improve/settings.json"
 owner = "ontology_atlas::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]

@@ -34,7 +34,7 @@
     "local-runner": "ローカルモデルサーバ",
     "jev": "外部モデルでのレビュー",
     "tool-downloads": "コーディングエージェントのインストール",
-    "adapter-packages": "ACPアダプタのパッケージ",
+    "adapter-packages": "エージェントの接続ツールのダウンロード",
     "connectors": "MCPサーバ",
     "git-remote": "Gitのプッシュ・プル・フェッチ",
     "coding-tools": "コーディングエージェント",

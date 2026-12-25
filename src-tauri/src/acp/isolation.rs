@@ -11,6 +11,10 @@ pub(crate) use copied_sign_in::end_copy_at_start;
 pub(crate) use current_login::{ClaudeFolder, CurrentLogin};
 #[cfg(all(target_os = "macos", test))]
 pub(crate) use keychain::test_support as test_keychain;
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn test_sign_in_item(config_dir: &Path) -> String {
+    keychain::sign_in_items(config_dir).remove(0)
+}
 pub(crate) use login_lock::hold_login;
 pub(crate) use removal::{
     KeptSignIn, NotRemoved, PASSWORD_DIALOG_TIME, chatted_before, clear_app_folder, gone, kept_for,
@@ -281,18 +285,27 @@ pub(crate) fn prepare_isolated_config(
 }
 
 /// The folder for a sign-in the person is about to make in it. They are at the keyboard, so macOS may
-/// ask for the password before the old copy goes.
+/// ask for the password before a sign-in they did not make here goes. `Err` when it stays, and then no
+/// sign-in may start over it.
 pub(crate) fn prepare_for_sign_in(
     runtime_id: &str,
     app_data_dir: &Path,
 ) -> Result<PathBuf, String> {
-    prepare_folder(
+    let (spec, dir) = prepare_folder(
         runtime_id,
         app_data_dir,
         #[cfg(target_os = "macos")]
         PASSWORD_DIALOG_TIME,
-    )
-    .map(|(_, dir)| dir)
+    )?;
+    if !spec.links_terminal_login() {
+        copied_sign_in::end_unmarked(
+            &dir,
+            #[cfg(target_os = "macos")]
+            PASSWORD_DIALOG_TIME,
+        )
+        .map_err(|kept| kept.to_string())?;
+    }
+    Ok(dir)
 }
 
 /// What a start answers while a copy that must not be used is still in the keychain; the chat then

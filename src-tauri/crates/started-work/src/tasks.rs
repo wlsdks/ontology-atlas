@@ -11,8 +11,8 @@ use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EndAnswer, Left, LeftOut, LostLine, Phase, Place, Preview, Refusal, SetUp, SetUpEnd,
-    StartAnswer, StartedTask, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent,
+    EarlierRun, EndAnswer, Left, LeftOut, LostLine, Phase, Place, Preview, Refusal, SetUp,
+    SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::git::FindBase;
@@ -130,6 +130,9 @@ struct Task {
     spare: Option<Uuid>,
     /// Those of the two in which an answer was seen.
     begun: Vec<Uuid>,
+    is_of_earlier_run: bool,
+    /// An agent was opened for it, or is about to be: it is kept before it happens.
+    is_agent_opened: bool,
     repository: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
@@ -144,7 +147,7 @@ struct Task {
     account: Option<Account>,
     /// As it was looked at last.
     account_is_there: bool,
-    /// A conversation of its was seen, in this run or an earlier one.
+    /// A conversation of its was seen in this run, or an agent was opened in an earlier one.
     has_begun: bool,
     /// Whether the account's folder holds a conversation that has begun.
     conversation_is_there: bool,
@@ -294,7 +297,7 @@ impl StartedWork {
             }
         };
         making.succeed(folder, set_up);
-        // With Git's own spelling of the folder.
+        // With Git's own spelling of the folder, and with its conversation, which begins now.
         self.keep(id);
         let way = Way {
             conversation: Conversation::First,
@@ -359,6 +362,8 @@ impl StartedWork {
             session: Uuid::new_v4(),
             spare: None,
             begun: Vec::new(),
+            is_of_earlier_run: false,
+            is_agent_opened: false,
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
@@ -443,14 +448,17 @@ impl StartedWork {
             return Err(Refusal::AgentRuns);
         }
         task.is_opening = true;
+        let was_opened = std::mem::replace(&mut task.is_agent_opened, true);
         task.may_have_sent = task.may_have_sent(&terminals);
         let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
         if is_stuck && !task.begun.contains(&task.session) {
             task.spare.get_or_insert_with(Uuid::new_v4);
         }
-        let conversation = task
-            .spare
-            .map_or(Conversation::Continue, Conversation::OrSpare);
+        let conversation = match task.spare {
+            _ if !was_opened => Conversation::First,
+            Some(spare) => Conversation::OrSpare(spare),
+            None => Conversation::Continue,
+        };
         Ok(Way {
             conversation,
             sends_message: task.message.is_some() && !task.may_have_sent,
@@ -596,7 +604,6 @@ impl StartedWork {
             return;
         }
         let begun = (self.settings.have_begun)(&waiting);
-        let mut first_seen = Vec::new();
         for task in &mut self.held().tasks {
             let seen: Vec<Uuid> = task
                 .conversations()
@@ -605,15 +612,7 @@ impl StartedWork {
             if !seen.is_empty() {
                 task.begun.extend(seen);
                 task.message = None;
-                if !task.has_begun {
-                    task.has_begun = true;
-                    first_seen.push((task.id, task.is_kept));
-                }
-            }
-        }
-        for (id, is_kept) in first_seen {
-            if is_kept {
-                self.keep(id);
+                task.has_begun = true;
             }
         }
     }
@@ -680,8 +679,11 @@ struct Making<'a> {
 
 impl Making<'_> {
     fn succeed(self, folder: PathBuf, set_up: Option<SetUp>) {
-        if let Some(task) = self.work.held().find(self.id) {
+        let mut held = self.work.held();
+        let is_broken_off = held.is_broken_off(self.id);
+        if let Some(task) = held.find(self.id) {
             task.phase = Phase::Ready;
+            task.is_agent_opened = !is_broken_off;
             task.folder = folder;
             task.set_up = set_up;
             // Its first agent comes next.
@@ -854,6 +856,11 @@ impl Task {
             commit: self.commit.clone(),
             started_at: self.started_at,
             phase: self.phase.clone(),
+            from_earlier_run: self.is_of_earlier_run.then_some(if self.is_agent_opened {
+                EarlierRun::AgentOpened
+            } else {
+                EarlierRun::NoAgentOpened
+            }),
             place: self.looked.as_ref().map(|looked| looked.place.clone()),
             is_kept: self.is_kept,
             left_before: self.left_before.clone(),

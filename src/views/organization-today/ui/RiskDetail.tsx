@@ -44,7 +44,7 @@ function byDocument(reasons: readonly RiskReason[]): Array<{ slug: string; reaso
  * and under it the claims and quotes it stands on, drawn by Organization's own claim line. The
  * heading takes the focus when it opens; Escape and Close hand the focus back to the row.
  */
-export function RiskDetail({ risk, today, index, documents, words, onClose, onCopy }: {
+export function RiskDetail({ risk, today, index, documents, words, onClose, onCopy, onRecord }: {
   risk: OrganizationRisk;
   today: OrganizationToday;
   index: number;
@@ -53,6 +53,8 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
   words: TodayWords;
   onClose: () => void;
   onCopy: () => void;
+  /** Asks how the promise ended; `null` when the risk is not about an open promise. */
+  onRecord: (() => void) | null;
 }) {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useEffect(() => {
@@ -106,6 +108,11 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
             <Button size="sm" variant="outline" data-testid="today-risk-detail-copy" onClick={onCopy} className="gap-1.5">
               <Copy size={ICON_SIZE.sm} aria-hidden />
               {words.t('today.risks.copyAsk')}
+            </Button>
+          ) : null}
+          {onRecord ? (
+            <Button size="sm" variant="outline" data-testid="today-risk-detail-record" aria-haspopup="dialog" onClick={onRecord} className="ml-auto">
+              {words.t('promise.record')}
             </Button>
           ) : null}
         </div>

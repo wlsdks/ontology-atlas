@@ -3,7 +3,7 @@
  * for them. Every rule is Rust's (`src-tauri/crates/organization-documents`): the page sends what was
  * typed, hands a prompt to the agent program, and shows what the answer's lines are read as.
  */
-import type { AskedCases, AskedJob, BlankQuestion, JobAsk } from '@/shared/contract/organization';
+import type { AskedCases, AskedJob, BlankQuestion, CopyLabels, JobAsk } from '@/shared/contract/organization';
 import { call } from '@/shared/lib/atlas-client/call';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -15,6 +15,12 @@ export const taughtJobs = (vaultPath: string) => call('organization_jobs', { vau
 
 /** One job, with the rules that stand. */
 export const taughtJob = (vaultPath: string, jobPath: string) => call('organization_job', { vaultPath, jobPath });
+
+/** The job's file as it would read under the name `name`. Nothing is written: the page saves it. */
+export const jobRenamed = (vaultPath: string, jobPath: string, name: string) => call('organization_job_renamed', { vaultPath, jobPath, name });
+
+/** The rules that stand as text to paste, with what each line under a rule is called in `labels`. */
+export const jobCopy = (vaultPath: string, jobPath: string, labels: CopyLabels) => call('organization_job_copy', { vaultPath, jobPath, labels });
 
 const requestOf = (vaultPath: string, ask: JobAsk) => call('organization_job_request', { vaultPath, ask });
 

@@ -48,6 +48,12 @@ export const HARNESS_EDITS = [
 `,
     "    true\n",
   ),
+  // A terminal of a walk reads the walker's empty home, never the person's start-up files or their agent.
+  edit(
+    "src-tauri/crates/terminal-host/src/account.rs",
+    "            shell: usable_shell(record.shell),\n            ..record\n",
+    "            shell: usable_shell(record.shell),\n            home: std::env::var_os(\"HOME\").map_or(record.home, PathBuf::from),\n            name: record.name,\n",
+  ),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   // Still a move, so that a walk can discard a file and find it again.

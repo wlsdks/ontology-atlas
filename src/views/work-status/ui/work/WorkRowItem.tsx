@@ -13,7 +13,7 @@ import { WaitWord } from '../sessions/StateWord';
 import { TaskMark } from './TaskMark';
 import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS } from './work-classes';
-import { waitsForPerson, type WorkRow } from './work-rows';
+import { runsElsewhere, waitsForPerson, type WorkRow } from './work-rows';
 
 const AMBER: CSSProperties = { backgroundColor: 'var(--color-amber-source-a12)' };
 const AMBER_EDGE = 'border border-[color:var(--color-amber-source-a42)]';
@@ -51,7 +51,7 @@ export function WorkRowItem({ row, name, hue, chosen, first, isInFront, reposito
   const question = useAskQuestion();
   const { session } = row;
   const waits = waitsForPerson(session);
-  const canGoOn = !waits && !continuesThere && row.kind === 'task' && hasEnded(row.task) && row.task.canContinue;
+  const canGoOn = !waits && !continuesThere && row.kind === 'task' && row.task.canContinue && hasEnded(row.task) && !runsElsewhere(row.task, session);
   const isUnseen = row.kind === 'task' && !hasEnded(row.task) && spell.doing === 'rests' && session?.agent.state === 'finished';
   const isAskedInFull = waits && !isInFront && (first || chosen);
   return (

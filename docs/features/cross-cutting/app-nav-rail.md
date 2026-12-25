@@ -14,9 +14,9 @@ routes: []
   Map (`/`, `/topology`, its Documents view `/docs`, and Domains, `/projects` or `/project/*`,
   which its View menu opens) · Harness (`/architecture`) · Wiki (`/library`); after a gap the loop of one piece of work,
   For you (`/for-you`, the rail's one count of what waits; [`for-you.md`](../for-you.md)) ·
-  Monitor (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap Agents
+  Work (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap Agents
   (`/agents`, agent setup only, with the count of finished installs not seen yet) and Automations
-  while a run is going or unread. Monitor and Agents are two tiles
+  while a run is going or unread. Work and Agents are two tiles
   (decision `5b83163d`, 2026-12-21). Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
   and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `rail` in `DESTINATIONS` names the group and `railGroupStarts` places the gaps:
@@ -51,7 +51,7 @@ Deliverables, then after a gap Git, Agents and Automations, with no Library, sin
 Organization, and until its first typed document only Teach the AI, Organization, Git and Agents
 (Automations also while a run is going or unread); a map, an empty folder, or no folder shows the codebase rail above.
 The `G` keys and the shortcut sheet read `destinationsForVaultShape`, which keeps Automations
-for a codebase folder and every screen of an organization folder; the phone tabs read it too and never held it or Monitor.
-In the installed app with no folder open, a page that opens without one (Library, Monitor,
-Review, Agents) keeps a rail of Library, then Monitor and Review, then Agents
+for a codebase folder and every screen of an organization folder; the phone tabs read it too and never held it or Work.
+In the installed app with no folder open, a page that opens without one (Library, Work,
+Review, Agents) keeps a rail of Library, then Work and Review, then Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`).

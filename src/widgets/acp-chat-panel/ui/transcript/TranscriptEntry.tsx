@@ -354,6 +354,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('stoppedBeforeAnswer')
               : event.text === 'turn-failed'
                 ? t('notice.turnFailed')
+              : event.text === 'turn-ended-on-refusal'
+                ? t('endedOnRefusal')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
               : event.text === 'unstated-change'

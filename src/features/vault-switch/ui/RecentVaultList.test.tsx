@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -107,8 +107,11 @@ describe('RecentVaultList past five folders', () => {
 
   it('counts a customer folder in its own documents and sources', () => {
     mocks.reachability.mockReturnValue({ '/Users/dana/acme': 'ready' });
-    renderList([record('acme', { folderKind: 'fde', docCount: 4, conceptCount: 0, organizationDocumentCount: 1, sourceCount: 2, countedAt: Date.now() })]);
+    renderList([record('acme', { folderKind: 'fde', docCount: 4, conceptCount: 0, organizationDocumentCount: 1, taughtJobCount: 0, sourceCount: 2, countedAt: Date.now() })]);
     expect(screen.getByText('1 organization document · 2 sources')).toBeTruthy();
+    cleanup();
+    renderList([record('shop', { folderKind: 'fde', docCount: 2, conceptCount: 0, organizationDocumentCount: 0, taughtJobCount: 2, sourceCount: 0, countedAt: Date.now() })]);
+    expect(screen.getByText('2 taught jobs · 0 sources')).toBeTruthy();
   });
 });
 

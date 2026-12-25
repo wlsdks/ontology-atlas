@@ -20,15 +20,37 @@ pub(super) fn keychain_command() -> std::process::Command {
 #[cfg(all(target_os = "macos", test))]
 pub(super) use test_support::keychain_command;
 
-/// The item in which Claude Code keeps the sign-in of `config_dir`: `Claude Code-credentials-<first
-/// 8 hex of sha256(folder)>`; a test pins two measured values.
+/// The items in which Claude Code keeps the sign-in of `config_dir`: `Claude Code-credentials-<first
+/// 8 hex of sha256(folder)>`; a test pins the measured values.
 #[cfg(any(target_os = "macos", test))]
-pub(super) fn item_of_folder(config_dir: &std::path::Path) -> String {
+pub(super) fn sign_in_items(config_dir: &std::path::Path) -> Vec<String> {
+    items_named("Claude Code-credentials-", config_dir)
+}
+
+/// Every item Claude Code may keep for `config_dir`: the sign-in, and the API key that a Console
+/// sign-in of an earlier Atlas left under the folder's own name.
+#[cfg(target_os = "macos")]
+pub(super) fn items_of_folder(config_dir: &std::path::Path) -> Vec<String> {
+    let mut items = sign_in_items(config_dir);
+    items.extend(items_named("Claude Code-", config_dir));
+    items
+}
+
+/// Claude Code hashes the composed (NFC) form of the folder's path. Earlier versions of Atlas hashed
+/// the bytes as they are, so a home folder with a decomposed name has a second item to look for.
+#[cfg(any(target_os = "macos", test))]
+fn items_named(prefix: &str, config_dir: &std::path::Path) -> Vec<String> {
     use sha2::{Digest, Sha256};
-    let digest =
-        crate::lower_hex::lower_hex(&Sha256::digest(config_dir.to_string_lossy().as_bytes()));
-    let start: String = digest.chars().take(8).collect();
-    format!("Claude Code-credentials-{start}")
+    let as_it_is = config_dir.to_string_lossy();
+    let composed = vault_document::nfc(&as_it_is);
+    let mut items: Vec<String> = [composed.as_ref(), as_it_is.as_ref()]
+        .map(|path| {
+            let digest = crate::lower_hex::lower_hex(&Sha256::digest(path.as_bytes()));
+            format!("{prefix}{}", &digest[..8])
+        })
+        .into();
+    items.dedup();
+    items
 }
 
 /// Prints the attributes of a generic password item.

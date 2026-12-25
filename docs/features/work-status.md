@@ -8,11 +8,12 @@ routes: [/work-status]
 
 # Work status
 
-**Monitor** answers, for one Git repository in the installed app: which agent
+**Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
-busy, and what is not merged yet. It has been Monitor since 2026-12-22 on a
-codebase folder's rail (`g w`), and was Running, Agents and Workshop before; the
-route, the code and these documents keep the name Work status. A contract test
+busy, and what is not merged yet. On a Mac it is also where a person hands a task
+to Claude Code. It has been Work since 2026-12-25 on a codebase folder's rail
+(`g w`), and was Monitor, Running, Agents and Workshop before; the route and the
+code keep the name Work status, and this document calls the four tabs Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -23,13 +24,29 @@ rules for a waiting row come from
 [the first spec](../specs/2026-11-21-work-status-destination.md) and
 [the live round](../specs/2026-11-25-work-status-live.md).
 
+## Tasks handed to an agent
+
+On a Mac the address with no view opens the tasks instead of the Sessions tab
+([the spec](../specs/2026-12-24-start-work.md)). A person says what to do; Atlas
+makes a folder and a branch for it and starts Claude Code there in a terminal.
+The list holds each task with the agents started elsewhere, and says which one
+needs the person. After Atlas quits, a task stays listed, and **Continue** opens
+Claude Code again in its folder; the words promise the earlier conversation only
+where one is known. A folder that is not at its place may have been moved or
+deleted, which Git cannot tell apart: the path is shown to put it back at, and
+the branch that holds the commits. With no folder open, the
+[first screen](./first-run.md) counts the tasks and leads here.
+
+On Linux and Windows the Sessions tab stays, with a line that tasks start on a
+Mac only.
+
 ## Four tabs, one computer
 
 | Tab | Its question |
 |---|---|
 | **Sessions** | who needs me, what is each agent doing, and in which files |
 | **Timeline** | when did this computer get busy, and what ran then |
-| **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build output |
+| **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
 | **Worktrees** | what is unfinished, and what is merged and can go |
 
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
@@ -311,7 +328,7 @@ adds up to the computer's own figure. When the computer is busy or overloaded th
 bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**).
 
 Then the disk: its size, what is free, a bar of what is used, and how much of it is
-build output that can be cleared, for all worktrees of the repository. The free figure is
+**build cache**, what Cargo leaves behind and makes again, for all worktrees of the repository. The free figure is
 amber under a tenth of the disk, when **Clear** is the filled button, and red under 5 GB.
 **Clear** works before the amount is known. It first takes what the next build misses least
 (it is slower, once); when that gives nothing more and 1 GB or more is left in whole
@@ -327,6 +344,24 @@ when Git knows of a merged worktree. The amount is rounded down, to 5 GB above 2
 figure is read each second while an amount is measured or a clear goes on, else each minute;
 nothing is read while the page is hidden, and the amount is measured again each time the tab comes into view. Spec:
 [build output](../specs/2026-12-25-build-output.md).
+
+**Auto-clear build cache when space is low**, the row under the note, is off until the person picks an
+amount from its list (below 100, 200 or 300 GB free; 25, 50 or 100 on a disk under 500 GB), which says
+first that it does not ask. It holds for this repository, whichever of its worktrees is open, and does nothing while its folder is off Atlas's list. Atlas then looks at the disk each minute
+while it is open, on any screen. Under the amount it clears what a press would, one folder at a time, what the
+next build needs least first, and ends once the amount is free. There is no **Clear** then; the line says
+**Auto-clear on**, with when it last cleared and how much that freed, or how long the disk could not be
+checked, or that a clear failed or freed nothing. Another amount, or **Off**, ends a clear of its own before the next folder.
+Whole folders go only once the first step ended by itself and 30 seconds gave its space time to show.
+When Atlas can clear no more and less than half the amount is free, the free figure is amber, **Disk 61 GB
+left** stands in the toolbar on every tab in place of the ports, and one system notice goes out; the next only after
+the amount was free again. The notice follows **Show in Notification Center** in Settings. The app says the same in a
+message with **Show**, once the person looks at the window, since macOS shows no banner over the app in front.
+Switching the rule on where none was on sends a notice too (**Build cache auto-clear is on**): macOS keeps back the first
+notice an app ever sends and asks whether to allow them, and that question must not cost the one about the disk.
+A clear of its own is told in a message on whatever screen is open (**Build cache auto-cleared: 4 GB more free**, with
+**Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
+toolbar figure stands under a tenth of the disk.
 
 Then the ports: listening TCP only, of this account only. A row is one server,
 with every port it listens on, and says four things. What: for a Node.js or Python
@@ -402,7 +437,7 @@ and one for the file names, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
 The choices are kept in the app's storage, the app holds each one too and reads
 nothing a switch covers until the page has sent it, and
-Settings › Monitor has the same switches.
+Settings › Work has the same switches.
 
 | Switched off | What stays |
 |---|---|
@@ -617,8 +652,9 @@ took 1.6 s on this Mac. Spec:
 | One session | its row stands open |
 | A load sample failed, or none came for 15 seconds | **CPU not read** in the toolbar, or the age of the last figure when none came; Resources keeps the last figures dim, with no Stop on an old port; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |
-| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build output** · **Clearing build output** · **No build output to clear** · **No Cargo build output**, without a note |
+| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
+| Auto-clear is on: nothing to do yet or cleared · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` or `workStatus.disk.rule.result` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |
@@ -632,7 +668,7 @@ Work status draws no Moru.
 ## Not yet
 
 Ending an agent, stopping a program outside sessions, the sessions of agents in
-other folders, a file's diff, leftover processes, hooks, clearing build output without a press, pre-push and CI
+other folders, a file's diff, leftover processes, hooks, clearing build output while Atlas is closed, pre-push and CI
 are not here. A waiting Codex session has no list to read. A process's command
 line is not read, so Node.js is not told into Vitest or Vite, and a server its
 session detached stands outside sessions. Nothing is read while Monitor is

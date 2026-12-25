@@ -18,11 +18,24 @@ fn prepared_before() -> (TestFolder, PathBuf) {
 }
 
 fn holding(dir: &Path, deletion: Deletion) -> KeychainStandIn {
-    KeychainStandIn::holding(&item_of_folder(dir), 1, deletion)
+    KeychainStandIn::holding(
+        sign_in_items(dir).first().expect("a folder has a name"),
+        1,
+        deletion,
+    )
 }
 
 fn start(app_data: &Path) -> Result<PathBuf, String> {
     prepare_runtime_isolation("claude-acp", app_data, None).map(|(_, dir)| dir)
+}
+
+fn may_start(app_data: &Path) -> Result<(), String> {
+    ClaudeFolder {
+        cli: Path::new("/usr/bin/true"),
+        app_data_dir: app_data,
+        path_env: "/bin",
+    }
+    .may_start()
 }
 
 fn deletions(keychain: &KeychainStandIn) -> usize {
@@ -34,32 +47,60 @@ fn deletions(keychain: &KeychainStandIn) -> usize {
 }
 
 /// The first start after the update deletes the copy, by Atlas's own item name alone, without reading
-/// a secret; an item found there later is the person's own sign-in and stays.
+/// a secret. One found there later may be the person's or a copy an older Atlas brought back: it
+/// stays, and no conversation starts on it.
 #[test]
 fn the_copy_goes_once_and_no_other_item_is_touched() {
     let (app_data, dir) = prepared_before();
     {
         let keychain = holding(&dir, Deletion::Works);
-        assert_eq!(held_in(&dir), Held::Copy);
+        assert_eq!(held_in(&dir), Held::Unmarked);
         start(&app_data).expect("a start");
         assert_eq!(held_in(&dir), Held::Nothing);
-        let service = item_of_folder(&dir);
+        let service = &sign_in_items(&dir)[0];
         for call in keychain.calls() {
             assert!([FIND_ITEM, DELETE_ITEM].contains(&call[0].as_str()));
-            assert_eq!(call[1..], ["-s", &service], "another item, or a secret");
+            assert_eq!(call[1..], ["-s", service], "another item, or a secret");
         }
         assert_eq!(deletions(&keychain), 1);
     }
     let keychain = holding(&dir, Deletion::Works);
-    assert_eq!(held_in(&dir), Held::Own);
+    assert_eq!(held_in(&dir), Held::Unmarked);
+    assert!(may_start(&app_data).is_err());
     start(&app_data).expect("a later start");
     end_copy_at_start(&app_data);
-    prepare_for_sign_in("claude-acp", &app_data).expect("a later sign-in");
+    assert_eq!(deletions(&keychain), 0);
+}
+
+/// `claude` may sign an old sign-in out before it stores the new one, and this one may be the
+/// terminal's, brought back by an older Atlas. The press deletes the one item of Atlas's own folder.
+#[test]
+fn a_press_deletes_an_unmarked_sign_in_first_and_nothing_else() {
+    let (app_data, dir) = prepared_before();
+    std::fs::write(dir.join(NO_COPY_MARK), b"").unwrap();
+    let keychain = holding(&dir, Deletion::Works);
+    prepare_for_sign_in("claude-acp", &app_data).expect("the sign-in may begin");
+    assert_eq!(held_in(&dir), Held::Nothing);
+    assert_eq!(deletions(&keychain), 1);
+    for call in keychain.calls() {
+        assert!([FIND_ITEM, DELETE_ITEM].contains(&call[0].as_str()));
+        assert_eq!(call[1..], ["-s", &sign_in_items(&dir)[0]], "{call:?}");
+    }
+}
+
+/// A person who signs in with another account keeps the one they made until `claude` replaces it.
+#[test]
+fn a_press_leaves_a_sign_in_made_in_atlas() {
+    let (app_data, dir) = prepared_before();
+    std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
+    let keychain = holding(&dir, Deletion::Works);
+    prepare_for_sign_in("claude-acp", &app_data).expect("the sign-in may begin");
     assert_eq!(deletions(&keychain), 0);
 }
 
 /// The mark says the person signed in from Atlas. A folder without Atlas's settings, or one that is a
-/// link, does not say who made the item. In every doubt it stays, now and at each later start.
+/// link, does not say who made the item. In every doubt it stays, now and at each later start, and only a
+/// marked one is used.
 #[test]
 fn an_item_that_may_be_the_persons_stays() {
     let marked = |dir: &Path| std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
@@ -69,10 +110,10 @@ fn an_item_that_may_be_the_persons_stays() {
         std::fs::rename(dir, &elsewhere).unwrap();
         std::os::unix::fs::symlink(&elsewhere, dir).unwrap();
     };
-    for (what, change) in [
-        ("signed in from Atlas", &marked as &dyn Fn(&Path)),
-        ("no settings of Atlas", &bare),
-        ("a linked folder", &linked),
+    for (held, what, change) in [
+        (Held::Own, "signed in", &marked as &dyn Fn(&Path)),
+        (Held::Unmarked, "no settings of Atlas", &bare),
+        (Held::Unmarked, "a linked folder", &linked),
     ] {
         let (app_data, dir) = prepared_before();
         change(&dir);
@@ -81,7 +122,8 @@ fn an_item_that_may_be_the_persons_stays() {
         for _ in 0..2 {
             start(&app_data).expect("a start");
         }
-        assert_eq!(held_in(&dir), Held::Own, "{what}");
+        assert_eq!(held_in(&dir), held, "{what}");
+        assert_eq!(may_start(&app_data).is_ok(), held == Held::Own, "{what}");
         assert_eq!(deletions(&keychain), 0, "{what}");
     }
 }
@@ -121,7 +163,8 @@ fn a_newer_no_copy_mark_is_kept_as_it_is() {
 }
 
 /// An organization's managed settings sign the whole computer in, Bedrock and the other platforms
-/// included. Such a person keeps chatting: the old copy goes and no sign-in is asked for.
+/// included. Such a person keeps chatting: the old copy goes and no sign-in is asked for. Until it is
+/// gone both answers are "sign in", since no conversation starts over it, whatever the computer holds.
 #[test]
 fn a_computer_its_organization_signs_in_needs_no_card() {
     let (app_data, dir) = prepared_before();
@@ -133,9 +176,33 @@ fn a_computer_its_organization_signs_in_needs_no_card() {
         app_data_dir: &app_data,
         path_env: "/bin",
     };
-    assert_eq!(folder.current_login(), Some(CurrentLogin::Computer));
+    assert_eq!(folder.current_login(), Some(CurrentLogin::SignedOut));
+    assert!(folder.may_start().is_err());
     start(&app_data).expect("a start");
     assert_eq!(folder.current_login(), Some(CurrentLogin::Computer));
+    assert_eq!(folder.may_start(), Ok(()));
+}
+
+/// One that an older Atlas brought back stays at a start. Agents and the start then say the same, and
+/// the press of a sign-in clears it, also when the person stops there.
+#[test]
+fn an_unmarked_sign_in_beside_the_computers_own_asks_for_a_press_and_the_press_clears_it() {
+    let (app_data, dir) = prepared_before();
+    std::fs::write(dir.join(NO_COPY_MARK), b"").unwrap();
+    let _keychain = holding(&dir, Deletion::Works);
+    let cli = app_data.join("claude");
+    crate::test_program::write_stand_in(&cli, "exit 0");
+    let folder = ClaudeFolder {
+        cli: &cli,
+        app_data_dir: &app_data,
+        path_env: "/bin",
+    };
+    start(&app_data).expect("a start");
+    assert_eq!(folder.chats_are_signed_in(), Some(false));
+    assert!(folder.may_start().is_err());
+    prepare_for_sign_in("claude-acp", &app_data).expect("the sign-in may begin");
+    assert_eq!(folder.current_login(), Some(CurrentLogin::Computer));
+    assert_eq!(folder.may_start(), Ok(()));
 }
 
 /// A person who opens no chat keeps no copy either, and a computer Atlas never set up is not asked.
@@ -174,6 +241,5 @@ fn claude_is_never_asked_about_a_copy() {
         path_env: "/bin",
     };
     assert_eq!(folder.current_login(), Some(CurrentLogin::SignedOut));
-    let folders = std::fs::read_to_string(&asked).expect("the whole computer was asked about");
-    assert!(!folders.contains("agent-config"), "{folders}");
+    assert!(!asked.exists(), "claude was asked, and cannot change it");
 }

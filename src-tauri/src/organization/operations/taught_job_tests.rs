@@ -283,3 +283,81 @@ fn each_ask_that_cannot_be_answered_says_why() {
         Err(json!("jobs-unreadable"))
     );
 }
+
+#[test]
+fn a_copy_is_made_of_the_file_as_it_stands_and_tells_what_it_lacks() {
+    let page = Page::new("taught-job-copied");
+    let job = json!({ "kind": "new", "name": "Quotes", "sentence": "Writing it.", "answer": null });
+    page.keep(&job).unwrap();
+    let labels = json!({ "question": "Q", "decidedBy": "D", "day": "On" });
+    let ask = |path: &str| {
+        page.ask(
+            "organization_job_copy",
+            json!({ "jobPath": path, "labels": labels }),
+        )
+    };
+    let whole = ask(PATH).unwrap();
+    let text = whole["text"].as_str().unwrap();
+    assert!(text.starts_with("# Quotes\n\n## 1. Quotes\n\n> Writing it.\n\n- D: "));
+    assert_eq!(whole["leftOut"], 0);
+
+    let held = std::fs::read_to_string(page.vault.join(PATH)).unwrap();
+    std::fs::write(
+        page.vault.join(PATH),
+        format!("{held}\n## 2. Tax\n\nhalf\n"),
+    )
+    .unwrap();
+    let partly = ask(PATH).unwrap();
+    assert_eq!(
+        (&partly["text"], &partly["leftOut"]),
+        (&whole["text"], &json!(1))
+    );
+
+    assert_eq!(ask("organization/rules/gone.md"), Err(json!("job-missing")));
+}
+
+#[test]
+fn another_name_is_answered_as_a_whole_file_and_writes_nothing() {
+    let page = Page::new("taught-job-renamed");
+    let keep = |name: &str| {
+        let job = json!({ "kind": "new", "name": name, "sentence": "Writing it.", "answer": null });
+        page.keep(&job).unwrap();
+    };
+    keep("Quotes");
+    keep("Refunds");
+    let ask = |path: &str, name: &str| {
+        page.ask(
+            "organization_job_renamed",
+            json!({ "jobPath": path, "name": name }),
+        )
+    };
+    let on_disk = || std::fs::read_to_string(page.vault.join(PATH)).unwrap();
+    let before = on_disk();
+    let renamed = ask(PATH, " Group\norders ").unwrap();
+    assert_eq!(renamed["name"], "Group orders");
+    assert_eq!(renamed["before"], json!(before));
+    assert_eq!(
+        renamed["after"],
+        json!(
+            before
+                .replace("title: \"Quotes\"", "title: \"Group orders\"")
+                .replace("\n# Quotes\n", "\n# Group orders\n")
+        )
+    );
+    assert_eq!(on_disk(), before, "an ask writes nothing");
+
+    assert_eq!(ask(PATH, " "), Err(json!("job-name")));
+    assert_eq!(ask(PATH, "[[Tax]]"), Err(json!("job-name")));
+    assert_eq!(ask(PATH, "refunds"), Err(json!("job-name-taken")));
+    assert_eq!(
+        ask("organization/rules/gone.md", "Any"),
+        Err(json!("job-missing"))
+    );
+    let indented = before
+        .replace("\ntype:", "\n  type:")
+        .replace("\ntitle:", "\n  title:");
+    std::fs::write(page.vault.join(PATH), indented).unwrap();
+    assert_eq!(ask(PATH, "Any"), Err(json!("job-title-shape")));
+    std::fs::write(page.vault.join(PATH), "no job").unwrap();
+    assert_eq!(ask(PATH, "Any"), Err(json!("job-unreadable")));
+}

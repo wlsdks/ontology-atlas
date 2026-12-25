@@ -47,6 +47,8 @@ export interface TaskStageProps {
   isListed: boolean;
   /** An answer was seen in the conversation its last Claude Code runs. */
   hasAnswered: boolean;
+  /** Claude Code runs in its folder, and not in a terminal of Atlas. */
+  isElsewhere: boolean;
   nowMs: number;
   /** Opens the system's folder chooser: a folder chosen there may be read again. */
   onChooseFolder: () => void;
@@ -55,7 +57,7 @@ export interface TaskStageProps {
 }
 
 /** One task: its name, its terminals as tabs, and the one that is shown. */
-export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
+export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
   const [asking, setAsking] = useState<'end' | { close: string } | null>(null);
   const [nameRefusal, setNameRefusal] = useState<StartedWorkRefusal | null>(null);
   const wordsOf = useRefusalWords();
@@ -145,7 +147,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
       </header>
       {nameRefusal ? <StageStrip testId="work-name-refused" text={nameRefusal.is === 'tooLong' ? t('nameTooLong', { max: nameRefusal.most, count: nameRefusal.count }) : wordsOf(nameRefusal)} /> : null}
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
-      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} hasAnswered={hasAnswered} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={onLeave} />
+      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} hasAnswered={hasAnswered} isElsewhere={isElsewhere} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={onLeave} />
     </section>
   );
 }
@@ -173,7 +175,7 @@ function TaskName({ task, name, desk, onRefused }: { task: StartedTask; name: st
   );
 }
 
-function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, hasAnswered, nowMs, onChooseFolder, onLeave }: Omit<TaskStageProps, 'hue'> & { tab: string; shown: TaskTerminal | null; idPrefix: string }) {
+function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: Omit<TaskStageProps, 'hue'> & { tab: string; shown: TaskTerminal | null; idPrefix: string }) {
   const t = useTranslations('workStatus.startWork');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
@@ -184,7 +186,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const ended = hasEnded(task);
   const isMissing = shown?.agent?.is === 'notFound';
   const again = (word: string) =>
-    task.canContinue ? (
+    task.canContinue && !isElsewhere ? (
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
     ) : null;
   const stillRun = state.stillRun[task.id] ?? 0;
@@ -195,7 +197,9 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const isWordsLeft = task.unsent !== null && !task.holdsMessage;
   const words = isWordsLeft ? [task.unsent!] : undefined;
   const copy = isWordsLeft ? <CopyWords text={task.unsent!} /> : null;
-  const endedWords = task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : shown?.isRunning ? t('agentEnded') : t('ended');
+  // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
+  const hasBegun = hasAnswered || task.fromEarlierRun === null;
+  const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : shown?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
 
   const lost = ended ? lostPlaceOf(task) : null;
   const place = lost && placeWords(task, lost);
@@ -210,14 +214,13 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const otherConversation = other && otherCommand ? <StageStrip testId="work-other-conversation" text={t(other.hasBegun ? 'otherConversation' : 'otherConversationMaybe')} lines={[otherCommand]} action={<CopyWords text={otherCommand} word={t('copyCommand')} />} /> : null;
 
   if (!shown) {
-    const isOfEarlierRun = task.commit === null;
     const what = [...(task.title && task.title !== name ? [task.title] : []), task.branch, task.folder];
     return (
       <>
       {leftBefore}
       {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
       <RestingStage
-        text={place?.text ?? refused ?? (isOfEarlierRun ? t('resting') : endedWords)}
+        text={place?.text ?? refused ?? (isElsewhere || task.fromEarlierRun === null ? endedWords : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : 'resting'))}
         lines={place?.lines ?? words ?? what}
         action={place ? placeAction : <span className="flex gap-2">{copy}{again(t('continue'))}</span>}
       />

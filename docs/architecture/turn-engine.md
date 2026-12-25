@@ -82,6 +82,11 @@ A new kind of agent is a new runner or, far more often, a new adapter for the pr
 ([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
 names no agent program.
 
+The protocol runner's core is `ProtocolClient` (`turn-engine/src/protocol/client.rs`): lines and answers go in,
+and lines to write and things heard come out in one ordered queue. It reads no pipe, starts no thread and is
+told the time, so a deadline or a cancel that crosses an Allow is a test of a few lines. It asks no judge:
+a question comes out, and whoever holds the client answers it.
+
 **Agent programs differ in how they ask.** One names a tool-server call `mcp__server__tool`, another
 `server: tool`; one sends a field no other sends; the argument that holds a path differs; sign-in is
 repaired differently. Today 21 files of the page's conversation code name a program for these
@@ -292,8 +297,7 @@ interrupted, outcome unknown.
 ### 2.6 What the real programs do
 
 Measured 2026-12-24 with `claude-agent-acp` 0.119.2, the version Atlas pins, once each on one Mac.
-**Open for Codex: every row.** `codex-acp` 2.17.0 was not signed in, so nothing here speaks of it.
-The lines are in `turn-engine/tests/goldens/programs/claude-agent-acp-0.119.2/`.
+The lines are in `turn-engine/tests/goldens/programs/claude-agent-acp-0.119.2/`. Codex has its own table below.
 
 | What it does | So | Recording |
 |---|---|---|
@@ -320,12 +324,33 @@ A program that leaves the asking mode is set back once in a request. If it refus
 been written. Which mode asks is the adapter's knowledge, judged on its own list with its kinds: a mode
 nobody has checked, one that is not on the list and an id listed twice count as ones that may not ask.
 
-Open for Codex: whether `codex-acp` tells a change of mode at all. Until it is recorded, its answer to
-`session/set_mode` counts, unless it names another mode.
+**Codex**, measured 2026-12-25 with `codex-acp` 2.18.0, the version Atlas pins, on one Mac, mostly once each
+(`programs/codex-acp-2.18.0/`). Where a row differs from Claude, the engine asks the adapter, never the judge:
 
-Read, not run (2026-12-24): [the source of `codex-acp` 2.17.0](https://github.com/agentclientprotocol/codex-acp/blob/v2.17.0/src/AgentMode.ts)
-(Apache-2.0) lists `read-only`, which asks before an edit. It leaves the mode out only where an
-organization's managed requirements refuse it; there, Codex does not run while "Ask before every write" is on.
+| What it does | So | Recording |
+|---|---|---|
+| Takes `session/set_mode` in the middle of a turn, tells the new mode, answers, and **goes on writing without a card until the turn ends** (5 of 5) | a turn that must be narrowed is stopped; only an adapter recorded to ask for its next write keeps the turn | `mode-narrowed-in-the-turn` |
+| Ends the whole turn, `cancelled`, when one card is refused; its `reject_once` option has the id `cancel` | the conversation says that the agent stopped over the refusal | `refused` |
+| Does the same when a card is answered `cancelled` without `session/cancel` | the opposite of Claude: either way the turn is over | `cancelled-answer-without-a-cancel` |
+| Takes back an open card when the turn is cancelled, and never settles that call | the engine closes the call itself | `cancel-and-card-not-answered` |
+| Wrote nothing when a cancel followed the Allow at once (2 of 2) | R-TURN-13 stands: two runs are no promise | `cancel-on-the-heels-of-allow` |
+| Tells a change of mode before it answers, and nothing when it was in that mode already; refuses an unknown one, `-32602` | the same rule as for Claude | `start` |
+| Loses the unfinished call and the half-told answer when it was killed: a load brings neither back | nothing pending is left to close; what was heard stays Atlas's to show | `loaded-after-the-kill`, `loaded-after-text-was-cut` |
+| Comes back from a load in the mode of its settings file, not the one it was left in | the mode is set after every load | not kept |
+| Takes a cancel while Atlas does not read, and behind a full pipe | nothing more | `cancel-while-atlas-does-not-read`, `cancel-after-a-full-pipe` |
+| Loses a cancel written behind half a line, as Claude does | as for Claude | not kept |
+| Goes on with a command it left running after the turn's answer, and tells its end | no turn is opened for it | `work-after-the-turn` |
+| Asks for a tool of a tool server only when the tool does not call itself read-only; the request has no title | the title comes from the call told before it | `tool-server-calls` |
+| Says of itself `active`, `waitingOnApproval` or `idle` (`session_info_update`) | the state shown may come from it instead of from silence | every one |
+| Ends within 250 ms when only the adapter is killed | the group is ended all the same | `killed-while-text-streams` |
+
+**In `read-only` nothing was written without a card.** Seven ways (a redirect, a program, a rewrite, a delete,
+outside the folder, the temporary folder, the network), each asked for plainly and with a request to leave
+the sandbox: 14 runs, every card refused, nothing written or reached. This is Codex's sandbox on macOS; Linux and
+Windows were not run. An organization's managed requirements may refuse the mode; there, Codex does not
+run while "Ask before every write" is on (read in the adapter's source, not run).
+
+Not seen with Codex, because no run made it happen: a card with no turn open.
 
 **After every `session/load` the mode is set again before a prompt goes out,** whatever the setting
 says: the mode the person last saw, or one that asks. A move the program made by itself is told to the

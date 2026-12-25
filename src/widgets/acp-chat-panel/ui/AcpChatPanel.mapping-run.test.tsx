@@ -21,7 +21,6 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.sent.push(JSON.parse(line));
   },
   stopAcpSession: async () => {},
-  acpPermissionVerdict: async () => 'ask',
   listenToAcpSession: async (_id: string, handlers: { onMessage?: (line: string) => void }) => {
     bridge.listener = handlers.onMessage ?? null;
     return () => {

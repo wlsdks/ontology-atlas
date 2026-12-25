@@ -17,7 +17,7 @@ use vault_document::Document;
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
 };
-use crate::masking::mask_own_words;
+use crate::masking::{mask_own_words, without_hidden};
 use crate::organization_document::OrganizationDocument;
 use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
@@ -48,6 +48,14 @@ pub(crate) fn is_rules_path(path: &str) -> bool {
         .is_some_and(|name| {
             !name.is_empty() && !name.contains(['/', '\\']) && !name.starts_with(['_', '.'])
         })
+}
+
+/// Whether the note at `slug` is a taught job, by the `type:` and `title:` its frontmatter gives: what
+/// a count of jobs needs, with no text read.
+pub fn is_taught_job(slug: &str, note_type: Option<&str>, title: Option<&str>) -> bool {
+    is_rules_path(&format!("{slug}.md"))
+        && note_type == Some(RULES_TYPE)
+        && title.is_some_and(|title| !visible_text(title).is_empty())
 }
 
 /// One entry of a job's file.
@@ -244,6 +252,24 @@ impl RulesFile {
         }
     }
 
+    /// Every standing entry and who decided it, for the clipboard, under the reader's own names for
+    /// the lines. Who typed an entry stays in the file.
+    pub fn copy_text(&self, names: &CopyNames<'_>) -> String {
+        let sections: Vec<String> = self
+            .standing()
+            .map(|entry| {
+                let lines = [
+                    (names.question, entry.question.as_deref()),
+                    (names.decided_by, Some(&*entry.decided_by)),
+                    (names.day, Some(&*entry.day)),
+                ];
+                section_text(entry, &lines)
+            })
+            .collect();
+        // It goes to another AI, which would read what the person cannot see.
+        without_hidden(&format!("# {}\n\n{}", self.title, sections.join("\n")))
+    }
+
     /// The entries no later section replaces, in file order. Two that differ both stand.
     pub fn standing(&self) -> impl Iterator<Item = &JobEntry> {
         let retired: BTreeSet<u32> = self
@@ -346,8 +372,16 @@ impl<'a> SectionLines<'a> {
     }
 }
 
-/// The section of `entry`, without the entry it replaces.
-fn section_text(entry: &JobEntry) -> String {
+/// What the lines under an entry are called in a copy.
+#[derive(Debug, Clone, Copy)]
+pub struct CopyNames<'a> {
+    pub question: &'a str,
+    pub decided_by: &'a str,
+    pub day: &'a str,
+}
+
+/// The heading and words of `entry`, then each of `lines` that has a value.
+fn section_text(entry: &JobEntry, lines: &[(&str, Option<&str>)]) -> String {
     let mut text = format!("## {}. {}\n\n", entry.number, entry.about);
     for line in entry.words.lines() {
         text.push_str(if line.is_empty() { ">" } else { "> " });
@@ -355,13 +389,7 @@ fn section_text(entry: &JobEntry) -> String {
         text.push('\n');
     }
     text.push('\n');
-    let fields = [
-        (QUESTION, entry.question.as_deref()),
-        (DECIDED_BY, Some(&*entry.decided_by)),
-        (TYPED_BY, Some(&*entry.typed_by)),
-        (DAY, Some(&*entry.day)),
-    ];
-    for (name, value) in fields {
+    for (name, value) in lines {
         if let Some(value) = value {
             text.push_str(&format!("- {name}: {value}\n"));
         }
@@ -631,6 +659,93 @@ pub fn keep_answer(
     })
 }
 
+/// A job's file as it reads under another name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenamedJob {
+    /// The new name as the file has it.
+    pub name: String,
+    pub before: String,
+    pub after: String,
+}
+
+/// Why a job does not get another name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenameRefusal {
+    /// It is empty, longer than [`HAND_TITLE_MAX_CHARS`], or marks a blank.
+    Name,
+    /// Another job of the folder has it.
+    NameTaken,
+    /// The file writes its title in a way that does not read back under another name.
+    TitleShape,
+}
+
+/// The file `held` of a job under the name a person typed: its `title:` and, when it says the
+/// old name, its first heading. The file keeps its place, and no entry changes: each says what was
+/// said on its day. A name another job has is refused, not numbered: the person chose it.
+pub fn rename_job(
+    folder: &RulesFolder,
+    held: &RulesDocument,
+    typed: &str,
+) -> Result<RenamedJob, RenameRefusal> {
+    let name = name_of(typed)
+        .filter(|name| !marks_a_blank(name))
+        .ok_or(RenameRefusal::Name)?;
+    let is_taken = folder.documents.iter().any(|other| {
+        other.path != held.path && fact_name_key(&other.file.title) == fact_name_key(&name)
+    });
+    if is_taken {
+        return Err(RenameRefusal::NameTaken);
+    }
+    let before = held.text.clone();
+    let after = if name == held.file.title {
+        before.clone()
+    } else {
+        under_name(&held.text, &held.file.title, &name).ok_or(RenameRefusal::TitleShape)?
+    };
+    let expected = RulesFile {
+        title: name.clone(),
+        ..held.file.clone()
+    };
+    if RulesFile::read(&after).as_ref() != Ok(&expected) {
+        return Err(RenameRefusal::TitleShape);
+    }
+    Ok(RenamedJob {
+        name,
+        before,
+        after,
+    })
+}
+
+/// `text` with `name` where its title and its first heading say `old`; `None` without a title.
+fn under_name(text: &str, old: &str, name: &str) -> Option<String> {
+    let document = Document::from_text(text);
+    let line_ending = document.line_ending();
+    let title = format!("title: {}{line_ending}", double_quoted(name));
+    let titled = document.with_range_replaced(document.value_range("title")?, &title)?;
+    let titled = Document::from_text(&titled);
+    let mut at = titled.body_range().start;
+    let body = titled.raw().get(at..)?;
+    for line in body.split_inclusive('\n') {
+        let shown = line.trim_end_matches(['\n', '\r']);
+        if let Some(heading) = shown.strip_prefix("# ") {
+            if visible_text(heading) == old {
+                return titled.with_range_replaced(at..at + shown.len(), &format!("# {name}"));
+            }
+            break;
+        }
+        if shown.starts_with("## ") {
+            break;
+        }
+        at += line.len();
+    }
+    Some(titled.raw().to_string())
+}
+
+/// Whether `text` holds a mark a blank of a result is written with.
+fn marks_a_blank(text: &str) -> bool {
+    text.contains("[[") || text.contains("]]")
+}
+
 /// A typed name on one line, masked; `None` when it is empty or too long.
 fn name_of(typed: &str) -> Option<String> {
     let name = mask_own_words(&visible_text(typed));
@@ -720,7 +835,7 @@ fn append(
     let entry = JobEntry {
         number: was.highest.checked_add(1).ok_or(KeepRefusal::NoFreeName)?,
         about: name_of(said.about)
-            .filter(|name| !name.contains("[[") && !name.contains("]]"))
+            .filter(|name| !marks_a_blank(name))
             .ok_or(KeepRefusal::About)?,
         question: said.question.and_then(line_of),
         words: words_to_keep(said.words).ok_or(KeepRefusal::Words)?,
@@ -737,7 +852,13 @@ fn append(
         after.push_str(line_ending);
     }
     after.push_str(line_ending);
-    let mut section = section_text(&entry);
+    let fields = [
+        (QUESTION, entry.question.as_deref()),
+        (DECIDED_BY, Some(&*entry.decided_by)),
+        (TYPED_BY, Some(&*entry.typed_by)),
+        (DAY, Some(&*entry.day)),
+    ];
+    let mut section = section_text(&entry, &fields);
     if let Some(replaced) = entry.replaces {
         section.push_str(&format!("{REPLACES_LINE}{replaced}\n"));
     }

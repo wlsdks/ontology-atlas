@@ -88,7 +88,6 @@ export const ACCEPTED = {
       'download.heroLinuxCta': 'a system and processor name, the same in every language',
       'library.source.hash': 'the name of a hash algorithm',
       'termHints.mcp.expansion': 'line 1 of a term hint is identical in every locale',
-      'termHints.acp.expansion': 'line 1 of a term hint is identical in every locale',
       'termHints.apiKey.expansion': 'line 1 of a term hint is identical in every locale',
       'termHints.cli.expansion': 'line 1 of a term hint is identical in every locale',
       'harnessSkipAsking.value.mode.manual': "Claude Code's own mode name, as its /permissions screen prints it",

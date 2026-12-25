@@ -39,7 +39,6 @@
 #              R-TEST-11: files with a golden whose failure does not name the command that rewrites it
 
 commands = [
-  "acp_command_verdict",
   "acp_detect_runtimes",
   "acp_diagnose",
   "acp_fix_agent_start",
@@ -48,7 +47,6 @@ commands = [
   "acp_install_plan",
   "acp_install_progress",
   "acp_node_plan",
-  "acp_permission_verdict",
   "acp_prepare_adapter",
   "acp_repair",
   "acp_reset_connection",

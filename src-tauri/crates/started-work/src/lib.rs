@@ -23,9 +23,9 @@ mod tasks;
 mod terminals;
 
 pub use answers::{
-    Agent, EndAnswer, Left, LeftOut, LostLine, OtherConversation, Phase, Place, Preview, Refusal,
-    SetUp, SetUpEnd, StartAnswer, StartedTask, StartingPoint, TaskAccount, TaskTerminal,
-    TerminalKind, UnopenedAgent, WhyLost,
+    Agent, EarlierRun, EndAnswer, Left, LeftOut, LostLine, OtherConversation, Phase, Place,
+    Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, StartingPoint, TaskAccount,
+    TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
 };
 pub use git::{BaseLine, FindBase};
 pub use tasks::{Ask, OwnStatusLine, Settings, StartedWork};

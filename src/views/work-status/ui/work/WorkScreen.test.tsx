@@ -220,7 +220,7 @@ it('gives the terminal its focus back on return, and only where the person had i
   expect(focus).not.toHaveBeenCalled();
 });
 
-const kept: StartedTask = { ...first, commit: null, title: '', branch: 'refund-notes', folder: '/sample/refund-notes', repository: '/sample/shop', canContinue: true };
+const kept: StartedTask = { ...first, fromEarlierRun: 'agentOpened', title: '', branch: 'refund-notes', folder: '/sample/refund-notes', repository: '/sample/shop', canContinue: true };
 const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn()) => {
   listed = [{ ...kept, ...task }];
   await workDesk.refresh();
@@ -232,6 +232,18 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
   fireEvent.click(document.querySelector('[data-row-button]')!);
   await screen.findByTestId('work-task');
 };
+
+it('promises to go on with a conversation after a restart only once an answer was seen in it', async () => {
+  const [claude] = startedTask.terminals;
+  const left = { ...claude!, id: 'after-restart', agent: { is: 'ended', status: 1 } as const };
+  await drawKept();
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.resting);
+  cleanup();
+  await drawKept({ terminals: [left] });
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.agentEndedUnknown);
+  act(() => workDesk.sawAnswer(left.id));
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.agentEnded);
+});
 
 it('offers Continue at once for a task of an earlier run, under a name a person knows', async () => {
   await drawKept();
@@ -253,6 +265,9 @@ it.each<{ of: string; task?: Partial<StartedTask>; unread?: LostLine[]; where?: 
   { of: 'a folder nobody can tell of', task: { place: { is: 'unknown' } }, says: words.place.unknown, next: null },
   { of: 'a repository that was not found', task: { place: { is: 'repositoryNotFound' } }, says: words.place.repositoryNotFound, next: null },
   { of: 'a repository Atlas may not open', task: { place: { is: 'notGranted' } }, says: words.place.notGranted, next: 'work-choose-folder' },
+  { of: 'a start Atlas closed in, with its branch', task: { fromEarlierRun: 'noAgentOpened', place: { is: 'gone', branchIsThere: true } }, says: words.place.notBegun, next: 'work-take-off-lost' },
+  { of: 'a start Atlas closed in, with nothing left', task: { fromEarlierRun: 'noAgentOpened', place: { is: 'gone', branchIsThere: false } }, says: words.place.notBegunNothingLeft, next: 'work-take-off-lost' },
+  { of: 'a folder made before Claude Code was opened', task: { fromEarlierRun: 'noAgentOpened' }, says: words.neverBegan, next: 'work-continue' },
   { of: 'a second conversation', task: { otherConversation: { session: 's-2', hasBegun: true } }, where: 'work-other-conversation', says: words.otherConversation, next: 'work-copy-words' },
   { of: 'a second conversation that may be empty', task: { otherConversation: { session: 's-2', hasBegun: false } }, where: 'work-other-conversation', says: words.otherConversationMaybe, next: 'work-copy-words' },
   { of: 'a note that cannot be read', unread: [{ id: null, why: 'unreadable' }], where: 'work-lost', says: words.lost.unreadable, next: null },
@@ -267,6 +282,25 @@ it.each<{ of: string; task?: Partial<StartedTask>; unread?: LostLine[]; where?: 
   expect(screen.queryByTestId('work-continue')).toBeNull();
   expect(screen.queryByTestId('work-add-terminal'), 'no terminal opens there').toBeNull();
   expect(screen.queryAllByText(words.takeOff), 'offered once').toHaveLength(1);
+});
+
+it('offers no second Claude Code while one runs in the folder outside Atlas, and Continue once it has ended', async () => {
+  listed = [{ ...kept, title: 'first' }];
+  await workDesk.refresh();
+  const at = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>
+  );
+  const { rerender } = render(at(choosing(kept, { state: 'working' })));
+  expect(await screen.findByTestId('work-resting')).toHaveTextContent(words.runsElsewhere);
+  expect(screen.queryByTestId('work-continue')).toBeNull();
+  expect(screen.queryByTestId('work-row-continue')).toBeNull();
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(en.workStatus.group.working);
+  rerender(at(choosing(kept, { state: 'finished' })));
+  expect(screen.getByTestId('work-task-state'), 'its program runs on').toHaveTextContent(words.runs);
+  rerender(at(monitorOf({})));
+  expect(screen.getByTestId('work-continue')).toBeVisible();
 });
 
 it('gives the command that moves a folder back, whatever stands in its path', async () => {
@@ -324,6 +358,17 @@ it('says in the row that a task could not be taken off', async () => {
   await act(() => workDesk.forget('first'));
   expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.stayedListed);
   expect(screen.getByTestId('work-resting')).toHaveTextContent(words.fail.lineStays);
+});
+
+it('says of a missing folder that it may have been moved, where it belongs and what holds the commits, and goes on once it is back', async () => {
+  await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
+  const said = screen.getByTestId('work-resting');
+  expect(said).toHaveTextContent(/moved or deleted/);
+  expect([...said.querySelectorAll('pre')].map((line) => line.textContent).join('\n')).toBe('/sample/refund-notes\nrefund-notes');
+  cleanup();
+  await drawKept({ place: { is: 'there' } });
+  expect(screen.getByTestId('work-continue')).toBeVisible();
+  expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
 });
 
 it('says nothing of a folder that is gone when its task is taken off', async () => {

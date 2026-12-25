@@ -8,7 +8,7 @@ import type { NoAnswer } from '../model/job-work';
 
 export interface RunFailure {
   sentence: string;
-  /** The program to sign in to here, or to set up on Agents, where that is what helps. */
+  /** The program to sign in to or to set up, both on Agents, where that is what helps. */
   repair: { kind: 'signIn' | 'setUp'; runtimeId: string } | null;
   /** What the program said, for a person who wants to look. */
   raw: string | null;
@@ -31,7 +31,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'limit': return { sentence: t('limit.title'), repair: null, raw };
       case 'network': return { sentence: t('network.title'), repair: null, raw };
       case 'launch': return { sentence: t('launch.title'), repair: { kind: 'setUp', runtimeId }, raw };
-      case 'auth': return { sentence: neverSignedIn ? tSetup('ownSignIn.ask') : t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
+      case 'auth': return { sentence: neverSignedIn ? tSetup('inAgents.why') : t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
       // A turn here has no tools, so it is never put in a mode that asks.
       case 'mode':
       case 'modeInNewChat':

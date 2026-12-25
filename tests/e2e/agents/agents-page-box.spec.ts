@@ -4,96 +4,77 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { SMALLEST_WINDOW, setTextSize } from "../page-fit";
 
 /**
- * Agents' work tabs wear the title bar's own box: the lede and the chat panel start at the bar's
- * folder name and end at the bar's right edge. With no agent found, the chat panel's empty detail
- * draws a centred stage holding Find agents again, which then leaves the toolbar row.
+ * The agents tab is a work area: its list starts at the rail, its page meets the window's edge, and the
+ * page's text keeps one measure at the left however wide the window is.
  */
 
-for (const width of [1440, 1920, 2560]) {
-  test(`the chat tab stands in the page box and its empty detail offers the search (${width})`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await installDesktopRailRuntime(page);
-    await mountDesktopVault(page);
-    await page.getByTestId("app-nav-rail-item-agents").click();
-    // A folder no agent reads yet lands on MCP; this measures the chat tab.
-    await page.getByTestId("agents-tab-agents").click();
-    const stage = page.getByTestId("agents-chat-empty");
-    await expect(stage).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("html.route-crossfade")).toHaveCount(0);
+const agent = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
+  id, label, description: "A local, extensible, open source agent that automates engineering tasks", verified: true, isolated: true, icon: null,
+  brandInk: null, website: "https://example.com", license: null, launchKind: "npx", cliPath: `/fixture/a-folder-with-a-long-name/bin/${id}`,
+  adapterPath: null, adapterPackage: null, state: "ready", ...extra,
+});
 
-    await expect(stage.getByTestId("agents-find-again")).toBeVisible();
-    await expect(page.locator("[data-page-toolbar] [data-testid='agents-find-again']")).toHaveCount(0);
-
-    const geometry = await page.evaluate(() => {
-      const crumbs = document.querySelector("[data-page-header-crumbs]")!;
-      const walker = document.createTreeWalker(crumbs, NodeFilter.SHOW_TEXT);
-      let folderX = Number.NaN;
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.textContent?.trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        folderX = range.getBoundingClientRect().left;
-        break;
-      }
-      const row = document.querySelector<HTMLElement>("[data-page-header-row]")!;
-      const barRight = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight);
-      const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
-      const lede = box("agents-lede");
-      const chat = box("agents-chat");
-      const list = box("agents-chat-list");
-      const shown = box("agents-chat-empty");
-      const pane = { left: list.right, right: chat.right };
-      return {
-        folderX,
-        barRight,
-        ledeLeft: lede.left,
-        chatLeft: chat.left,
-        chatRight: chat.right,
-        stageOffCentre: Math.abs((shown.left + shown.right) / 2 - (pane.left + pane.right) / 2),
-      };
-    });
-    expect(Math.abs(geometry.ledeLeft - geometry.folderX), "the lede starts at the folder name").toBeLessThanOrEqual(2);
-    expect(Math.abs(geometry.chatLeft - geometry.folderX), "the chat panel starts at the folder name").toBeLessThanOrEqual(2);
-    expect(Math.abs(geometry.chatRight - geometry.barRight), "the chat panel ends at the bar's right edge").toBeLessThanOrEqual(2);
-    expect(geometry.stageOffCentre, "the stage centres in the empty detail").toBeLessThanOrEqual(2);
-  });
-}
-
-/* Found at 1512 wide: the description stood beside the name and cut it for 41 of the 47 bundled agents. */
-for (const width of [1512, 1920]) {
-  test(`an agent's description stands below its whole name (${width})`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 949 });
-    const agent = (id: string, label: string, description: string) => ({
-      id, label, description, verified: false, isolated: true, icon: null, brandInk: null, website: "https://example.com",
-      license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, state: "ready",
-    });
+for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const) {
+  test(`the list meets the rail, every row starts on one edge and only the list scrolls under many agents (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     const runtimes = [
-      agent("short-acp", "A coding agent with a long name", "Short words."),
-      agent("long-acp", "Antigravity", "A local, extensible, open source agent that automates engineering tasks"),
+      agent("claude-acp", "Claude Agent"),
+      agent("codex-acp", "Codex"),
+      ...Array.from({ length: 44 }, (_, at) => agent(`other-${at}`, `Other agent ${at}`, { isolated: false, state: "cli-missing", cliPath: null })),
     ];
     await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
     await mountDesktopVault(page);
     await page.getByTestId("app-nav-rail-item-agents").click();
-    // A folder no agent reads yet lands on MCP; this measures the chat tab.
+    // A folder no agent reads yet lands on MCP; this measures the agents tab.
     await page.getByTestId("agents-tab-agents").click();
-    for (const { id, label } of runtimes) {
-      await page.getByTestId(`agents-chat-row-${id}`).click();
-      const name = page.locator("#agents-chat-detail-name");
-      await expect(name).toHaveText(label);
-      // The registry's English line waits behind Details; each agent's detail opens with it closed.
-      await page.getByTestId("agents-chat-details").click();
-      await expect(page.getByTestId("agents-chat-description")).toBeVisible();
-      const read = await name.evaluate((heading) => {
-        const description = document.querySelector('[data-testid="agents-chat-description"]')!;
-        return {
-          cut: heading.scrollWidth > heading.clientWidth,
-          below: description.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom,
-        };
-      });
-      expect(read, id).toEqual({ cut: false, below: true });
-    }
+    await expect(page.getByTestId("agents-chat-row-claude-acp")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("agents-not-here-toggle").click();
+    await expect(page.getByTestId("agents-not-here").getByRole("listitem")).toHaveCount(44);
+    await page.getByTestId("agents-chat-details").click();
+    await expect(page.locator("html.route-crossfade")).toHaveCount(0);
+
+    const read = await page.evaluate(() => {
+      const one = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+      const list = one('[data-testid="agents-chat-list"]').getBoundingClientRect();
+      const pane = one('[data-testid="agents-chat-page"]').getBoundingClientRect();
+      const row = one('[data-testid="agents-chat-row-claude-acp"]').getBoundingClientRect();
+      const again = one('[data-testid="agents-find-again"]').getBoundingClientRect();
+      const starts = ['[data-testid="agents-chat-state"] > div:last-child', '[data-testid="agents-chat-facts"] > div:last-child', '[data-testid="agents-chat-details"]', '[data-testid="agent-doctor-scan"]']
+        .map((selector) => Math.round(one(selector).getBoundingClientRect().left));
+      return {
+        listWidth: Math.round(list.width),
+        rowMeetsPage: Math.abs(row.right - pane.left),
+        pageMeetsWindow: Math.abs(pane.right - window.innerWidth),
+        starts: new Set(starts).size,
+        measure: Math.round(one("article").getBoundingClientRect().width),
+        againInView: again.bottom <= window.innerHeight,
+        listScrolls: [...document.querySelectorAll('[data-testid="agents-chat-list"] > div')].some((el) => el.scrollHeight > el.clientHeight + 1),
+        windowScrolls: document.documentElement.scrollHeight > window.innerHeight + 1,
+      };
+    });
+    expect(read).toEqual({
+      listWidth: 248, rowMeetsPage: 0, pageMeetsWindow: 0, starts: 1, measure: width === 1040 ? 728 : 960, againInView: true, listScrolls: true, windowScrolls: false,
+    });
   });
 }
+
+test("with no agent found the page draws one centred stage, which offers the search", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installDesktopRailRuntime(page);
+  await mountDesktopVault(page);
+  await page.getByTestId("app-nav-rail-item-agents").click();
+  await page.getByTestId("agents-tab-agents").click();
+  const stage = page.getByTestId("agents-chat-empty");
+  await expect(stage).toBeVisible({ timeout: 60_000 });
+  await expect(stage.getByTestId("agents-find-again")).toBeVisible();
+  await expect(page.getByTestId("agents-find-again")).toHaveCount(1);
+  const off = await stage.evaluate((shown) => {
+    const pane = document.querySelector('[data-testid="agents-chat"]')!.getBoundingClientRect();
+    const box = shown.getBoundingClientRect();
+    return Math.abs((box.left + box.right) / 2 - (pane.left + pane.right) / 2);
+  });
+  expect(off).toBeLessThanOrEqual(2);
+});
 
 /* Found at 1040 wide: beside two presses the detail's name was cut to its first letter. */
 for (const locale of ["en", "ko"]) {
@@ -113,7 +94,7 @@ for (const locale of ["en", "ko"]) {
         const heading = page.locator(name);
         await expect(heading).toBeVisible({ timeout: 60_000 });
         const cut = await heading.evaluate((element) =>
-          [element, element.nextElementSibling!.lastElementChild!].filter((line) => line.scrollWidth > line.clientWidth + 1 && getComputedStyle(line).overflowX !== "visible").map((line) => line.textContent));
+          [element, ...document.querySelectorAll('[data-testid="agents-chat-state"] *')].filter((line) => line.clientWidth > 0 && line.scrollWidth > line.clientWidth + 1 && getComputedStyle(line).overflowX !== "visible").map((line) => line.textContent));
         expect(cut, `${tab} cuts its words`).toEqual([]);
         await expect(heading).toBeInViewport({ ratio: 1 });
       }

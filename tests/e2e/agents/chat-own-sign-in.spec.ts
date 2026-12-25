@@ -22,7 +22,16 @@ async function signedOut(page: Page) {
         return [{ ...claude, id: "claude-acp", state: asked.signedIn ? "ready" : "login-needed", chattedBefore: true }];
       }
       if (command === "acp_start" && !asked.signedIn) throw "sign-in-needed";
-      if (command === "acp_setup_plan") return null;
+      if (command === "acp_setup_plan") {
+        const signIn = asked.signedIn ? "app" : "signed-out";
+        return {
+          runtimeId: "claude-acp",
+          facts: { program: true, runtime: "found", signIn, atlasInstalled: asked.signedIn, removes: { program: false, node: false, signIn: asked.signedIn ? "app" : "none" }, pastChats: true },
+          steps: asked.signedIn ? [] : [{ kind: "sign-in", version: null, size: null, commands: [] }],
+          downloadBytes: 0, diskBytes: 0, running: false, signingIn: false, progress: null, lastFailure: null,
+        };
+      }
+      if (command === "acp_setup_signed_in") return asked.signedIn ? "signedIn" : "waiting";
       if (command === "acp_repair") {
         asked.ways.push(args?.way);
         await new Promise<void>((resolve) => { asked.finish = resolve; });
@@ -35,7 +44,7 @@ async function signedOut(page: Page) {
 }
 
 for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
-  test(`at ${width}×${height} the chat asks how to sign in, and sends the typed words once after it`, async ({ page }) => {
+  test(`at ${width}×${height} the chat leads to Agents to sign in, and the typed words wait for Send`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await seedFirstRunSeen(page);
     await installLibraryWorkHarness(page, {});
@@ -43,27 +52,29 @@ for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
     await openFolderFromFirstRun(page, "ko");
     await page.goto("/ko/?guides=off&e2e=1");
     await page.getByTestId("topology-vault-agent-toggle").click();
-    const card = page.getByTestId("acp-chat-own-sign-in");
-    await expect(card).toBeVisible();
-
+    const words = "결제가 실패하면 몇 번까지 다시 시도하는지 알려 줘.";
     const box = page.getByTestId("acp-chat-panel").getByRole("textbox");
-    await box.fill("결제가 실패하면 몇 번까지 다시 시도하는지 알려 줘.");
+    await expect(page.getByTestId("acp-chat-needs-connecting")).toBeVisible();
+    await box.fill(words);
     await expect(page.getByTestId("acp-chat-send")).toBeDisabled();
-    await expect(card.getByRole("button")).toHaveCount(3);
-    for (const way of await card.getByRole("button").all()) await expect(way).toBeInViewport({ ratio: 1 });
     await expect(box).toBeInViewport({ ratio: 1 });
+    await test.info().attach(`chat-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+
+    await page.getByTestId("connect-in-agents").click();
+    await expect(page.getByTestId("app-settings-runtime-claude-acp")).toBeVisible();
+    for (const way of ["plan", "sso"]) await expect(page.getByTestId(`sign-in-way-${way}`)).toBeInViewport({ ratio: 1 });
+    await test.info().attach(`agents-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual([]);
-    await test.info().attach(`own-sign-in-${width}`, { body: await page.screenshot(), contentType: "image/png" });
-
     await page.getByTestId("sign-in-way-sso").click();
-    await expect(page.getByTestId("acp-chat-sign-in-waiting")).toBeVisible();
-    await test.info().attach(`waiting-${width}`, { body: await page.screenshot(), contentType: "image/png" });
-    expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual(["sso"]);
+    await expect(page.getByTestId("agents-chat-state")).toHaveAttribute("data-chat-state", "waiting");
     await page.evaluate(() => (window as unknown as SignInWindow).__signIn.finish?.());
+    expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual(["sso"]);
+    await page.getByTestId("app-settings-runtime-chat-claude-acp").click();
 
-    await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "thinking");
-    await expect(card).toHaveCount(0);
-    await expect(box).toHaveValue("");
-    await expect(page.getByTestId("acp-chat-transcript").getByText("결제가 실패하면")).toHaveCount(1);
+    await expect(box).toHaveValue(words);
+    await expect(page.getByTestId("acp-chat-send")).toBeEnabled();
+    await expect(page.getByTestId("acp-chat-transcript").getByText(words)).toHaveCount(0);
+    await page.getByTestId("acp-chat-send").click();
+    await expect(page.getByTestId("acp-chat-transcript").getByText(words)).toHaveCount(1);
   });
 }

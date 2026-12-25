@@ -39,7 +39,7 @@ beforeEach(() => {
   opened = 0;
   deps = {
     plan: async () => structuredClone(plan) as never, run: () => untilTheEnd(undefined), stop: async () => undefined,
-    signIn: () => untilTheEnd(false), stopSignIn: async () => undefined, remove: async () => ({ nodeKept: null, chatsEnded: false }),
+    signIn: () => untilTheEnd(false), stopSignIn: async () => undefined, remove: async () => ({ nodeKept: null, chatsEnded: false }), signOut: async () => ({ nodeKept: null, chatsEnded: false }),
     signInState: async () => 'waiting', listen: async () => () => undefined,
   };
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
-import { beganDeleting, clearingErrorOf, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, isRefusal, keptAnOlderSignIn } from '@/shared/lib/agent-chat/clearing-error';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
@@ -11,6 +11,7 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   listenSetupProgress,
   removeSetup,
+  signOutOfTheApp,
   runSetup,
   setupErrorOf,
   setupPlan,
@@ -47,11 +48,12 @@ export interface SetupProgress {
 /**
  * Where the card stands. `offer` has something to install, `signIn` only a sign-in left, `ready`
  * nothing; `waiting` is a browser sign-in in progress, `notFinished` one that ended without
- * signing in (closed, or ten minutes passed). A `waiting` names the press of this card it follows, or
+ * signing in (closed, or ten minutes passed), or, with `oldKept`, did not start. A `waiting` names the press of this card it follows, or
  * `found` for one started before this card stood, or elsewhere.
  */
 export type SetupPhase =
-  | { kind: 'checking' | 'unsupported' | 'ready' | 'offer' | 'signIn' | 'notFinished' | 'removing' }
+  | { kind: 'checking' | 'unsupported' | 'ready' | 'offer' | 'signIn' | 'removing' }
+  | { kind: 'notFinished'; oldKept?: boolean }
   | { kind: 'waiting'; attempt: number | 'found' }
   | { kind: 'installing'; progress: SetupProgress | null }
   | { kind: 'failed'; error: SetupError };
@@ -64,6 +66,7 @@ export interface AgentSetupDeps {
   signIn: (runtimeId: string, way: SignInWay) => Promise<boolean>;
   stopSignIn: () => Promise<void>;
   remove: (runtimeId: string) => Promise<RemovedSetup>;
+  signOut: (runtimeId: string) => Promise<RemovedSetup>;
   /** Where the app's own folder stands, whatever the terminal's sign-in says. */
   signInState: (runtimeId: string) => Promise<SignInState>;
   listen: (runtimeId: string, onProgress: (progress: SetupProgressEvent) => void) => Promise<() => void>;
@@ -76,6 +79,7 @@ const NATIVE: AgentSetupDeps = {
   signIn: signInForTheApp,
   stopSignIn,
   remove: removeSetup,
+  signOut: signOutOfTheApp,
   signInState,
   listen: listenSetupProgress,
 };
@@ -186,16 +190,16 @@ export function useAgentSetup(
     onRemovedRef.current?.(null);
     setPhase({ kind: 'waiting', attempt: mine });
     const gone = () => mine !== attempt.current || !live.current;
-    const over = async (signedIn: boolean) => {
+    const over = async (signedIn: boolean, failure: unknown = null) => {
       // The card went with its dock; the lists on other screens still have to hear.
       if (signedIn && !live.current) announceAcpRuntimesChanged(runtimeId);
       if (gone()) return;
       const state = signedIn ? 'signedIn' : await signInOutcome(() => depsRef.current.signInState(runtimeId), gone);
       if (state === 'signedIn') becomeReady();
       // Another window's press took this one's place.
-      else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
+      else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished', oldKept: keptAnOlderSignIn(failure) });
     };
-    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId, way)).then(over, () => over(false));
+    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId, way)).then((signedIn) => over(signedIn), (raw: unknown) => over(false, raw));
   }, [runtimeId, becomeReady, depsRef, onRemovedRef]);
 
   /** Follows an install to its end, whether this press started it or joined one in flight. */
@@ -359,18 +363,21 @@ export function useAgentSetup(
 
   const removeError = useRemoveError(runtimeId);
   useEffect(() => () => forgetRefusal(runtimeId), [runtimeId]);
-  const remove = useCallback(async () => {
+  const [signingOut, setSigningOut] = useState(false);
+  /** Takes away all that Atlas holds, or the sign-in alone. */
+  const clear = useCallback(async (what: 'remove' | 'signOut') => {
     /* A refusal is the last thing said; the plan still holds why an install failed. */
     const before: SetupPhase = phase.kind === 'failed' && plan && installs(plan) ? { kind: 'offer' } : phase;
     const signInWent = plan !== null && plan.facts.removes.signIn !== 'none';
     /* Remove ends a sign-in that waits, and that ending is not one to report. */
     const signInAttempt = attempt.current;
     attempt.current += 1;
+    setSigningOut(what === 'signOut');
     setPhase({ kind: 'removing' });
     setRemoveError(runtimeId, null);
     onRemovedRef.current?.(null);
     try {
-      const removed = await depsRef.current.remove(runtimeId);
+      const removed = await depsRef.current[what](runtimeId);
       // The lists ask again below and may draw another card in place of this one, so the page is told first.
       onRemovedRef.current?.(removed);
     } catch (raw) {
@@ -419,7 +426,10 @@ export function useAgentSetup(
     /** Cancel was pressed; the sign-in takes a moment to end. */
     endingSignIn,
     tryAgain: () => void tryAgain(),
-    remove: () => void remove(),
+    remove: () => void clear('remove'),
+    signOut: () => void clear('signOut'),
+    /** What `removing` does now is a sign-out. */
+    signingOut,
     removeError,
     waitsForKeychain: useKeychainWait(phase.kind === 'removing' && plan !== null && plan.facts.removes.signIn !== 'none'),
   };

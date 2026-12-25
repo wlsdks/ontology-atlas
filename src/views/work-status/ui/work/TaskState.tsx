@@ -11,7 +11,7 @@ import { RunningBar } from '../sessions/StateWord';
 import { useAge } from '../sessions/use-age';
 import { useSecondsSince } from './use-seconds-since';
 import { lostPlaceOf, usePlaceWords } from './use-place-words';
-import { waitsForPerson } from './work-rows';
+import { runsElsewhere, waitsForPerson } from './work-rows';
 
 const LINE_CLASS = 'flex h-5 min-w-0 items-center gap-2 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]';
 const Square = () => <svg aria-hidden width="8" height="8" className="flex-none text-[color:var(--color-text-tertiary)]"><rect x="0.6" y="0.6" width="6.8" height="6.8" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>;
@@ -99,6 +99,7 @@ export function TaskState({ task, session, isStopping, stayedListed, endedAtMs, 
   const t = useTranslations('workStatus');
   const format = useFormatter();
   const placeWords = usePlaceWords();
+  const elsewhere = runsElsewhere(task, session) ? session : null;
   const said = () => {
     if (stayedListed) return <span className="truncate">{t('startWork.stayedListed')}</span>;
     if (isStopping) return <span className="truncate">{t('startWork.stopping')}</span>;
@@ -108,6 +109,8 @@ export function TaskState({ task, session, isStopping, stayedListed, endedAtMs, 
     if (hasEnded(task)) {
       const lost = lostPlaceOf(task);
       if (lost) return <span className="truncate">{placeWords(task, lost).short}</span>;
+      // Its program runs on, so one that rests has not finished.
+      if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionState session={elsewhere} workingSinceMs={null} nowMs={nowMs} /> : <span className="truncate">{t('startWork.runs')}</span>;
       // One of an earlier run: when it stopped is not known, when it began is.
       if (task.terminals.length === 0 && endedAtMs === null) return <><Square /><span className="truncate">{t('startWork.begun', { age: format.relativeTime(task.startedAt, Math.max(nowMs, task.startedAt)) })}</span></>;
       return endedAtMs === null

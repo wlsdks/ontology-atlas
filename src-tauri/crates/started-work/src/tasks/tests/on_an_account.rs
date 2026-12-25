@@ -342,13 +342,11 @@ fn a_begun_task_goes_on_only_where_the_account_s_folder_holds_its_conversation()
 
 #[test]
 fn a_task_whose_conversation_never_began_goes_on_without_one_in_the_folder() {
-    let mut desk = Desk::new();
+    let desk = Desk::new();
     let account = desk.account("first");
     fs::write(desk.at("home/said/refuse"), "").unwrap();
     let task = desk.started_on(AccountId::Own(account));
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
-    assert!(desk.work.list().unwrap()[0].can_continue);
-    desk.restart();
     assert!(desk.work.list().unwrap()[0].can_continue);
 }
 

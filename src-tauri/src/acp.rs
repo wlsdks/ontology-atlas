@@ -9,6 +9,7 @@ pub(crate) mod doctor;
 pub(crate) mod install;
 pub(crate) mod isolation;
 pub(crate) mod launch;
+pub(crate) mod operations;
 pub(crate) mod registry;
 pub(crate) mod runtime;
 pub(crate) mod session;

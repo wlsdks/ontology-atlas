@@ -16,7 +16,7 @@ pub use catalogue::{
 };
 pub use claim::Claim;
 pub use door::changes::{Cleared, OnStep, Step};
-pub use door::{Door, OfferId};
+pub use door::{Door, OfferId, RuleHalt};
 pub use failure::{Defect, Failure};
 pub use performs::{Became, EffectOf, OfferOf, Offered, Performs};
 pub use turns::{Drained, Turn, Turns};

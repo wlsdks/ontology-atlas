@@ -1,6 +1,6 @@
 //! What a person makes by hand on the organization map: a new document, and a relation from one
-//! document to another resting on one sentence they type; and on the Measures tab, a value of a
-//! goal's measure resting on one sentence the same way. The sentence becomes a dated note under
+//! document to another resting on one sentence they type; on the Measures tab, a value of a
+//! goal's measure; and the end of a promise, each resting on one sentence the same way. The sentence becomes a dated note under
 //! `sources/notes/` that the claim quotes and the read log names, so a hand-made claim has a
 //! source and a checked quote like any other, and it passes the same judge an agent's write
 //! passes. Every rule here is text in, text or a refusal out; the caller reads and writes.
@@ -8,6 +8,8 @@
 //! A write is a list of [`FileWrite`]s made from one read. Its [`HandReceipt`] names each file it
 //! created or changed and the version it left there; [`undo_hand_write`] takes the write back
 //! only while every one of those files is still that version.
+
+mod closed_promise;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -29,6 +31,8 @@ use crate::shape::{
 };
 use crate::source_text::{SourceText, squash};
 use crate::write_judgement::{CurrentFile, judge_write};
+
+pub use closed_promise::{ClosedPromise, ClosingRequest, close_promise};
 
 /// The folder a typed note lands in, one file per note.
 pub const NOTES_DIR: &str = "sources/notes";
@@ -99,6 +103,14 @@ pub enum HandRefusal {
     Bound(String),
     /// A target's judged day that is not a date: as typed.
     JudgedDay(String),
+    /// The document whose end is stated is readable but not a commitment: its slug.
+    NotAPromise(String),
+    /// Not `done` or `dropped`: as given.
+    NotAnEnd(String),
+    /// The promise is already closed: its standing state.
+    AlreadyClosed(String),
+    /// A state newer than the day given stands, and would stay the answer: its day.
+    NewerState(String),
 }
 
 impl HandRefusal {
@@ -129,6 +141,10 @@ impl HandRefusal {
             Self::HasTarget(_) => "has-target",
             Self::Bound(_) => "bound",
             Self::JudgedDay(_) => "judged-day",
+            Self::NotAPromise(_) => "not-a-promise",
+            Self::NotAnEnd(_) => "not-an-end",
+            Self::AlreadyClosed(_) => "already-closed",
+            Self::NewerState(_) => "newer-state",
         }
     }
 
@@ -162,7 +178,11 @@ impl HandRefusal {
             | Self::NotAMeasure(detail)
             | Self::HasTarget(detail)
             | Self::Bound(detail)
-            | Self::JudgedDay(detail) => detail.clone(),
+            | Self::JudgedDay(detail)
+            | Self::NotAPromise(detail)
+            | Self::NotAnEnd(detail)
+            | Self::AlreadyClosed(detail)
+            | Self::NewerState(detail) => detail.clone(),
         }
     }
 }
@@ -1144,10 +1164,24 @@ fn linking_document<'a>(folder: &'a FolderRead, slug: &str) -> Option<&'a str> {
         .map(|read| read.slug.as_str())
 }
 
+/// Where the read log holds the entry `changed` wrote: where it was written, or the one other place.
+fn entry_position(log: &str, changed: &ChangedFile) -> Option<usize> {
+    let written = changed.written.as_str();
+    if written.is_empty() {
+        return None;
+    }
+    if log.get(changed.at..changed.at + written.len()) == Some(written) {
+        return Some(changed.at);
+    }
+    let mut places = log.match_indices(written);
+    let (at, _) = places.next()?;
+    places.next().is_none().then_some(at)
+}
+
 /// The Undo of the hand write `receipt` describes, given what each of its files is `now`: the
 /// created files removed, and each changed file with the stretch the write changed put back.
 /// Refused, changing nothing, when any of them is no longer the version the write left; the read
-/// log, which only grows, when the stretch the write added no longer sits where it was written;
+/// log, which other entries join and leave, when the entry the write added no longer stands once;
 /// and while a document of `folder` links to a document the write created.
 pub fn undo_hand_write<'a>(
     receipt: &HandReceipt,
@@ -1171,22 +1205,23 @@ pub fn undo_hand_write<'a>(
     };
     let mut files = Vec::new();
     for changed in &receipt.changed {
-        let end = changed.at + changed.written.len();
-        let text = if changed.path == READ_LOG_PATH {
-            // The log only grows, and every relation, "mark read" and agent read adds to it: a
-            // later entry leaves this write's stretch at its offset, which is all Undo needs.
+        let (text, at) = if changed.path == READ_LOG_PATH {
+            // Every relation, "mark read" and agent read adds an entry, and the Undo of an earlier
+            // write takes one out, which moves this one: its text names its note, so it stands once.
             match now(&changed.path) {
-                FileNow::Text(text) if text.get(changed.at..end) == Some(&changed.written) => text,
-                _ => return Err(HandRefusal::ChangedSince(changed.path.clone())),
+                FileNow::Text(text) => entry_position(text, changed).map(|at| (text, at)),
+                FileNow::Absent | FileNow::Unreadable => None,
             }
+            .ok_or_else(|| HandRefusal::ChangedSince(changed.path.clone()))?
         } else {
-            as_left(&changed.path, &changed.version)?
+            (as_left(&changed.path, &changed.version)?, changed.at)
         };
-        if text.get(changed.at..end) != Some(changed.written.as_str()) {
+        let end = at + changed.written.len();
+        if text.get(at..end) != Some(changed.written.as_str()) {
             return Err(HandRefusal::Receipt(changed.path.clone()));
         }
         let mut restored = text.to_string();
-        restored.replace_range(changed.at..end, &changed.replaced);
+        restored.replace_range(at..end, &changed.replaced);
         files.push(FileWrite {
             path: changed.path.clone(),
             before: Some(text.to_string()),

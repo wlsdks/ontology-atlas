@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::answers::{LostLine, WhyLost};
+use crate::answers::{EarlierRun, LostLine, WhyLost};
 
 fn line_of(desk: &Desk, session: Uuid) -> Value {
     let text = fs::read(desk.at(&format!("home/kept/{session}.json"))).unwrap();
@@ -82,7 +82,12 @@ fn after_a_restart_continue_goes_on_with_the_conversation_and_sends_nothing() {
     let mut desk = Desk::new();
     let row = stopped(&mut desk, "fix login. Then the rest");
     assert_eq!((row.phase, row.place), (Phase::Ready, Some(Place::There)));
-    assert_eq!((row.title.as_str(), row.commit), ("fix login", None));
+    let commit = git(&row.folder, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        (row.title.as_str(), row.commit),
+        ("fix login", Some(commit))
+    );
+    assert_eq!(row.from_earlier_run, Some(EarlierRun::AgentOpened));
     assert!(row.terminals.is_empty() && row.can_continue && row.is_kept);
     assert!(!row.holds_message && row.unsent.is_none());
 
@@ -180,6 +185,8 @@ fn a_start_cut_short_by_a_crash_is_listed_by_the_next_run() {
     let crashed = std::mem::replace(&mut desk.work, next);
     let row = only(&desk);
     assert_eq!(row.place, Some(Place::Unfinished));
+    assert_eq!(row.from_earlier_run, Some(EarlierRun::NoAgentOpened));
+    assert_eq!(line_of(&desk, row.session)["conversations"], json!([]));
     assert_eq!(row.branch, "fix-login");
     assert!(!row.can_continue);
     let why = Refusal::FolderUnfinished;
@@ -737,4 +744,57 @@ fn a_work_outlives_the_worktree_of_a_submodule_it_was_started_from() {
     git(&sub, &["worktree", "remove", "--force", first_name]);
     desk.restart();
     assert_eq!(place(&desk), Place::There);
+}
+
+#[test]
+fn a_start_cut_off_before_its_agent_says_so_until_one_is_opened() {
+    let mut desk = Desk::new();
+    desk.hook(&desk.waits());
+    let start = desk.start_as_far_as_began("cut short");
+    desk.work.stop();
+    start.join().unwrap();
+    desk.restart();
+    let row = only(&desk);
+    assert_eq!(row.place, Some(Place::There));
+    assert_eq!(row.from_earlier_run, Some(EarlierRun::NoAgentOpened));
+    assert!(row.can_continue && desk.calls().is_empty());
+
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.wait_for_begin(row.id);
+    assert_eq!(desk.calls(), ["begin"], "nothing was there to resume");
+    let row = only(&desk);
+    assert_eq!(row.from_earlier_run, Some(EarlierRun::AgentOpened));
+    assert!(!row.conversation_not_found);
+    let kept = &line_of(&desk, row.session)["conversations"];
+    assert_eq!(kept, &json!([row.session]));
+}
+
+#[test]
+fn a_name_the_disk_refuses_is_refused_and_the_old_one_stays() {
+    let desk = Desk::new();
+    let task = desk.started("fix login");
+    desk.work.rename(task.id, "old").unwrap();
+    let kept = desk.at("home/kept");
+    let set = |mode| fs::set_permissions(&kept, fs::Permissions::from_mode(mode)).unwrap();
+    set(0o500);
+    let refused = desk.work.rename(task.id, "new");
+    set(0o700);
+    assert_eq!(refused, Err(Refusal::NotSaved));
+    let row = desk.row(task.id);
+    assert_eq!((row.name.as_deref(), row.is_kept), (Some("old"), true));
+    assert_eq!(line_of(&desk, task.session)["name"], "old");
+}
+
+#[test]
+fn the_main_checkout_is_never_a_works_folder() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let mut line = line_of(&desk, row.session);
+    line["worktree"] = json!(desk.at("shop"));
+    let file = desk.at(&format!("home/kept/{}.json", row.session));
+    fs::write(file, line.to_string()).unwrap();
+    desk.restart();
+    assert_eq!(place(&desk), Place::NotItsCheckout);
+    let refused = desk.work.continue_task(row.id, SIZE);
+    assert_eq!(refused, Err(Refusal::FolderReplaced));
 }

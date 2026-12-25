@@ -1,7 +1,7 @@
 [package]
 name = "turn-engine"
 version = "0.1.0"
-description = "Every conversation with an agent and its turns; today only the lines of the agent protocol, read and written"
+description = "Every conversation with an agent and its turns; today the agent protocol: its lines, and the client that speaks it"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"

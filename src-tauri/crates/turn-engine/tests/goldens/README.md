@@ -37,13 +37,13 @@ The repository holds no source for a picture in a message, so no golden has one.
 ## Real programs
 
 `programs/<program>-<version>/<case>.trace` holds only `> ` and `< ` lines, and each has its line in
-`PROGRAMS` of `wire_tests.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 by a runner
-outside the app, in folders made for it. What the cases show is in
+`PROGRAMS` of `src/protocol/goldens.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 and
+`codex-acp-2.18.0` on 2026-12-25, by a runner outside the app, in folders made for them. What the cases show is in
 `docs/architecture/turn-engine.md`, section 2.6.
 
 They are edited: account, quota and command-list lines, costs, usage limits, all models but two and
 the filler that filled a pipe are left out, texts over 700 characters are cut and marked `[cut]`, and
-ids, paths and dates are invented. `cancel-glued-to-a-broken-line` holds a line broken on purpose.
+ids, paths and dates are invented. Of a Codex answer told in small pieces, the first three and the last stay. `cancel-glued-to-a-broken-line` holds a line broken on purpose.
 
 A new capture leaves out `auth/status_update`, `_auth/status_update` and `quota/status_update`, which
 carry the account, and home folders, names and keys. This repository is public.

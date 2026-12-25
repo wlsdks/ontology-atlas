@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Monitor, Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Work, Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -34,7 +34,7 @@ routes: []
   is the view, and Replay how it was built, which closes the sheet and plays on Flat), then three headings
   (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
   Expanding; The path you walked);
-  Monitor (first, **Open Monitor** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
+  Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
