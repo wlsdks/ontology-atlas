@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use notify_debouncer_full::notify::event::{CreateKind, Flag};
-use notify_debouncer_full::notify::{Event, EventKind};
+use notify_debouncer_full::notify::{Event, EventKind, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, DebouncedEvent};
 
 use super::{RunningWatcher, run_watcher};
@@ -225,26 +225,27 @@ fn a_folder_left_out_is_watched_once_its_permission_changes() {
     vault.told_until("notes/private/a.md");
 }
 
+/// The library drops a moved folder's watch when it hears of the move, so the watch that a lost
+/// event leaves behind is made by hand.
 #[test]
-fn after_lost_events_a_folder_moved_away_is_no_longer_watched() {
-    let vault = listen(vault(&["gone", "notes"]));
-    let away = TestFolder::canonical("moved-away");
-    let mut watched = vault.watcher.watched.lock().unwrap();
-    fs::rename(vault.root.join("gone"), away.join("gone")).unwrap();
-    fs::rename(vault.root.join("notes"), vault.root.join("pages")).unwrap();
+fn after_lost_events_a_watch_left_behind_ends() {
+    let vault = listen(vault(&["notes", "node_modules"]));
+    let left_behind = vault.root.join("node_modules");
+    let mut held = vault.watcher.watched.lock().unwrap();
+    let watched = held.as_mut().unwrap();
+    let by_itself = RecursiveMode::NonRecursive;
+    watched.debouncer.watch(&left_behind, by_itself).unwrap();
+    watched.folders.watched.insert(left_behind);
     let lost = Event::new(EventKind::Other).set_flag(Flag::Rescan);
     let lost = DebouncedEvent::new(lost, Instant::now());
-    let watched_now = watched.as_mut().unwrap();
-    watched_now.follow(vec![lost]).unwrap();
-    let kept = watched_now.debouncer.watched_paths().unwrap();
+    watched.follow(vec![lost]).unwrap();
+    let kept = watched.debouncer.watched_paths().unwrap();
     let kept: BTreeSet<_> = kept
         .iter()
         .filter_map(|kept| vault.below(&kept.path))
         .collect();
-    drop(watched);
-    assert_eq!(kept, BTreeSet::from([String::new(), "pages".to_string()]));
-    vault.write("pages/a.md");
-    vault.told_until("pages/a.md");
+    drop(held);
+    assert_eq!(kept, BTreeSet::from([String::new(), "notes".to_string()]));
 }
 
 #[test]
