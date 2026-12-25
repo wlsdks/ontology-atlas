@@ -80,7 +80,10 @@ export function buildInTurn(argv, env = process.env, { lockf } = {}) {
 
 function build({ dir, ref }) {
   const inTurn = buildInTurn(process.argv.slice(2));
-  if (inTurn) return must(process.execPath, inTurn);
+  if (inTurn) {
+    process.exitCode = spawnSync(process.execPath, inTurn, { stdio: "inherit" }).status ?? 1;
+    return;
+  }
   const source = path.join(dir, "source");
   mkdirSync(dir, { recursive: true });
   if (existsSync(source)) {

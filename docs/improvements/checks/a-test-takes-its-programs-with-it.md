@@ -63,7 +63,7 @@ request to end and kills none, so that a program can save its work.
 
 ## What it can miss, and when to go back
 
-A new test can still write a loop without an end. Two of the seven kinds, the endless startup file and the sign-in
+A new test can still write a loop without an end. Two of the four kinds, the endless startup file and the sign-in
 stand-in, belong to tests on a branch that was not on `main` that day. Look for programs whose folder is gone:
 `ps -axo pid,etime,time,command | grep '/T/\.tmp'`.
 
