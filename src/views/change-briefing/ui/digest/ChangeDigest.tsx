@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
+import type { digestPartialCount } from '../../model/briefing-status';
 import { NOTICE_ROOM } from '../notice-room';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
@@ -27,7 +28,9 @@ interface ChangeDigestProps {
   unit: TimelineUnit;
   selection: DigestSelection;
   onSelection: (next: DigestSelection) => void;
-  partialCount: number | 'limited' | null;
+  partialCount: ReturnType<typeof digestPartialCount>;
+  /** What this page is for, in a line above the story. */
+  saysPurpose?: boolean;
   conceptTitle: (id: string) => string;
   conceptDomain: (id: string) => string | null;
   /** No ontology folder is read beside the repository, so no change can be matched to a concept. */
@@ -49,7 +52,7 @@ function HeadlineBand({ count, children, story }: { count: number; children?: Re
   </section>;
 }
 
-export function ChangeDigest({ digest, range, unit, selection, onSelection, partialCount, conceptTitle, conceptDomain, mapless, formatTime, pullUrl, onOpen, afterHeadline }: ChangeDigestProps) {
+export function ChangeDigest({ digest, range, unit, selection, onSelection, partialCount, conceptTitle, conceptDomain, mapless, formatTime, pullUrl, onOpen, afterHeadline, saysPurpose = true }: ChangeDigestProps) {
   const t = useTranslations('changeDigest');
   const rootRef = useRef<HTMLDivElement>(null);
   const intent = useFocusIntent();
@@ -75,13 +78,14 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
     groups?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.focus({ preventScroll: true });
   }
   return <div ref={rootRef} data-testid="change-digest" className={cn('space-y-12', NOTICE_ROOM)}>
-    {partialCount !== null && <p role="status" data-testid="change-digest-partial" className="text-body text-[color:var(--color-status-warning)]">{partialCount === 'limited' ? t('partialOther') : t('partial', { count: partialCount })}</p>}
-    <HeadlineBand count={digest.changes} story={<DigestStory digest={digest} conceptTitle={conceptTitle} mapless={mapless} />}>
+    {partialCount !== null && <p role="status" data-testid="change-digest-partial" className="text-body text-[color:var(--color-status-warning)]">{partialCount === 'limited' ? t('partialOther') : partialCount === 'history-cut' ? t('partialHistoryCut') : t('partial', { count: partialCount })}</p>}
+    <HeadlineBand count={digest.changes} story={<DigestStory digest={digest} conceptTitle={conceptTitle} mapless={mapless} saysPurpose={saysPurpose} />}>
       <p className="text-body-lg text-[color:var(--color-text-secondary)]">{t('headline', { count: digest.changes, files: digest.files })}</p>
       {digest.kinds && <KindsLine kinds={digest.kinds} counts={[...digest.kinds.kinds.map(kind => kind.count), digest.kinds.other]} label={t('kinds')} className="pt-2 text-body" />}
     </HeadlineBand>
-    {afterHeadline ?? (!mapless && <MapReach reach={digest.reach} conceptTitle={conceptTitle} conceptDomain={conceptDomain} formatTime={formatTime} onReveal={reveal} onSeeAll={seeAll} />)}
+    {afterHeadline}
     {digest.notable.length > 0 && <NotableCards notable={digest.notable} conceptTitle={conceptTitle} formatTime={formatTime} onReveal={reveal} />}
+    {afterHeadline === undefined && !mapless && <MapReach reach={digest.reach} conceptTitle={conceptTitle} conceptDomain={conceptDomain} formatTime={formatTime} onReveal={reveal} onSeeAll={seeAll} />}
     <DigestSummarySeat />
     <DigestGroups digest={digest} selection={selection} onSelection={onSelection} conceptTitle={conceptTitle} formatTime={formatTime} pullUrl={pullUrl} onOpen={onOpen}
       timeline={<DigestTimeline unit={unit} range={range} changes={changes} notable={notable} onSelect={reveal} />} />
@@ -91,7 +95,7 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
 const STORY_NAMES = 3;
 
 /** The period in sentences: where on the map the changes landed, what to check, and how many deserve a look. */
-function DigestStory({ digest, conceptTitle, mapless }: { digest: Digest; conceptTitle: (id: string) => string; mapless: boolean }) {
+function DigestStory({ digest, conceptTitle, mapless, saysPurpose }: { digest: Digest; conceptTitle: (id: string) => string; mapless: boolean; saysPurpose: boolean }) {
   const t = useTranslations('changeDigest');
   const locale = useLocale();
   const { concepts, documents, notLookedAt, offMap } = digest.reach;
@@ -113,7 +117,7 @@ function DigestStory({ digest, conceptTitle, mapless }: { digest: Digest; concep
     digest.notable.length > 0 && t('story.notable', { count: digest.notable.length }),
   ].filter(Boolean);
   return <>
-    <p className="text-body text-[color:var(--color-text-tertiary)]">{t('purpose')}</p>
+    {saysPurpose && <p className="text-body text-[color:var(--color-text-tertiary)]">{t('purpose')}</p>}
     <div data-testid="change-digest-story" className="space-y-1.5">
       {lead && <p className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{lead}</p>}
       {rest.length > 0 && <p className="text-body-lg text-[color:var(--color-text-secondary)]">{rest.join(' ')}</p>}

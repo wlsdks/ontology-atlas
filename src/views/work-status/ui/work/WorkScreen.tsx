@@ -66,9 +66,11 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     // Only an answer names a model.
     for (const row of work.rows) if (row.kind === 'task' && row.session?.agent.model != null) desk.sawAnswer(agentTerminalOf(row.task)?.id ?? '');
   });
-  const spellOf = ({ key }: WorkRow): TaskSpell => {
+  const spellOf = (row: WorkRow): TaskSpell => {
+    const { key } = row;
     const does = doing.get(key) ?? 'rests';
-    return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
+    const isReopened = row.kind === 'task' && state.reopened.has(agentTerminalOf(row.task)?.id ?? '');
+    return { isReopened, doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
   };
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
@@ -165,7 +167,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
           desk.openTask(task);
           void desk.continueTask(task);
         }}
-        onPutBack={desk.putBack}
+        onPutBack={(task) => void desk.putBack(task)}
         onGone={(task) => void desk.forget(task)}
         onAnswerThere={(row) => open(row, agentTerminalOf(row.task)?.id ?? null)}
         onElsewhere={select}

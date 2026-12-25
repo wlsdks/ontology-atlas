@@ -10,8 +10,6 @@ mod tests;
 
 use serde::Serialize;
 
-use super::step_trail::HandKey;
-
 pub(super) use held::{lights, names, read};
 
 /// The px a field's side is laid out in; a side outside is clamped.
@@ -109,16 +107,6 @@ impl std::fmt::Debug for FieldRead {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct FieldLightHand {
-    #[serde(flatten)]
-    pub(crate) hand: HandKey,
-    pub(crate) read_at_ms: Option<i64>,
-    pub(crate) changed_at_ms: Option<i64>,
-}
-
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -144,8 +132,7 @@ impl std::fmt::Debug for FieldUncommitted {
 pub(crate) struct FieldLight {
     pub(crate) dot: u32,
     pub(crate) path: String,
-    /// Newest act first, one entry a hand.
-    pub(crate) hands: Vec<FieldLightHand>,
+    /// Newest change first, one entry a worktree.
     pub(crate) uncommitted: Vec<FieldUncommitted>,
     /// Not in Git yet.
     pub(crate) is_new: bool,
@@ -159,7 +146,7 @@ impl std::fmt::Debug for FieldLight {
         formatter
             .debug_struct("FieldLight")
             .field("dot", &self.dot)
-            .field("hands", &self.hands)
+            .field("uncommitted", &self.uncommitted)
             .finish_non_exhaustive()
     }
 }

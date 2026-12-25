@@ -58,8 +58,8 @@ LABEL org.opencontainers.image.url="https://ontologyatlas.com"
 LABEL org.opencontainers.image.licenses="MIT"
 
 COPY --from=build /out/ontology-atlas-mcp /usr/local/bin/ontology-atlas-mcp
-# The licence the labels and manifest both claim travels with the image.
-COPY LICENSE /usr/share/licenses/ontology-atlas-mcp/LICENSE
+# The licence the labels and manifest both claim, and those of the crates inside the program.
+COPY LICENSE NOTICE.md public/third-party-licenses.txt /usr/share/licenses/ontology-atlas-mcp/
 
 ENV OATLAS_VAULT=/vault
 VOLUME ["/vault"]

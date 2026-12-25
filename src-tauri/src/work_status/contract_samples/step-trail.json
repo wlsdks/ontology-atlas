@@ -14,13 +14,6 @@
         {
           "endedAtMs": 1766399401000,
           "failed": false,
-          "files": [
-            {
-              "act": "read",
-              "path": "src/export/rows.ts",
-              "worktreeId": "feat-export-csv"
-            }
-          ],
           "line": {
             "description": null,
             "kind": null,
@@ -36,13 +29,6 @@
         {
           "endedAtMs": 1766399881000,
           "failed": false,
-          "files": [
-            {
-              "act": "change",
-              "path": "src/export/csv.ts",
-              "worktreeId": "feat-export-csv"
-            }
-          ],
           "line": {
             "description": null,
             "kind": null,
@@ -58,7 +44,6 @@
         {
           "endedAtMs": null,
           "failed": false,
-          "files": [],
           "line": {
             "description": "Run the export tests",
             "kind": "test",
@@ -85,7 +70,6 @@
         {
           "endedAtMs": 1766399920000,
           "failed": true,
-          "files": [],
           "line": {
             "description": null,
             "kind": null,

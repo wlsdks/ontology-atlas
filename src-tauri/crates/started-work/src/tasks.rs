@@ -17,7 +17,7 @@ use crate::answers::{
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::git::FindBase;
-use crate::kept_lines::KeptLines;
+use crate::kept_lines::{KeptLine, KeptLines};
 use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Project, left_out};
 use crate::terminals::{self, At, Conversation};
@@ -162,6 +162,8 @@ struct Task {
     phase: Phase,
     looked: Option<Looked>,
     is_kept: bool,
+    /// Its line while the row waits to be put back: whatever ends Atlas meanwhile brings no work back.
+    line_taken_out: Option<KeptLine>,
     left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
@@ -382,6 +384,7 @@ impl StartedWork {
             phase: Phase::Making,
             looked: None,
             is_kept: false,
+            line_taken_out: None,
             left_before,
             set_up: None,
             terminals: Vec::new(),

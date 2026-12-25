@@ -24,5 +24,7 @@ export const startedWorkLink: StartedWorkLink = {
   openTerminal: (task, { cols, rows }) => call('started_work_open_terminal', { task, cols, rows }),
   end: (task) => call('started_work_end', { task }),
   repickAccount: (task, dialogTitle) => call('started_work_repick_account', { task, dialogTitle }),
+  setAside: (task) => call('started_work_set_aside', { task }),
+  putBack: (task) => call('started_work_put_back', { task }),
   takeOff: (task) => call('started_work_take_off', { task }),
 };

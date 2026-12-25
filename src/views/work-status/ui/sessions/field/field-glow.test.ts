@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { sessionOf } from '../../../model/monitor.fixture';
-import { lightOf, openedBy } from './field.fixture';
+import { changedIn, lightOf } from './field.fixture';
 import { GLOW_MS, glowAt, nextGlowAtMs, risenWith } from './field-glow';
 import { marksOf } from './field-marks';
 
-const markAt = (dot: number, atMs: number) => marksOf([lightOf(dot, { hands: [openedBy(101, atMs)] })], [sessionOf(1, { pid: 101 })], true);
+const markAt = (dot: number, atMs: number) => marksOf([lightOf(dot, { uncommitted: [changedIn('a', atMs)] })], [sessionOf(1, { worktreeId: 'a' })]);
 
 describe('glowAt', () => {
   it('rises past its strength, settles, holds a minute and goes out', () => {

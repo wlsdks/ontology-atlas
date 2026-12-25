@@ -2,6 +2,8 @@ import { useTranslations } from 'use-intl';
 
 import type { FolderPlace, StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import type { StageLine } from './StageLines';
+
 /** Where a folder is that Continue cannot go on in. */
 export type LostPlace = Exclude<FolderPlace, { is: 'there' }>;
 
@@ -10,12 +12,14 @@ export interface PlaceWords {
   short: string;
   text: string;
   /** The branch, path or command the text speaks of. */
-  lines: string[];
-  /** The one thing to do next: none where only waiting helps. */
-  next: 'takeOff' | 'copy' | 'chooseFolder' | null;
+  lines: StageLine[];
+  /** The one thing to do next: none where only waiting helps. `mayTakeOff` where the words advise something else first. */
+  next: 'takeOff' | 'mayTakeOff' | 'copy' | 'chooseFolder' | null;
 }
 
 export const lostPlaceOf = ({ place }: StartedTask): LostPlace | null => (place === null || place.is === 'there' ? null : place);
+
+export const offersTakeOff = ({ next }: PlaceWords): boolean => next === 'takeOff' || next === 'mayTakeOff';
 
 const quoted = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
 
@@ -23,23 +27,26 @@ const quoted = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
 export function usePlaceWords(): (task: Pick<StartedTask, 'repository' | 'folder' | 'branch' | 'fromEarlierRun'>, place: LostPlace) => PlaceWords {
   const t = useTranslations('workStatus.startWork');
   return ({ repository, folder, branch, fromEarlierRun }, place) => {
+    const at = { label: t('folder'), text: folder };
+    const holds = { label: t('branch'), text: branch };
+    const inRepository = { label: t('folder'), text: repository };
     switch (place.is) {
       case 'gone':
-        if (fromEarlierRun === 'noAgentOpened') return { short: t('notStarted'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.notBegun'), lines: [branch] } : { text: t('place.notBegunNothingLeft'), lines: [] }) };
+        if (fromEarlierRun === 'noAgentOpened') return { short: t('notStarted'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.notBegun'), lines: [holds] } : { text: t('place.notBegunNothingLeft'), lines: [] }) };
         // Git lists a folder moved by hand as it lists a deleted one, so the words hold for both.
-        return { short: t('placeWord.gone'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.gone'), lines: [folder, branch] } : { text: t('place.goneWithBranch'), lines: [folder] }) };
+        return { short: t('placeWord.gone'), ...(place.branchIsThere ? { text: t('place.gone'), lines: [at, holds], next: 'mayTakeOff' } : { text: t('place.goneWithBranch'), lines: [at], next: 'takeOff' }) };
       case 'moved':
-        return { short: t('placeWord.moved'), text: t('place.moved'), lines: [`git -C ${quoted(repository)} worktree move ${quoted(place.to)} ${quoted(folder)}`], next: 'copy' };
+        return { short: t('placeWord.moved'), text: t('place.moved'), lines: [{ text: `git -C ${quoted(repository)} worktree move ${quoted(place.to)} ${quoted(folder)}` }], next: 'copy' };
       case 'notItsCheckout':
-        return { short: t('placeWord.replaced'), text: t('place.replaced'), lines: [folder], next: 'takeOff' };
+        return { short: t('placeWord.replaced'), text: t('place.replaced'), lines: [at], next: 'takeOff' };
       case 'unfinished':
-        return { short: t('placeWord.unfinished'), text: t('place.unfinished'), lines: [folder], next: 'takeOff' };
+        return { short: t('placeWord.unfinished'), text: t('place.unfinished'), lines: [at], next: 'takeOff' };
       case 'unknown':
         return { short: t('placeWord.unknown'), text: t('place.unknown'), lines: [], next: null };
       case 'repositoryNotFound':
-        return { short: t('placeWord.repositoryNotFound'), text: t('place.repositoryNotFound'), lines: [repository], next: null };
+        return { short: t('placeWord.repositoryNotFound'), text: t('place.repositoryNotFound'), lines: [inRepository], next: null };
       case 'notGranted':
-        return { short: t('placeWord.notGranted'), text: t('place.notGranted'), lines: [repository], next: 'chooseFolder' };
+        return { short: t('placeWord.notGranted'), text: t('place.notGranted'), lines: [inRepository], next: 'chooseFolder' };
     }
   };
 }

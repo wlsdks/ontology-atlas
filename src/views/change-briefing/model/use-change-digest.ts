@@ -23,7 +23,8 @@ export function useChangeDigest(data: ChangeBriefing | null, docs: readonly Vaul
   const documents = useMemo(() => conceptDocumentPaths(docs, vaultRoot, data?.sourceRoot ?? ''), [docs, vaultRoot, data?.sourceRoot]);
   const readable = data && (data.status === 'measured' || data.status === 'partial');
   const work = useMemo(() => mergedWork(data?.commits ?? NO_COMMITS), [data]);
-  const digest = useMemo(() => show.digest && readable && work.length && conceptGroups && answers ? buildChangeDigest(work, conceptGroups.conceptsByPath, documents, path => isLookedAt(answers.get(path))) : null, [show.digest, readable, work, conceptGroups, answers, documents]);
+  const isHistoryCut = data?.partialReasons.includes('history-cut') ?? false;
+  const digest = useMemo(() => show.digest && readable && work.length && conceptGroups && answers ? buildChangeDigest(work, conceptGroups.conceptsByPath, documents, path => isLookedAt(answers.get(path)), isHistoryCut) : null, [show.digest, readable, work, conceptGroups, answers, documents, isHistoryCut]);
   return { conceptGroups, conceptTitles, conceptDomains, digest, hasWork: work.length > 0 };
 }
 

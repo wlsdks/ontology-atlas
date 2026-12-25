@@ -289,6 +289,10 @@ export interface StartedWorkLink {
    * moved. The folder must hold the task's conversation. Null when the person chose nothing.
    */
   repickAccount(task: string, dialogTitle: string): Promise<Told<null> | null>;
+  /** Removes its kept line, so no restart lists it, while the row can still be put back. */
+  setAside(task: string): Promise<Told<null>>;
+  /** Writes the line that `setAside` removed. */
+  putBack(task: string): Promise<Told<null>>;
   /** Forgets the task, its message and its kept line; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
 }

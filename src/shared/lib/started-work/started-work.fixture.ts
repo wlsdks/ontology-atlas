@@ -54,6 +54,8 @@ export function scriptedStartedWork(calls: Partial<StartedWorkLink> = {}) {
     openTerminal: vi.fn<StartedWorkLink['openTerminal']>(async () => ({ is: 'done', value: 't2' })),
     end: vi.fn<StartedWorkLink['end']>(async () => ({ is: 'done', value: { is: 'over', stillRun: 0 } })),
     repickAccount: vi.fn<StartedWorkLink['repickAccount']>(async () => ({ is: 'done', value: null })),
+    setAside: vi.fn<StartedWorkLink['setAside']>(async () => ({ is: 'done', value: null })),
+    putBack: vi.fn<StartedWorkLink['putBack']>(async () => ({ is: 'done', value: null })),
     takeOff: vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'done', value: null })),
     ...calls,
   };

@@ -25,7 +25,7 @@ const main: WorktreeRow = {
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({
   stamp: 's', commits: [{ hash: 'a', subject: 'feat: read coupons', at: COMMITTED_S }], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch,
 });
-const port = (first: number, patch: Partial<PortRow> = {}): PortRow => ({ ports: [first], holder: { kind: 'outside' }, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stopPid: null, ...patch });
+const port = (first: number, patch: Partial<PortRow> = {}): PortRow => ({ ports: [first], holder: { kind: 'outside' }, tool: 'node', name: null, script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null, ...patch });
 const withPorts = (ports: PortRow[] | null): Monitor['load'] => ({ ...LOAD_PENDING, status: 'read', sample: { status: 'read', sessions: {}, mac: null, ports, outsidePrograms: null } });
 
 const open = (patch: Partial<Monitor> = {}) => render(

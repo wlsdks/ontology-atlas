@@ -20,6 +20,7 @@ mod last_place;
 pub(crate) mod launch;
 mod library_collections;
 mod location;
+mod merged_looks;
 mod newer_sidecars;
 mod note_texts;
 mod opened_project;
@@ -73,6 +74,11 @@ pub(crate) use location::just_start_container;
 pub(crate) use opened_project::{opened_project, project_root};
 /// The code folder the vault's own record connects to a project, with its grant asked or not yet.
 pub(crate) use project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
+
+// Where did a person stop reading?
+
+/// The merged changes last seen on one branch, and where this visit's list starts.
+pub(crate) use merged_looks::{Look, Looks, looks_at};
 
 // Changes a person makes. An agent's open turn is told, so its undo leaves them.
 

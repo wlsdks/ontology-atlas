@@ -6,8 +6,6 @@
 //! shows its program and the agent's description, else its line count. Pure: nothing is run,
 //! opened or kept.
 
-#[cfg(any(target_os = "macos", test))]
-mod opened_files;
 #[cfg(test)]
 mod tests;
 
@@ -15,8 +13,6 @@ use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::agent_sessions::plain_text::{PlainText, is_line_break, is_removed};
-#[cfg(target_os = "macos")]
-pub(crate) use opened_files::{NamedFile, files_opened};
 #[cfg(test)]
 use secret_text::{MASK, is_secret_name};
 use secret_text::{byte_at, holds_secret, is_name_byte, mask_secrets, substitution_end};
