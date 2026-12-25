@@ -436,6 +436,33 @@ fn a_subagent_run_of_last_weeks_session_puts_no_figure_in_a_week_without_session
 }
 
 #[test]
+fn a_run_of_a_session_begun_before_the_keep_is_no_run_after_it() {
+    let kept_at = T0 + 7 * DAY_MS;
+    let runs = |began_at_ms: u64| -> Vec<SessionRow> {
+        (1..=15)
+            .flat_map(|index| {
+                let mut run = session(index, kept_at + DAY_MS, 10.0);
+                run.subagent = true;
+                run.figures = vec![KindFigure {
+                    kind: Kind::WideSubagent,
+                    figure: Some(4_000.0),
+                    count: 1,
+                    cost: 10.0,
+                }];
+                [session(index, began_at_ms, 30.0), run]
+            })
+            .collect()
+    };
+    let kept = LedgerKeep {
+        kind: Kind::WideSubagent,
+        ..keep(kept_at, point(9_000.0, 100.0, 5))
+    };
+    let judged = |began_at_ms| judge(runs(began_at_ms), kept.clone(), kept_at + 3 * DAY_MS);
+    assert!(judged(kept_at - DAY_MS).is_empty());
+    assert_eq!(judged(kept_at + DAY_MS)[0].judgment.kind, Verdict::Helped);
+}
+
+#[test]
 fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
     let first = T0 + 7 * DAY_MS;
     let subagent_of = |index: usize, started_at_ms: u64| {
