@@ -300,6 +300,7 @@ const FAMILY: [(&str, &[&str]); 55] = [
             "answer-format",
             "confined-files",
             "memchr",
+            "rayon",
             "regex",
             "repository-survey",
             "serde_json",
