@@ -44,7 +44,8 @@ A limit on processor time in the shared checks: a busy machine changes that figu
 
 ## What it can miss, and when to go back
 
-A window behind another one: the page is not told it is hidden, so this check says nothing of it.
+A window behind another one: [the app tells the page itself](../app-speed/atlas-rests-behind-other-windows.md),
+and this check fakes a page the system hid.
 Work in Rust that no page asks for, and a look the faked app refuses, which then comes only once a
 minute; the spec answers two such looks itself. Opening the app is not rest: it takes 13 to 20 s of
 processor time.
