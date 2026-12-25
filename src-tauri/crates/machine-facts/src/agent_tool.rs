@@ -134,7 +134,6 @@ mod tests {
             let program = folder.path().join(name);
             test_git_settings::place_program(&program);
             let mut stand_in = Command::new(&program)
-                .args(["-c", "echo; read -r _"])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .spawn()

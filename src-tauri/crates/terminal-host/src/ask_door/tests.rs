@@ -1,3 +1,4 @@
+use std::os::fd::OwnedFd;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -54,15 +55,17 @@ impl Desk {
     fn hook_with(&self, reported: &str) -> Child {
         let entry = hooks(self.folder.path()).unwrap()["PermissionRequest"][0]["hooks"][0].take();
         let arguments = entry["args"].as_array().unwrap().iter();
-        let mut child = Command::new(entry["command"].as_str().unwrap())
+        // Claude Code's runtime gives a program a socket as its input, which Linux opens by no name.
+        let (input, mut reports) = UnixStream::pair().unwrap();
+        let child = Command::new(entry["command"].as_str().unwrap())
             .args(arguments.map(|one| one.as_str().unwrap()))
-            .stdin(Stdio::piped())
+            .stdin(OwnedFd::from(input))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
         // One that says nothing may end before it read all.
-        let _ = child.stdin.take().unwrap().write_all(reported.as_bytes());
+        let _ = reports.write_all(reported.as_bytes());
         child
     }
 

@@ -291,7 +291,12 @@ pub fn run() {
     }
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
     #[cfg(target_os = "linux")]
-    app_shell::webkit_graphics::avoid_a_blank_window_on_nvidia();
+    if app_shell::webkit_graphics::would_paint_a_blank_window() {
+        system_calls::environment::set_before_any_thread(
+            app_shell::webkit_graphics::WEBKIT_DMABUF_ENV,
+            "1",
+        );
+    }
     // Before the first webview, which reads these settings once.
     #[cfg(target_os = "macos")]
     system_calls::macos::typed_text::keep_typed_text_as_typed();

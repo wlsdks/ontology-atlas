@@ -1,17 +1,17 @@
 //! Which programs end with a terminal, and the one `SIGTERM` each gets.
 //!
 //! They are listed while the terminal is open, since closing it ends its shell, and the programs the
-//! shell started then belong to launchd like any other. A program that left both its parent and its
+//! shell started then belong to the system's first process like any other. A program that left both its parent and its
 //! terminal before the listing is not among them.
 
 use std::collections::{HashMap, HashSet};
 
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::{ProcessRecord, Processes, Unlisted};
+use machine_calls::processes::{ProcessRecord, Processes, SessionTerminal, Unlisted};
 use machine_calls::signal::Signal;
 
-/// Takes in the program whose parent ended.
-const LAUNCHD: u32 = 1;
+/// Takes in the programs whose parent ended: launchd, or the init of Linux.
+const FIRST_PROCESS: u32 = 1;
 
 /// A terminal as the end rule knows it: its first program, and its number in the system.
 #[derive(Debug, Clone, Copy)]
@@ -45,8 +45,12 @@ impl Ending {
         first.extend(
             roots
                 .iter()
-                .filter_map(|root| root.device)
-                .flat_map(|device| computer.on_terminal(device)),
+                .filter_map(|root| {
+                    let leader = root.key.pid();
+                    let device = root.device?;
+                    Some(SessionTerminal { device, leader })
+                })
+                .flat_map(|terminal| computer.on_terminal(terminal)),
         );
         self.add_under(&running, first);
         Ok(())
@@ -100,14 +104,15 @@ impl Ending {
         }
     }
 
-    /// The same process, of the same person, under the parent it had. launchd in its parent's place
-    /// is no change when that parent is one that ends here: that is what ending it does.
+    /// The same process, of the same person, under the parent it had. Another in its parent's place is
+    /// no change when that parent is one that ends here and the other is who the system gives such a
+    /// program to: that is what ending it does.
     fn is_unchanged(&self, running: &Running, found: &Found) -> bool {
         let Some(now) = running.rows.get(&pid(&found.record)) else {
             return false;
         };
         let was_orphaned_here = || {
-            now.parent == LAUNCHD
+            self.takes_in_orphans(running, now.parent)
                 && self
                     .found
                     .get(&found.record.parent)
@@ -117,6 +122,16 @@ impl Ending {
             && now.uid == found.record.uid
             && running.may_be_signalled(now.key.pid())
             && (now.parent == found.record.parent || was_orphaned_here())
+    }
+
+    /// Linux lets a process take in the orphans below it: the session manager Atlas itself runs under,
+    /// or a sandbox in the terminal.
+    fn takes_in_orphans(&self, running: &Running, parent: u32) -> bool {
+        let is_found = || {
+            let found = self.found.get(&parent);
+            found.is_some_and(|found| running.has(found.record.key))
+        };
+        parent == FIRST_PROCESS || running.atlas_and_above.contains(&parent) || is_found()
     }
 }
 
@@ -175,7 +190,7 @@ impl Running {
     }
 
     fn may_be_signalled(&self, pid: u32) -> bool {
-        pid > LAUNCHD && !self.atlas_and_above.contains(&pid)
+        pid > FIRST_PROCESS && !self.atlas_and_above.contains(&pid)
     }
 }
 
@@ -260,6 +275,24 @@ mod tests {
             process(200, 13, 1),
         ]));
         assert_eq!(signalled(&mut ending, &computer), [102, 200]);
+    }
+
+    #[test]
+    fn a_program_goes_on_ending_under_the_session_manager_or_the_sandbox_that_took_it_in() {
+        let session_manager = 50;
+        for taken_in_by in [session_manager, 101] {
+            let mut rows = at_work();
+            rows.push(process(103, 13, 102));
+            let computer = ScriptedProcesses::running(PERSON, rows);
+            let mut ending = found(&computer);
+            computer.becomes(Ok(vec![
+                process(ScriptedProcesses::ATLAS, 1, session_manager),
+                process(session_manager, 1, 1),
+                process(101, 11, SHELL),
+                process(103, 13, taken_in_by),
+            ]));
+            assert_eq!(signalled(&mut ending, &computer), [101, 103]);
+        }
     }
 
     #[test]

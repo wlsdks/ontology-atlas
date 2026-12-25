@@ -4,7 +4,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import messages from '../../../../messages/ko.json';
 
@@ -869,6 +869,7 @@ describe('VaultAgentPanel', () => {
   });
 
   it('holds every Enter that belongs to an IME composition and sends on the next plain Enter', async () => {
+    onTestFinished(vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel').mockRestore);
     vi.mocked(runAgentTurn).mockClear();
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
