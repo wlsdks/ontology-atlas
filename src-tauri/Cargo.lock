@@ -3770,6 +3770,7 @@ dependencies = [
  "machine-calls",
  "objc2",
  "reqwest",
+ "rfc3339-time",
  "rustix",
  "rustls",
  "safetensors",
@@ -4408,6 +4409,7 @@ dependencies = [
  "regex",
  "repository-survey",
  "reqwest",
+ "rfc3339-time",
  "rfd",
  "rustix",
  "secret-text",
@@ -5301,6 +5303,14 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "rfc3339-time"
+version = "0.1.0"
+dependencies = [
+ "iso-time",
+ "time",
 ]
 
 [[package]]

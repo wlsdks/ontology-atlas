@@ -13,7 +13,7 @@ use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 
 /// One instant with the offset it was written in.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Timestamp {
+pub struct Timestamp {
     /// The wall-clock fields in `offset`, seconds at most 59.
     local: PrimitiveDateTime,
     /// Nanoseconds past `local`'s second: up to 1,999,999,999 for a leap second.
@@ -27,7 +27,7 @@ impl Timestamp {
     /// Parses RFC 3339 `date-time`: `T`, `t` or a space between date and time, any number of
     /// fraction digits (the tenth on are ignored), and `Z`, `z` or `±hh:mm` (hours at most 23)
     /// as the offset. Anything else, including trailing text, is `None`.
-    pub(crate) fn parse(text: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         let bytes = text.as_bytes();
         let digit = |index: usize| -> Option<u8> {
             bytes
@@ -77,13 +77,13 @@ impl Timestamp {
     }
 
     /// The instant `seconds` after the Unix epoch, in UTC.
-    pub(crate) fn from_unix_seconds(seconds: i64) -> Option<Self> {
+    pub fn from_unix_seconds(seconds: i64) -> Option<Self> {
         let utc = OffsetDateTime::from_unix_timestamp(seconds).ok()?;
         Some(Self::of_utc(utc))
     }
 
     /// Now, in UTC, to the nanosecond the system clock gives.
-    pub(crate) fn now() -> Self {
+    pub fn now() -> Self {
         Self::of_utc(OffsetDateTime::now_utc())
     }
 
@@ -99,20 +99,18 @@ impl Timestamp {
     }
 
     /// Whole seconds since the Unix epoch; a leap second counts as its `:59`.
-    pub(crate) fn unix_seconds(&self) -> i64 {
+    pub fn unix_seconds(&self) -> i64 {
         self.local.assume_offset(self.offset).unix_timestamp()
     }
 
-    /// Milliseconds since the Unix epoch; a leap second's milliseconds run on past 999. Only the
-    /// confined pull-request cache, which exists on Unix alone, orders by it.
-    #[cfg(any(unix, test))]
-    pub(crate) fn unix_milliseconds(&self) -> i64 {
+    /// Milliseconds since the Unix epoch; a leap second's milliseconds run on past 999.
+    pub fn unix_milliseconds(&self) -> i64 {
         self.unix_seconds() * 1000 + i64::from(self.nanosecond / 1_000_000)
     }
 
     /// `2026-11-29T03:04:05.678Z`: milliseconds always, `Z` for a zero offset and `±hh:mm`
     /// otherwise.
-    pub(crate) fn to_millis_text(self) -> String {
+    pub fn to_millis_text(self) -> String {
         let mut text = self.date_and_time_text();
         let _ = write!(
             text,
@@ -125,7 +123,7 @@ impl Timestamp {
 
     /// `2026-11-29T03:04:05.678+00:00`: no fraction for a whole second, otherwise 3, 6 or 9
     /// digits, whichever is the fewest that hold it exactly; the offset always as `±hh:mm`.
-    pub(crate) fn to_text(self) -> String {
+    pub fn to_text(self) -> String {
         let mut text = self.date_and_time_text();
         let fraction = self.nanosecond % NANOS_PER_SECOND;
         if fraction == 0 {
@@ -231,24 +229,24 @@ impl Ord for Timestamp {
 }
 
 /// Whether `text` is an RFC 3339 timestamp `Timestamp::parse` accepts.
-pub(crate) fn is_rfc3339(text: &str) -> bool {
+pub fn is_rfc3339(text: &str) -> bool {
     Timestamp::parse(text).is_some()
 }
 
 /// Now as `2026-11-29T03:04:05.678901234+00:00` (see `Timestamp::to_text`).
-pub(crate) fn now_text() -> String {
+pub fn now_text() -> String {
     Timestamp::now().to_text()
 }
 
 /// Seconds since the Unix epoch, now.
-pub(crate) fn now_unix_seconds() -> i64 {
+pub fn now_unix_seconds() -> i64 {
     OffsetDateTime::now_utc().unix_timestamp()
 }
 
 /// The UTC time `ctime(3)` prints, `Sun Nov  1 09:47:42 2026`, as Unix seconds. Runs of spaces
 /// count as one; weekday and month are three-letter names in any case, and the weekday must be
 /// the date's.
-pub(crate) fn parse_ctime_utc(text: &str) -> Option<i64> {
+pub fn parse_ctime_utc(text: &str) -> Option<i64> {
     let mut parts = text.split_whitespace();
     let (weekday, month, day, clock, year) = (
         parts.next()?,
@@ -329,5 +327,4 @@ fn names_match(text: &str, name: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "rfc3339_tests.rs"]
 mod tests;

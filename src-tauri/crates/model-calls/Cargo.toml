@@ -108,6 +108,8 @@ confined-files = { path = "../confined-files", features = ["test-hooks"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 # A count as a person reads it, in what a measurement prints.
 answer-format = { path = "../answer-format" }
+# Whether a log line's date is text that every reader of a moment takes.
+rfc3339-time = { path = "../rfc3339-time" }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
