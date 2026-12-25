@@ -1,6 +1,4 @@
-use turn_judge::{
-    Asking, Known, Mandate, Narrowing, TurnId as MandateOf, TurnRemovals, TurnStart, Undo,
-};
+use turn_judge::{Asking, Known, Mandate, TurnId as MandateOf, TurnRemovals, TurnStart, Undo};
 
 use super::command::Rest;
 use super::host::{TurnTerms, UndoTaken, WhatTurnDid};
@@ -46,7 +44,7 @@ pub(super) fn mandate_of(
         within,
         tools,
     } = terms;
-    let mut mandate = Mandate::new(TurnStart {
+    Mandate::new(TurnStart {
         turn: MandateOf {
             conversation: conversation.to_string(),
             turn: turn.to_string(),
@@ -55,12 +53,9 @@ pub(super) fn mandate_of(
         folders,
         asking,
         work,
+        within,
         tools,
-    });
-    if let Some(place) = within {
-        mandate.narrow(Narrowing::To(place));
-    }
-    mandate
+    })
 }
 
 impl OpenTurn {
