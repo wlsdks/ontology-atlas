@@ -66,11 +66,13 @@ export function SourceRow({
   onOpenHit: (anchor: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
-  const stateLabel = t(`sources.state.${row.state}.label`);
   const wholeFolder = sourceFolderOf(row.path);
   const folder = folders.folderOf(row);
   const isNameShared = folder !== null && folders.isNameShared(row);
   const mark = sourceMarkOf(row);
+  const stateLabel = row.state === "stale"
+    ? t(mark === "rowChanged" ? "source.writeUp.behind" : "source.writeUp.unhashed")
+    : t(`sources.state.${row.state}.label`);
   return (
     <li>
       <RowButton
