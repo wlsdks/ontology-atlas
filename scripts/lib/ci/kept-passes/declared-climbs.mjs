@@ -8,7 +8,7 @@
  *   one name (each file that fits, a new one too). Every other
  *   path the file's literals name has to be one of `notRead`, so a new path voids it too.
  * - `notRead`: also a path a climbing literal only seems to name (`"../{name}/x"`, a refused spelling),
- *   or a folder of which only `reads` is opened.
+ *   or a folder of which only `reads` is opened; then `climbs` lists the statement that climbs to it.
  * - `root`: the function that gives the repository's root; its calls in the crate are climbs.
  * - `holds`: text the reason depends on.
  *
@@ -48,10 +48,25 @@ export const DECLARED_CLIMBS = {
     climbs: [],
     notRead: ['src-tauri/crates'],
   },
+  'src-tauri/crates/folder-answers/src/library/tests/contradictions.rs': {
+    why: 'reads the capabilities of sample vaults and one recorded vault',
+    climbs: ['std::fs::read_dir(repository_root().join(folder).join("capabilities")) .unwrap() .map(|entry|'],
+    reads: ['samples/storefront', 'samples/storefront.ko', 'tests/fixtures/meaning-search'],
+  },
   'src-tauri/crates/folder-answers/src/library/tests/reviews.rs': {
     why: 'reads the capabilities of sample vaults and one recorded vault with its questions',
-    climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
+    root: 'repository_root',
+    climbs: [
+      'Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")',
+      'for entry in std::fs::read_dir(repository_root().join(folder).join("capabilities")).unwrap()',
+      'serde_json::from_slice(&std::fs::read(repository_root().join(path)).unwrap()).unwrap()',
+    ],
     reads: ['samples/storefront', 'samples/storefront.ko', 'tests/fixtures/meaning-search'],
+  },
+  'src-tauri/crates/hardened-git/tests/nested_repositories.rs': {
+    why: 'spells a path in the settings of a temporary repository, where all its `git` runs',
+    climbs: [],
+    notRead: ['src-tauri/crates'],
   },
   'src-tauri/crates/mcp-server/tests/support/mod.rs': {
     why: 'starts the server in the repository, where it asks Git for the top folder and reads only the vault it is given',
@@ -91,6 +106,11 @@ export const DECLARED_CLIMBS = {
     climbs: ['source_rules::checkout().join("src-tauri")'],
     reads: ['src-tauri'],
   },
+  'src-tauri/crates/source-rules/tests/structure_rules/planted_cases.rs': {
+    why: 'judges two templates of another crate; `git` is only a word in the sources it plants',
+    climbs: [],
+    reads: ['src-tauri/crates/act-door/tests/operation_templates'],
+  },
   'src-tauri/crates/source-rules/tests/family_boundary.rs': {
     why: 'holds the register in the architecture document to the route trees and the manifests; every key holds every manifest and clippy file',
     climbs: [
@@ -110,6 +130,22 @@ export const DECLARED_CLIMBS = {
     climbs: ['let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(&file)'],
     reads: ['src/features/*/contract.ts'],
     notRead: ['src/features'],
+    holds: 'format!("src/features/{folder}/contract.ts")',
+  },
+  'src-tauri/src/git/identity/test_support.rs': {
+    why: 'holds the recorded Git answers to Rust; its `git` runs in a temporary folder',
+    climbs: [],
+    reads: ['tests/fixtures/git-screen'],
+  },
+  'src-tauri/src/git/snapshot/tests.rs': {
+    why: 'holds one recorded Git answer to Rust; its `git` runs in a temporary folder',
+    climbs: [],
+    reads: ['tests/fixtures/git-screen'],
+  },
+  'src-tauri/src/git/tests/screen_answers.rs': {
+    why: 'holds the recorded Git answers to Rust; its `git` runs in a temporary folder',
+    climbs: [],
+    reads: ['tests/fixtures/git-screen'],
   },
   'src-tauri/src/harness_source/tests/experiments.rs': {
     why: 'reads the repository\'s own experiment posts',
@@ -137,9 +173,9 @@ export const DECLARED_CLIMBS = {
   },
   'src-tauri/src/transports/page/tests.rs': {
     why: 'looks in the page\'s folder for the generated contracts alone',
-    climbs: [],
+    climbs: ['let of_features = in_folder(Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/features")) .map(|folder| folder.join("contract.ts"))'],
     reads: ['src/features/*/contract.ts', 'src/shared/contract'],
-    notRead: ['src'],
+    notRead: ['src/features'],
   },
   'src-tauri/src/vault/index.rs': {
     why: 'climbs only in temporary folders: between granted ones, and to where a record is kept',

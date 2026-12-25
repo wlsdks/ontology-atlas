@@ -94,7 +94,8 @@ fn read() { let shop = root(); shop.join("samples/shop"); }\n`;
     const file = 'src-tauri/crates/climber/src/lib.rs';
     write(file, 'fn read() { let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src"); }\n');
     write('src/features/one/contract.ts', 'one\n');
-    const declared = { [file]: { climbs: [], reads: ['src/features/*/contract.ts'], notRead: ['src'] } };
+    const climbs = ['let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src")'];
+    const declared = { [file]: { climbs, reads: ['src/features/*/contract.ts'], notRead: ['src'] } };
     const moved = (path) => {
       const before = keysOf(root, { declared });
       write(path, `${path} changed\n`);
@@ -104,6 +105,8 @@ fn read() { let shop = root(); shop.join("samples/shop"); }\n`;
     assert.deepEqual(moved('src/features/two/contract.ts'), ['climber'], 'a new one');
     assert.deepEqual(moved('src/features/one/ui/Panel.tsx'), []);
     assert.deepEqual(moved('src/features/one/deep/contract.ts'), [], '`*` is one name');
+    write(file, `fn read() { ${climbs[0]}; }\nfn again() { ${climbs[0]}; }\n`);
+    assert.deepEqual(moved('src/features/one/ui/Other.tsx'), ['climber'], 'a second climb to the folder nobody looked at');
   }));
 
   it('holds the files the app\'s configuration bundles, which no Rust names', () => checkout(({ root, write }) => {
