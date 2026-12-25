@@ -152,7 +152,7 @@ fn register_operations<R: tauri::Runtime>(
                 }
             }),
             harness_conflicts::holds_secrets,
-            git::environment_before_hardening,
+            STARTED_WORK.environment,
         ),
     );
 }
