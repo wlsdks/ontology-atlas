@@ -1,4 +1,4 @@
-export { contextFraction, limitsInForce } from './model/agent-usage';
+export { contextFraction, LIMIT_WINDOWS, limitLevel, limitPercent, limitsInForce } from './model/agent-usage';
 export type {
   AgentUsage,
   ContextFigures,

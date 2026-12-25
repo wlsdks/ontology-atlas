@@ -216,3 +216,7 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
   had said that chats use the computer's and hid Sign out; it now says that the computer has one, and offers Sign out whenever Atlas's
   folder holds a sign-in. A sign-in there without the mark asks for a sign-in also when the computer has its own, as the chats do, and the
   press deletes it as a file too, on Windows and Linux as on the Mac.
+- 2026-12-25: while the page's form is drawn anew, slices 2 and 3 have the part any form needs, `src/features/agent-accounts`: asking in
+  turn, the state of each account, choosing, adding, renaming, taking off and putting back, usage, and their words. No screen reads
+  it yet. One state was added: shell settings that decide the account, where only the terminal's own still opens a task. A window
+  whose reset has passed is not shown, also before the list is read again; the list is read each minute while the screen shows.

@@ -309,7 +309,7 @@
     "undoFailed": "This could not be undone, and nothing was changed."
   },
   "accounts": {
-    "newTasks": "New tasks open with this account",
+    "newTasks": "The account new tasks open with",
     "opensWith": "Opens with {whose, select, computer {your terminal's account} other {{name}}}",
     "usedIn": "Used in {project}",
     "usedInMany": "Used in {count, plural, one {# project} other {# projects}}",
@@ -327,6 +327,10 @@
     "checking": "Checking…",
     "noAnswer": "Your shell did not answer in {seconds} seconds. A slow shell set-up file can cause this.",
     "signedOut": "Not signed in",
+    "key": "API key",
+    "shellDecides": "Your shell settings decide the account",
+    "updateToSee": "Update Claude Code to see the account",
+    "notRead": "Couldn't check the account",
     "endsSoon": "Sign-in ends on {date}",
     "keyUsed": "This key is used before {whose, select, all {every account} computer {your terminal's account} other {the {name} account}}",
     "switched": "The sign-in of {whose, select, computer {your terminal's account} other {the {name} account}} has changed",
@@ -370,6 +374,22 @@
       "stop": "Stop",
       "notFinished": "The sign-in did not finish, so nothing was added.",
       "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again."
+    },
+    "usage": {
+      "fiveHour": "5-hour",
+      "weekly": "Weekly",
+      "afterAnswer": "Usage appears after an answer",
+      "none": "No usage came for this account"
+    },
+    "refused": {
+      "otherAccount": "This folder belongs to another account.",
+      "notListed": "This account is not on the list.",
+      "tooMany": "The list holds up to {most} accounts.",
+      "nameEmpty": "Type a name.",
+      "notKept": "Could not save that. Try again.",
+      "listDamaged": "The list of accounts could not be read. Adding an account again starts a new list.",
+      "listNewer": "A newer Atlas wrote this list of accounts. Update Atlas.",
+      "listUnreadable": "The list of accounts could not be read."
     }
   }
 }

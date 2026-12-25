@@ -1,0 +1,263 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { AccountTold, FoundFolder, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+
+import { useAccountSearch } from './use-account-search';
+import { useAgentAccounts } from './use-agent-accounts';
+
+const link = vi.hoisted(() => ({ now: null as unknown as ReturnType<typeof scriptedAgentAccounts> }));
+vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({
+  agentAccountsLink: new Proxy({}, { get: (_, call: string) => link.now[call as keyof typeof link.now] }),
+}));
+
+const settle = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
+
+/** A tool that answers when the test says so, and remembers who was asked. */
+function heldTool() {
+  const asked: { id: string; answer: (seen: SignInSeen | null) => Promise<void> }[] = [];
+  const whoIsSignedIn = (tool: string, id?: string) =>
+    new Promise<SignInSeen | null>((resolve) => {
+      asked.push({ id: id ?? tool, answer: async (seen) => { resolve(seen); await settle(); } });
+    });
+  return { asked, whoIsSignedIn };
+}
+
+async function show(options?: Parameters<typeof useAgentAccounts>[0]) {
+  const view = renderHook(() => useAgentAccounts(options));
+  await settle();
+  return view;
+}
+type Shown = Awaited<ReturnType<typeof show>>;
+const accounts = ({ result }: Shown) => {
+  const list = result.current!.list;
+  if (list.is !== 'read') throw new Error(list.is);
+  return list.accounts;
+};
+const press = async (what: () => void) => {
+  act(what);
+  await settle();
+};
+
+beforeEach(() => {
+  vi.stubEnv('ATLAS_PUBLIC_WORK_SCREEN', 'on');
+  link.now = scriptedAgentAccounts();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
+
+describe('asking', () => {
+  it('draws the list before anyone answers, then asks from the top, one at a time, and Codex last', async () => {
+    const tool = heldTool();
+    link.now = scriptedAgentAccounts(tool);
+    const view = await show({ codex: true });
+    expect(accounts(view).map((account) => account.signIn)).toEqual([
+      { is: 'asking', address: 'sam@home.example', late: false },
+      { is: 'asking', address: 'sam@work.example', late: false },
+    ]);
+    expect(tool.asked.map(({ id }) => id)).toEqual(['computer']);
+    await tool.asked[0]!.answer(signedInAtWork);
+    expect(view.result.current!.program).toEqual({ path: signedInAtWork.is === 'program' ? signedInAtWork.path : null, version: '2.1.358' });
+    expect(tool.asked.map(({ id }) => id)).toEqual(['computer', workAccount]);
+    await tool.asked[1]!.answer(signedInAtWork);
+    expect(tool.asked.map(({ id }) => id)).toEqual(['computer', workAccount, 'codex']);
+  });
+
+  it('goes on past one that is late, and comes back to it', async () => {
+    vi.useFakeTimers();
+    const tool = heldTool();
+    link.now = scriptedAgentAccounts(tool);
+    const view = await show();
+    await tool.asked[0]!.answer(null);
+    expect(accounts(view)[0]!.signIn).toMatchObject({ is: 'asking', late: true });
+    await tool.asked[1]!.answer(signedInAtWork);
+    expect(tool.asked).toHaveLength(2);
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(tool.asked[2]!.id).toBe('computer');
+    await tool.asked[2]!.answer(signedInAtWork);
+    expect(accounts(view)[0]!.signIn).toEqual({ is: 'signedIn', address: 'sam@work.example' });
+  });
+
+  it('does not ask an account whose folder is gone, and stops when the person leaves', async () => {
+    const tool = heldTool();
+    const [computer, work] = twoAccounts.accounts;
+    link.now = scriptedAgentAccounts({ ...tool, list: async () => ({ is: 'done', value: { accounts: [{ ...work!, folderIsThere: false }, computer!], chosen: null } }) });
+    const view = await show({ codex: true });
+    expect(tool.asked.map(({ id }) => id)).toEqual(['computer']);
+    expect(accounts(view)[0]!.signIn).toEqual({ is: 'folderGone' });
+    view.unmount();
+    await tool.asked[0]!.answer(signedInAtWork);
+    expect(tool.asked, 'Codex would be next').toHaveLength(1);
+  });
+
+  it('keeps what it found while it asks again', async () => {
+    const view = await show();
+    const tool = heldTool();
+    link.now = scriptedAgentAccounts(tool);
+    act(() => announceAcpRuntimesChanged());
+    await settle();
+    expect(tool.asked).toHaveLength(1);
+    expect(accounts(view)[0]!.signIn).toMatchObject({ is: 'signedIn' });
+    await tool.asked[0]!.answer(null);
+    expect(accounts(view)[0]!.signIn, 'a late second answer hides no first one').toMatchObject({ is: 'signedIn' });
+  });
+
+  it('says that the list is lost, never that there are no accounts', async () => {
+    link.now = scriptedAgentAccounts({ list: async () => ({ is: 'refused', why: { is: 'listLost', why: 'damaged' } }) });
+    expect((await show()).result.current!.list).toEqual({ is: 'lost', why: { is: 'listLost', why: 'damaged' } });
+    link.now = scriptedAgentAccounts({ list: () => Promise.reject(new Error('gone')) });
+    expect((await show()).result.current!.list).toMatchObject({ is: 'lost' });
+  });
+
+  it('is nothing where Work opens no terminals, and asks nobody there', async () => {
+    link.now = scriptedAgentAccounts({ list: async () => ({ is: 'refused', why: { is: 'notSupportedHere' } }) });
+    expect((await show({ codex: true })).result.current).toBeNull();
+    vi.stubEnv('ATLAS_PUBLIC_WORK_SCREEN', '');
+    expect((await show({ codex: true })).result.current).toBeNull();
+    expect(link.now.whoIsSignedIn).not.toHaveBeenCalled();
+  });
+
+  it('reads the figures anew each minute without asking a tool', async () => {
+    vi.useFakeTimers();
+    await show();
+    vi.mocked(link.now.list).mockClear();
+    vi.mocked(link.now.whoIsSignedIn).mockClear();
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(link.now.list).toHaveBeenCalledOnce();
+    expect(link.now.whoIsSignedIn).not.toHaveBeenCalled();
+  });
+});
+
+/** The list as Rust keeps it, so that what a press changed is read back. */
+function keptList() {
+  let rows = twoAccounts.accounts;
+  const taken: typeof rows = [];
+  const done: AccountTold<null> = { is: 'done', value: null };
+  const change = (next: typeof rows) => { rows = next; return Promise.resolve(done); };
+  return {
+    list: vi.fn(async () => ({ is: 'done' as const, value: { accounts: rows, chosen: null } })),
+    openNewTasksOn: vi.fn((id: string) => change(rows.map((row) => ({ ...row, opensNewTasks: row.id === id })))),
+    rename: vi.fn((id: string, name: string) => change(rows.map((row) => (row.id === id ? { ...row, name } : row)))),
+    takeOff: vi.fn((id: string) => { taken.push(...rows.filter((row) => row.id === id)); return change(rows.filter((row) => row.id !== id)); }),
+    putBack: vi.fn(() => change([...rows, ...taken.splice(0)])),
+  };
+}
+
+describe('changing', () => {
+  it('chooses, renames, takes off and puts back, each read back from the list', async () => {
+    link.now = scriptedAgentAccounts(keptList());
+    const view = await show();
+    await press(() => view.result.current!.choose(workAccount));
+    expect(accounts(view).map((account) => account.opensNewTasks)).toEqual([false, true]);
+    await press(() => view.result.current!.rename(workAccount, '  Studio '));
+    expect(accounts(view)[1]!.name).toBe('Studio');
+    await press(() => view.result.current!.takeOff(workAccount));
+    expect(accounts(view)).toHaveLength(1);
+    expect(view.result.current!.takenOff).toEqual({ id: workAccount, name: 'Studio' });
+    await press(() => view.result.current!.putBack());
+    expect(accounts(view)[1]!.name).toBe('Studio');
+    expect(view.result.current!.takenOff).toBeNull();
+  });
+
+  it('says why nothing changed, until the next act', async () => {
+    link.now = scriptedAgentAccounts({ takeOff: async () => ({ is: 'refused', why: { is: 'inUse', count: 2 } }), rename: () => Promise.reject(new Error('disk')) });
+    const view = await show();
+    await press(() => view.result.current!.takeOff(workAccount));
+    expect(view.result.current!.refusal).toEqual({ act: 'takeOff', id: workAccount, why: { is: 'inUse', count: 2 } });
+    expect(view.result.current!.takenOff).toBeNull();
+    await press(() => view.result.current!.rename(workAccount, 'x'));
+    expect(view.result.current!.refusal!.why).toEqual({ is: 'notKept', reason: 'disk' });
+    await press(() => view.result.current!.choose('computer'));
+    expect(view.result.current!.refusal).toBeNull();
+  });
+
+  it('runs one act at a time, and a closed picker changes nothing', async () => {
+    let close!: (told: null) => void;
+    link.now = scriptedAgentAccounts({ repick: () => new Promise((resolve) => { close = resolve; }) });
+    const view = await show();
+    vi.mocked(link.now.list).mockClear();
+    await press(() => view.result.current!.repick(workAccount, 'Choose'));
+    expect(view.result.current!.busy).toEqual({ act: 'repick', id: workAccount });
+    await press(() => view.result.current!.choose(workAccount));
+    expect(link.now.openNewTasksOn).not.toHaveBeenCalled();
+    await act(async () => close(null));
+    expect(view.result.current!.busy).toBeNull();
+    expect(link.now.list).not.toHaveBeenCalled();
+  });
+
+  it('asks an account anew once its folder was named again', async () => {
+    const view = await show();
+    const tool = heldTool();
+    link.now = scriptedAgentAccounts(tool);
+    await press(() => view.result.current!.repick(workAccount, 'Choose'));
+    expect(accounts(view)[1]!.signIn).toMatchObject({ is: 'asking' });
+  });
+});
+
+describe('adding', () => {
+  const folders: FoundFolder[] = [
+    { id: 'one', folder: '/Users/sam/.claude-personal' },
+    { id: 'two', folder: '/Users/sam/Library/Application Support/other-app/claude/2' },
+    { id: 'listed', folder: '/Users/sam/.claude-work' },
+    { id: 'out', folder: '/Users/sam/.claude-old' },
+  ];
+  const added = vi.fn();
+  async function search() {
+    const view = renderHook(({ open }) => useAccountSearch({ open, onAdded: added }), { initialProps: { open: false } });
+    await settle();
+    return view;
+  }
+  beforeEach(() => added.mockClear());
+
+  it('looks only while it is open, and offers those signed in and not on the list', async () => {
+    const tool = heldTool();
+    link.now = scriptedAgentAccounts({ ...tool, find: vi.fn(async () => ({ is: 'done' as const, value: folders })) });
+    const view = await search();
+    expect(link.now.find).not.toHaveBeenCalled();
+    expect(view.result.current.looking).toBe(false);
+    view.rerender({ open: true });
+    await settle();
+    await tool.asked[0]!.answer(signedInAtWork);
+    expect(view.result.current).toMatchObject({ looking: true, found: [{ id: 'one', address: 'sam@work.example', isAnotherApps: false }] });
+    await tool.asked[1]!.answer(signedInAtWork);
+    await tool.asked[2]!.answer({ ...signedInAtWork, sameAs: workAccount });
+    await tool.asked[3]!.answer({ ...signedInAtWork, signIn: { is: 'signedOut' } } as SignInSeen);
+    expect(view.result.current.looking).toBe(false);
+    expect(view.result.current.found.map(({ id, isAnotherApps }) => [id, isAnotherApps])).toEqual([['one', false], ['two', true]]);
+    view.rerender({ open: false });
+    expect(view.result.current.found).toEqual([]);
+  });
+
+  it('adds a found folder and one from the picker, and says why one was refused', async () => {
+    link.now = scriptedAgentAccounts({
+      find: async () => ({ is: 'done', value: folders.slice(0, 1) }),
+      chooseFolder: async () => ({ is: 'done', value: { id: 'picked', folder: '/x' } }),
+      add: vi.fn(async (id: string) => (id === 'picked' ? { is: 'refused' as const, why: { is: 'notSignedIn' as const } } : { is: 'done' as const, value: 'new' })),
+    });
+    const view = await search();
+    view.rerender({ open: true });
+    await settle();
+    await press(() => view.result.current.chooseFolder('Choose'));
+    expect(view.result.current.refusal).toEqual({ is: 'notSignedIn' });
+    expect(added).not.toHaveBeenCalled();
+    await press(() => view.result.current.add('one'));
+    expect(added).toHaveBeenCalledExactlyOnceWith('new');
+    expect(view.result.current).toMatchObject({ found: [], refusal: null, adding: null });
+  });
+
+  it('ends looking when nothing was found or the search failed', async () => {
+    const view = await search();
+    view.rerender({ open: true });
+    await settle();
+    expect(view.result.current).toMatchObject({ looking: false, found: [], refusal: null });
+    link.now = scriptedAgentAccounts({ find: () => Promise.reject(new Error('no')) });
+    view.rerender({ open: false });
+    view.rerender({ open: true });
+    await settle();
+    expect(view.result.current).toMatchObject({ looking: false, refusal: { is: 'notKept' } });
+  });
+});

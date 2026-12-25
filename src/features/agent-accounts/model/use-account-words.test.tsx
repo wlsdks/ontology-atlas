@@ -1,0 +1,70 @@
+import { renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
+import { expect, it } from 'vitest';
+
+import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import { twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
+
+import en from '../../../../messages/en.json';
+import ko from '../../../../messages/ko.json';
+import { accountsOf, type AccountSignIn } from './account-state';
+import { useAccountWords } from './use-account-words';
+
+const NOW = Date.UTC(2026, 11, 25, 5, 40);
+const wordsIn = (locale: 'en' | 'ko') =>
+  renderHook(() => useAccountWords(NOW), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <IntlProvider locale={locale} messages={locale === 'en' ? en : ko} timeZone="Asia/Seoul">{children}</IntlProvider>
+    ),
+  }).result.current;
+const { accounts } = accountsOf(twoAccounts.accounts, {}, NOW);
+const [computer, work] = accounts;
+
+it.each<[AccountSignIn, object]>([
+  [{ is: 'asking', address: null, late: false }, { text: 'Checking…', tone: 'known' }],
+  [{ is: 'asking', address: 'a@x', late: false }, { text: 'a@x', tone: 'known', note: null }],
+  [{ is: 'signedIn', address: 'a@x' }, { text: 'a@x', tone: 'sure', note: null }],
+  [{ is: 'signedIn', address: null }, { text: 'Signed in', tone: 'state' }],
+  [{ is: 'switched', address: 'b@x', before: 'a@x' }, { text: 'b@x', tone: 'changed', note: 'It was a@x' }],
+  [{ is: 'key', name: 'ANTHROPIC_API_KEY' }, { text: 'ANTHROPIC_API_KEY', note: 'This key is used before the Work account' }],
+  [{ is: 'signedOut' }, { text: 'Not signed in', tone: 'state' }],
+  [{ is: 'shellDecides' }, { text: 'Your shell settings decide the account', tone: 'state', note: null }],
+  [{ is: 'folderGone' }, { text: 'The folder is not there', tone: 'changed' }],
+  [{ is: 'tooOld', address: 'a@x' }, { text: 'a@x', tone: 'known', note: 'Update Claude Code to see the account' }],
+  [{ is: 'notRead', address: null }, { text: null, note: "Couldn't check the account" }],
+  [{ is: 'noProgram', address: null }, { text: null, note: 'Your shell does not find the command claude.' }],
+])('says %j', (state, words) => expect(wordsIn('en').signIn(state, work!, 'claude')).toMatchObject(words));
+
+it('tells the two waits apart, and names the terminal\'s own account', () => {
+  const words = wordsIn('ko');
+  expect(words.signIn({ is: 'asking', address: null, late: true }, computer!, 'claude').note).toContain('20초');
+  expect(words.signIn({ is: 'noShell', address: null }, computer!, 'claude').note).toContain('60초');
+  expect(words.nameOf(computer!)).toBe('터미널 계정');
+  expect(words.signIn({ is: 'key', name: 'K' }, null, 'codex').note).toBe('이 키가 터미널 계정보다 먼저 쓰여요');
+});
+
+it('says each refusal in its own words', () => {
+  const words = wordsIn('en');
+  const said = (why: AccountRefusal) => words.refusal(why, accounts, 'Claude Code');
+  expect(said({ is: 'listed', account: workAccount })).toBe('This account is already on the list: Work');
+  expect(said({ is: 'listed', account: 'computer' })).toContain('Terminal account');
+  expect(said({ is: 'inUse', count: 2 })).toContain('2 tasks are running');
+  expect(said({ is: 'otherAccount', now: 'c@x' })).toContain('c@x');
+  expect(said({ is: 'otherAccount', now: null })).toBe('This folder belongs to another account.');
+  expect(said({ is: 'tooMany', most: 16 })).toContain('16');
+  expect(said({ is: 'listLost', why: 'writtenByNewerAtlas' })).toContain('Update Atlas');
+});
+
+it('gives each limit its name, figure and reset, and an old one its time', () => {
+  const words = wordsIn('ko');
+  expect(words.usage(work!.usage)).toEqual({
+    limits: [
+      { name: '5시간', percent: '43%', resets: '오후 5:40에 초기화' },
+      { name: '주간', percent: '12%', resets: expect.stringContaining('오전 9:00에 초기화') },
+    ],
+    asOf: null,
+  });
+  expect(words.usage({ ...work!.usage, isOld: true } as typeof work.usage)).toMatchObject({ asOf: '오후 2:20 기준' });
+  expect(words.usage(computer!.usage)).toEqual({ sentence: '답을 받으면 사용량이 보여요' });
+});

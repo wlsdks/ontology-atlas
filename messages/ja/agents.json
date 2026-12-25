@@ -309,7 +309,7 @@
     "undoFailed": "元に戻せませんでした。何も変えていません。"
   },
   "accounts": {
-    "newTasks": "新しい仕事はこのアカウントで開きます",
+    "newTasks": "新しい仕事のアカウント",
     "opensWith": "{whose, select, computer {ターミナルのアカウント} other {{name}のアカウント}}で開きます",
     "usedIn": "{project}で使用",
     "usedInMany": "{count}件のプロジェクトで使用",
@@ -327,6 +327,10 @@
     "checking": "確認中…",
     "noAnswer": "シェルが{seconds}秒以内に応答しませんでした。シェルの設定ファイルに時間がかかると起こります。",
     "signedOut": "サインインしていません",
+    "key": "API key",
+    "shellDecides": "シェルの設定がアカウントを決めます",
+    "updateToSee": "Claude Codeを更新するとアカウントが表示されます",
+    "notRead": "アカウントを確認できませんでした",
     "endsSoon": "サインインは{date}に切れます",
     "keyUsed": "このキーが{whose, select, all {すべてのアカウント} computer {ターミナルのアカウント} other {{name}のアカウント}}より先に使われます",
     "switched": "{whose, select, computer {ターミナルのアカウント} other {{name}のアカウント}}のサインインが変わりました",
@@ -370,6 +374,22 @@
       "stop": "中止",
       "notFinished": "サインインが終わらなかったため、追加しませんでした。",
       "same": "すでにリストにあるアカウントでサインインされました：{name}。ブラウザでアカウントを切り替えてから、もう一度サインインしてください。"
+    },
+    "usage": {
+      "fiveHour": "5時間",
+      "weekly": "週間",
+      "afterAnswer": "回答を受け取ると使用量が表示されます",
+      "none": "このアカウントの使用量は届きませんでした"
+    },
+    "refused": {
+      "otherAccount": "別のアカウントのフォルダーです。",
+      "notListed": "このアカウントは一覧にありません。",
+      "tooMany": "アカウントは{most}個まで追加できます。",
+      "nameEmpty": "名前を入力してください。",
+      "notKept": "保存できませんでした。もう一度押してください。",
+      "listDamaged": "アカウントの一覧を読み取れませんでした。アカウントを追加し直すと新しい一覧になります。",
+      "listNewer": "より新しいAtlasで作られたアカウントの一覧です。Atlasを更新してください。",
+      "listUnreadable": "アカウントの一覧を読み取れませんでした。"
     }
   }
 }

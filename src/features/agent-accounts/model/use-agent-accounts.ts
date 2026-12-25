@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { AccountList, AccountRefusal, AccountTold } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
+import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
+
+import { accountsOf, programOf, signInOf, type AccountSignIn, type AccountState, type Answer, type TerminalProgram } from './account-state';
+import { askInTurn } from './ask-in-turn';
+
+export type AccountAct = 'choose' | 'accept' | 'rename' | 'takeOff' | 'putBack' | 'repick' | 'showFolder';
+
+export interface AgentAccounts {
+  /** `reading` until the list is there; `lost` when it cannot be read, which is never shown as no accounts. */
+  list:
+    | { is: 'reading' }
+    | { is: 'lost'; why: AccountRefusal }
+    | { is: 'read'; accounts: AccountState[]; keyOfAll: string | null };
+  /** What the person's terminal opens for Claude Code; null until the shell answered, and where it finds none. */
+  program: TerminalProgram | null;
+  /** Null when Codex was not asked about. */
+  codex: { signIn: AccountSignIn; program: TerminalProgram | null } | null;
+  nowMs: number;
+  /** The act that runs; every other waits for it. */
+  busy: { act: AccountAct; id: string } | null;
+  /** Why the last act changed nothing. The next one takes it away. */
+  refusal: { act: AccountAct; id: string; why: AccountRefusal } | null;
+  /** The account that just left the list, for its way back; `name` is what it was called. */
+  takenOff: { id: string; name: string | null } | null;
+  choose: (id: string) => void;
+  accept: (id: string) => void;
+  rename: (id: string, name: string) => void;
+  takeOff: (id: string) => void;
+  putBack: () => void;
+  repick: (id: string, dialogTitle: string) => void;
+  showFolder: (id: string) => void;
+  /** After an account was added elsewhere on the screen. */
+  lookAgain: () => void;
+}
+
+const CODEX = 'codex';
+/** How often the figures are read anew while the screen shows: a window starts anew at a minute. */
+const USAGE_MS = 60_000;
+
+/**
+ * The accounts new tasks can open with, for a screen a person looks at: the list first, which asks nobody, then each
+ * account's tool one after another from the top, and Codex last. Null where Work opens no terminals: a system other
+ * than macOS, a browser, or an app built without Work.
+ */
+export function useAgentAccounts({ claude = true, codex = false }: { claude?: boolean; codex?: boolean } = {}): AgentAccounts | null {
+  const on = import.meta.env.ATLAS_PUBLIC_WORK_SCREEN === 'on';
+  const [supported, setSupported] = useState(true);
+  const [told, setTold] = useState<AccountTold<AccountList> | null>(null);
+  const [answers, setAnswers] = useState<Record<string, Answer | undefined>>({});
+  const [round, setRound] = useState(0);
+  const [busy, setBusy] = useState<AgentAccounts['busy']>(null);
+  const [refusal, setRefusal] = useState<AgentAccounts['refusal']>(null);
+  const [takenOff, setTakenOff] = useState<AgentAccounts['takenOff']>(null);
+  const nowMs = useVisibleClock(USAGE_MS);
+  /** The newest reading of the list; an older one that answers later is dropped. */
+  const reading = useRef(0);
+
+  const readList = useCallback(async () => {
+    const mine = ++reading.current;
+    let list: AccountTold<AccountList>;
+    try {
+      list = await agentAccountsLink.list();
+    } catch {
+      list = { is: 'refused', why: { is: 'listLost', why: 'unreadable' } };
+    }
+    if (mine !== reading.current) return null;
+    if (list.is === 'refused' && list.why.is === 'notSupportedHere') setSupported(false);
+    else setTold(list);
+    return list;
+  }, []);
+  const lookAgain = useCallback(() => setRound((last) => last + 1), []);
+
+  useEffect(() => onAcpRuntimesChanged(lookAgain), [lookAgain]);
+
+  useEffect(() => {
+    if (!on) return undefined;
+    let left = false;
+    let stop: (() => void) | undefined;
+    const look = async () => {
+      const list = claude ? await readList() : null;
+      if (left || (list?.is === 'refused' && list.why.is === 'notSupportedHere')) return;
+      const ids = list?.is === 'done' ? list.value.accounts.filter((row) => row.folderIsThere).map((row) => row.id) : [];
+      stop = askInTurn(
+        codex ? [...ids, CODEX] : ids,
+        (key) => (key === CODEX ? agentAccountsLink.whoIsSignedIn('codex') : agentAccountsLink.whoIsSignedIn('claude', key)),
+        (key, answer) => {
+          if (typeof answer === 'object' && answer.is === 'notSupportedHere') setSupported(false);
+          // What was found before stays while the tool takes its time to say it again.
+          else setAnswers((last) => (answer === 'late' && last[key] !== undefined ? last : { ...last, [key]: answer }));
+        },
+      );
+    };
+    void look();
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, [on, claude, codex, round, readList]);
+
+  const readAt = useRef(nowMs);
+  useEffect(() => {
+    if (!on || !claude || readAt.current === nowMs) return;
+    readAt.current = nowMs;
+    void readList();
+  }, [on, claude, nowMs, readList]);
+
+  const running = useRef(false);
+  const run = useCallback(
+    async (act: AccountAct, id: string, call: () => Promise<AccountTold<null> | null>, done?: () => void) => {
+      if (running.current) return;
+      running.current = true;
+      setBusy({ act, id });
+      setRefusal(null);
+      let answer: AccountTold<null> | null;
+      try {
+        answer = await call();
+      } catch (raw) {
+        answer = { is: 'refused', why: { is: 'notKept', reason: raw instanceof Error ? raw.message : String(raw) } };
+      }
+      running.current = false;
+      setBusy(null);
+      // The person closed the system's picker.
+      if (answer === null) return;
+      if (answer.is === 'refused') setRefusal({ act, id, why: answer.why });
+      else done?.();
+      if (act !== 'showFolder') lookAgain();
+    },
+    [lookAgain],
+  );
+
+  const read = useMemo(() => (told?.is === 'done' ? accountsOf(told.value.accounts, answers, nowMs) : null), [told, answers, nowMs]);
+  if (!on || !supported) return null;
+  return {
+    list: read ? { is: 'read', ...read } : told?.is === 'refused' ? { is: 'lost', why: told.why } : { is: 'reading' },
+    program: programOf(answers[terminalAccount]),
+    codex: codex ? { signIn: signInOf(answers[CODEX], null), program: programOf(answers[CODEX]) } : null,
+    nowMs,
+    busy,
+    refusal,
+    takenOff,
+    choose: (id) => void run('choose', id, () => agentAccountsLink.openNewTasksOn(id)),
+    accept: (id) => void run('accept', id, () => agentAccountsLink.accept(id)),
+    rename: (id, name) => void run('rename', id, () => agentAccountsLink.rename(id, name.trim())),
+    takeOff: (id) => void run('takeOff', id, () => agentAccountsLink.takeOff(id), () => {
+      setTakenOff({ id, name: read?.accounts.find((account) => account.id === id)?.name ?? null });
+    }),
+    putBack: () => {
+      if (takenOff) void run('putBack', takenOff.id, () => agentAccountsLink.putBack(takenOff.id), () => setTakenOff(null));
+    },
+    repick: (id, dialogTitle) => void run('repick', id, () => agentAccountsLink.repick(id, dialogTitle), () => {
+      // The answer was about the folder it had.
+      setAnswers((last) => ({ ...last, [id]: undefined }));
+    }),
+    showFolder: (id) => void run('showFolder', id, () => agentAccountsLink.showFolder(id)),
+    lookAgain,
+  };
+}

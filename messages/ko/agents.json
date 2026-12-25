@@ -309,7 +309,7 @@
     "undoFailed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
   },
   "accounts": {
-    "newTasks": "새 일은 이 계정으로 열려요",
+    "newTasks": "새 일을 여는 계정",
     "opensWith": "{whose, select, computer {터미널 계정} other {{name} 계정}}으로 열려요",
     "usedIn": "{project}에서 써요",
     "usedInMany": "프로젝트 {count}개에서 써요",
@@ -327,6 +327,10 @@
     "checking": "확인하는 중…",
     "noAnswer": "셸이 {seconds}초 안에 답하지 않았어요. 셸 설정 파일이 오래 걸리면 그럴 수 있어요.",
     "signedOut": "로그인 안 됨",
+    "key": "API 키",
+    "shellDecides": "셸 설정이 계정을 정해요",
+    "updateToSee": "Claude Code를 업데이트하면 계정이 보여요",
+    "notRead": "계정을 확인하지 못했어요",
     "endsSoon": "로그인이 {date}에 끝나요",
     "keyUsed": "이 키가 {whose, select, all {모든 계정} computer {터미널 계정} other {{name} 계정}}보다 먼저 쓰여요",
     "switched": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 로그인이 바뀌었어요",
@@ -370,6 +374,22 @@
       "stop": "그만두기",
       "notFinished": "로그인이 끝나지 않아서 추가하지 않았어요.",
       "same": "이미 목록에 있는 계정으로 로그인됐어요: {name}. 브라우저에서 계정을 바꾼 뒤 다시 로그인해 주세요."
+    },
+    "usage": {
+      "fiveHour": "5시간",
+      "weekly": "주간",
+      "afterAnswer": "답을 받으면 사용량이 보여요",
+      "none": "이 계정의 사용량은 받지 못했어요"
+    },
+    "refused": {
+      "otherAccount": "다른 계정의 폴더예요.",
+      "notListed": "이 계정은 목록에 없어요.",
+      "tooMany": "계정은 {most}개까지 둘 수 있어요.",
+      "nameEmpty": "이름을 적어 주세요.",
+      "notKept": "저장하지 못했어요. 다시 눌러 주세요.",
+      "listDamaged": "계정 목록을 읽지 못했어요. 계정을 다시 추가하면 새 목록으로 바뀌어요.",
+      "listNewer": "더 새로운 Atlas에서 만든 계정 목록이에요. Atlas를 업데이트해 주세요.",
+      "listUnreadable": "계정 목록을 읽지 못했어요."
     }
   }
 }

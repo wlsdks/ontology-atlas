@@ -309,7 +309,7 @@
     "undoFailed": "无法撤销，没有更改任何内容。"
   },
   "accounts": {
-    "newTasks": "新任务使用此账户打开",
+    "newTasks": "打开新任务的账户",
     "opensWith": "{whose, select, computer {使用终端账户打开} other {使用 {name} 账户打开}}",
     "usedIn": "用于 {project}",
     "usedInMany": "用于 {count} 个项目",
@@ -327,6 +327,10 @@
     "checking": "正在检查…",
     "noAnswer": "你的 shell 在 {seconds} 秒内没有响应。shell 配置文件耗时较长时会出现这种情况。",
     "signedOut": "未登录",
+    "key": "API key",
+    "shellDecides": "由你的 shell 设置决定账户",
+    "updateToSee": "更新 Claude Code 后即可看到账户",
+    "notRead": "无法确认账户",
     "endsSoon": "登录将于 {date} 到期",
     "keyUsed": "{whose, select, all {此密钥优先于所有账户} computer {此密钥优先于终端账户} other {此密钥优先于 {name} 账户}}",
     "switched": "{whose, select, computer {终端账户} other {{name} 账户}}的登录已更改",
@@ -370,6 +374,22 @@
       "stop": "停止",
       "notFinished": "登录没有完成，因此没有添加任何内容。",
       "same": "浏览器登录的是已在列表中的账户：{name}。请在浏览器中切换账户，然后重新登录。"
+    },
+    "usage": {
+      "fiveHour": "5 小时",
+      "weekly": "每周",
+      "afterAnswer": "收到回答后会显示用量",
+      "none": "未收到此账户的用量"
+    },
+    "refused": {
+      "otherAccount": "这个文件夹属于另一个账户。",
+      "notListed": "此账户不在列表中。",
+      "tooMany": "最多可以添加 {most} 个账户。",
+      "nameEmpty": "请输入名称。",
+      "notKept": "无法保存，请重试。",
+      "listDamaged": "无法读取账户列表。重新添加账户后会使用新的列表。",
+      "listNewer": "此账户列表由更新版本的 Atlas 创建，请更新 Atlas。",
+      "listUnreadable": "无法读取账户列表。"
     }
   }
 }
