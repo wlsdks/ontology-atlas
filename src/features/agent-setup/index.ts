@@ -1,4 +1,4 @@
-export type { RemovedSetup, SetupPlan } from './model/agent-setup';
+export type { RemovedSetup } from './model/agent-setup';
 export { AgentSetupCard } from './ui/AgentSetupCard';
 export { useSetupUnderWay } from './model/setup-under-way';
 export { forgetSheetRequest, requestSetupSheet, useSheetRequestEndsOnLeave } from './model/sheet-request';
