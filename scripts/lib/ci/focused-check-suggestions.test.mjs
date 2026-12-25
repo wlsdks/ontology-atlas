@@ -324,7 +324,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm rust:test -p ontology-atlas',
+      'pnpm rust:test -p agent-harness',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
       'pnpm typecheck',
     ]);
@@ -664,9 +664,9 @@ describe('focused check suggestions', () => {
 
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
-    // The app's own tests name the whole `tests/fixtures/` folder.
+    // The tests of `agent-harness` name the whole `tests/fixtures/` folder.
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'pnpm rust:test -p ontology-atlas -p project-source',
+      'pnpm rust:test -p agent-harness -p project-source',
     ]);
     assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
     assert.deepEqual(crateTests(['src/features/any-feature/contract.ts']), ['pnpm rust:test -p ontology-atlas'], 'the types a feature writes');
