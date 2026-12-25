@@ -36,7 +36,7 @@ looked: number,
  */
 refused: number,
 /**
- * How many folders gave no answer in time.
+ * How many folders gave no answer in time, or an error.
  */
 slow: number,
 /**
