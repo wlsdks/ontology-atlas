@@ -66,13 +66,11 @@ describe('the Rust tests of a local run', () => {
     assert.deepEqual(rustCommands(['src-tauri/crates/both-calls/src/far.rs']), ['pnpm rust:test -p both-calls', 'pnpm rust:test -p ontology-atlas walks::'], 'a crate whose modules the app names one by one');
   });
 
-  it('are also the module a changed crate was cut from, whose tests hold what the crate does', () => {
+  it('are also the module of the app with a changed crate\'s name, whose tests hold what the crate does', () => {
     assert.deepEqual(rustCommands(['src-tauri/crates/pay-calls/src/purse.rs']), ['pnpm rust:test -p pay-calls', 'pnpm rust:test -p ontology-atlas pay::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/pay-calls/src/lock.rs']), ['pnpm rust:test -p pay-calls', 'pnpm rust:test -p ontology-atlas pay:: till::'], 'its macOS code also brings who uses that module');
     const real = (path) => localRustRows([path]).map((row) => row.command);
-    for (const file of ['turn', 'runner', 'running', 'kept_indexes', 'repo']) {
-      assert.match(real(`src-tauri/crates/git-calls/src/${file}.rs`).join('\n'), /-p ontology-atlas (?:\S+ )*git::(?: |$)/, file);
-    }
+    assert.match(real('src-tauri/crates/work-screen/src/work_status.rs').join('\n'), /-p ontology-atlas (?:\S+ )*work_screen_tests::(?: |$)/);
   });
 
   it('are the modules that compile in a data file of a crate, with their direct users', () => {
