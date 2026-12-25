@@ -416,6 +416,10 @@
       "stop": "Stop",
       "notFinished": "The sign-in did not finish, so nothing was added.",
       "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again."
+    },
+    "usage": {
+      "afterAnswer": "Usage appears after an answer",
+      "none": "No usage came for this account"
     }
   }
 }

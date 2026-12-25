@@ -506,7 +506,9 @@
     "pickOne": "The account this project used is not on the list.",
     "gone": "This task cannot go on: the folder of {whose, select, computer {your terminal's account} other {the {name} account}} is not there",
     "goneKept": "This task's folder and branch are still here.",
-    "manage": "Manage accounts"
+    "manage": "Manage accounts",
+    "usageFiveHour": "5h {percent, number}%",
+    "usageWeekly": "Week {percent, number}%"
   },
   "startWork": {
     "screen": "Work",

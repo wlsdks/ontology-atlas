@@ -506,7 +506,9 @@
     "pickOne": "此项目使用的账户不在列表中。",
     "gone": "{whose, select, computer {终端账户} other {{name} 账户}}的文件夹不存在，因此无法继续",
     "goneKept": "此任务的文件夹和分支仍然保留。",
-    "manage": "管理账户"
+    "manage": "管理账户",
+    "usageFiveHour": "5 小时 {percent, number}%",
+    "usageWeekly": "每周 {percent, number}%"
   },
   "startWork": {
     "screen": "工作",

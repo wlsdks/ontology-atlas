@@ -43,6 +43,8 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.taskAccount.once', 'workStatus.taskAccount.keep', 'workStatus.taskAccount.signedOut',
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne', 'workStatus.taskAccount.gone',
     'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
+    'agents.accounts.usage.afterAnswer', 'agents.accounts.usage.none',
+    'workStatus.taskAccount.usageFiveHour', 'workStatus.taskAccount.usageWeekly',
   ],
   'docs/specs/2026-12-24-start-work.md': [
     'workStatus.startWork.pane.changedFiles', 'workStatus.startWork.pane.code',
