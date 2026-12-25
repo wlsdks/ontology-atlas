@@ -125,7 +125,9 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
   sh('push', '-q', 'origin', 'main');
   const { path } = start(makeGit(root), 'topic', { now: NOW, exec: idle });
   const { dir } = slice('feat/a', 'package.json', '{}\n');
-  for (const file of [rust, 'tests/e2e/app-shell/title-band-moves-window.spec.ts']) {
+  // The program is weighed only for what can bring it a dependency, not for a source file.
+  const build = 'src-tauri/crates/mcp-server/build.rs';
+  for (const file of [rust, build, 'tests/e2e/app-shell/title-band-moves-window.spec.ts']) {
     mkdirSync(join(dir, dirname(file)), { recursive: true });
     commitIn(dir, file, '\n', file);
   }
