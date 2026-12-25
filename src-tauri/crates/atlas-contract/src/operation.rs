@@ -61,6 +61,23 @@ pub trait Fetches<F: Fetch> {
     fn fetch(&self, input: F::Input, budget: &Budget) -> Result<F::Output, Halt<F::Failure>>;
 }
 
+/// Content that flows from its one owner to whoever attached: the present first, then each item that
+/// changes it, in order. A page that falls behind is told the present again, so an item says only what
+/// changes, and the present says all there is. `act_door::Opens` is what its domain writes.
+pub trait Stream: Operation + 'static {
+    /// Why its owner is found at once, as a query's.
+    const NEVER_WAITS: &'static str;
+    type Input: WireInput;
+    /// The whole present.
+    type Snapshot: WireOutput + Clone + Send + Sync + 'static;
+    type Item: WireOutput;
+    /// Why there is nothing to attach to.
+    type Failure: FailureCode;
+
+    /// The present with `item` in it. The page's reader does the same with what it is told.
+    fn fold(present: &mut Self::Snapshot, item: Self::Item);
+}
+
 /// A change to a file, a program, a repository or another computer. It is asked in two calls: the
 /// offer reads and names each exact target, and a press names the offer. `act_door::Performs` is
 /// what its domain writes.

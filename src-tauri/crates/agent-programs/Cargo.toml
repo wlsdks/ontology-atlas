@@ -1,0 +1,28 @@
+[package]
+name = "agent-programs"
+version = "0.1.0"
+description = "What each agent program does its own way: one file a program, one list, and careful answers for a program nobody recorded"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "agent-setup"
+
+[lib]
+doctest = false
+
+[dependencies]
+agent-protocol = { path = "../agent-protocol" }
+atlas-contract = { path = "../atlas-contract" }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+agent-protocol = { path = "../agent-protocol", features = ["test-hooks"] }
+# Holds that a question carries all the judge asks for.
+turn-judge = { path = "../turn-judge" }
+
+[lints]
+workspace = true

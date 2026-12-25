@@ -23,12 +23,10 @@ pub(in super::super) enum Difference {
 /// Files named in a run rather than looked for among all of them.
 const FEW: usize = 100;
 
-/// A file only touched is no difference. What stands in another repository is not asked.
-const COUNT: [&str; 9] = [
+/// What stands in another repository is not asked.
+const COUNT: [&str; 7] = [
     AS_SPELLED[0],
     AS_SPELLED[1],
-    "-c",
-    "diff.autoRefreshIndex=true",
     "diff",
     "--numstat",
     "-z",

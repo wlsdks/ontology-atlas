@@ -67,7 +67,7 @@ export const CHANGES = {
 const WHICH_CHANGE = `an act is asked first: what becomes of what it changes? Answer with\n${Object.entries(CHANGES).map(([answer, what]) => `  --changes=${answer}\n      ${what}`).join('\n')}\nThe first that fits, from the top. Better than all three is a change that keeps what it takes`;
 
 function checkAsk(root, { domain, kind, changes, name, summary }) {
-  if (!['query', 'fetch', 'cue', 'act'].includes(kind)) throw new Error('--kind must be query (answered from memory at once), fetch (may wait on a disk or a program, within its deadline), cue (a small effect on the person\'s screen that keeps nothing) or act (it changes something)');
+  if (!['query', 'fetch', 'cue', 'act', 'stream'].includes(kind)) throw new Error('--kind must be query (answered from memory at once), fetch (may wait on a disk or a program, within its deadline), cue (a small effect on the person\'s screen that keeps nothing), act (it changes something) or stream (what flows from one owner in memory: its present, then each item)');
   if (kind === 'act' && !Object.hasOwn(CHANGES, changes ?? '')) throw new Error(WHICH_CHANGE);
   if (kind !== 'act' && changes !== undefined) throw new Error(`--changes is asked of an act: a ${kind} changes nothing`);
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(domain ?? '')) throw new Error('--domain must be lowercase-kebab, as `work-status`');
@@ -145,9 +145,9 @@ function firstOfAny(root, at, { registered, isInApp }) {
   const template = templateOf(root, at);
   const own = (text) => (isInApp ? text.replaceAll(/^( *)pub (struct|register)/gm, '$1pub(crate) $2') : text);
   const types = template('generated_types_tests.rs');
-  const isAct = at.kind === 'act';
-  const type = `${pascal(at.id)}${isAct ? 'Acts' : 'Operations'}`;
-  const joins = isAct ? /^(?:\/\/ eslint-disable.*no act is listed yet\n)?(export interface Acts)(?: extends (.*))? \{\}$/m : /^(export interface Operations)(?: extends (.*))? \{\}$/m;
+  const map = { act: 'Acts', stream: 'Streams' }[at.kind] ?? 'Operations';
+  const type = `${pascal(at.id)}${map}`;
+  const joins = new RegExp(`^(?:// eslint-disable.*no-empty-object-type.*\\n)?(export interface ${map})(?: extends (.*))? \\{\\}$`, 'm');
   const imported = `import type { ${type} } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`;
   return {
     creates: [
@@ -163,10 +163,10 @@ function firstOfAny(root, at, { registered, isInApp }) {
       { path: APP_ROOT, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) },
       {
         path: CLIENT,
-        lines: [imported, `export interface ${isAct ? 'Acts' : 'Operations'} extends …, ${type} {}`],
+        lines: [imported, `export interface ${map} extends …, ${type} {}`],
         into: (text) => {
           const joined = text.replace(joins, (_, head, others) => `${head} extends ${others ? `${others}, ` : ''}${type} {}`);
-          if (joined === text) throw new Error(`${CLIENT} has no \`export interface ${isAct ? 'Acts' : 'Operations'} … {}\` to join`);
+          if (joined === text) throw new Error(`${CLIENT} has no \`export interface ${map} … {}\` to join`);
           return afterLast(joined, /^import type .*$/gm, [imported]);
         },
       },
@@ -501,7 +501,8 @@ export function nextSteps(made, ask) {
     `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without' : ''}, and its body.${ask.kind === 'fetch' && !ask.feature ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every ${ask.feature ? 'language of its own words, under failures.<code>' : 'messages/<locale>/failures.json'}.`,
     ...(ask.kind === 'act' ? stepsOfAct(ask) : []),
     `${tests.path}: two stubs that fail until you write them.${ask.kind === 'act' ? ' For the first, offer, change what the offer read, press, and find it as it was: `src-tauri/src/workarounds/fix_worktree/deletion/tests.rs` does so through `Door::with_log_in`.' : ''}`,
-    ...(['fetch', 'act'].includes(ask.kind) ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${ask.kind === 'query' ? 'If it can wait, it is a fetch.' : 'What changes a file, a program or another computer is an act.'}`]),
+    ...(['fetch', 'act'].includes(ask.kind) ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${{ query: 'If it can wait, it is a fetch.', stream: 'Whoever reads for the stream publishes to its `StreamOwner`; opening only finds that owner.' }[ask.kind] ?? 'What changes a file, a program or another computer is an act.'}`]),
+    ...(ask.kind === 'stream' ? stepsOfStream(ask) : []),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),
     `pnpm rust:test -p ${made.crate} ${ask.name}`,
   ];
@@ -512,6 +513,11 @@ const stepsOfAct = (ask) => [
   '`Seen` holds every fact the choice rests on, and `look` reads each again from the world, never from the target. `offer` and `look` change nothing, and `perform` waits for nothing without a deadline.',
   '`claims` names what no other change may touch meanwhile, as `Claim::repository` or `Claim::file`; left out, only two presses of this act wait for each other. `recorded` names what goes by a short name, never by a path a person keeps private.',
   `src/: \`offer('${ask.name}', …)\` of @/shared/lib/atlas-client/act, show what it answers, then \`press\` that offer. \`unknown\` and a failure are two sentences: only a failure says that nothing was changed.${ask.feature ? '' : ` The first act of a domain that has operations joins the page's map where it is asked: \`declare module '@/shared/lib/atlas-client/call' { interface Acts extends ${pascal(ask.domain)}Acts {} }\`.`}`,
+];
+
+const stepsOfStream = (ask) => [
+  `The domain keeps one \`StreamOwner<${pascal(ask.name)}>\` for each thing told and calls \`publish(item)\`: \`fold\` takes the item into the present, and dropping the owner ends the stream.`,
+  `src/: \`openStream('${ask.name}', input, { onSnapshot, onItem, onFailed })\` of @/shared/lib/atlas-client/open-stream, and call what it returns to close it. \`onItem\` does what \`fold\` does, and \`onSnapshot\` replaces everything.${ask.feature ? '' : ` The first stream of a domain that has operations joins the page's map where it is opened: \`declare module '@/shared/lib/atlas-client/call' { interface Streams extends ${pascal(ask.domain)}Streams {} }\`.`}`,
 ];
 
 const stepsOfTurn = (made, ask) => [
@@ -532,7 +538,7 @@ function main(argv) {
   const ask = {};
   for (const arg of argv) {
     const [, key, value] = /^--(domain|kind|changes|name|summary|belongs-to|composition|feature|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
-    if (!key || ['composition', 'feature', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch|cue|act [--changes=no-way-back|repository|file] --name=<name> --summary='<one sentence.>' [--feature | --belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
+    if (!key || ['composition', 'feature', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch|cue|act|stream [--changes=no-way-back|repository|file] --name=<name> --summary='<one sentence.>' [--feature | --belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
     ask[key] = value ?? true;
   }
   const made = plan(ask);

@@ -19,6 +19,7 @@ use super::{PageTransport, catalogue_of};
 use crate::acp::session::AcpSessions;
 
 pub(crate) mod acts;
+mod streams;
 
 /// The process has one page mint, so every transport here shares it.
 pub(crate) static MINT: LazyLock<Arc<PageMint>> =
@@ -219,9 +220,12 @@ impl From<InvokeResponseBody> for Body {
     }
 }
 
+/// What came over every channel, and a wake for whoever waits for more.
+type Heard = (Mutex<Vec<(CallbackFn, usize, Body)>>, Condvar);
+
 pub(crate) struct Page {
     window: WebviewWindow<MockRuntime>,
-    channel: Arc<Mutex<Vec<(CallbackFn, usize, Body)>>>,
+    channel: Arc<Heard>,
     app: tauri::App<MockRuntime>,
 }
 
@@ -234,19 +238,21 @@ impl Page {
         door: Door,
         handler: impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'static,
     ) -> Self {
-        let channel = Arc::new(Mutex::new(Vec::new()));
+        let channel = Arc::new(Heard::default());
         let sent = Arc::clone(&channel);
         let app = tauri::test::mock_builder()
             .channel_interceptor(move |_, callback, index, body| {
-                sent.lock()
-                    .unwrap()
-                    .push((callback, index, body.clone().into()));
+                let message = (callback, index, body.clone().into());
+                sent.0.lock().unwrap().push(message);
+                sent.1.notify_all();
                 true
             })
             .invoke_handler(handler)
             .manage(AcpSessions::default())
             .manage(door)
             .manage(acts::Labels::default())
+            .manage(super::PageStreams::default())
+            .manage(streams::Shelves::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
@@ -266,7 +272,7 @@ impl Page {
                 InvokeResponse::Ok(body) => Ok(body.into()),
                 InvokeResponse::Err(refusal) => Err(refusal.0),
             },
-            channel: std::mem::take(&mut *self.channel.lock().unwrap()),
+            channel: std::mem::take(&mut *self.channel.0.lock().unwrap()),
         }
     }
 

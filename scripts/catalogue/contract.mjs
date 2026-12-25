@@ -33,6 +33,9 @@ export function domains(root) {
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */
 const wordsOf = (type) => (ts.isUnionTypeNode(type) ? type.types.flatMap(wordsOf) : ts.isLiteralTypeNode(type) ? [type.literal.text] : []);
 
+/** What answers more than once: an act's offer and each target it changed, a stream's present and each item. */
+const OUTPUTS = { act: ['shown', 'did'], stream: ['snapshot', 'item'] };
+
 /** The types and the operations one generated file declares, and the command that writes it. */
 function readFile(text) {
   const source = ts.createSourceFile('contract.ts', text, ts.ScriptTarget.Latest, true);
@@ -51,8 +54,7 @@ function readFile(text) {
         summary: ts.getJSDocCommentsAndTags(member).map((doc) => ts.getTextOfJSDocComment(doc.comment)).join(' '),
         kind,
         input: part('input'),
-        // An act answers twice: what its offer shows, and what each target it changed says it did.
-        outputs: (kind === 'act' ? ['shown', 'did'] : ['output']).map(part),
+        outputs: (OUTPUTS[kind] ?? ['output']).map(part),
         codes: wordsOf(part('code')),
       });
     }

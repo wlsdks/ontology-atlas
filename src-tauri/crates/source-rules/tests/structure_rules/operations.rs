@@ -10,11 +10,12 @@ use crate::shipped_source::{Module, listed_operations};
 use crate::words;
 
 /// Each kind of operation with the word its line starts with.
-const KINDS: [(&str, &str); 4] = [
+const KINDS: [(&str, &str); 5] = [
     ("Query", "query"),
     ("Fetch", "fetch"),
     ("Cue", "cue"),
     ("Act", "act"),
+    ("Stream", "stream"),
 ];
 /// A generic type that is an operation of its kind for each file it names: `type X = RecordOf<…>;`.
 const KINDS_OF_MANY: [(&str, &str); 1] = [("RecordOf", "fetch")];
@@ -33,7 +34,7 @@ pub const CAN_WAIT: [&str; 12] = [
     "hardened_git",
     "child_process",
 ];
-/// What the templates hold where a query or a cue says why it never waits.
+/// What the templates hold where a query, a cue or a stream says why it never waits.
 pub const UNSAID: &str = "say why it never waits";
 /// Budget Q36.
 const SUMMARY_BYTES: usize = 160;
@@ -359,11 +360,14 @@ pub fn naming_fault(name: &str) -> Option<String> {
     }
 }
 
-/// T8: a query or a cue whose file names what can wait. What its reader does is not seen,
+/// T8: a query, a cue or a stream whose file names what can wait. What its reader does is not seen,
 /// but in a feature, whose whole folder `feature_folders.rs` reads.
 fn waiting(operations: &[Operation], modules: &[Module]) -> Vec<String> {
-    let is_answered_at_once =
-        |one: &&Operation| one.kinds.iter().any(|kind| ["query", "cue"].contains(kind));
+    let is_answered_at_once = |one: &&Operation| {
+        one.kinds
+            .iter()
+            .any(|kind| ["query", "cue", "stream"].contains(kind))
+    };
     let mut offences = Vec::new();
     for operation in operations.iter().filter(is_answered_at_once) {
         if operation.never_waits.as_deref() == Some(UNSAID) {

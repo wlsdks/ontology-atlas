@@ -371,6 +371,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
+| `agent-protocol` | foundation | shared | `src-tauri/crates/agent-protocol` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
@@ -388,6 +389,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
+| `agent-programs` | rule | agent-setup | `src-tauri/crates/agent-programs` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
@@ -653,7 +655,8 @@ arrives on Improve when it is drawn and has read something (a proposal, or its l
 session or a note), and on Context otherwise (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
 `?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
-With no connected repository (and, for a map with no project concept, no opened project around it),
+With no connected repository (and, for a map with no project concept, no opened project around it
+and no code of its own),
 an ungranted one or an unsupported platform no tab bar is drawn and the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
 Improve's proposal count in the accent and each section's item count with a warning dot where
 something is to fix, the tool chip held across tabs, Where settings live and Read again) and the
@@ -668,8 +671,8 @@ problems block, one table grouped by kind and the selected row's detail with an 
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
 `agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the allowlisted
-harness files of the connected repository, or of the opened project around a map with no connection
-record, and a refused read is named instead of drawing a shorter list.
+harness files of the connected repository, or, with no connection record, of the opened project
+around the map or the code folder opened as it is, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write

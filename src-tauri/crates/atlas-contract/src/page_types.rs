@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use ts_rs::{Config, TS, TypeVisitor};
 
-use crate::{Act, Cue, FailureCode, Fetch, Operation, Query};
+use crate::{Act, Cue, FailureCode, Fetch, Operation, Query, Stream};
 
 /// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
 /// set whose order changes from one build to the next.
@@ -20,11 +20,13 @@ pub struct PageTypes {
     declarations: BTreeMap<String, String>,
     operations: BTreeMap<&'static str, String>,
     acts: BTreeMap<&'static str, String>,
+    streams: BTreeMap<&'static str, String>,
 }
 
 impl PageTypes {
     /// `operations_name` is what the page calls the map of the operations, and ends in `Operations`: the
-    /// map of the acts, which the page asks in two calls, has `Acts` there.
+    /// map of the acts, which the page asks in two calls, has `Acts` there, and that of the streams
+    /// `Streams`.
     pub fn new(operations_name: &'static str) -> Self {
         Self {
             config: Config::new().with_large_int("number"),
@@ -35,6 +37,7 @@ impl PageTypes {
             declarations: BTreeMap::new(),
             operations: BTreeMap::new(),
             acts: BTreeMap::new(),
+            streams: BTreeMap::new(),
         }
     }
 
@@ -106,14 +109,30 @@ impl PageTypes {
         self
     }
 
-    /// The names of the operations, the acts among them, sorted.
+    #[must_use]
+    pub fn stream<S: Stream<Input: TS + 'static, Snapshot: TS + 'static, Item: TS + 'static>>(
+        mut self,
+    ) -> Self {
+        self.reach::<S::Input>();
+        self.reach::<S::Snapshot>();
+        self.reach::<S::Item>();
+        let (input, snapshot, item) = (
+            S::Input::name(&self.config),
+            S::Snapshot::name(&self.config),
+            S::Item::name(&self.config),
+        );
+        let code = union_of::<S::Failure>();
+        let fields = format!(
+            "kind: 'stream'; input: {input}; snapshot: {snapshot}; item: {item}; code: {code}"
+        );
+        self.streams.insert(S::NAME, row_of::<S>(&fields));
+        self
+    }
+
+    /// Of every kind, sorted.
     pub fn names(&self) -> Vec<&'static str> {
-        let mut names: Vec<_> = self
-            .operations
-            .keys()
-            .chain(self.acts.keys())
-            .copied()
-            .collect();
+        let rows = [&self.operations, &self.acts, &self.streams];
+        let mut names: Vec<_> = rows.into_iter().flat_map(BTreeMap::keys).copied().collect();
         names.sort_unstable();
         names
     }
@@ -124,7 +143,8 @@ impl PageTypes {
             "// Generated from the Rust types; do not edit. Regenerate with\n// `{command}`.\n"
         )];
         let is_named = |name: &String| {
-            let rows = self.operations.values().chain(self.acts.values());
+            let rows = [&self.operations, &self.acts, &self.streams];
+            let rows = rows.into_iter().flat_map(BTreeMap::values);
             let mut texts = self.declarations.values().chain(rows);
             texts.any(|text| words_of(text).any(|word| word == name))
         };
@@ -150,11 +170,12 @@ impl PageTypes {
         text
     }
 
-    /// The map of the operations and the map of the acts, each where it holds one.
+    /// The map of the operations, that of the acts and that of the streams, each where it holds one.
     fn maps(&self) -> Option<String> {
         let maps = [
             (self.operations_name.to_string(), &self.operations),
-            (self.acts_name(), &self.acts),
+            (self.name_ending_in("Acts"), &self.acts),
+            (self.name_ending_in("Streams"), &self.streams),
         ];
         let maps: Vec<String> = maps
             .iter()
@@ -178,9 +199,10 @@ impl PageTypes {
         })
     }
 
-    fn acts_name(&self) -> String {
+    fn name_ending_in(&self, kind: &str) -> String {
         let of = self.operations_name.strip_suffix("Operations");
-        format!("{}Acts", of.expect("the map is named for its operations"))
+        let of = of.expect("the map is named for its operations");
+        format!("{of}{kind}")
     }
 
     fn operation<

@@ -30,6 +30,10 @@ name = "actor-kit"
 version = "0.1.0"
 dependencies = [
  "atlas-contract",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -60,6 +64,26 @@ dependencies = [
  "serde_json",
  "ts-rs",
  "vault-document",
+]
+
+[[package]]
+name = "agent-programs"
+version = "0.1.0"
+dependencies = [
+ "agent-protocol",
+ "atlas-contract",
+ "serde_json",
+ "turn-judge",
+]
+
+[[package]]
+name = "agent-protocol"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "serde",
+ "serde_json",
+ "whole-characters",
 ]
 
 [[package]]
@@ -2513,6 +2537,7 @@ version = "0.1.0"
 dependencies = [
  "dunce",
  "hardened-git",
+ "rustix",
  "tempfile",
  "test-git-settings",
  "thiserror 2.0.21",
@@ -7030,9 +7055,15 @@ dependencies = [
 name = "turn-engine"
 version = "0.1.0"
 dependencies = [
+ "actor-kit",
+ "agent-programs",
+ "agent-protocol",
+ "atlas-contract",
+ "iso-time",
  "serde",
  "serde_json",
- "whole-characters",
+ "tokio",
+ "turn-judge",
 ]
 
 [[package]]

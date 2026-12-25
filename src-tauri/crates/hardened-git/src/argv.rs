@@ -5,6 +5,7 @@ use std::path::Path;
 
 use crate::HardeningError;
 use crate::config_overrides::config_overrides_for;
+use crate::purpose::Index;
 use crate::replaced_filters::refuse_filtered_files;
 
 /// `safe.bareRepository=explicit` refuses a bare or embedded repository committed as tracked files
@@ -113,6 +114,25 @@ const BLAME: &str = "blame";
 const SIGNATURE_FAMILY: [&str; 2] = ["log", "show"];
 const NETWORK_SUBCOMMANDS: [&str; 5] = ["fetch", "pull", "push", "clone", "ls-remote"];
 
+/// What stands right before the verb, after any setting of the caller's.
+///
+/// `git diff` leaves out a file that was only touched and then writes the index for it, which one
+/// setting turns off together. The repository's own index is never written: the lock would fail a
+/// `git add` somebody makes meanwhile. An index of the run's own may be, whatever the person set, but
+/// not in the two parts of a split one, of which `git` puts the second in the repository's folder.
+fn index_settings(verb: Option<&str>, index: Index) -> &'static [&'static str] {
+    match (index, verb) {
+        (Index::OfTheRepository, Some("diff")) => &["-c", "diff.autoRefreshIndex=false"],
+        (Index::OfTheRepository, _) => &[],
+        (Index::OfTheRun, _) => &[
+            "-c",
+            "diff.autoRefreshIndex=true",
+            "-c",
+            "core.splitIndex=false",
+        ],
+    }
+}
+
 /// The first token that is not an option: the `git` subcommand. `-c key=value` pairs are skipped.
 pub fn subcommand_of<S: AsRef<str>>(args: &[S]) -> Option<&str> {
     args.get(subcommand_at(args)?).map(AsRef::as_ref)
@@ -187,10 +207,11 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
 /// cannot be read in time or cannot be read at all, and when the run would store or write a file
 /// whose filter only that config names (`crate::replaced_filters`). Beside it, whether the run has
 /// to say how deep each `git` is nested (`crate::environment::show_nesting`): without that, `git`
-/// stops at a file it could pass over.
+/// stops at a file it could pass over. `index` is the one the run reads.
 pub(crate) fn hardened_git_argv<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
+    index: Index,
     network: bool,
     environment: &[(OsString, OsString)],
 ) -> Result<(Vec<OsString>, bool), HardeningError> {
@@ -218,7 +239,11 @@ pub(crate) fn hardened_git_argv<S: AsRef<str>>(
             .as_os_str()
             .to_os_string(),
     );
-    command_line.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
+    let mut words = with_diff_family_guard(args);
+    let verb = subcommand_at(args).unwrap_or(words.len());
+    let settings = index_settings(subcommand, index);
+    words.splice(verb..verb, settings.iter().map(ToString::to_string));
+    command_line.extend(words.into_iter().map(OsString::from));
     Ok((command_line, overrides.asks_who_looks))
 }
 
@@ -232,7 +257,8 @@ mod tests {
         network: bool,
     ) -> Result<Vec<OsString>, HardeningError> {
         let environment: Vec<(OsString, OsString)> = std::env::vars_os().collect();
-        hardened_git_argv(cwd, args, network, &environment).map(|(argv, _)| argv)
+        hardened_git_argv(cwd, args, Index::OfTheRepository, network, &environment)
+            .map(|(argv, _)| argv)
     }
 
     fn strings(argv: &[OsString]) -> Vec<String> {

@@ -13,8 +13,11 @@ use serde_json::Value;
 use tauri::ipc::{Channel, Invoke, InvokeBody, JavaScriptChannelId, Response};
 use tauri::{AppHandle, Manager, Runtime};
 
+mod streams;
 #[cfg(test)]
 pub(crate) mod tests;
+
+pub(crate) use streams::PageStreams;
 
 /// The log target of this module. A development build logs how long each fetch took under it.
 pub(crate) const LOG_TARGET: &str = module_path!();
@@ -78,8 +81,14 @@ impl<R: Runtime> PageTransport<R> {
                 }
                 true
             }
+            Ok(Dispatched::Streaming(ask)) => {
+                let answer = streams::answer(&invoke, ask);
+                self.failures_logged.reply(Call::of(invoke), answer);
+                true
+            }
             Ok(Dispatched::Answered(answer)) => {
-                self.failures_logged.reply(Call::of(invoke), Ok(answer));
+                let answer = Ok(json(answer));
+                self.failures_logged.reply(Call::of(invoke), answer);
                 true
             }
             Err(failure) => {
@@ -96,7 +105,7 @@ impl<R: Runtime> PageTransport<R> {
             let answer = fetch.run().await;
             let took_ms = asked_at.elapsed().as_millis();
             log::debug!("operation {} took {took_ms} ms", call.asked);
-            failures_logged.reply(call, answer);
+            failures_logged.reply(call, answer.map(json));
         });
     }
 
@@ -187,6 +196,10 @@ fn steps_of<R: Runtime>(call: &Call<R>) -> Result<OnStep, Failure> {
     }))
 }
 
+fn json(answer: AnswerJson) -> Response {
+    Response::new(answer.into_string())
+}
+
 /// Of an error whose text may name a path.
 fn kind_and_number(error: &std::io::Error) -> String {
     let kind = error.kind();
@@ -205,12 +218,12 @@ impl FailuresLogged {
     /// The page receives what a `#[tauri::command]` would send it: the value alone, or the
     /// failure as the rejection. The app log names the operation and the code; an error under
     /// the failure is not written, since it can quote what the page sent: of a disk's, its kind.
-    fn reply<R: Runtime>(&self, call: Call<R>, answer: Result<AnswerJson, Failure>) {
+    fn reply<R: Runtime>(&self, call: Call<R>, answer: Result<Response, Failure>) {
         let Call { invoke, asked } = call;
         match answer {
             Ok(answer) => {
                 self.forget(&asked.operation);
-                invoke.resolver.resolve(Response::new(answer.into_string()));
+                invoke.resolver.resolve(answer);
             }
             Err(failure) => {
                 let code = failure.code();

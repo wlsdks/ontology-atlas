@@ -58,7 +58,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 46] = [
+const FAMILY: [(&str, &[&str]); 48] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -68,7 +68,10 @@ const FAMILY: [(&str, &[&str]); 46] = [
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
-    ("actor-kit", &["atlas-contract", "tokio"]),
+    (
+        "actor-kit",
+        &["atlas-contract", "serde_json", "thiserror", "tokio"],
+    ),
     (
         "act-door",
         &[
@@ -90,7 +93,29 @@ const FAMILY: [(&str, &[&str]); 46] = [
         &["actor-kit", "atlas-contract", "machine-calls", "tokio"],
     ),
     // Reads and writes lines: the pipe they cross is not its own.
-    ("turn-engine", &["serde", "serde_json", "whole-characters"]),
+    (
+        "turn-engine",
+        &[
+            "actor-kit",
+            "agent-programs",
+            "agent-protocol",
+            "atlas-contract",
+            "iso-time",
+            "serde",
+            "serde_json",
+            "tokio",
+            // A turn's mandate is held with the turn, and an allow is checked as its line is written.
+            "turn-judge",
+        ],
+    ),
+    (
+        "agent-programs",
+        &["agent-protocol", "atlas-contract", "serde_json"],
+    ),
+    (
+        "agent-protocol",
+        &["atlas-contract", "serde", "serde_json", "whole-characters"],
+    ),
     (
         "turn-judge",
         &[

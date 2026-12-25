@@ -126,9 +126,7 @@ impl VaultFiles {
     }
 
     fn name_of(&self, path: &Path) -> Option<String> {
-        let below = path.strip_prefix(self.root.path()).ok()?;
-        let parts = below.iter().map(|part| part.to_str());
-        let name = parts.collect::<Option<Vec<_>>>()?.join("/");
+        let name = self.root.name_of(path)?;
         (!names_hidden_or_credential_file(&name)).then_some(name)
     }
 }
