@@ -1,3 +1,4 @@
+pub(crate) mod codex_config;
 pub(crate) mod npx_cache;
 pub(crate) mod runtime_environment;
 

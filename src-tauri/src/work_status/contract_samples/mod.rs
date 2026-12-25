@@ -11,16 +11,15 @@ use serde_json::Value;
 use super::agent_sessions::plain_text::PlainText;
 use super::command_line::StepKind;
 use super::field::{
-    FieldFolder, FieldLeaf, FieldLight, FieldLightHand, FieldLightsRead, FieldRead, FieldStatus,
-    FieldUncommitted, FolderKind,
+    FieldFolder, FieldLeaf, FieldLight, FieldLightsRead, FieldRead, FieldStatus, FieldUncommitted,
+    FolderKind,
 };
 use super::load::agents_elsewhere::AgentElsewhere;
 use super::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
 use super::load::ports::{PortHolder, PortRow};
 use super::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum};
 use super::load::{LoadRead, LoadStatus, MacLoad, Pressure};
-use super::step_trail::{HandKey, StepFile, StepTrailHand, StepTrailRead, TrailLine, TrailStep};
-use super::tracked_files::Act;
+use super::step_trail::{HandKey, StepTrailHand, StepTrailRead, TrailLine, TrailStep};
 use super::worktrees::AgentTool;
 
 const NOW_MS: i64 = 1_766_400_000_000;
@@ -34,10 +33,6 @@ const CSV_LEAD: HandKey = HandKey {
 const CSV_SUBAGENT: HandKey = HandKey {
     pid: 301,
     subagent: Some(1),
-};
-const DATES_LEAD: HandKey = HandKey {
-    pid: 302,
-    subagent: None,
 };
 
 /// Words of the samples' names, paths and lines.
@@ -70,14 +65,6 @@ fn command(words: &[&str], kind: Option<StepKind>) -> TrailLine {
     }
 }
 
-fn file(worktree_id: &str, path: &str, act: Act) -> StepFile {
-    StepFile {
-        worktree_id: worktree_id.into(),
-        path: path.into(),
-        act,
-    }
-}
-
 #[test]
 fn the_step_trail_answers_as_its_sample() {
     let answer = StepTrailRead {
@@ -96,7 +83,6 @@ fn the_step_trail_answers_as_its_sample() {
                         started_at_ms: NOW_MS - 600_000,
                         ended_at_ms: Some(NOW_MS - 599_000),
                         failed: false,
-                        files: vec![file("feat-export-csv", "src/export/rows.ts", Act::Read)],
                     },
                     TrailStep {
                         seq: 0,
@@ -105,7 +91,6 @@ fn the_step_trail_answers_as_its_sample() {
                         started_at_ms: NOW_MS - 120_000,
                         ended_at_ms: Some(NOW_MS - 119_000),
                         failed: false,
-                        files: vec![file("feat-export-csv", "src/export/csv.ts", Act::Change)],
                     },
                     TrailStep {
                         seq: 1,
@@ -120,7 +105,6 @@ fn the_step_trail_answers_as_its_sample() {
                         started_at_ms: NOW_MS - 45_000,
                         ended_at_ms: None,
                         failed: false,
-                        files: vec![],
                     },
                 ],
             },
@@ -138,7 +122,6 @@ fn the_step_trail_answers_as_its_sample() {
                     started_at_ms: NOW_MS - 90_000,
                     ended_at_ms: Some(NOW_MS - 80_000),
                     failed: true,
-                    files: vec![],
                 }],
             },
         ],
@@ -274,18 +257,6 @@ fn the_lights_answer_as_their_sample() {
             FieldLight {
                 dot: 0,
                 path: "src/export/csv.ts".into(),
-                hands: vec![
-                    FieldLightHand {
-                        hand: CSV_LEAD,
-                        read_at_ms: Some(NOW_MS - 200_000),
-                        changed_at_ms: Some(NOW_MS - 119_000),
-                    },
-                    FieldLightHand {
-                        hand: CSV_SUBAGENT,
-                        read_at_ms: Some(NOW_MS - 240_000),
-                        changed_at_ms: None,
-                    },
-                ],
                 uncommitted: vec![
                     left_uncommitted("feat-export-csv", Some(119_000)),
                     left_uncommitted("fix-date-format", Some(700_000)),
@@ -296,19 +267,13 @@ fn the_lights_answer_as_their_sample() {
             FieldLight {
                 dot: 4,
                 path: "src/dates/format.ts".into(),
-                hands: vec![FieldLightHand {
-                    hand: DATES_LEAD,
-                    read_at_ms: Some(NOW_MS - 400_000),
-                    changed_at_ms: None,
-                }],
-                uncommitted: vec![],
+                uncommitted: vec![left_uncommitted("fix-date-format", Some(400_000))],
                 is_new: false,
                 is_folder: false,
             },
             FieldLight {
                 dot: 11,
                 path: "notes/".into(),
-                hands: vec![],
                 uncommitted: vec![left_uncommitted("feat-export-csv", None)],
                 is_new: true,
                 is_folder: true,
@@ -373,7 +338,6 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 tool: ToolGroup::Node,
                 name: None,
                 script: Some(text("vite.js")),
-                processes: 1,
                 folder: vec![text("feat-export-csv"), text("web")],
                 started_at: Some(NOW_MS / 1000 - 2_460),
                 memory_bytes: Some(512 * MIB),
@@ -385,7 +349,6 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 tool: ToolGroup::Other,
                 name: Some(text("Sample Database")),
                 script: None,
-                processes: 1,
                 folder: vec![],
                 started_at: None,
                 memory_bytes: None,
@@ -397,7 +360,6 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 tool: ToolGroup::Node,
                 name: None,
                 script: Some(text("serve-built-folder.mjs")),
-                processes: 2,
                 folder: vec![text("sample-shop")],
                 started_at: Some(NOW_MS / 1000 - 4_080),
                 memory_bytes: Some(128 * MIB),

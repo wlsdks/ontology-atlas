@@ -10,14 +10,15 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { latestCases, progressLeft, progressOf, type JobWork, type NoAnswer } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { RunRepair } from './RunRepair';
-import { ConnectAgent, StopButton, TERTIARY } from './teach-parts';
+import { ConnectAgent, StopButton, TERTIARY, useDeclinedWords, Working } from './teach-parts';
 import { useRunFailure } from './use-run-failure';
 
 /** Over the rows: what they are, how far a run is with its Stop, or what the last one left and the press that goes on. */
-export function ListHead({ work, agent, onStop, onGoOn }: { work: JobWork; agent: TeachAgent; onStop: () => void; onGoOn: () => void }) {
+export function ListHead({ work, agent, onStop, onGoOn, onFind }: { work: JobWork; agent: TeachAgent; onStop: () => void; onGoOn: () => void; /** Makes cases up once more, after a try that brought none. */ onFind: () => void }) {
   const t = useTranslations('teachAi');
   const tTrouble = useTranslations('acpChat.trouble');
   const readFailure = useRunFailure();
+  const declinedWords = useDeclinedWords();
   const label = useRef<HTMLDivElement>(null);
   const [last, setLast] = useState({ run: work.run, progress: progressOf(work) });
   if (work.run && work.run !== last.run) setLast({ run: work.run, progress: progressOf(work) });
@@ -25,13 +26,15 @@ export function ListHead({ work, agent, onStop, onGoOn }: { work: JobWork; agent
   const isRunning = useBusyLabel(work.run !== null, label) && last.run !== null;
   // The run whose lines a person opened: the next one that fails starts closed.
   const [read, setRead] = useState<NoAnswer | null>(null);
-  const failure = work.failed && work.run === null ? readFailure(work, t(work.cases.some((one) => one.result) ? 'run.failed' : 'first.failed', { agent: agent.name || 'AI' })) : null;
+  const failure = work.failed && work.run === null ? readFailure(work, t(work.cases.some((one) => one.result) ? 'run.failed' : 'first.failed', { agent: agent.name || 'AI' }))
+    : work.declined && work.cases.length === 0 && work.run === null ? { sentence: declinedWords(work.declined.why), repair: null, raw: null } : null;
   const linesOpen = Boolean(failure?.raw) && work.noAnswer === read;
   const left = work.left.length;
   const count = latestCases(work).length;
   const goOn = left > 0 && agent.state === 'ready'
     ? <Button size="xs" variant="outline" className="flex-none" onClick={onGoOn} data-testid="teach-go-on">{t('run.goOn', { count: left })}</Button>
-    : null;
+    : work.failed && work.madeUp && work.cases.length === 0 && agent.state === 'ready' ? <Button size="xs" variant="outline" className="flex-none" onClick={onFind}>{t('tryAgain')}</Button>
+      : null;
   const announcer = <LiveAnnouncer message={work.run ? t('run.started') : last.run && !work.failed ? t('run.ended') : ''} />;
 
   if (failure && !isRunning) {
@@ -65,7 +68,7 @@ export function ListHead({ work, agent, onStop, onGoOn }: { work: JobWork; agent
     <div className="mt-2.5 mb-0.5 flex-none pr-3 pl-5">
       <div ref={label} className="flex min-h-7 items-center gap-2.5">
         {announcer}
-        <p data-testid="teach-head" className={cn(TERTIARY, 'min-w-0 flex-1 tabular-nums')}>{says}</p>
+        {isRunning && count === 0 ? <div className="min-w-0 flex-1"><Working run={last.run!} /></div> : <p data-testid="teach-head" className={cn(TERTIARY, 'min-w-0 flex-1 tabular-nums')}>{says}</p>}
         {isRunning ? <StopButton size="xs" onStop={onStop} /> : goOn}
       </div>
       {isRealDone ? <p data-testid="teach-until-quit" className={cn(TERTIARY, 'motion-swap-in pb-1.5 text-pretty')}>{t('results.untilQuit')}</p> : null}

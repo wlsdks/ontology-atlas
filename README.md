@@ -32,7 +32,7 @@ agent reads it before a task and proposes updates after; you keep, correct or
 reject each change as a Markdown diff.
 
 - **Your agent starts with context.** Claude Code, Codex, Cursor and Antigravity read the concepts, code paths, dependencies and open questions a task touches, over MCP.
-- **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git like the code.
+- **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git® like the code.
 - **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back, while commands and riskier writes wait for you.
 - **It says what it does not know.** A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown, never as safe.
 

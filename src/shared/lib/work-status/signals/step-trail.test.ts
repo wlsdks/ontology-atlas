@@ -8,7 +8,7 @@ const NONE: HeldHands = new Map();
 
 const step = (seq: number, endedAtMs: number | null = NOW, tool = 'Read'): TrailStep => ({
   seq, tool, line: { words: ['src/a.ts'], description: null, scriptLines: null, kind: null },
-  startedAtMs: NOW - 1000, endedAtMs, failed: false, files: [],
+  startedAtMs: NOW - 1000, endedAtMs, failed: false,
 });
 const hand = (pid: number, subagent: number | null, steps: TrailStep[], more: Partial<StepTrailHand> = {}): StepTrailHand => ({
   pid, subagent, knownSinceMs: NOW - 60_000, firstSeq: Math.min(0, ...steps.map(({ seq }) => seq)), steps, ...more,

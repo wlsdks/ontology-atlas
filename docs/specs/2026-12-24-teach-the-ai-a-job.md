@@ -80,7 +80,7 @@ file, and is followed by Claude opened in the folder. Whether people value that 
    too.
 6. [1] When they put in something real, one case or several with a blank line between, Atlas does it under the job as it stands. A new
    question appears only if a case needs one. Real cases replace the made-up ones.
-7. [1] When they come back, the last job used is open with its field ready. The other jobs are tabs beside it, last used first.
+7. [1] When they come back, the last job used is open with its field ready. The other jobs are tabs beside it, each in its place by name.
 8. [1] When they correct a rule, the new words replace the old, which stay in the file, and the cases on screen are done again. [2] A job can
    be renamed or removed, and either can be undone.
 9. [3] When they press **Hand over in a conversation**, the app's own conversation opens beside the rules with the job's name typed and not
@@ -154,7 +154,7 @@ Website: none.
 | Nothing to ask | The results and the field for a real case; a job not yet kept says so | Keep the job; put a case in; correct one; copy one |
 | Refused, or needs a file | Why, and what Atlas can do instead | Change the sentence |
 | Failed or partial | What did not work; words and results kept | Ask again for the rest |
-| Many jobs | The names, last used first | Open one; past twelve, type to narrow |
+| Many jobs | The names in order | Open one; past twelve, type to narrow |
 
 ## Copy
 
@@ -276,6 +276,12 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   the answer had no way into the file, so the next conversation would have asked again.
 - 2026-12-25: used in the app, the conversation came back blank after a look at another job: a conversation the agent does not list gave way
   to the folder's latest, which may be another job's. The review saw the other side: Organization's chat would have gone on with a job's. It is now opened by its own id, or a blank one says that it could not be.
+- 2026-12-25: looked at in the app for what is awkward. The tabs stood last used first, so after another screen a job was no longer where the
+  hand had left it; they now keep one place by name, and the page still opens the job used last. A blank broken over two lines read as two.
+- 2026-12-25: a job at rest has its own look. With nothing handed over it showed the working screen with an empty list and an empty letter, so
+  most of the panel said nothing. It is now one body cut across: the sentence, the field and the rules, in the columns of the working screen,
+  so the edge and the pasted text keep their place when work begins. A job that is there but has no rules can be looked into as a new one is,
+  from its own sentence; before, only a new job could.
 - 2026-12-25: the start screen names a folder's taught jobs. Someone who had taught three jobs saw an empty map and a "0" there. The folder
   record keeps up to 12 names, and a record from before is read once more. A folder with map concepts stays a code folder and keeps its map:
   it opens on the map and has no Teach the AI, so job names there would promise a page it does not open.

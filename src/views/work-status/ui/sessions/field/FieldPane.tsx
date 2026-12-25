@@ -6,7 +6,6 @@ import { compareText } from '@/shared/lib/locale-text/text-order';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
-import { RUN_CLOCK_SPAN_S } from '@/shared/lib/work-status/signals/step-age';
 import type { FieldLight } from '@/shared/lib/work-status/tauri-work-status-field';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -17,7 +16,6 @@ import { withoutSteps } from '@/shared/lib/work-status/signals/session-registry'
 import { useField, type FieldState } from '../../../model/use-field';
 import { PROBE, useCodeAdvance } from '../use-code-advance';
 import { useFrozen } from '../use-frozen';
-import { stepsKnownFromMs } from '../../../model/steps-known';
 import { DotName } from './DotName';
 import { FieldCanvas } from './FieldCanvas';
 import { FileCard, TwiceFiles } from './FieldCards';
@@ -26,7 +24,7 @@ import { FieldTags } from './FieldTags';
 import { openGeometry, plateNames, pointOf, type FieldGeometry } from './field-geometry';
 import { lightAlike, litFiles, marksOf, onlyOf, ownersOf, type Mark } from './field-marks';
 import type { FieldPointing } from './field-pointing';
-import { placeTags, tagTargets } from './field-tags';
+import { placeLabels } from './field-tags';
 import { useFieldPointer } from './use-field-pointer';
 
 const PROBE_CLASS = 'pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-mono';
@@ -86,10 +84,9 @@ interface FieldProps {
 
 function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const t = useTranslations('workStatus');
-  const { sessions, selected, waits, trail, nowMs, platform, switches, go } = monitor;
+  const { sessions, selected, waits, go } = monitor;
   const { width, height } = size;
   const { byPath } = state.lights;
-  const steps = platform !== 'macos' ? 'none' : switches.steps && switches.list ? 'read' : 'off';
   const pointed = useSyncExternalStore(pointing.subscribe, pointing.read);
   const isHere = (key: string | null) => key !== null && sessions.some(session => session.key === key);
   const only = isHere(pointed.session) ? pointed.session : (selected?.key ?? null);
@@ -99,7 +96,7 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const [heldWho, setHeldWho] = useState(() => sessions.map(withoutSteps));
   const who = lightAlike(heldWho, sessions) ? heldWho : sessions.map(withoutSteps);
   if (who !== heldWho) setHeldWho(who);
-  const marks = useMemo(() => marksOf(byPath.values(), who, steps === 'read'), [byPath, who, steps]);
+  const marks = useMemo(() => marksOf(byPath.values(), who), [byPath, who]);
   const shown = useMemo(() => onlyOf(marks, only), [marks, only]);
   const names = useMemo(() => plateNames(geometry, t('field.other')), [geometry, t]);
 
@@ -110,25 +107,16 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const bodyProbe = useRef<HTMLSpanElement>(null);
   const labelProbe = useRef<HTMLSpanElement>(null);
   const advance = useCodeAdvance(bodyProbe, labelProbe);
-  // Tags stand still under the hand: which file each one names waits until the pointer has left.
+  // Names stand still under the hand: which files have one waits until the pointer has left.
   const now = useMemo(() => ({
     generation: geometry.generation,
-    targets: tagTargets(marks, sessions, nowMs),
     twice: sessions.length <= LABELS_UP_TO_SESSIONS && waits.length === 0 ? marks.filter(mark => mark.twice) : [],
     lit: marks,
-  }), [geometry.generation, marks, sessions, nowMs, waits.length]);
+  }), [geometry.generation, marks, sessions.length, waits.length]);
   const [kept] = useFrozen(now, isInside);
-  const { targets, twice, lit } = kept.generation === now.generation ? kept : now;
-  // A pointer on a tag hides the others and moves none: only a session chosen otherwise is placed alone.
-  const alone = selected ? (only ?? selected.key) : null;
-  const placed = useMemo(() => placeTags({
-    field: geometry,
-    targets: alone ? targets.filter(target => target.session.key === alone) : targets,
-    twice: alone ? [] : twice,
-    names,
-    lit,
-    advance,
-  }), [geometry, targets, twice, lit, alone, names, advance]);
+  const { twice, lit } = kept.generation === now.generation ? kept : now;
+  // A ring says nothing about one session alone.
+  const labels = useMemo(() => (only === null ? placeLabels({ field: geometry, twice, names, lit, advance: advance.label }) : []), [geometry, twice, lit, only, names, advance]);
 
   const press = (session: string, path: string | null) => {
     go.select(session);
@@ -148,8 +136,7 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const branchOf = (worktreeId: string) => monitor.worktrees.find(worktree => worktree.id === worktreeId)?.branch ?? worktreeId;
 
   const onField = new Set(shown.flatMap(mark => mark.parts.flatMap(part => (part.session ? [part.session.key] : []))));
-  const { read, changed } = useMemo(() => litFiles(marks), [marks]);
-  const knownMs = steps === 'read' ? stepsKnownFromMs(sessions, trail.hands, nowMs - RUN_CLOCK_SPAN_S * 1000) : null;
+  const changed = useMemo(() => litFiles(marks), [marks]);
   // Something was left out, so the picture may not be called every file.
   const leftOut = new Set([...state.field!.leftOut, ...state.lights.leftOut]).size;
 
@@ -158,7 +145,7 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const ringed = card?.dot ?? byPath.get(pointed.focused ?? marked ?? '')?.dot ?? null;
 
   return (
-    <section aria-label={leftOut === 0 ? t('field.label', { files: geometry.files, read, changed }) : t('field.heading')} data-testid="field" className="absolute inset-0" data-generation={geometry.generation} data-only={only ?? undefined}>
+    <section aria-label={leftOut === 0 ? t('field.label', { files: geometry.files, changed }) : t('field.heading')} data-testid="field" className="absolute inset-0" data-generation={geometry.generation} data-only={only ?? undefined}>
       <span ref={bodyProbe} aria-hidden className={cn(PROBE_CLASS, 'text-body')}>{PROBE}</span>
       <span ref={labelProbe} aria-hidden className={cn(PROBE_CLASS, 'text-label')}>{PROBE}</span>
       <div className="absolute left-3 right-3 top-2">
@@ -167,8 +154,6 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
           sessions={sessions.filter(session => onField.has(session.key))}
           only={sessions.find(session => session.key === only) ?? null}
           hasSessions={sessions.length > 0}
-          steps={steps}
-          knownFrom={knownMs === null ? null : clockTime(knownMs)}
           more={state.lights.more}
           leftOut={leftOut}
           twice={{ count: only === null ? twiceFiles.length : 0, open: isTwiceOpen, onToggle: () => setTwiceOpen(open => !open), panelId: twicePanel }}
@@ -199,7 +184,7 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
         {names.map(({ key, name, level, x, y, w, h }) => (
           <span key={key} data-testid="field-folder" className={cn('pointer-events-none absolute truncate', level === 1 ? 'text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-tertiary)]')} style={{ left: x, top: y, width: w, lineHeight: `${h}px` }}>{name}</span>
         ))}
-        <FieldTags placed={placed} only={only} selected={selected?.key ?? null} pointing={pointing} onPress={pressTag} />
+        <FieldTags labels={labels} />
         {ringed === null ? null : <Ring field={geometry} dot={ringed} />}
       </div>
       <Hovered monitor={monitor} geometry={geometry} size={size} mark={card} light={card ? (byPath.get(card.parts[0]!.path) ?? null) : null} dot={pointer.pointed && !pointer.pointed.isLit ? pointer.pointed.dot : null} branchOf={branchOf} onStay={pointer.stay} onLeave={pointer.leave} onClose={pointer.close} />
@@ -219,8 +204,6 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
     </section>
   );
 }
-
-const clockTime = (atMs: number) => new Date(atMs).toTimeString().slice(0, 5);
 
 function Ring({ field, dot }: { field: FieldGeometry; dot: number }) {
   const { x, y } = pointOf(field, dot);
@@ -250,7 +233,7 @@ function Hovered({ monitor, geometry, size, mark, light, dot, branchOf, onStay, 
   // It goes out where it stood, unless the field was laid out anew.
   const drawn = last && last.mark.dot < geometry.x.length ? last : null;
   const at = drawn ? pointOf(geometry, drawn.mark.dot) : { x: 0, y: 0 };
-  const lines = drawn ? drawn.mark.parts.reduce((sum, part) => sum + (part.uncommitted && part.readAtMs !== null ? 2 : 1), 0) + (drawn.light?.isNew ? 1 : 0) : 0;
+  const lines = drawn ? drawn.mark.parts.length + (drawn.light?.isNew ? 1 : 0) : 0;
   const height = CARD_BASE + lines * CARD_LINE;
   const fitsRight = at.x + 14 + CARD_WIDTH <= size.width;
   const fitsLeft = at.x - 14 - CARD_WIDTH >= 0;

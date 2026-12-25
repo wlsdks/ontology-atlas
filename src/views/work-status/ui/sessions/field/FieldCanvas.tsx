@@ -96,7 +96,7 @@ export function FieldCanvas({ field, width, height, marks, isUnlit, only, isDimm
 
 /** A mark drawn alike before and after stays whole; the others give way to each other. */
 function crossfaded(before: readonly Mark[], after: readonly Mark[], turned: number): { mark: Mark; alpha: number }[] {
-  const lookOf = ({ dot, parts: [part], twice }: Mark) => `${dot}:${part!.session?.key}:${part!.uncommitted}:${twice}`;
+  const lookOf = ({ dot, parts: [part], twice }: Mark) => `${dot}:${part!.session?.key}:${twice}`;
   const stay = new Set(before.map(lookOf));
   const arrive = new Set(after.map(lookOf));
   return [

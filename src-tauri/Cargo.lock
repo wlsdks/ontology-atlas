@@ -4230,6 +4230,7 @@ dependencies = [
  "time",
  "tokenizers 1.0.0",
  "tokio",
+ "toml",
  "ts-rs",
  "unicode-segmentation",
  "url",

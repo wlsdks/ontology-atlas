@@ -7,14 +7,14 @@ const TAILS_OF_TWO = [4, 3] as const;
 
 const SCRIPT_TAIL = 10;
 
-/** `name` cut in its middle, where its last `tail` characters stay. */
-function Name({ name, tail }: { name: string; tail: number }) {
+/** `name` cut in its middle, where its last `tail` characters stay; `whole` when it is too short to be worth a cut. */
+function Name({ name, tail, whole = false }: { name: string; tail: number; whole?: boolean }) {
   const characters = Array.from(segmenter.segment(name), part => part.segment);
   const isCut = characters.length > tail * 2;
   const cut = isCut ? characters.length - tail : characters.length;
   return (
     <>
-      <span className={cn('truncate', isCut && 'min-w-[2ch]')}>{characters.slice(0, cut).join('')}</span>
+      <span className={whole && !isCut ? 'flex-none' : cn('truncate', isCut && (tail < TAIL ? 'min-w-[2ch]' : 'min-w-[3ch]'))}>{characters.slice(0, cut).join('')}</span>
       <span className="flex-none">{characters.slice(cut).join('')}</span>
     </>
   );
@@ -26,7 +26,7 @@ export function FolderName({ folder, className }: { folder: string; className?: 
   return (
     <span title={folder} className={cn('flex min-w-0 overflow-hidden whitespace-pre', className)}>
       <Name name={first} tail={second === undefined ? TAIL : TAILS_OF_TWO[0]} />
-      {second === undefined ? null : <><span className="flex-none">/</span><Name name={second} tail={TAILS_OF_TWO[1]} /></>}
+      {second === undefined ? null : <><span className="flex-none">/</span><Name name={second} tail={TAILS_OF_TWO[1]} whole /></>}
     </span>
   );
 }

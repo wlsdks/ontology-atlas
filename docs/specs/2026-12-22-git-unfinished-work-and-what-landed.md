@@ -361,6 +361,8 @@ None.
 
 ## Revisions
 
+- 2026-12-25: the mark and the *landed since* line of Part 2 are replaced by the period Since you last looked in Review › Merged
+  ([spec](2026-12-25-merged-since-you-last-looked.md)); the rest of Part 2 stands.
 - 2026-12-22: first draft, after four drawn rounds, one expert review and the pain research.
 - 2026-12-22: revised after an independent review (15 faults). Discard keeps its question; deleted branches come back for 30 days from one ref each; reason 8
   and 7 are decided before 3 and 5; the base needs a shared unfinished commit; reads check the folder, both names and links; counting no longer needs a newer

@@ -3,7 +3,7 @@
   "thirdPartyLicenses": "第三方许可",
   "github": "GitHub",
   "stack": "Rust · React · TypeScript · Canvas 2D · MCP",
-  "trademarks": "Claude Code、Codex、Cursor 等产品名称均为其各自所有者的商标。Ontology Atlas 与它们没有隶属关系，也未获其认可；这些名称只用来说明它能连接什么。",
+  "trademarks": "Claude Code、Codex、Cursor 等产品名称均为其各自所有者的商标。Git 是 Software Freedom Conservancy, Inc. 的商标或注册商标，GitHub 是 GitHub, Inc. 的商标。Ontology Atlas 与它们没有隶属关系，也未获其认可；这些名称只用来说明它能连接什么。",
   "codeSigning": "代码签名政策",
   "privacy": "隐私"
 }

@@ -28,8 +28,17 @@ async function standInForJobs(page: Page, harness: LibraryWorkHarness) {
   const asked: string[][] = [];
   const fileOf = (name: string) => `---\ntype: rules\ntitle: "${name}"\n---\n\n# ${name}\n`;
   await page.exposeFunction("__keepJobAnswer", async ({ rootPath, keep: { job, decidedBy, typedBy }, today }: Kept) => {
-    if (job.kind !== "new" || !job.answer) throw new Error("this journey keeps one first answer");
     const rule = { decidedBy, typedBy, day: today, replaces: null };
+    const receipt = { created: [], changed: [] };
+    if (job.kind === "correction" || job.kind === "kept") {
+      const file = jobs[rootPath]![job.jobPath]!;
+      const number = Math.max(...file.rules.map((one) => one.number)) + 1;
+      const old = job.kind === "correction" ? file.rules.find((one) => one.number === job.replaces)! : null;
+      const said = job.kind === "correction" ? { about: old!.about, question: old!.question, words: job.words } : job.answer;
+      file.rules = [...file.rules.filter((one) => one !== old), { ...rule, ...said, number, isJobSentence: old?.isJobSentence ?? false }];
+      return { jobPath: job.jobPath, name: file.name, number, receipt };
+    }
+    if (!job.answer) throw new Error("a new job is kept with its first answer");
     const jobPath = `organization/rules/${job.name}.md`;
     jobs[rootPath]![jobPath] = {
       name: job.name,
@@ -246,5 +255,88 @@ test("a job is taught, waits while another folder is open, and goes on after a r
     await expect(tab("Quotes")).toBeVisible();
     await expect(rows.nth(1)).toHaveAttribute("data-state", "done");
     expect(await file()).toBe(before);
+  });
+});
+
+test("a job at rest is corrected, looked into and handed its first text on one page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedFirstRunSeen(page);
+  const jobPath = "organization/rules/Quotes.md";
+  const other = "organization/rules/Reports.md";
+  const harness = await installLibraryWorkHarness(page, {
+    files: { "organization/_template.md": TEMPLATE, [jobPath]: '---\ntype: rules\ntitle: "Quotes"\n---\n\n# Quotes\n', [other]: '---\ntype: rules\ntitle: "Reports"\n---\n\n# Reports\n' }, runtimeIds: ["claude-acp"], listsConversations: true,
+  });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
+  const { jobs, asked } = await standInForJobs(page, harness);
+  const said = { decidedBy: "Owner", typedBy: "Owner", day: "2026-12-24", question: null, replaces: null };
+  jobs[SHOP]![jobPath] = { name: "Quotes", rules: [{ ...said, number: 1, about: "Quotes", words: "Write quotes.", isJobSentence: true }] };
+  jobs[SHOP]![other] = { name: "Reports", rules: [{ ...said, number: 1, about: "Reports", words: "Write reports.", isJobSentence: true }] };
+  await page.goto("/en/?guides=off");
+  await page.getByTestId("first-run-open").click();
+  await page.waitForURL(/\/en\/teach\//);
+
+  const field = page.getByRole("textbox", { name: "Received" });
+  const panel = page.getByTestId("teach-panel-frame");
+  const boxOf = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+  await expect(field).toBeFocused();
+  const rest = await boxOf("teach-panel-frame");
+
+  await test.step("the sentence is corrected in its place", async () => {
+    await page.getByTestId("teach-sentence").click();
+    await page.getByTestId("teach-panel").getByRole("textbox").first().fill("Write quotes. 200 cards are $15.");
+    await page.getByRole("textbox", { name: "Your name or role" }).fill("Owner");
+    await page.getByTestId("teach-keep").click();
+    await expect(page.getByTestId("teach-sentence")).toContainText("200 cards are $15.");
+  });
+
+  await test.step("a search for what is not known is stopped, fails, and brings cases", async () => {
+    await page.getByTestId("teach-find").click();
+    await requests(page, harness).toBe(1);
+    await expect(page.getByTestId("teach-stop")).toBeFocused();
+    // The press is deaf for a moment, against a second press of what began the run.
+    await expect(async () => {
+      await page.getByTestId("teach-stop").click({ timeout: 500 });
+      await expect(page.getByTestId("teach-find")).toBeFocused({ timeout: 100 });
+    }).toPass();
+    await page.getByTestId("teach-find").click();
+    await requests(page, harness).toBe(2);
+    await harness.refuse(page, "Internal error");
+    await expect(page.getByTestId("teach-find")).toHaveText("Try again");
+    await expect(panel).toHaveAttribute("aria-labelledby", /teach-tab-/);
+  });
+
+  await test.step("a rule is added", async () => {
+    const words = page.getByTestId("teach-panel").getByRole("textbox").first();
+    await page.getByTestId("teach-add-rule").click();
+    await expect(words).toBeFocused();
+    // Opened again while it still closes: the panel is the same one, and typing must go into it.
+    await words.press("Escape");
+    await page.getByTestId("teach-add-rule").click();
+    await expect(words).toBeFocused();
+    await words.fill("Delivery is $3.");
+    await page.getByTestId("teach-keep").click();
+    await expect(page.getByTestId("teach-rule")).toHaveText(/Delivery is \$3\./);
+    await expect(page.getByTestId("teach-find")).toHaveCount(0);
+  });
+
+  await test.step("the first text opens its case, and the panel keeps its place and grows to the foot", async () => {
+    await field.fill("How much are 200 cards?");
+    await field.press("Meta+Enter");
+    await expect(page.getByTestId("teach-row")).toHaveCount(1);
+    await expect(page.getByTestId("teach-row").getByRole("button")).toBeFocused();
+    await expect(page.getByTestId("teach-rest")).toHaveCount(0);
+    expect(asked.at(-1)).toEqual(["How much are 200 cards?"]);
+    await expect.poll(async () => (await boxOf("teach-panel-frame")).height).toBeGreaterThan(rest.height + 100);
+    const { x, y, width } = await boxOf("teach-panel-frame");
+    expect({ x, y, width }).toEqual({ x: rest.x, y: rest.y, width: rest.width });
+  });
+
+  await test.step("a file is handed over in the conversation of another job at rest", async () => {
+    await page.getByRole("tab", { name: "Reports" }).click();
+    await expect(page.getByTestId("teach-sentence")).toHaveText(/Write reports\./);
+    await page.getByTestId("teach-talk").click();
+    await expect(page.getByTestId("acp-chat-panel").getByRole("textbox")).toHaveValue(/^Do the job “Reports” by its rules\./);
+    await expect(page.getByTestId("teach-list")).toBeVisible();
+    await expect(page.getByTestId("teach-rest")).toHaveCount(0);
   });
 });
