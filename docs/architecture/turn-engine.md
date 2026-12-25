@@ -131,7 +131,8 @@ pub fn turns_on(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Opt
 reads a fact only once `turns_on` names it, from the same rules, so a request that is held anyway costs no
 look at the disk. Both roads of today ask it: the operation `agent_request_verdict`, whose mandate is the
 widest of its session because the page still holds the turn, its setting and its undo, and the built-in
-agent's loop, which makes a mandate for each call. No turn keeps one yet; the conversation actor will. The
+agent's loop, which makes a mandate for each call. The conversation actor keeps one with
+each open turn; nothing in the app holds an actor yet. The
 revision of a mandate is no number beside it: a proof holds the mandate it was judged under, and is stale once
 the turn's own is not equal to it, so no copy can be mistaken for another. Where a turn may write is fixed at
 its start and is no narrowing, since a fix's worktree lets something go that the vault alone does not. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the

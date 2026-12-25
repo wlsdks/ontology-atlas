@@ -1441,3 +1441,17 @@ pass the door (S10).
     keeps its list, which the page drops whole. A mode is measured for its own program alone. One program's
     mark on a question means nothing from another: such a question gets a card, where the page refuses it.
   - Not built: sign-in repair and the start of a program in its adapter, and T13 for the app crate and the page.
+- 2026-12-25: the conversation actor is built, and nothing in the app holds one yet. One task owns a
+  conversation, takes everything that happens one at a time, and has its host do what follows; no method of
+  the host waits.
+  - A stop and a switch to asking are levels in a cell that is read before every line and every command, so
+    neither waits behind what a program still says (R-PROC-4, R-TURN-13).
+  - The actor puts a question to the judge in one place and checks a proof against that same question, its
+    mandate and its turn just before the answer line is written. A proof that no longer holds is judged once
+    more, and then it is the person's.
+  - Where a turn may write is fixed as it starts. An independent review found that adding the fix's worktree
+    later let an edit go that had been held, which R-TURN-4 forbids; so it is no narrowing any more.
+  - Questions are judged one after another, since a removal that is allowed counts for the next one, and none
+    before the turn's undo is taken.
+  - Not built: the facts read from the disk, the holder of the program, the act that carries a judged allow,
+    and the stream and the switch of the page.
