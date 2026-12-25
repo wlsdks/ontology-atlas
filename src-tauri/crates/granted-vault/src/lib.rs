@@ -14,6 +14,9 @@
     )
 )]
 
+#[cfg(test)]
+use ::test_folder;
+
 #[cfg(any(test, feature = "test-hooks"))]
 mod another_writer;
 pub mod asked_vault;
@@ -46,7 +49,7 @@ mod remove_entry;
 mod save_over;
 mod scope;
 #[cfg_attr(
-    any(test, target_os = "macos", windows),
+    any(target_os = "macos", windows),
     expect(
         unsafe_code,
         reason = "the one module that makes system calls with no safe wrapper"
@@ -54,8 +57,6 @@ mod scope;
 )]
 mod system_calls;
 mod temporary_files;
-#[cfg(test)]
-mod test_folder;
 mod undo_store;
 mod vectors;
 mod walk;

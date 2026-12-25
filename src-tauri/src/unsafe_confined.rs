@@ -322,12 +322,8 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
 fn each_environment_write_is_called_only_from_its_one_place() {
     const WRITERS_FILE: &str = "system_calls/environment.rs";
     let sources = crate_sources();
-    let area_sources: Vec<_> = area_crates()
-        .iter()
-        .flat_map(|(name, _)| sources_under(&format!("crates/{name}/src")))
-        .collect();
-    let callers_in = |sources: &[(String, String)], writer: &str| -> Vec<(String, usize)> {
-        sites(sources, writer)
+    let callers_of = |writer: &str| -> Vec<(String, usize)> {
+        sites(&sources, writer)
             .into_iter()
             .filter(|site| !site.starts_with(WRITERS_FILE))
             .map(|site| {
@@ -336,7 +332,6 @@ fn each_environment_write_is_called_only_from_its_one_place() {
             })
             .collect()
     };
-    let callers_of = |writer: &str| callers_in(&sources, writer);
 
     let startup = callers_of("set_before_any_thread");
     let (_, lib) = sources
@@ -366,14 +361,20 @@ fn each_environment_write_is_called_only_from_its_one_place() {
         "[R-TEST-8] remove_before_any_thread runs once in lib.rs before line {first_thread_line}: {removed:?}"
     );
 
-    let tests = callers_of("set_test_index_folder");
-    let of_the_areas = callers_in(&area_sources, "set_test_index_folder");
-    assert!(!tests.is_empty(), "set_test_index_folder is called");
-    assert!(!of_the_areas.is_empty(), "granted-vault calls its own");
-    let tests = [tests, of_the_areas].concat();
+    let tests = sources_under("crates/test-folder/src");
+    let [(_, root)] = &tests[..] else {
+        panic!("test-folder is one file")
+    };
     assert!(
-        tests.iter().all(|(file, _)| file == "test_folder.rs"),
-        "[R-TEST-8] set_test_index_folder: {tests:?}"
+        !root.contains("pub fn set_test_index_folder"),
+        "[R-TEST-8] only the lock of `index_root` sets the index folder"
+    );
+    let (_, locked) = root.split_once("ROOT.get_or_init(").unwrap();
+    let (locked, _) = locked.split_once("})").unwrap();
+    let named = sites(&tests, "set_test_index_folder");
+    assert!(
+        named.len() == 2 && locked.contains("set_test_index_folder("),
+        "[R-TEST-8] set_test_index_folder: {named:?}"
     );
 }
 

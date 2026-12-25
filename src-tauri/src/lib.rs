@@ -33,6 +33,8 @@ use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
 };
 
+#[cfg(test)]
+use ::test_folder;
 use changed_file::Withheld;
 use git::PrivateName;
 use tauri::{Manager, RunEvent};
@@ -71,8 +73,6 @@ mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
-#[cfg(test)]
-mod test_folder;
 #[cfg(all(test, unix))]
 mod test_program;
 mod transports;

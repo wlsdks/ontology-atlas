@@ -15,9 +15,9 @@
 )]
 
 #[cfg(test)]
+use ::test_folder;
+#[cfg(test)]
 use test_git_settings as _;
 
 pub mod library;
 pub mod project_source;
-#[cfg(test)]
-mod test_folder;
