@@ -14,7 +14,7 @@
     "eyebrow": "コードを変えた最後の作業",
     "today": "今日{time}",
     "commits": "コミット{count, number}件",
-    "newestCommit": "最新のコミット: {title}",
+    "newestCommit": "最新のコミット：{title}",
     "someCited": "コードファイル{total, number}件が変わりました。{cited, number}件は地図の概念に書かれていて、{uncited, number}件は書かれていません。",
     "allCited": "{total, plural, =1 {コードファイル1件が変わりました。地図の概念に書かれています。} other {コードファイル#件が変わりました。すべて地図の概念に書かれています。}}",
     "noneCited": "{total, plural, =1 {コードファイル1件が変わりました。地図の概念には書かれていません。} other {コードファイル#件が変わりました。どれも地図の概念には書かれていません。}}",
