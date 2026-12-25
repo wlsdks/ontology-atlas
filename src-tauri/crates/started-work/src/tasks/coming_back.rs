@@ -160,8 +160,10 @@ impl StartedWork {
         let task = held.find(id).ok_or(Refusal::Unknown)?;
         task.may_be_taken_off(&terminals)?;
         if let Some(store) = lines.as_ref() {
-            let line = store.take_out(task.session).map_err(line_stays)?;
-            task.line_taken_out = line.or(task.line_taken_out.take());
+            let line = store
+                .take_out(task.session)
+                .map_err(|error| line_stays(&error))?;
+            task.line_taken_out = line.or_else(|| task.line_taken_out.take());
         }
         task.is_kept = false;
         Ok(())
@@ -186,14 +188,16 @@ impl StartedWork {
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         if held.lost.iter().any(|lost| lost.id == Some(id)) {
             let store = lines.as_ref().ok_or(Refusal::Unknown)?;
-            store.remove(id).map_err(line_stays)?;
+            store.remove(id).map_err(|error| line_stays(&error))?;
             held.lost.retain(|lost| lost.id != Some(id));
             return Ok(());
         }
         let task = held.find(id).ok_or(Refusal::Unknown)?;
         task.may_be_taken_off(&terminals)?;
         if let Some(store) = lines.as_ref() {
-            store.remove(task.session).map_err(line_stays)?;
+            store
+                .remove(task.session)
+                .map_err(|error| line_stays(&error))?;
         }
         if task.phase == Phase::Ready {
             held.taken_off.push(id);
@@ -270,7 +274,7 @@ impl StartedWork {
     }
 }
 
-fn line_stays(error: confined_files::StoredError) -> Refusal {
+fn line_stays(error: &confined_files::StoredError) -> Refusal {
     Refusal::LineStays {
         reason: error.to_string(),
     }
