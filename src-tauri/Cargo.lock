@@ -6831,6 +6831,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-acts"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "test-folder"
 version = "0.1.0"
 dependencies = [

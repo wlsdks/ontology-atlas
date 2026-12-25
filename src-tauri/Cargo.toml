@@ -68,6 +68,7 @@ members = [
   "crates/machine-facts",
   "crates/source-rules",
   "crates/test-folder",
+  "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
   "crates/agent-protocol",

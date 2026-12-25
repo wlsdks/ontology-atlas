@@ -65,7 +65,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 58] = [
+const FAMILY: [(&str, &[&str]); 59] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -606,6 +606,8 @@ const FAMILY: [(&str, &[&str]); 58] = [
             "vault-index",
         ],
     ),
+    // Presses what a test registers; no shipped program links it.
+    ("test-acts", &["act-door", "serde_json", "tokio"]),
     // Changes the environment of a test program, and no shipped program links it.
     ("test-git-settings", &["ctor", "rustix", "tempfile"]),
     // Holds the rules of this file; no program links it.
