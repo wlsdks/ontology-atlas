@@ -27,6 +27,10 @@ pub(crate) fn name_this_program() {
     }
 }
 
+pub(crate) fn of_this_program() -> &'static Path {
+    OF_THIS_PROGRAM.get().expect("this program's own file")
+}
+
 /// `<the program's file>.ready/<its size, its time, today>` beside the program in Cargo's target
 /// folder, or `None` where there is no such program. The day keeps "this week" of a test true of a
 /// commit it did not make itself.
@@ -49,8 +53,12 @@ fn folders_of(program: &Path, now: SystemTime) -> Option<PathBuf> {
 /// When `build` does, or `folder` holds something already.
 #[track_caller]
 pub fn ready(recipe: &str, folder: &Path, build: impl FnOnce(&Path)) {
-    let of_this = OF_THIS_PROGRAM.get().expect("this program's own file");
-    ready_in(of_this, (Location::caller(), recipe), folder, build);
+    ready_in(
+        of_this_program(),
+        (Location::caller(), recipe),
+        folder,
+        build,
+    );
 }
 
 fn ready_in(of_this: &Path, recipe: impl Hash, folder: &Path, build: impl FnOnce(&Path)) {
