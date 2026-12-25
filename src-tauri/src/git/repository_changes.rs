@@ -69,31 +69,29 @@ pub fn git_repository_changes(
     app: tauri::AppHandle,
     vault_path: String,
 ) -> Result<Option<GitRepositoryChanges>, String> {
-    repository_changes(&vault_path, &PageIndexes::of(&app))
+    crate::blocking::in_place(|| repository_changes(&vault_path, &PageIndexes::of(&app)))
 }
 
 pub(super) fn repository_changes(
     vault_path: &str,
     indexes: &PageIndexes,
 ) -> Result<Option<GitRepositoryChanges>, String> {
-    crate::blocking::in_place(|| {
-        let started = Instant::now();
-        let vault_dir = GrantedVault::named_or_code(vault_path)?;
-        let Some(repo_root) = find_repo_root(&vault_dir)? else {
-            return Ok(None);
-        };
-        let ((mut answer, hooks), lock) = quietly(&repo_root, || {
-            std::thread::scope(|scope| {
-                let hooks = scope.spawn(|| Hooks::read(&repo_root));
-                let answer = read(&repo_root, &vault_dir, indexes);
-                Ok((answer?, joined(hooks)??))
-            })
-        })?;
-        answer.hooks = hooks;
-        answer.lock = lock;
-        answer.took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        Ok(Some(answer))
-    })
+    let started = Instant::now();
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
+    let Some(repo_root) = find_repo_root(&vault_dir)? else {
+        return Ok(None);
+    };
+    let ((mut answer, hooks), lock) = quietly(&repo_root, || {
+        std::thread::scope(|scope| {
+            let hooks = scope.spawn(|| Hooks::read(&repo_root));
+            let answer = read(&repo_root, &vault_dir, indexes);
+            Ok((answer?, joined(hooks)??))
+        })
+    })?;
+    answer.hooks = hooks;
+    answer.lock = lock;
+    answer.took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    Ok(Some(answer))
 }
 
 fn read(
@@ -122,18 +120,16 @@ fn read(
 /// outside a repository, while another Git writes here, and when the read fails.
 #[tauri::command(async)]
 pub fn git_changed_file_count(app: tauri::AppHandle, vault_path: String) -> Option<usize> {
-    changed_file_count(&vault_path, &PageIndexes::of(&app))
+    crate::blocking::in_place(|| changed_file_count(&vault_path, &PageIndexes::of(&app)))
 }
 
 pub(crate) fn changed_file_count(vault_path: &str, indexes: &PageIndexes) -> Option<usize> {
-    crate::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(vault_path).ok()?;
-        let repo_root = find_repo_root(&vault_dir).ok()??;
-        match quietly(&repo_root, || Listing::shown(&repo_root, indexes)) {
-            Ok((listing, None)) => Some(listing.files.len()),
-            _ => None,
-        }
-    })
+    let vault_dir = GrantedVault::named_or_code(vault_path).ok()?;
+    let repo_root = find_repo_root(&vault_dir).ok()??;
+    match quietly(&repo_root, || Listing::shown(&repo_root, indexes)) {
+        Ok((listing, None)) => Some(listing.files.len()),
+        _ => None,
+    }
 }
 
 /// A file by its name in the change. The name it had before is Git's to say, so a page that sends it
