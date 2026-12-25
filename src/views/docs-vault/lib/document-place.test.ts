@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { FolderProject, VaultDoc } from '@/entities/docs-vault';
 import { documentPlace } from './document-place';
 
-const doc = (slug: string, frontmatter: VaultDoc['frontmatter']): VaultDoc => ({ slug, path: `${slug}.md`, title: slug, tags: [], linksOut: [], frontmatter });
+const doc = (slug: string, frontmatter: VaultDoc['frontmatter']): VaultDoc => ({ slug, path: `${slug}.md`, title: slug, tags: [], linksOut: [], updatedAt: '2026-12-25T00:00:00.000Z', frontmatter });
 const project = (slug: string) => ({ slug, noteSlug: slug }) as FolderProject;
 
 const payment = doc('domains/payment', { kind: 'domain', display_ko: '결제' });
