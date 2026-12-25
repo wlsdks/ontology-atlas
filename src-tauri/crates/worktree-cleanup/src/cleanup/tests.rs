@@ -454,12 +454,16 @@ fn a_worktree_with_a_file_only_the_repository_filters_stays_edited_or_not() {
         paths: vec!["plan.secret".into()],
         more: 0,
     });
+    // The commit of `feat/before` has other attributes than the index, and a Git before 2.40 cannot be
+    // asked for those: its worktree stays.
+    let answers_for_a_commit = git_calls::runner::git_version_numbers().unwrap() >= (2, 40);
+    let before = (!answers_for_a_commit).then_some(KeptReason::GitStopped);
     for text in ["plan.secret", "edited"] {
         fs::write(path.join("plan.secret"), text).unwrap();
         let plan = plan::plan(&repo.main, &census(&repo), fetched());
         let now = verdicts(&plan);
         assert_eq!(now.get("branch:feat/filtered"), Some(&kept), "{now:?}");
-        assert_eq!(now.get("branch:feat/before"), Some(&None), "{now:?}");
+        assert_eq!(now.get("branch:feat/before"), Some(&before), "{now:?}");
     }
     assert!(other.exists());
 }
