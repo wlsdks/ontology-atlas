@@ -13,6 +13,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
+import { isTalking } from '../model/job-talk';
 import type { JobWork } from '../model/job-work';
 import { hasFile } from '../model/teach-folder';
 import type { JobActs } from '../model/use-job-acts';
@@ -230,7 +231,7 @@ function Remove({ work, isBusy, onCancel, onRemove }: Asked & { onRemove: () => 
       <div id={GOES_ID} className="mt-1 text-body leading-body text-[color:var(--color-text-secondary)]">
         <p>{t(goes, { count })}</p>
         {unread > 0 ? <p>{t('remove.unread', { count: unread })}</p> : null}
-        {work.run ? <p>{t('remove.atWork')}</p> : null}
+        {work.run || isTalking(work.talk) ? <p>{t('remove.atWork')}</p> : null}
         <p>{t('remove.undoable')}</p>
       </div>
       {hasFile(work) ? <p className={cn(TERTIARY, 'mt-2 [overflow-wrap:anywhere]')}>{t('remove.file', { path: work.jobPath })}</p> : null}

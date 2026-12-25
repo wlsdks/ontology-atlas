@@ -13,20 +13,26 @@ const SETTLE_MS = 300;
 export interface TeachAgent {
   state: 'checking' | 'ready' | 'missing';
   name: string;
+  /** Its program, `null` while none is ready. */
+  id: string | null;
+  /** What a conversation with it is connected to; a run of the page has no tools. */
+  mcpServers: unknown[];
 }
 
 /** The open folder's jobs and the work on them, read when the page opens and after the folder changed. */
 export function useTeachFolder(rootPath: string, folderStamp: unknown) {
   const folder = teachFolderAt(rootPath);
   const state = useSyncExternalStore(folder.subscribe, folder.get);
-  const { route, runtimes } = useVaultAgentRuntime(rootPath, { connectors: false });
+  const { route, runtimes, mcpServers } = useVaultAgentRuntime(rootPath);
   const usable = route === 'agent' ? runtimes.find(({ id }) => canTakeQuietTurn(id)) ?? null : null;
   const agent: TeachAgent = {
     state: usable ? 'ready' : route === 'checking' ? 'checking' : 'missing',
     name: usable?.label ?? '',
+    id: usable?.id ?? null,
+    mcpServers,
   };
 
-  const runtimeId = usable?.id ?? null;
+  const runtimeId = agent.id;
   useEffect(() => {
     // Kept while a returning page looks for it again: a run goes on meanwhile.
     if (route !== 'checking') folder.handTo(runtimeId);

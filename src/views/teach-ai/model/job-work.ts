@@ -1,5 +1,6 @@
 import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, LineRefusal } from '@/shared/contract/organization';
 
+import { TALK, type Talk } from './job-talk';
 import { blankKey, copiedText } from './result-text';
 
 /** What is on screen of one job, as plain values: its cases, what each waits for, and what a person typed. */
@@ -105,8 +106,10 @@ export interface JobWork {
   refusal: unknown;
   /** The program's own words for it; `null` when it was never asked. Read only while `failed`. */
   noAnswer: NoAnswer | null;
-  /** The case that is open, by its number; `null` while there is none. */
-  opened: number | null;
+  /** What is open: a case, by its number, or the job's conversation; `null` while there is neither. */
+  opened: number | typeof TALK | null;
+  /** The conversation this job was handed over in, once a person opened one. */
+  talk: Talk | null;
   /** The question of the open case that a person is asked now. */
   asked: OpenQuestion | null;
   panel: OpenPanel | null;
@@ -125,7 +128,7 @@ export interface JobWork {
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
   id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null,
-  opened: null, asked: null, panel: null, drafts: {}, deciders: {}, field: '', fieldOpen: false, earlierOpen: false,
+  opened: null, talk: null, asked: null, panel: null, drafts: {}, deciders: {}, field: '', fieldOpen: false, earlierOpen: false,
 });
 
 /** The job's file as the rest of the app names a document. */
@@ -203,6 +206,7 @@ export const openedCase = (work: Pick<JobWork, 'cases' | 'opened'>): TaughtCase 
  * stays while it is in the list, the question while it waits or a person is typing its answer.
  */
 export function withOneOpen(work: JobWork): JobWork {
+  if (work.opened === TALK && work.talk) return work.asked === null ? work : { ...work, asked: null };
   const one = openedCase(work) ?? latestCases(work)[0] ?? null;
   const opened = one?.id ?? null;
   const waiting = one ? questionsOf(work, one) : [];

@@ -8,16 +8,21 @@ import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { keepSignature, useSignature } from '@/shared/lib/preferences/taught-job-preference';
 import { controlClass } from '@/shared/ui';
 
+import { newTalk, TALK } from '../model/job-talk';
 import { nothingLeftToAsk, openedCase, slugOfJob, withOpened, type JobWork } from '../model/job-work';
-import type { SaidBy, TeachFolder, ToKeep } from '../model/teach-folder';
+import { hasFile, type SaidBy, type TeachFolder, type ToKeep } from '../model/teach-folder';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
 import type { Signing } from './AnswerPanel';
 import { CaseList } from './CaseList';
 import type { ChangeWork } from './change-work';
+import { JobTalk } from './JobTalk';
 import { Letter } from './Letter';
 import { RulesColumn, useRulesHeading } from './RulesColumn';
 import { holdsFocus, SECTION_WORD } from './teach-parts';
+
+/** What is open, and from the wide window on the rules beside it. */
+const COLUMNS = 'grid grid-cols-[minmax(0,40rem)] px-8 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12';
 
 /** One job, as mail is read: its cases at the left, the open one whole beside them, its rules at the right. */
 export function JobView({ folder, work, who, agent, rules }: { folder: TeachFolder; work: JobWork; /** The person's name as typed, while none signs. */ who: string; agent: TeachAgent; rules: KeepRules }) {
@@ -26,6 +31,9 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
   const focus = useFocusIntent();
   const heading = useRulesHeading(work);
   const one = openedCase(work);
+  const { talk } = work;
+  // Without its program there is no conversation to show, only the rules.
+  const isTalk = work.opened === TALK && talk !== null && agent.id !== null;
   const scroll = useKeptScroll(`${folder.rootPath}:teach:${work.id}:${one?.id ?? 'rules'}`);
 
   // The page itself changes with the job's file, so no notice repeats it.
@@ -72,6 +80,12 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
     element?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
 
+  const openTalk = () => {
+    const begun = newTalk();
+    change((now) => ({ ...now, opened: TALK, talk: now.talk ?? begun }));
+  };
+  const column = <RulesColumn work={work} signing={signing} change={change} rules={{ ...rules, keep }} isAlone={one === null && !isTalk} focus={focus} />;
+
   return (
     <div className="flex h-full min-h-0" data-testid="teach-job">
       <h2 className="sr-only">{work.name}</h2>
@@ -85,41 +99,50 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
         focus={focus}
         onRun={run}
         onEnter={toLetter}
+        onTalk={agent.id !== null && (talk !== null || (hasFile(work) && work.file === 'there')) ? openTalk : null}
       />
-      <div ref={scroll} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="teach-page">
-        <div className="grid grid-cols-[minmax(0,40rem)] gap-y-10 px-8 py-7 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12 min-[100rem]:pt-8">
-          {one ? (
-            <article key={one.id} className="motion-swap-in min-w-0">
-              <div className="flex items-baseline justify-between gap-4">
-                <h3 className={SECTION_WORD}>{t(work.madeUp ? 'case.madeUp' : 'case.received')}</h3>
-                <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums xl:hidden')}>{heading}</button>
-              </div>
-              <p className="mt-1.5 whitespace-pre-line text-pretty text-body-lg leading-[1.4375rem] text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]" data-testid="teach-received">{one.text}</p>
-              <Letter
-                work={work}
-                one={one}
-                signing={signing}
-                change={change}
-                keep={keep}
-                leads={!isFilled && work.panel === null}
-                onRedo={(id, note) => void folder.redoOne(work.id, id, note)}
-                onRedoWaiting={(id) => {
-                  void folder.redoWaiting(work.id, id);
-                  toLetter(id);
-                }}
-                onGoTo={(id) => {
-                  change((now) => withOpened(now, id));
-                  toLetter(id);
-                }}
-                focus={focus}
-              />
-            </article>
-          ) : null}
-          <div className={cn('min-w-0', one && 'max-xl:border-t max-xl:border-[color:var(--color-divider)] max-xl:pt-5')}>
-            <RulesColumn work={work} signing={signing} change={change} rules={{ ...rules, keep }} isAlone={one === null} focus={focus} />
+      {isTalk ? null : (
+        <div ref={scroll} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="teach-page">
+          <div className={cn(COLUMNS, 'gap-y-10 py-7 min-[100rem]:pt-8')}>
+            {one ? (
+              <article key={one.id} className="motion-swap-in min-w-0">
+                <div className="flex items-baseline justify-between gap-4">
+                  <h3 className={SECTION_WORD}>{t(work.madeUp ? 'case.madeUp' : 'case.received')}</h3>
+                  <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums xl:hidden')}>{heading}</button>
+                </div>
+                <p className="mt-1.5 whitespace-pre-line text-pretty text-body-lg leading-[1.4375rem] text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]" data-testid="teach-received">{one.text}</p>
+                <Letter
+                  work={work}
+                  one={one}
+                  signing={signing}
+                  change={change}
+                  keep={keep}
+                  leads={!isFilled && work.panel === null}
+                  onRedo={(id, note) => void folder.redoOne(work.id, id, note)}
+                  onRedoWaiting={(id) => {
+                    void folder.redoWaiting(work.id, id);
+                    toLetter(id);
+                  }}
+                  onGoTo={(id) => {
+                    change((now) => withOpened(now, id));
+                    toLetter(id);
+                  }}
+                  focus={focus}
+                />
+              </article>
+            ) : null}
+            <div className={cn('min-w-0', one && 'max-xl:border-t max-xl:border-[color:var(--color-divider)] max-xl:pt-5')}>
+              {column}
+            </div>
           </div>
         </div>
-      </div>
+      )}
+      {talk && agent.id ? (
+        <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden')} data-testid="teach-talk-page">
+          <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
+          {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto max-xl:hidden">{column}</div> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

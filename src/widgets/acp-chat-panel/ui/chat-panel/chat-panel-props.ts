@@ -199,6 +199,8 @@ export interface AcpChatPanelProps {
   onSuggestionAction?: (suggestion: ChatSuggestion) => boolean;
   knownSlugs?: ReadonlySet<string>;
   beforeComposer?: ReactNode;
+  /** What an empty conversation says, right over the box, in place of the panel's own hint. */
+  emptyNote?: ReactNode;
   systemPromptAppendix?: string | null;
   noticeActions?: NoticeActions | null;
   /** Current graph relation keys (`from\0type\0to`) used to reject invented presentation edges. */

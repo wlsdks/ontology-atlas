@@ -34,7 +34,7 @@ interface Job {
   atWork: Progress | null;
 }
 
-const jobOf = (work: JobWork, open: string): Job => ({ id: work.id, name: work.name, asks: work.id !== open && openQuestions(work).length > 0, atWork: work.id === open ? null : progressOf(work) });
+const jobOf = (work: JobWork, open: string): Job => ({ id: work.id, name: work.name, asks: work.id !== open && (openQuestions(work).length > 0 || work.talk?.state === 'asks'), atWork: work.id === open ? null : progressOf(work) });
 
 /** Whether the job without a name has its tab: it is on screen, it works, or something is to be read about it. */
 export const listsNewJob = (isAdding: boolean, first: FirstScreen) => isAdding || first.run !== null || first.trouble !== null;

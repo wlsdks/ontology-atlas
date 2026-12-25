@@ -1,0 +1,52 @@
+import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+
+/** The job's conversation, where a case would stand by its number. */
+export const TALK = 'talk';
+
+export type TalkState = 'unsent' | 'writing' | 'asks' | 'answered' | 'ended' | 'failed';
+
+/** The conversation a job was handed over in, for as long as the app runs. */
+export interface Talk {
+  /** Names the prepared line: the box takes each once. */
+  nonce: number;
+  /** The program's own name for the conversation, to come back to it; `null` until something was sent. */
+  sessionId: string | null;
+  state: TalkState;
+}
+
+let lines = 0;
+
+export function newTalk(): Talk {
+  lines += 1;
+  return { nonce: lines, sessionId: null, state: 'unsent' };
+}
+
+/** The prepared line names the job, so one that still waits is written again under the new name. */
+export const underName = (talk: Talk | null): Talk | null => (talk?.state === 'unsent' ? newTalk() : talk);
+
+/** Whether the agent is in the middle of a turn, also while it waits for a permission. */
+export const isTalking = (talk: Talk | null) => talk?.state === 'writing' || talk?.state === 'asks';
+
+/** Its kept panel (`keptPanels`): each job has its own, so one customer's material never meets another job. */
+export const talkKey = (rootPath: string, workId: string, runtimeId: string) => `teach:${rootPath}:${workId}:${runtimeId}`;
+
+function stateOf({ status, events, pending }: AcpSessionTold): TalkState {
+  if (pending) return 'asks';
+  if (status === 'thinking') return 'writing';
+  if (status === 'error' || status === 'exited') return 'failed';
+  return events.findLast(({ kind }) => kind !== 'notice' && kind !== 'thought')?.kind === 'agent' ? 'answered' : 'ended';
+}
+
+/** The conversation after what its panel told; `null` once that is gone. The same one when nothing moved. */
+export function withTold(talk: Talk, told: AcpSessionTold | null): Talk {
+  if (told === null) return isTalking(talk) ? { ...talk, state: 'ended' } : talk;
+  if (!told.events.some(({ kind }) => kind === 'user')) {
+    // A blank one in place of the one that was read: the person began anew. One that is still loading has no name yet.
+    const isNew = talk.sessionId !== null && told.status === 'ready' && told.sessionId !== null && told.sessionId !== talk.sessionId;
+    return isNew ? newTalk() : talk;
+  }
+  // An agent that starts again under its lines has said nothing new.
+  const state = told.status === 'starting' || told.status === 'idle' ? talk.state === 'unsent' ? 'ended' : talk.state : stateOf(told);
+  const sessionId = told.sessionId ?? talk.sessionId;
+  return state === talk.state && sessionId === talk.sessionId ? talk : { ...talk, state, sessionId };
+}

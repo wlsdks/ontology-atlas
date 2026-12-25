@@ -129,6 +129,7 @@ export function AcpChatPanelBody({
   runtimeLabel,
   vaultRoot,
   beforeComposer = null,
+  emptyNote = null,
   systemPromptAppendix = null,
   noticeActions = null,
   mcpServers,
@@ -862,7 +863,9 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {emptyStage ? (
+        {emptyStage && emptyNote ? (
+          <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
+        ) : emptyStage ? (
           <EmptyState
             t={t}
             nextStep={mappingOnStage ? mappingRow : null}

@@ -8,6 +8,7 @@ import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, forgetJob, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
+import { underName } from './job-talk';
 import {
   asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withAskedAgain, withDecider, withOneOpen, without, withoutDraft, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
@@ -333,7 +334,7 @@ export class TeachFolder {
   /** The job is called `name` now, in its file too when it has one. */
   callIt(id: string, name: string): void {
     this.listing += 1;
-    this.update(id, (work) => ({ ...work, name }));
+    this.update(id, (work) => ({ ...work, name, talk: underName(work.talk) }));
   }
 
   /** The job and its place in the list, as they stand. */
