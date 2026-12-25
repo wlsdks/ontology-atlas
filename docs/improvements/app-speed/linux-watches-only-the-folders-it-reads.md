@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: release
 date: 2026-12-25
-result: "a repository opened before it has a map takes 1,892 watched folders where it took 26,635, and a build in it costs the app 0 to 10 ms where it cost 410 to 680"
+result: "a repository opened before it has a map takes 1,892 watched folders where it took 26,635, and a build in it costs the app 0 to 30 ms where it cost 410 to 680"
 ---
 
 # On Linux, Atlas watches only the folders it reads
@@ -28,12 +28,12 @@ removed, or a cache tag comes or goes, it corrects the list before it tells anyb
 
 Measured on 2026-12-25 in the app, a debug build of main and of this change, on Ubuntu 24.04 on Arm in
 a virtual machine of an Apple computer. The folder was a copy of this repository's 26,643 folders with
-its map taken out. Three rounds.
+its map taken out. Three rounds before, four after.
 
 | | Before | After |
 |---|---|---|
 | Folders watched | 26,635 | 1,892 |
-| The app's processor time while 40,000 files were written in `target` and `node_modules` | 680, 410 and 440 ms | 10, 10 and 0 ms |
+| The app's processor time while 40,000 files were written in `target` and `node_modules` | 680, 410 and 440 ms | 30, 0, 10 and 10 ms |
 
 Starting the watch took 550 to 560 ms of processor time and now takes 20 to 50, in a small program with
 the same library.
