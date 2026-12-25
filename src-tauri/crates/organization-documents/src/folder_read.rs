@@ -40,6 +40,8 @@ pub struct FolderRead {
     pub logged_sources: BTreeSet<String>,
     /// The first day the read log's entries name each source, where the entry carries a day.
     pub logged_on: BTreeMap<String, String>,
+    /// Why the read log could not be read: which sources it names is then not known.
+    pub log_unreadable: Option<Problem>,
     pub sources: HashMap<String, SourceText>,
     /// Every deliverable's text, in path order.
     pub deliverable_files: Vec<DeliverableFile>,
@@ -113,11 +115,17 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
             (slug, document)
         })
         .collect();
-    let log = root
-        .read_path(READ_LOG_SLUG)
-        .ok()
-        .and_then(|file| file.read_snapshot().ok().flatten())
-        .map_or_default(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned());
+    let (log, log_unreadable) = match read_log_text(root) {
+        Ok(log) => (log, None),
+        Err(reason) => (
+            String::new(),
+            Some(Problem::new(
+                READ_LOG_SLUG.to_string(),
+                "unreadable",
+                reason,
+            )),
+        ),
+    };
     let logged_sources = read_log_sources(&log);
     let source_files = {
         let mut paths = root.raw_source_paths();
@@ -127,6 +135,7 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
     FolderRead {
         deliverable_files,
         logged_on: read_log_days(&log),
+        log_unreadable,
         ..judge_folder(
             read,
             |cited| read_sources(root, cited),
@@ -134,6 +143,15 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
             logged_sources,
         )
     }
+}
+
+/// The read log's text, empty when the folder has none yet.
+fn read_log_text(root: &VaultRoot) -> Result<String, String> {
+    let file = root
+        .read_path(READ_LOG_SLUG)
+        .map_err(|error| error.to_string())?;
+    let snapshot = file.read_snapshot().map_err(|error| error.to_string())?;
+    Ok(snapshot.map_or_default(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned()))
 }
 
 /// Judges documents already read; `read_sources` reads every cited source once. In slug order.
@@ -183,6 +201,7 @@ pub fn judge_folder(
         source_files,
         logged_sources,
         logged_on: BTreeMap::new(),
+        log_unreadable: None,
         sources,
         deliverable_files: Vec::new(),
     }
