@@ -244,9 +244,12 @@ impl HostedRequest<'_> {
             .path
             .filter(|path| path.starts_with('/') && !climbs(path))?;
         let names_it = path_arguments(self.arguments).all(|told| told.as_str() == Some(path));
-        let lists_it = self.listed.iter().all(|listed| *listed == path);
         let file = path.rsplit('/').next().filter(|file| !file.is_empty())?;
-        (names_it && lists_it).then(|| file.to_string())
+        (names_it && self.lists_only(path)).then(|| file.to_string())
+    }
+
+    fn lists_only(&self, path: &str) -> bool {
+        self.listed.iter().all(|listed| *listed == path)
     }
 
     /// An edit of a plain Markdown file in the vault, by a tool of the agent's own.
@@ -260,7 +263,9 @@ impl HostedRequest<'_> {
         {
             return None;
         }
-        let path = self.path.filter(|path| !climbs(path))?;
+        let path = self
+            .path
+            .filter(|path| !climbs(path) && self.lists_only(path))?;
         let root = opened.vault().trim_end_matches('/');
         if !root.starts_with('/') {
             return None;

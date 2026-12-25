@@ -84,10 +84,11 @@ impl HostedRequest<'_> {
     /// A search can take its folder from another argument than the judged path: a Claude Glob uses
     /// an absolute `pattern` as its root.
     fn arguments_stay_on_the_path(&self) -> bool {
-        self.arguments
-            .values()
-            .filter_map(Value::as_str)
-            .all(|told| Some(told) == self.path || (is_relative(told) && !climbs(told)))
+        self.arguments.values().all(|told| {
+            every_word(told, &|word| {
+                Some(word) == self.path || (is_relative(word) && !climbs(word))
+            })
+        })
     }
 
     fn looks_into_code(&self) -> bool {
@@ -128,6 +129,16 @@ impl HostedRequest<'_> {
             Value::String(told) => is_ordinary_filter(told),
             _ => false,
         })
+    }
+}
+
+/// Whether every word in `told`, however deep in lists and objects, passes.
+fn every_word(told: &Value, passes: &impl Fn(&str) -> bool) -> bool {
+    match told {
+        Value::String(word) => passes(word),
+        Value::Array(rows) => rows.iter().all(|row| every_word(row, passes)),
+        Value::Object(members) => members.values().all(|member| every_word(member, passes)),
+        Value::Null | Value::Bool(_) | Value::Number(_) => true,
     }
 }
 

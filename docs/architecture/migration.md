@@ -1344,7 +1344,8 @@ pass the door (S10).
     no bound.
 - 2026-12-25: the second slice of S15 is built: whether an agent's write waits for a card is one rule in the
   new crate `agent-writes`. The built-in agent's turn asks it directly, so the first slice's "the gate is still
-  decided in the page" no longer holds; for a hosted agent the page asks through the query `vault_agent_write`.
+  decided in the page" no longer holds; for a hosted agent the page asks through a query
+  (`vault_agent_write`, since S16 `agent_request_verdict`).
   It differs from the plan: the crate is not `turn-judge` and knows no mandate, and hosted agents get the
   rule before S16. The page still lets three requests of a hosted agent through by itself (the crate's header
   names them) and still reads the setting and the undo state. Not built: `turn-judge`, the actor, the
@@ -1392,5 +1393,10 @@ pass the door (S10).
     the next.
   - A request is judged as it comes, where only a read in the open folder is answered, and again when its turn
     comes, because what the turn has removed may have changed by then.
+    So a read of a code folder that was connected while it waited goes without a card.
+  - An independent review found nothing newly allowed beyond that, and three gaps older than the slice, now
+    closed: a vault that is not the session's own, a second file an edit lists, and a path deep in a read's
+    arguments each ask. One is left: the `repoRoot` of an Atlas read is not judged, so such a read can tell
+    which of the vault's `path:` lines exist below another folder.
   - The page still reads the setting and the undo state, and a screen's own rule still runs first. Not built:
     `turn-judge` and the mandate, the conversation actor, the protocol runner and its switch.

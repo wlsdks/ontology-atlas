@@ -7,8 +7,8 @@ use crate::acp::session::AcpSessions;
 use crate::acp::session::fix_scope::fixture::FixFixture;
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
-use crate::vault::initialize_undo_store;
 use crate::vault::AskedPage as Page;
+use crate::vault::initialize_undo_store;
 use crate::workarounds::fix_worktree::FixStarts;
 
 const ASKED: &str = "agent_request_verdict";
@@ -111,7 +111,10 @@ fn a_command_goes_when_it_only_reads_the_folder() {
     };
     assert_eq!(run("rm a.md"), json!({ "kind": "asks" }));
     if cfg!(unix) {
-        assert_eq!(run("ls"), json!({ "kind": "reads", "place": "code-folder" }));
+        assert_eq!(
+            run("ls"),
+            json!({ "kind": "reads", "place": "code-folder" })
+        );
     }
 }
 
@@ -137,7 +140,11 @@ fn an_edit_in_a_fix_goes_though_nobody_opened_its_folder() {
         ask(&fix.worktree),
         Some(json!({ "kind": "edits-fix", "target": "app.ts" }))
     );
-    assert_eq!(ask(&fix.checkout), None, "the person's own copy is not opened");
+    assert_eq!(
+        ask(&fix.checkout),
+        None,
+        "the person's own copy is not opened"
+    );
 }
 
 #[cfg(unix)]
@@ -194,7 +201,14 @@ fn a_field_that_is_missing_or_unknown_is_refused() {
     let vault = vault("shape");
     let page = page(&vault);
     let whole = edit(&vault, "a.md", &json!({}));
-    for field in ["sessionId", "nameIs", "review", "listed", "arguments", "removals"] {
+    for field in [
+        "sessionId",
+        "nameIs",
+        "review",
+        "listed",
+        "arguments",
+        "removals",
+    ] {
         let mut asked = whole.clone();
         asked.as_object_mut().unwrap().remove(field);
         assert!(page.reply_to(ASKED, &asked).is_err(), "without {field}");
@@ -202,6 +216,25 @@ fn a_field_that_is_missing_or_unknown_is_refused() {
         if !["arguments", "sessionId"].contains(&field) {
             assert!(page.reply_to(ASKED, &unknown).is_err(), "unknown {field}");
         }
+    }
+}
+
+#[test]
+fn a_write_judged_by_another_folder_than_the_sessions_asks() {
+    let outer = vault("outer");
+    let vault = outer.join("atlas");
+    std::fs::create_dir(&vault).unwrap();
+    std::fs::write(vault.join("a.md"), "# A\n").unwrap();
+    let app = Running::default();
+    app.sessions.run_in(IN_THE_VAULT, &vault, None);
+    let page = page_of(app, &outer);
+    let edited = edit(&outer, "atlas/a.md", &json!({}));
+    let removed = removal(&outer, &json!({ "kind": "rest-allowed" }));
+    for asked in [edited, removed] {
+        assert_eq!(
+            page.reply_to(ASKED, &asked).unwrap(),
+            json!({ "kind": "asks" })
+        );
     }
 }
 

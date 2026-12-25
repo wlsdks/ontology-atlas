@@ -93,7 +93,10 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
         if let Some(verdict) = request.goes_by_its_place() {
             return Ok(verdict);
         }
-        asked.vault_path.granted().map_err(Halt::Refused)?;
+        let vault = asked.vault_path.granted().map_err(Halt::Refused)?;
+        if !self.runs_in(session, &vault) {
+            return Ok(HostedVerdict::Asks);
+        }
         let named = asked.vault_path.as_named();
         let opened = OpenedFolders::new(named, opened_project(named).as_deref());
         Ok(request.write_verdict(&opened, |file| copies_of(named, &[file])))

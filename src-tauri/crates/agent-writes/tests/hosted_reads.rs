@@ -270,6 +270,33 @@ fn a_command_is_read_only_with_the_arguments_a_rule_knows() {
 }
 
 #[test]
+fn a_read_that_names_a_file_outside_deep_in_its_arguments_asks() {
+    let read = |files: Value| {
+        let input = json!({ "path": "/vault", "files": files });
+        asked(Some("mcp__tickets__read"), "read", Placed::InVault, input).reads()
+    };
+    assert_eq!(read(json!(["a.md"])), Some(ReadIn::OpenFolder));
+    assert_eq!(read(json!(["a.md", "/etc/hosts"])), None);
+    assert_eq!(read(json!([{ "path": "../b.md" }])), None);
+}
+
+#[test]
+fn an_edit_that_lists_a_second_file_asks() {
+    const NOTE: &str = "/vault/a.md";
+    let mut edit = asked(
+        Some("Edit"),
+        "edit",
+        Placed::InVault,
+        json!({ "file_path": NOTE }),
+    );
+    edit.listed = &[NOTE];
+    let goes = matches!(edit.verdict(), HostedVerdict::Applies { .. });
+    assert!(goes);
+    edit.listed = &[NOTE, "/vault/sources/b.md"];
+    assert_eq!(edit.verdict(), HostedVerdict::Asks);
+}
+
+#[test]
 fn an_edit_in_the_fix_worktree_goes_when_the_request_names_one_file() {
     let edit = |input| asked(Some("Edit"), "edit", Placed::FixWorktree, input);
     let goes = HostedVerdict::EditsFix {

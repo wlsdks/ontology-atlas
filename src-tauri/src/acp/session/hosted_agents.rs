@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use agent_writes::{Placed, PlainCommand};
@@ -38,6 +39,12 @@ impl HostedAgents {
 
     pub(in crate::acp) fn places(&self, session_id: &str, path: Option<&str>) -> Placed {
         place_in_session(self.0.sessions(), self.0.starts(), session_id, path)
+    }
+
+    /// Whether `folder` is where this session was started.
+    pub(in crate::acp) fn runs_in(&self, session_id: &str, folder: &Path) -> bool {
+        let started_in = self.0.sessions().vault_root(session_id);
+        started_in.is_ok_and(|started_in| started_in == folder)
     }
 
     pub(in crate::acp) fn places_command(
