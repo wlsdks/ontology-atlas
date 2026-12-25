@@ -15,8 +15,9 @@ pub(crate) enum CurrentLogin {
     SignedOut,
     /// The one the person made for Atlas, and the only one: signing it out signs the chats out.
     App,
-    /// One that signs in every folder of this computer, whatever Atlas's own holds: an Anthropic
-    /// Console sign-in made in a terminal, or an organization's managed settings.
+    /// This computer has one that signs in every folder: an Anthropic Console sign-in made in a
+    /// terminal, or an organization's managed settings. Atlas's own folder may hold one too, which
+    /// `claude` then uses, so this never says that the computer's is the one in use.
     Computer,
 }
 
@@ -59,8 +60,9 @@ impl ClaudeFolder<'_> {
         if self.signed_in()? {
             return Some(true);
         }
-        // One made here stays the person's choice even when it lapsed.
-        if held_in(&self.dir()) == Held::Own {
+        // One made here stays the person's choice even when it lapsed, and no conversation starts over
+        // one that nobody made here, so the computer's own answers for neither.
+        if matches!(held_in(&self.dir()), Held::Own | Held::Unmarked) {
             return Some(false);
         }
         self.signed_in_everywhere()

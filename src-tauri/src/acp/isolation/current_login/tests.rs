@@ -120,8 +120,55 @@ fn a_sign_in_without_the_mark_starts_nothing() {
     assert!(!dir.join(".asked").exists(), "claude was asked about it");
 }
 
-/// An Anthropic Console sign-in lies outside Atlas's folder. It is named as the computer's also where
-/// Atlas signed in too, since signing Atlas's out leaves the chats signed in; and after that press
+/// Where the sign-in is a file, the press deletes one that nobody made in Atlas before `claude` could
+/// sign it out. One made here stays until `claude` replaces it. One behind a linked folder, or that
+/// cannot be deleted, stays, and no sign-in begins over it.
+#[test]
+fn a_press_deletes_an_unmarked_file_of_atlas_alone() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let press = |computer: &Computer| {
+        super::super::prepare_for_sign_in("claude-acp", &computer.app_data).map(drop)
+    };
+    let unmarked = || {
+        let computer = Computer::new();
+        computer.sign_in_here();
+        let dir = computer.folder().dir();
+        std::fs::remove_file(dir.join(".atlas-signed-in-here")).unwrap();
+        for settled in ["settings.json", ".atlas-copies-no-sign-in"] {
+            std::fs::write(dir.join(settled), "{}").unwrap();
+        }
+        (computer, dir)
+    };
+
+    let (computer, dir) = unmarked();
+    press(&computer).expect("the sign-in may begin");
+    assert!(!dir.join(".credentials.json").exists());
+
+    let computer = Computer::new();
+    computer.sign_in_here();
+    press(&computer).expect("the sign-in may begin");
+    assert!(computer.folder().dir().join(".credentials.json").exists());
+
+    let (computer, dir) = unmarked();
+    let elsewhere = computer.base.join("elsewhere");
+    std::fs::rename(&dir, &elsewhere).unwrap();
+    symlink(&elsewhere, &dir).unwrap();
+    assert!(press(&computer).unwrap_err().starts_with("sign-in-kept:"));
+    assert!(elsewhere.join(".credentials.json").exists());
+
+    let (computer, dir) = unmarked();
+    let allow = |mode| {
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    allow(0o500);
+    let answer = press(&computer);
+    allow(0o700);
+    assert!(answer.unwrap_err().starts_with("sign-in-kept:"));
+    assert!(dir.join(".credentials.json").exists());
+}
+
+/// An Anthropic Console sign-in lies outside Atlas's folder. It is named also where Atlas signed
+/// in too, since signing Atlas's out leaves the chats signed in; and after that press
 /// the answer is still "signed in", so nothing may say "signed out" from the deletion alone.
 #[test]
 fn signing_out_does_not_hide_that_the_computer_is_signed_in() {

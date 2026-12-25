@@ -212,3 +212,7 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
   ground, one page of lines, and a section per question. Built first: the chat's section with every state of slice 1, and Details,
   which took Check connection, the website and Remove. The section of the accounts new tasks open with comes with slice 2.
   Taken out: the setup steps, the logos, the page's introduction and the card that repeated the MCP tab.
+- 2026-12-25: with an Anthropic Console sign-in on the computer and a plan signed in inside Atlas, `claude` uses the plan. The row
+  had said that chats use the computer's and hid Sign out; it now says that the computer has one, and offers Sign out whenever Atlas's
+  folder holds a sign-in. A sign-in there without the mark asks for a sign-in also when the computer has its own, as the chats do, and the
+  press deletes it as a file too, on Windows and Linux as on the Mac.

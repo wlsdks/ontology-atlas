@@ -146,7 +146,7 @@
     "confirm": "Sign out",
     "doing": "Signing out…",
     "done": "Signed out. Your past chats were kept.",
-    "computer": "Chats use this computer's own sign-in, which Atlas can't sign out.",
+    "computer": "This computer has a Claude sign-in of its own, which Atlas can't sign out.",
     "doneComputer": "Atlas's own sign-in was deleted. Chats stay signed in through this computer's own sign-in.",
     "doneUnknown": "Atlas's own sign-in was deleted. Atlas could not check whether chats are still signed in some other way."
   }
