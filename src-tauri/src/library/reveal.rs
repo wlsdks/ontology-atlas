@@ -5,9 +5,9 @@
 )]
 
 use std::fs;
-use std::path::Path;
 
-use crate::vault::GrantedVault;
+use crate::coded_error::reveal_failure;
+use crate::vault::{GrantedVault, select_in_file_manager};
 
 use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 
@@ -19,24 +19,14 @@ pub async fn reveal_sources_folder(root_path: String) -> Result<(), String> {
 }
 
 pub(crate) fn reveal_sources_folder_blocking(root_path: &str) -> Result<(), String> {
-    sources_folder(root_path).map_err(crate::app_shell::reveal_failure)
+    sources_folder(root_path).map_err(reveal_failure)
 }
 
 fn sources_folder(root_path: &str) -> Result<(), String> {
     let target = GrantedVault::named(root_path)?.join(SOURCES_DIR);
     refuse_linked_folder(&target)?;
     fs::create_dir_all(&target).map_err(|err| err.to_string())?;
-    reveal_path(&target)
-}
-
-#[cfg(target_os = "macos")]
-fn reveal_path(path: &Path) -> Result<(), String> {
-    crate::app_shell::select_in_finder(path)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn reveal_path(path: &Path) -> Result<(), String> {
-    crate::app_shell::reveal_in_file_manager(path)
+    select_in_file_manager(&target)
 }
 
 /// Reveal, not open: the app never launches a program on the person's behalf.
@@ -50,7 +40,7 @@ pub(crate) fn reveal_vault_file_blocking(
     root_path: String,
     relative_path: String,
 ) -> Result<(), String> {
-    vault_file(&root_path, &relative_path).map_err(crate::app_shell::reveal_failure)
+    vault_file(&root_path, &relative_path).map_err(reveal_failure)
 }
 
 fn vault_file(root_path: &str, relative_path: &str) -> Result<(), String> {
@@ -58,7 +48,7 @@ fn vault_file(root_path: &str, relative_path: &str) -> Result<(), String> {
     if !path.is_file() {
         return Err("reveal target must be a file".into());
     }
-    reveal_path(&path)
+    select_in_file_manager(&path)
 }
 
 #[cfg(test)]

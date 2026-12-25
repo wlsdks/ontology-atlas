@@ -1325,4 +1325,23 @@ mod startup_tests {
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
     }
+
+    /// The plugin's reveal is called as a plain function, so this shows the Windows shell call
+    /// itself succeeds, by the file manager the root names. It opens a real Explorer window, so it runs
+    /// only on CI runners.
+    #[cfg(windows)]
+    #[test]
+    fn reveal_selects_a_real_vault_file_through_the_windows_shell_on_ci() {
+        if std::env::var_os("CI").is_none() {
+            return;
+        }
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-reveal-real");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("docs\\note.md"), "note").unwrap();
+        let vault = root.to_string_lossy().to_string();
+        crate::vault::launch::initialize(None, crate::FILE_BROWSER, |_| None);
+        let shown = crate::library::reveal::reveal_vault_file(vault, "docs\\note.md".into());
+        tauri::async_runtime::block_on(shown).unwrap();
+    }
 }

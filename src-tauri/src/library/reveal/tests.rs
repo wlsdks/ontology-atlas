@@ -49,22 +49,6 @@ fn reveal_refuses_a_url_or_a_program_before_the_shell() {
     }
 }
 
-/// The plugin's reveal is called as a plain function, so this shows the Windows shell call
-/// itself succeeds. It opens a real Explorer window, so it runs only on CI runners.
-#[cfg(windows)]
-#[test]
-fn reveal_selects_a_real_vault_file_through_the_windows_shell_on_ci() {
-    if std::env::var_os("CI").is_none() {
-        return;
-    }
-    let root_temp = tempfile::tempdir().expect("a temporary folder");
-    let root = root_temp.path().join("atlas-reveal-real");
-    fs::create_dir_all(root.join("docs")).unwrap();
-    fs::write(root.join("docs\\note.md"), "note").unwrap();
-    let vault = root.to_string_lossy().to_string();
-    reveal_vault_file_blocking(vault, "docs\\note.md".into()).unwrap();
-}
-
 /// On every platform an absolute path and a folder stop before the file manager is called.
 #[test]
 fn reveal_refuses_an_absolute_path_and_a_folder_before_the_shell() {

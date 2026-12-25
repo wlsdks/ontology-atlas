@@ -23,7 +23,7 @@ pub(super) fn open(folder: &Path) -> Result<(), String> {
     (of_the_launch()?.open)(folder)
 }
 
-pub(super) fn select(folder: &Path) -> Result<(), String> {
+pub fn select(folder: &Path) -> Result<(), String> {
     (of_the_launch()?.select)(folder)
 }
 

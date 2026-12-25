@@ -518,7 +518,6 @@ edges = [
   "jev -> blocking",
   "jev -> llm",
   "jev -> secrets",
-  "library -> app_shell",
   "library -> blocking",
   "library -> project_source",
   "llm -> blocking",
