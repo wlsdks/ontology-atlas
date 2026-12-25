@@ -15,6 +15,8 @@ const DEFAULT_STEP_TIMEOUT_MS = 90_000;
 // Windows runner that alone passed 8 seconds, so a different case was cut each run. A server that
 // truly hangs still fails here.
 const EXIT_GRACE_MS = 30_000;
+/** For a program the server left behind that still holds its output open. */
+const OUTPUT_GRACE_MS = 2_000;
 const SNAPSHOT_FD = 198;
 
 function revisionOfFile(file) {
@@ -144,6 +146,9 @@ export async function runSession({ server, steps, env, cwd, vaultPath, handshake
     });
   });
   const closePromise = new Promise((resolve) => child.on('close', resolve));
+  // `exit` can come before the last output is read; `close` comes after it.
+  const outputRead = exitPromise.then(() =>
+    Promise.race([closePromise, new Promise((resolve) => setTimeout(resolve, OUTPUT_GRACE_MS))]));
   child.stdin.on('error', () => {
     stdinOpen = false;
   });
@@ -203,15 +208,10 @@ export async function runSession({ server, steps, env, cwd, vaultPath, handshake
         clearTimeout(timer);
         resolve(received);
       });
-      exitPromise.then(() => {
-        // Give already-read output a turn to arrive before calling the wait failed.
-        setTimeout(() => {
-          if (waiters.get(key)) {
-            waiters.delete(key);
-            clearTimeout(timer);
-            resolve(null);
-          }
-        }, 50);
+      outputRead.then(() => {
+        if (!waiters.delete(key)) return;
+        clearTimeout(timer);
+        resolve(null);
       });
     });
 
@@ -371,7 +371,7 @@ export async function runSession({ server, steps, env, cwd, vaultPath, handshake
   const exit = await exitPromise;
   clearTimeout(timer);
   const forced = exit.signal === 'SIGKILL' && !steps.some((step) => step.$ === 'kill');
-  await Promise.race([closePromise, new Promise((resolve) => setTimeout(resolve, 2000))]);
+  await outputRead;
   if (stdoutBuffer.length > 0) {
     const { text, bytes } = decodeLine(stdoutBuffer);
     serverMessages.push({ kind: 'unterminated', raw: text, bytes });
