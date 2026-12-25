@@ -55,7 +55,7 @@ pub(crate) const REPLY_CHAR_CAP: usize = 6_000;
 /// longest body a write may leave (24,576 bytes), twice over for what JSON escapes, and the rest.
 pub(crate) const REVISION_REPLY_CHAR_CAP: usize = 2 * 24_576 + REPLY_CHAR_CAP;
 const REVISION_LENGTH: usize = 16;
-/// A protocol line longer than this ends the child, as `gray_area/rpc.rs` does.
+/// A protocol line longer than this ends the child, as `gray-area/src/rpc.rs` does.
 const MAX_RPC_LINE: u64 = 8 * 1024 * 1024;
 /// The first start can be slow while macOS checks the program's signature.
 const START_DEADLINE: Duration = Duration::from_secs(30);

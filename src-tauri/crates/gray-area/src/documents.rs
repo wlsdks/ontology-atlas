@@ -7,7 +7,7 @@ use vault_document::{LoadedDocument, lead_paragraph};
 
 use super::scope::digest;
 use super::string;
-use crate::rfc3339::{Timestamp, now_text};
+use rfc3339_time::{Timestamp, now_text};
 
 pub(super) struct ReadDocument {
     pub row: Value,

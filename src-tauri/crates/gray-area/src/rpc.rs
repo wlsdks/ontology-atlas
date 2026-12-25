@@ -19,7 +19,7 @@ pub(crate) struct EvidenceReader {
 impl EvidenceReader {
     pub(crate) fn start(
         vault: &Path,
-        snapshot: &crate::gray_area::scope::SourceObservation,
+        snapshot: &crate::scope::SourceObservation,
     ) -> Result<Self, String> {
         let binary = machine_calls::bundled_server::resolve_bundled_binary()
             .map_err(|_| "reader_unavailable")?;
@@ -28,7 +28,7 @@ impl EvidenceReader {
         #[cfg(not(unix))]
         let _ = &snapshot_file;
         let mut command = Command::new(&binary);
-        crate::child_process::no_console::hide_console(&mut command);
+        machine_calls::no_console::hide_console(&mut command);
         command.current_dir(binary.parent().ok_or("reader_unavailable")?);
         command
             .env_clear()
@@ -42,7 +42,7 @@ impl EvidenceReader {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         #[cfg(unix)]
-        crate::system_calls::unix::pass_descriptor_as(&mut command, snapshot_file, 198);
+        crate::system_calls::pass_descriptor_as(&mut command, snapshot_file, 198);
         let mut child = command
             .spawn()
             .map_err(|_| "reader_unavailable".to_string())?;
@@ -147,7 +147,7 @@ impl Drop for EvidenceReader {
 
 fn snapshot_descriptor(
     source: &Path,
-    snapshot: &crate::gray_area::scope::SourceObservation,
+    snapshot: &crate::scope::SourceObservation,
 ) -> Result<std::fs::File, String> {
     #[cfg(unix)]
     {

@@ -501,7 +501,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
         ("src/connectors.rs", "use git_calls as calls;", "git_calls"),
         ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
         (
-            "src/gray_area.rs",
+            "src/organization.rs",
             "use git_review::code_dates;",
             "git_review",
         ),
@@ -526,7 +526,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "agent_harness",
         ),
         (
-            "src/gray_area/rpc.rs",
+            "src/organization/hand.rs",
             "use vault_agent::vault_agent_tools::AgentFolder;",
             "vault_agent",
         ),
@@ -534,6 +534,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "src/acp/session/fix_scope.rs",
             "use workarounds::fix_worktree::located;",
             "workarounds",
+        ),
+        (
+            "src/connectors.rs",
+            "use gray_area::commands::read_gray_area_evidence;",
+            "gray_area",
         ),
     ] {
         only(

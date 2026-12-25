@@ -4,7 +4,7 @@
 
 use super::rpc::InputNamespace;
 use super::scope::{collect_markdown, note_text};
-use crate::vault::GrantedVault;
+use granted_vault::GrantedVault;
 use ontology_graph::{IdentityFault, compile};
 use serde::Serialize;
 use std::collections::BTreeMap;

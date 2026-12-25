@@ -16,8 +16,6 @@ pub(crate) use repo::find_repo_root;
 /// The top of the worktree around a vault, for a caller that asks every other second: it looks for
 /// `.git` on the way up and starts no Git.
 pub(crate) use repo::top_without_git;
-/// Whether a connected code folder is still the one that was connected.
-pub(crate) use repo::verify_identity;
 /// The repository a folder is in, looked for until the caller ends it; no repository and one Atlas
 /// does not read are told apart.
 pub(crate) use repo::{RepositoryAround, locate_repository};
@@ -60,12 +58,6 @@ pub(crate) use code_sources::can_be_committed;
 pub(crate) use git_review::FolderHistory;
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
 pub(crate) use git_review::KeptDates;
-/// The first line of each of a few commits.
-pub(crate) use git_review::git_recheck_causes;
-/// What changed in cited files since a commit, without the lines a person must not see.
-pub(crate) use git_review::{RecheckDiffRequest, git_recheck_diffs};
-/// When each of a few notes, or of a connected folder's files, last changed, for one question.
-pub(crate) use git_review::{code_dates, note_dates};
 
 // Which branch does work land on? Each function takes the caller's own way to read Git.
 
@@ -80,8 +72,6 @@ pub(crate) use base_line::base_reference;
 
 /// One local change, with a run that was ended on the way told apart from one Git refused.
 pub(crate) use changed::{Changed, changed};
-/// A read of a connected source, for the modules that measure one.
-pub(crate) use git_calls::source_run::run_source_git;
 /// The indexes the app keeps for the questions its pages repeat, and how it lets all of them go.
 pub(crate) use kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes};
 /// Whether the folder of a refused read is a repository Git cannot read, or none.

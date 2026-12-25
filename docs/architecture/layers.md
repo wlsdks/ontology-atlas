@@ -342,7 +342,7 @@ built. The names are working names, settled as each leaves.
 | `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
 | `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
 | `agent-hosting` | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
-| `gray-area` | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
+| `gray-area` (left) | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
 | `automations` | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
 

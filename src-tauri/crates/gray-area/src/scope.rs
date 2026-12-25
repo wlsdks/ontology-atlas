@@ -1,13 +1,13 @@
-use crate::lower_hex::lower_hex;
+use confined_files::hex_digest;
 use serde_json::Value;
 
-use crate::vault::{GrantedSource, GrantedVault};
+use granted_vault::{GrantedSource, GrantedVault};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn digest(bytes: &[u8]) -> String {
-    format!("sha256:{}", lower_hex(&Sha256::digest(bytes)))
+    format!("sha256:{}", hex_digest(&Sha256::digest(bytes)))
 }
 
 pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
@@ -33,16 +33,16 @@ pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
     if let Some(head) = head_commit(vault)? {
         hash.update(head);
     }
-    Ok(format!("sha256:{}", lower_hex(&hash.finalize())))
+    Ok(format!("sha256:{}", hex_digest(&hash.finalize())))
 }
 
 /// The commit the repository around `folder` stands at, `None` outside Git.
 fn head_commit(folder: &Path) -> Result<Option<Vec<u8>>, String> {
     let unread = |_| "git_unavailable".to_string();
-    let Some(root) = crate::git::find_repo_root(folder).map_err(unread)? else {
+    let Some(root) = git_calls::repo::find_repo_root(folder).map_err(unread)? else {
         return Ok(None);
     };
-    crate::run_source_git(&root, &["rev-parse", "HEAD"])
+    git_calls::source_run::run_source_git(&root, &["rev-parse", "HEAD"])
         .map(Some)
         .map_err(unread)
 }
@@ -221,7 +221,7 @@ fn observe_with_exclusions(
         excluded_roots,
         limits,
     };
-    let handle = crate::confined_files::open_absolute_directory_no_follow(root)
+    let handle = confined_files::folder_entries::open_absolute_directory_no_follow(root)
         .map_err(|_| "source_unavailable")?;
     capture_directory(&handle, Path::new(""), 0, &mut result)?;
     result.entries.sort_by(|a, b| a.path.cmp(&b.path));
@@ -241,7 +241,7 @@ fn observe_with_exclusions(
     hash.update(serde_json::to_vec(&result.excluded).map_err(|_| "source_unavailable")?);
     hash.update([u8::from(result.limited)]);
     hash.update(serde_json::to_vec(&result.ignored_names).map_err(|_| "source_unavailable")?);
-    result.fingerprint = format!("sha256:{}", lower_hex(&hash.finalize()));
+    result.fingerprint = format!("sha256:{}", hex_digest(&hash.finalize()));
     Ok(result)
 }
 #[cfg(unix)]
@@ -347,7 +347,7 @@ fn capture_directory(
     }
     let meta = handle.metadata().map_err(|_| "source_unavailable")?;
     let listing =
-        crate::directory_handles::entry_names(handle).map_err(|_| "source_unavailable")?;
+        confined_files::directory_handles::entry_names(handle).map_err(|_| "source_unavailable")?;
     let mut names = admitted_names(listing, relative, result)?;
     names.sort();
     result.entries.push(SnapshotEntry {
@@ -368,7 +368,7 @@ fn capture_directory(
             break;
         }
         let name_c = std::ffi::CString::new(name.as_bytes()).map_err(|_| "source_unavailable")?;
-        let info = crate::directory_handles::entry_facts_at(handle, name_c.as_c_str())
+        let info = confined_files::directory_handles::entry_facts_at(handle, name_c.as_c_str())
             .map_err(|_| "source_changed_during_read")?;
         let kind = match info.kind {
             rustix::fs::FileType::Directory => "directory",
@@ -390,7 +390,7 @@ fn capture_directory(
             continue;
         }
         if kind == "directory" || kind == "file" {
-            use crate::directory_handles::{FolderOpening, open_file_at, open_folder_at};
+            use confined_files::directory_handles::{FolderOpening, open_file_at, open_folder_at};
             let file = if kind == "directory" {
                 open_folder_at(handle, name_c.as_c_str(), FolderOpening::Listable)
             } else {

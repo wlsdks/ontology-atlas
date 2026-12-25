@@ -13,10 +13,8 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 use ::confined_files::directory_handles;
-#[cfg(unix)]
-use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use atlas_contract::coded_error;
@@ -58,7 +56,6 @@ mod compositions;
 mod connectors;
 mod features;
 mod git;
-mod gray_area;
 mod harness_conflicts;
 mod llm;
 mod lower_hex {
@@ -101,7 +98,6 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use git::run_source_git;
 use vault::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
@@ -841,9 +837,9 @@ pub fn run() {
             library::file_hashing::hash_vault_files,
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
-            gray_area::read_gray_area_evidence,
-            gray_area::preview_gray_area_scope,
-            gray_area::check_gray_area_evidence,
+            gray_area::commands::read_gray_area_evidence,
+            gray_area::commands::preview_gray_area_scope,
+            gray_area::commands::check_gray_area_evidence,
             library::source_picker::pick_source_files,
             library::note_vault::pick_note_vault,
             library::note_vault::scan_note_vault,

@@ -85,6 +85,7 @@ members = [
   "crates/connected-code",
   "crates/git-calls",
   "crates/git-review",
+  "crates/gray-area",
   "crates/source-library",
   "crates/vault-archives",
   "crates/agent-harness",
@@ -328,6 +329,8 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # What the Git screens and Changes show, and what a press does to a repository; `src/git.rs` lends it.
 git-review = { path = "crates/git-review" }
+# Whether the chosen documents still say what the connected code does; the root alone names it.
+gray-area = { path = "crates/gray-area" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
 # The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
@@ -377,8 +380,6 @@ answer-format = { path = "crates/answer-format" }
 name-match = { path = "crates/name-match" }
 # The rules of a map check (`src/automations/map_check.rs`), which `validate_vault` answers with too.
 vault-validation = { path = "crates/vault-validation" }
-# Whether a map's documents compile, before Gray area keeps one (`src/gray_area/left_out.rs`).
-ontology-graph = { path = "crates/ontology-graph" }
 # The rows of each open folder and the messages that carry them (`open_vault/session.rs`).
 open-folder = { path = "crates/open-folder" }
 # The questions the screens ask of the folder held (`src/open_vault/`): a workspace crate over crates

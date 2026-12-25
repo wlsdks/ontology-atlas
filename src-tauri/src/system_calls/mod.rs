@@ -8,5 +8,5 @@
 pub(crate) mod environment;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 pub(crate) mod unix;
