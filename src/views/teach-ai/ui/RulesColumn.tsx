@@ -22,6 +22,10 @@ import { useSignedLine } from './use-rule-words';
 const LINK = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });
 const PART = 'border-b border-[color:var(--color-divider)] py-3.25 last:border-b-0';
 
+/** A rule across the page: its name at the left of its words. */
+const ACROSS = 'grid grid-cols-[10rem_minmax(0,1fr)] gap-x-6';
+const ACROSS_NAME = 'min-w-0 break-words text-body leading-body-lg text-[color:var(--color-text-tertiary)]';
+
 const ADD = { kind: 'add' } as const;
 const ADD_KEY = draftKey(ADD);
 
@@ -37,47 +41,79 @@ export function useRulesHeading(work: JobWork): string {
   return count > 0 ? t('rules.count', { count }) : t('rules.heading');
 }
 
-/** What was settled, in the person's words, the newest first; each is pressed to correct it in its place. */
-export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
+/** How the rules stand: beside a case, with no case open there, or across the page of a job at rest. */
+type Look = 'beside' | 'alone' | 'across';
+
+export interface RulesProps {
   work: JobWork;
   signing: Signing;
   change: ChangeWork;
   rules: Pick<KeepRules, 'keep' | 'writeAgain' | 'undo' | 'last'>;
-  /** No case is open beside them. */
-  isAlone: boolean;
+  look: Look;
+  /** The keep of an open panel is the page's one filled press. */
+  leads: boolean;
   focus: FocusIntent;
-}) {
+}
+
+/** The name of the rules, which the focus goes to when a press took its own place away. */
+export function RulesName({ work }: { work: JobWork }) {
+  return <h3 id={RULES_HEADING_ID} tabIndex={-1} className={cn(SECTION_WORD, 'w-fit tabular-nums', FOCUS_RING)}>{useRulesHeading(work)}</h3>;
+}
+
+// A file that cannot be read takes no rule.
+const canAdd = (work: JobWork) => work.jobPath === null || work.file !== 'unreadable';
+
+export function AddRule({ work, change, focus, className }: Pick<RulesProps, 'work' | 'change' | 'focus'> & { className?: string }) {
   const t = useTranslations('teachAi');
-  const heading = useRulesHeading(work);
-  const openFile = useOpenFile();
-  const [failure, setFailure] = useState<string | null>(null);
-  const isKept = work.jobPath !== null;
-  // A file that cannot be read takes no rule.
-  const canAdd = !(isKept && work.file === 'unreadable');
   const isAdding = work.panel?.kind === 'add';
+  if (!canAdd(work)) return null;
+  return <button ref={focus.target(ADD_KEY)} type="button" aria-expanded={isAdding} aria-controls="teach-add" onClick={() => change((now) => ({ ...now, panel: isAdding ? null : ADD }))} data-testid="teach-add-rule" className={className}>{t('rules.add')}</button>;
+}
+
+/** What was settled, in the person's words, the newest first; each is pressed to correct it in its place. */
+export function RulesColumn(props: RulesProps) {
+  return (
+    <section aria-labelledby={RULES_HEADING_ID} data-testid="teach-rules" className="min-w-0">
+      <div className="flex items-baseline justify-between gap-4">
+        <RulesName work={props.work} />
+        <AddRule {...props} className={LINK} />
+      </div>
+      <Rules {...props} />
+    </section>
+  );
+}
+
+/** The rule of this job kept last, while it can be taken back, and the press that does. */
+export function lastOf(work: JobWork, rules: Pick<KeepRules, 'last' | 'undo'>) {
   const last = rules.last?.workId === work.id ? rules.last : null;
-  const sorted = [...standingRules(work)].sort((a, b) => Number(a.isJobSentence) - Number(b.isJobSentence) || b.number - a.number);
   const undoLast = () => {
     if (!last) return;
     // The press goes with the rule, and the question that comes back is not to catch the focus.
     document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
     void rules.undo(last);
   };
+  return { last, undoLast };
+}
+
+/** The rules under their name, with what is wrong with their file. Across the page the job's sentence stands elsewhere. */
+export function Rules({ work, signing, change, rules, look, leads, focus }: RulesProps) {
+  const t = useTranslations('teachAi');
+  const openFile = useOpenFile();
+  const [failure, setFailure] = useState<string | null>(null);
+  const isKept = work.jobPath !== null;
+  const { last, undoLast } = lastOf(work, rules);
+  const sorted = standingRules(work).filter((rule) => look !== 'across' || !rule.isJobSentence).sort((a, b) => Number(a.isJobSentence) - Number(b.isJobSentence) || b.number - a.number);
   // The key presses the Undo that stands on this page, never an act of another screen.
   useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire: undoLast, disabled: last === null }]);
   const notRead = work.rules?.notRead ?? [];
   const told = failure !== null && (!isKept || work.file !== 'there') ? <div className="pt-2"><KeepFailure why={failure} /></div> : null;
   return (
-    <section aria-labelledby={RULES_HEADING_ID} data-testid="teach-rules" className="min-w-0">
-      <div className="flex items-baseline justify-between gap-4">
-        <h3 id={RULES_HEADING_ID} tabIndex={-1} className={cn(SECTION_WORD, 'w-fit tabular-nums', FOCUS_RING)}>{heading}</h3>
-        {canAdd ? <button ref={focus.target(ADD_KEY)} type="button" aria-expanded={isAdding} aria-controls="teach-add" onClick={() => change((now) => ({ ...now, panel: isAdding ? null : ADD }))} data-testid="teach-add-rule" className={LINK}>{t('rules.add')}</button> : null}
-      </div>
-      <RowDisclosure open={canAdd && isAdding} id="teach-add" className={cn('pt-2 pb-3.25', FIELD_GROUND)}>
+    <>
+      <RowDisclosure open={canAdd(work) && work.panel?.kind === 'add'} id="teach-add" className={cn('pt-2 pb-3.25', FIELD_GROUND)}>
         <AnswerPanel
           subject={ADD_KEY}
           takesFocus
-          leads
+          leads={leads}
           isTitled={false}
           title={t('rules.add')}
           placeholder={t('rules.addPlaceholder')}
@@ -114,7 +150,8 @@ export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
             signing={signing}
             change={change}
             keep={rules.keep}
-            isAlone={isAlone}
+            look={look}
+            leads={leads}
             focus={focus}
             onUndo={rule.number === last?.rule ? undoLast : null}
           />
@@ -128,76 +165,129 @@ export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
         </div>
       )}
       {notRead.length > 0 ? <UnreadParts parts={notRead} jobPath={work.jobPath!} /> : null}
-    </section>
+    </>
   );
 }
 
-function Rule({ rule, work, signing, change, keep, isAlone, focus, onUndo }: {
+interface RuleProps extends Pick<RulesProps, 'work' | 'signing' | 'change' | 'leads' | 'focus'> {
   rule: JobEntry;
-  work: JobWork;
-  signing: Signing;
-  change: ChangeWork;
   keep: KeepRules['keep'];
-  isAlone: boolean;
-  focus: FocusIntent;
-  /** For the rule kept last, while it can be taken back. */
-  onUndo: (() => void) | null;
-}) {
+}
+
+const CORRECT = 'flex-none text-label leading-label text-[color:var(--color-text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+
+/** The rule as it is pressed to be corrected, and whether its panel is open in its place. */
+function useCorrecting({ rule, work, change, focus }: Pick<RuleProps, 'rule' | 'work' | 'change' | 'focus'>) {
   const t = useTranslations('teachAi');
-  const signed = useSignedLine();
   const panel = { kind: 'correct', rule: rule.number } as const;
-  const key = draftKey(panel);
-  const isOpen = work.panel?.kind === 'correct' && work.panel.rule === rule.number;
-  const about = rule.isJobSentence ? t('rules.first') : blankLabel(rule.about);
+  return {
+    isOpen: work.panel?.kind === 'correct' && work.panel.rule === rule.number,
+    press: {
+      ref: focus.target(draftKey(panel)),
+      type: 'button',
+      'aria-label': t('rules.correctOne', { words: rule.words }),
+      'aria-expanded': false,
+      onClick: () => change((now) => ({ ...now, panel })),
+    } as const,
+  };
+}
+
+/** Where a rule is corrected, in its place. */
+function CorrectRule({ rule, work, signing, change, keep, leads, focus, isOpen, className }: RuleProps & { isOpen: boolean; className?: string }) {
+  const t = useTranslations('teachAi');
+  const key = draftKey({ kind: 'correct', rule: rule.number });
   const close = () => {
     change((now) => ({ ...now, panel: null }));
     focus.focus(key);
   };
   return (
-    <li data-testid="teach-rule" className={cn(PART, 'relative')}>
-      {isOpen ? (
-        <p className={cn(TERTIARY, 'flex items-baseline justify-between gap-2.5')}>
-          <span className="min-w-0 break-words">{about}</span>
-          {rule.day ? <span className="flex-none tabular-nums">{signed(rule).line}</span> : null}
-        </p>
-      ) : (
-        <button
-          ref={focus.target(key)}
-          type="button"
-          aria-label={t('rules.correctOne', { words: rule.words })}
-          aria-expanded={false}
-          onClick={() => change((now) => ({ ...now, panel }))}
-          className={cn('group block w-full rounded-micro text-left', FOCUS_RING)}
-        >
-          <span className={cn(TERTIARY, 'flex items-baseline gap-2.5')}>
-            <span className="min-w-0 flex-1 break-words">{about}</span>
-            <span aria-hidden className="flex-none text-[color:var(--color-text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100">{t('rules.correct')}</span>
-            {/* Room for the press that stands over it. */}
-            {onUndo ? <span aria-hidden className="invisible flex-none">{t('undo.press')}</span> : null}
+    <RowDisclosure open={isOpen} id={`teach-correct-${rule.number}`} className={cn(className, FIELD_GROUND)}>
+      <AnswerPanel
+        subject={key}
+        takesFocus
+        leads={leads}
+        isTitled={false}
+        title={rule.question ?? t('wrong.question')}
+        placeholder={t('ask.placeholder')}
+        words={work.drafts[key] ?? rule.words}
+        onWords={(words) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }))}
+        standing={{ words: rule.words, decidedBy: rule.decidedBy }}
+        named={work.deciders[key] ?? null}
+        onNamed={(name) => change((now) => withDecider(now, key, name))}
+        signing={signing}
+        onKeep={(words, by) => keep(work.id, { kind: 'correct', rule, words, settled: { words }, typed: words }, by)}
+        onDiffers={rule.question === null ? undefined : (words, by, typed) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs', typed }, by)}
+        onCancel={close}
+      />
+    </RowDisclosure>
+  );
+}
+
+/** The job's own sentence, large, over what is handed over. */
+export function JobSentence(props: RuleProps) {
+  const t = useTranslations('teachAi');
+  const { isOpen, press } = useCorrecting(props);
+  return (
+    <div className="min-w-0">
+      {isOpen ? null : (
+        <button {...press} data-testid="teach-sentence" className={cn('group relative -mx-2 -my-1 block w-[calc(100%+1rem)] rounded-micro px-2 py-1 text-left', FOCUS_RING)}>
+          <span className="relative block whitespace-pre-line pr-14 text-pretty text-title leading-title text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
+            {props.rule.words}
+            <span aria-hidden className={cn(CORRECT, 'absolute top-1 right-0')}>{t('rules.correct')}</span>
           </span>
-          <span className={cn('mt-0.75 block whitespace-pre-line text-pretty text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]', isAlone ? 'text-body-lg leading-body-lg' : 'text-body leading-body')}>{rule.words}</span>
         </button>
       )}
-      {onUndo && !isOpen ? <button type="button" onClick={onUndo} data-testid="teach-undo" className={cn(LINK, 'absolute top-2.25 right-0')}>{t('undo.press')}</button> : null}
-      <RowDisclosure open={isOpen} id={`teach-correct-${rule.number}`} className={cn('pt-1', FIELD_GROUND)}>
-        <AnswerPanel
-          subject={key}
-          takesFocus
-          leads
-          isTitled={false}
-          title={rule.question ?? t('wrong.question')}
-          placeholder={t('ask.placeholder')}
-          words={work.drafts[key] ?? rule.words}
-          onWords={(words) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }))}
-          standing={{ words: rule.words, decidedBy: rule.decidedBy }}
-          named={work.deciders[key] ?? null}
-          onNamed={(name) => change((now) => withDecider(now, key, name))}
-          signing={signing}
-          onKeep={(words, by) => keep(work.id, { kind: 'correct', rule, words, settled: { words }, typed: words }, by)}
-          onDiffers={rule.question === null ? undefined : (words, by, typed) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs', typed }, by)}
-          onCancel={close}
-        />
-      </RowDisclosure>
+      <CorrectRule {...props} isOpen={isOpen} />
+    </div>
+  );
+}
+
+function Rule({ look, onUndo, ...props }: RuleProps & {
+  look: Look;
+  /** For the rule kept last, while it can be taken back. */
+  onUndo: (() => void) | null;
+}) {
+  const t = useTranslations('teachAi');
+  const signed = useSignedLine();
+  const { rule } = props;
+  const { isOpen, press } = useCorrecting(props);
+  const about = rule.isJobSentence ? t('rules.first') : blankLabel(rule.about);
+  const isAcross = look === 'across';
+  const correct = <span aria-hidden className={CORRECT}>{t('rules.correct')}</span>;
+  // Room for the press that stands over it.
+  const undoRoom = onUndo ? <span aria-hidden className="invisible flex-none text-label leading-label">{t('undo.press')}</span> : null;
+  const signature = rule.day ? <span className="flex-none tabular-nums">{signed(rule).line}</span> : null;
+  const words = <span className={cn('block whitespace-pre-line text-pretty text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]', isAcross ? 'min-w-0 flex-1' : 'mt-0.75', look === 'beside' ? 'text-body leading-body' : 'text-body-lg leading-body-lg')}>{rule.words}</span>;
+  return (
+    <li data-testid="teach-rule" className={cn(PART, 'relative', isAcross && ACROSS)}>
+      {isOpen ? (
+        isAcross ? <p className={ACROSS_NAME}>{about}<span className={cn(TERTIARY, 'block pt-0.5')}>{signature}</span></p> : (
+          <p className={cn(TERTIARY, 'flex items-baseline justify-between gap-2.5')}>
+            <span className="min-w-0 break-words">{about}</span>
+            {signature}
+          </p>
+        )
+      ) : isAcross ? (
+        <button {...press} className={cn('group col-span-2 items-baseline rounded-micro text-left', ACROSS, FOCUS_RING)}>
+          <span className={ACROSS_NAME}>{about}</span>
+          <span className="flex min-w-0 items-baseline gap-2.5">
+            {words}
+            {correct}
+            {undoRoom}
+          </span>
+        </button>
+      ) : (
+        <button {...press} className={cn('group block w-full rounded-micro text-left', FOCUS_RING)}>
+          <span className={cn(TERTIARY, 'flex items-baseline gap-2.5')}>
+            <span className="min-w-0 flex-1 break-words">{about}</span>
+            {correct}
+            {undoRoom}
+          </span>
+          {words}
+        </button>
+      )}
+      <div className={cn(isAcross && 'col-start-2 min-w-0')}><CorrectRule {...props} isOpen={isOpen} className={isAcross ? undefined : 'pt-1'} /></div>
+      {onUndo && !isOpen ? <button type="button" onClick={onUndo} data-testid="teach-undo" className={cn(LINK, 'absolute right-0', isAcross ? 'top-3' : 'top-2.25')}>{t('undo.press')}</button> : null}
     </li>
   );
 }

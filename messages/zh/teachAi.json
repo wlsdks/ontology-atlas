@@ -44,6 +44,7 @@
     "count": "已定规则 {count}",
     "first": "最初写的话",
     "add": "添加规则",
+    "none": "还没有。AI 会先编出事例试做，再把不知道的问你。",
     "addPlaceholder": "例如：不满 50 元收 3 元配送费",
     "addedAbout": "自己添加的规则",
     "correct": "修改",
@@ -97,7 +98,9 @@
   "case": {
     "label": "事例",
     "placeholder": "把收到的内容或笔记原样粘贴到这里",
+    "placeholderRest": "把收到的内容或笔记原样粘贴到这里。\n答案只会显示在这个页面。",
     "run": "交给 AI",
+    "refused": "没能交给 AI。你写的内容还在。",
     "split": "含空行的文字",
     "one": "一件",
     "many": "分成 {count} 件",
@@ -192,6 +195,7 @@
   },
   "talk": {
     "press": "在对话中交办",
+    "pressFile": "文件请在对话中交办",
     "when": "有表格等文件时",
     "name": "对话",
     "unsent": "未发送",

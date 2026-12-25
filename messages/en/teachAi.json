@@ -44,6 +44,7 @@
     "count": "Rules {count}",
     "first": "First description",
     "add": "Add a rule",
+    "none": "None yet. The AI makes up cases, tries them first, and asks what it doesn't know.",
     "addPlaceholder": "For example: under $50, delivery is $3",
     "addedAbout": "Added by hand",
     "correct": "Correct",
@@ -97,7 +98,9 @@
   "case": {
     "label": "Cases",
     "placeholder": "Paste what you received, or your notes",
+    "placeholderRest": "Paste what you received, or your notes.\nThe answer appears only on this page.",
     "run": "Run",
+    "refused": "It could not be handed over. Your text is kept.",
     "split": "Text with blank lines",
     "one": "One case",
     "many": "Split into {count}",
@@ -192,6 +195,7 @@
   },
   "talk": {
     "press": "Hand over in a conversation",
+    "pressFile": "Hand over a file in a conversation",
     "when": "For a file, such as a spreadsheet",
     "name": "Conversation",
     "unsent": "Not sent",
