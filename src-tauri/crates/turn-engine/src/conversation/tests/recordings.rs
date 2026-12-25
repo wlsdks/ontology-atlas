@@ -293,7 +293,7 @@ fn call_told(call: &CallRow) -> Value {
         CallState::Pending => "pending",
         CallState::InProgress => "in_progress",
         CallState::Completed => "completed",
-        CallState::Failed => "failed",
+        CallState::Failed | CallState::Refused => "failed",
         CallState::Cancelled => "cancelled",
         CallState::Interrupted => "interrupted",
         CallState::Other { word } => word,

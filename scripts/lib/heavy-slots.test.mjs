@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  acquireSlot, commandName, defaultSlotCount, heavyCommandLine, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
+  acquireSlot, commandName, heavyCommandLine, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
   whoLines,
 } from './heavy-slots.mjs';
 
@@ -26,16 +26,16 @@ const leasing = (directory, extra = {}) => ({ PATH: process.env.PATH, HOME: proc
 
 describe('how many slots', () => {
   it('gives one slot per eight cores, at least one, and takes a positive override', () => {
-    assert.deepEqual([1, 8, 12, 16, 18, 24].map(defaultSlotCount), [1, 1, 1, 2, 2, 3]);
-    assert.equal(slotCount({}, 18), 2);
-    assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: '5' }, 18), 5);
-    for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }, 24), 3);
+    assert.equal(slotCount({}), 1);
+    assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: '5' }), 5);
+    for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }), 1);
   });
 });
 
 describe('what one step may start at once', () => {
-  it('gives every runner two thirds of the cores divided by the slots and nextest twice that, keeps a number the caller set, and leaves CI alone', () => {
+  it('gives every runner a third of the cores, less beside more than one other, and nextest twice that, keeps a number the caller set, and leaves CI alone', () => {
     assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '6', NEXTEST_TEST_THREADS: '12', RUST_TEST_THREADS: '6', VITEST_MAX_WORKERS: '6' });
+    for (const slots of ['1', '2']) assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: slots }, 18).CARGO_BUILD_JOBS, '6', 'a slot alone is given no more');
     assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '3' }, 18).CARGO_BUILD_JOBS, '4');
     assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '40' }, 18).CARGO_BUILD_JOBS, '2');
     assert.equal(shareOfMachine({ CARGO_BUILD_JOBS: '4' }, 18).CARGO_BUILD_JOBS, undefined);

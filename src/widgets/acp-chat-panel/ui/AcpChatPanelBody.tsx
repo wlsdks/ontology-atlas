@@ -86,7 +86,7 @@ import {
   stoppedTurnOf,
   turnClockPhaseOf,
 } from './chat-panel/turn/turn-state';
-import { useSignedInOnAgents } from './chat-panel/use-sign-in-elsewhere';
+import { useSignedInOnAgents, useTellsOfSignIn } from './chat-panel/use-sign-in-elsewhere';
 import { useReturnedQuestion } from './chat-panel/composer/use-returned-question';
 import { useTurnClock, useTurnSilence } from './chat-panel/turn/use-turn-timing';
 import { useTurnEnd } from './chat-panel/turn/use-turn-end';
@@ -544,6 +544,7 @@ export function AcpChatPanelBody({
   }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, seatedRequest, selectedConcept, sendRequest, sessionStatus, setDraft]);
 
   const busy = status === 'thinking';
+  useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
   const toolPicker = answererPicker({
     value: toolPickerValue,

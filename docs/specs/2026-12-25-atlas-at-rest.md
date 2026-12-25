@@ -92,7 +92,7 @@ One day, with an 8 or 16 GB Mac beside the owner's if there is one. Nothing is s
 2. **Closed is as light as never opened.** Given a window with 2,000 documents, when it is closed and 60 s pass, then the first row holds, and opening it again shows the same place and the same unsent words. *The same run, new.*
 3. **At work.** Given three sessions that work for 10 minutes and stop twice each, then the second row holds and each wait shows within 12 s. *Scripted sessions, new.*
 4. **A schedule still runs.** Given a schedule due in 5 minutes and no window, then it runs within a minute of its time and the first row holds 60 s later. *Built app, new.*
-5. **It cannot creep back.** The release check on `macos-15` starts the built app at rest and stops the release over 60 MB, over 0.1% or with a WebKit process; a test on every pull request fails when the start at login makes a page or adds a fixed clock.
+5. **It cannot creep back.** From the pull request that ships staying on, the release check on `macos-15` starts the built app at rest and stops the release over 60 MB, over 0.1% or with a WebKit process; a test on every pull request fails when the start at login makes a page or adds a fixed clock.
    The full table runs on the owner's Mac before a release, as the other budgets do. *New rows in `scripts/perf/budgets.json`.*
 
 ## Risks
@@ -116,3 +116,6 @@ None open. The owner set the aim on 2026-12-25; the figures come back to the own
 - 2026-12-25: slice 0 read ([figures](../research/2026-12-25-what-an-app-costs-while-nobody-looks.md)). The first row can be met; WebKit's helpers have to be ended by Atlas. A start at login and the second row are still to read.
 - 2026-12-25: *Woken, not asking* rewritten. Claude Code's own state file tells of a wait at once, and asking after silence would have cost 0.58% of a core with 2 or 3 sessions, over the gate. Asked on a change it was 0.05% over 15 minutes of real work, and 0.16% with scripted sessions beside.
 - 2026-12-25: a look every 5 minutes also with no session, in place of a list of signs that a folder or an account was added. It starts no program there.
+- 2026-12-26: `pnpm perf:app-open -- --rest` reads the first row. The release check waits for the pull request that ships staying, since no person can bring Atlas into this state yet. Two things a planted page showed: an app
+  started from a terminal hides its WebKit processes from the count, so the command opens it as Finder does; and Atlas without a page never reads the session list, because only the page keeps the person's choice and tells it.
+  Rust has to keep that choice before the window may close without ending Atlas.

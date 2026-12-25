@@ -4,6 +4,9 @@
 // Usage: pnpm perf:app-open -- --files=2000 --files=20000 --shape=key [--vault=<dir>] [--walk=map]
 //          [--walk=library] [--walk=search] [--vmmap] [--visible [--shots]] [--check] [--build] [--cap=<s>] [--settle=<s>]
 //          [--idle=<s>] [--clean]
+//        pnpm perf:app-open -- --rest[=<s>] [--settle=<s>] [--check]
+// `--rest` opens no folder on screen: it starts the app with no window and one granted folder, leaves it
+// alone for 3 minutes (`--settle`) and reads what it costs over the next 10 (lib/at-rest.mjs).
 // `--vault=<dir>` also opens a copy of an existing folder (this repository's `docs/ontology`); alone,
 // it is the only folder opened.
 // The app is built beside the installed one (lib/perf-app.mjs: identifier
@@ -32,6 +35,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
+import { AT_REST_ENV, ensureReader, openApp, readAtRest } from './lib/at-rest.mjs';
 import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
@@ -59,6 +63,10 @@ const CPU_SAMPLE_MS = 100;
 const BACKGROUND_PRIORITY = 4;
 const IDLE_S = options.extra.idle === undefined ? 60 : Number(options.extra.idle);
 if (!Number.isFinite(IDLE_S) || IDLE_S < 0) throw new Error(`--idle must be a number of seconds, got ${options.extra.idle}`);
+/** Seconds the app is read at rest, or null for a run that opens folders. */
+const REST_S = options.extra.rest === undefined ? null : options.extra.rest === true ? 600 : Number(options.extra.rest);
+if (REST_S !== null && !(REST_S >= 10)) throw new Error(`--rest must be at least 10 seconds, got ${options.extra.rest}`);
+const REST_SETTLE_S = process.argv.some((arg) => arg.startsWith('--settle=')) ? options.settleS : 180;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 mkdirSync(RUNS, { recursive: true });
 
@@ -100,8 +108,9 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]
 let broken = 0;
 const missingMarks = [];
 try {
-  for (const folder of options.vaults) broken += await measure(prepareFolderVault(folder));
-  for (const shape of options.shapes) for (const files of options.files) broken += await measure(prepareVault(files, shape));
+  if (REST_S !== null) broken += await measureAtRest(options.vaults.length ? prepareFolderVault(options.vaults[0]) : prepareVault(options.files[0], options.shapes[0]));
+  else for (const folder of options.vaults) broken += await measure(prepareFolderVault(folder));
+  if (REST_S === null) for (const shape of options.shapes) for (const files of options.files) broken += await measure(prepareVault(files, shape));
 } finally {
   await quit();
   // Everything the perf app wrote lives under the scratch HOME, plus what macOS keeps per identifier.
@@ -150,14 +159,43 @@ function typedQueriesOf(directory) {
   return typedQueries(directory, listVaultFiles(directory).filter((file) => file.endsWith('.md')));
 }
 
+/** As if the person had opened these folders before: a fresh app data folder has no grant. */
+function grant(folders) {
+  mkdirSync(join(GRANTS, '..'), { recursive: true });
+  writeFileSync(GRANTS, JSON.stringify(folders.map((folder) => realpathSync(folder))));
+}
+
+async function measureAtRest(vault) {
+  const { shape, files } = vault;
+  const reader = ensureReader();
+  console.log(`\n## At rest: no window, ${files.toLocaleString('en-US')} files granted · ${REST_SETTLE_S} s to settle, ${REST_S} s read`);
+  grant([vault.dir]);
+  child = await openApp({ ...app, env: { HOME, ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1', [OUT_OF_SIGHT_ENV]: '1', [AT_REST_ENV]: '1' } });
+  const rest = await readAtRest({ reader, child, restS: REST_SETTLE_S, measureS: REST_S });
+  await quit();
+  const over = printBudgetTable({
+    command: 'perf:app-open',
+    shape,
+    files,
+    measured: {
+      'rest-processes': { value: rest.processes, note: rest.webkit.length ? `WebKit runs: ${rest.webkit.join(', ')}` : null },
+      'rest-footprint': rest.mb,
+      'rest-cpu': rest.cpuPercent,
+      'rest-wakeups': rest.wakeupsASecond,
+    },
+    only: (row) => row.walk === 'rest',
+  });
+  console.log(`\nRead over ${rest.seconds.toFixed(0)} s: ${rest.mb.toFixed(1)} MB at most, ${rest.cpuPercent.toFixed(4)}% of a core (${rest.childrenCpuPercent.toFixed(4)}% of it by programs that ended), ${rest.wakeupsASecond.toFixed(2)} wakeups a second; load ${loadavg()[0].toFixed(1)}.`);
+  console.log('The menu bar icon is not made in this run; it added 3.4 MB when it was read by itself.');
+  return over.length;
+}
+
 /** One launch: samples until the probe says its walks are done, the cap passes, or the app exits. */
 async function launch(vault, { walks, idleS, capMs, label, composition }) {
   reports.clear();
   for (const name of readdirSync(REPORTS)) rmSync(join(REPORTS, name), { force: true });
-  // As if the person had opened both folders before: a fresh app data folder has no grant, and
-  // the app then shows its chooser instead of reopening the folder.
-  mkdirSync(join(GRANTS, '..'), { recursive: true });
-  writeFileSync(GRANTS, JSON.stringify([realpathSync(vault.dir), realpathSync(REPORTS)]));
+  // Without a grant the app shows its chooser instead of reopening the folder.
+  grant([vault.dir, REPORTS]);
   const config = { walks, settleMs: options.settleS * 1000, idleMs: idleS * 1000, capMs, expectConcepts: vault.census, library: { capMs: 180000, settleMs: 10000 }, search: { queries: walks.includes('search') ? typedQueriesOf(vault.dir) : [] } };
   writeFileSync(join(REPORTS, 'config.json'), JSON.stringify(config));
   const before = new Set(webkitHelpers().keys());
@@ -394,6 +432,7 @@ async function measure(vault) {
       'flat-layout-cpu': { value: layoutCpuS, note: layoutCpu ? `window ${layoutCpu.windowMs} ms of CPU samples around it` : null },
       'idle-cpu': Number.isFinite(idleBusiest) ? idleBusiest : null,
     },
+    only: (row) => row.walk !== 'rest',
     notes: {
       'app-webview-steady': crashed(first) ?? 'not loaded within the cap',
       'app-webview-library-added': options.walks.includes('library') ? (crashed(first) ?? (first.page?.log ?? []).slice(-1)[0] ?? 'the Library did not settle') : 'add --walk=library',
