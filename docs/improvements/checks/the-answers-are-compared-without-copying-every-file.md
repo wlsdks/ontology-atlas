@@ -19,8 +19,9 @@ of processor time was the work itself; the system spent 78 s on files:
 - one case asks about a note that 50,000 others depend on. All were written anew in every run;
 - the time of every file was read again after every answer, though most tools only read.
 
-Nor did a run delete its folder at the end. 65 of them lay in the computer's temporary folder with about
-seven million files, more than half of all files on the disk. No check looked there, and the job that
+Nor did a run delete its folder at the end. Some 65 of them lay in the computer's temporary folder.
+Removing 51 took the disk from 12.6 to 10.0 million files, so about 50,000 each and a quarter of all files
+together. A run measured alone left 113,000. No check looked there, and the job that
 clears the folder every three hours waits a day.
 
 ## What we did
