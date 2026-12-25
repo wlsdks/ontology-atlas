@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  searchVaultIndex,
-  vaultIndexPreference,
-  type VaultIndexHit,
-  type VaultIndexState,
-  type VaultIndexStatus,
-} from './tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
+import { searchVaultIndex, type VaultIndexHit, type VaultIndexState, type VaultIndexStatus } from './tauri-vault-index';
 import type { TextSearch } from './text-search';
 import { useVaultIndexStatus } from './use-vault-index-status';
 import { afterRest } from '@/shared/lib/scheduling/delays';

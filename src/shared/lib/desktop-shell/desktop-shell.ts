@@ -1,4 +1,4 @@
-import { isTauriVaultRuntime } from '../vault-folder/native-vault/tauri-vault-runtime';
+import { nativeInvoke } from './native-invoke';
 
 /**
  * Whether this is the desktop shell (the installed macOS app, a Tauri WebView). The branch happens once
@@ -6,5 +6,5 @@ import { isTauriVaultRuntime } from '../vault-folder/native-vault/tauri-vault-ru
  * always false. Nothing but the app's own runtime makes it true: a browser cannot pretend to be it.
  */
 export function isDesktopShell(): boolean {
-  return typeof window !== 'undefined' && isTauriVaultRuntime();
+  return typeof window !== 'undefined' && nativeInvoke() !== null;
 }

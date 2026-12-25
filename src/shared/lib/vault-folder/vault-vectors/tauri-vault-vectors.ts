@@ -1,6 +1,6 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { listen } from '@tauri-apps/api/event';
-import { vaultIndexPreference } from '../vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 
 /**
  * The installed app's search by meaning (`src-tauri/src/vault/vectors.rs`): a vector for each

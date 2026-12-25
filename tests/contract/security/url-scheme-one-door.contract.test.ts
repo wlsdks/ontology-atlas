@@ -93,7 +93,7 @@ describe('the ontology-atlas:// scheme has exactly one door', () => {
 
   it('reaches the page under the event and the command the page waits on', () => {
     const rust = read('src-tauri/src/app_shell/deep_link.rs');
-    const page = read('src/shared/lib/desktop-shell/tauri-install-link.ts');
+    const page = read('src/shared/lib/navigation/tauri-install-link.ts');
     const event = /const INSTALL_LINK_EVENT: &str = "([^"]+)"/.exec(rust)?.[1];
     expect(event).toBeTruthy();
     expect(/const INSTALL_LINK_EVENT = '([^']+)'/.exec(page)?.[1]).toBe(event);

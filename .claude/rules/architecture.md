@@ -22,6 +22,7 @@ imports flow `app → views → widgets → features → entities → shared`, a
 `features` or two `entities` slices that `eslint.config.mjs` does not list.
 Avoid same-layer cross-imports: move shared behaviour down one layer. The
 remaining edges only fall (`same-layer-cross-import-ratchet.contract.test.ts`).
+Units of `src/shared` form no cycle (`shared-unit-cycles.contract.test.ts`).
 
 ## Slice layout
 

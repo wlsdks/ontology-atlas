@@ -4,10 +4,10 @@ import { forgetChoices, remove as removeVectors, removeModel, useVectorStatus } 
 import { formatSize } from '@/shared/lib/format-size';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 import {
   clearVaultIndex,
   syncVaultIndex,
-  vaultIndexPreference,
   vaultIndexStatus,
 } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { useVaultIndexStatus } from '@/shared/lib/vault-folder/vault-index/use-vault-index-status';

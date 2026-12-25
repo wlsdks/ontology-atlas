@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { GIT_DOWNLOAD_URL, gitInstallGuide , gitHostPlatformFrom} from './git-install-guide';
+import { GIT_DOWNLOAD_URL, gitInstallGuide } from './git-install-guide';
+import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 
 /**
  * Install commands run **in the user's terminal**, so a typo fails somewhere we
@@ -33,7 +34,7 @@ describe('gitInstallGuide', () => {
   });
 });
 
-describe('gitHostPlatformFrom', () => {
+describe('hostPlatformFrom', () => {
   it.each([
     ['MacIntel', 'macos'],
     ['darwin', 'macos'],
@@ -42,13 +43,13 @@ describe('gitHostPlatformFrom', () => {
     ['Windows NT 10.0', 'windows'],
     ['Linux x86_64', 'linux'],
   ])('%s → %s', (input, expected) => {
-    expect(gitHostPlatformFrom(input)).toBe(expected);
+    expect(hostPlatformFrom(input)).toBe(expected);
   });
 
   it('an unrecognized platform falls back to linux, and the download link is in all three guides', () => {
-    expect(gitHostPlatformFrom('')).toBe('linux');
-    expect(gitHostPlatformFrom('SomethingNew')).toBe('linux');
-    const guide = gitInstallGuide(gitHostPlatformFrom(''));
+    expect(hostPlatformFrom('')).toBe('linux');
+    expect(hostPlatformFrom('SomethingNew')).toBe('linux');
+    const guide = gitInstallGuide(hostPlatformFrom(''));
     expect(guide.alternatives.some((o) => o.href), 'no download link').toBe(true);
   });
 });

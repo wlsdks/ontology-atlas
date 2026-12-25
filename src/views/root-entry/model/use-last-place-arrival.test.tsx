@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const page = vi.hoisted(() => ({ own: "/en/", address: "/en/" }));
 vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => ({ example: false, manifest: { docs: [] }, partialTotal: 0, shownHandle: {} }) }));
 vi.mock("@/shared/lib/desktop-shell/desktop-shell", () => ({ isDesktopShell: () => true }));
-vi.mock("@/shared/lib/desktop-shell/tauri-install-link", () => ({ installLinkAskedAtLaunch: async () => null }));
+vi.mock("@/shared/lib/navigation/tauri-install-link", () => ({ installLinkAskedAtLaunch: async () => null }));
 vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({ getTauriVaultRootPath: () => "/work/new/atlas" }));
 vi.mock("@/shared/lib/navigation/last-place-store", () => ({
   addressIsOtherFolders: () => false,
