@@ -7,6 +7,7 @@
 //! says. The tree is walked with an explicit stack, so a file that nests classes ten thousand
 //! deep costs the stack of a flat one.
 
+use answer_format::whitespace::is_whitespace;
 use tree_sitter::Node;
 
 use crate::bounded_parse::{ParseLimits, ParseRefusal, ParsedSource, parse_bounded};
@@ -140,27 +141,10 @@ fn finish(mut outline: Outline) -> Outline {
     outline
 }
 
-/// Whether ECMAScript's `trim` removes `character`: its white space and line terminators, which
-/// include the byte-order mark (U+FEFF) and leave out the next-line control (U+0085) that Rust's
-/// `trim` removes.
-fn is_js_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200A}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202F}'
-                | '\u{205F}'
-                | '\u{3000}'
-                | '\u{FEFF}'
-    )
-}
-
 /// The signature of a declaration: its own line as JavaScript's `trim()` leaves it, cut to at most
 /// [`SIGNATURE_UNITS`] UTF-16 units and not through a surrogate pair.
 pub fn outline_signature(line: &str) -> String {
-    answer_format::utf16::prefix(line.trim_matches(is_js_space), SIGNATURE_UNITS).to_string()
+    answer_format::utf16::prefix(line.trim_matches(is_whitespace), SIGNATURE_UNITS).to_string()
 }
 
 fn children(node: Node<'_>) -> Vec<Node<'_>> {

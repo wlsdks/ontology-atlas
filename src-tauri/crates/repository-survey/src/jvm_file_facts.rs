@@ -8,6 +8,7 @@
 //! the body's depth. Nothing is compiled, and a path written as a constant instead of a literal
 //! cannot be decided and gives no route.
 
+use answer_format::whitespace::is_whitespace;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -15,7 +16,7 @@ use indexmap::IndexMap;
 use regex::Regex;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::js_pattern::{is_js_space, js_regex};
+use crate::js_pattern::js_regex;
 use crate::jvm_masking::mask_jvm_source;
 use crate::utf16_window::{window_end, window_start};
 
@@ -266,7 +267,7 @@ fn annotations_in(masked: &str, original: &str, from: usize, to: usize) -> Vec<R
             .as_str()
             .chars()
             .skip(1)
-            .filter(|character| !is_js_space(*character))
+            .filter(|character| !is_whitespace(*character))
             .collect::<String>()
             .rsplit('.')
             .next()
@@ -365,7 +366,7 @@ fn type_names(list: &str) -> Vec<String> {
             let item = BY_CLAUSE.replace(item, "");
             let item = EMPTY_PARENS.replace_all(&item, "");
             item.chars()
-                .filter(|c| !is_js_space(*c))
+                .filter(|c| !is_whitespace(*c))
                 .collect::<String>()
         })
         .filter(|item| TYPE_NAME.is_match(item))
@@ -559,7 +560,7 @@ fn string_literal(text: &[char], index: usize) -> Option<Literal> {
 
 fn skip_space(text: &[char], index: usize) -> usize {
     let mut cursor = index;
-    while text.get(cursor).is_some_and(|c| is_js_space(*c)) {
+    while text.get(cursor).is_some_and(|c| is_whitespace(*c)) {
         cursor += 1;
     }
     cursor
@@ -621,7 +622,7 @@ fn annotation_paths(masked: &str, text: &str, args: Option<(usize, usize)>) -> O
     };
     let masked_args = slice(masked, start, end);
     let original: Vec<char> = slice(text, start, end).chars().collect();
-    if masked_args.trim_matches(is_js_space).is_empty() {
+    if masked_args.trim_matches(is_whitespace).is_empty() {
         return Some(vec![String::new()]);
     }
     let mut named = Vec::new();
@@ -772,7 +773,7 @@ fn imports_of(masked: &str) -> JvmImports {
         .map(|name| {
             name.as_str()
                 .chars()
-                .filter(|c| !is_js_space(*c))
+                .filter(|c| !is_whitespace(*c))
                 .collect::<String>()
         });
     let mut imports = JvmImports {
@@ -782,7 +783,11 @@ fn imports_of(masked: &str) -> JvmImports {
     let mut specs: Vec<String> = Vec::new();
     for found in IMPORT.captures_iter(masked) {
         let Some(spec) = found.get(2) else { continue };
-        let spec: String = spec.as_str().chars().filter(|c| !is_js_space(*c)).collect();
+        let spec: String = spec
+            .as_str()
+            .chars()
+            .filter(|c| !is_whitespace(*c))
+            .collect();
         if found.get(3).is_some() {
             imports.wildcards.push(spec.clone());
         } else {

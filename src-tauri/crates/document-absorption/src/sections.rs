@@ -3,6 +3,7 @@
 
 use std::sync::LazyLock;
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use answer_format::whitespace::trim;
 use regex::Regex;
 use vault_document::{Document, RawShape};
@@ -47,19 +48,11 @@ pub fn split_document(text: &str) -> DocumentSections {
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
         .collect();
-    let mut in_fence = vec![false; lines.len()];
-    let mut open: Option<Fence> = None;
-    for (line, fenced) in lines.iter().zip(&mut in_fence) {
-        *fenced = true;
-        match &open {
-            Some(fence) if fence.is_closed_by(line) => open = None,
-            Some(_) => {}
-            None => {
-                open = Fence::opened_by(line);
-                *fenced = open.is_some();
-            }
-        }
-    }
+    let mut fences = CodeFences::default();
+    let in_fence: Vec<bool> = lines
+        .iter()
+        .map(|line| fences.read(line) != FencedLine::Outside)
+        .collect();
     let heading_at = |index: usize, pattern: &Regex| -> Option<String> {
         if in_fence.get(index).copied().unwrap_or(true) {
             return None;
@@ -123,38 +116,6 @@ fn frontmatter_end(text: &str) -> usize {
     match document.shape() {
         RawShape::Framed => document.body_range().start,
         RawShape::Empty | RawShape::Plain | RawShape::Unclosed => 0,
-    }
-}
-
-/// An open code fence, by CommonMark's rule for what opens and closes one. Its indent may be of any
-/// depth, since a fence in a list item is indented with the item.
-struct Fence {
-    mark: char,
-    length: usize,
-}
-
-impl Fence {
-    /// The run of three or more fence characters `line` starts with, and what follows the run.
-    fn run(line: &str) -> Option<(Self, &str)> {
-        let text = trim(line);
-        let mark = text
-            .chars()
-            .next()
-            .filter(|&mark| matches!(mark, '`' | '~'))?;
-        let after = text.trim_start_matches(mark);
-        let length = text.len() - after.len();
-        (length >= 3).then_some((Self { mark, length }, after))
-    }
-
-    fn opened_by(line: &str) -> Option<Self> {
-        let (fence, info) = Self::run(line)?;
-        (fence.mark == '~' || !info.contains('`')).then_some(fence)
-    }
-
-    fn is_closed_by(&self, line: &str) -> bool {
-        Self::run(line).is_some_and(|(run, after)| {
-            run.mark == self.mark && run.length >= self.length && after.is_empty()
-        })
     }
 }
 

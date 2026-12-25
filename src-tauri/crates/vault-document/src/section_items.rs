@@ -4,11 +4,12 @@
 //! A top-level item is a `-`, `*` or `+` bullet or a `1.` or `1)` ordered item at the section's
 //! base indent; nested items and continuation lines fold into it, a thematic break ends it and is
 //! no item, fenced code is skipped, and `\r\n` reads as `\n`. Prose that is no item is not read.
-//! Headings and fences are the validator's own (`body_findings`).
+//! Headings are the validator's own (`body_findings`).
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use answer_format::whitespace::trim;
 
-use crate::body_findings::{is_fence_line, is_title_line, section_heading};
+use crate::body_findings::{is_title_line, section_heading};
 
 /// One top-level item, its text borrowed from the body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,19 +181,19 @@ pub(crate) fn section_items(
 ) -> Vec<SectionItem<'_>> {
     let mut reader = SectionReader::default();
     let mut in_section = false;
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for (offset, raw) in body.split('\n').enumerate() {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
         let trimmed = trim(line);
-        if is_fence_line(trimmed) {
-            fenced = !fenced;
-            if in_section {
-                reader.read_fence(line);
+        match fences.read(line) {
+            FencedLine::Mark => {
+                if in_section {
+                    reader.read_fence(line);
+                }
+                continue;
             }
-            continue;
-        }
-        if fenced {
-            continue;
+            FencedLine::Code => continue,
+            FencedLine::Outside => {}
         }
         if let Some(heading) = section_heading(trimmed) {
             if in_section {

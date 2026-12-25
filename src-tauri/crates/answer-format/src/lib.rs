@@ -21,6 +21,7 @@
     clippy::option_option,
     clippy::needless_pass_by_ref_mut
 )]
+pub mod code_fence;
 pub mod collation;
 pub mod json;
 pub mod key_order;

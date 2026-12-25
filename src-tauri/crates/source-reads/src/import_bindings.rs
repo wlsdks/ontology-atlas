@@ -7,12 +7,13 @@
 //! [`STATEMENT_LINES`] lines, so a hostile file costs one pass. A statement or name cut at a cap
 //! marks the file's bindings `incomplete`.
 
+use answer_format::whitespace::is_whitespace;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use answer_format::utf16;
 use regex::Regex;
-use repository_survey::{is_js_space, js_regex};
+use repository_survey::js_regex;
 
 use crate::posix_path::{basename, dirname, extname, join, normalize};
 use crate::source_lines::Lines;
@@ -229,7 +230,7 @@ fn rs_spec(segments: &[&str]) -> Option<Spec> {
 }
 
 fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_whitespace)
 }
 
 static WHITESPACE_RUN: LazyLock<Regex> = LazyLock::new(|| js_regex(r"\s+"));
@@ -429,14 +430,15 @@ fn read_js(path: &str, lines: &[&str], imports: &mut Imports) {
             index += 1;
             continue;
         }
-        let trimmed = line.trim_start_matches(is_js_space);
+        let trimmed = line.trim_start_matches(is_whitespace);
         if JS_IMPORT_START.is_match(trimmed) {
             let found = statement(
                 lines,
                 index,
                 |held, first| {
                     JS_FROM.is_match(held)
-                        || (first && JS_BARE_IMPORT.is_match(held.trim_start_matches(is_js_space)))
+                        || (first
+                            && JS_BARE_IMPORT.is_match(held.trim_start_matches(is_whitespace)))
                         || SEMICOLON_END.is_match(held)
                 },
                 STATEMENT_LINES,

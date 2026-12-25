@@ -4,10 +4,12 @@
 //! no declarations and says so by its language word, `unknown`: "not outlined", never "no
 //! declarations".
 
+use answer_format::code_fence::{CodeFences, FencedLine};
+use answer_format::whitespace::is_whitespace;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use repository_survey::{is_js_space, js_regex};
+use repository_survey::js_regex;
 
 use crate::posix_path::extname;
 use crate::source_lines::SourceLines;
@@ -244,23 +246,16 @@ impl Collector {
 }
 
 fn trim_js(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_whitespace)
 }
 
 static MARKDOWN_HEADING: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^(#{1,6})\s+(.*\S)\s*$"));
 
 fn markdown_sections(lines: &[&str], out: &mut Collector) {
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for (index, line) in lines.iter().enumerate() {
-        let trimmed = trim_js(line);
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fenced = !fenced;
-            continue;
-        }
-        if fenced {
-            continue;
-        }
-        if let Some(found) = MARKDOWN_HEADING.captures(trimmed)
+        if fences.read(line) == FencedLine::Outside
+            && let Some(found) = MARKDOWN_HEADING.captures(trim_js(line))
             && let Some(title) = found.get(2)
         {
             out.add(index, OutlineKind::Section, title.as_str(), line);

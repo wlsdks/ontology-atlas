@@ -1,6 +1,7 @@
 //! One file of `docs/experiments` read as an `experiment-record/v1` record
 //! (`docs/contracts/experiment-records.md`): whether it declares itself, and its fields if it does.
 
+use answer_format::code_fence::{CodeFences, FencedLine};
 use std::collections::{BTreeSet, HashSet};
 
 use answer_format::whitespace::trim;
@@ -294,13 +295,11 @@ fn named_files_in(line: &str, into: &mut BTreeSet<String>) {
 
 /// The body's first `# ` heading, outside code blocks.
 fn heading_of(body: &str) -> Option<String> {
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for line in lines_of(body) {
-        if trim(line).starts_with("```") {
-            fenced = !fenced;
-            continue;
-        }
-        if !fenced && let Some(heading) = line.strip_prefix("# ") {
+        if fences.read(line) == FencedLine::Outside
+            && let Some(heading) = line.strip_prefix("# ")
+        {
             let heading = trim(heading);
             if !heading.is_empty() {
                 return Some(heading.to_string());
@@ -314,13 +313,9 @@ fn heading_of(body: &str) -> Option<String> {
 fn read_body(body: &str) -> (Vec<super::FollowUp>, BTreeSet<String>) {
     let mut follow_ups = Vec::new();
     let mut named = BTreeSet::new();
-    let mut fenced = false;
+    let mut fences = CodeFences::default();
     for line in lines_of(body) {
-        if trim(line).starts_with("```") {
-            fenced = !fenced;
-            continue;
-        }
-        if fenced {
+        if fences.read(line) != FencedLine::Outside {
             continue;
         }
         if let Some(follow_up) = follow_up_of(line) {
