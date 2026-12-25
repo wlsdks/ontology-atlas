@@ -62,6 +62,42 @@ impl Fixes {
     pub(in crate::workarounds) fn app(&self) -> &dyn FixesOfTheApp {
         self.0.as_ref()
     }
+
+    /// Fixes below `root` that no agent works in.
+    #[cfg(test)]
+    pub(crate) fn of_a_test(starts: Arc<FixStarts>, root: PathBuf) -> Self {
+        Self(Arc::new(TestFixes {
+            starts,
+            counted: CountCache::default(),
+            root,
+        }))
+    }
+}
+
+#[cfg(test)]
+struct TestFixes {
+    starts: Arc<FixStarts>,
+    counted: CountCache,
+    root: PathBuf,
+}
+
+#[cfg(test)]
+impl FixesOfTheApp for TestFixes {
+    fn starts(&self) -> &FixStarts {
+        &self.starts
+    }
+
+    fn counted(&self) -> &CountCache {
+        &self.counted
+    }
+
+    fn root(&self) -> Result<PathBuf, String> {
+        Ok(self.root.clone())
+    }
+
+    fn end_conversations(&self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 pub(crate) struct FixPlace {

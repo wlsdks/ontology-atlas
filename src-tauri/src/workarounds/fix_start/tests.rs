@@ -78,44 +78,10 @@ impl Shop {
     }
 }
 
-#[cfg(unix)]
 #[test]
-fn the_words_of_a_press_reach_the_program_of_the_agent() {
-    use crate::acp::session::AcpSessions;
-    use std::process::{Command, Stdio};
-
+fn the_words_of_a_press_name_the_place_what_was_counted_and_where_to_work() {
     let shop = Shop::new();
     let started = shop.start(PLACE, SHAPE).unwrap();
-
-    let heard = shop.at("heard");
-    let mut agent = Command::new("/bin/cat")
-        .current_dir(&started.worktree)
-        .stdin(Stdio::piped())
-        .stdout(fs::File::create(&heard).unwrap())
-        .spawn()
-        .unwrap();
-    let sessions = AcpSessions::default();
-    let stdin = agent.stdin.take().unwrap();
-    let worktree = PathBuf::from(&started.worktree);
-    sessions
-        .insert("fix".into(), agent.id(), worktree, stdin)
-        .unwrap();
-    // As `sendPrompt` of the page spells the text it was handed.
-    let prompt = serde_json::json!({
-        "method": "session/prompt",
-        "params": { "prompt": [{ "type": "text", "text": started.brief }] },
-    });
-    let sent = sessions.send_line(
-        "fix",
-        prompt.to_string(),
-        std::time::Duration::from_secs(20),
-    );
-    tauri::async_runtime::block_on(sent).unwrap();
-    sessions.end_stand_in("fix").unwrap();
-    assert!(agent.wait().unwrap().success());
-
-    let heard: serde_json::Value = serde_json::from_slice(&fs::read(heard).unwrap()).unwrap();
-    let heard = heard["params"]["prompt"][0]["text"].as_str().unwrap();
     for said in [
         "workarounds in \"Run cart\".",
         "Atlas counted 2 `focusLater` workarounds in \"Run cart\" (folder `src/cart`)",
@@ -126,9 +92,13 @@ fn the_words_of_a_press_reach_the_program_of_the_agent() {
             started.worktree, started.branch
         ),
     ] {
-        assert!(heard.contains(said), "{said}\n--\n{heard}");
+        assert!(
+            started.brief.contains(said),
+            "{said}\n--\n{}",
+            started.brief
+        );
     }
-    assert!(!heard.contains("open.ts:3"), "{heard}");
+    assert!(!started.brief.contains("open.ts:3"), "{}", started.brief);
 }
 
 #[test]

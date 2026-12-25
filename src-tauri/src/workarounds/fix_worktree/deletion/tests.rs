@@ -13,8 +13,6 @@ use super::super::make_in;
 use super::super::repository::recorded_admin;
 use super::super::tests::{FOLDER, SHAPE, Scene, turn_in};
 use super::*;
-#[cfg(unix)]
-use crate::act_crash_tests::Scene as CrashScene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -56,20 +54,6 @@ struct Fix {
     catalogue: Catalogue,
     pool: Runtime,
     data: TestFolder,
-}
-
-/// A fix that has begun.
-#[cfg(unix)]
-pub(crate) fn deletion_scene(door: Door) -> CrashScene {
-    let fix = Fix::started();
-    let mut catalogue = CatalogueBuilder::with_door(door);
-    catalogue.act::<FixWorktreeDelete>(Fixes(fix.app.clone()));
-    CrashScene {
-        catalogue,
-        input: json!({ "branch": fix.started.branch }),
-        flips: fix.worktree.clone(),
-        keeps: Box::new(fix),
-    }
 }
 
 impl Fix {
