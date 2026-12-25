@@ -412,6 +412,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `saved-constellations` | rule | vault | `src-tauri/crates/saved-constellations` |
 | `source-reads` | rule | connected-source | `src-tauri/crates/source-reads` |
 | `source-scan` | rule | connected-source | `src-tauri/crates/source-scan` |
+| `task-changes` | rule | hosted-sessions | `src-tauri/crates/task-changes` |
 | `vault-edit` | rule | vault | `src-tauri/crates/vault-edit` |
 | `vault-records` | rule | vault | `src-tauri/crates/vault-records` |
 | `vault-validation` | rule | vault | `src-tauri/crates/vault-validation` |
