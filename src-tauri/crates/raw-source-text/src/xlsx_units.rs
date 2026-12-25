@@ -68,12 +68,16 @@ fn targets_of(relationships_xml: &str) -> (HashMap<String, String>, Option<ReadS
     (targets, walked.stop())
 }
 
-/// The text of each `<si>` in order, an empty `<si/>` holding its place.
+/// The text of each `<si>` in order, an empty `<si/>` holding its place. How a Japanese word is
+/// pronounced (`<rPh>`) is no part of what the cell shows.
 fn shared_strings_of(shared_xml: &str) -> (Vec<String>, Option<ReadStop>) {
     let mut shared = Vec::new();
     let mut open: Option<String> = None;
+    let mut in_pronunciation = false;
     let walked = walk::<()>(shared_xml, |node| {
         match node {
+            Node::Open(tag) if tag.name.is(Sheet, "rPh") => in_pronunciation = true,
+            Node::Close(name) if name.is(Sheet, "rPh") => in_pronunciation = false,
             Node::Open(tag) if tag.name.is(Sheet, "si") => {
                 open.get_or_insert_with(String::new);
             }
@@ -81,7 +85,7 @@ fn shared_strings_of(shared_xml: &str) -> (Vec<String>, Option<ReadStop>) {
                 shared.push(String::new());
             }
             Node::Close(name) if name.is(Sheet, "si") => shared.extend(open.take()),
-            Node::Text(text) => {
+            Node::Text(text) if !in_pronunciation => {
                 if let Some(item) = open.as_mut() {
                     item.push_str(text);
                 }
@@ -104,6 +108,8 @@ enum Reading {
     Nothing,
     Value,
     Inline,
+    /// How the inline text is pronounced, which the cell does not show.
+    Pronunciation,
 }
 
 /// A `<c>` as it is read: its type, and the text of its first `<v>` and its first `<is>`.
@@ -320,18 +326,26 @@ pub(crate) fn offer_xlsx_units(
                         } else if tag.name.is(Sheet, "is") && cell.inline.is_none() {
                             cell.inline = Some(String::new());
                             cell.reading = Reading::Inline;
+                        } else if tag.name.is(Sheet, "rPh")
+                            && matches!(cell.reading, Reading::Inline)
+                        {
+                            cell.reading = Reading::Pronunciation;
                         }
                     }
                 }
                 Node::Close(name) => {
                     if let Some(cell) = row.as_mut().and_then(|row| row.cell.as_mut()) {
-                        let ends = match cell.reading {
-                            Reading::Value => name.is(Sheet, "v"),
-                            Reading::Inline => name.is(Sheet, "is"),
-                            Reading::Nothing => false,
-                        };
-                        if ends {
-                            cell.reading = Reading::Nothing;
+                        match cell.reading {
+                            Reading::Value if name.is(Sheet, "v") => {
+                                cell.reading = Reading::Nothing;
+                            }
+                            Reading::Inline if name.is(Sheet, "is") => {
+                                cell.reading = Reading::Nothing;
+                            }
+                            Reading::Pronunciation if name.is(Sheet, "rPh") => {
+                                cell.reading = Reading::Inline;
+                            }
+                            _ => {}
                         }
                     }
                 }
@@ -340,7 +354,7 @@ pub(crate) fn offer_xlsx_units(
                         let into = match cell.reading {
                             Reading::Value => cell.value.as_mut(),
                             Reading::Inline => cell.inline.as_mut(),
-                            Reading::Nothing => None,
+                            Reading::Nothing | Reading::Pronunciation => None,
                         };
                         if let Some(into) = into {
                             into.push_str(text);

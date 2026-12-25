@@ -9,7 +9,7 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::heading_slug::heading_slug;
-use crate::office_xml::{Node, PartStop, ReadStop, Vocabulary::Word, walk};
+use crate::office_xml::{Name, Node, PartStop, ReadStop, Vocabulary::Math, Vocabulary::Word, walk};
 use crate::unit_sink::UnitSink;
 
 struct Paragraph {
@@ -38,13 +38,21 @@ fn is_heading_style(style: &str) -> bool {
 
 /// Every `<w:p>` of the document with text, in order, with its text and style (an empty one is
 /// dropped as it closes, so a document of empty paragraphs holds none); tabs and line breaks read as
-/// spaces, so words do not fuse. A paragraph ends at the first `</w:p>` after it, so a text box's
+/// spaces, so words do not fuse. Only what the document says now is read: no deleted text, field
+/// code or drawing measure, and moved text only where it went. A paragraph ends at the first `</w:p>` after it, so a text box's
 /// paragraph inside it is read as part of it and the rest of it after the box is not read.
 fn read_paragraphs(document_xml: &str) -> (Vec<OpenParagraph>, Option<ReadStop>) {
     let mut paragraphs = Vec::new();
     let mut open: Option<OpenParagraph> = None;
+    let mut in_text = false;
+    let mut in_moved_away = false;
+    let holds_text = |name: &Name<'_>| name.is(Word, "t") || name.is(Math, "t");
     let walked = walk::<()>(document_xml, |node| {
         match node {
+            Node::Open(tag) if holds_text(&tag.name) => in_text = true,
+            Node::Close(name) if holds_text(&name) => in_text = false,
+            Node::Open(tag) if tag.name.is(Word, "moveFrom") => in_moved_away = true,
+            Node::Close(name) if name.is(Word, "moveFrom") => in_moved_away = false,
             Node::Open(tag) if tag.name.is(Word, "p") => {
                 open.get_or_insert_with(OpenParagraph::default);
             }
@@ -56,8 +64,13 @@ fn read_paragraphs(document_xml: &str) -> (Vec<OpenParagraph>, Option<ReadStop>)
             }
             Node::Open(tag) | Node::Empty(tag) => {
                 if let Some(paragraph) = open.as_mut() {
-                    if tag.name.is(Word, "tab") || tag.name.is(Word, "br") {
+                    if ["tab", "br", "cr"]
+                        .iter()
+                        .any(|space| tag.name.is(Word, space))
+                    {
                         paragraph.text.push(' ');
+                    } else if tag.name.is(Word, "noBreakHyphen") {
+                        paragraph.text.push('-');
                     } else if tag.name.is(Word, "pStyle") && paragraph.style.is_none() {
                         paragraph.style = tag
                             .attribute(Some(Word), "val")
@@ -66,7 +79,10 @@ fn read_paragraphs(document_xml: &str) -> (Vec<OpenParagraph>, Option<ReadStop>)
                 }
             }
             Node::Text(text) => {
-                if let Some(paragraph) = open.as_mut() {
+                if in_text
+                    && !in_moved_away
+                    && let Some(paragraph) = open.as_mut()
+                {
                     paragraph.text.push_str(text);
                 }
             }
@@ -239,5 +255,20 @@ mod tests {
             ]
         );
         assert!(note.contains("h:scope (2 occurrences)"));
+    }
+
+    #[test]
+    fn a_paragraph_reads_what_the_document_says_now() {
+        let xml = "<w:p>\
+            <w:r><w:t>Pay in 30</w:t><w:noBreakHyphen/><w:t>day</w:t><w:cr/><w:t>terms</w:t></w:r>\
+            <w:del><w:r><w:delText> or 60</w:delText></w:r></w:del>\
+            <w:moveFrom><w:r><w:t> moved</w:t></w:r></w:moveFrom>\
+            <w:r><w:instrText> PAGE </w:instrText></w:r>\
+            <w:r><w:drawing><wp:posOffset>4500</wp:posOffset></w:drawing></w:r>\
+            <m:oMath><m:r><m:t> x=1</m:t></m:r></m:oMath></w:p>";
+        let (paragraphs, stop) = paragraphs_of(xml);
+        assert!(stop.is_none());
+        let texts: Vec<&str> = paragraphs.iter().map(|read| read.text.as_str()).collect();
+        assert_eq!(texts, ["Pay in 30-day terms x=1"]);
     }
 }

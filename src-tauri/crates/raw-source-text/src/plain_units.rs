@@ -4,7 +4,7 @@
 use answer_format::whitespace::trim;
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
-use crate::markup_scan::{decode_xml_text, rewrite_tags, without_elements};
+use crate::markup_scan::{decode_html_text, rewrite_tags, without_unseen};
 use crate::unit_sink::UnitSink;
 
 /// A text file: one unit per non-empty line, `l<n>` counting physical lines from the first.
@@ -115,21 +115,25 @@ fn begins_with_name(rest: &str, name: &str) -> bool {
             .is_some_and(|&byte| is_word_byte(byte))
 }
 
-/// A line break for the end of a block and for `<br>`, nothing for any other tag.
-fn line_break_for(tag: &str) -> Option<&'static str> {
-    let breaks = match tag.strip_prefix('/') {
-        Some(closing) => BLOCK_ELEMENTS
-            .iter()
-            .any(|name| begins_with_name(closing, name)),
-        None => begins_with_name(tag, "br"),
+/// What stands in the text for a tag: a line break for the end of a block and for `<br>`, a tab for
+/// the end of a table cell, nothing for any other.
+fn separator_for(tag: &str) -> Option<&'static str> {
+    let closing = tag.strip_prefix('/');
+    let closes = |names: &[&str]| {
+        closing.is_some_and(|closing| names.iter().any(|name| begins_with_name(closing, name)))
     };
-    breaks.then_some("\n")
+    if closes(&BLOCK_ELEMENTS) || begins_with_name(tag, "br") {
+        Some("\n")
+    } else if closes(&["td", "th"]) {
+        Some("\t")
+    } else {
+        None
+    }
 }
 
-/// An HTML file: scripts and styles dropped, the end of a block a line break, every tag gone,
-/// references decoded; then lines like a text file.
+/// An HTML file: comments, scripts and styles dropped, the end of a block a line break and of a
+/// cell a tab, every tag gone, references decoded; then lines like a text file.
 pub(crate) fn offer_html_units(html: &str, collector: &mut impl UnitSink) {
-    let visible = without_elements(&without_elements(html, "script"), "style");
-    let text = decode_xml_text(&rewrite_tags(&visible, line_break_for));
+    let text = decode_html_text(&rewrite_tags(&without_unseen(html), separator_for));
     offer_line_units(&text, collector);
 }

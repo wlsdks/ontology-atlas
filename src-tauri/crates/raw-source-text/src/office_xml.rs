@@ -33,6 +33,8 @@ pub(crate) const MAX_DECLARATIONS_IN_SCOPE: usize = 128;
 pub(crate) enum Vocabulary {
     /// WordprocessingML: `document.xml`.
     Word,
+    /// The equations of a Word document.
+    Math,
     /// SpreadsheetML: the workbook, its sheets and its shared strings.
     Sheet,
     /// The `r:id` a workbook's `<sheet>` names its part by.
@@ -41,8 +43,9 @@ pub(crate) enum Vocabulary {
     PackageRelationships,
 }
 
-const VOCABULARIES: [Vocabulary; 4] = [
+const VOCABULARIES: [Vocabulary; 5] = [
     Vocabulary::Word,
+    Vocabulary::Math,
     Vocabulary::Sheet,
     Vocabulary::OfficeRelationships,
     Vocabulary::PackageRelationships,
@@ -55,6 +58,10 @@ impl Vocabulary {
             Self::Word => &[
                 "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
                 "http://purl.oclc.org/ooxml/wordprocessingml/main",
+            ],
+            Self::Math => &[
+                "http://schemas.openxmlformats.org/officeDocument/2006/math",
+                "http://purl.oclc.org/ooxml/officeDocument/math",
             ],
             Self::Sheet => &[
                 "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
@@ -74,6 +81,7 @@ impl Vocabulary {
     fn undeclared_prefix(self) -> Option<&'static str> {
         match self {
             Self::Word => Some("w"),
+            Self::Math => Some("m"),
             Self::OfficeRelationships => Some("r"),
             Self::Sheet | Self::PackageRelationships => None,
         }

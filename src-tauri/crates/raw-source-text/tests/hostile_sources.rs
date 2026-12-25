@@ -601,3 +601,41 @@ fn a_part_path_the_file_wrote_is_not_repeated_in_a_note() {
         "{note}"
     );
 }
+
+#[test]
+fn the_cells_of_an_html_row_do_not_run_together() {
+    let html = b"<table><tr><th>Name</th><th>Price</th></tr>\n<tr><td>Fee</td><td>5&nbsp;&euro;</td></tr></table><!-- <p>old</p> -->";
+    let units = read(html, "html").expect("units");
+    let texts: Vec<&str> = units.units.iter().map(|unit| unit.text.as_str()).collect();
+    assert_eq!(texts, ["Name\tPrice", "Fee\t5\u{a0}\u{20ac}"]);
+}
+
+#[test]
+fn a_file_that_is_not_utf8_says_so() {
+    let korean_as_excel_saves_it = b"\xC0\xCC\xB8\xA7,1\n";
+    for extension in ["csv", "txt", "html"] {
+        let units = read(korean_as_excel_saves_it, extension).expect("units");
+        let note = units.note.expect("a note");
+        assert!(note.contains("not UTF-8"), "{extension}: {note}");
+        assert_eq!(read(b"a,1\n", extension).expect("units").note, None);
+    }
+}
+
+#[test]
+fn a_cell_reads_as_it_is_shown_without_how_it_is_pronounced() {
+    let word = "<r><t>\u{6771}\u{4eac}</t></r><rPh sb=\"0\" eb=\"2\"><t>\u{30c8}\u{30a6}</t></rPh>";
+    let shared = format!("<sst><si>{word}<r><t>!</t></r></si></sst>");
+    let sheet = format!(
+        "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"inlineStr\"><is>{word}<r><t>?</t></r></is></c></row></sheetData></worksheet>"
+    );
+    let bytes = zip_of(&[
+        entry(
+            "xl/workbook.xml",
+            b"<workbook><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        ),
+        entry("xl/sharedStrings.xml", shared.as_bytes()),
+        entry("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ]);
+    let units = read(&bytes, "xlsx").expect("units");
+    assert_eq!(units.units[0].text, "\u{6771}\u{4eac}! | \u{6771}\u{4eac}?");
+}
