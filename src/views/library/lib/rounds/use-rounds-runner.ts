@@ -62,6 +62,7 @@ import {
   type ScopeRequest,
 } from "@/features/library-rounds";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import { noPageSchedules, setPageSchedules } from "@/shared/lib/navigation/page-schedules";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
@@ -976,6 +977,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       clearInterval(timer);
     };
   }, [store]);
+
+  // Before the paint, so that a run is never told as over before the next one's time is.
+  useLayoutEffect(() => {
+    const times = [...(state?.rounds ?? []), ...mapChecks].filter((round) => round.enabled && allowedNow(round)).map((round) => Date.parse(round.nextDueAt)).filter(Number.isFinite);
+    setPageSchedules({ runs: running !== null, nextAt: times.length > 0 ? Math.min(...times) : null });
+  }, [allowedNow, mapChecks, running, state]);
+  useEffect(() => noPageSchedules, []);
 
   // A run held by an answer starts as the answer ends, not at the next minute.
   useEffect(() => {

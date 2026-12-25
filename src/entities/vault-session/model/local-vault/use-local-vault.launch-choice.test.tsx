@@ -432,6 +432,21 @@ describe('useLocalVaultInternal launch path', () => {
     window.localStorage.removeItem('ontology-atlas:launch-folder:v1');
   });
 
+  it('returns to the open folder without asking when only the window was closed', async () => {
+    const current = record('atlas');
+    store.getLocalFsHandle.mockResolvedValue(current);
+    store.listRecentLocalFsHandles.mockResolvedValue([current, record('atlas-old')]);
+    window.localStorage.setItem('ontology-atlas:launch-folder:v1', 'ask');
+    Object.defineProperty(window, 'atlasReturns', { value: true, configurable: true });
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
+    expect(hook.result.current.awaitingVaultChoice).toBe(false);
+    window.localStorage.removeItem('ontology-atlas:launch-folder:v1');
+    Reflect.deleteProperty(window, 'atlasReturns');
+  });
+
   it('stops at the chooser with one folder known when the launch setting says always ask', async () => {
     const only = record('atlas');
     store.getLocalFsHandle.mockResolvedValue(only);
