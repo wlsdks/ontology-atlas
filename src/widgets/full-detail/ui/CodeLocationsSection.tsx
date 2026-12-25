@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import { Button, controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -16,10 +17,24 @@ interface CodeLocationsSectionProps {
   headingClass: string;
 }
 
+const partOf = (testId: string) => document.querySelector<HTMLElement>(`[data-fulldetail-code-locations] [data-testid="${testId}"]`);
+const LINK = "full-detail-code-link";
+const UNLINK = "full-detail-code-location-unlink";
+
 /** The concept's code: each file its document names, and the way to name one by hand. */
 export function CodeLocationsSection({ paths, changedEvidence, link, headingClass }: CodeLocationsSectionProps) {
   const t = useTranslations("fullDetail");
   const tCode = useTranslations("codeReader");
+  const intent = useFocusIntent();
+  // Each press takes its own button away, and the keyboard goes to the one that comes in its place.
+  const linkFile = () => {
+    intent.focus(() => (partOf(LINK) ? null : partOf(UNLINK)), { preventScroll: true });
+    link?.onPick();
+  };
+  const unlinkFile = () => {
+    intent.focus(() => (partOf(UNLINK) ? null : partOf(LINK)), { preventScroll: true });
+    link?.onUnlink?.();
+  };
   const offer = link?.isWanted && link.folder !== "reading" ? link : null;
   if (paths.length === 0 && !changedEvidence && !offer) return null;
   const hasOwnRow = link?.onUnlink !== undefined && paths.some((path) => path === link.own);
@@ -32,7 +47,7 @@ export function CodeLocationsSection({ paths, changedEvidence, link, headingClas
             <CodeLocationRow
               key={path}
               path={path}
-              onUnlink={path === link?.own ? link.onUnlink : undefined}
+              onUnlink={path === link?.own && link.onUnlink ? unlinkFile : undefined}
               keepsUnlinkRoom={hasOwnRow}
               isBusy={link?.isBusy ?? false}
             />
@@ -54,18 +69,18 @@ export function CodeLocationsSection({ paths, changedEvidence, link, headingClas
           </span>
         </p>
       ) : null}
-      {offer ? <LinkOffer link={offer} isFirst={paths.length === 0} /> : null}
+      {offer ? <LinkOffer link={offer} onPick={linkFile} isFirst={paths.length === 0} /> : null}
     </section>
   );
 }
 
-function LinkOffer({ link, isFirst }: { link: ConceptCodeLink; isFirst: boolean }) {
+function LinkOffer({ link, onPick, isFirst }: { link: ConceptCodeLink; onPick: () => void; isFirst: boolean }) {
   const t = useTranslations("codeReader");
   const canPick = link.folder === "ready" || link.folder === "uncompared";
   const says = canPick
     ? isFirst && link.folder === "ready" ? t("link.why") : null
     : t(link.folder === "unread" ? "link.unread" : "link.unconnected");
-  const press = canPick ? link.onPick : link.onConnect;
+  const press = canPick ? onPick : link.onConnect;
   const words = canPick
     ? t(link.own === null ? "link.pick" : "link.pickAnother")
     : t(link.folder === "unread" ? "state.chooseAgain" : "state.connect");
@@ -84,7 +99,7 @@ function LinkOffer({ link, isFirst }: { link: ConceptCodeLink; isFirst: boolean 
         </p>
       ) : null}
       {press ? (
-        <Button size="sm" variant="outline" className="mt-2" disabled={link.isBusy} onClick={press} data-testid="full-detail-code-link">
+        <Button size="sm" variant="outline" className="mt-2" busy={link.isBusy} onClick={press} data-testid={LINK}>
           {words}
         </Button>
       ) : null}
@@ -145,7 +160,7 @@ function CodeLocationRow({
             disabled={isBusy}
             aria-label={tLink("unlink")}
             title={tLink("unlink")}
-            data-testid="full-detail-code-location-unlink"
+            data-testid={UNLINK}
             className={ROW_PRESS_CLASS}
           >
             <X size={ICON_SIZE.sm} aria-hidden />

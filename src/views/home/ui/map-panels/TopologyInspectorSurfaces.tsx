@@ -243,6 +243,7 @@ export function TopologyInspectorSurfaces({
     nodes: ontologyInsight?.nodes ?? NO_NODES,
     gonePath: changedEvidence?.gone ? changedEvidence.path : null,
     savePath: saveCodePath,
+    isDetailsOpen: fullDetailOpen,
   });
   // Held as the code row's file is, so the leaving panel keeps its height.
   const heldCodeLink = useHeldValue(codeLink, codeLink && `${selectedOntologyNode?.id}\0${codeLink.folder}\0${codeLink.isWanted}\0${codeLink.refusal}`);
@@ -271,6 +272,14 @@ export function TopologyInspectorSurfaces({
     closeConceptCode();
     intent.focus(() => nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR), { preventScroll: true });
   }, [closeConceptCode, intent, nodePopoverPositionerRef]);
+  // The button leaves for the code row it makes, and the keyboard goes with it.
+  const cardCodeLink = codeLink && {
+    ...codeLink,
+    onPick: () => {
+      intent.focus(() => nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR), { preventScroll: true });
+      codeLink.onPick();
+    },
+  };
   const letGoOfAskedEdit = useCallback(() => setAskedEdit(null), []);
   const askToFindPath = conceptCode.target?.path ?? null;
   const projectNodes = ontologyInsight?.nodes.filter((node) => node.kind === "project") ?? [];
@@ -568,7 +577,7 @@ export function TopologyInspectorSurfaces({
                 onToggle: conceptCode.toggle,
                 changedEvidence: changedEvidence ? { path: changedEvidence.path, gone: changedEvidence.gone } : null,
               } : undefined}
-              codeLink={panelShown && !selectedOntologyNode ? heldCodeLink : codeLink}
+              codeLink={panelShown && !selectedOntologyNode ? heldCodeLink : cardCodeLink}
             />
             </div>
           ) : null}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import type { VaultDoc } from "@/entities/docs-vault";
@@ -25,6 +25,8 @@ interface Options {
   /** The cited file that left its path. */
   gonePath: string | null;
   savePath: (path: string | null, message: string) => Promise<void>;
+  /** The details are open: the folder is known before Unlink needs it, so nothing there jumps. */
+  isDetailsOpen: boolean;
 }
 
 /** The kinds whose document may carry `path:` (`docs/ONTOLOGY-ATLAS-SPEC.md` §2). */
@@ -47,7 +49,7 @@ function stateOf(folder: ConceptCodeFolder | null): ConceptCodeLink["folder"] {
 }
 
 /** Links the chosen concept to one code file by hand; `null` for a concept whose document takes none. */
-export function useConceptCodeLink({ node, target, vaultHandle, docs, nodes, gonePath, savePath }: Options): ConceptCodeLink | null {
+export function useConceptCodeLink({ node, target, vaultHandle, docs, nodes, gonePath, savePath, isDetailsOpen }: Options): ConceptCodeLink | null {
   const t = useTranslations("codeReader.link");
   const tFolder = useTranslations("codeFolder");
   const at = heldFolderOf(useOpenFolderManifest())?.identity ?? null;
@@ -56,11 +58,14 @@ export function useConceptCodeLink({ node, target, vaultHandle, docs, nodes, gon
   const own = typeof written === "string" && written.trim() !== "" ? written : null;
   const isWanted = own === null ? !Array.isArray(written) || written.length === 0 : own === gonePath;
 
-  const question = useMemo(() => (slug !== null && isWanted ? folderQuestion(slug) : null), [slug, isWanted]);
+  const isAsked = isWanted || isDetailsOpen;
+  const question = useMemo(() => (slug !== null && isAsked ? folderQuestion(slug) : null), [slug, isAsked]);
   const folder = useGitAnswer(question).value;
 
   const [refused, setRefused] = useState<{ slug: string; says: string } | null>(null);
   const [isPicking, setPicking] = useState(false);
+  /** Two presses before a render would open two file choosers. */
+  const pressed = useRef(false);
   const { connect, busy: isConnecting, failed: isConnectFailed } = useConnectFolder({ vaultHandle, docs, nodes, pickerTitle: tFolder("pickerTitle") });
   const project = useMemo(() => {
     const containing = node?.projectIds[0];
@@ -75,7 +80,8 @@ export function useConceptCodeLink({ node, target, vaultHandle, docs, nodes, gon
     [savePath],
   );
   const pick = useCallback(async () => {
-    if (slug === null || at === null || folder?.state !== "ready") return;
+    if (slug === null || at === null || folder?.state !== "ready" || pressed.current) return;
+    pressed.current = true;
     setRefused(null);
     setPicking(true);
     try {
@@ -88,6 +94,7 @@ export function useConceptCodeLink({ node, target, vaultHandle, docs, nodes, gon
           : t("failed");
       setRefused({ slug, says });
     } finally {
+      pressed.current = false;
       setPicking(false);
     }
   }, [at, folder, own, save, slug, t]);

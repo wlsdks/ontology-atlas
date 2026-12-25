@@ -12,7 +12,7 @@ export function CodeLinkRow({ link }: { link: ConceptCodeLink }) {
       <Button
         size="xs"
         variant="outline"
-        disabled={link.isBusy}
+        busy={link.isBusy}
         title={link.folder === "ready" ? t("why") : undefined}
         onClick={link.onPick}
         data-testid="map-detail-panel-code-link"
