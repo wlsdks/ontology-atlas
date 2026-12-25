@@ -28,5 +28,12 @@
     "several": "여럿이면 묻기",
     "last": "마지막 폴더",
     "ask": "항상 묻기"
+  },
+  "closingLabel": "창을 닫을 때",
+  "closingCaption": "메뉴 막대에 남아 내 차례인 세션을 알려 줄 수 있어요. 메모리는 대부분 돌려줘요.",
+  "closingKeywords": "닫기, 창, 종료, 메뉴 막대, 백그라운드",
+  "closing": {
+    "stay": "메뉴 막대에 남기",
+    "quit": "Atlas 종료"
   }
 }

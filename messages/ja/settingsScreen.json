@@ -28,5 +28,12 @@
     "several": "複数なら選ぶ",
     "last": "前回のフォルダー",
     "ask": "毎回選ぶ"
+  },
+  "closingLabel": "ウィンドウを閉じたとき",
+  "closingCaption": "メニューバーに残って、確認待ちのセッションをお知らせできます。メモリーの大部分は解放します。",
+  "closingKeywords": "閉じる ウィンドウ 終了 メニューバー バックグラウンド　close window quit menu bar",
+  "closing": {
+    "stay": "メニューバーに残る",
+    "quit": "Atlasを終了"
   }
 }

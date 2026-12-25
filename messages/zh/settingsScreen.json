@@ -28,5 +28,12 @@
     "several": "多个时询问",
     "last": "上次的文件夹",
     "ask": "每次询问"
+  },
+  "closingLabel": "关闭窗口时",
+  "closingCaption": "Atlas 可以留在菜单栏，并在有会话等你决定时告诉你。大部分内存会释放。",
+  "closingKeywords": "关闭 窗口 退出 菜单栏 后台　close window quit menu bar",
+  "closing": {
+    "stay": "留在菜单栏",
+    "quit": "退出 Atlas"
   }
 }

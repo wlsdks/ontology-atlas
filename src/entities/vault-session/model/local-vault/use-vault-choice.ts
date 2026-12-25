@@ -424,7 +424,7 @@ export function useVaultChoice({
       const resolutions = await Promise.all(recent.map(tauriVaultRecordResolves));
       if (!isCurrent()) return;
       const existing = resolutions.filter((resolution) => resolution !== 'missing').length;
-      if (!windowReturns() && launchStopsAtChooser(launchFolderPreference.read(), existing)) {
+      if (!windowReturns()?.hadFolder && launchStopsAtChooser(launchFolderPreference.read(), existing)) {
         setAwaitingVaultChoice(true);
         return;
       }
