@@ -16,7 +16,7 @@ import {
 } from '../lib/recent-vault-row';
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
 import { useFoldedFolders } from '../model/use-folded-folders';
-import { folderCountsLabel } from './folder-counts-label';
+import { rowContentsLabel } from './folder-counts-label';
 import { FolderPathLine } from './FolderPathLine';
 import { ForgetFolderButton, ForgetFolderQuestion } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
@@ -77,7 +77,7 @@ export function RecentVaultList({
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
 
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
-  const paths = listed.flatMap((row) => row.path ?? []);
+  const paths = listed.flatMap((row) => row.place ?? []);
 
   /* Nothing is drawn until the probe answers, so the first frame is the real shape. */
   if (!reachability || rows.length === 0) return null;
@@ -178,7 +178,7 @@ function RecentVaultRowView({
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
   const openedLabel = t('openedAgo', { when: t(`age.${age.key}`, { count: age.count }) });
-  const contents = folderCountsLabel(row.counts, t);
+  const contents = rowContentsLabel(row, t);
   const countedAge = staleCountAge(row, nowMs);
   const countedLabel = countedAge
     ? t('countedAgo', { when: t(`age.${countedAge.key}`, { count: countedAge.count }) })
@@ -191,7 +191,7 @@ function RecentVaultRowView({
   const openAriaLabel = [
     t('openFolder', { name: row.name }),
     row.kind ? t(`kind.${row.kind}`) : null,
-    row.path,
+    row.place,
     contents,
     countedLabel,
     openedLabel,
@@ -256,8 +256,8 @@ function RecentVaultRowView({
           {' · '}
           <span className="tabular-nums">{openedLabel}</span>
         </span>
-        {row.path ? (
-          <FolderPathLine path={row.path} among={paths} className="mt-1 font-mono text-label leading-body text-[color:var(--color-text-tertiary)]" />
+        {row.place ? (
+          <FolderPathLine path={row.place} among={paths} className="mt-1 font-mono text-label leading-body text-[color:var(--color-text-tertiary)]" />
         ) : null}
         {notice ? (
           <span
@@ -316,7 +316,7 @@ function RecentVaultRowView({
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
       <div className="absolute right-2 top-2">
-        <ForgetFolderButton name={row.name} path={row.path} busy={busy} forget={forget} />
+        <ForgetFolderButton name={row.name} path={row.place} busy={busy} forget={forget} />
       </div>
       )}
       <ForgetFolderQuestion forget={forget} className="pl-[3.25rem] pr-3" />

@@ -10,6 +10,7 @@ act_door::operations! {
     pub(crate) register for Desk;
     fetch projects_folder_as_one::ProjectsFolderAsOne;
     act projects_folder_change::ProjectsFolderChange;
+    fetch projects_folder_choices::ProjectsFolderChoices;
     cue projects_folder_choose::ProjectsFolderChoose;
     cue projects_folder_look_again::ProjectsFolderLookAgain;
     fetch projects_folder_map::ProjectsFolderMap;

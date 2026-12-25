@@ -40,6 +40,11 @@ export async function addProjectByHand(dialogTitle: string): Promise<string | nu
   return invoke ? invoke<string | null>('projects_folder_add', { dialogTitle }) : null;
 }
 
+/** Has the person show where the lost project at `path` stands now. `false` where they chose nothing. */
+export async function findProject(path: string, dialogTitle: string): Promise<boolean> {
+  return (await getTauriInvoke()?.<boolean>('projects_folder_find', { path, dialogTitle })) ?? false;
+}
+
 /** Shows the page of the system's settings where a person allows Atlas a folder. */
 export async function showFolderSettings(): Promise<void> {
   await getTauriInvoke()?.('projects_folder_show_settings');
@@ -56,6 +61,8 @@ export const reopenProjectsOf = (inFront: string) => call('projects_folder_reope
 export const lookForChoosing = () => call('projects_folder_choose', {});
 /** The map of one open project, drawn small. */
 export const smallMapOf = (path: string) => call('projects_folder_map', { path });
+/** Every folder of several projects, with those that open together. */
+export const folderChoices = () => call('projects_folder_choices', {});
 export const projectsOpened = (after: number) => call('projects_folder_opened', { after });
 
 /** Opens or closes projects of the folder, and keeps the choice. */

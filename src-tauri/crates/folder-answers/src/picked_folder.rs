@@ -470,8 +470,15 @@ mod tests {
         assert_eq!(found(vec![("export.md".into(), &long)]), Ok(None));
         // Together they are more than may be read, whatever each one is.
         let prose = "word ".repeat(50_000);
-        let exports = (0..40).map(|at| (format!("export-{at}.md"), prose.as_str()));
-        assert_eq!(found(exports.chain([domain]).collect()), Ok(None));
+        let exports = || (0..40).map(|at| (format!("export-{at}.md"), prose.as_str()));
+        assert_eq!(
+            found(exports().chain([domain]).collect()),
+            Ok(Some("atlas".into()))
+        );
+        let full = format!("---\nkind: domain\n---\n{prose}");
+        let filed = ("atlas/domains/pay.md".to_string(), full.as_str());
+        assert_eq!(found(vec![filed.clone()]), Ok(Some("atlas".into())));
+        assert_eq!(found(exports().chain([filed]).collect()), Ok(None));
     }
 
     #[test]

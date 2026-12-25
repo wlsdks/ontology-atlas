@@ -4,6 +4,8 @@
 export interface ProjectsFolderOperations {
   /** Lets Atlas open the picked folder as one, or the one project in or around it. */
   projects_folder_as_one: { kind: 'fetch'; input: ProjectsFolderAsOneInput; output: AsOne; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+  /** Every picked folder of several projects, with those that open together. */
+  projects_folder_choices: { kind: 'fetch'; input: ProjectsFolderChoicesInput; output: FolderChoices; code: never };
   /** Looks through the folder whose projects are open, for the person to choose anew. */
   projects_folder_choose: { kind: 'cue'; input: ProjectsFolderChooseInput; output: null; code: never };
   /** Looks through the picked folder again, as after the person allowed it. */
@@ -42,6 +44,22 @@ language: string | null, worked: Worked, hasMap: boolean,
  * The path of the project this is a copy of: the one of them worked on last.
  */
 copyOf: string | null, };
+
+export type FolderChoice = {
+/**
+ * The folder the person picked.
+ */
+folder: string,
+/**
+ * Those of it that open with it.
+ */
+open: Array<string>, };
+
+export type FolderChoices = {
+/**
+ * Empty too where the record cannot tell them.
+ */
+choices: Array<FolderChoice>, };
 
 export type Found = {
 /**
@@ -167,6 +185,8 @@ export type ProjectsChange = { "kind": "only", paths: Array<string>, } | { "kind
 export type ProjectsFolderAsOneInput = Record<symbol, never>;
 
 export type ProjectsFolderChangeInput = { change: ProjectsChange, };
+
+export type ProjectsFolderChoicesInput = Record<symbol, never>;
 
 export type ProjectsFolderChooseInput = Record<symbol, never>;
 

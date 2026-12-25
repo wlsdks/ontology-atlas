@@ -30,6 +30,13 @@ started in each project (`docs/specs/2026-12-25-several-projects-at-once.md`).
   project in front, Atlas asks before that conversation ends, and says which project's it is. A project whose folder is gone opens nothing.
 - **Choose projects** looks through the folder anew and shows the choosing window with what is open ticked. The
   project in front stays there, with its conversation, where it is one of the chosen.
+- **News** stands in one line under the headline, one thing at a time, and as a dot on "All projects": a project that
+  was moved within the folder and is open from its new place, a new one with "Open too" and "Leave out", and one
+  that cannot be found, with a way to show where it is or to take it off the list. None is called lost while Atlas
+  still looks for it, and taking one off touches no file.
+- **Lists of folders** (the first screen, the folder menu, the settings) have one row for the picked folder, with
+  the number of projects that open with it. A press opens the one that was in front last, and the others with it.
+  Taking the row off takes the choice and what Atlas keeps of each of its projects.
 - **Reading**: one project at a time, none while the window is hidden, again after a minute away. The page keeps
   the drawing alone; the notes of a project that is not in front stay in no memory. Notes kept in the cloud alone are not downloaded for
   it, and a link that took a project's place is not followed.

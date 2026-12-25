@@ -409,6 +409,7 @@ fn a_launch_lets_every_project_be_opened_but_those_whose_disk_hangs() {
         may_open,
         allow: |places| LATE.lock().expect("a list").extend(places.to_vec()),
         allow_as_one: |_| {},
+        open: |_| None,
     };
     let desk = Desk::new(needs(|_| true));
     desk.keep_in(&planted.at("records"));
@@ -448,6 +449,7 @@ fn a_disk_that_hangs_holds_up_no_other_change() {
         may_open: hangs_on_slow,
         allow: |_| {},
         allow_as_one: |_| {},
+        open: |_| None,
     });
     desk.begin(&planted.at("dev"));
     looked(&desk);
@@ -514,7 +516,7 @@ fn a_folder_brought_back_by_its_name_is_never_opened_as_one() {
             wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over && seen.look.is_some()));
         matches!(seen.look, Some(folder_projects::Look::Nothing { .. }))
     };
-    desk.begin_reopening(dev.join("api"));
+    desk.begin_reopening(dev.join("a"));
     assert!(is_nothing(&desk));
     assert_eq!(desk.allow_as_one(), Err(NotOpened::NotListed));
     // To look again is no pick.
@@ -554,6 +556,7 @@ fn what_was_open_before_never_takes_the_place_of_a_folder_picked_meanwhile() {
         may_open: wakes_for_late,
         allow: |_| {},
         allow_as_one: |_| {},
+        open: |_| None,
     });
     desk.keep_in(&planted.at("records"));
     let before = desk.opened(0).number;
@@ -562,7 +565,7 @@ fn what_was_open_before_never_takes_the_place_of_a_folder_picked_meanwhile() {
     desk.begin(&dev);
     wait_for(|| Some(()).filter(|()| desk.opened(0).number > before));
     assert_eq!(desk.looked_through(), Ok(dev));
-    assert_eq!(desk.open_folder(), Err(NotOpened::NotListed));
+    assert_eq!(desk.open_folder(), Err(NotOpened::NotChosenBefore));
 
     // With nothing picked meanwhile, it opens.
     desk.begin_reopening(planted.at("other/x"));
@@ -585,6 +588,7 @@ fn choosing_again_twice_looks_through_the_folder_once() {
 #[test]
 fn of_two_folders_that_hold_a_project_the_one_opened_last_is_open_again() {
     let (planted, dev) = chosen();
+    planted.repository("dev/oss/e", "", &[]);
     let open_in = |folder: &Path, chosen: &[&str]| {
         let desk = started(&planted);
         desk.begin(folder);

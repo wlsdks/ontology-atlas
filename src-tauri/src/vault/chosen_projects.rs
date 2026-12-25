@@ -133,6 +133,7 @@ mod tests {
             may_open: may_open_project,
             allow: allow_chosen_projects,
             allow_as_one,
+            open: |_| None,
         })
     }
 
@@ -554,6 +555,60 @@ mod tests {
         let _next = launch(&folder);
         assert!(is_vault_granted(&folder.join("dev/plain")));
         assert!(!is_vault_granted(&folder.join("dev")));
+    }
+
+    /// Asks what taking `removed` off `listed` takes, takes it, and has the next launch show that each
+    /// of `code` is lost to it as it was told.
+    fn told_and_taken(
+        folder: &TestFolder,
+        desk: &Desk,
+        listed: &[&str],
+        removed: &str,
+    ) -> serde_json::Value {
+        let said_of = |one: &str| said(&folder.join(one));
+        let rows: Vec<String> = listed.iter().map(|one| said_of(one)).collect();
+        let budget = atlas_contract::Budget::of(Duration::from_secs(60));
+        let gone = [said_of(removed)];
+        let Ok(told) = crate::vault::removal::tell(&rows, &[&gone], desk.chosen(), &budget) else {
+            panic!("the lists can be read");
+        };
+        let staying: Vec<String> = rows.into_iter().filter(|row| *row != gone[0]).collect();
+        assert_eq!(forget(desk, &gone[0], &staying, |_| Ok(())), Ok(()));
+        serde_json::to_value(told).unwrap()
+    }
+
+    #[test]
+    fn a_map_that_stays_is_told_to_lose_the_code_its_folder_s_choice_granted() {
+        let folder = TestFolder::canonical("chosen-projects-told");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        std::fs::create_dir_all(folder.join("dev/shop/atlas")).unwrap();
+        let told = told_and_taken(&folder, &desk, &["dev", "dev/shop/atlas"], "dev");
+        let map = said(&folder.join("dev/shop/atlas"));
+        assert_eq!(told["removals"][0]["maps"], serde_json::json!([map]));
+        assert_eq!(told["unlisted"], 0);
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(is_vault_granted(&folder.join("dev/shop/atlas")));
+        assert!(!is_source_granted(&folder.join("dev/shop")));
+    }
+
+    #[test]
+    fn a_project_that_its_folder_has_open_is_told_to_lose_nothing_with_its_own_row() {
+        let folder = TestFolder::canonical("chosen-projects-told-own");
+        let scope = grants_of(&folder);
+        std::fs::create_dir_all(folder.join("dev/shop/atlas")).unwrap();
+        plant(&folder, "dev/shop");
+        picked_alone(&folder.join("dev/shop"));
+        let desk = opened(&folder);
+        let told = told_and_taken(&folder, &desk, &["dev", "dev/shop/atlas"], "dev/shop/atlas");
+        assert_eq!(
+            told["removals"][0],
+            serde_json::json!({ "maps": [], "codeFolders": [], "unchecked": false })
+        );
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(is_vault_granted(&folder.join("dev/shop")));
     }
 
     #[test]

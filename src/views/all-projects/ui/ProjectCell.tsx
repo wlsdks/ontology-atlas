@@ -83,18 +83,10 @@ export function ProjectCell({ project, doing, map, places, apart, nowMs, isOpeni
       />
       <span style={{ height: places.wordsHeight }} className="flex w-full min-w-0 flex-none flex-col pt-1">
         <span className="sr-only">{name}</span>
-        <MiddleCutName
-          path={name}
-          keepEnd={6}
-          wholeUpTo={14}
-          isSaidAround
-          testId="all-projects-name"
-          className={cn(
-            'w-full justify-center font-[var(--font-weight-emphasis)]',
-            project.isGone ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]',
-            places.isDense ? 'text-label leading-label' : 'text-body-lg leading-body-lg',
-          )}
-        />
+        <span className={cn('flex w-full justify-center font-[var(--font-weight-emphasis)]', project.isGone ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]', places.isDense ? 'text-label leading-label' : 'text-body-lg leading-body-lg')}>
+          {name === own ? null : <span aria-hidden className="min-w-0 truncate text-[color:var(--color-text-secondary)]">{shownPath(project.above)}/</span>}
+          <MiddleCutName path={own} keepEnd={6} wholeUpTo={14} isSaidAround testId="all-projects-name" />
+        </span>
         {above ? <span className={cn(line, 'text-[color:var(--color-text-tertiary)]')}>{above}</span> : null}
         {said ? <span className={cn(line, saidInk)}>{said}</span> : null}
       </span>

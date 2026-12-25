@@ -17,7 +17,7 @@ pub(crate) struct Page {
 
 impl Page {
     pub(super) fn with(scope: impl Fn() -> EnforcedScope + Send + Sync + 'static) -> Self {
-        Self::over(|catalogue| register(catalogue, &Reads), scope)
+        Self::over(|catalogue| register(catalogue, &Reads::alone()), scope)
     }
 
     fn over(
@@ -37,7 +37,7 @@ impl Page {
     }
 
     pub(super) fn granting(vault: &Path) -> Self {
-        Self::granting_to(|catalogue| register(catalogue, &Reads), vault)
+        Self::granting_to(|catalogue| register(catalogue, &Reads::alone()), vault)
     }
 
     pub(crate) fn granting_to(register: impl FnOnce(&mut CatalogueBuilder), vault: &Path) -> Self {

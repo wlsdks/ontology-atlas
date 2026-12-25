@@ -69,7 +69,8 @@ impl Fetches<VaultRemovalsTold> for Reads {
         budget: &Budget,
     ) -> Result<RemovalsTold, Halt<RemovalsFailure>> {
         let removals: Vec<&[String]> = input.removals.each().collect();
-        tell(input.listed.paths(), &removals, budget).map_err(|why| match why {
+        let choices = self.chosen.chosen();
+        tell(input.listed.paths(), &removals, choices, budget).map_err(|why| match why {
             NotTold::Starting => Halt::Refused(RemovalsFailure::NotRead),
             NotTold::Unreadable => Halt::Refused(RemovalsFailure::Unreadable),
             NotTold::Late => Halt::Late,

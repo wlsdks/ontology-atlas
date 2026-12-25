@@ -4,13 +4,15 @@ use std::time::{Duration, Instant};
 use folder_projects::{Desk, Needs};
 
 use crate::test_folder::TestFolder;
+use crate::vault::{may_open_project, open_granted};
 
 pub(crate) fn needs() -> Needs {
     Needs {
         home: || None,
-        may_open: |_| true,
+        may_open: may_open_project,
         allow: |_| {},
         allow_as_one: |_| {},
+        open: open_granted,
     }
 }
 

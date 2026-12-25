@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVault } from '@/entities/vault-session';
-import { projectAround, readOpenChoice, useOpenChoice } from '@/features/projects-folder';
+import { namesApart, projectAround, readOpenChoice, useOpenChoice } from '@/features/projects-folder';
 import type { OpenProject, Opened } from '@/shared/contract/projects-folder';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
@@ -17,12 +17,14 @@ import { Button, EmptyState } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
 import { PAGE_HEADER_FRAMES, PageHeaderBar } from '@/shared/ui/layout/page-header-bar';
 
-import { namesApart, type Doing } from '../model/project-doing';
+import type { Doing } from '../model/project-doing';
 import { placeMaps } from '../model/place-maps';
+import { useProjectNews } from '../model/use-project-news';
 import { useDoing } from '../model/use-doing';
 import { useSmallMaps } from '../model/use-small-maps';
 import { useSteadyOrder } from '../model/use-steady-order';
 import { EndsChatQuestion } from './EndsChatQuestion';
+import { NewsLine } from './NewsLine';
 import { ProjectCell } from './ProjectCell';
 
 /** How often "2 minutes" becomes "3". */
@@ -113,6 +115,7 @@ function OpenProjects({ opened }: { opened: Opened }) {
   const doing = useDoing(opened);
   const projects = useSteadyOrder(opened.projects, doing);
   const mapOf = useSmallMaps(projects);
+  const news = useProjectNews(opened);
   const nowMs = useVisibleClock(AGE_TICK_MS);
   const [roomRef, room] = useRoom();
   const places = placeMaps(projects.length, room.width, room.height);
@@ -159,6 +162,7 @@ function OpenProjects({ opened }: { opened: Opened }) {
         </h2>
         {/* Its room stays, so no map moves when the headline has more to say. */}
         <p className={cn('mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]', waits && 'invisible')}>{t('lead')}</p>
+        <NewsLine news={news} />
       </header>
       <div ref={roomRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <ul className="flex min-h-full flex-wrap content-center justify-center" aria-label={t('title')}>

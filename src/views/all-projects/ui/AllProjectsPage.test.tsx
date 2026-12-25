@@ -10,11 +10,12 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 import { forgetOpenChoice } from '../../../features/projects-folder/model/open-choice';
 import projects from '../../../../messages/en/projects.json';
+import { readMoves } from '../model/project-news';
 import { forgetSmallMaps } from '../model/use-small-maps';
 import { AllProjectsPage } from './AllProjectsPage';
 
-const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn() }));
-vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: vi.fn(), smallMapOf: app.map, lookForChoosing: app.choose }));
+const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn(), change: vi.fn(), find: vi.fn() }));
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: vi.fn(), smallMapOf: app.map, lookForChoosing: app.choose, changeProjects: app.change, findProject: app.find }));
 const vault = vi.hoisted(() => ({ handle: null as unknown, status: 'idle', openAt: vi.fn(), open: vi.fn(), chooseProjects: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ ...vault }) }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), getTauriVaultRootPath: (handle: { root: string }) => handle.root }));
@@ -38,9 +39,10 @@ const inFront = (root: string) => Object.assign(vault, { handle: { root }, statu
 beforeEach(() => {
   forgetOpenChoice();
   forgetSmallMaps();
+  readMoves.forget();
   holdRunning('chats', 0);
   Object.assign(vault, { handle: null, status: 'idle' });
-  for (const does of [vault.openAt, vault.open, vault.chooseProjects, navigate, app.map, app.choose]) does.mockReset();
+  for (const does of [vault.openAt, vault.open, vault.chooseProjects, navigate, app.map, app.choose, app.change, app.find]) does.mockReset();
   vault.openAt.mockResolvedValue({ opened: true });
   app.map.mockResolvedValue({ kind: 'ok', value: { map: null, small: null } });
 });
@@ -157,4 +159,43 @@ it('asks for a folder where nothing is open', async () => {
   fireEvent.click(screen.getByTestId('all-projects-choose'));
   await waitFor(() => expect(vault.open).toHaveBeenCalledOnce());
   expect(vault.chooseProjects).not.toHaveBeenCalled();
+});
+
+const news = () => screen.queryByTestId('all-projects-news');
+const done = { kind: 'ok', value: [{ kind: 'done', value: null }] };
+
+it('opens every new project on one press, and says why where one could not', async () => {
+  await open({ ...choice(project('api')), new: [project('blog'), project('shop')] });
+  expect(news()).toHaveTextContent('New projects: blog and 1 other');
+  app.change.mockResolvedValueOnce(done).mockResolvedValueOnce({ kind: 'failed', failure: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Open too' }));
+  await waitFor(() => expect(news()).toHaveTextContent('Nothing was changed. Try again.'));
+  expect(app.change.mock.calls).toEqual([[{ kind: 'open', path: '/dev/blog' }], [{ kind: 'open', path: '/dev/shop' }]]);
+});
+
+it('says once where a project was moved to', async () => {
+  await open({ ...choice(project('side/api')), moved: [project('side/api')] });
+  expect(news()).toHaveTextContent('api was moved to side.');
+  fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+  await waitFor(() => expect(news()).toBeNull());
+  expect(app.change).not.toHaveBeenCalled();
+});
+
+it('takes the place the person shows for a lost project, and changes nothing where they show none', async () => {
+  await open(choice(project('api', true), project('blog')));
+  app.find.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  app.change.mockResolvedValue(done);
+  const find = () => screen.getByRole('button', { name: 'Show where it is' });
+  fireEvent.click(find());
+  await waitFor(() => expect(find()).toBeEnabled());
+  expect(app.change).not.toHaveBeenCalled();
+  fireEvent.click(find());
+  await waitFor(() => expect(app.change).toHaveBeenCalledExactlyOnceWith({ kind: 'found', path: '/dev/api' }));
+});
+
+it('takes a lost project off the list', async () => {
+  await open(choice(project('api', true), project('blog')));
+  app.change.mockResolvedValue(done);
+  fireEvent.click(screen.getByRole('button', { name: 'Take off the list' }));
+  await waitFor(() => expect(app.change).toHaveBeenCalledExactlyOnceWith({ kind: 'close', path: '/dev/api' }));
 });

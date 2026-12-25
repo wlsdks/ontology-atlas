@@ -17,6 +17,7 @@
     "fde": "FDE"
   },
   "contents": "문서 {docs}개 · 개념 {concepts}개",
+  "projects": "프로젝트 {count, number}개",
   "organizationContents": "조직 문서 {documents}개 · 자료 {sources}개",
   "taughtContents": "가르친 업무 {jobs}개{documents, plural, =0 {} other { · 조직 문서 #개}} · 자료 {sources}개",
   "organizationUnit": "문서",

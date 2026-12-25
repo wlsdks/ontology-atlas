@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use atlas_contract::wire;
-use confined_files::{prune_set_aside, remove_left_temporaries};
+use confined_files::{VaultRoot, is_within, prune_set_aside, real_path, remove_left_temporaries};
 
 use crate::answer::{Ended, Look, Stage};
 use crate::asking::Asker;
@@ -38,6 +38,8 @@ pub struct Needs {
     pub allow: fn(&[PathBuf]),
     /// Lets Atlas open the folder at this place as one until it quits, as after the system's panel.
     pub allow_as_one: fn(&Path),
+    /// Opens a folder that Atlas may read, to read in it alone.
+    pub open: fn(&Path) -> Option<VaultRoot>,
 }
 
 #[derive(Clone)]
@@ -82,6 +84,18 @@ pub struct Leaving {
     pub elsewhere: Vec<PathBuf>,
     /// The other picked folders, which are not granted themselves; `None` where the record cannot tell.
     pub other_folders: Option<Vec<PathBuf>>,
+}
+
+/// One picked folder of several projects, as its choice grants them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chosen {
+    pub folder: PathBuf,
+    /// Those that open with it.
+    pub open: Vec<PathBuf>,
+    /// Ever opened from it.
+    pub projects: Vec<PathBuf>,
+    /// Where they stood before they moved.
+    pub former: Vec<PathBuf>,
 }
 
 /// Why a choice was not dropped.
@@ -441,6 +455,21 @@ impl Desk {
         Ok(())
     }
 
+    /// Every choice there is, or `None` where the record cannot tell them all.
+    pub fn chosen(&self) -> Option<Vec<Chosen>> {
+        let is_all = self.choices.are_all_known().ok()?;
+        let folders = is_all.then(|| self.choices.all().ok()).flatten()?;
+        let told = folders.into_iter().map(|one| Chosen {
+            open: one.open().map(Path::to_path_buf).collect(),
+            projects: one.ever_opened().map(Path::to_path_buf).collect(),
+            former: (one.projects.iter())
+                .flat_map(|project| project.former.clone())
+                .collect(),
+            folder: one.folder,
+        });
+        Some(told.collect())
+    }
+
     /// Drops the choice in `folder` once `take` took what leaves with it, which may wait for a disk.
     /// Nothing of the folder is opened or changed meanwhile, and every other choice may.
     pub fn forget(
@@ -539,6 +568,28 @@ impl Desk {
         let held = self.held();
         let is_open = (held.open.as_ref()).is_some_and(|open| open.kept.is_open(path));
         is_open.then_some(()).ok_or(NotOpened::NotListed)
+    }
+
+    /// The project at `path`, to be read, where it is open and still itself: a link that took its place may
+    /// lead to another folder that Atlas may read.
+    pub fn read_project(&self, path: &Path) -> Result<VaultRoot, NotOpened> {
+        self.has_open(path)?;
+        let is_itself = (self.needs.may_open)(path);
+        let opened = is_itself.then(|| (self.needs.open)(path)).flatten();
+        opened.ok_or(NotOpened::AllGone)
+    }
+
+    /// The folder `inside` the project at `path`, as [`Self::read_project`], and no other one that a link
+    /// leads to.
+    pub fn read_in_project(&self, path: &Path, inside: &str) -> Result<VaultRoot, NotOpened> {
+        let project = self.read_project(path)?;
+        if inside.is_empty() {
+            return Ok(project);
+        }
+        let place = path.join(inside);
+        let is_in_it = real_path(&place).is_ok_and(|real| is_within(path, &real));
+        let opened = is_in_it.then(|| (self.needs.open)(&place)).flatten();
+        opened.ok_or(NotOpened::AllGone)
     }
 
     /// Follows what moved in the open folder, once a look through it has ended.

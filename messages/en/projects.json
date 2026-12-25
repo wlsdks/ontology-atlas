@@ -113,6 +113,20 @@
     "endsWaits": "AI is waiting for your answer in {name}. Opening another project ends that conversation. Files already changed stay.",
     "endsWorks": "AI is working in {name}. Opening another project ends that conversation. Files already changed stay.",
     "stay": "Stay",
-    "open": "End it and open"
+    "open": "End it and open",
+    "hasNews": "has news"
+  },
+  "news": {
+    "moved": "{more, plural, =0 {{name} was} one {{name} and 1 other were} other {{name} and # others were}} moved to {folder}. Opened from the new place.",
+    "movedHere": "{more, plural, =0 {{name} was} one {{name} and 1 other were} other {{name} and # others were}} moved. Opened from the new place.",
+    "new": "{more, plural, =0 {New project: {name}} one {New projects: {name} and 1 other} other {New projects: {name} and # others}}",
+    "lost": "{name} can’t be found. It may have been deleted or moved far away, or its disk is not connected. The rest still works.",
+    "read": "OK",
+    "openToo": "Open too",
+    "leaveOut": "Leave out",
+    "find": "Show where it is",
+    "findTitle": "The folder of {name}",
+    "takeOff": "Take off the list",
+    "failed": "Nothing was changed. Try again."
   }
 }

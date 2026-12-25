@@ -57,7 +57,7 @@ pub(crate) use grants::{SourceRefusal, explain_refusal};
 pub(crate) use grants::{is_source_granted, is_vault_granted};
 /// The real place of a folder picked to be looked through, which grants nothing.
 pub(crate) use location::{
-    allow_as_one, allow_chosen_projects, folder_to_look_through, may_open_project,
+    allow_as_one, allow_chosen_projects, folder_to_look_through, may_open_project, open_granted,
 };
 #[cfg(test)]
 pub(crate) use operations::asked_page_tests::Page as AskedPage;

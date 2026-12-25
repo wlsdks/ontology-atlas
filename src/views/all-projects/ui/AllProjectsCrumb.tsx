@@ -10,20 +10,30 @@ import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { TITLE_BAR_CRUMB } from '@/shared/ui/layout/page-header-bar';
 
+import { useProjectNews } from '../model/use-project-news';
+
 /** The way from a project to all that are open with it, before its name; nothing for one that is open alone. */
 export function AllProjectsCrumb({ place }: { place: FolderCrumbPlace }) {
   const t = useTranslations('projects.all');
   const navigate = useNavigate({ from: '/$locale' });
   const { handle } = useLocalVaultState('handle');
   const opened = useOpenChoice();
+  const hasNews = useProjectNews(opened) !== null;
   const isOne = opened === null || opened.projects.length < 2 || !handle || !projectAround(opened, getTauriVaultRootPath(handle) ?? null);
   if (isOne) return null;
   const press = { type: 'button', 'data-testid': 'all-projects-crumb', onClick: () => void navigate({ to: '/$locale/all-projects/' }) } as const;
-  if (place === 'segment') return <ChromeSegment {...press} icon={<LayoutGrid />}>{t('title')}</ChromeSegment>;
-  if (place === 'map') return <ChromeChip {...press} icon={<LayoutGrid />} className={CHROME_CHIP_COMPACT_BELOW_XL}>{t('title')}</ChromeChip>;
+  // A dot alone says nothing to a screen reader.
+  const title = (
+    <>
+      {t('title')}
+      {hasNews ? <><span aria-hidden data-testid="all-projects-news-dot" className="ml-1.5 inline-block size-1.5 flex-none rounded-full bg-[color:var(--color-status-warning)] align-middle" /><span className="sr-only">, {t('hasNews')}</span></> : null}
+    </>
+  );
+  if (place === 'segment') return <ChromeSegment {...press} icon={<LayoutGrid />}>{title}</ChromeSegment>;
+  if (place === 'map') return <ChromeChip {...press} icon={<LayoutGrid />} className={CHROME_CHIP_COMPACT_BELOW_XL}>{title}</ChromeChip>;
   return (
     <span className="flex items-baseline gap-2 self-center pl-2">
-      <button {...press} className={TITLE_BAR_CRUMB}>{t('title')}</button>
+      <button {...press} className={TITLE_BAR_CRUMB}>{title}</button>
       <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
     </span>
   );

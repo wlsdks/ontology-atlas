@@ -37,6 +37,7 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
+import { listFolders, pathsOf, recordsOf } from './rows-by-choice';
 import { FoldersNotForgotten, leftOver } from './folders-not-forgotten';
 import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
@@ -91,7 +92,7 @@ export function useVaultChoice({
   const [recentVaults, setRecentVaults] = useState<LocalFsHandleRecord[]>([]);
 
   const refreshRecentVaults = useCallback(async () => {
-    setRecentVaults(await listRecentLocalFsHandles());
+    setRecentVaults(await listFolders());
   }, []);
 
   const recentVaultsRef = useLatestRef(recentVaults);
@@ -342,7 +343,7 @@ export function useVaultChoice({
   /** What each press that takes one of `removals` off the list would take with it, or `untold`. */
   const tellRemovals = useCallback(
     async (removals: readonly (readonly LocalFsHandleRecord[])[]): Promise<RemovalsTold | 'untold'> =>
-      askRemovals(await listedPaths(), removals.map((records) => records.flatMap((record) => record.desktopRootPath ?? []))),
+      askRemovals(await listedPaths(), removals.map((records) => records.flatMap(pathsOf))),
     [listedPaths],
   );
 
@@ -357,10 +358,12 @@ export function useVaultChoice({
       const isGone = (path: string) => forgotten.some((record) => record.desktopRootPath === path);
       for (const record of records) {
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
+        const paths = pathsOf(record);
         if (record.desktopRootPath) {
           try {
-            const staying = (await listedPaths()).filter((path) => path !== record.desktopRootPath && !isGone(path));
-            await forgetVaultIndex(record.desktopRootPath, staying);
+            const staying = (await listedPaths()).filter((path) => !paths.includes(path) && !isGone(path));
+            // The choice of several goes with what Atlas keeps of each of them.
+            await forgetVaultIndex(record.choice?.folder ?? record.desktopRootPath, staying);
           } catch (error) {
             const where = leftOver(error);
             if (where) listed[where].push(record);
@@ -371,10 +374,12 @@ export function useVaultChoice({
             if (!where) reportWebviewError('unhandledrejection', error);
           }
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
-          vaultVectorSource.clear(record.desktopRootPath);
+          for (const path of paths) vaultVectorSource.clear(path);
         }
-        await forgetRecentLocalFsHandle(record);
-        forgotten.push(record);
+        for (const one of recordsOf(record)) {
+          await forgetRecentLocalFsHandle(one);
+          forgotten.push(one);
+        }
       }
       // A folder that would not open and is now forgotten is no longer the one to restore: kept, every
       // launch would report it missing with nothing left in the list to say which folder that is.
@@ -401,7 +406,7 @@ export function useVaultChoice({
       const record = await getLocalFsHandle();
       if (!isCurrent()) return;
       // Read the list here, not via `refreshRecentVaults`: the decision below needs the value.
-      const recent = await listRecentLocalFsHandles();
+      const recent = await listFolders();
       if (isCurrent()) {
         setRecentVaults(recent);
         setStoredVaultRecord(record ?? null);
@@ -429,7 +434,7 @@ export function useVaultChoice({
       if (permission === 'granted') {
         const resolution = await tauriVaultRecordResolves(record);
         if (!isCurrent()) return;
-        if (resolution === 'missing' && !recent.some((listed) => listed.desktopRootPath === record.desktopRootPath)) {
+        if (resolution === 'missing' && !recent.some((listed) => pathsOf(listed).includes(record.desktopRootPath ?? ''))) {
           // Gone from the disk and already taken off the list: no row names it, so it is not restored.
           await deleteLocalFsHandle();
           if (isCurrent()) setStoredVaultRecord(null);

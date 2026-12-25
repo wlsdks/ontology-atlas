@@ -23,6 +23,6 @@ mod project_facts;
 mod standing;
 
 pub use answer::{Ended, Facts, Found, Look, Project, Stage, Worked};
-pub use desk::{Desk, Leaving, Needs, NotForgotten, Seen};
+pub use desk::{Chosen, Desk, Leaving, Needs, NotForgotten, Seen};
 pub use look::{Looked, Looking, look_in};
 pub use opened::{NotOpened, OpenProject, Opened, OpenedSeen};

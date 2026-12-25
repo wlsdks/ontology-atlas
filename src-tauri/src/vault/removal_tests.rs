@@ -56,7 +56,7 @@ fn told(listed: &[&Path], removed: &[&Path]) -> Value {
             .collect()
     };
     let budget = Budget::of(std::time::Duration::from_secs(60));
-    let Ok(told) = super::tell(&rows(listed), &[&rows(removed)], &budget) else {
+    let Ok(told) = super::tell(&rows(listed), &[&rows(removed)], Some(Vec::new()), &budget) else {
         panic!("the lists can be read");
     };
     serde_json::to_value(told).unwrap()

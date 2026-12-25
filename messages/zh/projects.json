@@ -113,6 +113,20 @@
     "endsWaits": "AI 正在 {name} 等你回答。打开其他项目会结束这段对话，已修改的文件会保留。",
     "endsWorks": "AI 正在 {name} 工作。打开其他项目会结束这段对话，已修改的文件会保留。",
     "stay": "留在这里",
-    "open": "结束对话并打开"
+    "open": "结束对话并打开",
+    "hasNews": "有新消息"
+  },
+  "news": {
+    "moved": "{name}{more, plural, =0 {} other { 等 # 个}}已移到 {folder}，现从新位置打开。",
+    "movedHere": "{name}{more, plural, =0 {} other { 等 # 个}}已移动，现从新位置打开。",
+    "new": "有新项目：{name}{more, plural, =0 {} other { 等 # 个}}",
+    "lost": "找不到 {name}。可能已删除、移到较远的位置，或磁盘未连接。其余项目仍可使用。",
+    "read": "知道了",
+    "openToo": "一起打开",
+    "leaveOut": "不打开",
+    "find": "选择它的位置",
+    "findTitle": "{name} 所在的文件夹",
+    "takeOff": "从列表中移除",
+    "failed": "未能更改。请重试。"
   }
 }

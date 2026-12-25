@@ -29,6 +29,7 @@ fn an_answer_is_told_once_and_a_new_folder_takes_the_place_of_the_old_one() {
         may_open: |_| true,
         allow: |_| {},
         allow_as_one: |_| {},
+        open: |_| None,
     });
     desk.begin_again();
     assert_eq!(desk.seen(0).look, None);
@@ -67,6 +68,7 @@ fn only_what_a_look_told_as_one_is_let_open_as_one() {
         may_open: |place| place.is_dir(),
         allow: |_| {},
         allow_as_one: |place| AS_ONE.with_borrow_mut(|all| all.push(place.to_path_buf())),
+        open: |_| None,
     });
     assert_eq!(desk.allow_as_one(), Err(NotOpened::NotListed));
     for (picked, opens) in [

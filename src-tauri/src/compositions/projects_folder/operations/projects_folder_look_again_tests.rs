@@ -22,6 +22,7 @@ fn projects_folder_look_again_finds_what_came_since_and_does_nothing_without_a_p
         may_open: |_| true,
         allow: |_| {},
         allow_as_one: |_| {},
+        open: |_| None,
     });
     let again = || Gives::<ProjectsFolderLookAgain>::give(&desk, ProjectsFolderLookAgainInput {});
     assert_eq!(again(), Ok(()));

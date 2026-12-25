@@ -125,7 +125,14 @@ fn register_operations<R: tauri::Runtime>(
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     git::operations::register(catalogue, &git::reads::Reads::of(app));
-    vault::operations::register(catalogue, &vault::reads::Reads);
+    vault::operations::register(
+        catalogue,
+        &vault::reads::Reads::beside(
+            app.state::<app_shell::projects_folder::ProjectsFolder>()
+                .desk()
+                .clone(),
+        ),
+    );
     acp::operations::register(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
@@ -184,6 +191,7 @@ fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
             may_open: vault::may_open_project,
             allow: vault::allow_chosen_projects,
             allow_as_one: vault::allow_as_one,
+            open: vault::open_granted,
         }),
         vault::folder_to_look_through,
     )

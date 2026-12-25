@@ -43,6 +43,7 @@ pub fn desk() -> Desk {
         may_open,
         allow,
         allow_as_one: |_| {},
+        open: |_| None,
     })
 }
 

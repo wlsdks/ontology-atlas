@@ -191,3 +191,6 @@ None. The four choices behind it are decided (*What the owner decided*, in the s
 - 2026-12-25: the built window was refused by a designer who had not drawn it, and changed: Enter during a search opened projects out of
   sight; ticks and rows changed under the person while the folder was read; a still window looked stuck; "above" and "last month" were
   not always true. A date stands in its own column, and what adds a project stands beside the buttons.
+- 2026-12-26: two things settled while building. A folder that was opened as one before keeps its own permission for as long as a row of
+  its own is on the list; choosing projects in it later takes nothing back. And a choice none of whose projects has a map yet leaves no
+  row in the recent folders, as nothing of it was ever in front; picking the folder again opens it as it was left.

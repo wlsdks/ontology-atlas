@@ -34,4 +34,15 @@ export interface LocalFsHandleRecord {
    * the same read and recomputable from the files alone; absent for older records.
    */
   mapSummary?: VaultMapSummary;
+  /** The picked folder this row stands for, where the record is a project of several that open together. Asked for each list, never stored. */
+  choice?: FolderOfProjects;
+}
+
+export interface FolderOfProjects {
+  folder: string;
+  name: string;
+  /** How many open with it. */
+  count: number;
+  /** The records of its projects, the one opened last first. */
+  records: readonly LocalFsHandleRecord[];
 }

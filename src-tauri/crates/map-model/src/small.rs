@@ -1,6 +1,12 @@
 //! The map of a folder drawn small, beside those of other folders: the project in the middle, its
 //! domains round it in the order the map has them, each as large as what it holds, with a few of its
 //! capabilities outside it and the lines between domains. No name fits, so none is told.
+#![expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "places are whole numbers within a small square, and every count is far below 2^52"
+)]
 
 use std::collections::HashMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -8,9 +14,6 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 use atlas_contract::wire;
 
 use crate::model::{MapDomain, MapModel};
-
-/// Marks stand between minus this and this on both axes, wholly inside.
-const SMALL_MAP_REACH: i32 = 1000;
 
 /// More round one middle would touch; the fullest are drawn then.
 const MOST_DOMAINS: usize = 14;
@@ -151,6 +154,9 @@ mod tests {
 
     use super::*;
     use crate::{Concept, ConceptKind, MapGraph, Relation, RelationType};
+
+    /// Marks stand between minus this and this on both axes, wholly inside.
+    const SMALL_MAP_REACH: i32 = 1000;
 
     fn concept(id: &str, kind: ConceptKind) -> Concept {
         Concept {
