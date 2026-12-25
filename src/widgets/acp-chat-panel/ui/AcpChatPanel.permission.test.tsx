@@ -4,7 +4,7 @@
  * The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   answerFor,
@@ -22,9 +22,11 @@ import {
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
+import { writeRule } from '@/tests/helpers/write-rule-stand-in';
 import { AcpChatPanel } from './AcpChatPanel';
 
-afterEach(resetPanelHarness);
+beforeEach(() => { writeRule.placed = 'elsewhere'; });
+afterEach(() => { resetPanelHarness(); writeRule.reset(); });
 
 const toolUpdate = (sessionUpdate: 'tool_call' | 'tool_call_update', fields: Record<string, unknown>) => ({
   jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: { sessionUpdate, toolCallId: 'w-1', ...fields } },
@@ -50,7 +52,7 @@ describe('chat panel: draws only what happened', () => {
     try {
       await bootSession();
       await sendTurn('Tidy the refund notes.');
-      bridge.verdict = 'allow-inside-vault';
+      writeRule.placed = 'in-vault';
       act(() => emit(inFolderEdit(77)));
       await waitFor(() => expect(bridge.sent.find((m) => m.id === 77)).toMatchObject({ result: { outcome: { optionId: 'allow' } } }));
       expect(screen.getByText('notice.appliedWithoutReview:{"target":"refund.md"}')).toBeInTheDocument();
@@ -63,7 +65,7 @@ describe('chat panel: draws only what happened', () => {
   it('shows the card while undo is not ready, with one line saying why', async () => {
     await bootSession();
     await sendTurn('Tidy the refund notes.');
-    bridge.verdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     act(() => emit(inFolderEdit(78)));
     await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
     expect(screen.getAllByText('notice.undoNotReady')).toHaveLength(1);
@@ -98,7 +100,6 @@ describe('chat panel: the permission card really blocks', () => {
      * **directory**, not a file. The decision is ultimately 「is this path inside the
      * vault」, and a folder answers that question too.
      */
-    bridge.verdict = 'ask';
     await bootSession();
     emit({
       jsonrpc: '2.0',
@@ -124,13 +125,13 @@ describe('chat panel: the permission card really blocks', () => {
   });
 
   it('a **read** inside the vault shows no card and the app allows it on behalf of the user', async () => {
-    bridge.verdict = 'allow-inside-vault';
     await bootSession();
+    writeRule.placed = 'in-vault';
     emit(permissionRequest('/vault/notes.md', 77, 'read'));
 
     await waitFor(() => expect(answerFor(77)).toBeTruthy());
-    expect(bridge.verdictCalls).toEqual([
-      { sessionId: 'acp-1-999', filePath: '/vault/notes.md' },
+    expect(writeRule.asked.map(({ sessionId, vaultPath, arguments: sent }) => ({ sessionId, vaultPath, sent: JSON.parse(sent) }))).toEqual([
+      { sessionId: 'acp-1-999', vaultPath: '/vault', sent: { file_path: '/vault/notes.md' } },
     ]);
     expect(answerFor(77)).toEqual({ outcome: 'selected', optionId: 'allow' });
     expect(screen.queryByTestId('acp-permission-card')).toBeNull();

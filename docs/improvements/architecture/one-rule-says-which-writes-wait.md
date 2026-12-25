@@ -1,5 +1,5 @@
 ---
-title: "One rule says which writes of an agent wait for a person"
+title: "One rule says which requests of an agent wait for a person"
 doc_type: improvement
 status: current
 area: agents
@@ -7,7 +7,7 @@ date: 2026-12-25
 result: "not measured in time; the rule's code grew (343 lines to 697), and one line for each tool now decides for every agent"
 ---
 
-# One rule says which writes of an agent wait for a person
+# One rule says which requests of an agent wait for a person
 
 ## The problem
 
@@ -22,6 +22,10 @@ each tool; a tool without a line waits. The built-in agent's turn asks it direct
 whether "Ask before every write" is on. For the hosted agents (Claude, Codex) the page asks Rust one typed
 question, and no answer means a card.
 
+At first the page still let three requests through by itself: a read in the folder, a look into the code
+folder, and an edit in a fix's own copy. A second change the same day moved those too. Rust now also finds
+out by itself where a file lies, which the page used to carry from one question to the next.
+
 ## What it saved
 
 Not measured in time, and **the code grew**: from 313 lines in three files and 30 in a helper to 697, with 65
@@ -34,8 +38,9 @@ The old rule, twice:
 
 - **As data.** Before it was removed, its answers were recorded: 750,780 for 43 tools, and 2,801 for
   requests of hosted agents. A test holds the new rule to them.
-- **At random.** An independent review put about 1.42 million random requests to both rules. About 61,000
-  were applied, and none was answered differently.
+- **At random.** For the first change, an independent review put about 1.42 million random requests to both rules. About 61,000
+  were applied, and none was answered differently. For the second, the writer put 1,000,000 to both: the
+  new rule allowed nothing the old one did not, and asks in one more case, a path with an invisible character.
 
 The review also planted 26 mistakes, and the rule's tests caught 22. Of the other four, one changes nothing,
 two are stopped by another check, and one needs a folder whose own name holds an invisible character.
@@ -52,11 +57,8 @@ folder watch. The review found it, and it was repaired before landing.
 Two cases are stricter: a write now waits when "Ask before every write" is switched on while other people's
 changes are set aside, and when its arguments hold half an emoji (half of a surrogate pair).
 
-Not finished:
-
-- The page still lets three requests of a hosted agent through by itself: a read in the folder, a lookup in
-  the code folder, and an edit in a fix's own worktree.
-- The list of tools that only read stands twice, in the crate and in the page's `atlas-tool-policy.ts`.
+Not finished: the list of tools that only read stands twice, in the crate and in the page's
+`atlas-tool-policy.ts`, which names a request for its card. No one else has reviewed the second change yet.
 
 The browser tests passed (306, with 99 skipped). The installed app and a real agent were not tried. Look
 again if `cargo test -p agent-writes` shows an answer nobody meant to change.

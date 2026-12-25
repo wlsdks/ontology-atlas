@@ -1,5 +1,4 @@
 import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/hidden-character';
-import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { asPlainRecord, asRecord } from '../adapter-json';
 import { structuredToolName, trustedToolName } from '../tool-calls/structured-tool-name';
@@ -31,8 +30,6 @@ export interface AcpPermissionRequest {
   statedChanges?: readonly ProposedChange[];
   rawInput: Record<string, unknown>;
   reviewKind: 'permission' | 'ontology-write';
-  /** Rust's inside-the-folder verdict on `filePath`, computed once before asking; absent means unjudged. */
-  pathVerdict?: AcpPermissionVerdict;
   writerCorrelation?: { status: 'verified'; server: string; tool: string; toolCall: 'structured-mcp'; approval: 'structured-mcp' };
   options: Array<{ optionId: string; kind: string; name: string | null }>;
 }

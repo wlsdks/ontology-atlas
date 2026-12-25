@@ -20,7 +20,6 @@ export function edit(filePath: string): AcpPermissionRequest {
     filePath,
     rawInput: { file_path: filePath, content: 'the whole document' },
     reviewKind: 'permission',
-    pathVerdict: 'allow-inside-vault',
     options: OPTIONS,
   };
 }
@@ -46,6 +45,7 @@ export function session(vaultRoot: string, organizationJudge: OrganizationWriteJ
     runtimeId: 'claude-acp',
     vaultRoot,
     mcpServers: [],
+    acpSessionRef: ref('acp-1'),
     approvalSettleMs: 0,
     generationRef: ref(1),
     statusRef: ref('ready' as never),

@@ -122,7 +122,7 @@ async function tapBridge(page: Page, options: { offerUpdate: boolean; updateNeed
           if (ownSessions.has(session)) {
             if (command === "acp_send") answerOwn(session, String(args.line ?? "{}"));
             if (command === "acp_stop") stops.push(session);
-            return command === "acp_permission_verdict" ? "ask" : null;
+            return null;
           }
           if (command === "acp_send") {
             const sent = JSON.parse(String(args.line ?? "{}")) as { id?: number; method?: string; params?: { sessionId?: string } };

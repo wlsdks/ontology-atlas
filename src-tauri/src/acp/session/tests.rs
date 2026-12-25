@@ -57,7 +57,8 @@ fn a_logged_line_is_trimmed_and_capped() {
 
 use super::ending::PageGone;
 #[cfg(unix)]
-use super::permission_verdict::connected_code_folder;
+use super::placement::connected_code_folder;
+use super::placement::place_in_session;
 use super::registry::{NewSession, Registered, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;
@@ -729,24 +730,7 @@ fn blocked_send_does_not_delay_shutdown_drain() {
 }
 
 #[test]
-fn every_verdict_reaches_the_screen_under_its_serialized_name() {
-    use acp::session::permission_verdict::PermissionVerdict;
-    for verdict in [
-        PermissionVerdict::AllowInsideVault,
-        PermissionVerdict::AllowInsideVaultHidden,
-        PermissionVerdict::AllowInsideCodeFolder,
-        PermissionVerdict::AllowInsideFixWorktree,
-        PermissionVerdict::Ask,
-    ] {
-        assert_eq!(
-            serde_json::to_value(verdict).unwrap(),
-            serde_json::Value::from(verdict_wire_name(verdict))
-        );
-    }
-}
-
-#[test]
-fn permission_verdict_uses_the_registered_session_root_and_unknown_sessions_ask() {
+fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_session() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-acp-session-root");
     let vault = base.join("vault");
@@ -765,31 +749,31 @@ fn permission_verdict_uses_the_registered_session_root_and_unknown_sessions_ask(
         .unwrap();
 
     assert_eq!(
-        permission_verdict_for_session(
+        place_in_session(
             &sessions,
             &crate::workarounds::fix_worktree::FixStarts::default(),
             "bound-session",
             vault.join("inside.md").to_str()
         ),
-        acp::session::permission_verdict::PermissionVerdict::AllowInsideVault
+        agent_writes::Placed::InVault
     );
     assert_eq!(
-        permission_verdict_for_session(
+        place_in_session(
             &sessions,
             &crate::workarounds::fix_worktree::FixStarts::default(),
             "bound-session",
             outside.to_str()
         ),
-        acp::session::permission_verdict::PermissionVerdict::Ask
+        agent_writes::Placed::Elsewhere
     );
     assert_eq!(
-        permission_verdict_for_session(
+        place_in_session(
             &sessions,
             &crate::workarounds::fix_worktree::FixStarts::default(),
             "caller-invented-session",
             outside.to_str()
         ),
-        acp::session::permission_verdict::PermissionVerdict::Ask,
+        agent_writes::Placed::Elsewhere,
         "an unregistered session must not auto-allow any path"
     );
 }
@@ -797,7 +781,7 @@ fn permission_verdict_uses_the_registered_session_root_and_unknown_sessions_ask(
 #[test]
 fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
     use acp::session::fix_scope::fixture::FixFixture;
-    use acp::session::permission_verdict::PermissionVerdict;
+    use agent_writes::Placed;
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions
@@ -814,31 +798,22 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
         )
         .unwrap();
     let verdict = |path: &std::path::Path| {
-        permission_verdict_for_session(&sessions, &fix.starts, "fix-session", path.to_str())
+        place_in_session(&sessions, &fix.starts, "fix-session", path.to_str())
     };
-    assert_eq!(
-        verdict(&fix.worktree.join("app.ts")),
-        PermissionVerdict::AllowInsideFixWorktree
-    );
+    assert_eq!(verdict(&fix.worktree.join("app.ts")), Placed::FixWorktree);
     // The check's worktree is the checking conversation's, not this one's.
-    assert_eq!(verdict(&fix.base.join("app.ts")), PermissionVerdict::Ask);
-    assert_eq!(
-        verdict(&fix.checkout.join("app.ts")),
-        PermissionVerdict::Ask
-    );
-    assert_eq!(verdict(&fix.elsewhere.join("a.md")), PermissionVerdict::Ask);
+    assert_eq!(verdict(&fix.base.join("app.ts")), Placed::Elsewhere);
+    assert_eq!(verdict(&fix.checkout.join("app.ts")), Placed::Elsewhere);
+    assert_eq!(verdict(&fix.elsewhere.join("a.md")), Placed::Elsewhere);
     // Discarded, the fix allows nothing more.
     fix.remove_worktree_with_git();
-    assert_eq!(
-        verdict(&fix.worktree.join("app.ts")),
-        PermissionVerdict::Ask
-    );
+    assert_eq!(verdict(&fix.worktree.join("app.ts")), Placed::Elsewhere);
 }
 
 #[test]
 fn a_session_without_a_fix_never_gets_the_fix_verdict() {
     use acp::session::fix_scope::fixture::FixFixture;
-    use acp::session::permission_verdict::PermissionVerdict;
+    use agent_writes::Placed;
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions
@@ -851,22 +826,22 @@ fn a_session_without_a_fix_never_gets_the_fix_verdict() {
         .unwrap();
     assert!(matches!(sessions.fix_session("vault-session"), Ok(None)));
     assert_eq!(
-        permission_verdict_for_session(
+        place_in_session(
             &sessions,
             &crate::workarounds::fix_worktree::FixStarts::default(),
             "vault-session",
             fix.worktree.join("app.ts").to_str()
         ),
-        PermissionVerdict::Ask
+        Placed::Elsewhere
     );
     assert_eq!(
-        permission_verdict_for_session(
+        place_in_session(
             &sessions,
             &crate::workarounds::fix_worktree::FixStarts::default(),
             "vault-session",
             fix.elsewhere.join("inside.md").to_str()
         ),
-        PermissionVerdict::AllowInsideVault
+        Placed::InVault
     );
 }
 

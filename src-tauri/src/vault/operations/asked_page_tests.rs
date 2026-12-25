@@ -10,15 +10,22 @@ use crate::vault::grants::EnforcedScope;
 use crate::vault::reads::Reads;
 
 /// The catalogue over a pool whose threads hold the grants `scope` sets.
-pub(super) struct Page {
+pub(crate) struct Page {
     catalogue: Catalogue,
     pool: Runtime,
 }
 
 impl Page {
     pub(super) fn with(scope: impl Fn() -> EnforcedScope + Send + Sync + 'static) -> Self {
+        Self::over(|catalogue| register(catalogue, &Reads), scope)
+    }
+
+    fn over(
+        register: impl FnOnce(&mut CatalogueBuilder),
+        scope: impl Fn() -> EnforcedScope + Send + Sync + 'static,
+    ) -> Self {
         let mut catalogue = CatalogueBuilder::default();
-        register(&mut catalogue, &Reads);
+        register(&mut catalogue);
         Self {
             catalogue: catalogue.build().expect("no name twice"),
             pool: Builder::new_multi_thread()
@@ -30,15 +37,21 @@ impl Page {
     }
 
     pub(super) fn granting(vault: &Path) -> Self {
+        Self::granting_to(|catalogue| register(catalogue, &Reads), vault)
+    }
+
+    pub(crate) fn granting_to(register: impl FnOnce(&mut CatalogueBuilder), vault: &Path) -> Self {
         let vault = vault.to_path_buf();
-        Self::with(move || EnforcedScope::granting(std::slice::from_ref(&vault)))
+        Self::over(register, move || {
+            EnforcedScope::granting(std::slice::from_ref(&vault))
+        })
     }
 
     pub(super) fn answer_of(&self, fetch: &str, vault: &Path) -> Result<Value, Failure> {
         self.reply_to(fetch, &json!({ "vaultPath": vault }))
     }
 
-    pub(super) fn reply_to(&self, fetch: &str, input: &Value) -> Result<Value, Failure> {
+    pub(crate) fn reply_to(&self, fetch: &str, input: &Value) -> Result<Value, Failure> {
         let asked = self.catalogue.dispatch(&MINT.caller(), fetch, input)?;
         let Dispatched::Pending(fetch) = asked else {
             panic!("the vault is read on the thread that asks");
