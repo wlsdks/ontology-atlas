@@ -29,6 +29,17 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     .then(|| parent.to_path_buf())
 }
 
+/// The code a map with no connection yet stands for: the project around it (`project_root`), or the
+/// opened folder when it is code itself, as "Open as is" leaves it.
+pub(crate) fn opened_code(vault: &Path) -> Option<PathBuf> {
+    project_root(vault).or_else(|| {
+        (is_code_itself(vault)
+            && !::project_source::is_too_wide_to_infer(vault)
+            && !bound_inside_a_hidden_folder(vault))
+        .then(|| vault.to_path_buf())
+    })
+}
+
 fn is_the_apps_container(folder: &Path) -> bool {
     just_start_container()
         .is_some_and(|container| grants::comparable(&container) == grants::comparable(folder))
