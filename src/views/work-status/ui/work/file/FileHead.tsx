@@ -1,11 +1,9 @@
-import { X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { How } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
-import { Chip, IconButton } from '@/shared/ui';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { Chip, CloseButton } from '@/shared/ui';
 
 import type { LineSum } from '../../../model/work/changed-parts';
 import type { SinceRead } from '../../../model/work/file-answer';
@@ -58,9 +56,7 @@ export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers,
         </span>
       ) : null}
       {/* A press by a key has no place on the screen. */}
-      <IconButton size="md" tone="secondary" hoverInk="strong" hoverSurface="lift" label={t('close')} title={hasKeyboard ? `${t('close')} Esc` : t('close')} data-testid="work-file-close" onClick={({ detail }) => onClose(detail === 0)} className={FOCUS_CLASS}>
-        <X size={ICON_SIZE.md} strokeWidth={2.4} aria-hidden />
-      </IconButton>
+      <CloseButton label={t('close')} title={hasKeyboard ? `${t('close')} Esc` : t('close')} data-testid="work-file-close" onClick={({ detail }) => onClose(detail === 0)} className={FOCUS_CLASS} />
     </header>
   );
 }
