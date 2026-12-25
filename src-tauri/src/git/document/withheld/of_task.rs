@@ -37,9 +37,6 @@ impl TextOfTask<'_> {
             return None;
         }
         let mut secret = commits.withheld;
-        if self.is_one_of(&secret) {
-            return Some(true);
-        }
         // A file staged under a secret name and moved since is in no commit: only the index and the
         // disk differ over it.
         let staged = self.changes(&["diff", "--cached"], &RENAMES_OVER, &[&head])?;
@@ -50,7 +47,7 @@ impl TextOfTask<'_> {
             let files: Vec<DiffedFile> = files.cloned().collect();
             secret.extend(moved_names(&files, &secret));
         }
-        if self.is_one_of(&secret) {
+        if self.names.iter().any(|name| secret.contains(*name)) {
             return Some(true);
         }
         let Some(text) = self.text.filter(|text| !text.is_empty()) else {
@@ -68,10 +65,6 @@ impl TextOfTask<'_> {
             .map(|file| file.old_id.as_str())
             .collect();
         self.is_text_of(&gone, text)
-    }
-
-    fn is_one_of(&self, names: &BTreeSet<String>) -> bool {
-        self.names.iter().any(|name| names.contains(*name))
     }
 
     fn changes(&self, args: &[&str], options: &[&str], ends: &[&str]) -> Option<Vec<Change>> {

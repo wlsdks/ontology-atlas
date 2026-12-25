@@ -72,7 +72,7 @@ pub enum Withheld {
     SecretName,
     /// A settings file with a place for a login, as `.mcp.json`.
     LoginFile,
-    /// Nobody can judge the name: a backslash, a colon, or bytes that are no text.
+    /// Nobody can judge the name, as one with a backslash or a colon.
     UnclearName,
     /// It is a link or was one, or a link leads to it.
     Link,

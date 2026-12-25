@@ -10,6 +10,7 @@ paths:
   - "src-tauri/crates/terminal-host/**"
   - "src-tauri/crates/started-work/**"
   - "src-tauri/crates/task-changes/**"
+  - "src-tauri/crates/changed-file/**"
   - "src-tauri/src/compositions/work_changes/**"
   - "src-tauri/crates/hardened-git/src/persons_worktree.rs"
   - "src-tauri/src/app_shell/terminal.rs"
@@ -191,10 +192,12 @@ The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS only. The 
 | Returned | per task: changed paths with line counts, kind and time; the concept or folder each stands in; which other task changes the same concept or path, with its id |
 | When | on an ask of the page while Work shows; no timer. One question starts one Git process at a time; two about one repository compare its worktrees in turn, and only the short look for where its tasks stand can overlap. 15 s for a question |
 | Write, keep | nothing on disk, Git's index neither: each `git diff` has `diff.autoRefreshIndex` off; the last answer in memory, names and counts |
-| Never | file text returned, logged or kept; text or line count of a file whose name may hold a secret, which is only named: Atlas opens none, and Git compares a tracked one itself; a link followed; an ignored file; a file outside the task's folder, also where a `core.worktree` points there; a path from the page beside the granted repository; a worktree that is no task's |
-| Gate, record | `src-tauri/crates/task-changes/tests/`; `docs/specs/2026-12-24-start-work.md`, rule 5; `01b5d13d` |
+| One file | on a press on a changed file, view only (`started_work_file`, `src-tauri/crates/changed-file/`): that file's rows before and now, from the list's commit, when Git, asked anew, lists it as changed in that task. `ls-tree`, `cat-file`, a patch read for line numbers alone, and what tells where a text came from. 8 MB a side, 3,000 changed rows, 2,000 characters a line, 5 s |
+| Its text withheld | for a secret's name or a login file's, before or after a rename, or a text that came from one, by the Git screens' own rule; a link, a filter, `ident`, `working-tree-encoding`; what cannot be told. The page gets the reason alone |
+| Never | any other file's text returned; a text logged or kept past its answer; text or line count of a file whose name may hold a secret, which is only named: Atlas opens none, and Git compares a tracked one itself; a link followed; an ignored file; a file outside the task's folder, also where a `core.worktree` points there; a path from the page beside the granted repository; a worktree that is no task's |
+| Gate, record | `src-tauri/crates/task-changes/tests/`, `src-tauri/crates/changed-file/tests/`, `started_work_file_tests.rs`; `docs/specs/2026-12-24-start-work.md`, rule 5; `01b5d13d`; one file: `d1512910` |
 
-Another folder, file text, an act or a timer needs a record.
+Another folder, another file's text, an act or a timer needs a record.
 
 ## Monitor: names of the repository's files
 

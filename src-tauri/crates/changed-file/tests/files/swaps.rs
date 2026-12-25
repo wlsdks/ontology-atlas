@@ -108,7 +108,10 @@ fn a_link_put_there_after_the_read_takes_the_rows_back() {
         // Behind a folder that is a link Git has no file, and what it had is all that is told.
         let file = &sent["file"];
         let is_named_alone = file["shows"]["why"] == "link" || file["how"]["kind"] == "deleted";
-        assert!(is_named_alone && !sent.to_string().contains("two"), "{sent}");
+        assert!(
+            is_named_alone && !sent.to_string().contains("two"),
+            "{sent}"
+        );
     }
 }
 

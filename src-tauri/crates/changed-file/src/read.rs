@@ -59,10 +59,7 @@ pub struct Changed<'a> {
 
 impl SecretRules<'_> {
     fn of_any_name(&self, name: &str) -> Option<Withheld> {
-        let is_unclear = name.contains([char::REPLACEMENT_CHARACTER, ':', '\\']);
-        (self.of_name)(name)
-            .or_else(|| is_unclear.then_some(Withheld::UnclearName))
-            .or_else(|| (self.of_the_list)(name).then_some(Withheld::SecretName))
+        (self.of_name)(name).or_else(|| (self.of_the_list)(name).then_some(Withheld::SecretName))
     }
 }
 
