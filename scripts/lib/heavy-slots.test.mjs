@@ -215,6 +215,12 @@ describe('running a heavy command', () => {
     }
   });
 
+  it('runs one text as a shell command, and several words as a program with its arguments', () => {
+    const said = (...words) => spawnSync(process.execPath, [SELF, 'run', '--', ...words], { env: { ...process.env, CI: '1' }, encoding: 'utf8' }).stdout;
+    assert.equal(said('echo one; echo two'), 'one\ntwo\n');
+    assert.equal(said('echo', 'test(a) + test(b)'), 'test(a) + test(b)\n');
+  });
+
   it('names every holder that has said who it is to the run that waits', needsLockf, () => inScratch(async ({ directory, take }) => {
     const build = await take({ count: 2, holder: holder('build') });
     await take({ count: 2, holder: holder('playwright') });
@@ -228,7 +234,7 @@ describe('running a heavy command', () => {
 describe('the checks runner', () => {
   it('puts only slow steps in a slot, under their own name, and leaves the rest as written', async () => {
     const { runFocusedChecks } = await import('../ci/suggest-focused-checks.mjs');
-    const commands = ['pnpm lint', 'pnpm exec vitest run tests/contract/a.test.ts', 'pnpm build', 'cargo test -p vault-document'];
+    const commands = ['pnpm lint', 'pnpm exec vitest run tests/contract/a.test.ts', 'pnpm build', 'cargo test -p vault-document', 'pnpm rust:test -p vault-index'];
     const run = (heavySlots) => {
       const ran = [];
       runFocusedChecks({
@@ -243,5 +249,6 @@ describe('the checks runner', () => {
     assert.equal(leased[2], heavyCommandLine('pnpm build'));
     assert.equal(leased[3], heavyCommandLine('cargo test -p vault-document'));
     assert.match(leased[3], /'run' '--name' 'cargo test' '--' 'cargo test -p vault-document'$/);
+    assert.equal(leased[4], heavyCommandLine('pnpm rust:test -p vault-index'), 'its wait would be taken for a hang inside the watch');
   });
 });

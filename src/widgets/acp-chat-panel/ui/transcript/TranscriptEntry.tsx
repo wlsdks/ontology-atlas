@@ -35,6 +35,7 @@ import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
 const MODE_NOTICE_KEY: Readonly<Record<string, string>> = {
   'mode-moved-asking': 'notice.modeMovedAsking',
   'mode-moved-unchecked': 'notice.modeMovedUnchecked',
+  'allow-taken-back': 'notice.allowTakenBack',
   'mode-setting-back': 'notice.modeSettingBack',
   'mode-set-back': 'notice.modeSetBack',
   'mode-not-set-back': 'notice.modeNotSetBack',

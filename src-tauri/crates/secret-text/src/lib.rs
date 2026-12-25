@@ -1,6 +1,8 @@
 //! What a command, a target or prose hides: secrets by the name, the option or the shape that gives
 //! them away. Read from the text alone, which may be a shell line, a script or a sentence.
 
+use std::iter;
+
 mod file_line;
 
 pub use file_line::{patch_without_secrets, without_secrets};
@@ -279,44 +281,70 @@ fn mask(text: &str, named: Named) -> String {
     let mut index = 0;
     let mut quotes = Quotes::default();
     let mut programs = Programs::default();
+    // A value to mask further on: the user's name in front of it may be a token.
+    let mut ahead: Option<Span> = None;
     while index < bytes.len() {
         let mut end = index + 1;
-        let span = if bytes.get(index..).unwrap_or_default().starts_with(b"://") {
+        let span = if ahead.as_ref().is_some_and(|ahead| ahead.from <= index) {
+            ahead.take()
+        } else if starts_word(bytes, index) {
+            end = name_end(bytes, index);
+            let name = &text[index..end];
+            let token = token_shaped(bytes, index, name);
+            if let Some(ahead) = &ahead {
+                token.map(|token| token.before(ahead))
+            } else {
+                programs.note(name);
+                let is_a_token = token.as_ref().is_some_and(|token| token.from == index);
+                let value = if named == Named::Masked && !is_a_token {
+                    option_value(bytes, index, name, &programs, &mut quotes)
+                        .or_else(|| named_value(text, end, name, &mut quotes))
+                } else {
+                    None
+                };
+                match (token, value) {
+                    // `-uTOKEN:password` holds both.
+                    (Some(token), Some(value)) if token.to <= value.from => {
+                        ahead = Some(value);
+                        Some(token)
+                    }
+                    (token, value) => value.or(token),
+                }
+            }
+        } else if ahead.is_none() && bytes.get(index..).unwrap_or_default().starts_with(b"://") {
             url_password(bytes, index + 3, &mut quotes).filter(|span| {
                 let password = text.get(span.from..span.to).unwrap_or_default();
                 named == Named::Masked || !file_line::is_filled_in(password)
             })
-        } else if is_name_byte(byte_at(bytes, index))
-            && (index == 0 || !is_name_byte(byte_at(bytes, index - 1)))
-        {
-            while is_name_byte(byte_at(bytes, end)) {
-                end += 1;
-            }
-            let name = &text[index..end];
-            programs.note(name);
-            let by_name = |quotes: &mut Quotes| {
-                option_value(bytes, index, name, &programs, quotes)
-                    .or_else(|| named_value(text, end, name, quotes))
-            };
-            token_shaped(bytes, index, name).or_else(|| match named {
-                Named::Masked => by_name(&mut quotes),
-                Named::Left => None,
-            })
         } else {
             None
         };
-        if let Some(Span { from, to, joint }) = span {
-            out.push_str(&text[copied..from]);
-            out.push_str(MASK);
-            out.push_str(&joint);
-            copied = to;
-            index = to;
-        } else {
-            index = end;
+        match span {
+            Some(span) if span.from > end => {
+                ahead = Some(span);
+                index = end;
+            }
+            Some(Span { from, to, joint }) => {
+                out.push_str(&text[copied..from]);
+                out.push_str(MASK);
+                out.push_str(&joint);
+                copied = to;
+                index = to;
+            }
+            None => index = end,
         }
     }
     out.push_str(&text[copied..]);
     out
+}
+
+fn starts_word(bytes: &[u8], at: usize) -> bool {
+    is_name_byte(byte_at(bytes, at)) && (at == 0 || !is_name_byte(byte_at(bytes, at - 1)))
+}
+
+fn name_end(bytes: &[u8], from: usize) -> usize {
+    let name = bytes.iter().skip(from);
+    from + name.take_while(|byte| is_name_byte(**byte)).count()
 }
 
 /// What is masked, and the quotes put back so the rest of the text still reads as it did.
@@ -326,27 +354,50 @@ struct Span {
     joint: String,
 }
 
-/// A name that is a secret by its shape alone.
-fn token_shaped(bytes: &[u8], at: usize, name: &str) -> Option<Span> {
-    let has_prefix = TOKEN_PREFIXES
+impl Span {
+    fn before(self, ahead: &Self) -> Self {
+        Self {
+            to: self.to.min(ahead.from),
+            ..self
+        }
+    }
+}
+
+/// The part of a word that is a secret by its shape alone: all of it, what follows an option's letter
+/// (`-uTOKEN`), or a JSON Web Token anywhere.
+fn token_shaped(bytes: &[u8], at: usize, word: &str) -> Option<Span> {
+    let after_options = SECRET_OPTIONS
         .iter()
-        .find_map(|prefix| Some((*prefix, name.strip_prefix(prefix)?)))
-        .is_some_and(|(prefix, tail)| {
-            // `secret_rotation_handler` is a name.
-            let may_be_a_name = matches!(prefix, "secret_" | "npm_");
-            tail.len() >= TOKEN_MIN_TAIL && !(may_be_a_name && tail.contains(['_', '-']))
-        });
-    let (from, to) = if has_prefix {
-        (at, at + name.len())
+        .filter_map(|option| option.end_in(word));
+    let begins = iter::once(0)
+        .chain(after_options)
+        .find(|from| word.get(*from..).is_some_and(is_prefixed_token));
+    let (from, to) = if let Some(from) = begins {
+        (at + from, at + word.len())
     } else {
-        let from = at + name.find(JSON_TOKEN_START)?;
-        (from, json_token_end(bytes, from))
+        let from = at + word.find(JSON_TOKEN_START)?;
+        let to = json_token_end(bytes, from);
+        if to - from < JSON_TOKEN_START.len() + TOKEN_MIN_TAIL {
+            return None;
+        }
+        (from, to)
     };
-    (has_prefix || to - from >= JSON_TOKEN_START.len() + TOKEN_MIN_TAIL).then(|| Span {
+    Some(Span {
         from,
         to,
         joint: String::new(),
     })
+}
+
+fn is_prefixed_token(word: &str) -> bool {
+    TOKEN_PREFIXES
+        .iter()
+        .find_map(|prefix| Some((*prefix, word.strip_prefix(prefix)?)))
+        .is_some_and(|(prefix, tail)| {
+            // `secret_rotation_handler` is a name.
+            let may_be_a_name = matches!(prefix, "secret_" | "npm_");
+            tail.len() >= TOKEN_MIN_TAIL && !(may_be_a_name && tail.contains(['_', '-']))
+        })
 }
 
 /// A quote as it is written: a double one within double quotes has a backslash.
@@ -485,6 +536,13 @@ enum Part {
 
 /// The secret part of the word at `start`.
 fn secret_part(bytes: &[u8], start: usize, around: Option<Quote>, part: Part) -> Option<Span> {
+    let bytes = match part {
+        // No further than its `@` may be, or a line of many addresses is read to its end for each.
+        Part::BeforeHost => bytes
+            .get(..start + NAME_MAX_BYTES + PASSWORD_MAX_BYTES)
+            .unwrap_or(bytes),
+        Part::Whole | Part::AfterColon | Part::Cookie => bytes,
+    };
     let from = match part {
         Part::Whole | Part::Cookie => {
             start + Quote::at(bytes, start, around).map_or(0, |quote| quote.text().len())
@@ -953,5 +1011,43 @@ mod tests {
             );
         }
         assert!(!holds_secret("run secret_rotation_handler_task"));
+        assert!(!holds_secret("tool -disk-cache-of-the-whole-build"));
+    }
+
+    #[test]
+    fn a_token_in_the_place_of_a_user_is_hidden_with_the_password() {
+        let token = format!("ghp_{}", "a1B2".repeat(9));
+        for (address, shown) in [
+            (
+                format!("https://{token}:x-oauth-basic@host/a.git"),
+                "https://••••:••••@host/a.git",
+            ),
+            (
+                format!("https://{token}:@host/a.git"),
+                "https://••••:@host/a.git",
+            ),
+            (
+                format!("https://{token}@host/a.git"),
+                "https://••••@host/a.git",
+            ),
+            (
+                format!("https://me:{token}@host/a.git"),
+                "https://me:••••@host/a.git",
+            ),
+            (
+                "https://token:a,b@host".to_owned(),
+                "https://token:••••@host",
+            ),
+        ] {
+            assert_eq!(mask_secrets(&address), shown);
+            assert_eq!(without_secrets(&address).as_deref(), Some(shown));
+        }
+        for (option, shown) in [("-u ", "-u ••••:••••"), ("--user=", "--user=••••:••••")]
+        {
+            let command = format!("curl {option}{token}:x-oauth-basic https://host");
+            assert_eq!(mask_secrets(&command), format!("curl {shown} https://host"));
+            let line = without_secrets(&command).unwrap_or_default();
+            assert!(!line.contains(&token), "{line}");
+        }
     }
 }

@@ -3438,6 +3438,7 @@ dependencies = [
  "atlas-contract",
  "machine-calls",
  "tempfile",
+ "test-git-settings",
  "tokio",
 ]
 
@@ -5524,6 +5525,9 @@ dependencies = [
 [[package]]
 name = "secret-text"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "security-framework"
@@ -5727,6 +5731,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4eceb519ec34d8290aaf6e46f435102f2bfa63f22b05a144fb16ab266d3b198"
 dependencies = [
  "stable_deref_trait",
+]
+
+[[package]]
+name = "session-signals"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "notify",
+ "tempfile",
 ]
 
 [[package]]
@@ -6987,6 +7000,18 @@ name = "tower-service"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+
+[[package]]
+name = "tower-watch"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "atlas-contract",
+ "control-tower",
+ "session-signals",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "tracing"

@@ -1,5 +1,6 @@
 //! Every recording of `tests/goldens/`, driven through a conversation as the page's was: each
-//! question is a card, answered as recorded, and every write asks. `page-rows.txt` is what
+//! question is a card, answered as recorded, and every write asks, except where a person answers with a
+//! lasting allow, which is not to be had then. `page-rows.txt` is what
 //! `useAcpSession` showed and sent for the same lines on 2026-12-25.
 
 use std::collections::HashMap;
@@ -77,7 +78,7 @@ const DIFFERENCES: &[(&str, &str, &str)] = &[
     (KILLED_CODEX, "\nsent answer 0 cancel", ""),
     // A card does not wait behind another one, so the recorded answer finds it.
     (
-        "permission-answers",
+        ALLOWED_FOR_GOOD,
         "sent answer 3 reject",
         "sent answer 3 reject\nsent answer 5 reject",
     ),
@@ -95,6 +96,7 @@ const DIFFERENCES: &[(&str, &str, &str)] = &[
     ),
 ];
 
+const ALLOWED_FOR_GOOD: &str = "permission-answers";
 const KILLED_CLAUDE: &str = "programs/claude-agent-acp-0.119.2/killed-with-a-card-open";
 const LOADED_CLAUDE: &str = "programs/claude-agent-acp-0.119.2/loaded-after-the-kill";
 const WITHDRAWN: &str =
@@ -134,7 +136,12 @@ impl Replay {
             .load
             .as_ref()
             .map_or(Resume::New, |_| Resume::Session(session));
-        chat.begin(beginning(resume, Asking::EveryWrite));
+        let asking = if name == ALLOWED_FOR_GOOD {
+            Asking::ByTheRule
+        } else {
+            Asking::EveryWrite
+        };
+        chat.begin(beginning(resume, asking));
         let mut replay = Self {
             chat,
             session: script.session.clone(),
