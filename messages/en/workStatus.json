@@ -715,10 +715,10 @@
     },
     "programFinished": "finished",
     "programFailed": "failed",
-    "noteOf": "Agent's note, {count}-character command",
+    "noteOf": "Its note, {count}-character command",
     "wantsCommand": "It wants to run a command",
-    "readThere": "{count} characters, read it in its terminal",
-    "readInChat": "{count} characters, read it in its conversation",
+    "readThere": "{count} characters, read in its terminal",
+    "readInChat": "{count} characters, read in its chat",
     "answerThere": "Answer in its terminal",
     "vitals": {
       "unread": "CPU, memory not read",

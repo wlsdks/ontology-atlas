@@ -66,9 +66,9 @@ it('writes the whole command a waiting agent asks about, and of a longer one the
   const long = `curl ${'x'.repeat(200)}`;
   show([taskRow(asks(long))]);
   expect(screen.queryByTestId('work-asked-command')).toBeNull();
-  expect(screen.getByTestId('work-asked').textContent).toBe('It wants to run a command205 characters, read it in its terminal');
+  expect(screen.getByTestId('work-asked').textContent).toBe('It wants to run a command205 characters, read in its terminal');
   show([taskRow(asks(long, 'Fetch the price list'))]);
-  expect(screen.getByTestId('work-asked').textContent).toBe("Fetch the price listAgent's note, 205-character command");
+  expect(screen.getByTestId('work-asked').textContent).toBe("Fetch the price listIts note, 205-character command");
 });
 
 it('asks the question itself where no command is known, or where the last command is not what it asks about', () => {
