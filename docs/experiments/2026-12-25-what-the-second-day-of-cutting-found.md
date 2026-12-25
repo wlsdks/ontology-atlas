@@ -129,7 +129,7 @@ for jobs that never got a machine.
 | Compare the MCP program's answers (#5226) | 70 s | 28 s | measured | Shown by a profile: 78 of 100 processor seconds went to files |
 | Unused-code check, six parts at once (#5226) | 39.3 and 21.9 s | 9.5 and 9.6 | measured, two pairs | Shown: 26 s of processor time both ways |
 | Check the operation catalogue once (#5226) | two parts ran twice in 47 runs | once | calculated, about 17 s a run | Shown: the same commands twice in one run |
-| Weigh the MCP program only when its dependencies change (#5229, open at writing) | 96 s in 16 of 113 runs | none after a source edit | cost measured, saving calculated: 26 min | Shown: it never found a program over the limit |
+| Weigh the MCP program only when its dependencies change (#5229) | 96 s in 16 of 113 runs | none after a source edit | cost measured, saving calculated: 26 min | Shown: it never found a program over the limit |
 
 **What piled up unseen.** Each run of the answer comparison left its folder in the temporary folder: 113,000
 files in the one run we measured. Removing 51 such folders took the disk from 12.6 to 10.0 million files.
@@ -166,7 +166,7 @@ before this day's changes were merged. Of those runs 42 were red.
 
 ## What we changed
 
-#5219 and #5226 are merged. A contract test now refuses a crate that reads a file nobody declared. Three
+#5219, #5226 and #5229 are merged. A contract test now refuses a crate that reads a file nobody declared. Three
 questions to carry on:
 
 1. A stored result that is never used looks like a slow test. How often is it used?
