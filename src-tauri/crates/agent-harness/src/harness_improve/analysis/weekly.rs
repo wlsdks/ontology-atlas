@@ -22,18 +22,30 @@ fn anchor(previous: Option<&Findings>, now_ms: u64) -> u64 {
         .unwrap_or(now_ms)
 }
 
-fn week_mean(rows: &[&SessionRow], kind: Kind, from: u64, to: u64) -> Option<f64> {
+/// The mean over the sessions that began in the week, a subagent run standing in its session's week,
+/// so that no figure stands in a week that counts no session.
+fn week_mean(
+    rows: &[&SessionRow],
+    starts: &BTreeMap<&str, u64>,
+    kind: Kind,
+    from: u64,
+    to: u64,
+) -> Option<f64> {
     let values: Vec<f64> = units(rows, kind)
         .iter()
-        .filter(|unit| unit.started_at_ms >= from && unit.started_at_ms < to)
+        .filter(|unit| {
+            starts
+                .get(unit.session8)
+                .is_some_and(|start| (from..to).contains(start))
+        })
         .filter_map(|unit| unit.figure)
         .collect();
     mean(&values)
 }
 
-/// When each session began: its earliest file, a subagent run being a file of its session, as
-/// `units` places a session's figure in a week. O(rows log rows).
-fn session_starts(rows: &[&SessionRow]) -> Vec<u64> {
+/// When each session began: its earliest file, a subagent run being a file of its session.
+/// O(rows log rows).
+fn session_starts<'a>(rows: &[&'a SessionRow]) -> BTreeMap<&'a str, u64> {
     let mut starts: BTreeMap<&str, u64> = BTreeMap::new();
     for row in rows {
         let start = starts
@@ -41,7 +53,7 @@ fn session_starts(rows: &[&SessionRow]) -> Vec<u64> {
             .or_insert(row.started_at_ms);
         *start = (*start).min(row.started_at_ms);
     }
-    starts.into_values().collect()
+    starts
 }
 
 pub(super) fn weekly(
@@ -64,12 +76,13 @@ pub(super) fn weekly(
         .collect();
     let same_rule = previous.is_some_and(|findings| findings.weekly.figure_rule == FIGURE_RULE);
     let weeks = now_ms.saturating_sub(start) / WEEK_MS + 1;
+    let starts = session_starts(rows);
     let rows_out = kinds
         .into_iter()
         .map(|kind| {
             let starting_point = match earlier.iter().find(|row| row.kind == kind) {
                 Some(row) if same_rule => row.starting_point,
-                _ => week_mean(rows, kind, start.saturating_sub(WEEK_MS), start),
+                _ => week_mean(rows, &starts, kind, start.saturating_sub(WEEK_MS), start),
             };
             let mut ticks: Vec<Tick> = keeps
                 .iter()
@@ -88,7 +101,7 @@ pub(super) fn weekly(
                         let from = start + index * WEEK_MS;
                         WeekCell {
                             week_at_ms: from,
-                            value: week_mean(rows, kind, from, from + WEEK_MS),
+                            value: week_mean(rows, &starts, kind, from, from + WEEK_MS),
                         }
                     })
                     .collect(),
@@ -96,9 +109,11 @@ pub(super) fn weekly(
             }
         })
         .collect();
-    let starts = session_starts(rows);
     let sessions_in = |from: u64, to: u64| -> usize {
-        starts.iter().filter(|at| (from..to).contains(*at)).count()
+        starts
+            .values()
+            .filter(|at| (from..to).contains(*at))
+            .count()
     };
     let starting_sessions = previous
         .filter(|_| same_rule)

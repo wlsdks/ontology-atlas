@@ -391,6 +391,51 @@ fn the_four_week_ledger_reaches_helped_and_no_change() {
 }
 
 #[test]
+fn a_subagent_run_of_last_weeks_session_puts_no_figure_in_a_week_without_sessions() {
+    let first = T0 + 7 * DAY_MS;
+    let brief = |started_at_ms: u64| {
+        let mut run = session(1, started_at_ms, 10.0);
+        run.subagent = true;
+        run.figures = vec![KindFigure {
+            kind: Kind::WideSubagent,
+            figure: Some(4_000.0),
+            count: 1,
+            cost: 10.0,
+        }];
+        run
+    };
+    let kept = LedgerKeep {
+        kind: Kind::WideSubagent,
+        ..keep(T0 + 3 * DAY_MS, point(40.0, 10.0, 2))
+    };
+    let mut sessions = vec![session(1, T0 + DAY_MS, 30.0), brief(T0 + DAY_MS)];
+    let before = findings(&FindingsInput {
+        now_ms: first,
+        sessions: sessions.clone(),
+        keeps: vec![kept.clone()],
+        ..FindingsInput::default()
+    });
+    sessions.push(brief(first + DAY_MS));
+    let found = findings(&FindingsInput {
+        now_ms: first + 2 * DAY_MS,
+        sessions,
+        keeps: vec![kept],
+        previous: Some(before),
+        ..FindingsInput::default()
+    });
+    let row = found
+        .weekly
+        .rows
+        .iter()
+        .find(|row| row.kind == Kind::WideSubagent)
+        .expect("the kept kind has a row");
+    assert_eq!(row.starting_point, Some(4_000.0));
+    for (cell, sessions) in row.weeks.iter().zip(&found.weekly.week_sessions) {
+        assert_eq!(cell.value.is_some(), *sessions > 0, "{cell:?}");
+    }
+}
+
+#[test]
 fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
     let first = T0 + 7 * DAY_MS;
     let subagent_of = |index: usize, started_at_ms: u64| {
