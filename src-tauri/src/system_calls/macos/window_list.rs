@@ -1,5 +1,6 @@
-//! Where the windows on the screen stand, front to back. macOS answers owner, layer, opacity and
-//! bounds without a permission; a title would need one, and nothing here asks for it.
+//! Where the windows on the screen stand, front to back. macOS answers all it says of a window at
+//! once. Owner, layer, opacity and bounds are taken out of it, for which it asks no permission; a
+//! program's name, and a title where it gives one, are never looked at.
 
 use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFString, CFType};
 use objc2_core_graphics::{
@@ -34,8 +35,13 @@ fn bounds(facts: &Facts, key: &CFString) -> Option<Bounds> {
     })
 }
 
-/// The windows on the screen, the front one first; empty where macOS gives none.
+/// The windows on the screen, the front one first; empty where macOS gives none. In a pool of its
+/// own: the thread that asks never ends, so whatever macOS sets aside for its end would pile up.
 pub(crate) fn on_screen() -> Vec<ScreenWindow> {
+    objc2::rc::autoreleasepool(|_| read())
+}
+
+fn read() -> Vec<ScreenWindow> {
     let options =
         CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
     let Some(list) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else {

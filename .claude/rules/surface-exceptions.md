@@ -212,7 +212,7 @@ The twenty-third, macOS alone:
 | Read | of each window on the screen: its owner's process number, layer, opacity and bounds (`src-tauri/src/system_calls/macos/window_list.rs`) |
 | When | another program is in front: once a second, four times while its page rests |
 | Returned | one yes or no: every point of the main window was hidden for ten seconds (`app_shell/covered_window.rs`) |
-| Never | a title, a program's name, a picture or anything that asks macOS for a permission; anything kept, logged or sent |
+| Never | a title or a program's name taken out of the answer, a picture, a permission asked of macOS; a fact of a window kept, logged or sent |
 | Gate | the tests in `covered_window.rs`; `src/shared/lib/desktop-shell/covered-window.test.ts` |
 | Record | `fcd01b36` |
 
