@@ -2,6 +2,7 @@
 //! lock nor a thread while it waits.
 
 use super::AcpSessions;
+use super::registry::Holder;
 use super::requests::Message;
 use std::time::Duration;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
@@ -42,6 +43,20 @@ pub(super) async fn write_lines(
 }
 
 impl AcpSessions {
+    /// Refuses the raw road of a page to an agent whose conversation the app holds: what it is told and how it
+    /// is ended goes through the acts, with their line in the log and their check of who asks.
+    pub(super) fn is_of_a_page(&self, session_id: &str) -> Result<(), String> {
+        let map = self.map()?;
+        let handle = map.sessions.get(session_id);
+        let holder = handle
+            .map(|handle| handle.exchange.lock().map(|exchange| exchange.holder))
+            .transpose();
+        match holder.map_err(|_| "session-registry-poisoned")? {
+            Some(Holder::App) => Err("session-not-found".to_string()),
+            _ => Ok(()),
+        }
+    }
+
     /// Queues the line behind the session's earlier ones and waits until it is written, or
     /// answers `write-timeout` once `deadline` passes, whether the line waited or was being written.
     /// A prompt in it is in flight from before it is queued; an answer in it closes the agent's

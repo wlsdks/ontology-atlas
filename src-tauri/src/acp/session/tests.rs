@@ -599,6 +599,11 @@ fn an_agent_the_app_speaks_to_outlives_a_reload_of_its_page_and_not_its_window()
     };
     let held = sessions.insert_session("held".to_string(), of_the_app, tokio::io::sink());
     held.unwrap();
+    assert_eq!(
+        sessions.is_of_a_page("held"),
+        Err("session-not-found".to_string()),
+        "a page wrote to it, or ended it, past the acts"
+    );
     for (gone, ends) in [(PageGone::Reloaded, false), (PageGone::Closed, true)] {
         let ending = sessions.orphan_window("main", gone).unwrap();
         assert_eq!(sessions.end_each(ending, |_| Ok(())), Ok(()));

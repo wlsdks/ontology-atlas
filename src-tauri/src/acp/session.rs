@@ -82,6 +82,7 @@ pub(crate) async fn acp_send(
     session_id: String,
     line: String,
 ) -> Result<(), String> {
+    sessions.is_of_a_page(&session_id)?;
     // Connector tokens become values only here; the resolved line then waits in this session's
     // queue, in memory, for at most `SEND_DEADLINE`. Ordinary lines pass after one substring
     // check, and a Keychain read may wait on a prompt.
@@ -94,6 +95,7 @@ pub(crate) async fn acp_send(
 #[tauri::command(async)]
 pub(crate) fn acp_stop(sessions: State<'_, AcpSessions>, session_id: String) -> Result<(), String> {
     crate::blocking::in_place(|| {
+        sessions.is_of_a_page(&session_id)?;
         // Distinguishes a stop the screen asked for from the child exiting on its own after stdin closes.
         log::info!("acp session {session_id} stop requested by the screen");
         sessions.stop(&session_id, agent_process::terminate_tree)

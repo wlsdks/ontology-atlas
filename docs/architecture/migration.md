@@ -124,7 +124,8 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38 | |
-| not started | S17, S18, S39, S40, S41 | |
+| built in part | S17 | S17: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-LIFE-8, R-PAGE-17, R-EVT-9, R-TURN-3, R-TURN-14, R-TURN-15, I6, I14, T7, T9, T10 |
+| not started | S18, S39, S40, S41 | |
 | held | S20, S21, S22, S23 | |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -571,7 +572,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Record | D5 (the part about a person starting and ending agents from Running), D8 |
 | Rides on it | Running's slice 5 (end one; start one here) |
 | Rollback | revert; S16's switch still chooses the client |
-| Deletes | `acp_send(line)`; the page's lists of agent programs |
+| Deletes | the page's lists of agent programs |
 | On Linux, Windows | Linux: `SO_PEERPIDFD` on 6.5 and later, else `SO_PEERCRED` with the start time. Windows: not offered until the pipe's peer check and job membership exist; the conversation's header says "This agent cannot use Atlas's tools on Windows yet" |
 | Size | M |
 
@@ -1590,3 +1591,16 @@ pass the door (S10).
     to be `offer-expired`, which reads as if nothing had begun. The page takes both as unknown, never as refused.
   - The answer itself is not kept across a restart: the log holds the word of an ending and none of what a
     receipt would show.
+- 2026-12-25: S17 is built in part: the lists of agent programs, and what its acts still lacked.
+  - The lists come from `agent-programs`. A chat opens for a program with a file there and for no other, so the
+    file is written only after the run of the installed app that used to be asked of its list.
+  - At most 40 agents run in conversations the app holds, and an end is asked first and forced only when it is
+    asked again. No screen has a place yet that says an agent runs on, so the page asks the second time by itself.
+  - Not begun: the turn socket and the turn tools. No operation says yet that an agent may read it, and no
+    decision names the first ones; a socket that offers nothing would be a door with no use. Its first use is a
+    bot's planner (S22, held), or a named set of facts for an agent in a conversation.
+  - Not reached from here: the end of the conversations that hold a removed connector's values, and what
+    unlisting a folder takes from a turn that runs. Both begin in the code that removes and unlists.
+  - Moved to S18: the end of `acp_send`. The page's own client sends each line of its own by it, and that client
+    is what people use while the switch of S16 is off. `acp_send` and `acp_stop` refuse an agent whose
+    conversation the app holds: a page could write to one, or end it, with no act and no line in the log.
