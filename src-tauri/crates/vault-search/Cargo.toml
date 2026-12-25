@@ -35,7 +35,7 @@ libc = "0.2"
 [dev-dependencies]
 serde_json = "1.0.157"
 tempfile = "3"
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`). Those of `model-calls` plant embeddings.
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }

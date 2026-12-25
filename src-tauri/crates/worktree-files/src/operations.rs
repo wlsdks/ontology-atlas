@@ -1,7 +1,7 @@
 use agents_at_work::running::Running;
 
 #[cfg(test)]
-mod tests;
+mod field_deadline_tests;
 
 act_door::operations! {
     pub register_typed for Running;

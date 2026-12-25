@@ -435,7 +435,9 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `tower-watch` | service | hosted-sessions | `src-tauri/crates/tower-watch` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
 | `agent-harness` | area | harness | `src-tauri/crates/agent-harness` |
+| `agent-hosting` | area | hosted-sessions | `src-tauri/crates/agent-hosting` |
 | `agents-at-work` | area | hosted-sessions | `src-tauri/crates/agents-at-work` |
+| `automations` | area | standing-work | `src-tauri/crates/automations` |
 | `build-output-clearing` | area | hosted-sessions | `src-tauri/crates/build-output-clearing` |
 | `computer-load` | area | hosted-sessions | `src-tauri/crates/computer-load` |
 | `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
@@ -444,7 +446,6 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `git-history` | area | repository | `src-tauri/crates/git-history` |
 | `git-review` | area | repository | `src-tauri/crates/git-review` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
-| `vault-search` | area | vault | `src-tauri/crates/vault-search` |
 | `gray-area` | area | connected-source | `src-tauri/crates/gray-area` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
 | `session-reading` | area | hosted-sessions | `src-tauri/crates/session-reading` |
@@ -452,11 +453,10 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `source-library` | area | library | `src-tauri/crates/source-library` |
 | `stopped-merge` | area | repository | `src-tauri/crates/stopped-merge` |
 | `vault-agent` | area | conversations | `src-tauri/crates/vault-agent` |
-| `agent-hosting` | area | hosted-sessions | `src-tauri/crates/agent-hosting` |
 | `vault-archives` | area | record | `src-tauri/crates/vault-archives` |
-| `work-screen` | area | hosted-sessions | `src-tauri/crates/work-screen` |
 | `vault-screens` | area | vault | `src-tauri/crates/vault-screens` |
-| `automations` | area | standing-work | `src-tauri/crates/automations` |
+| `vault-search` | area | vault | `src-tauri/crates/vault-search` |
+| `work-screen` | area | hosted-sessions | `src-tauri/crates/work-screen` |
 | `workarounds` | area | connected-source | `src-tauri/crates/workarounds` |
 | `worktree-cleanup` | area | hosted-sessions | `src-tauri/crates/worktree-cleanup` |
 | `worktree-files` | area | hosted-sessions | `src-tauri/crates/worktree-files` |

@@ -13,8 +13,7 @@ use crate::load::attribute::{ToolGroup, group_for, is_gradle_daemon_folder};
 use agents_at_work::computer::{Computer, this_computer};
 use agents_at_work::worktrees_listed::deepest_worktree;
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::Unlisted;
-use machine_facts::{Birth, Listing, ProcessFacts, listed_processes, self_and_ancestors};
+use machine_facts::{Birth, Listing, ProcessFacts, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
 const LAUNCHD_PID: u32 = 1;
@@ -143,11 +142,6 @@ impl Stops {
             sender: Arc::new(KernelSignals),
         }
     }
-}
-
-/// The processes that run now, not those of a table made for whoever shows them.
-pub(super) fn look(computer: &dyn Computer) -> Result<Listing, Unlisted> {
-    listed_processes(computer)
 }
 
 /// Process `pid` of `listing` as a dev server that may be stopped, its folder and ports read now.

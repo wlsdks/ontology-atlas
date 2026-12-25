@@ -103,7 +103,7 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Secu
 zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 
 [dev-dependencies]
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 # A pipe with a name at a file's place, and a look at a bare process id.
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }

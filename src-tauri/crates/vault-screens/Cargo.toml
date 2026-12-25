@@ -66,7 +66,8 @@ project-source = { path = "../project-source" }
 # The headers of a planted answer; the copy `model-calls` sends with.
 reqwest = { version = "0.13.3", default-features = false }
 tempfile = "3"
-test-folder = { path = "../test-folder" }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "time"] }
 ts-rs = "12.0.1"

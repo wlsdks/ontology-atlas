@@ -107,7 +107,8 @@ fn package_name(manifest: &toml::Table) -> String {
     name.expect("a package name").to_string()
 }
 
-/// The names under every `dependencies` table, those of one platform included.
+/// The names under every `dependencies` table, those of one platform included. An optional one is left
+/// out: only a feature links it, and no build that ships asks for one (R-FLAG-1).
 pub fn linked_by(manifest: &toml::Table) -> BTreeSet<String> {
     let of_platforms = manifest
         .get("target")
@@ -120,8 +121,9 @@ pub fn linked_by(manifest: &toml::Table) -> BTreeSet<String> {
         .into_iter()
         .chain(of_platforms)
         .filter_map(toml::Value::as_table)
-        .flat_map(toml::Table::keys)
-        .cloned()
+        .flatten()
+        .filter(|(_, wanted)| wanted.get("optional").and_then(toml::Value::as_bool) != Some(true))
+        .map(|(name, _)| name.clone())
         .collect()
 }
 

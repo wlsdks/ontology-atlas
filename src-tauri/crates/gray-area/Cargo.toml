@@ -44,7 +44,8 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 [dev-dependencies]
 project-source = { path = "../project-source" }
 tempfile = "3"
-test-folder = { path = "../test-folder" }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).
