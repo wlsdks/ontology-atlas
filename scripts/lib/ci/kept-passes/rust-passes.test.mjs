@@ -158,6 +158,8 @@ describe('a run of some modules of a crate', () => {
     assert.deepEqual(step.selected, { names: ['base'] });
     assert.equal(step.partCommand(['base']), 'pnpm rust:test -p base git:: open_vault::');
     assert.match(step.runCommand(['base'], 'c.toml'), /-p base git:: open_vault:: --no-fail-fast/);
+    const parts = parseRustStep('pnpm rust:test -p base -p top git::document:: open_vault::layout');
+    assert.deepEqual([parts.selected.names, parts.flags], [['base', 'top'], 'git::document:: open_vault::layout']);
     const keys = ['pnpm rust:test -p base', 'pnpm rust:test -p base git::', 'pnpm rust:test -p base git:: open_vault::'].map((command) => keysOf(root, { command }).base);
     assert.equal(new Set(keys).size, 3);
   }));

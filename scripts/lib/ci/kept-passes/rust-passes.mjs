@@ -52,8 +52,8 @@ const selection = (text) => {
   return names.length > 0 && text === names.map((name) => `-p ${name}`).join(' ') ? { names } : null;
 };
 const listed = (names) => names.map((name) => `-p ${name}`).join(' ');
-/** Test-name filters after the crates, each a module: a run of some of a crate's tests. */
-const MODULES = /^(.+?)((?: [a-z0-9_]+::)+)$/;
+/** Test-name filters after the crates, each a module or a part of one (`git::document::`): a run of some of a crate's tests. */
+const MODULES = /^(.+?)((?: (?:[a-z0-9_]+::)+[a-z0-9_]*)+)$/;
 
 /**
  * The Rust step `command` is, or null: what it selects, its kind, its flags, and the command that
