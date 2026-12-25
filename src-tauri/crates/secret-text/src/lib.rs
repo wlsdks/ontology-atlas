@@ -1012,6 +1012,16 @@ mod tests {
         }
         assert!(!holds_secret("run secret_rotation_handler_task"));
         assert!(!holds_secret("tool -disk-cache-of-the-whole-build"));
+        assert!(!holds_secret("the word eyJhbGci starts like a token"));
+    }
+
+    #[test]
+    fn a_password_that_is_a_token_is_hidden_once() {
+        let token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIx.c2ln";
+        assert_eq!(
+            mask_secrets(&format!("mysql -p{token} shop")),
+            "mysql -p•••• shop"
+        );
     }
 
     #[test]

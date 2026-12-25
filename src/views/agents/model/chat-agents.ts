@@ -1,4 +1,5 @@
 import { isGuardedRuntime } from '@/features/acp-session';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { chatLaneOf, FEATURED_RUNTIME_IDS, RUNTIME_OF_CLIENT, type AgentClient, type ChatLane } from './agent-paths';
@@ -63,7 +64,7 @@ export function chatAgentListOf(
       const chats = isGuardedRuntime(runtime.id, runtime.isolated);
       return {
         id: runtime.id,
-        label: runtime.id === 'claude-acp' ? 'Claude' : client?.name ?? runtime.label,
+        label: AGENT_PROGRAMS.find(program => program.id === runtime.id)?.name ?? client?.name ?? runtime.label,
         runtime,
         client,
         // Installing or signing in brings no chat here, so neither is offered as its next step.

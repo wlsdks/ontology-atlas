@@ -94,8 +94,8 @@ where
 }
 
 /// Runs `work` where it stands and tells the runtime first that this thread is about to wait, so
-/// the other tasks of an async worker move to another thread. For the body of a command that is not
-/// an `async fn`: `#[tauri::command(async)]` runs it on a worker of the async runtime, and once as
+/// the other tasks of an async worker move to another thread. Mostly for the body of a command that is
+/// not an `async fn`: `#[tauri::command(async)]` runs it on a worker of the async runtime, and once as
 /// many of them wait on a disk or a program as there are workers, nothing else on the runtime
 /// moves. Outside the runtime, as in a test, it only calls `work`.
 pub fn in_place<T>(work: impl FnOnce() -> T) -> T {

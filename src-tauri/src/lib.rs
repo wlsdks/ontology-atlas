@@ -292,7 +292,12 @@ pub fn run() {
     }
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
     #[cfg(target_os = "linux")]
-    app_shell::webkit_graphics::avoid_a_blank_window_on_nvidia();
+    if app_shell::webkit_graphics::would_paint_a_blank_window() {
+        system_calls::environment::set_before_any_thread(
+            app_shell::webkit_graphics::WEBKIT_DMABUF_ENV,
+            "1",
+        );
+    }
     // Before the first webview, which reads these settings once.
     #[cfg(target_os = "macos")]
     system_calls::macos::typed_text::keep_typed_text_as_typed();
@@ -434,6 +439,7 @@ pub fn run() {
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 let conversations = acp::conversations::Conversations::of(webview.app_handle());
                 agent_undo::end_open_turns(|session| conversations.hold(session));
+                conversations.page_gone(webview.label());
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -573,6 +579,7 @@ pub fn run() {
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
+            app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
             update_offer::update_required_system_version,

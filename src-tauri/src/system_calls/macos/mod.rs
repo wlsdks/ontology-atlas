@@ -6,6 +6,7 @@ pub(crate) mod title_bar;
 pub(crate) mod typed_text;
 pub(crate) mod unseen_window;
 pub(crate) mod webview;
+pub(crate) mod window_list;
 
 /// Moves the calling thread to the background quality-of-service class, the lowest macOS
 /// schedules work in; answers the error number, 0 when it moved.
