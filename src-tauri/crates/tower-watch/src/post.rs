@@ -254,10 +254,12 @@ impl Post {
                 }
                 doing => doing,
             };
+            let (project, place) = projects.place_of(&session.folder)?;
             Some(Agent {
                 id: AgentId(format!("{}-{}", session.process, session.started_at_ms)),
-                project: projects.holding(&session.folder)?.clone(),
+                project: project.clone(),
                 title: None,
+                place,
                 doing,
                 is_in_background: session.is_in_background,
                 is_from_before: self.counted.holding(&session.folder).is_none(),

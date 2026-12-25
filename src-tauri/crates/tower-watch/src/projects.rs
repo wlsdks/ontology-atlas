@@ -33,9 +33,8 @@ impl Projects {
             let top = folders.first().unwrap_or(folder).clone();
             // One picked by a worktree's folder lies in it, whatever the list of them says.
             folders.push(folder.clone());
-            let name = top.file_name().unwrap_or(top.as_os_str());
             let id = ProjectId {
-                name: name.to_string_lossy().into_owned(),
+                name: name_of(&top),
                 key: top.to_string_lossy().into_owned(),
             };
             let project = Project { id, is_repository };
@@ -46,18 +45,28 @@ impl Projects {
 
     /// The project of the deepest folder that holds `folder`. O(folders).
     pub fn holding(&self, folder: &Path) -> Option<&ProjectId> {
-        self.deepest(folder).map(|project| &project.id)
+        self.deepest(folder).map(|(_, project)| &project.id)
+    }
+
+    /// Its project, and the name of the project's worktree or folder it lies in.
+    pub(crate) fn place_of(&self, folder: &Path) -> Option<(&ProjectId, String)> {
+        let (of, project) = self.deepest(folder)?;
+        Some((&project.id, name_of(of)))
     }
 
     /// The same, but only where it is a repository: Atlas's own screens show the sessions of one.
     pub fn repository_holding(&self, folder: &Path) -> Option<&ProjectId> {
-        let project = self.deepest(folder)?;
+        let (_, project) = self.deepest(folder)?;
         project.is_repository.then_some(&project.id)
     }
 
-    fn deepest(&self, folder: &Path) -> Option<&Project> {
+    fn deepest(&self, folder: &Path) -> Option<&(PathBuf, Project)> {
         let holding = self.0.iter().filter(|(of, _)| folder.starts_with(of));
-        let deepest = holding.max_by_key(|(of, _)| of.components().count());
-        deepest.map(|(_, project)| project)
+        holding.max_by_key(|(of, _)| of.components().count())
     }
+}
+
+fn name_of(folder: &Path) -> String {
+    let name = folder.file_name().unwrap_or(folder.as_os_str());
+    name.to_string_lossy().into_owned()
 }

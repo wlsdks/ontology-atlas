@@ -99,6 +99,8 @@ pub struct Row {
     /// Names the agent among those of its kind.
     pub agent: String,
     pub title: Option<String>,
+    /// The name of the worktree or folder of its project where it runs.
+    pub place: String,
     pub doing: Doing,
     /// It runs in no window or terminal, so a screen that finds sessions by theirs does not show it.
     pub is_in_background: bool,

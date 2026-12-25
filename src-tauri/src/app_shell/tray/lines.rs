@@ -181,16 +181,16 @@ impl Writer<'_> {
         let idle = by_state
             .get(&Strongest::Idle)
             .map_or(&[][..], Vec::as_slice);
-        if first.is_empty() && works.is_empty() {
-            // Calm only where all was read.
-            if answer.sentence == Sentence::Quiet {
+        let room = ROWS_AT_MOST.saturating_sub(first.len());
+        if first.is_empty() {
+            // Calm only where all was read, and said beside what works: silence is no answer.
+            if matches!(answer.sentence, Sentence::Quiet | Sentence::Works { .. }) {
                 first.push(self.press(Phrase::Calm, Press::Work));
                 first.push(self.aside(Phrase::Scope));
-            } else {
+            } else if works.is_empty() {
                 first.push(self.aside(Phrase::Reading));
             }
         }
-        let room = ROWS_AT_MOST.saturating_sub(first.len());
         // A line that says "1 more" takes the place of the one it hides.
         if works.len() > room.max(1) {
             let folded = works.split_off(room.saturating_sub(1));
@@ -257,16 +257,29 @@ impl Writer<'_> {
             return Line::Press(text, press);
         }
         let there = match state {
-            Strongest::Works | Strongest::Failed => Phrase::SeeThere { count },
-            _ => Phrase::AnswerThere { count },
+            _ if !is_shown => Phrase::InBackground { count },
+            Strongest::Waits => Phrase::AnswerThere { count },
+            _ => Phrase::SeeThere { count },
         };
         let mut under = vec![self.aside(there)];
-        // A line for one session has said all of it already.
-        let rest = if count > 1 { here } else { vec![] };
+        let has_worktrees = project.rows.iter().any(|row| row.place != project.name);
+        // A line for one session has said all of it already, but not in which worktree.
+        let rest = if count > 1 || has_worktrees {
+            here
+        } else {
+            vec![]
+        };
         let rest: Vec<Line> = rest
             .into_iter()
             .chain(others)
-            .map(|row| Line::Aside(capitalised(&self.session(row))))
+            .map(|row| {
+                let session = self.session(row);
+                Line::Aside(if has_worktrees {
+                    self.language.row(&short(&row.place), &session)
+                } else {
+                    capitalised(&session)
+                })
+            })
             .collect();
         if !rest.is_empty() {
             under.push(Line::Separator);

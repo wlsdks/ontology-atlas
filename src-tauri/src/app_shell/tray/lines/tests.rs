@@ -26,6 +26,7 @@ fn agents(sessions: &[(u32, &str, Doing)]) -> Vec<Agent> {
             key: (*folder).to_string(),
         },
         title: None,
+        place: folder.rsplit('/').next().unwrap_or_default().to_string(),
         doing: *doing,
         is_in_background: false,
         is_from_before: false,
@@ -105,11 +106,11 @@ fn a_wait_leads_to_needs_you_where_its_folder_is_open_and_says_where_to_answer_e
     assert_eq!(
         menu(&standing, "/code/atlas/docs/ontology"),
         "atlas: waiting for approval since 10s > NeedsYou\n\
-         shop: waiting for an answer since 20s\n  (Answer where this session runs)\n"
+         shop: waiting for an answer since 20s\n  (Answer in the terminal or app it runs in)\n"
     );
     assert_eq!(
         menu(&standing, "/code/shop"),
-        "atlas: waiting for approval since 10s\n  (Answer where this session runs)\n\
+        "atlas: waiting for approval since 10s\n  (Answer in the terminal or app it runs in)\n\
          shop: waiting for an answer since 20s > NeedsYou\n"
     );
     assert_eq!(
@@ -138,9 +139,44 @@ fn a_project_has_one_line_in_its_strongest_state_and_names_the_rest_under_it() {
     let standing = standing(&tower);
     assert_eq!(
         menu(&standing, "/code/atlas"),
-        "shop: 2 sessions waiting for you\n  (Answer where these sessions run)\n  --\n  \
+        "shop: 2 sessions waiting for you\n  (Answer in the terminals or apps they run in)\n  --\n  \
          (Waiting for approval since 10s)\n  (Waiting for an answer since 10s)\n  \
          (Working since 10s)\n"
+    );
+}
+
+#[test]
+fn sessions_in_worktrees_are_told_apart_by_them_even_a_single_one() {
+    let mut waits = agents(&[
+        (1, "/code/shop", Doing::WaitsForAnswer),
+        (2, "/code/shop", Doing::WaitsForLeave),
+    ]);
+    waits[1].place = "fix-login".into();
+    let told = |sessions: Vec<Agent>| {
+        let mut tower = Tower::default();
+        tower.ask([source()]);
+        tower.read(&source(), Ok(sessions), at(0));
+        menu(&standing(&tower), "/code/atlas")
+    };
+    assert_eq!(
+        told(waits.clone()),
+        "shop: 2 sessions waiting for you\n  (Answer in the terminals or apps they run in)\n  --\n  \
+         (shop: waiting for an answer)\n  (fix-login: waiting for approval)\n"
+    );
+    assert_eq!(
+        told(waits.split_off(1)),
+        "shop: waiting for approval\n  (Answer in the terminal or app it runs in)\n  --\n  \
+         (fix-login: waiting for approval)\n"
+    );
+}
+
+#[test]
+fn what_works_stands_under_the_word_that_nobody_waits() {
+    let tower = tower(&[(0, &[(1, "/code/atlas", Doing::Works)])]);
+    assert_eq!(
+        menu(&standing(&tower), "/code/atlas"),
+        "No session needs you > Work\n(Checked: Claude Code in folders opened in Atlas)\n--\n\
+         atlas: working > Work\n"
     );
 }
 
@@ -216,10 +252,10 @@ fn what_may_wait_and_what_failed_stand_apart_from_what_works_and_rests() {
     let standing = standing(&tower);
     assert_eq!(
         menu(&standing, "/code/atlas"),
-        "d: may be waiting for you\n  (Answer where this session runs)\n\
-         c: failed at 10s\n  (See it where this session runs)\n--\n\
+        "d: may be waiting for you\n  (Check it in the terminal or app it runs in)\n\
+         c: failed at 10s\n  (Check it in the terminal or app it runs in)\n--\n\
          atlas: working since 10s > Work\n\
-         1 project idle\n  (a: since 10s)\n"
+         1 project finished or idle\n  (a: since 10s)\n"
     );
     assert_eq!(
         spoken(&standing).2,
@@ -234,7 +270,7 @@ fn a_wait_outside_a_repository_is_not_sent_to_a_screen_that_does_not_show_it() {
     standing.projects = Projects::of(&["/code/atlas".into()], |_| vec![]);
     assert_eq!(
         menu(&standing, "/code/atlas"),
-        "atlas: waiting for approval\n  (Answer where this session runs)\n"
+        "atlas: waiting for approval\n  (Answer in the terminal or app it runs in)\n"
     );
 }
 
@@ -247,7 +283,7 @@ fn a_wait_in_the_background_is_not_sent_to_a_screen_that_does_not_show_it() {
     tower.read(&source(), Ok(waits), at(0));
     assert_eq!(
         menu(&standing(&tower), "/code/atlas"),
-        "atlas: waiting for approval\n  (Answer where this session runs)\n"
+        "atlas: waiting for approval\n  (Runs in the background: open claude agents in a terminal)\n"
     );
 }
 
@@ -268,7 +304,7 @@ fn calm_says_what_was_looked_at() {
     assert_eq!(
         menu(&standing, "/code/atlas"),
         "No session needs you > Work\n(Checked: Claude Code in folders opened in Atlas)\n--\n\
-         1 project idle\n  atlas: since 10s > Work\n"
+         1 project finished or idle\n  atlas: since 10s > Work\n"
     );
     assert_eq!(spoken(&standing).0, Picture::Quiet);
 }
@@ -283,7 +319,7 @@ fn each_reason_to_know_nothing_has_its_own_line_and_never_reads_as_calm() {
         ),
         (
             NotAsked::SwitchedOff,
-            "Turn on session status in Settings… > SessionStatus\n",
+            "Turn on session status to see what needs you… > SessionStatus\n",
             "Ontology Atlas, session status off",
         ),
         (
@@ -318,7 +354,13 @@ fn eight_rows_stand_and_the_rest_of_what_works_folds_but_no_wait_does() {
             .collect();
         let tower = tower(&[(0, &sessions)]);
         let every = lines(&standing(&tower), None, Language::English, &clock);
-        let known = every.split(|line| *line == Line::Separator).next();
+        let mut parts = every.split(|line| *line == Line::Separator);
+        let first = parts.next().expect("what needs the person, or calm");
+        let known = if doing == Doing::Works {
+            parts.next()
+        } else {
+            Some(first)
+        };
         known.expect("the rows").to_vec()
     };
     assert_eq!(rows(Doing::Works, 8).len(), 8);

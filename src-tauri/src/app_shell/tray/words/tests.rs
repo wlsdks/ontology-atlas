@@ -23,11 +23,11 @@ fn one_and_many_are_said_apart_in_english() {
     }
     assert_eq!(
         say(Phrase::AnswerThere { count: 1 }),
-        "Answer where this session runs"
+        "Answer in the terminal or app it runs in"
     );
     assert_eq!(
         say(Phrase::AnswerThere { count: 2 }),
-        "Answer where these sessions run"
+        "Answer in the terminals or apps they run in"
     );
 }
 

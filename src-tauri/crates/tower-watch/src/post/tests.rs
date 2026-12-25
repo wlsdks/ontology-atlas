@@ -107,6 +107,8 @@ fn a_wait_is_told_with_its_project_wherever_in_it_the_session_stands() {
     let one = atlas_contract::Count::of(1);
     assert_eq!(answer.icon, IconState::NeedsYou { waits: one });
     assert_eq!(projects_of(&answer), [("shop", 1), ("atlas", 2)]);
+    let places = answer.projects[1].rows.iter().map(|row| row.place.as_str());
+    assert_eq!(places.collect::<Vec<_>>(), ["atlas", "fix"]);
 }
 
 #[test]

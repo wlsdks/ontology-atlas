@@ -41,6 +41,9 @@ impl Language {
     }
 }
 
+const ITS_PLACE: &str = "the terminal or app it runs in";
+const THEIR_PLACES: &str = "the terminals or apps they run in";
+
 /// Everything the item says. A time is written as the system writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Phrase<'a> {
@@ -100,6 +103,10 @@ pub(super) enum Phrase<'a> {
         count: usize,
     },
     SeeThere {
+        count: usize,
+    },
+    /// Of sessions that no terminal and no app holds.
+    InBackground {
         count: usize,
     },
     SpokenWaits {
@@ -163,10 +170,10 @@ impl Phrase<'_> {
                 "正在读取 Claude Code 会话列表",
             ]),
             Self::SwitchedOff => same([
-                "Turn on session status in Settings…",
-                "설정에서 세션 상태 켜기…",
-                "設定でセッション状態をオンにする…",
-                "在设置中打开会话状态…",
+                "Turn on session status to see what needs you…",
+                "세션 상태를 켜고 내 차례 보기…",
+                "セッション状態をオンにして確認待ちを見る…",
+                "打开会话状态，查看等你决定的事…",
             ]),
             Self::Calm => same([
                 "No session needs you",
@@ -182,7 +189,7 @@ impl Phrase<'_> {
             ]),
             Self::WaitsForLeave { since: Some(at) } => [
                 format!("waiting for approval since {at}"),
-                format!("{at}부터 승인을 기다려요"),
+                format!("승인을 기다려요 ({at}부터)"),
                 format!("{at}から承認を待っています"),
                 format!("从 {at} 起等你批准"),
             ],
@@ -194,7 +201,7 @@ impl Phrase<'_> {
             ]),
             Self::WaitsForAnswer { since: Some(at) } => [
                 format!("waiting for an answer since {at}"),
-                format!("{at}부터 답을 기다려요"),
+                format!("답을 기다려요 ({at}부터)"),
                 format!("{at}から回答を待っています"),
                 format!("从 {at} 起等你回答"),
             ],
@@ -248,7 +255,7 @@ impl Phrase<'_> {
             ]),
             Self::Failed { at: Some(at) } => [
                 format!("failed at {at}"),
-                format!("{at}에 실패했어요"),
+                format!("실패했어요 ({at})"),
                 format!("{at}に失敗しました"),
                 format!("{at} 失败了"),
             ],
@@ -261,7 +268,7 @@ impl Phrase<'_> {
             ],
             Self::Works { since: Some(at) } => [
                 format!("working since {at}"),
-                format!("{at}부터 작업 중이에요"),
+                format!("작업 중이에요 ({at}부터)"),
                 format!("{at}から作業中"),
                 format!("从 {at} 起工作中"),
             ],
@@ -273,10 +280,13 @@ impl Phrase<'_> {
                 format!("{count} 个会话工作中"),
             ],
             Self::IdleProjects { count } => [
-                format!("{count} {} idle", of(count, "project", "projects")),
-                format!("쉬는 중인 프로젝트 {count}개"),
-                format!("待機中のプロジェクト{count}件"),
-                format!("{count} 个空闲项目"),
+                format!(
+                    "{count} {} finished or idle",
+                    of(count, "project", "projects")
+                ),
+                format!("끝났거나 쉬는 중인 프로젝트 {count}개"),
+                format!("終了または待機中のプロジェクト{count}件"),
+                format!("{count} 个项目已完成或空闲"),
             ],
             Self::Since { at } => [
                 format!("since {at}"),
@@ -285,12 +295,17 @@ impl Phrase<'_> {
                 format!("从 {at} 起"),
             ],
             Self::Idle { since: Some(at) } => [
-                format!("idle since {at}"),
-                format!("{at}부터 쉬는 중이에요"),
-                format!("{at}から待機中"),
-                format!("从 {at} 起空闲"),
+                format!("finished or idle since {at}"),
+                format!("끝났거나 쉬는 중이에요 ({at}부터)"),
+                format!("{at}から終了または待機中"),
+                format!("从 {at} 起已完成或空闲"),
             ],
-            Self::Idle { since: None } => same(["idle", "쉬는 중이에요", "待機中", "空闲"]),
+            Self::Idle { since: None } => same([
+                "finished or idle",
+                "끝났거나 쉬는 중이에요",
+                "終了または待機中",
+                "已完成或空闲",
+            ]),
             Self::MoreProjects { count } => [
                 format!("{count} more {}", of(count, "project", "projects")),
                 format!("프로젝트 {count}개 더"),
@@ -298,25 +313,30 @@ impl Phrase<'_> {
                 format!("另外 {count} 个项目"),
             ],
             Self::AnswerThere { count } => [
-                format!(
-                    "Answer where {} run{}",
-                    of(count, "this session", "these sessions"),
-                    of(count, "s", "")
-                ),
-                "세션이 열려 있는 곳에서 답해 주세요".into(),
-                "セッションを開いている場所で答えてください".into(),
-                "请在运行会话的地方回答".into(),
+                format!("Answer in {}", of(count, ITS_PLACE, THEIR_PLACES)),
+                "세션이 열린 터미널이나 앱에서 답해 주세요".into(),
+                "セッションを開いているターミナルかアプリで答えてください".into(),
+                "请在运行会话的终端或应用中回答".into(),
             ],
             Self::SeeThere { count } => [
                 format!(
-                    "See {} where {} run{}",
+                    "Check {} in {}",
                     of(count, "it", "them"),
-                    of(count, "this session", "these sessions"),
-                    of(count, "s", "")
+                    of(count, ITS_PLACE, THEIR_PLACES)
                 ),
-                "세션이 열려 있는 곳에서 볼 수 있어요".into(),
-                "セッションを開いている場所で見られます".into(),
-                "请在运行会话的地方查看".into(),
+                "세션이 열린 터미널이나 앱에서 확인해 주세요".into(),
+                "セッションを開いているターミナルかアプリで確認してください".into(),
+                "请在运行会话的终端或应用中查看".into(),
+            ],
+            Self::InBackground { count } => [
+                format!(
+                    "{} in the background: open claude agents in a terminal",
+                    of(count, "Runs", "They run")
+                ),
+                "백그라운드 세션이에요. 터미널에서 claude agents를 열어 주세요".into(),
+                "バックグラウンドのセッションです。ターミナルでclaude agentsを開いてください"
+                    .into(),
+                "这是后台会话，请在终端中打开 claude agents".into(),
             ],
             Self::SpokenWaits { count } => [
                 format!(

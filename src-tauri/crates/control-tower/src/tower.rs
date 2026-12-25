@@ -69,6 +69,8 @@ pub struct Agent {
     pub project: ProjectId,
     /// What it was asked, or its session's name.
     pub title: Option<String>,
+    /// The name of the worktree or folder of its project where it runs.
+    pub place: String,
     pub doing: Doing,
     /// It runs in no window or terminal.
     pub is_in_background: bool,
@@ -274,6 +276,7 @@ fn projects(agents: &BTreeMap<(Kind, &AgentId), Told<'_>>) -> Vec<Project> {
             kind: *kind,
             agent: id.0.clone(),
             title: agent.title.clone(),
+            place: agent.place.clone(),
             doing: agent.doing,
             is_in_background: agent.is_in_background,
             since_at: *since_at,
