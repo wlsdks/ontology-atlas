@@ -63,6 +63,7 @@ it('types the job by its name and the ban on guessing, sends nothing, and leaves
   expect(panel().prefillRequest?.text).toBe(`${words.line.replace('{job}', 'Quotes')}\n`);
   expect(panel().openingRequest).toBeUndefined();
   expect(panel().resumeLatest).toBe(false);
+  expect(panel().systemPromptAppendix).toContain('not an engineer');
   expect(row()).toHaveTextContent(words.unsent);
   expect([...open()]).toEqual([row()]);
   expect(screen.queryByTestId('teach-letter')).toBeNull();
@@ -92,7 +93,7 @@ it('says in its row what the agent does, and comes back to the same conversation
   const { talk } = work!;
   cleanup();
   show({ talk });
-  expect(panel()).toMatchObject({ resumeLatest: true, resumeFirst: { sessionId: 's1' } });
+  expect(panel()).toMatchObject({ resumeLatest: false, resumeFirst: { sessionId: 's1' } });
 });
 
 it('stops its turn with the job, and not when another job is opened over it', () => {

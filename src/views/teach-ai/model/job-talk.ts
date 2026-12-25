@@ -27,6 +27,17 @@ export const underName = (talk: Talk | null): Talk | null => (talk?.state === 'u
 /** Whether the agent is in the middle of a turn, also while it waits for a permission. */
 export const isTalking = (talk: Talk | null) => talk?.state === 'writing' || talk?.state === 'asks';
 
+/**
+ * Told to the agent beside the app's own handoff. Without it a CSV cost the person one to five questions about a
+ * shell command and a spreadsheet two to four; with it none and one (sixteen runs, 2026-12-25, Claude).
+ */
+export const JOB_TALK_APPENDIX = [
+  'The person here is not an engineer and cannot judge a shell command.',
+  'Find and read files with your file tools, never with a command; read a DOCX or XLSX under `sources/` through the `read_source` tool.',
+  'Only when a file cannot be read that way, as with a spreadsheet elsewhere in the folder, first say in one plain sentence of their language what you are about to do and that it changes nothing, then read it with one command that needs nothing installed.',
+  'Answer in the conversation, and write a file only when they ask for one.',
+].join(' ');
+
 /** Its kept panel (`keptPanels`): each job has its own, so one customer's material never meets another job. */
 export const talkKey = (rootPath: string, workId: string, runtimeId: string) => `teach:${rootPath}:${workId}:${runtimeId}`;
 

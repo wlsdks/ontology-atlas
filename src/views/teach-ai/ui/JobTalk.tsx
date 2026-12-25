@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { AcpChatPanel, stopConversationTurn } from '@/widgets/acp-chat-panel';
 
-import { talkKey, withTold, type Talk } from '../model/job-talk';
+import { JOB_TALK_APPENDIX, talkKey, withTold, type Talk } from '../model/job-talk';
 import type { TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
 
@@ -28,6 +28,8 @@ export function JobTalk({ folder, workId, job, talk, agent, runtimeId, isShown }
   // Only a panel made anew asks for a conversation; one that is there holds it.
   const [resumeFirst] = useState(() => (talk.sessionId === null ? null : { sessionId: talk.sessionId }));
   const isUnsent = talk.state === 'unsent';
+  // Its words were measured on a date nobody had decided: "do not guess" alone promised it in 4 of 10
+  // answers, and in none once the line also named whether a thing is possible (2026-12-25, Claude).
   const line = `${t('talk.line', { job })}\n`;
   const prefillRequest = useMemo(() => (isUnsent ? { text: line, nonce: talk.nonce } : null), [isUnsent, line, talk.nonce]);
   return (
@@ -36,9 +38,10 @@ export function JobTalk({ folder, workId, job, talk, agent, runtimeId, isShown }
       runtimeId={runtimeId}
       runtimeLabel={agent.name}
       vaultRoot={folder.rootPath}
+      systemPromptAppendix={JOB_TALK_APPENDIX}
       askDoor={DESTINATION_ADDRESS.teach}
       mcpServers={agent.mcpServers}
-      resumeLatest={resumeFirst !== null}
+      resumeLatest={false}
       resumeFirst={resumeFirst}
       putAway={!isShown}
       prefillRequest={prefillRequest}

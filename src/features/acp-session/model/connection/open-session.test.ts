@@ -35,11 +35,14 @@ describe('the model kept for a folder, applied to a new conversation', () => {
 const ref = <T,>(current: T) => ({ current });
 
 /** Opens a session on a client that takes or refuses each mode, and keeps what it was asked. */
-function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; asksEveryWrite?: boolean } = {}) {
+function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; only?: string; asksEveryWrite?: boolean } = {}) {
   const client = {
     listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
     newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
-    loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
+    loadSession: vi.fn(async () => {
+      if (options.only === 'gone') throw new Error('gone');
+      return { sessionId: 'old', choices: choicesOffering([], null) };
+    }),
     setMode: vi.fn(async (_session: string, mode: string) => (mode === 'read-only' ? options.gateTaken : options.modeTaken) !== false),
     setModel: vi.fn(async () => true),
     modeOf: () => null,
@@ -57,7 +60,7 @@ function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: 
     isStale: () => false,
     resumeIdRef: ref(options.resumed ? 'old' : null),
     resumeLatestRef: ref(options.first !== undefined),
-    resumeFirstRef: ref<string | null>(options.first ?? null),
+    resumeFirstRef: ref<string | null>(options.first ?? options.only ?? null),
     freshRequestedRef: ref(false),
     disposedRef: ref(false),
     systemPromptAppendixRef: ref(null),
@@ -180,5 +183,21 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     expect(await unknown.opened).toMatchObject({ fixSandboxed: false });
     expect(unknown.client.setMode).not.toHaveBeenCalled();
     expect(unknown.client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
+  });
+});
+
+describe('a conversation asked for alone', () => {
+  it('is opened by its id, not looked up in a list whose latest may be about something else', async () => {
+    const { client, opened } = open('claude-acp', null, { only: 'unlisted' });
+    await opened;
+    expect(client.listSessions).not.toHaveBeenCalled();
+    expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'unlisted' }));
+  });
+
+  it('gives way to a blank one when it cannot be loaded', async () => {
+    const { client, opened } = open('claude-acp', null, { only: 'gone' });
+    expect(await opened).not.toBeNull();
+    expect(client.loadSession).toHaveBeenCalledTimes(1);
+    expect(client.newSession).toHaveBeenCalledTimes(1);
   });
 });

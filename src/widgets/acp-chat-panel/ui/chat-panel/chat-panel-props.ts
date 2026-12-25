@@ -152,6 +152,7 @@ export interface AcpChatPanelProps {
    * With `resumeLatest`: a new panel opens this conversation instead of the latest, or the latest when
    * the agent no longer lists it. A new object is a new ask, which moves a panel that rests on another
    * conversation. One the agent cannot load leaves a blank conversation, after a move an unlisted one too.
+   * With `resumeLatest` false: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: { readonly sessionId: string } | null;
   putAway?: boolean;

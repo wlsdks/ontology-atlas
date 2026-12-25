@@ -197,7 +197,7 @@
     "answered": "Answered",
     "ended": "Stopped",
     "failed": "Something went wrong",
-    "line": "Do the job “{job}”. Do not guess what is not decided: leave it as [ ] and ask me.",
+    "line": "Do the job “{job}” by its rules. What the rules do not say, do not guess, not even whether it is possible: leave it as [ ] and ask me.",
     "knows": "Claude in this folder follows the rules when you name the job.",
     "files": "Put the file in this folder and type its name below. Phone and card numbers are not hidden here."
   }

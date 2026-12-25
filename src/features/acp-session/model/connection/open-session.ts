@@ -126,6 +126,10 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
   } = opening;
   // Read before the session is created: only that order changes which one is created. An adapter
   // without `session/list` yields an empty list and falls to `newSession`.
+  if (!resumeIdRef.current && !resumeLatestRef.current && !freshRequestedRef.current) {
+    // One conversation and no other: asked for by its id, since a list that lacks it would lead to someone else's.
+    resumeIdRef.current = resumeFirstRef.current;
+  }
   if (!resumeIdRef.current && resumeLatestRef.current && !freshRequestedRef.current) {
     const known = await client.listSessions(vaultRoot).catch(() => [] as AcpSessionSummary[]);
     if (!isStale()) {

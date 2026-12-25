@@ -89,6 +89,7 @@ export interface UseAcpSessionOptions {
   /**
    * With `resumeLatest`: the conversation the first start opens instead of the latest. One the agent
    * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
+   * Without it: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: string | null;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
