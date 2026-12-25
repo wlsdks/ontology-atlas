@@ -44,6 +44,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne', 'workStatus.taskAccount.gone',
     'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
     'agents.accounts.usage.afterAnswer', 'agents.accounts.usage.none',
+    'agents.accounts.updateToSee', 'agents.accounts.notRead', 'agents.accounts.shellDecides',
     'workStatus.taskAccount.usageFiveHour', 'workStatus.taskAccount.usageWeekly',
   ],
   'docs/specs/2026-12-24-start-work.md': [

@@ -1676,7 +1676,7 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     };
     until("it runs", || value("pid=").is_some(), || screen.text());
     let file = value("at=").unwrap();
-    let folder = Path::new(&file).parent().unwrap();
+    let folder = Path::new(file.strip_suffix("/settings.json").unwrap());
     assert!(folder.exists());
     let still_run = desk.terminals.end_all();
     let is_left = folder.exists();
