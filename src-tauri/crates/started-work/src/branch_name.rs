@@ -3,6 +3,7 @@
 use confined_files::{composed_name, folded_name};
 use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+use secret_text::mask_secrets;
 
 /// A longer name is cut to whole words.
 const LONGEST: usize = 24;
@@ -61,9 +62,10 @@ const PARTICLES: [(&str, Follows); 11] = [
 const VERB_ENDS: [char; 7] = ['하', '되', '있', '없', '않', '할', '로'];
 
 /// The branch name of `message`: one Git takes, never empty, and never cut inside a word. The first
-/// sentence whole when it is short; else its first noun phrase; else as many words as fit.
+/// sentence whole when it is short; else its first noun phrase; else as many words as fit. Git, the
+/// disk and a push carry the name, so no secret of the message is in it.
 pub(crate) fn proposed(message: &str) -> String {
-    let message = beginning_of(message);
+    let message = beginning_of(&mask_secrets(message));
     let Some((sentence, said)) = sentences(&message)
         .into_iter()
         .map(|sentence| (sentence, words(sentence)))

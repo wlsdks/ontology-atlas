@@ -21,6 +21,13 @@ impl Desk {
         fs::read_to_string(self.at("home/data/started-work.json")).unwrap_or_default()
     }
 
+    /// The one line as an earlier run would have left it, with `change` made to it.
+    fn change_line(&self, change: impl Fn(&mut serde_json::Map<String, serde_json::Value>)) {
+        let mut kept: serde_json::Value = serde_json::from_str(&self.kept()).unwrap();
+        change(kept["tasks"][0].as_object_mut().unwrap());
+        fs::write(self.at("home/data/started-work.json"), kept.to_string()).unwrap();
+    }
+
     #[track_caller]
     fn only_row(&self) -> StartedTask {
         let mut rows = self.work.list().unwrap();
@@ -53,7 +60,7 @@ fn after_a_restart_one_press_goes_on_with_the_same_conversation() {
         calls.ends_with(&format!("resume {}\n", task.session)),
         "{calls}"
     );
-    assert!(!desk.row(back.id).conversation_not_found);
+    assert_ne!(desk.row(back.id).conversation, ConversationState::NotFound);
 }
 
 #[test]
@@ -198,4 +205,184 @@ fn a_list_of_a_newer_atlas_is_left_alone_and_a_damaged_one_is_set_aside() {
     desk.open_again();
     desk.started("two");
     assert!(desk.kept().contains("two"));
+}
+
+#[test]
+fn no_secret_of_the_message_is_in_the_branch_the_folder_or_the_line() {
+    let desk = Desk::new();
+    let task = desk.started("use API_KEY=hunter2 now");
+    let told = format!("{} {} {}", task.branch, task.folder.display(), desk.kept());
+    assert!(!told.contains("hunter2"), "{told}");
+}
+
+#[test]
+fn a_worktree_that_was_moved_or_cannot_be_listed_keeps_its_task() {
+    let mut desk = Desk::new();
+    let shop = desk.at("shop");
+    let task = desk.started("moved");
+    desk.wait_for_begin(task.id);
+    desk.open_again();
+    let elsewhere = desk.at("elsewhere");
+    let paths = [&task.folder, &elsewhere].map(|path| path.to_str().unwrap());
+    git(&shop, &["worktree", "move", paths[0], paths[1]]);
+    let row = desk.only_row();
+    assert_eq!((&row.folder, row.session), (&elsewhere, task.session));
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    until(|| desk.calls().len() == 2, || format!("{:?}", desk.calls()));
+    assert_eq!(desk.calls(), ["begin", "resume"]);
+
+    let records = shop.join(".git/worktrees");
+    let set = |mode| fs::set_permissions(&records, fs::Permissions::from_mode(mode)).unwrap();
+    desk.open_again();
+    set(0o000);
+    let rows = desk.work.list();
+    set(0o755);
+    assert_eq!(rows.unwrap().len(), 1);
+    assert!(desk.kept().contains(&task.session.to_string()));
+}
+
+#[test]
+fn a_branch_checked_out_in_the_main_checkout_brings_no_agent_there() {
+    let mut desk = Desk::new();
+    let task = desk.started("mine");
+    desk.open_again();
+    let folder = task.folder.to_str().unwrap();
+    git(&desk.at("shop"), &["worktree", "remove", folder]);
+    git(&desk.at("shop"), &["checkout", "-q", "mine"]);
+    assert_eq!(desk.work.list().unwrap(), []);
+}
+
+#[test]
+fn a_start_cut_off_before_its_agent_says_so_until_one_is_opened() {
+    let mut desk = Desk::new();
+    desk.hook(&desk.waits());
+    let start = desk.start_as_far_as_began("cut short");
+    desk.work.stop();
+    start.join().unwrap();
+    desk.open_again();
+    let row = desk.only_row();
+    assert_eq!(row.phase, Phase::Ready);
+    assert_eq!(row.conversation, ConversationState::NeverBegan);
+
+    // While its repository cannot be asked, nothing is made of the line.
+    fs::rename(desk.at("shop"), desk.at("unplugged")).unwrap();
+    desk.open_again();
+    let row = desk.only_row();
+    assert_eq!(row.conversation, ConversationState::NeverBegan);
+    assert!(!desk.kept().contains("conversation"));
+    fs::rename(desk.at("unplugged"), desk.at("shop")).unwrap();
+
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    until(
+        || desk.calls() == ["begin"],
+        || format!("{:?}", desk.calls()),
+    );
+    let row = desk.only_row();
+    assert_eq!(row.conversation, ConversationState::Usual);
+    assert!(desk.kept().contains(&row.session.to_string()));
+}
+
+#[test]
+fn a_half_written_checkout_gets_no_agent() {
+    let mut desk = Desk::new();
+    let task = desk.started("half");
+    let folder = task.folder.to_str().unwrap();
+    git(
+        &desk.at("shop"),
+        &["worktree", "lock", "--reason", "initializing", folder],
+    );
+    desk.change_line(|line| drop(line.remove("conversation")));
+    let cut_off = desk.kept();
+    fs::rename(desk.at("shop"), desk.at("unplugged")).unwrap();
+    desk.open_again();
+    fs::write(desk.at("home/data/started-work.json"), cut_off).unwrap();
+    let row = desk.only_row();
+    fs::rename(desk.at("unplugged"), desk.at("shop")).unwrap();
+    let refused = desk.work.continue_task(row.id, SIZE);
+    assert_eq!(refused, Err(Refusal::FolderGone));
+}
+
+#[test]
+fn a_task_outlives_the_worktree_it_was_started_from() {
+    let mut desk = Desk::new();
+    let (shop, linked) = (desk.at("shop"), desk.at("linked"));
+    git(&shop, &["worktree", "add", "-q", "../linked"]);
+    let task = desk.start_in(&linked, "outlives");
+    assert_eq!(task.repository, linked);
+    desk.wait_for_begin(task.id);
+    git(&shop, &["worktree", "remove", "../linked"]);
+    desk.open_again();
+    let row = desk.only_row();
+    desk.work.continue_task(row.id, SIZE).unwrap();
+}
+
+#[test]
+fn a_repository_that_is_not_there_is_told_from_one_not_granted() {
+    let mut desk = Desk::new();
+    desk.started("away");
+    fs::rename(desk.at("shop"), desk.at("unplugged")).unwrap();
+    desk.open_again_with(Settings {
+        is_granted: Path::exists,
+        ..SETTINGS
+    });
+    let row = desk.only_row();
+    let refused = desk.work.continue_task(row.id, SIZE);
+    assert_eq!(refused, Err(Refusal::NoRepository));
+}
+
+#[test]
+fn a_conversation_that_never_began_gets_a_second_one_after_a_restart_too() {
+    let mut desk = Desk::new();
+    let task = desk.started("stuck");
+    desk.wait_for_begin(task.id);
+    fs::write(desk.at(&format!("home/said/refused-{}", task.session)), "").unwrap();
+    desk.open_again();
+    let row = desk.only_row();
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.wait_for_agent(row.id, Agent::Ended { status: 1 });
+    desk.work.end(&Turns::of_the_app(), row.id).unwrap();
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    until(
+        || desk.row(row.id).session != task.session,
+        || format!("{:?}", desk.calls()),
+    );
+    let second = desk.only_row().session;
+    desk.wait_for_begin(row.id);
+
+    desk.open_again();
+    let row = desk.only_row();
+    assert_eq!(row.session, second);
+    desk.work.continue_task(row.id, SIZE).unwrap();
+    until(
+        || {
+            desk.said("calls")
+                .unwrap()
+                .ends_with(&format!("resume {second}\n"))
+        },
+        || desk.said("calls").unwrap(),
+    );
+}
+
+#[test]
+fn a_change_the_disk_refuses_is_refused_and_leaves_the_task_as_it_was() {
+    let mut desk = Desk::new();
+    desk.open_again_with(Settings {
+        is_not_kept: |_| {},
+        ..SETTINGS
+    });
+    let task = desk.started("stays");
+    desk.work.end(&Turns::of_the_app(), task.id).unwrap();
+    desk.work.list().unwrap();
+    let data = desk.at("home/data");
+    let set = |mode| fs::set_permissions(&data, fs::Permissions::from_mode(mode)).unwrap();
+    set(0o500);
+    let refused = (
+        desk.work.rename(task.id, "another"),
+        desk.work.take_off(task.id),
+    );
+    set(0o700);
+    assert_eq!(refused, (Err(Refusal::NotSaved), Err(Refusal::NotSaved)));
+    assert_eq!(desk.only_row().name, None);
+    desk.work.take_off(task.id).unwrap();
+    assert!(!desk.kept().contains("stays"));
 }

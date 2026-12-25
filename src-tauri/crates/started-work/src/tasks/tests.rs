@@ -13,6 +13,7 @@ use std::process::Command;
 use std::thread;
 
 use act_door::Claim;
+use confined_files::is_same_folder;
 use tempfile::TempDir;
 
 use super::*;
@@ -792,7 +793,7 @@ fn after_a_refusal_continue_offers_the_message_and_starts_no_second_agent() {
     assert_eq!(desk.message_of(task.id), None);
     let row = desk.row(task.id);
     assert_eq!(row.unsent.as_deref(), Some("the message"));
-    assert!(row.conversation_not_found && !row.can_continue);
+    assert!(row.conversation == ConversationState::NotFound && !row.can_continue);
 
     desk.press_enter(task.id);
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
@@ -1448,7 +1449,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     assert_ne!(spare.session, task.session);
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id), None);
-    assert!(spare.conversation_not_found && !spare.holds_message);
+    assert!(spare.conversation == ConversationState::NotFound && !spare.holds_message);
     assert_eq!(spare.unsent.as_deref(), Some("the message"));
 
     go_on(&desk);
@@ -1458,7 +1459,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     );
     let row = desk.row(task.id);
     assert_eq!(row.session, spare.session);
-    assert!(row.conversation_not_found);
+    assert_eq!(row.conversation, ConversationState::NotFound);
     assert_eq!(row.unsent, spare.unsent);
 
     fs::remove_file(&out_of_reach).unwrap();
@@ -1469,7 +1470,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     );
     let row = desk.row(task.id);
     assert_eq!((row.session, row.unsent), (task.session, None));
-    assert!(!row.conversation_not_found);
+    assert_ne!(row.conversation, ConversationState::NotFound);
 
     // The spare is asked about too.
     fs::write(&out_of_reach, "").unwrap();
@@ -1510,7 +1511,7 @@ fn a_person_who_takes_their_time_over_a_broken_settings_file_gets_the_old_conver
     until(|| !desk.calls().is_empty(), || "it goes on".into());
     let row = desk.row(task.id);
     assert_eq!(row.session, task.session);
-    assert!(!row.conversation_not_found);
+    assert_ne!(row.conversation, ConversationState::NotFound);
     assert_eq!(
         desk.said("calls").unwrap(),
         format!("resume {}\n", task.session)
@@ -1586,7 +1587,7 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
     desk.work.continue_task(task.id, SIZE).unwrap();
     until(|| desk.calls().len() == 2, || "it goes on".into());
-    assert!(!desk.row(task.id).conversation_not_found);
+    assert_ne!(desk.row(task.id).conversation, ConversationState::NotFound);
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
 
     let sent = desk.at(&format!("home/said/message-{}", task.session));
@@ -1599,7 +1600,7 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
         desk.work.continue_task(task.id, SIZE).unwrap();
         until(|| begun_elsewhere.exists(), || "it begins anew".into());
         let row = desk.row(task.id);
-        assert!(row.conversation_not_found && !row.holds_message);
+        assert!(row.conversation == ConversationState::NotFound && !row.holds_message);
         assert_eq!(row.unsent.as_deref(), unsent);
         assert!(!sent.exists());
         desk.work.end(&Turns::of_the_app(), task.id).unwrap();

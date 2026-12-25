@@ -10,7 +10,7 @@ import type { ListRow } from '../sessions/list-layout';
 import { RunningBar } from '../sessions/StateWord';
 import { useAge } from '../sessions/use-age';
 import { useSecondsSince } from './use-seconds-since';
-import { waitsForPerson } from './work-rows';
+import { runsElsewhere, waitsForPerson } from './work-rows';
 
 const LINE_CLASS = 'flex h-5 min-w-0 items-center gap-2 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]';
 const Square = () => <svg aria-hidden width="8" height="8" className="flex-none text-[color:var(--color-text-tertiary)]"><rect x="0.6" y="0.6" width="6.8" height="6.8" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>;
@@ -101,7 +101,7 @@ export function TaskState({ task, session, isStopping, endedAtMs, spell, nowMs }
     if (task.phase.is === 'failed') return <span className="truncate text-[color:var(--workshop-act-text)]">{t('startWork.notStarted')}</span>;
     if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
     if (session !== null && waitsForPerson(session)) return <SessionState session={session} workingSinceMs={null} nowMs={nowMs} />;
-    if (hasEnded(task)) {
+    if (hasEnded(task) && !runsElsewhere(task, session)) {
       return endedAtMs === null
         ? <><Square /><span className="truncate">{t(isLeftFromBefore(task) ? 'startWork.stopped' : 'startWork.ended')}</span></>
         : <Sentence mark={<Square />} text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;

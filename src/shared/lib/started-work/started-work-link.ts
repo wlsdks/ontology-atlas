@@ -41,6 +41,8 @@ export type StartedWorkRefusal =
   | { is: 'terminalsRun' }
   /** Git lists no such folder any more. */
   | { is: 'folderGone' }
+  /** The disk did not take the change, so nothing changed. */
+  | { is: 'notSaved' }
   /** The system started no terminal; `reason` is its own, in English. */
   | { is: 'noTerminal'; reason: string }
   /** The person ended the task before its agent opened. */
@@ -125,10 +127,11 @@ export interface StartedTask {
   /** Whether Continue would send the first message: only while it is known that it never was. */
   holdsMessage: boolean;
   /**
-   * Continue opened Claude Code without the first message, since that may have been sent, and Claude
-   * Code did not go on with the task's first conversation.
+   * `notFound`: Continue opened Claude Code without the first message, since that may have been sent, and Claude
+   * Code did not go on with the task's first conversation. `neverBegan`: an earlier Atlas ended before any agent
+   * was opened, so the set-up may be unfinished and the message is gone.
    */
-  conversationNotFound: boolean;
+  conversation: 'usual' | 'notFound' | 'neverBegan';
   /**
    * The whole first message where Atlas sends it no more by itself: of a failed start, to fill the box
    * again, and of a conversation that was not found and is not known to have begun. Else null.

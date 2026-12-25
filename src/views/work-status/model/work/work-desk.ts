@@ -310,6 +310,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     }
   }
 
+  async function forget(id: string) {
+    const told = await link.takeOff(id);
+    if (told.is === 'refused') {
+      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+      set({ takenOffAtMs, refusal: { task: id, why: told.why } });
+    }
+    await refresh();
+  }
+
+  /** What was taken off the list goes for good: a line of it left on the disk would bring it back. */
+  async function forgetTakenOff() {
+    await Promise.all(Object.keys(state.takenOffAtMs).map(forget));
+  }
+
   return {
     editBox,
     previewBox,
@@ -335,14 +349,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
       set({ takenOffAtMs, open: id });
     },
-    async forget(id: string) {
-      const told = await link.takeOff(id);
-      if (told.is === 'refused') {
-        const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
-        set({ takenOffAtMs, refusal: { task: id, why: told.why } });
-      }
-      await refresh();
-    },
+    forget,
+    forgetTakenOff,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -354,9 +362,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (open !== state.open) set({ open, isPlaced: true, refusal: null });
       else if (!state.isPlaced) set({ isPlaced: true });
     },
-    /** The screen is left; coming back settles anew what opens. */
+    /** The screen is left, and the way back of a row with it; coming back settles anew what opens. */
     leave() {
       set({ isPlaced: false });
+      void forgetTakenOff();
     },
     showTerminal(task: string, id: string) {
       set({ shown: { ...state.shown, [task]: id } });

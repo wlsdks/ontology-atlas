@@ -5,19 +5,19 @@ use std::time::{Duration, Instant, SystemTime};
 
 use act_door::Turns;
 use atlas_contract::{DoorCode, FailureCode};
-use confined_files::{epoch_milliseconds, is_same_folder};
+use confined_files::epoch_milliseconds;
 use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask,
-    TaskTerminal, TerminalKind, UnopenedAgent,
+    ConversationState, EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, SetUpEnd,
+    StartAnswer, StartedTask, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
 use crate::git::FindBase;
 use crate::kept_words::{given_name, what_it_was};
 use crate::making::{MOST_TIME, Made, claims, make};
-use crate::project::{Checkout, Project, left_out};
+use crate::project::{Checkout, Project, is_something_at, left_out};
 use crate::terminals::{self, Conversation};
 
 mod kept;
@@ -103,6 +103,8 @@ struct Task {
     /// first is still tried before it each time: it may only have been out of reach.
     spare: Option<Uuid>,
     repository: PathBuf,
+    /// The checkout Git is asked in whether the folder is still there.
+    asked_through: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
     title: String,
@@ -122,12 +124,23 @@ struct Task {
     set_up: Option<SetUp>,
     terminals: Vec<String>,
     last_agent: Option<LastAgent>,
+    begun: Begun,
     /// An agent before the last one may have sent the message.
     may_have_sent: bool,
     /// An agent is being opened, so a second press opens none.
     is_opening: bool,
     /// The person pressed End while the folder was made or the agent opened.
     is_ending: bool,
+}
+
+/// What is known of the conversation of a task, over every run of Atlas.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Begun {
+    /// No agent was opened for it yet.
+    NoAgent,
+    /// One was, and may have ended before it wrote anything.
+    Unknown,
+    Known,
 }
 
 struct LastAgent {
@@ -266,6 +279,7 @@ impl StartedWork {
             sends_message: true,
         };
         let opened = self.open_agent(id, ask.size, way);
+        self.keep();
         if self.held().is_over {
             return StartAnswer::Refused {
                 why: Refusal::Quitting,
@@ -319,6 +333,7 @@ impl StartedWork {
             session: Uuid::new_v4(),
             spare: None,
             repository: project.top.clone(),
+            asked_through: project.lasting.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
             what: what_it_was(&message),
@@ -333,6 +348,7 @@ impl StartedWork {
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
+            begun: Begun::NoAgent,
             may_have_sent: false,
             is_opening: false,
             is_ending: false,
@@ -358,7 +374,9 @@ impl StartedWork {
         self.forget_sent_messages();
         self.check_folder(id)?;
         let way = self.claim_agent(id)?;
-        Ok(self.open_agent(id, size, way)?)
+        let opened = self.open_agent(id, size, way);
+        self.keep();
+        Ok(opened?)
     }
 
     /// The person's own shell in the task's folder.
@@ -388,12 +406,14 @@ impl StartedWork {
         task.is_opening = true;
         task.may_have_sent = task.may_have_sent(&terminals);
         let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
-        if is_stuck && task.message.is_some() {
+        if is_stuck && task.begun != Begun::Known {
             task.spare.get_or_insert_with(Uuid::new_v4);
         }
-        let conversation = task
-            .spare
-            .map_or(Conversation::Continue, Conversation::OrSpare);
+        let conversation = match (task.begun, task.spare) {
+            (Begun::NoAgent, _) => Conversation::First,
+            (_, Some(spare)) => Conversation::OrSpare(spare),
+            (_, None) => Conversation::Continue,
+        };
         Ok(Way {
             conversation,
             sends_message: task.message.is_some() && !task.may_have_sent,
@@ -425,6 +445,9 @@ impl StartedWork {
         if let Some(task) = held.find(id) {
             let terminal = terminal.clone();
             task.last_agent = Some(LastAgent { terminal, way });
+            if task.begun == Begun::NoAgent {
+                task.begun = Begun::Unknown;
+            }
         }
         if held.is_broken_off(id) {
             drop(held);
@@ -434,23 +457,35 @@ impl StartedWork {
         Ok(terminal)
     }
 
-    /// The folder of a task that can go on: still granted, still a worktree Git lists.
+    /// The folder of a task that can go on: still granted, still a worktree Git lists, where it is now.
     fn check_folder(&self, id: Uuid) -> Result<PathBuf, Refusal> {
-        let (repository, folder) = {
+        let (asked_through, folder, branch) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(Refusal::Unknown)?;
             match task.phase {
-                Phase::Ready => (task.repository.clone(), task.folder.clone()),
+                Phase::Ready => (
+                    task.asked_through.clone(),
+                    task.folder.clone(),
+                    task.branch.clone(),
+                ),
                 Phase::Making => return Err(Refusal::Busy),
                 Phase::Failed { .. } => return Err(Refusal::FolderGone),
             }
         };
-        let checkout = Checkout::granted(&repository, &self.settings)?;
-        let is_there = checkout
-            .folders
-            .iter()
-            .any(|one| is_same_folder(&one.path, &folder));
-        is_there.then_some(folder).ok_or(Refusal::FolderGone)
+        let checkout =
+            Checkout::granted(&asked_through, &self.settings).map_err(|why| match why {
+                // A disk that is not attached, not a folder the person has yet to choose.
+                Refusal::NotGranted if !is_something_at(&asked_through) => Refusal::NoRepository,
+                why => why,
+            })?;
+        let listed = checkout
+            .worktree_of(&folder, &branch)
+            .filter(|one| !one.is_unfinished && is_something_at(&one.path))
+            .ok_or(Refusal::FolderGone)?;
+        if let Some(task) = self.held().find(id) {
+            task.folder.clone_from(&listed.path);
+        }
+        Ok(listed.path.clone())
     }
 
     /// Ends the task's terminals and what runs in them; the folder and the branch stay. A start on
@@ -502,20 +537,34 @@ impl StartedWork {
         if row.terminals.iter().any(|terminal| terminal.is_running) {
             return Err(Refusal::TerminalsRun);
         }
+        let at = held.tasks.iter().position(|task| task.id == id);
+        let at = at.ok_or(Refusal::Unknown)?;
+        let task = held.tasks.remove(at);
         if row.phase == Phase::Ready {
             held.taken_off.push(id);
         }
-        held.tasks.retain(|task| task.id != id);
         drop(held);
-        self.keep();
-        Ok(())
+        self.save().inspect_err(|_| {
+            let mut held = self.held();
+            held.taken_off.retain(|one| *one != id);
+            let at = at.min(held.tasks.len());
+            held.tasks.insert(at, task);
+        })
     }
 
     /// Calls the task what the person typed, or by its own words again where that is nothing.
     pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
-        self.held().find(id).ok_or(Refusal::Unknown)?.name = given_name(name);
-        self.keep();
-        Ok(())
+        let name = given_name(name);
+        let before = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            std::mem::replace(&mut task.name, name)
+        };
+        self.save().inspect_err(|_| {
+            if let Some(task) = self.held().find(id) {
+                task.name = before;
+            }
+        })
     }
 
     /// The tasks, the first started first. `Err` where Atlas runs no terminals.
@@ -536,7 +585,7 @@ impl StartedWork {
 
     /// A conversation that is known to have begun got its message, which is never sent again.
     fn forget_sent_messages(&self) {
-        let is_waiting = |task: &&Task| task.phase == Phase::Ready && task.message.is_some();
+        let is_waiting = |task: &&Task| task.phase == Phase::Ready && task.begun != Begun::Known;
         let waiting: Vec<Uuid> = {
             let held = self.held();
             held.tasks
@@ -552,6 +601,7 @@ impl StartedWork {
         for task in &mut self.held().tasks {
             if task.conversations().any(|one| begun.contains(&one)) {
                 task.message = None;
+                task.begun = Begun::Known;
             }
         }
     }
@@ -745,14 +795,19 @@ impl Task {
         self.may_have_sent || (last_was_given_it && !last_started_none)
     }
 
-    /// Continue was given no message, and Claude Code did not go on with the first conversation.
-    fn found_no_conversation(&self, all: &[TaskTerminal]) -> bool {
+    fn conversation_state(&self, all: &[TaskTerminal]) -> ConversationState {
+        if self.phase == Phase::Ready && self.begun == Begun::NoAgent && self.message.is_none() {
+            return ConversationState::NeverBegan;
+        }
         let was_given_it = self
             .last_agent
             .as_ref()
             .is_some_and(|it| it.way.sends_message);
         let last = self.last_among(all);
-        !was_given_it && last.is_some_and(|last| last.began_anew || last.is_spare)
+        if !was_given_it && last.is_some_and(|last| last.began_anew || last.is_spare) {
+            return ConversationState::NotFound;
+        }
+        ConversationState::Usual
     }
 
     fn row(&self, all: &[TaskTerminal]) -> StartedTask {
@@ -762,8 +817,9 @@ impl Task {
             (!is_closed).then(|| terminal.clone())
         };
         let terminals: Vec<TaskTerminal> = self.terminals.iter().filter_map(own).collect();
-        let conversation_not_found = self.found_no_conversation(all);
-        let is_unsent = conversation_not_found || matches!(self.phase, Phase::Failed { .. });
+        let conversation = self.conversation_state(all);
+        let is_unsent = conversation == ConversationState::NotFound
+            || matches!(self.phase, Phase::Failed { .. });
         StartedTask {
             id: self.id,
             session: self.live_conversation(all),
@@ -781,7 +837,7 @@ impl Task {
                 && !self.is_opening
                 && !terminals.iter().any(terminals::holds_agent),
             holds_message: self.message.is_some() && !self.may_have_sent(all),
-            conversation_not_found,
+            conversation,
             unsent: self.message.clone().filter(|_| is_unsent),
             terminals,
         }

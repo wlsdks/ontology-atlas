@@ -15,7 +15,7 @@ import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
 import { WorkList } from './WorkList';
-import { agentDoingOf, inHeldOrder, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, runsElsewhere, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
@@ -148,6 +148,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
           desk={desk}
           state={state}
           isListed={shown.session?.agent.isListed === true}
+          isElsewhere={runsElsewhere(shown.task, shown.session)}
           nowMs={nowMs}
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />

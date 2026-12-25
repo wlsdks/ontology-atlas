@@ -22,4 +22,7 @@ workDesk.subscribe(() => {
   holdRunning('terminals', terminals);
   holdWords('start-work', holdsWords);
 });
-followRunning(workDesk.refresh);
+followRunning(async () => {
+  await workDesk.forgetTakenOff();
+  await workDesk.refresh();
+});
