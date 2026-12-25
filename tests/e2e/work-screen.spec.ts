@@ -63,7 +63,7 @@ test.describe("Work at 1040 x 720", () => {
     await expect(terminal.locator("canvas, .xterm-screen").first()).toBeVisible();
 
     await resting.getByRole("button").first().click();
-    await expect(page.getByTestId("work-stopped-here")).toBeVisible();
+    await expect(page.getByTestId("work-agent-ended")).toBeVisible();
     await expectInWindow(page.getByTestId("work-continue"), "the task's Continue");
   });
 

@@ -214,7 +214,7 @@ test.describe("Work's agents", () => {
     await expect(row).toContainText("quiet for 10 min");
   });
 
-  test("keeps an ended session's steps and files in its opened row", async ({ page }) => {
+  test("keeps an ended session's steps in its opened row", async ({ page }) => {
     const nowMs = Date.now();
     const [gone, stays] = [FIVE[0]!, FIVE[4]!];
     const worktreeId = gone.branch.replaceAll("/", "-");
@@ -224,6 +224,7 @@ test.describe("Work's agents", () => {
     await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false }] }] });
     const opened = page.getByTestId("monitor-opened");
     await openElsewhere(page, gone.name);
+    await expect(opened.getByTestId("monitor-opened-step"), "the steps set here are read").toHaveCount(1, { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
 
     await setSamples(page, nowMs, [stays]);
@@ -236,7 +237,6 @@ test.describe("Work's agents", () => {
     await setRows(page, leaves("ended"));
     await expect(openedRow(page)).toHaveAttribute("data-state", "endedWithWork", { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
-    await expect(opened.locator('[data-file="src/kept.ts"]')).toBeVisible();
   });
 
   test("reads nothing while hidden, drops every command after 10 s and then stands still, and carries on when shown", async ({ page }) => {

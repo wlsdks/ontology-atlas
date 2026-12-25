@@ -437,7 +437,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
-      terminal_attach: () => 1,
+      terminal_attach: () => ({ attach: 1, cols: 100, rows: 30 }),
       terminal_detach: () => null,
       terminal_resize: () => null,
       terminal_drawn: () => null,
@@ -578,6 +578,8 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
   await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
   await page.getByTestId("work-status-choose").click();
+  // Tasks stand in a list before a folder is chosen too; only a folder's own Work says how busy the computer is.
+  if (options.system === "macos" && !options.view) await page.getByTestId("work-computer").waitFor();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
 }
