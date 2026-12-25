@@ -207,9 +207,12 @@ pub(crate) fn acp_start(
             } else {
                 VaultServer::NotHanded
             };
+            let program = app
+                .try_state::<codex_config::FindServerProgram>()
+                .and_then(|find| find.0(app));
             codex_config::AtlasServers {
                 handed: server,
-                program: crate::agent_setup::program_for_agents(app).as_deref(),
+                program: program.as_deref(),
                 project_settings: &codex_config::project_settings(&root),
             }
             .add_to(&mut told);

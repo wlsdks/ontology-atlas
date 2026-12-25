@@ -22,8 +22,10 @@ impl ProjectSettings {
         let Self::Read(settings) = self else {
             return Registration::Other;
         };
-        let Some(server) = settings.get("mcp_servers").map(|servers| servers.get(name)) else {
-            return Registration::None;
+        let server = match settings.get("mcp_servers") {
+            None => None,
+            Some(Value::Table(servers)) => servers.get(name),
+            Some(_) => return Registration::Other,
         };
         match server {
             None => Registration::None,

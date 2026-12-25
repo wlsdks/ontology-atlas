@@ -327,6 +327,9 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
+        .manage(acp::launch::codex_config::FindServerProgram(
+            agent_setup::program_for_agents,
+        ))
         .manage(std::sync::Arc::<git::KeptDates>::default())
         .manage(source_search::SourceSearches::default())
         .manage(workarounds::count::CountCache::default())

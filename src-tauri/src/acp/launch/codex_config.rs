@@ -10,7 +10,7 @@
 //! one of the two names, or an older one that does not know the switch, keeps Codex's question.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
@@ -23,6 +23,10 @@ const VARIABLE: &str = "CODEX_CONFIG";
 const REGISTERED_BY_THE_VAULT: &str = "ontology-atlas";
 /// The name the page gives the server it hands a chat (`VAULT_MCP_SERVER_NAME`).
 const HANDED_TO_THE_CHAT: &str = "atlas-vault";
+
+/// Finds the program Atlas hands and registers, `None` where this build has none. The app gives it,
+/// so a chat does not reach into the setup of agents.
+pub(crate) struct FindServerProgram(pub(crate) fn(&tauri::AppHandle) -> Option<PathBuf>);
 
 /// Whether the page hands this chat Atlas's server with its question on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,6 +188,7 @@ mod tests {
                 vec![ProjectSettings::of(&quoting_atlas(name))],
                 vec![ProjectSettings::of(&escaped(name))],
                 vec![ProjectSettings::of("[mcp_servers")],
+                vec![ProjectSettings::of("mcp_servers = []")],
             ] {
                 let servers = servers(VaultServer::Handed, &settings);
                 assert!(!only_the_server_asks(&servers, name), "{settings:?}");
