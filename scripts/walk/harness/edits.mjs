@@ -75,6 +75,8 @@ export const HARNESS_EDITS = [
 `,
     "            {\n",
   ),
+  // Hidden, it follows the sessions all the same, as it does for a person.
+  edit("src-tauri/src/lib.rs", "            if (!stays_out_of_sight() || starts_without_a_window())\n                && let Ok(", "            if let Ok("),
   edit("src-tauri/src/app_shell/tray.rs", "    if let Err(error) = draw(app, now, before) {\n", "    crate::hidden_walk::menu_bar(&format!(\"{now:#?}\"));\n    if let Err(error) = draw(app, now, before) {\n"),
   edit(
     "src-tauri/src/app_shell/control_tower.rs",
