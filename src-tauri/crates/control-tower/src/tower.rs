@@ -1,37 +1,58 @@
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use atlas_contract::{Count, Moment, wire};
 
-use crate::answer::{Answer, IconState, Project, Row, Sentence, Standing};
+use crate::answer::{Answer, Gap, IconState, Kind, Missing, Project, Row, Sentence, Standing};
 
-/// A reading that failed this many times in a row is lost.
+/// A source that failed this many times in a row is lost.
 const LOST_AFTER: u32 = 2;
 
-/// Where a reading of agents comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+/// Where a reading of agents comes from. Each is read, fails and is lost by itself.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Source {
-    /// Claude Code's own list of its sessions, tasks of Atlas included.
-    Sessions,
+    /// Claude Code's own list of its sessions, tasks of Atlas included. It has one list for each of
+    /// its settings folders, named here in any way that tells them apart; the name goes nowhere.
+    Sessions { settings: String },
     /// The chats inside Atlas, which it knows without a reading.
     Chats,
 }
 
-/// Names one agent of a source for as long as it runs.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+impl Source {
+    fn kind(&self) -> Kind {
+        match self {
+            Self::Sessions { .. } => Kind::Session,
+            Self::Chats => Kind::Chat,
+        }
+    }
+}
+
+/// Names one agent among those of its kind for as long as it runs. It reaches the page, so it is
+/// never Claude Code's own session id, which two runs can share besides: a process and its start.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct AgentId(pub String);
 
+/// The key tells two projects of one name apart.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ProjectId {
+    pub name: String,
+    pub key: String,
+}
+
+/// In the order in which a person has to know of it.
 #[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Doing {
     /// It stopped to ask whether it may do something.
     WaitsForLeave,
     /// It stopped with a question.
     WaitsForAnswer,
+    /// It runs, and its source did not say what it does in words we know. It may wait.
+    Unclear,
+    Failed,
     Works,
     /// It ended its turn.
     Replied,
-    Failed,
 }
 
 impl Doing {
@@ -44,7 +65,7 @@ impl Doing {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
     pub id: AgentId,
-    pub project: String,
+    pub project: ProjectId,
     /// What it was asked, or its session's name.
     pub title: Option<String>,
     pub doing: Doing,
@@ -57,35 +78,42 @@ pub struct NotRead;
 #[derive(Debug)]
 struct Seen {
     agent: Agent,
-    since: Moment,
+    since_at: Moment,
 }
 
 #[derive(Debug, Default)]
 struct Held {
-    agents: Vec<Seen>,
+    agents: BTreeMap<AgentId, Seen>,
     last_read_at: Option<Moment>,
     failures: u32,
 }
 
 impl Held {
-    fn is_lost(&self) -> bool {
-        self.failures >= LOST_AFTER
+    fn missing(&self) -> Option<Missing> {
+        let last_read_at = self.last_read_at;
+        if self.failures >= LOST_AFTER {
+            Some(Missing::Lost { last_read_at })
+        } else if last_read_at.is_none() {
+            Some(Missing::NotReadYet)
+        } else {
+            None
+        }
     }
 
+    /// An agent named twice in one reading is one agent, in the state a person has to know of most.
     fn take(&mut self, agents: Vec<Agent>, now: Moment) {
-        let mut before: HashMap<AgentId, (Doing, Moment)> = self
-            .agents
-            .drain(..)
-            .map(|seen| (seen.agent.id, (seen.agent.doing, seen.since)))
-            .collect();
-        let seen = agents.into_iter().map(|agent| Seen {
-            since: match before.remove(&agent.id) {
-                Some((doing, since)) if doing == agent.doing => since,
-                _ => now,
-            },
-            agent,
-        });
-        self.agents = seen.collect();
+        let before = std::mem::take(&mut self.agents);
+        for agent in agents {
+            let named = self.agents.get(&agent.id);
+            if named.is_some_and(|seen| seen.agent.doing <= agent.doing) {
+                continue;
+            }
+            let same = before.get(&agent.id);
+            let same = same.filter(|seen| seen.agent.doing == agent.doing);
+            let since_at = same.map_or(now, |seen| seen.since_at);
+            self.agents
+                .insert(agent.id.clone(), Seen { agent, since_at });
+        }
         self.last_read_at = Some(now);
         self.failures = 0;
     }
@@ -93,32 +121,40 @@ impl Held {
     /// How its agents stand. `None` where nothing was ever read, and so no agent is held.
     fn standing(&self) -> Option<Standing> {
         let at = self.last_read_at?;
-        Some(if self.is_lost() {
-            Standing::LastSeen { at }
-        } else {
-            Standing::Now
+        Some(match self.missing() {
+            Some(_) => Standing::LastSeen { at },
+            None => Standing::Now,
         })
     }
 }
 
-/// The last word of each source it was made for.
-#[derive(Debug)]
+/// The last word of each source that is asked.
+#[derive(Debug, Default)]
 pub struct Tower {
     sources: BTreeMap<Source, Held>,
 }
 
 impl Tower {
-    /// Nothing is told to wait or to be quiet before each of `sources` was read once.
-    pub fn of(sources: impl IntoIterator<Item = Source>) -> Self {
-        let held = sources.into_iter().map(|source| (source, Held::default()));
-        Self {
-            sources: held.collect(),
-        }
+    /// Says which sources are asked from now on. A new one counts as not read yet, and one that is
+    /// asked no more goes with its agents. While none is asked, nothing is known.
+    pub fn ask(&mut self, sources: impl IntoIterator<Item = Source>) {
+        let mut before = std::mem::take(&mut self.sources);
+        let asked = sources.into_iter().map(|source| {
+            let held = before.remove(&source).unwrap_or_default();
+            (source, held)
+        });
+        self.sources = asked.collect();
     }
 
-    /// Takes one whole reading: an agent it does not name has ended.
-    pub fn read(&mut self, source: Source, said: Result<Vec<Agent>, NotRead>, now: Moment) {
-        let held = self.sources.entry(source).or_default();
+    /// Takes one whole reading: an agent it does not name has ended. A late one, of a source that is
+    /// asked no more, is dropped.
+    ///
+    /// The tower cannot tell silence from calm. A source that gave no answer by its deadline has to
+    /// be told here as `NotRead`, or its last word is believed for ever.
+    pub fn read(&mut self, source: &Source, said: Result<Vec<Agent>, NotRead>, now: Moment) {
+        let Some(held) = self.sources.get_mut(source) else {
+            return;
+        };
         match said {
             Ok(agents) => held.take(agents, now),
             Err(NotRead) => held.failures = held.failures.saturating_add(1),
@@ -126,77 +162,116 @@ impl Tower {
     }
 
     pub fn answer(&self) -> Answer {
+        let known = self
+            .sources
+            .values()
+            .filter(|held| held.missing().is_none());
+        let doing: Vec<Doing> = known
+            .flat_map(|held| held.agents.values().map(|seen| seen.agent.doing))
+            .collect();
         let count = |is: fn(Doing) -> bool| {
-            let known = self.sources.values().filter(|held| !held.is_lost());
-            let agents = known.flat_map(|held| &held.agents);
-            Count::of(agents.filter(|seen| is(seen.agent.doing)).count() as u64)
+            let agents = doing.iter().filter(|doing| is(**doing)).count();
+            (agents > 0).then(|| Count::of(agents as u64))
         };
-        let waits = count(Doing::waits);
-        let works = count(|doing| doing == Doing::Works);
-        let failed = count(|doing| doing == Doing::Failed);
-        let none = Count::of(0);
-        let lost = self.sources.values().filter(|held| held.is_lost());
-        // The one lost for longest; one that was never read comes before any other.
-        let lost = lost.map(|held| held.last_read_at).min();
-        let is_unread = |held: &Held| held.last_read_at.is_none();
-        Answer {
-            icon: if waits != none {
-                IconState::NeedsYou { waits }
-            } else if lost.is_some() || failed != none {
+        let gaps = self.gaps();
+        // One that was never read comes before any other.
+        let lost = gaps.iter().filter_map(|gap| match gap.missing {
+            Missing::Lost { last_read_at } => Some(last_read_at),
+            Missing::NotReadYet => None,
+        });
+        let sentence = if let Some(count) = count(Doing::waits) {
+            Sentence::Waits { count }
+        } else if let Some(last_read_at) = lost.min() {
+            Sentence::Lost { last_read_at }
+        } else if let Some(count) = count(|doing| doing == Doing::Unclear) {
+            Sentence::Unclear { count }
+        } else if self.sources.is_empty() || !gaps.is_empty() {
+            Sentence::NotReadYet
+        } else if let Some(count) = count(|doing| doing == Doing::Failed) {
+            Sentence::Failed { count }
+        } else if let Some(count) = count(|doing| doing == Doing::Works) {
+            Sentence::Works { count }
+        } else {
+            Sentence::Quiet
+        };
+        let icon = match sentence {
+            Sentence::Waits { count } => IconState::NeedsYou { waits: count },
+            Sentence::Lost { .. } | Sentence::Unclear { .. } | Sentence::Failed { .. } => {
                 IconState::Trouble
-            } else if works != none {
-                IconState::Working
-            } else {
-                IconState::Quiet
-            },
-            sentence: if waits != none {
-                Sentence::Waits { count: waits }
-            } else if let Some(last_read_at) = lost {
-                Sentence::Lost { last_read_at }
-            } else if self.sources.values().any(is_unread) {
-                Sentence::NotReadYet
-            } else if failed != none {
-                Sentence::Failed { count: failed }
-            } else if works != none {
-                Sentence::Works { count: works }
-            } else {
-                Sentence::Quiet
-            },
+            }
+            // What is known already is shown while the rest is still to come.
+            Sentence::NotReadYet if doing.contains(&Doing::Failed) => IconState::Trouble,
+            Sentence::NotReadYet if doing.contains(&Doing::Works) => IconState::Working,
+            Sentence::NotReadYet => IconState::NotReadYet,
+            Sentence::Works { .. } => IconState::Working,
+            Sentence::Quiet => IconState::Quiet,
+        };
+        Answer {
+            icon,
+            sentence,
+            gaps,
             projects: self.projects(),
         }
     }
 
+    fn gaps(&self) -> Vec<Gap> {
+        let sources = self.sources.iter();
+        let gaps = sources.filter_map(|(source, held)| {
+            Some(Gap {
+                kind: source.kind(),
+                missing: held.missing()?,
+            })
+        });
+        gaps.collect()
+    }
+
     fn projects(&self) -> Vec<Project> {
-        let mut by_name: BTreeMap<&str, Vec<Row>> = BTreeMap::new();
-        for held in self.sources.values() {
+        let mut rows_of: BTreeMap<&ProjectId, Vec<Row>> = BTreeMap::new();
+        for (source, held) in &self.sources {
             let Some(standing) = held.standing() else {
                 continue;
             };
-            for Seen { agent, since } in &held.agents {
-                by_name.entry(&agent.project).or_default().push(Row {
+            for Seen { agent, since_at } in held.agents.values() {
+                rows_of.entry(&agent.project).or_default().push(Row {
+                    kind: source.kind(),
                     agent: agent.id.0.clone(),
                     title: agent.title.clone(),
                     doing: agent.doing,
-                    since_at: *since,
+                    since_at: *since_at,
                     standing,
                 });
             }
         }
-        let mut projects: Vec<Project> = by_name
-            .into_iter()
-            .map(|(name, mut rows)| {
-                rows.sort_by_key(|row| Reverse(row.since_at));
-                let (mut waiting, others): (Vec<Row>, Vec<Row>) =
-                    rows.into_iter().partition(|row| row.doing.waits());
-                waiting.reverse();
-                waiting.extend(others);
-                Project {
-                    name: name.to_string(),
-                    rows: waiting,
-                }
-            })
-            .collect();
-        projects.sort_by_key(|project| !project.rows.iter().any(|row| row.doing.waits()));
+        let projects = rows_of.into_iter().map(|(project, mut rows)| {
+            // Sorting keeps the order of equals, which is that of their ids.
+            rows.sort_by_key(|row| Reverse(row.since_at));
+            rows.sort_by_key(|row| match urgency(row) {
+                Urgency::None => (Urgency::None, None),
+                waits => (waits, Some(row.since_at)),
+            });
+            Project {
+                key: project.key.clone(),
+                name: project.name.clone(),
+                rows,
+            }
+        });
+        let mut projects: Vec<Project> = projects.collect();
+        projects.sort_by_key(|project| project.rows.iter().map(urgency).min());
         projects
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Urgency {
+    WaitsNow,
+    WaitedWhenLastSeen,
+    None,
+}
+
+fn urgency(row: &Row) -> Urgency {
+    match row.standing {
+        _ if !row.doing.waits() => Urgency::None,
+        Standing::Now => Urgency::WaitsNow,
+        Standing::LastSeen { .. } => Urgency::WaitedWhenLastSeen,
     }
 }

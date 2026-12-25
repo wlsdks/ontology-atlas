@@ -109,6 +109,8 @@ Four directions were drawn at 22 pt on light, dark and tinted bars. **Chosen by 
 
 It changes only with the state, by one 240 ms turn; none with Reduce Motion. Its spoken name says state and number.
 
+Trouble also stands for an agent whose state Atlas cannot tell. Until every source was read once the icon is not Quiet and its spoken name says so; its drawing is settled with the icon's own pull request.
+
 ## The computer: what is possible, what it asks, what it costs
 
 | Signal or act | Permission | Note |
