@@ -6,6 +6,7 @@ import { answerFlatLayouts } from "./fake-layout-command";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
 
 import { seedFirstRunSeen } from "./first-run-seed";
+import { pickedFolderOpens } from "./picked-folder-opens";
 
 /**
  * **A repository with a harness, scanned by the app's own Rust.**
@@ -546,6 +547,7 @@ export async function installHarnessRuntime(
       projectSlug: HARNESS_PROJECT_SLUG,
     },
   );
+  await pickedFolderOpens(page);
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);
   await serveProjectSource(page);

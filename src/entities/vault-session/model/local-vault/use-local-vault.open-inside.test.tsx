@@ -9,7 +9,7 @@ import type { OpenedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
  *
  * ⚠️ `src-tauri/crates/folder-answers/src/picked_folder.rs` holds the rule itself, but a correct rule nobody
  * calls changes nothing. This file covers the part that was untested when the feature shipped: that
- * `open()` actually consults it, opens the folder it names, registers **that** folder as the vault,
+ * opening a folder actually consults it, opens the folder it names, registers **that** folder as the vault,
  * and reports the substitution so a screen can say so.
  *
  * Everything here is deliberately at the seam. It mocks the desktop bridge rather than the resolver,
@@ -52,11 +52,16 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
   },
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
-  pickTauriVaultDirectory: async () => {
-    if (mocks.holdPicker) await new Promise<void>((release) => { mocks.releasePicker = release; });
-    return mocks.pickedPath === null ? null : { name: 'picked', __picked: true };
-  },
+  pickTauriVaultDirectory: async () => (mocks.pickedPath === null ? null : { name: 'picked', __picked: true }),
   vaultRootRejectionReason: () => null,
+}));
+/** What a plain pick goes through first: it opens nothing, and the window opens the folder where there is no more to ask. */
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({
+  pickProjectsFolder: async () => {
+    if (mocks.holdPicker) await new Promise<void>((release) => { mocks.releasePicker = release; });
+    return mocks.pickedPath === null ? null : { folder: mocks.pickedPath, isOpen: false };
+  },
+  folderChoices: async () => ({ kind: 'ok', value: { choices: [] } }),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { __picked?: boolean; rootPath?: string } | null) =>
@@ -100,7 +105,7 @@ describe('opening a folder: a person who picked a project expects the map inside
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
-      await result.current.open();
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
 
     // The handle built for the vault is the folder inside, not the one the picker returned.
@@ -125,7 +130,7 @@ describe('opening a folder: a person who picked a project expects the map inside
     mocks.found = { ...PLAIN, map: 'atlas', isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
     await act(async () => {
-      await result.current.open();
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
     await act(async () => {
       await result.current.openRecent({
@@ -146,7 +151,7 @@ describe('opening a folder: a person who picked a project expects the map inside
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
-      await result.current.open();
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
 
     expect(mocks.createdHandles).not.toContain('/Users/dana/my-product/atlas');
@@ -162,7 +167,7 @@ describe('opening a folder: a person who picked a project expects the map inside
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
-      await result.current.open();
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
 
     expect(mocks.putRecords.at(-1)?.name).toBe('my-product');
@@ -188,7 +193,7 @@ describe('opening a code folder that has no map yet', () => {
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
-      await result.current.open();
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
 
     expect(mocks.putRecords, 'the code folder itself became the map, so the agent writes among the code').toHaveLength(0);

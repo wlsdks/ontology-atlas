@@ -28,7 +28,6 @@ export function McpTab({
   checking,
   server,
   feedback,
-  initialClient,
   onConnect,
   onDisconnect,
   onCopyFix,
@@ -47,7 +46,6 @@ export function McpTab({
   checking: boolean;
   server: ServerFacts;
   feedback: Partial<Record<AgentClientId, ConnectFeedback>>;
-  initialClient: AgentClientId | null;
   onConnect: (client: AgentClientId) => void;
   /** Takes the entry out of `.mcp.json`, the one file Atlas also unwrites. */
   onDisconnect: () => void;
@@ -61,7 +59,7 @@ export function McpTab({
   entryOnDisk: EntryOnDisk | null;
 }) {
   const t = useTranslations('agents');
-  const [selectedId, setSelectedId] = useState<string | null>(initialClient);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = rows.find((row) => row.id === selectedId) ?? rows[0] ?? null;
   // An agent connected by a command keeps it in its own settings, so no count here could be true.
   const connected = rows.some((row) => row.mcp.reason === 'byCommand') ? null : rows.filter((row) => row.mcp.state === 'open').length;

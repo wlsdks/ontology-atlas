@@ -49,6 +49,8 @@ export interface AcpRuntimeStatus {
   installable: boolean;
   /** Past chats with it are here, so a missing sign-in is asked for in the chat and not in the setup. */
   chattedBefore?: boolean;
+  /** The program is Atlas's own copy, in the app's folder, which no terminal finds by name. */
+  cliInApp?: boolean;
 }
 
 /** A chat opens on it: signed in, or a chat used before that asks for its sign-in itself. Pure; O(1). */

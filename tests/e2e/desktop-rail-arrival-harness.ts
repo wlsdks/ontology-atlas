@@ -29,6 +29,7 @@ import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } 
 import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-folder";
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
+import { pickedFolderOpens } from "./picked-folder-opens";
 
 const recordedByRust = (command: string) =>
   JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
@@ -1660,6 +1661,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
+  await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
   await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }) });
 }

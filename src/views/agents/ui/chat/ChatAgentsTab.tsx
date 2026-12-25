@@ -1,27 +1,28 @@
 import type { ReactNode } from 'react';
 
-import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
+import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 
 import { chatAgentListOf } from '../../model/chat-agents';
 import type { useAgentRuntimes } from '../../model/use-agent-runtimes';
 import { AgentsBoard } from './AgentsBoard';
+import type { FolderEntry } from './ConnectSheet';
 
 /** The agents tab: one page that scrolls by itself under the tabs. */
 export function ChatAgentsTab({
   runtimes,
-  mcpClients,
+  query,
+  folder,
   above,
   onOpenChat,
-  onOpenMcp,
 }: {
   runtimes: ReturnType<typeof useAgentRuntimes>;
-  /** The agents the MCP tab has a page for. */
-  mcpClients: ReadonlySet<AgentClientId>;
+  /** The name typed in the bar. */
+  query: string;
+  folder: FolderEntry;
   /** What stands over the page: the way back to the screen that led here. */
   above: ReactNode;
   onOpenChat: (runtimeId: string) => void;
-  onOpenMcp: (client: AgentClientId | null) => void;
 }) {
   const scroll = useKeptScroll('agents:chat');
   return (
@@ -29,10 +30,10 @@ export function ChatAgentsTab({
       <AgentsBoard
         list={runtimes.runtimes && chatAgentListOf(runtimes.runtimes, AGENT_CLIENTS, runtimes.loginChecked)}
         finding={runtimes.checking}
-        mcpClients={mcpClients}
+        query={query}
+        folder={folder}
         above={above}
         onOpenChat={onOpenChat}
-        onOpenMcp={onOpenMcp}
         onRuntimesChanged={runtimes.findAgain}
       />
     </div>

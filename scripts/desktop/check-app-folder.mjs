@@ -24,8 +24,6 @@ const CODE_FILE = /\.(?:html|js|css)$/;
  * a locale's overlay such as `.ko`) are not refused: the door's example reads them, fetched on its press.
  */
 const WEBSITE_ONLY_CHUNK = /^assets\/download-[\w-]+\.js$/;
-/** The window that asks which projects of a folder to open, which only a test build made with `ATLAS_PUBLIC_SEVERAL_PROJECTS=on` holds. */
-const TEST_BUILD_CHUNK = /^assets\/pick-projects-[\w-]+\.(?:js|css)$/;
 /** Where the build puts what it bundles; every other top-level file or folder came from `public/`. */
 const BUNDLE_FOLDER = 'assets';
 
@@ -59,7 +57,7 @@ function filesUnder(folder) {
 }
 
 /** The problems with an app folder, each a sentence naming the file; empty when it holds only what the app uses. */
-export function appFolderProblems(folder, env = process.env) {
+export function appFolderProblems(folder) {
   if (!existsSync(join(folder, 'index.html'))) return [`${folder} has no index.html: build the app first (pnpm build:app)`];
   const files = filesUnder(folder);
   const document = readFileSync(join(folder, 'index.html'), 'utf8');
@@ -80,8 +78,6 @@ export function appFolderProblems(folder, env = process.env) {
       problems.push(`${file} is a file only the website serves; the app never asks for it`);
     } else if (WEBSITE_ONLY_CHUNK.test(file)) {
       problems.push(`${file} is the code of a page only the website serves; the app's route tree should not reach it`);
-    } else if (TEST_BUILD_CHUNK.test(file) && env.ATLAS_PUBLIC_SEVERAL_PROJECTS !== 'on') {
-      problems.push(`${file} is the code of a window only a test build holds (ATLAS_PUBLIC_SEVERAL_PROJECTS=on)`);
     } else if (file === 'index.html') {
       continue;
     } else if (top === BUNDLE_FOLDER) {

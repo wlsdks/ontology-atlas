@@ -4,8 +4,6 @@ import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontFiles } from '
 import { DEV, fakeProjectsFolder, found, MIXED, project, several, unread, type FakeFolder, type Presses } from './projects-folder-fixture';
 
 // The window is in a build made with the switch alone, until tasks can be started in each project.
-test.skip(process.env.ATLAS_PUBLIC_SEVERAL_PROJECTS !== 'on', 'run with ATLAS_PUBLIC_SEVERAL_PROJECTS=on');
-
 const windowOf = (page: Page) => page.getByTestId('projects-window');
 const openButton = (page: Page) => page.getByTestId('projects-window-open');
 const rowOf = (page: Page, place: string) => page.locator(`[data-path="${DEV}/${place}"]`);
