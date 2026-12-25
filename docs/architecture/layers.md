@@ -345,8 +345,8 @@ which go down first. Lines are of 2026-12-25 with tests; the names are working n
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
-a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window and
-finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
+a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
+what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
 
 **Which area crate may stand on which** is `area_edges` in `src-tauri/shrinking-lists.toml` (R17). It was written once, with the
 edges of the crates still to leave, and lets the areas leave side by side. Where the table above has an edge that the list does not, the list holds.

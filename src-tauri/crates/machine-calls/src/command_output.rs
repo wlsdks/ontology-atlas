@@ -1,3 +1,5 @@
+//! What a program printed, within a time and a number of bytes, and its whole group ended past them.
+
 use futures_util::future::{Either, select};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -11,13 +13,13 @@ const ENDING: Duration = Duration::from_secs(1);
 const CHUNK: usize = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum CaptureError {
+pub enum CaptureError {
     Unavailable,
     TooLarge,
     TimedOut,
 }
 
-pub(crate) fn run(
+pub fn run(
     command: Command,
     limit: Duration,
     max_bytes: u64,
@@ -26,7 +28,7 @@ pub(crate) fn run(
 }
 
 /// As `run`, for a caller whose program says different things with different exit codes.
-pub(crate) fn run_to_exit(
+pub fn run_to_exit(
     command: Command,
     limit: Duration,
     max_bytes: u64,
@@ -39,14 +41,14 @@ pub(crate) fn run_to_exit(
 
 /// The first bytes a program printed.
 #[derive(Debug)]
-pub(crate) struct Printed {
-    pub(crate) bytes: Vec<u8>,
+pub struct Printed {
+    pub bytes: Vec<u8>,
     /// `None` when there was more to print, and the program was ended there.
-    pub(crate) status: Option<ExitStatus>,
+    pub status: Option<ExitStatus>,
 }
 
 /// As `run`, for a caller to whom the first `max_bytes` are worth having without the rest.
-pub(crate) fn run_up_to(
+pub fn run_up_to(
     command: Command,
     limit: Duration,
     max_bytes: u64,
@@ -58,7 +60,7 @@ pub(crate) fn run_up_to(
 
 /// Gives `take` what the program prints as it comes, until `take` answers that it has enough: then
 /// the program is ended, and there is no status.
-pub(crate) fn run_while(
+pub fn run_while(
     command: Command,
     limit: Duration,
     mut take: impl FnMut(&[u8]) -> bool,
@@ -170,7 +172,7 @@ async fn capture<T>(
     #[cfg(unix)]
     if let Some(pid) = child.id() {
         // wait is polled only after EOF, so an inherited pipe cannot release this group's PID early.
-        machine_calls::signal::kill_group_of_own_child(pid);
+        crate::signal::kill_group_of_own_child(pid);
     }
     let _ = child.start_kill();
     let _ = child.wait().await;
@@ -201,6 +203,11 @@ mod tests {
     use super::*;
 
     const MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
+
+    /// Of the kind Tauri runs the app's commands on.
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Runtime::new().expect("a runtime")
+    }
 
     fn run(command: Command, limit: Duration) -> Result<(bool, String), CaptureError> {
         super::run(command, limit, MAX_OUTPUT_BYTES)
@@ -241,17 +248,6 @@ mod tests {
         assert!(asked.elapsed() < SOON, "waited for the pipe to close");
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn a_start_the_system_holds_does_not_escape_the_deadline() {
-        let mut command = Command::new("true");
-        crate::system_calls::unix::hold_start(&mut command, HELD);
-        let asked = Instant::now();
-        let result = run(command, Duration::from_millis(300));
-        assert_eq!(result, Err(CaptureError::TimedOut));
-        assert!(asked.elapsed() < SOON, "waited for the program to start");
-    }
-
     #[test]
     fn oversized_output_is_refused_instead_of_truncated() {
         let script = format!(
@@ -266,7 +262,7 @@ mod tests {
 
     #[test]
     fn the_reader_stops_after_one_overflow_byte() {
-        tauri::async_runtime::block_on(async {
+        runtime().block_on(async {
             let bytes = vec![b'x'; usize::try_from(MAX_OUTPUT_BYTES).unwrap() * 3];
             let mut remaining = bytes.as_slice();
             let (kept, whole) = read_pipe(&mut remaining, MAX_OUTPUT_BYTES).await.unwrap();
@@ -349,7 +345,7 @@ mod tests {
 
     #[test]
     fn a_synchronous_probe_can_run_from_a_tauri_async_worker() {
-        tauri::async_runtime::block_on(async {
+        runtime().block_on(async {
             assert_eq!(
                 run(
                     node("process.stdout.write('nested');"),

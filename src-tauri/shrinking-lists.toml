@@ -629,7 +629,6 @@ unowned_reads = [
 waits = [
   "queue without a bound: granted_vault::index #1",
   "queue without a bound: ontology_atlas::acp::install::child_run #1",
-  "queue without a bound: ontology_atlas::child_process::command_output #1",
   "queue without a bound: ontology_atlas::git::runner #1",
   "queue without a bound: ontology_atlas::gray_area::rpc #1",
   "queue without a bound: ontology_atlas::source_search #1",
@@ -724,7 +723,6 @@ waits = [
   "thread start: ontology_atlas::acp::isolation::sign_in_question #1",
   "thread start: ontology_atlas::app_shell #1",
   "thread start: ontology_atlas::app_shell::quit #1",
-  "thread start: ontology_atlas::child_process::command_output #1",
   "thread start: ontology_atlas::git::briefing::prs::inventory::transport #1",
   "thread start: ontology_atlas::git::runner #1",
   "thread start: ontology_atlas::gray_area::rpc #1",

@@ -3440,10 +3440,12 @@ name = "machine-calls"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "futures-util",
  "libc",
  "machine-calls",
  "rustix",
  "tempfile",
+ "tokio",
  "windows-sys 0.101.0",
 ]
 

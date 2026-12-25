@@ -12,6 +12,7 @@
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
 //! - [`home`]: the person's home folder.
 //! - [`terminal_profiles`]: the folders below it where a terminal manager keeps a Claude profile each.
+//! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
 //! - `macos`: the kernel's records behind both.
 //!
@@ -19,6 +20,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod command_output;
 pub mod disk;
 pub mod home;
 #[cfg(windows)]
@@ -45,6 +47,8 @@ pub mod resources;
 pub mod scripted;
 #[cfg(unix)]
 pub mod signal;
+#[cfg(all(unix, any(test, feature = "test-hooks")))]
+pub mod stand_in_program;
 pub mod terminal_profiles;
 #[cfg(windows)]
 #[allow(unsafe_code)]

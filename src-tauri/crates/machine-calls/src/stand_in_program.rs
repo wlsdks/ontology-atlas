@@ -9,14 +9,14 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
 
-use crate::child_process::command_output::{self, CaptureError};
+use crate::command_output::{self, CaptureError};
 
 /// Set only for that first run; the stand-in exits before its body when it is.
 const FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
 const FIRST_RUN_LIMIT: Duration = Duration::from_secs(60);
 
 /// Writes `body` as a `/bin/sh` program at `path` and returns once it has run once.
-pub(crate) fn write_stand_in(path: &Path, body: &str) {
+pub fn write_stand_in(path: &Path, body: &str) {
     std::fs::write(
         path,
         format!("#!/bin/sh\n[ -n \"${FIRST_RUN}\" ] && exit 0\n{body}\n"),
@@ -30,7 +30,7 @@ pub(crate) fn write_stand_in(path: &Path, body: &str) {
 /// Shell lines that wait for the file `flag`, for a stand-in whose answer the test holds back. Code
 /// that never ends its program leaves the end to the stand-in: it also ends when the flag's folder
 /// goes, as it does with its test, and after 3,000 looks, which take over a minute.
-pub(crate) fn until_flagged(flag: &Path) -> String {
+pub fn until_flagged(flag: &Path) -> String {
     let folder = flag.parent().expect("a flag lies in a folder");
     format!(
         "looks=0\nwhile [ ! -e '{}' ]; do\n  [ -d '{}' ] && [ $looks -lt 3000 ] || exit 70\n  \
@@ -42,7 +42,7 @@ pub(crate) fn until_flagged(flag: &Path) -> String {
 
 fn first_run(path: &Path, limit: Duration) {
     let mut command = std::process::Command::new(path);
-    crate::child_process::no_console::hide_console(&mut command);
+    crate::no_console::hide_console(&mut command);
     command.env(FIRST_RUN, "1");
     let ran = command_output::run(command, limit, 1024);
     assert_ne!(
@@ -59,14 +59,23 @@ fn first_run(path: &Path, limit: Duration) {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test may wait on the program it started: the test runner ends one that hangs"
+)]
 mod tests {
     use super::*;
 
+    fn test_folder(label: &str) -> tempfile::TempDir {
+        let made = tempfile::Builder::new().prefix(label).tempdir();
+        made.expect("a temporary folder")
+    }
+
     #[test]
     fn the_first_run_skips_the_body_and_later_runs_do_not() {
-        let folder = crate::test_folder::TestFolder::new("stand-in");
-        let marker = folder.join("ran");
-        let program = folder.join("program");
+        let folder = test_folder("stand-in");
+        let marker = folder.path().join("ran");
+        let program = folder.path().join("program");
         write_stand_in(&program, &format!("echo body > '{}'", marker.display()));
         assert!(!marker.exists(), "the first run reached the body");
 
@@ -83,10 +92,10 @@ mod tests {
     /// The test that forgot to raise the flag is gone with its folder; no program stays behind it.
     #[test]
     fn a_stand_in_that_waits_ends_with_its_folder() {
-        let folder = crate::test_folder::TestFolder::new("stand-in-waits");
-        let elsewhere = crate::test_folder::TestFolder::new("stand-in-program");
-        let program = elsewhere.join("program");
-        write_stand_in(&program, &until_flagged(&folder.join("go")));
+        let folder = test_folder("stand-in-waits");
+        let elsewhere = test_folder("stand-in-program");
+        let program = elsewhere.path().join("program");
+        write_stand_in(&program, &until_flagged(&folder.path().join("go")));
         let mut waits = std::process::Command::new(&program)
             .spawn()
             .expect("the stand-in runs");
@@ -99,8 +108,8 @@ mod tests {
     #[test]
     #[should_panic(expected = "did not begin within")]
     fn a_first_run_that_never_ends_fails_by_name() {
-        let folder = crate::test_folder::TestFolder::new("stand-in-held");
-        let program = folder.join("program");
+        let folder = test_folder("stand-in-held");
+        let program = folder.path().join("program");
         write_stand_in(&program, "");
         std::fs::write(&program, "#!/bin/sh\nexec sleep 30\n").expect("the program is written");
         first_run(&program, Duration::from_millis(300));

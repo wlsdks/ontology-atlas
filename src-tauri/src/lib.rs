@@ -21,6 +21,8 @@ use ::confined_files::verbatim;
 use atlas_contract::coded_error;
 use granted_vault as vault;
 use machine_calls::home;
+#[cfg(all(test, unix))]
+use machine_calls::stand_in_program as test_program;
 use model_calls::llm_audit;
 use std::io::Write;
 use std::sync::Arc;
@@ -73,8 +75,6 @@ mod system_calls;
 mod test_folder;
 #[cfg(test)]
 mod test_git;
-#[cfg(all(test, unix))]
-mod test_program;
 mod transports;
 #[cfg(test)]
 mod unsafe_confined;
