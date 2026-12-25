@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::modes::WantedMode;
 use crate::limits::{CALL_ANSWER, MODE_ANSWER};
-use crate::protocol::wire::{CallId, SessionId};
+use agent_protocol::{CallId, SessionId};
 
 /// What a call asked, with what its answer is read against.
 #[derive(Debug)]

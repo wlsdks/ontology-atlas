@@ -5,7 +5,6 @@
 //! What it shows is a fold of its own changes ([`view`]), so nobody holds a second state. It names no
 //! agent program: what one does its own way is in its [`Adapter`].
 
-mod adapter;
 mod allowed;
 mod asking;
 mod calls;
@@ -35,7 +34,6 @@ pub(crate) mod tests;
 use std::collections::VecDeque;
 use std::time::Instant;
 
-pub use adapter::{Adapter, LimitUse, Limits, ModeKind, OpensIn, RunningTurn, ToldWork, WorkWord};
 pub use calls::{CallPatch, CallRow, CallState, Told};
 pub use cards::{
     AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Closing, Judged, Ruling, Subject,
@@ -61,8 +59,10 @@ use opening::Start;
 use rows::RowIds;
 use turn::{Turn, Works};
 
+use agent_programs::Adapter;
+
 use crate::protocol::client::{Heard, ProtocolClient, Step};
-use crate::protocol::wire::{AgentLine, CallId, ModeChoice, ModeId, ModelId, SessionId};
+use agent_protocol::{AgentLine, CallId, ModeChoice, ModeId, ModelId, SessionId};
 
 /// How a program came to its end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,7 +113,7 @@ enum Waiting {
 impl Conversation {
     pub fn new(adapter: Adapter) -> Self {
         Self {
-            client: ProtocolClient::new(adapter.modes),
+            client: ProtocolClient::new(adapter),
             adapter,
             waiting: Vec::new(),
             shown: Shown::default(),
@@ -180,7 +180,7 @@ impl Conversation {
         self.cut_off_allowed_calls();
         self.allowed = AllowedCalls::default();
         self.abandon_modes();
-        self.client = ProtocolClient::new(self.adapter.modes);
+        self.client = ProtocolClient::new(self.adapter);
         self.waiting.clear();
         self.heard.clear();
         for ask in self.asks.open_where(|_| true) {

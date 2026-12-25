@@ -1,7 +1,7 @@
 //! The calls whose Allow went to the agent and whose end the agent has not told.
 
 use super::cards::{CallDoes, Subject};
-use crate::protocol::wire::ToolCallId;
+use agent_protocol::ToolCallId;
 
 #[derive(Debug, Default)]
 pub(super) struct AllowedCalls(Vec<AllowedCall>);

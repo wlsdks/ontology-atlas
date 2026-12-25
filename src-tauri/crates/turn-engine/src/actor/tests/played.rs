@@ -4,19 +4,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 use turn_judge::{
-    AgentRuns, Arguments, Asked, Asking, Call, Copies, HostedCall, JudgeFacts, Known, Offered,
-    OpenedFolders, OptionKind, Placed, Question, Request, Review, StartedBy, ToolName, TurnTools,
-    Verdict, Work, judge,
+    AgentRuns, Asking, Copies, JudgeFacts, Known, OpenedFolders, Placed, StartedBy, TurnTools,
+    Work, judge,
 };
 
 use crate::actor::*;
 use crate::conversation::tests::{SESSION, a_program, beginning, request};
 use crate::conversation::{
-    CallDoes, Change, EndBecause, LogNote, Published, Remark, Remembered, Resume, RowBody, Shown,
-    Standing, Subject, TurnId, TurnOutcome,
+    Change, EndBecause, LogNote, Published, Remark, Remembered, Resume, RowBody, Shown, Standing,
+    TurnId, TurnOutcome,
 };
-use crate::protocol::goldens::value;
-use crate::protocol::wire::{AgentLine, ModelId, OptionId};
+use agent_protocol::test_goldens::value;
+use agent_protocol::{AgentLine, ModelId, OptionId};
 
 /// Runs a test whose clock goes on only while everybody waits.
 pub(super) fn still(test: impl Future<Output = ()>) {
@@ -31,7 +30,7 @@ pub(super) fn still(test: impl Future<Output = ()>) {
 /// What the conversation had the app do and the test has not taken.
 #[derive(Debug)]
 pub(super) enum Did {
-    Judge(Judging, oneshot::Sender<Found>),
+    Judge(Judging, oneshot::Sender<Says>),
     Allow(JudgedAnswer),
     Undo(UndoStep),
 }
@@ -71,7 +70,7 @@ impl Host for App {
         self.tell(Told::Stands(standing));
     }
 
-    fn judge(&mut self, judging: Judging, found: oneshot::Sender<Found>) {
+    fn judge(&mut self, judging: Judging, found: oneshot::Sender<Says>) {
         self.tell(Told::Did(Did::Judge(judging, found)));
     }
 
@@ -111,6 +110,13 @@ pub(super) struct Played {
     pub(super) ended_programs: Vec<EndBecause>,
 }
 
+fn held_in() -> HeldIn {
+    HeldIn {
+        conversation: "talk-1".to_string(),
+        atlas_server: Some("atlas".to_string()),
+    }
+}
+
 pub(super) fn terms() -> TurnTerms {
     TurnTerms {
         started_by: StartedBy::Person,
@@ -126,7 +132,7 @@ impl Played {
     pub(super) async fn resting(asking: Asking) -> Self {
         let (tells, told) = mpsc::channel(1024);
         let on = Handle::current();
-        let held = hold(&on, "talk-1".to_string(), a_program(), asking, App(tells));
+        let held = hold(&on, held_in(), a_program(), asking, App(tells));
         let Held {
             handle,
             lines,
@@ -291,7 +297,7 @@ impl Played {
     }
 
     /// The next question for the judge, and where its answer goes.
-    pub(super) fn question(&mut self) -> Option<(Judging, oneshot::Sender<Found>)> {
+    pub(super) fn question(&mut self) -> Option<(Judging, oneshot::Sender<Says>)> {
         let judges = |did: &Did| matches!(did, Did::Judge(..));
         let at = self.did.iter().position(judges)?;
         match self.did.remove(at)? {
@@ -380,45 +386,7 @@ pub(super) fn told_update(update: &Value) -> Value {
     })
 }
 
-fn judged(judging: &Judging) -> Found {
-    let question = &judging.asked.question;
-    let title = question.title().unwrap();
-    let arguments: Arguments = question.arguments().unwrap().parse().unwrap();
-    let is_ours = title.starts_with("mcp__");
-    let options = [
-        Offered {
-            id: "allow",
-            kind: OptionKind::AllowOnce,
-        },
-        Offered {
-            id: "reject",
-            kind: OptionKind::RejectOnce,
-        },
-    ];
-    let id = format!("{:?}", judging.asked.id);
-    let request = Request {
-        question: Question::OfAProgram {
-            asked: Asked {
-                id: &id,
-                shown: &title,
-            },
-            options: &options,
-        },
-        call: Call::Hosted(HostedCall {
-            tool: Some(&title),
-            name_is: ToolName::Verified,
-            kind: Some("edit"),
-            review: if is_ours {
-                Review::OntologyWrite
-            } else {
-                Review::Permission
-            },
-            path: arguments.get("file_path").and_then(Value::as_str),
-            listed: &[],
-            arguments: &arguments,
-            atlas_server: Some("atlas"),
-        }),
-    };
+pub(super) fn judged(judging: &Judging) -> Says {
     let facts = JudgeFacts {
         place: Known::Yes(Placed::InVault),
         agent_runs: Known::Yes(AgentRuns::InTheVault),
@@ -428,13 +396,6 @@ fn judged(judging: &Judging) -> Found {
         removals: judging.turn.removals,
         ..JudgeFacts::UNREAD
     };
-    let verdict: Verdict = judge(judging.mandate.as_ref(), &request, &facts);
-    Found {
-        subject: Subject {
-            target: title.clone(),
-            concept: None,
-        },
-        does: CallDoes::Writes,
-        says: Says::Judge(verdict),
-    }
+    let verdict = judging.put(|request| judge(judging.mandate.as_ref(), request, &facts));
+    Says::Judge(verdict.expect("a question that can be read"))
 }

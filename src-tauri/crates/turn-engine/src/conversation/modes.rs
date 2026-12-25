@@ -6,7 +6,6 @@ use std::time::Instant;
 
 use turn_judge::Asking;
 
-use super::adapter::{ModeKind, RunningTurn};
 use super::effect::{Effect, LogNote, Memory, Remembered};
 use super::remark::{MovedInto, Remark};
 use super::rows::{RowChange, RowId};
@@ -14,7 +13,8 @@ use super::trouble::{ModeAdvice, Trouble};
 use super::view::{Change, Phase};
 use super::{Conversation, Waiting};
 use crate::protocol::client::{CallFailure, ModeMove, Reply};
-use crate::protocol::wire::{ModeId, ModelId};
+use agent_programs::{ModeKind, RunningTurn};
+use agent_protocol::{ModeId, ModelId};
 
 /// Why a mode or a model was not asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,7 +186,7 @@ impl Conversation {
     }
 
     pub(super) fn mode_kind(&self, mode: &ModeId) -> ModeKind {
-        (self.adapter.mode_kind)(&self.listed_modes, mode)
+        self.adapter.modes.kind(&self.listed_modes, mode)
     }
 
     /// Whether the program is where every write asks, or need not be.

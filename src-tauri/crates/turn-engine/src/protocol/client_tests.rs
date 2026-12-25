@@ -6,15 +6,18 @@ use serde_json::{Value, json};
 
 use super::replay_tests::{HABITS, a_moment, opening};
 use super::*;
-use crate::protocol::question::AskedTool;
-use crate::protocol::wire::{ConfigId, ConfigValue};
+use agent_programs::{AskedFor, ModeHabits, ModeNews, NamedIn, Tool, adapter_of};
+use agent_protocol::{ConfigId, ConfigValue};
 
 /// A client and the lines a test's program says to it.
 struct Pipe(ProtocolClient, Instant);
 
 impl Pipe {
     fn new(news: ModeNews) -> Self {
-        let client = ProtocolClient::new(ModeHabits { news, ..HABITS });
+        let client = ProtocolClient::new(Adapter {
+            modes: ModeHabits { news, ..HABITS },
+            ..adapter_of("codex-acp")
+        });
         Self(client, a_moment())
     }
 
@@ -212,7 +215,10 @@ fn a_told_call_answers_for_one_request_and_only_while_it_runs() {
         let approval = json!({ "is_mcp_tool_approval": true });
         let steps = pipe.asks(id, &json!({ "toolCallId": "c1" }), &approval);
         match steps.as_slice() {
-            [Step::Hear(Heard::Asked(question))] => question.tool(),
+            [Step::Hear(Heard::Asked(question))] => match &question.asking {
+                AskedFor::Stated(stated) => stated.tool.clone(),
+                AskedFor::Unreadable => panic!("a question that can be read"),
+            },
             [refused, Step::Hear(Heard::RefusedUnstated)] => {
                 assert_eq!(*refused, cancelled(id));
                 None
@@ -220,7 +226,11 @@ fn a_told_call_answers_for_one_request_and_only_while_it_runs() {
             other => panic!("{other:?}"),
         }
     };
-    let verified = Some(AskedTool::Verified("mcp__atlas-vault__add".to_string()));
+    let verified = Some(Tool {
+        name: "mcp__atlas-vault__add".to_string(),
+        named_in: NamedIn::ToldCall,
+        server: Some("atlas-vault".to_string()),
+    });
     pipe.tells(&call("in_progress", whole()));
     pipe.tells(&json!({
         "sessionUpdate": "tool_call_update", "toolCallId": "c1", "status": "in_progress",

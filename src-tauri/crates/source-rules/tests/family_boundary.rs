@@ -58,7 +58,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 46] = [
+const FAMILY: [(&str, &[&str]); 50] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -97,14 +97,20 @@ const FAMILY: [(&str, &[&str]); 46] = [
         "turn-engine",
         &[
             "actor-kit",
+            "agent-programs",
+            "agent-protocol",
             "iso-time",
             "serde",
             "serde_json",
             "tokio",
             // A turn's mandate is held with the turn, and an allow is checked as its line is written.
             "turn-judge",
-            "whole-characters",
         ],
+    ),
+    ("agent-programs", &["agent-protocol", "serde_json"]),
+    (
+        "agent-protocol",
+        &["serde", "serde_json", "whole-characters"],
     ),
     (
         "turn-judge",

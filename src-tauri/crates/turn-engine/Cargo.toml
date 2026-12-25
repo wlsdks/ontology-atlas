@@ -14,24 +14,19 @@ domain = "conversations"
 [lib]
 doctest = false
 
-[features]
-# The agent's end of the pipe, for the scripted agents of other crates' tests: it reads what Atlas
-# writes and writes what an agent says. A build that ships does not ask for it.
-test-hooks = []
-
 [dependencies]
 actor-kit = { path = "../actor-kit" }
+agent-programs = { path = "../agent-programs" }
+agent-protocol = { path = "../agent-protocol" }
 iso-time = { path = "../iso-time" }
-# The lines are JSON-RPC. `raw_value` keeps what an agent nests in a line as the text it sent, unread
-# until something wants it. The published `agent-client-protocol-schema` is not used: it switches on
-# `serde_json`'s `preserve_order` for the whole app and refuses lines the app accepts today.
 serde = { version = "1", features = ["derive"] }
+# `raw_value` measures a tool's answer without a copy of it.
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 tokio = { version = "1.53.3", features = ["rt", "sync"] }
 turn-judge = { path = "../turn-judge" }
-whole-characters = { path = "../whole-characters" }
 
 [dev-dependencies]
+agent-protocol = { path = "../agent-protocol", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util", "time"] }
 
 [lints]

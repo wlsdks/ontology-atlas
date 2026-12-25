@@ -525,7 +525,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S14. Goldens of the protocol client, and the wire types** |
 |---|---|
 | Does | built. Fifteen goldens hold what the page's protocol client says, hears and makes of it, each Allow it gives without a card included, against the stand-in agent and scripts. The published Rust library was measured and not adopted (assumption A5); the wire types are written by hand. **Not done:** no line comes from a running agent program, as the slice was built without anyone's login. The trial runner below records them, and `src-tauri/crates/turn-engine/tests/goldens/README.md` keeps their place |
-| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs`; `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
+| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs` (since S16 the crate `agent-protocol`); `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
 | Keeps | nothing changes for a person |
 | Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Before, no such types existed. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
 | First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. It writes what those programs send as goldens. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
@@ -550,7 +550,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S16. The protocol runner behind a switch; one judge** |
 |---|---|
 | Does | the protocol runner in Rust over `AgentLink`, filled by the holder in the app process (async pipes, no dedicated thread); the judge answers every request; `request_answer` goes through the door. A switch chooses the page client or the engine per agent program |
-| Owns | `turn-engine/src/protocol/`; `turn-judge`; `acp/session.rs` becomes the holder |
+| Owns | `turn-engine/src/protocol/`; `turn-judge`; the new crates `agent-protocol` and `agent-programs`, brought forward from S17; `acp/session.rs` becomes the holder |
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
 | What cannot be read | asks, and is never allowed: a tool call that is stated and unreadable (`AskedCall::Unreadable`), and an input or any `_meta` whose read fails, as `Json::parse` does 128 levels deep or on `1e400`. An agent's `_meta` is a `Meta`, read one member at a time and without a `parse`, so nothing beside the member that decides can hide it. The runner's suite compares `allowed` against `ask` in the goldens, which S14's types leave out, and trims each word as the page's `textValue` does. For a line over 16 MiB the line reader gives its first 4 KiB to `AgentLine::too_long`: when they show a request, the runner answers that id with a refusal; when they do not, nobody can tell what waits, so the turn ends with a sentence that says the agent sent a line too long to read |
@@ -564,8 +564,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S17. Agent acts and turn tools** |
 |---|---|
-| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; `agent-programs` gets its first adapters and the page's lists of agent programs become generated. Adds T11 and T13 |
-| Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; new crate `agent-programs` |
+| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; the page's lists of agent programs become generated from `agent-programs`, whose first adapters came with S16. Adds T11, and T13 for the other crates |
+| Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; `agent-programs` |
 | Needs | S10, S16 |
 | Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:211-219`); (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id; (6) unlist the folder during a turn: the next write there is refused, a waiting card for it is refused, and no undo store, index or hosted line for it is written again; End and dismiss of a live hosted session end its tool server and leave no line (turn-engine.md 2.3.2); and, as the slice of the first definitions an agent receives, every field of a turn tool's input and output has its `///` line, and each definition stays under its byte budget (R-DOC-2, R-SIZE-4) |
 | Record | D5 (the part about a person starting and ending agents from Running), D8 |
@@ -1431,3 +1431,13 @@ pass the door (S10).
     with the next item or with a new snapshot, as events.md said.
   - No code was added for an attachment that is gone. Its acknowledgement answers `false` and its part is empty,
     and only the client reads either.
+- 2026-12-25: `agent-protocol` and `agent-programs` are built, the second brought forward from S17, and
+  nothing in the app asks them yet. The lines of the protocol left `turn-engine`; what Claude and Codex do
+  their own way is one file each, and the engine and the judge name neither (T13).
+  - The 67 questions of the 53 recordings read as the page read them: tool, kind, arguments, path, listed files,
+    server, the call each is tied to, title and options.
+  - It differs from the page in four places no recording reaches. Input that is no object is unreadable and
+    only a person may allow it; the page takes it for none. An edit that lists a file with a hidden character
+    keeps its list, which the page drops whole. A mode is measured for its own program alone. One program's
+    mark on a question means nothing from another: such a question gets a card, where the page refuses it.
+  - Not built: sign-in repair and the start of a program in its adapter, and T13 for the app crate and the page.

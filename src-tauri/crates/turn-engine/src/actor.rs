@@ -3,6 +3,7 @@
 //! for nothing but its mailbox, so a stop or a switch to asking is taken at the next step however much
 //! the program still says.
 
+mod asked_call;
 mod command;
 mod host;
 mod open_turn;
@@ -20,15 +21,16 @@ use turn_judge::Asking;
 
 pub use command::{FromProgram, PersonAnswer, Rest};
 pub use host::{
-    AllowTaken, CallMay, Found, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
+    AllowTaken, CallMay, HeldIn, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
     WhatTurnDid,
 };
 
 use crate::conversation::{
-    Adapter, AlreadyRuns, Answered, Beginning, Conversation, NotChosen, NotSent, Request, TurnId,
+    AlreadyRuns, Answered, Beginning, Conversation, NotChosen, NotSent, Request, TurnId,
 };
 use crate::limits::{WAITING_COMMANDS, WAITING_LINES};
-use crate::protocol::wire::{ModeId, ModelId};
+use agent_programs::Adapter;
+use agent_protocol::{ModeId, ModelId};
 use command::{Command, Pressing};
 use run::Actor;
 
@@ -57,8 +59,13 @@ pub struct Held {
     pub ends: JoinHandle<()>,
 }
 
-/// Holds a conversation, by the name Atlas gives it.
-pub fn hold(on: &Handle, name: String, adapter: Adapter, asking: Asking, host: impl Host) -> Held {
+pub fn hold(
+    on: &Handle,
+    held_in: HeldIn,
+    adapter: Adapter,
+    asking: Asking,
+    host: impl Host,
+) -> Held {
     let waiting = Waiting {
         commands: WAITING_COMMANDS,
         lines: WAITING_LINES,
@@ -70,7 +77,7 @@ pub fn hold(on: &Handle, name: String, adapter: Adapter, asking: Asking, host: i
         lines,
     } = address;
     let to_itself = commands.downgrade();
-    let actor = Actor::new(name, Conversation::new(adapter), host, to_itself, asking);
+    let actor = Actor::new(held_in, Conversation::new(adapter), host, to_itself, asking);
     Held {
         handle: ConversationHandle {
             pressing: cell,

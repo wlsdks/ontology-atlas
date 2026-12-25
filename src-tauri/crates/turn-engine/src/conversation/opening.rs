@@ -6,7 +6,6 @@ use std::time::Instant;
 
 use turn_judge::Asking;
 
-use super::adapter::OpensIn;
 use super::choices::{Offers, listed_modes};
 use super::effect::{Effect, EndBecause, LogNote, Memory, Remembered};
 use super::ended_early::{EndedRequest, marked};
@@ -18,7 +17,8 @@ use super::trouble::Trouble;
 use super::view::{Change, Past, Phase};
 use super::{Conversation, Waiting};
 use crate::protocol::client::{CallFailure, OpenedSession, Opening, ProtocolClient, Reply};
-use crate::protocol::wire::{ClientInfo, ModeId, ModelId, SessionId, SessionRow};
+use agent_programs::OpensIn;
+use agent_protocol::{ClientInfo, ModeId, ModelId, SessionId, SessionRow};
 
 /// What a conversation opens with.
 #[derive(Debug, Clone)]
@@ -85,7 +85,7 @@ impl Conversation {
         if !matches!(self.view().phase, Phase::AtRest | Phase::Broken(_)) {
             return Err(AlreadyRuns);
         }
-        self.client = ProtocolClient::new(self.adapter.modes);
+        self.client = ProtocolClient::new(self.adapter);
         self.modes.begin(beginning.asking, beginning.modes_before);
         self.publish(Change::Phase(Phase::Starting));
         let call = self.client.initialize(beginning.client_info.clone(), now);

@@ -2,7 +2,7 @@
 
 use super::calls::{CallPatch, CallRow};
 use super::remark::Remark;
-use crate::protocol::wire::ToolCallId;
+use agent_protocol::ToolCallId;
 
 /// Stays a row's own while the conversation is held; a conversation told again has new ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

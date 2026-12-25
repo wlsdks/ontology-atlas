@@ -5,7 +5,7 @@ use crate::actor::*;
 use crate::conversation::tests::chunk;
 use crate::conversation::{Change, Phase, TurnStage};
 use crate::limits::WAITING_LINES;
-use crate::protocol::wire::AgentLine;
+use agent_protocol::AgentLine;
 
 #[test]
 fn a_switch_to_asking_between_the_verdict_and_the_line_lets_nothing_through() {

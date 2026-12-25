@@ -1,15 +1,14 @@
 //! What one agent program does its own way, as far as its conversation reads it.
 
-use crate::protocol::client::ModeHabits;
-use crate::protocol::wire::{Meta, ModeChoice, ModeId, SessionId, ToolCall, Unknown};
+use agent_protocol::{Meta, SessionId, ToolCall, Unknown};
 
-/// Handed in with the program, so nothing else here names one.
+use crate::modes::{ModeHabits, ModeNews};
+use crate::requests::Requests;
+
+/// Handed in with a program, so that whoever holds it names none.
 #[derive(Debug, Clone, Copy)]
 pub struct Adapter {
     pub modes: ModeHabits,
-    /// `modes.asks` in full. A mode that is not on the list is judged by its name alone and is never
-    /// [`ModeKind::Asks`].
-    pub mode_kind: fn(offered: &[ModeChoice], mode: &ModeId) -> ModeKind,
     /// The mode in which the program asks before every write; `None` where no mode was measured.
     pub asking_mode: Option<&'static str>,
     pub opens_in: OpensIn,
@@ -21,24 +20,30 @@ pub struct Adapter {
     pub told_work: fn(&Unknown) -> Option<ToldWork>,
     /// Whether these words of a history mark a stop and are nobody's.
     pub marks_a_stop: fn(&str) -> bool,
+    pub requests: Requests,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModeKind {
-    /// Measured to ask before each write, or to write nothing.
-    Asks,
-    /// Nobody has measured it: it may be chosen, and counts as one that may not ask.
-    Unchecked,
-    /// Measured to let writes through unasked. It is never offered.
-    NeverAsks,
-    /// The person's own set of permissions, of which nothing is known. It is never offered.
-    Profile,
-}
-
-impl ModeKind {
-    pub(super) const fn is_offered(self) -> bool {
-        matches!(self, Self::Asks | Self::Unchecked)
-    }
+impl Adapter {
+    /// For a program with no recording: no mode of it is known to ask, a turn that runs is not known to
+    /// obey a change, and a request is read by the protocol alone.
+    pub const UNKNOWN: Self = Self {
+        modes: ModeHabits {
+            news: ModeNews::BeforeTheAnswer,
+            asks: &[],
+            never_asks: &[],
+        },
+        asking_mode: None,
+        opens_in: OpensIn::LastSeen,
+        running_turn: RunningTurn::GoesOnUnasked,
+        tool_name: |_| None,
+        limits: |_| Limits {
+            five_hours: None,
+            week: None,
+        },
+        told_work: |_| None,
+        marks_a_stop: |_| false,
+        requests: Requests::UNKNOWN,
+    };
 }
 
 /// The mode Atlas sets as a conversation opens.

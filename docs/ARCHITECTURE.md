@@ -371,6 +371,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
+| `agent-protocol` | foundation | shared | `src-tauri/crates/agent-protocol` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
@@ -388,6 +389,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
+| `agent-programs` | rule | agent-setup | `src-tauri/crates/agent-programs` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |

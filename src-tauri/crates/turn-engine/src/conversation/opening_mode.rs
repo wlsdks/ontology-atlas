@@ -2,14 +2,14 @@
 
 use std::time::Instant;
 
-use super::adapter::OpensIn;
+use super::Conversation;
 use super::effect::Memory;
 use super::modes::Chat;
 use super::opening::{Stage, Start};
 use super::remark::Remark;
 use super::trouble::{ModeAdvice, Trouble};
-use super::{Conversation, ModeKind};
-use crate::protocol::wire::ModeId;
+use agent_programs::{ModeKind, OpensIn};
+use agent_protocol::ModeId;
 use turn_judge::Asking;
 
 impl Conversation {

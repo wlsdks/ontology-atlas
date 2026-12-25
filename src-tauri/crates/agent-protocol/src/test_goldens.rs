@@ -1,14 +1,19 @@
-//! The recordings of `tests/goldens/`: what the page's client said, heard and made of it.
+//! The recordings of `turn-engine/tests/goldens/`: what the page's client said, heard and made of it.
+#![expect(
+    clippy::panic,
+    clippy::expect_used,
+    reason = "only tests are built with it, and a recording that does not read fails them"
+)]
 
 use serde_json::Value;
 
 macro_rules! goldens {
     ($($name:literal),* $(,)?) => {
-        [$(($name, include_str!(concat!("../../tests/goldens/", $name, ".trace")))),*]
+        [$(($name, include_str!(concat!("../../turn-engine/tests/goldens/", $name, ".trace")))),*]
     };
 }
 
-pub(crate) const GOLDENS: [(&str, &str); 15] = goldens![
+pub const GOLDENS: [(&str, &str); 15] = goldens![
     "agent-errors",
     "broken-lines",
     "claude-history",
@@ -27,7 +32,7 @@ pub(crate) const GOLDENS: [(&str, &str); 15] = goldens![
 ];
 
 /// Lines of a real program, which the page never read here: they hold the types and no reading.
-pub(crate) const PROGRAMS: [(&str, &str); 38] = goldens![
+pub const PROGRAMS: [(&str, &str); 38] = goldens![
     "programs/claude-agent-acp-0.119.2/allow-sent-after-cancel",
     "programs/claude-agent-acp-0.119.2/background-agent-asks-inside-the-turn",
     "programs/claude-agent-acp-0.119.2/background-agent-behind-a-card-then-speech-after-the-turn",
@@ -69,19 +74,19 @@ pub(crate) const PROGRAMS: [(&str, &str); 38] = goldens![
 ];
 
 /// A cancel Atlas would have written behind half a line: broken on purpose, so no line of Atlas.
-pub(crate) const GLUED: &str = "programs/claude-agent-acp-0.119.2/cancel-glued-to-a-broken-line";
+pub const GLUED: &str = "programs/claude-agent-acp-0.119.2/cancel-glued-to-a-broken-line";
 
-pub(crate) fn all_goldens() -> impl Iterator<Item = (&'static str, &'static str)> {
+pub fn all_goldens() -> impl Iterator<Item = (&'static str, &'static str)> {
     GOLDENS.into_iter().chain(PROGRAMS)
 }
 
-pub(crate) enum Entry<'a> {
+pub enum Entry<'a> {
     FromAtlas(&'a str),
     FromAgent(String),
     Reading(Value),
 }
 
-pub(crate) fn entries(golden: &str) -> impl Iterator<Item = Entry<'_>> {
+pub fn entries(golden: &str) -> impl Iterator<Item = Entry<'_>> {
     golden.lines().map(|line| {
         let (who, said) = line.split_at(2);
         match who {
@@ -106,7 +111,7 @@ fn expanded(line: &str) -> String {
     format!("{before}{}{after}", letter.repeat(count))
 }
 
-pub(crate) fn value(json: &str) -> Value {
+pub fn value(json: &str) -> Value {
     serde_json::from_str(&whole_characters::in_json_text(
         json.trim_matches('\u{feff}'),
     ))

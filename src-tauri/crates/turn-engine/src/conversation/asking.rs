@@ -11,7 +11,7 @@ use super::effect::Effect;
 use super::remark::{Refusal, Remark};
 use super::view::Change;
 use crate::protocol::question::Question;
-use crate::protocol::wire::{OptionId, OptionKind};
+use agent_protocol::{OptionId, OptionKind};
 use turn_judge::Asking;
 
 impl Conversation {

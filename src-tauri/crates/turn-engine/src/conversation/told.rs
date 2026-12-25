@@ -5,11 +5,11 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Number, Value};
 
-use super::adapter::Limits;
 use super::calls::CallRow;
 use super::rows::{RowBody, Rows};
 use crate::limits::{PLAN_ENTRIES, PLAN_ENTRY_LETTERS};
-use crate::protocol::wire::{ContextWindow, Cost, Json, Plan, PlanEntry, SlashCommand};
+use agent_programs::Limits;
+use agent_protocol::{ContextWindow, Cost, Json, Plan, PlanEntry, SlashCommand};
 
 /// How far the agent says it is with its own plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

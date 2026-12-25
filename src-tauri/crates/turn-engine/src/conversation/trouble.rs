@@ -1,7 +1,7 @@
 //! Why a conversation did not open or a turn did not end well. The words are the page's.
 
 use crate::protocol::client::CallFailure;
-use crate::protocol::wire::{ModeId, RpcError};
+use agent_protocol::{ModeId, RpcError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Trouble {

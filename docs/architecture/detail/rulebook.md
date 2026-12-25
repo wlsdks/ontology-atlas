@@ -18,11 +18,11 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 129 enforced, 5 ratcheted, 81 planned, 17 review, 44 withdrawn
+276 rows: 131 enforced, 5 ratcheted, 79 planned, 17 review, 44 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
-| NAME | 16 | 0 | 1 | 1 | 1 | 19 |
+| NAME | 17 | 0 | 0 | 1 | 1 | 19 |
 | SIZE | 1 | 0 | 1 | 1 | 1 | 4 |
 | DOC | 1 | 0 | 1 | 1 | 2 | 5 |
 | LINT | 5 | 0 | 0 | 0 | 1 | 6 |
@@ -46,7 +46,7 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 10 | 0 | 5 | 0 | 2 | 17 |
 | concurrency | 4 | 0 | 1 | 1 | 0 | 6 |
-| test | 18 | 0 | 7 | 0 | 0 | 25 |
+| test | 19 | 0 | 6 | 0 | 0 | 25 |
 | ratchet | 1 | 4 | 4 | 0 | 7 | 16 |
 
 ---
@@ -157,7 +157,7 @@ commit.
 | R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` does not say its unit: name it `timeout_ms`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review | review | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`source-rules/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
-| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
+| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13; a ratchet until it reaches zero | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the app crate and the page planned, S17; ratchet until zero | touched |
 | R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`source-rules/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`source-rules/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`source-rules/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
@@ -482,7 +482,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T10 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T10] <the slug and the file to add it to>" | planned, S17 | all |
 | T11 | [ai-extension.md 6](../ai-extension.md) | suite | "[T11] <the part and the case>" | planned, S17 | all |
 | T12 | [ai-extension.md 6](../ai-extension.md) | suite | "[T12] <the row and the golden>" | planned, S23 | all |
-| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] ask the adapter: `program.conversation()`" | planned, S17 | new, then touched |
+| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] x.rs:7 names `claude`: ask the `Adapter`, and write it in the program's file of `agent-programs`" | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the rest planned, S17 | new, then touched |
 | T14 | [ai-extension.md 6](../ai-extension.md) | suite (`playbook:check`) | "[T14] <the name and the nearest three real names>" | planned, S23 | all |
 | T15 | [ai-extension.md 6](../ai-extension.md) | suite | "[T15] <the extra file>" | enforced for `pnpm operation:new` (`scripts/catalogue/operation-new.test.mjs`); each later scaffold brings its own case | all |
 | T16 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T16] declare it as an operation: `pnpm operation:new`"; for one in `app_shell/`, "[T16] … is a new shell command" | enforced (`source-rules/tests/structure_rules.rs`) | all |

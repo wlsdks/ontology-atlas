@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::host::{CallMay, UndoStep};
 use crate::conversation::{CallPatch, CallRow, CallState, RowBody, RowChange, RowId, Told};
-use crate::protocol::wire::{ToolCallId, ToolKind};
+use agent_protocol::{ToolCallId, ToolKind};
 
 #[derive(Debug, Default)]
 pub(super) struct WriteGroups {

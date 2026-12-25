@@ -1,14 +1,16 @@
+use std::sync::Arc;
+
 use tokio::sync::oneshot;
 use turn_judge::{
-    JudgeFacts, JudgedAllow, Known, Mandate, OpenedFolders, StartedBy, TurnRemovals, TurnTools,
-    Undo, Verdict, Within, Work,
+    JudgeFacts, JudgedAllow, Known, Mandate, OpenedFolders, Request, StartedBy, TurnRemovals,
+    TurnTools, Undo, Verdict, Within, Work,
 };
 
 use crate::conversation::{
-    Answered, Asked, CallDoes, EndBecause, LogNote, Published, RefusedBecause, Remembered,
-    Standing, Subject, TurnId, TurnOutcome,
+    Answered, Asked, EndBecause, LogNote, Published, RefusedBecause, Remembered, Standing, Subject,
+    TurnId, TurnOutcome,
 };
-use crate::protocol::wire::{ModelId, ToolCallId};
+use agent_protocol::{ModelId, ToolCallId};
 
 /// What the app does for one conversation. No method waits: each begins its work, in the order it is
 /// called, and one that owes an answer is given where to put it. An answer that is dropped counts as
@@ -22,7 +24,7 @@ pub trait Host: Send + 'static {
     fn publish(&mut self, published: Published);
     fn stands(&mut self, standing: Standing);
     /// Dropped, the person is asked.
-    fn judge(&mut self, judging: Judging, found: oneshot::Sender<Found>);
+    fn judge(&mut self, judging: Judging, found: oneshot::Sender<Says>);
     /// Carries the judge's allow through the door, which hands it back to
     /// [`super::ConversationHandle::allow`]. Dropped, the person is asked.
     fn allow(&mut self, judged: JudgedAnswer);
@@ -44,13 +46,30 @@ pub struct TurnTerms {
     pub tools: TurnTools,
 }
 
+/// What a conversation is held for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldIn {
+    /// The conversation, as Atlas names it.
+    pub conversation: String,
+    /// The name its sessions give the Atlas server; `None` where they have none.
+    pub atlas_server: Option<String>,
+}
+
 /// One question for the judge, with all a conversation knows of it. The rest is on the disk.
 #[derive(Debug)]
 pub struct Judging {
     pub asked: Asked,
+    pub(super) held_in: Arc<HeldIn>,
     /// `None` where the question came outside the open turn.
     pub mandate: Option<Mandate>,
     pub turn: WhatTurnDid,
+}
+
+impl Judging {
+    /// What the judge is to be asked with; `None` where nobody can read what was asked.
+    pub fn put<T>(&self, ask: impl FnOnce(&Request<'_>) -> T) -> Option<T> {
+        self.held_in.put(&self.asked.question, ask)
+    }
 }
 
 /// The facts a judge needs that only the conversation holds.
@@ -69,13 +88,6 @@ impl WhatTurnDid {
 
 /// What was found of a question.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Found {
-    pub subject: Subject,
-    pub does: CallDoes,
-    pub says: Says,
-}
-
-#[derive(Debug, PartialEq, Eq)]
 pub enum Says {
     Judge(Verdict),
     /// Atlas's own check of what a document says, which no setting passes over.
@@ -89,7 +101,6 @@ pub enum Says {
 pub struct JudgedAnswer {
     pub(super) asked: Asked,
     pub(super) subject: Subject,
-    pub(super) does: CallDoes,
     pub(super) proof: JudgedAllow,
     /// Dropped with this value, which tells the conversation that nobody brought it.
     pub(super) arrives: oneshot::Sender<()>,

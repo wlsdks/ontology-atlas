@@ -1,13 +1,16 @@
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Instant;
 
 use actor_kit::{Mailbox, Next};
 use tokio::sync::{mpsc, oneshot};
-use turn_judge::{Allowed, Asking, Because, JudgedAllow, Mandate, Narrowing, Verdict, WithUndo};
+use turn_judge::{
+    Allowed, Asking, Because, JudgedAllow, Mandate, Narrowing, Request, Verdict, WithUndo,
+};
 
 use super::command::{Command, FromProgram, PersonAnswer, Pressing, Rest};
 use super::host::{
-    AllowTaken, Found, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
+    AllowTaken, HeldIn, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
     WhatTurnDid,
 };
 use super::open_turn::{OpenTurn, UndoTold, mandate_of};
@@ -16,15 +19,18 @@ use crate::conversation::{
     AllowedBy, Answered, AskBecause, AskId, Asked, CallDoes, Card, Change, Conversation, Effect,
     HolderRemark, Judged, OpenedBy, Published, Refusal, RefusedBecause, Ruling, Subject, TurnId,
 };
-use crate::protocol::wire::{AtlasSaid, OptionKind};
+use agent_protocol::{AtlasSaid, OptionKind};
 
 /// The one folder a turn on the organization may change.
 const ORGANIZATION: &str = "organization";
 /// Said of a store that gave no answer.
 const NO_UNDO_ANSWER: &str = "store-unavailable";
 
+/// The careful answer.
+const ASKS: Ruling = Ruling::AskPerson(AskBecause::Permission);
+
 pub(super) struct Actor<H> {
-    name: String,
+    held_in: Arc<HeldIn>,
     conversation: Conversation,
     host: H,
     /// Weak: a conversation nobody else reaches ends.
@@ -50,14 +56,14 @@ enum Judgement {
 
 impl<H: Host> Actor<H> {
     pub(super) fn new(
-        name: String,
+        held_in: HeldIn,
         conversation: Conversation,
         host: H,
         to_itself: mpsc::WeakSender<Command>,
         asking: Asking,
     ) -> Self {
         Self {
-            name,
+            held_in: Arc::new(held_in),
             conversation,
             host,
             to_itself,
@@ -146,7 +152,7 @@ impl<H: Host> Actor<H> {
             }
             Command::NotAllowed(ask) => {
                 if let Some((asked, _)) = self.end_judging(ask) {
-                    self.leave_to_person(&asked, None);
+                    self.rule(&asked, ASKS);
                 }
             }
             Command::UndoTaken(turn, taken) => self.undo_taken(turn, taken, now),
@@ -210,7 +216,7 @@ impl<H: Host> Actor<H> {
         let mandate = match by {
             OpenedBy::Request => {
                 let terms = self.terms.take();
-                terms.map(|terms| mandate_of(&self.name, turn, *terms, self.asking))
+                terms.map(|terms| mandate_of(&self.held_in.conversation, turn, *terms, self.asking))
             }
             OpenedBy::Program => {
                 let kept = self.last_mandate.take();
@@ -252,6 +258,7 @@ impl<H: Host> Actor<H> {
         let turn = self.turn_of(&asked);
         let judging = Judging {
             asked: asked.clone(),
+            held_in: Arc::clone(&self.held_in),
             mandate: turn.and_then(|turn| turn.mandate.clone()),
             turn: turn.map_or(WhatTurnDid::NOTHING_KNOWN, OpenTurn::did),
         };
@@ -265,46 +272,45 @@ impl<H: Host> Actor<H> {
         self.judging.take_if(|(asked, _)| asked.id == ask)
     }
 
-    fn judged(&mut self, asked: Asked, judgement: Judgement, found: Option<Found>) {
-        let Some(Found {
-            subject,
-            does,
-            says,
-        }) = found
-        else {
-            return self.leave_to_person(&asked, None);
-        };
-        let ruling = match says {
-            Says::RefusesTheText(because) => refused(&subject, Some(because)),
-            Says::Judge(Verdict::Refuse(refusal)) => refused_by(&subject, &refusal),
-            Says::Judge(Verdict::AskPerson(because)) => {
+    fn judged(&mut self, asked: Asked, judgement: Judgement, found: Option<Says>) {
+        let ruling = match found {
+            None => ASKS,
+            Some(Says::RefusesTheText(because)) => self.refuses(&asked, Some(because)),
+            Some(Says::Judge(Verdict::Refuse(refusal))) => self.refuses_by(&asked, &refusal),
+            Some(Says::Judge(Verdict::AskPerson(because))) => {
                 Ruling::AskPerson(self.asks_because(because))
             }
-            Says::Judge(Verdict::Allow(proof)) => {
-                if !self.still_holds(&asked, &proof) {
-                    return self.judge_again(asked, judgement, subject, does);
-                }
-                return self.carry(asked, judgement, subject, does, proof);
+            Some(Says::Judge(Verdict::Allow(proof))) => {
+                return if self.still_holds(&asked, &proof) {
+                    self.carry(asked, judgement, proof);
+                } else {
+                    self.judge_again(asked, judgement);
+                };
             }
         };
+        self.rule(&asked, ruling);
+    }
+
+    fn rule(&mut self, asked: &Asked, ruling: Ruling) -> Answered {
+        let (subject, does) = self.tells(asked);
         let judged = Judged {
             subject,
             does,
             ruling,
         };
-        self.conversation.judged(asked.id, judged);
+        self.conversation.judged(asked.id, judged)
+    }
+
+    fn tells(&self, asked: &Asked) -> (Subject, CallDoes) {
+        let turn = self.turn_of(asked);
+        self.held_in
+            .tells(asked, turn.and_then(|turn| turn.mandate.as_ref()))
     }
 
     /// Through the door, which records it before the program hears it.
-    fn carry(
-        &mut self,
-        asked: Asked,
-        judgement: Judgement,
-        subject: Subject,
-        does: CallDoes,
-        proof: JudgedAllow,
-    ) {
+    fn carry(&mut self, asked: Asked, judgement: Judgement, proof: JudgedAllow) {
         let ask = asked.id;
+        let (subject, _) = self.tells(&asked);
         self.judging = Some((asked.clone(), judgement));
         let arrives = self.owes(move |arrived: Option<()>| match arrived {
             Some(()) => None,
@@ -313,7 +319,6 @@ impl<H: Host> Actor<H> {
         self.host.allow(JudgedAnswer {
             asked,
             subject,
-            does,
             proof,
             arrives,
         });
@@ -321,18 +326,17 @@ impl<H: Host> Actor<H> {
 
     fn allow(&mut self, judged: JudgedAnswer) -> AllowTaken {
         let JudgedAnswer {
-            subject,
-            does,
+            asked,
             proof,
             arrives,
             ..
         } = judged;
         let _ = arrives.send(());
-        let Some((asked, judgement)) = self.end_judging(judged.asked.id) else {
+        let Some((asked, judgement)) = self.end_judging(asked.id) else {
             return AllowTaken::NotSent(Answered::NotAsked);
         };
         if !self.still_holds(&asked, &proof) {
-            self.judge_again(asked, judgement, subject, does);
+            self.judge_again(asked, judgement);
             return AllowTaken::JudgedAgain;
         }
         let allowed = proof.into_allowed();
@@ -340,12 +344,7 @@ impl<H: Host> Actor<H> {
             Allowed::Reads { .. } => AllowedBy::Reading,
             Allowed::EditsFix { .. } | Allowed::Applies { .. } => AllowedBy::Setting,
         };
-        let judged = Judged {
-            subject,
-            does,
-            ruling: Ruling::Allow(by),
-        };
-        match self.conversation.judged(asked.id, judged) {
+        match self.rule(&asked, Ruling::Allow(by)) {
             Answered::Taken => {}
             other => return AllowTaken::NotSent(other),
         }
@@ -360,41 +359,41 @@ impl<H: Host> Actor<H> {
         AllowTaken::Sent
     }
 
-    /// A question whose turn is over is no longer open, and says so when it is judged.
+    /// Whether `proof` is for this question and the turn may still do as much. A question whose turn is
+    /// over is no longer open, and says so when it is judged.
     fn still_holds(&self, asked: &Asked, proof: &JudgedAllow) -> bool {
         let mandate = self.turn_of(asked).and_then(|turn| turn.mandate.as_ref());
+        let conversation = &self.held_in.conversation;
+        let is_for = |request: &Request<'_>| proof.is_for(conversation, request.question);
         mandate.is_some_and(|mandate| !proof.is_stale(mandate))
+            && self.held_in.put(&asked.question, is_for) == Some(true)
     }
 
-    fn judge_again(
-        &mut self,
-        asked: Asked,
-        judgement: Judgement,
-        subject: Subject,
-        does: CallDoes,
-    ) {
+    fn judge_again(&mut self, asked: Asked, judgement: Judgement) {
         match judgement {
             Judgement::First => self.judge(asked, Judgement::Second),
-            Judgement::Second => self.leave_to_person(&asked, Some((subject, does))),
+            Judgement::Second => drop(self.rule(&asked, ASKS)),
         }
     }
 
-    /// Of a question nobody read, a person is told the most it may be.
-    fn leave_to_person(&mut self, asked: &Asked, found: Option<(Subject, CallDoes)>) {
-        let (subject, does) = found.unwrap_or_else(|| {
-            let subject = Subject {
-                target: asked.question.title().unwrap_or_default(),
-                concept: None,
-            };
-            (subject, CallDoes::Runs)
-        });
-        let ruling = Ruling::AskPerson(AskBecause::Permission);
-        let judged = Judged {
-            subject,
-            does,
-            ruling,
+    fn refuses(&self, asked: &Asked, because: Option<RefusedBecause>) -> Ruling {
+        let (subject, _) = self.tells(asked);
+        Ruling::Refuse(Some(Refusal { subject, because }))
+    }
+
+    fn refuses_by(&self, asked: &Asked, refusal: &turn_judge::Refusal) -> Ruling {
+        use turn_judge::Refusal::{
+            NoTurn, NobodyToAsk, NotOffered, OutsideItsPlace, OutsideOpenedFolders,
         };
-        self.conversation.judged(asked.id, judged);
+        match refusal {
+            // Its moment is over, and there is nobody to tell.
+            NoTurn => Ruling::Refuse(None),
+            OutsideItsPlace { .. } => {
+                let only = RefusedBecause::OnlyFolder(ORGANIZATION.to_string());
+                self.refuses(asked, Some(only))
+            }
+            OutsideOpenedFolders | NotOffered | NobodyToAsk(_) => self.refuses(asked, None),
+        }
     }
 
     fn asks_because(&mut self, because: Because) -> AskBecause {
@@ -477,26 +476,4 @@ fn allows(card: &Card, answer: &PersonAnswer) -> bool {
     chosen.is_some_and(|option| {
         matches!(option.kind, OptionKind::AllowOnce | OptionKind::AllowAlways)
     })
-}
-
-fn refused(subject: &Subject, because: Option<RefusedBecause>) -> Ruling {
-    Ruling::Refuse(Some(Refusal {
-        subject: subject.clone(),
-        because,
-    }))
-}
-
-fn refused_by(subject: &Subject, refusal: &turn_judge::Refusal) -> Ruling {
-    use turn_judge::Refusal::{
-        NoTurn, NobodyToAsk, NotOffered, OutsideItsPlace, OutsideOpenedFolders,
-    };
-    match refusal {
-        // Its moment is over, and there is nobody to tell.
-        NoTurn => Ruling::Refuse(None),
-        OutsideItsPlace { .. } => refused(
-            subject,
-            Some(RefusedBecause::OnlyFolder(ORGANIZATION.to_string())),
-        ),
-        OutsideOpenedFolders | NotOffered | NobodyToAsk(_) => refused(subject, None),
-    }
 }

@@ -1,11 +1,11 @@
 use tokio::sync::oneshot;
 use turn_judge::Asking;
 
-use super::host::{AllowTaken, Found, JudgedAnswer, TurnTerms, UndoTaken};
+use super::host::{AllowTaken, JudgedAnswer, Says, TurnTerms, UndoTaken};
 use crate::conversation::{
     AlreadyRuns, Answered, AskId, Beginning, NotChosen, NotSent, ProgramEnd, Request, TurnId,
 };
-use crate::protocol::wire::{AgentLine, CallId, ModeId, ModelId, OptionId};
+use agent_protocol::{AgentLine, CallId, ModeId, ModelId, OptionId};
 
 /// What never waits behind anything else.
 #[derive(Debug, Clone, Copy)]
@@ -57,7 +57,7 @@ pub(super) enum Command {
     ChooseMode(ModeId, oneshot::Sender<Result<(), NotChosen>>),
     /// The ones below answer what the conversation had its host do; `None` is a host that let the
     /// question go.
-    Judged(AskId, Option<Box<Found>>),
+    Judged(AskId, Option<Box<Says>>),
     /// An allow never reached the conversation.
     NotAllowed(AskId),
     UndoTaken(TurnId, Option<UndoTaken>),

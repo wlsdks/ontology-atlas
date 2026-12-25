@@ -4,6 +4,7 @@ use std::fmt;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
 use serde_json::value::RawValue;
 
 use super::lenient;
@@ -28,12 +29,18 @@ impl Json {
         serde_json::from_str(self.text())
     }
 
-    pub(in crate::protocol) fn is_object(&self) -> bool {
+    pub fn is_object(&self) -> bool {
         self.text().starts_with('{')
     }
 
+    /// `None` when this is no object or has no such member.
+    pub fn member(&self, name: &str) -> Option<Self> {
+        let members = lenient::members(self.text()).ok()?;
+        members.get(name).map(|text| Self::of(text))
+    }
+
     /// An agent's object, its members read leniently.
-    pub(in crate::protocol) fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
+    pub fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
         lenient::read_object(&self.0)
     }
 }
@@ -65,8 +72,7 @@ pub struct Meta(Json);
 impl Meta {
     /// `None` when this is no object or has no such member.
     pub fn member(&self, name: &str) -> Option<Self> {
-        let members = lenient::members(self.0.text()).ok()?;
-        members.get(name).map(|text| Self(Json::of(text)))
+        self.0.member(name).map(Self)
     }
 
     /// The values of a list; none when it is no list.
@@ -80,6 +86,10 @@ impl Meta {
         let text: String = self.0.parse().ok()?;
         let word = text.trim();
         (!word.is_empty()).then(|| word.to_string())
+    }
+
+    pub fn number(&self) -> Option<Number> {
+        self.0.parse().ok()
     }
 
     pub fn is_true(&self) -> bool {

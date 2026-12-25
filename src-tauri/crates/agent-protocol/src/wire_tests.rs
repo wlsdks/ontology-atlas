@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::*;
 use crate::limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
-use crate::protocol::goldens::{Entry, GLUED, PROGRAMS, all_goldens, entries, value};
+use crate::test_goldens::{Entry, GLUED, PROGRAMS, all_goldens, entries, value};
 
 /// The members with a value that these types leave in the line, because nothing of the page reads
 /// them, and the shapes the page drops too.

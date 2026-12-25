@@ -1,9 +1,9 @@
 use serde_json::json;
 
-use super::played::{Played, still, terms};
+use super::played::{Played, judged, still, terms};
 use crate::actor::*;
 use crate::conversation::tests::request;
-use crate::conversation::{AskBecause, Remark};
+use crate::conversation::{AskBecause, CallDoes, Remark};
 use turn_judge::REMOVALS_WITHOUT_CARD;
 
 #[test]
@@ -145,6 +145,86 @@ fn an_answer_that_comes_after_the_end_of_its_turn_changes_nothing() {
         assert!(!app.wrote("answer 7 allow"));
         assert!(app.shown.view.cards.is_empty());
     });
+}
+
+#[test]
+fn a_proof_for_another_question_sends_nothing() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        app.wants_to_write(7).await;
+        app.wants_to_write(8).await;
+        let (first, found) = app.question().expect("a question");
+        drop(found);
+        app.settle().await;
+        for _ in 0..2 {
+            let (_, found) = app.question().expect("the second question");
+            found.send(judged(&first)).unwrap();
+            app.settle().await;
+        }
+        assert!(app.allowed().is_none());
+        assert!(app.answers_written().is_empty());
+        assert_eq!(app.shown.view.cards.len(), 2, "both are the person's");
+    });
+}
+
+#[test]
+fn a_question_nobody_can_read_is_the_persons_whatever_is_answered() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        app.wants(7, "Write", json!(["/vault/a.md"])).await;
+        let (judging, found) = app.question().expect("a question");
+        assert!(judging.put(|_| ()).is_none());
+        drop(found);
+        app.settle().await;
+        let card = app.shown.view.cards.first().expect("a card");
+        assert_eq!(card.subject.target, "Write");
+        assert_eq!(card.does, CallDoes::Runs);
+    });
+}
+
+#[test]
+fn a_card_names_a_file_as_the_vault_does_and_a_write_of_atlas_by_its_tool_and_concept() {
+    let named = [
+        (
+            "Write",
+            json!({ "file_path": "/vault/wiki/a.md" }),
+            "wiki/a.md",
+            None,
+        ),
+        (
+            "Write",
+            json!({ "file_path": "/else/a.md" }),
+            "/else/a.md",
+            None,
+        ),
+        ("Write", json!({}), "Write", None),
+        (
+            "mcp__atlas__patch_concept",
+            json!({ "slug": "capabilities/pay" }),
+            "patch_concept",
+            Some("capabilities/pay"),
+        ),
+        (
+            "mcp__other__patch_concept",
+            json!({ "slug": "capabilities/pay" }),
+            "mcp__other__patch_concept",
+            None,
+        ),
+    ];
+    for (tool, input, target, concept) in named {
+        still(async {
+            let mut app = Played::resting(Asking::EveryWrite).await;
+            app.asks("Go.").await;
+            app.wants(7, tool, input).await;
+            app.judges().await;
+            let card = app.shown.view.cards.first().expect("a card");
+            assert_eq!(card.subject.target, target);
+            assert_eq!(card.subject.concept.as_deref(), concept);
+            assert_eq!(card.does, CallDoes::Writes);
+        });
+    }
 }
 
 fn works() -> serde_json::Value {

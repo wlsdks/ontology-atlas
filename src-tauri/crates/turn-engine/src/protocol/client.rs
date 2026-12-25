@@ -3,7 +3,7 @@
 //! no thread and asks no clock, so whoever holds the program says what time it is.
 //!
 //! It names no program and decides no request. What one program does its own way is in
-//! [`ModeHabits`] and in [`super::question`].
+//! its [`Adapter`].
 
 mod calls;
 mod modes;
@@ -11,13 +11,13 @@ mod modes;
 use std::collections::VecDeque;
 use std::time::Instant;
 
+use agent_programs::Adapter;
 use serde_json::{Map, Value, json};
 
 use self::calls::{Asked, Calls};
 use self::modes::ModesTold;
-pub use self::modes::{ModeHabits, ModeNews};
-use super::question::{Question, ToldCalls, refusal};
-use super::wire::{
+use super::question::{Question, ToldCalls};
+use agent_protocol::{
     AgentAsk, AgentLine, AgentNews, AgentSaid, Answer, AtlasAnswer, AtlasCall, AtlasSaid, CallId,
     ClientCapabilities, ClientInfo, ConfigOptions, Initialize, Initialized, LongAsk, McpServer,
     ModeId, ModelId, NotOffered, Opened, OptionId, PermissionOutcome, Prompt, PromptBlock,
@@ -134,6 +134,7 @@ pub struct Opening {
 
 #[derive(Debug)]
 pub struct ProtocolClient {
+    adapter: Adapter,
     calls: Calls,
     questions: Vec<OpenQuestion>,
     told: ToldCalls,
@@ -157,12 +158,13 @@ enum InstructionsGo {
 }
 
 impl ProtocolClient {
-    pub fn new(habits: ModeHabits) -> Self {
+    pub fn new(adapter: Adapter) -> Self {
         Self {
+            adapter,
             calls: Calls::default(),
             questions: Vec::new(),
             told: ToldCalls::default(),
-            modes: ModesTold::new(habits),
+            modes: ModesTold::new(adapter.modes),
             instructions_go: InstructionsGo::InMeta,
             steps: VecDeque::new(),
         }
@@ -354,7 +356,7 @@ impl ProtocolClient {
             AgentAsk::Permission(request) => request,
             AgentAsk::Unknown(Unknown { method, .. }) => return self.decline(id, method),
         };
-        let question = self.told.question(id.clone(), request);
+        let question = self.told.question(id.clone(), request, &self.adapter);
         if self.calls.has_cancelled_prompt() {
             return self.settle(id, PermissionOutcome::Cancelled);
         }
@@ -367,7 +369,7 @@ impl ProtocolClient {
         self.questions.push(OpenQuestion {
             id,
             options: options.map(|option| option.option_id.clone()).collect(),
-            refusal: refusal(&question.request),
+            refusal: question.request.refusal().cloned(),
         });
         self.hear_of(Heard::Asked(question));
     }
@@ -392,7 +394,7 @@ impl ProtocolClient {
         match news {
             AgentNews::Update { session_id, update } => {
                 if let Some(session) = &session_id {
-                    self.told.hear(session, &update);
+                    self.told.hear(session, &update, &self.adapter.requests);
                     self.modes.hear(session, &update);
                 }
                 self.hear_of(Heard::Update { session_id, update });

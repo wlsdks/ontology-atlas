@@ -49,6 +49,11 @@ pub struct CallId(pub u64);
 pub struct RequestId(pub(super) Json);
 
 impl RequestId {
+    /// As the agent wrote it.
+    pub fn text(&self) -> &str {
+        self.0.text()
+    }
+
     /// The request of Atlas an answer is to; `None` when Atlas numbers none like it.
     pub fn call(&self) -> Option<CallId> {
         self.0.parse().ok()

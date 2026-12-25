@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::limits::KEPT_OUTPUT_LETTERS;
-use crate::protocol::wire::Json;
+use agent_protocol::Json;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallOutput {

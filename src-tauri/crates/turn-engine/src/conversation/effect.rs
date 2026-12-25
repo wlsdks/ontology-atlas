@@ -5,7 +5,7 @@ use super::ended_early::EndedRequest;
 use super::turn::{OpenedBy, TurnId, TurnOutcome};
 use super::view::Published;
 use crate::protocol::client::{CallFailure, Notice};
-use crate::protocol::wire::{AtlasSaid, ModeId, ModelId, RpcError, SessionId};
+use agent_protocol::{AtlasSaid, ModeId, ModelId, RpcError, SessionId};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Effect {

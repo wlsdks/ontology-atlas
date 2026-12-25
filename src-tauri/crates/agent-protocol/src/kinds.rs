@@ -27,13 +27,19 @@ macro_rules! words {
             }
         }
 
+        impl $name {
+            pub fn as_str(&self) -> &str {
+                match self {
+                    $(Self::$variant => $word,)*
+                    Self::Unknown(word) => word,
+                }
+            }
+        }
+
         #[cfg(any(test, feature = "test-hooks"))]
         impl serde::Serialize for $name {
             fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-                to.serialize_str(match self {
-                    $(Self::$variant => $word,)*
-                    Self::Unknown(word) => word,
-                })
+                to.serialize_str(self.as_str())
             }
         }
     )*};

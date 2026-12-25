@@ -2,6 +2,7 @@
 
 use super::programs::{claude_opens_in, tasks_told};
 use super::*;
+use agent_programs::LimitUse;
 
 fn working() -> Chat {
     let mut chat = resting(Asking::ByTheRule);
@@ -197,7 +198,10 @@ fn a_command_waited_for_is_named_as_its_call_wrote_it() {
 
 #[test]
 fn an_undescribed_change_is_told_once_after_a_request() {
-    let mut chat = working();
+    let mut chat = Chat::new(programs::scripted());
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
+    chat.opens();
+    chat.asks("Go.");
     let change = |id: u64| {
         json!({
             "jsonrpc": "2.0", "id": id, "method": "session/request_permission",

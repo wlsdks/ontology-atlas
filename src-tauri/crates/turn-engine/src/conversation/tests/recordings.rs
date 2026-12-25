@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use super::programs::{claude, claude_opens_in, codex, opens_in};
+use super::programs::{claude, claude_opens_in, codex, opens_in, scripted};
 use super::script::{Load, Said, Script};
 use super::*;
-use crate::protocol::goldens::all_goldens;
+use agent_protocol::test_goldens::all_goldens;
 
 const PAGE: &str = include_str!("page-rows.txt");
 
@@ -115,7 +115,12 @@ struct Replay {
 impl Replay {
     fn of(name: &str, script: &Script) -> Self {
         let is_codex = name.contains("codex");
-        let mut chat = Chat::new(if is_codex { codex() } else { claude() });
+        let is_scripted = name.starts_with("turn-") || name == "permission-correlated";
+        let mut chat = Chat::new(match (is_codex, is_scripted) {
+            (true, _) => codex(),
+            (false, true) => scripted(),
+            (false, false) => claude(),
+        });
         let mut opens_as = if is_codex {
             opens_in("read-only", &["read-only", "workspace-write"])
         } else {

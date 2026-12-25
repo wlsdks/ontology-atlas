@@ -161,7 +161,7 @@ fn an_answer_cut_short_says_why_and_rests() {
     let Some(TurnOutcome::CutShort(reason)) = chat.turn_ended() else {
         panic!("{:?}", chat.turn_ended());
     };
-    assert_eq!(*reason, crate::protocol::wire::StopReason::MaxTokens);
+    assert_eq!(*reason, agent_protocol::StopReason::MaxTokens);
     assert_eq!(chat.view().phase, Phase::Ready);
 }
 
