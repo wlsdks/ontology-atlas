@@ -13,8 +13,9 @@ use tauri::async_runtime::block_on;
 use tokio::runtime::Builder;
 use turn_engine::{FromProgram, ProgramEnd, RefusedBecause, Standing};
 
+use super::facts::CheckDocument;
 use super::held::locked;
-use super::{CheckDocument, Conversations, DocumentCheck, NeedsOfConversations, operations};
+use super::{Conversations, DocumentCheck, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
 use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked, Programs, Sent};
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
@@ -109,7 +110,7 @@ impl App {
         initialize_undo_store(std::env::temp_dir().join(format!("undo-{}", std::process::id())));
         let vault = TestFolder::canonical(&format!("conversations-{name}"));
         std::fs::write(vault.join("note.md"), "before\n").unwrap();
-        let granted = EnforcedScope::granting(&[vault.to_path_buf()]);
+        let granted = EnforcedScope::granting(std::slice::from_ref(&*vault));
         let data = tempfile::tempdir().unwrap();
         let (says, written) = mpsc::channel();
         let (listens, listeners) = mpsc::channel();

@@ -10,5 +10,5 @@ mod start;
 mod tests;
 mod undo;
 
-pub(crate) use facts::{CheckDocument, DocumentCheck};
+pub(crate) use facts::DocumentCheck;
 pub(crate) use held::{Conversations, NeedsOfConversations};

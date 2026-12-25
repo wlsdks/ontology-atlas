@@ -3,15 +3,15 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use atlas_contract::{Definite, PageType, WireOutput};
 use serde::de::{DeserializeOwned, IgnoredAny, MapAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 
 use super::ids::{ModeId, ModelId, OptionId, RequestId, SessionId};
 use super::json::{Json, Meta};
 use super::kinds::words;
 use super::lenient;
+use super::rpc_error::RpcError;
 use super::session_update::{ConfigOption, SessionUpdate, ToolCall};
 use crate::limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
 
@@ -189,7 +189,7 @@ pub enum AgentNews {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct Withdrawal {
     pub request_id: RequestId,
@@ -291,7 +291,7 @@ impl AgentAsk {
 }
 
 #[derive(Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase")]
 pub(super) struct UpdateParams<U> {
     #[serde(default, deserialize_with = "lenient::value")]
@@ -323,33 +323,9 @@ impl AgentNews {
     }
 }
 
-/// An error an agent answered, whole: programs put their own words and codes in it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, PageType)]
-#[ts(crate = "::atlas_contract::for_the_macro::ts_rs", type = "unknown")]
-pub struct RpcError(Json);
-
-impl WireOutput for RpcError {}
-impl Definite for RpcError {}
-
-impl RpcError {
-    pub const METHOD_NOT_FOUND: i64 = -32601;
-
-    pub const fn json(&self) -> &Json {
-        &self.0
-    }
-
-    pub fn code(&self) -> Option<i64> {
-        #[derive(Deserialize)]
-        struct Code {
-            code: i64,
-        }
-        self.0.read_object().map(|Code { code }| code)
-    }
-}
-
 /// `session/request_permission`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct PermissionRequest {
     #[serde(deserialize_with = "lenient::value")]
@@ -400,7 +376,7 @@ impl PermissionRequest {
 
 /// What a permission request asks about.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize), serde(untagged))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize), serde(untagged))]
 pub enum AskedCall {
     #[default]
     Unstated,
@@ -429,7 +405,7 @@ impl<'de> Deserialize<'de> for AskedCall {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct PermissionOption {
     #[serde(deserialize_with = "lenient::word")]
@@ -464,7 +440,7 @@ words! {
 
 /// The answer to `initialize`, as far as Atlas acts on it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Initialized {
     #[serde(deserialize_with = "lenient::object")]
@@ -473,7 +449,7 @@ pub struct Initialized {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 struct AgentCapabilities {
     #[serde(deserialize_with = "lenient::object")]
@@ -482,7 +458,7 @@ struct AgentCapabilities {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 struct SessionCapabilities {
     #[serde(deserialize_with = "lenient::value")]
@@ -502,7 +478,7 @@ impl Initialized {
 
 /// The answer to `session/new` and `session/load`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Opened {
     /// `None` from agents that load a conversation and do not name it again.
@@ -522,7 +498,7 @@ pub struct Opened {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Models {
     #[serde(deserialize_with = "lenient::objects")]
@@ -534,7 +510,7 @@ pub struct Models {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct ModelChoice {
     #[serde(deserialize_with = "lenient::value")]
@@ -559,7 +535,7 @@ impl ModelChoice {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Modes {
     #[serde(deserialize_with = "lenient::objects")]
@@ -571,7 +547,7 @@ pub struct Modes {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(default)]
 pub struct ModeChoice {
     /// `None` for a mode that cannot be chosen, which the page counts.
@@ -592,7 +568,7 @@ pub struct ModeChoice {
 
 /// The answer to `session/list`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(default)]
 pub struct SessionRows {
     #[serde(deserialize_with = "lenient::objects")]
@@ -602,7 +578,7 @@ pub struct SessionRows {
 
 /// A conversation of any folder: agents ignore the folder the list was asked for.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct SessionRow {
     pub session_id: SessionId,
@@ -617,7 +593,7 @@ pub struct SessionRow {
 
 /// The answer to `session/prompt`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(serde::Serialize))]
 #[serde(rename_all = "camelCase", default)]
 pub struct TurnEnded {
     #[serde(deserialize_with = "lenient::value")]

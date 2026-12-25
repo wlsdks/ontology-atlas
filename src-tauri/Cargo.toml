@@ -160,6 +160,7 @@ flate2 = "1"
 once_cell = "1"
 icu_collator = { version = "=2.4.1", default-features = false, features = ["compiled_data"] }
 icu_provider = { version = "=2.4.0", default-features = false, features = ["sync"] }
+agent-protocol = { path = "crates/agent-protocol", features = ["test-hooks"] }
 hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }

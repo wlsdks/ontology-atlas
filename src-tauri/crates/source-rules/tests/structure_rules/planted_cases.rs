@@ -661,10 +661,13 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
     for by_hand in ["impl WireOutput for Row {}", "use a::Definite as D;"] {
         for place in [
             "atlas_contract::wire",
+            "agent_protocol::ids",
             "ontology_atlas::work_status::asked_repository",
         ] {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }
+        let another = wire_types::offences(&planted("agent_protocol::from_agent", by_hand));
+        assert_eq!(another.len(), 1, "{another:?}");
     }
 }
 

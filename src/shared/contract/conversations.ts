@@ -1,7 +1,7 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface AgentConversationsOperations {
+export interface ConversationsOperations {
   /** The conversations with agents that the app holds. */
   agent_conversations: { kind: 'query'; input: AgentConversationsInput; output: Array<ConversationHeld>; code: never };
   /** Stops the turn an agent works on, whatever waits before it. */
@@ -10,7 +10,7 @@ export interface AgentConversationsOperations {
   agents_asking: { kind: 'cue'; input: AgentsAskingInput; output: null; code: never };
 }
 
-export interface AgentConversationsActs {
+export interface ConversationsActs {
   /** Chooses the model or the mode of a conversation with an agent. */
   agent_choice: { kind: 'act'; input: AgentChoiceInput; shown: null; did: null; code: 'choice-conversation-gone' | 'choice-may-not-ask' | 'choice-not-open' };
   /** Ends the program of an agent and all it started. */
@@ -23,7 +23,7 @@ export interface AgentConversationsActs {
   request_answer: { kind: 'act'; input: RequestAnswerInput; shown: null; did: null; code: 'request-conversation-gone' | 'request-judged-again' | 'request-not-offered' | 'request-not-open' };
 }
 
-export interface AgentConversationsStreams {
+export interface ConversationsStreams {
   /** A conversation with an agent that the app holds, as it is now and as it goes on. */
   agent_conversation: { kind: 'stream'; input: AgentConversationInput; snapshot: ConversationShown; item: ConversationItem; code: 'conversation-gone' };
 }

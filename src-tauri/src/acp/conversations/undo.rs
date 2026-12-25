@@ -149,17 +149,17 @@ impl Undo {
 
     async fn begin(&mut self, turn: TurnId) -> UndoTaken {
         let (vault, conversation) = (self.vault.clone(), self.conversation.clone());
-        let began = now_ms();
+        let since = now_ms();
         let begun = run_blocking(move || {
-            let (_, begun) = begin_turn(&vault, &conversation, false)?;
-            Ok(begun.turn_id)
+            let (_, opened) = begin_turn(&vault, &conversation, false)?;
+            Ok(opened.turn_id)
         });
         match begun.await {
             Ok(named) => {
                 self.open = Some(OpenTurn {
                     turn,
                     named,
-                    tools: ToolsAtWork::since_snapshot(began),
+                    tools: ToolsAtWork::since_snapshot(since),
                 });
                 UndoTaken::Ready
             }

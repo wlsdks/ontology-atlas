@@ -344,7 +344,7 @@ impl Performs<AgentStart> for Conversations {
         let place = input.place();
         if input.conversation.is_some() {
             let held = self.get(&place.id);
-            let held = held.ok_or(refused(AgentStartFailure::ConversationGone))?;
+            let held = held.ok_or_else(|| refused(AgentStartFailure::ConversationGone))?;
             let is_the_same = held.window == place.window
                 && held.runtime_id == place.runtime_id
                 && held.vault == place.vault

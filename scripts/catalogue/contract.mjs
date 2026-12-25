@@ -15,19 +15,23 @@ const featureContract = (folder) => `src/features/${folder}/contract.ts`;
 const APP = 'src-tauri/src';
 const CRATES = 'src-tauri/crates';
 
-/** The four homes a domain can have. `module` is what an operation's file writes before a name of it. */
+/** The five homes a domain can have. `module` is what an operation's file writes before a name of it. */
 export const appModule = (id) => ({ id, crate: 'ontology-atlas', module: `crate::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${id.replaceAll('-', '_')}`) });
+/** A part of an app module `of` that holds operations of its own. */
+export const partOfModule = (of, id) => ({ id, crate: 'ontology-atlas', module: `crate::${of.replaceAll('-', '_')}::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${of.replaceAll('-', '_')}/${id.replaceAll('-', '_')}`) });
 export const composition = (id) => ({ id, crate: 'ontology-atlas', module: `crate::compositions::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/compositions/${id.replaceAll('-', '_')}`) });
 export const feature = (id) => ({ id, crate: 'ontology-atlas', module: `crate::features::${id.replaceAll('-', '_')}::`, contract: featureContract(id), ...filesIn(`${APP}/features/${id.replaceAll('-', '_')}`) });
 export const ownCrate = (id) => ({ id, crate: id, module: 'crate::', ...filesIn(`${CRATES}/${id}/src`) });
 
 const filesIn = (folder) => ({ folder, list: `${folder}/operations.rs`, operations: `${folder}/operations` });
 
-/** Where the code of each domain with an operation is: a module, a composition or a feature of the app crate, or a crate. */
+/** Where the code of each domain with an operation is: a module or a part of one, a composition or a feature of the app crate, or a crate. */
 export function domains(root) {
   const folders = (parent) =>
     existsSync(path.join(root, parent)) ? readdirSync(path.join(root, parent), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name.replaceAll('_', '-')) : [];
-  return [...folders(APP).map(appModule), ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map(ownCrate)].filter((domain) => existsSync(path.join(root, domain.list)));
+  const modules = folders(APP);
+  const parts = modules.filter((of) => of !== 'compositions' && of !== 'features').flatMap((of) => folders(`${APP}/${of.replaceAll('-', '_')}`).map((id) => partOfModule(of, id)));
+  return [...modules.map(appModule), ...parts, ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map(ownCrate)].filter((domain) => existsSync(path.join(root, domain.list)));
 }
 
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */
