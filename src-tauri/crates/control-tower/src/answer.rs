@@ -75,7 +75,7 @@ pub enum Missing {
 }
 
 #[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     Session,
     Chat,

@@ -27,8 +27,9 @@ impl Source {
     }
 }
 
-/// Names one agent among those of its kind for as long as it runs. It reaches the page, so it is
-/// never Claude Code's own session id, which two runs can share besides: a process and its start.
+/// Names one agent among those of its kind, whichever source lists it, for as long as it runs. It
+/// reaches the page, so it is never Claude Code's own session id, which two runs can share besides:
+/// a process and its start.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct AgentId(pub String);
 
@@ -162,13 +163,11 @@ impl Tower {
     }
 
     pub fn answer(&self) -> Answer {
-        let known = self
-            .sources
+        let agents = self.agents();
+        let known = agents
             .values()
-            .filter(|held| held.missing().is_none());
-        let doing: Vec<Doing> = known
-            .flat_map(|held| held.agents.values().map(|seen| seen.agent.doing))
-            .collect();
+            .filter(|told| told.standing == Standing::Now);
+        let doing: Vec<Doing> = known.map(|told| told.seen.agent.doing).collect();
         let count = |is: fn(Doing) -> bool| {
             let agents = doing.iter().filter(|doing| is(**doing)).count();
             (agents > 0).then(|| Count::of(agents as u64))
@@ -210,7 +209,7 @@ impl Tower {
             icon,
             sentence,
             gaps,
-            projects: self.projects(),
+            projects: projects(&agents),
         }
     }
 
@@ -225,40 +224,70 @@ impl Tower {
         gaps.collect()
     }
 
-    fn projects(&self) -> Vec<Project> {
-        let mut rows_of: BTreeMap<&ProjectId, Vec<Row>> = BTreeMap::new();
+    /// Every agent once, though two settings folders list it: as a source that is not lost has it, and
+    /// of two such in the state a person has to know of most.
+    fn agents(&self) -> BTreeMap<(Kind, &AgentId), Told<'_>> {
+        let mut agents: BTreeMap<(Kind, &AgentId), Told<'_>> = BTreeMap::new();
         for (source, held) in &self.sources {
             let Some(standing) = held.standing() else {
                 continue;
             };
-            for Seen { agent, since_at } in held.agents.values() {
-                rows_of.entry(&agent.project).or_default().push(Row {
-                    kind: source.kind(),
-                    agent: agent.id.0.clone(),
-                    title: agent.title.clone(),
-                    doing: agent.doing,
-                    since_at: *since_at,
-                    standing,
-                });
+            for (id, seen) in &held.agents {
+                let told = Told { seen, standing };
+                let kept = agents.entry((source.kind(), id)).or_insert(told);
+                if told.weight() < kept.weight() {
+                    *kept = told;
+                }
             }
         }
-        let projects = rows_of.into_iter().map(|(project, mut rows)| {
-            // Sorting keeps the order of equals, which is that of their ids.
-            rows.sort_by_key(|row| Reverse(row.since_at));
-            rows.sort_by_key(|row| match urgency(row) {
-                Urgency::None => (Urgency::None, None),
-                waits => (waits, Some(row.since_at)),
-            });
-            Project {
-                key: project.key.clone(),
-                name: project.name.clone(),
-                rows,
-            }
-        });
-        let mut projects: Vec<Project> = projects.collect();
-        projects.sort_by_key(|project| project.rows.iter().map(urgency).min());
-        projects
+        agents
     }
+}
+
+/// An agent and how far its state can be trusted.
+#[derive(Debug, Clone, Copy)]
+struct Told<'a> {
+    seen: &'a Seen,
+    standing: Standing,
+}
+
+impl Told<'_> {
+    /// The least is believed.
+    fn weight(&self) -> (bool, Doing, Moment) {
+        let Seen { agent, since_at } = self.seen;
+        (self.standing != Standing::Now, agent.doing, *since_at)
+    }
+}
+
+fn projects(agents: &BTreeMap<(Kind, &AgentId), Told<'_>>) -> Vec<Project> {
+    let mut rows_of: BTreeMap<&ProjectId, Vec<Row>> = BTreeMap::new();
+    for ((kind, id), Told { seen, standing }) in agents {
+        let Seen { agent, since_at } = seen;
+        rows_of.entry(&agent.project).or_default().push(Row {
+            kind: *kind,
+            agent: id.0.clone(),
+            title: agent.title.clone(),
+            doing: agent.doing,
+            since_at: *since_at,
+            standing: *standing,
+        });
+    }
+    let projects = rows_of.into_iter().map(|(project, mut rows)| {
+        // Sorting keeps the order of equals, which is that of their ids.
+        rows.sort_by_key(|row| Reverse(row.since_at));
+        rows.sort_by_key(|row| match urgency(row) {
+            Urgency::None => (Urgency::None, None),
+            waits => (waits, Some(row.since_at)),
+        });
+        Project {
+            key: project.key.clone(),
+            name: project.name.clone(),
+            rows,
+        }
+    });
+    let mut projects: Vec<Project> = projects.collect();
+    projects.sort_by_key(|project| project.rows.iter().map(urgency).min());
+    projects
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -302,6 +302,29 @@ fn an_agent_named_twice_is_one_and_its_wait_still_ages() {
 }
 
 #[test]
+fn a_session_that_two_settings_folders_list_is_one_and_the_fresh_word_wins() {
+    let (own, work) = (sessions_of("own"), sessions_of("work"));
+    let waiting = agent("1", "atlas", Doing::WaitsForLeave);
+    let works = agent("1", "atlas", Doing::Works);
+    for (first, second) in [(&own, &work), (&work, &own)] {
+        let mut tower = asking([own.clone(), work.clone()]);
+        tower.read(first, Ok(vec![waiting.clone()]), at(0));
+        tower.read(second, Ok(vec![waiting.clone()]), at(0));
+        assert_eq!(said(&tower.answer()), waits(1));
+        fail_twice(&mut tower, first);
+        tower.read(second, Ok(vec![works.clone()]), at(120));
+        let answer = tower.answer();
+        assert_eq!(said(&answer), lost(Some(0)));
+        let rows = &answer.projects[0].rows;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            (rows[0].doing, rows[0].standing),
+            (Doing::Works, Standing::Now)
+        );
+    }
+}
+
+#[test]
 fn the_longest_wait_stands_first_and_then_the_last_change() {
     let mut tower = asking([sessions()]);
     let mut agents = Vec::new();
