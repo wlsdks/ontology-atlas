@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::acp::conversations::Conversations;
 use crate::acp::conversations::held::recorded;
 use crate::acp::conversations::start::{NotStarted, Place};
-use crate::acp::launch::codex_config::VaultServer;
+use agent_setup::launch::codex_config::VaultServer;
 use granted_vault::AskedVault;
 
 /// A name, or a path as long as any system takes one.

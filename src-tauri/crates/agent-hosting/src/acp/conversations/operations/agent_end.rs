@@ -6,8 +6,8 @@ use atlas_contract::{
 use crate::acp::conversations::Conversations;
 use crate::acp::conversations::held::ProgramSeen;
 use crate::acp::conversations::operations::agent_start::{CONVERSATION, LONGEST_NAME};
-use crate::acp::session::agent_process::Tree;
 use crate::acp::session::held_program::End;
+use agent_setup::agent_process::Tree;
 
 pub(crate) struct AgentEnd;
 

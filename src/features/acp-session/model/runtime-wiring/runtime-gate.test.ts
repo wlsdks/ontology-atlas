@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { McpServerLaunch } from '@/shared/config';
 
-import registry from '../../../../../src-tauri/crates/agent-hosting/src/acp-registry.json';
+import registry from '../../../../../src-tauri/crates/agent-setup/src/acp-registry.json';
 import { readAcpRust } from '../../../../../tests/helpers/read-acp-rust';
 
 import { runtimeCarriesConnectors, runtimeOwnsWriteGate } from './runtime-gate';

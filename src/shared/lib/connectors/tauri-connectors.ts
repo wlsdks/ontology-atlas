@@ -1,5 +1,5 @@
 /**
- * Bridge over `src-tauri/crates/agent-hosting/src/connectors.rs`. Discovery returns names, transports, commands, URLs and
+ * Bridge over `src-tauri/crates/agent-setup/src/connectors.rs`. Discovery returns names, transports, commands, URLs and
  * env/header key names, never values (a Rust source test pins it). Outside Tauri it returns `null`,
  * so the screen offers the paste path instead of an empty list reading as "nothing registered".
  */

@@ -2,8 +2,6 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
-pub mod agent_process;
-pub(crate) mod bounded_line;
 mod ending;
 mod first_run;
 pub mod fix_scope;
@@ -27,8 +25,8 @@ pub use ending::{PageGone, page_gone, terminate_all_acp_sessions};
 pub use registry::{AcpSessions, HostedAgent};
 pub(crate) use runtime_removal::BusyChat;
 
-use crate::acp::launch::codex_config::VaultServer;
-use crate::connectors;
+use agent_setup::launch::codex_config::VaultServer;
+use agent_setup::{agent_process, connectors};
 use std::time::Duration;
 use stream::AcpStream;
 use tauri::{Manager, State};

@@ -13,10 +13,11 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 #[cfg(test)]
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
-use agent_hosting::{acp, connectors};
+use agent_hosting::acp;
 use atlas_contract::coded_error;
 use connected_code::code_reader;
 use document_recheck::KeptDates;
@@ -96,7 +97,6 @@ mod unsafe_confined;
 #[cfg(test)]
 mod work_screen_tests;
 
-use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
 use app_shell::act_door::{CutShort, finish_work};
 #[cfg(desktop)]
@@ -122,6 +122,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
+use runtime::AcpInstallProgressState;
 use vault::{VaultWatcherState, WatchListeners};
 
 // A release whose keys go to the store in memory would lose each of them as it quits.
@@ -135,7 +136,7 @@ const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
 const _: () = assert!(!git_calls::GIT_STANDS_IN);
 // One that has the crate's `test-hooks` would say that a sign-in is gone while the keychain keeps it.
 #[cfg(not(any(test, debug_assertions)))]
-const _: () = assert!(!acp::isolation::KEYCHAIN_STANDS_IN);
+const _: () = assert!(!isolation::KEYCHAIN_STANDS_IN);
 
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
@@ -369,13 +370,13 @@ pub fn run() {
     refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
     git_calls::refuse_the_git_of_a_test();
-    acp::isolation::refuse_the_keychain_of_a_test();
+    isolation::refuse_the_keychain_of_a_test();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     app_shell::system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
         app_shell::system_calls::environment::set_before_any_thread(
             "PATH",
-            acp::detection::search_path::sanitized_process_path(&path),
+            detection::search_path::sanitized_process_path(&path),
         );
     }
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
@@ -509,10 +510,10 @@ pub fn run() {
             sign_ins,
         ))
         .manage(AcpInstallProgressState::default())
-        .manage(acp::install::adapter::AdapterFetches::default())
-        .manage(acp::install::setup::jobs::SetupJobs::default())
+        .manage(install::adapter::AdapterFetches::default())
+        .manage(install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
-        .manage(acp::launch::codex_config::FindServerProgram(
+        .manage(launch::codex_config::FindServerProgram(
             agent_setup::program_for_agents,
         ))
         .manage(std::sync::Arc::<KeptDates>::default())
@@ -595,7 +596,7 @@ pub fn run() {
                     .keep_in(&store.join("started-work"));
                 let launched = app_shell::webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
-                    acp::launch::npx_cache::place::load(&store, &home);
+                    launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 let launching = app.handle().clone();
@@ -603,9 +604,9 @@ pub fn run() {
                     sweep_kept_indexes(&launching);
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
-                    acp::isolation::end_copy_at_start(&app_data);
+                    isolation::end_copy_at_start(&app_data);
                     terminal_host::Terminals::clear_what_a_crash_left();
-                    acp::install::setup::commands::delete_replaced_node(&app_data);
+                    install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
             } else {
@@ -694,10 +695,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(operations_before(tauri::generate_handler![
-            acp::runtime::acp_detect_runtimes,
-            acp::runtime::acp_diagnose,
-            acp::runtime::acp_repair,
-            acp::runtime::acp_reset_connection,
+            runtime::acp_detect_runtimes,
+            runtime::acp_diagnose,
+            runtime::acp_repair,
+            acp::clearing::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
             app_shell::covered_window::window_covered,
@@ -706,18 +707,18 @@ pub fn run() {
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,
-            acp::runtime::acp_node_plan,
-            acp::runtime::acp_install_node,
-            acp::runtime::acp_install_plan,
-            acp::runtime::acp_install_cli,
-            acp::runtime::acp_install_progress,
-            acp::runtime::acp_prepare_adapter,
-            acp::install::setup::commands::acp_setup_plan,
-            acp::install::setup::commands::acp_setup_run,
-            acp::install::setup::commands::acp_setup_stop,
-            acp::install::setup::commands::acp_setup_signed_in,
-            acp::install::setup::commands::acp_setup_stop_sign_in,
-            acp::install::setup::commands::acp_setup_remove,
+            runtime::acp_node_plan,
+            runtime::acp_install_node,
+            runtime::acp_install_plan,
+            runtime::acp_install_cli,
+            runtime::acp_install_progress,
+            runtime::acp_prepare_adapter,
+            install::setup::commands::acp_setup_plan,
+            install::setup::commands::acp_setup_run,
+            install::setup::commands::acp_setup_stop,
+            install::setup::commands::acp_setup_signed_in,
+            install::setup::commands::acp_setup_stop_sign_in,
+            acp::clearing::acp_setup_remove,
             acp::session::acp_start,
             acp::session::acp_fix_agent_start,
             acp::session::acp_send,
@@ -1063,13 +1064,13 @@ pub fn run() {
             // Before the terminals: a start that is cut short clears what it made.
             app_handle.state::<started_work::StartedWork>().stop();
             app_shell::terminal::end_all(&app_handle.state::<terminal_host::Terminals>());
-            if acp::isolation::stop_sign_in().is_err() {
+            if isolation::stop_sign_in().is_err() {
                 log::warn!("acp sign-in: still running at exit");
             }
-            if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
+            if let Some(fetches) = app_handle.try_state::<install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
             }
-            if let Some(setups) = app_handle.try_state::<acp::install::setup::jobs::SetupJobs>() {
+            if let Some(setups) = app_handle.try_state::<install::setup::jobs::SetupJobs>() {
                 setups.stop_all();
             }
             // After the agents, so the last scan sees what they left.
@@ -1399,8 +1400,8 @@ mod shutdown_tests {
     /// the code; `blocking`'s own test proves what the hold does.
     #[test]
     fn a_quit_waits_for_the_clean_up_of_every_install() {
-        let commands = include_str!("../crates/agent-hosting/src/acp/install/setup/commands.rs");
-        let runtime = include_str!("../crates/agent-hosting/src/acp/runtime.rs");
+        let commands = include_str!("../crates/agent-setup/src/install/setup/commands.rs");
+        let runtime = include_str!("../crates/agent-setup/src/runtime.rs");
         for (file, name) in [
             (commands, "acp_setup_run"),
             (runtime, "acp_install_node"),

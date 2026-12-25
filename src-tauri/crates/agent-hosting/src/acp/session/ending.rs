@@ -2,8 +2,8 @@
 //! all at quit.
 
 use super::AcpSessions;
-use super::agent_process::{Tree, ask_tree, end_tree, terminate_tree, terminate_trees};
 use super::registry::{Holder, ProgramOfStart, Registry, Takes, Turn};
+use agent_setup::agent_process::{Tree, ask_tree, end_tree, terminate_tree, terminate_trees};
 use machine_calls::process_key::ProcessKey;
 use std::process::Child;
 use std::sync::PoisonError;
