@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 146 enforced, 5 ratcheted, 63 planned, 17 review, 45 withdrawn
+276 rows: 150 enforced, 6 ratcheted, 58 planned, 17 review, 45 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -32,11 +32,11 @@ from its rows:
 | SER | 10 | 0 | 0 | 0 | 1 | 11 |
 | CFG | 4 | 0 | 5 | 0 | 0 | 9 |
 | TEST | 9 | 0 | 0 | 3 | 3 | 15 |
-| ERR | 8 | 0 | 3 | 1 | 1 | 13 |
-| LIFE | 4 | 0 | 2 | 2 | 0 | 8 |
+| ERR | 9 | 0 | 2 | 1 | 1 | 13 |
+| LIFE | 5 | 0 | 1 | 2 | 0 | 8 |
 | OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
-| STATE | 1 | 0 | 5 | 0 | 0 | 6 |
+| STATE | 2 | 0 | 4 | 0 | 0 | 6 |
 | PAGE | 8 | 1 | 1 | 3 | 9 | 22 |
 | JOINT | 1 | 0 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
@@ -46,8 +46,8 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 12 | 0 | 3 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
-| test | 19 | 0 | 6 | 0 | 0 | 25 |
-| ratchet | 1 | 4 | 4 | 0 | 7 | 16 |
+| test | 20 | 0 | 5 | 0 | 0 | 25 |
+| ratchet | 1 | 5 | 3 | 0 | 7 | 16 |
 
 ---
 
@@ -157,7 +157,7 @@ commit.
 | R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` does not say its unit: name it `timeout_ms`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review | review | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`source-rules/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
-| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13; a ratchet until it reaches zero | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the app crate and the page planned, S17; ratchet until zero | touched |
+| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13; a ratchet until it reaches zero | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); ratcheted for the app crate and the page: the files that still name one by its id are listed there, and the list only shrinks | touched |
 | R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`source-rules/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`source-rules/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`source-rules/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
@@ -165,9 +165,9 @@ commit.
 | R-SIZE-1 | [conventions.md 3](conventions.md) | review: a check of the length asks for a split by length, which the rule refuses; whether a long file is one job is a reading of it | none: held by review | review | all |
 | R-SIZE-2 | [conventions.md 3](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-NAME-16 | none |
 | R-SIZE-3 | [conventions.md 3](conventions.md) | clippy | the existing check's own message | enforced | all |
-| R-SIZE-4 | [conventions.md 3](conventions.md) | generator test | "[R-SIZE-4] the definition of `agent_ports` is 5,210 bytes as an agent receives it, over its budget (Q36): shorten the doc lines of its fields, or split the operation" | planned, S17 | new |
+| R-SIZE-4 | [conventions.md 3](conventions.md) | generator test | "[R-SIZE-4] the definition of `agent_ports` is 5,210 bytes as an agent receives it, over its budget (Q36): shorten the doc lines of its fields, or split the operation" | planned, S17a | new |
 | R-DOC-1 | [conventions.md 4](conventions.md) | withdrawn | withdrawn | withdrawn: a file says what it owns by its place (layers.md 4.3) | withdrawn |
-| R-DOC-2 | [conventions.md 4](conventions.md) | generator test | "[R-DOC-2] field `agent` of `ListeningPortsInput` has no doc line: an agent reads it to fill the field in" | planned, S17 | new |
+| R-DOC-2 | [conventions.md 4](conventions.md) | generator test | "[R-DOC-2] field `agent` of `ListeningPortsInput` has no doc line: an agent reads it to fill the field in" | planned, S17a | new |
 | R-DOC-3 | [conventions.md 4](conventions.md) | review: a tool cannot tell a reason from a restatement of the code; the cited paths and the language are checked by `docs:comment-refs` and `source:language` | none: held by review | review | all |
 | R-DOC-4 | [conventions.md 4](conventions.md) | lint (`undocumented_unsafe_blocks`), `unsafe_confined.rs`; the `forbid` line of a new crate is R-LINT-6 | the existing check's own message | enforced (`src-tauri/Cargo.toml:99-108`, `unsafe_confined.rs`) | all |
 | R-DOC-5 | [conventions.md 4](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-ERR-3 and R-ERR-12 | withdrawn |
@@ -190,7 +190,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | enforced for the page (`src-tauri/src/transports/page/tests.rs`, `source-rules/tests/structure_rules/inputs.rs`); planned, S17 (turn socket) | new, then each moved family |
+| R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | enforced for the page (`src-tauri/src/transports/page/tests.rs`, `source-rules/tests/structure_rules/inputs.rs`); planned, S17a (turn socket) | new, then each moved family |
 | R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | withdrawn | withdrawn | withdrawn: no input has a number to clamp; the first that does brings it back as `Ranged` | none |
 | R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | the door's suite | "[R-VAL-4] a refusal quotes nothing of what was sent" | enforced for "never the value" (`act-door/src/catalogue/tests.rs`); `field`, `rule` and `limit` planned, the first failure whose sentence needs a value | new |
@@ -244,7 +244,7 @@ commit.
 | R-ERR-1 | [errors.md 2](errors.md) | type (one `Outcome` with three values; one reply with four kinds, two of them for acts only); the door's suite | "[R-ERR-1] a change that may have happened was told as a failure" | enforced for every act (`act-door/tests/door/changes.rs`) | new |
 | R-ERR-2 | [errors.md 3.1](errors.md) | type (no default method), architecture test (no wildcard arm in an `impl FailureCode`) | "[R-ERR-2] class() has no arm for this variant: say who must act" | enforced (`atlas-contract/src/wrong_additions.rs`, `failure-enums.contract.test.ts`) | new |
 | R-ERR-3 | [errors.md 3.2](errors.md) | type (`Detail` bound), generated-and-compared | "[R-ERR-3] a failure field must be a Detail: use an id, a number, a closed enum or Label" | planned, the first failure whose sentence needs a value | new |
-| R-ERR-4 | [errors.md 3.3](errors.md) | suite (the dispatcher's suite checks every reply) | "[R-ERR-4] this reply has no request id: take it from the Ask" | planned, S10 | new |
+| R-ERR-4 | [errors.md 3.3](errors.md) | suite (the dispatcher's suite checks every reply) | "[R-ERR-4] this reply has no request id: take it from the Ask" | enforced (`act-door/src/catalogue/tests.rs`, `src-tauri/src/transports/page/tests.rs`) | new |
 | R-ERR-5 | [errors.md 4](errors.md) | type (`FailureCode`); review elsewhere, because the app crate still has commands that answer a text | "[R-ERR-5] a failure is an enum with …", from the compiler | enforced for the failure of an operation (`atlas-contract/src/failure.rs`); a function inside a crate is held by review | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |
 | R-ERR-7 | [errors.md 5](errors.md) | lint (Clippy with `-D warnings`) | Clippy's own message, then "[R-ERR-7] return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing` and `panic` (`src-tauri/Cargo.toml`); `expect` with its reason is held by review | all |
@@ -252,21 +252,21 @@ commit.
 | R-ERR-9 | [errors.md 6](errors.md) | withdrawn | withdrawn | withdrawn: the helper was never built; `unused_must_use` already makes a dropped `Result` a visible `let _ =` | none |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name | none: held by review | review | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S22 | new |
-| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | enforced for the sentences (`coded-failure-sentences.contract.test.ts`); the agent line planned, S17 | new |
-| R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S17 | all |
+| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | enforced for the sentences (`coded-failure-sentences.contract.test.ts`); the agent line planned, S17a | new |
+| R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S17a | all |
 
 ### Lifecycle ([lifecycle.md](lifecycle.md))
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-LIFE-1 | [lifecycle.md 2](lifecycle.md) | review: the order of a start is the order of the calls in `src-tauri/src/lib.rs`; a type for each stage was not built, and nothing has started in a wrong order | none: held by review | review | new |
-| R-LIFE-2 | [lifecycle.md 3](lifecycle.md) | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "[R-LIFE-2] this stage has no bound: give it one from quality-and-budgets.md" | enforced for acts and saves (`app_shell/act_door/tests.rs`) and for the end of all agents (`acp/session/agent_process/tests.rs`); planned: S17 (sockets), S20 (keepers), S22 (supervisors) | all |
+| R-LIFE-2 | [lifecycle.md 3](lifecycle.md) | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "[R-LIFE-2] this stage has no bound: give it one from quality-and-budgets.md" | enforced for acts and saves (`app_shell/act_door/tests.rs`) and for the end of all agents (`acp/session/agent_process/tests.rs`); planned: S17a (sockets), S20 (keepers), S22 (supervisors) | all |
 | R-LIFE-3 | [lifecycle.md 4](lifecycle.md) | review: a leftover is cleaned by the owner of its file, and which one is missing shows only in a crash | none: held by review | review | new |
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types` of the family lint file); type (`Start` has no defaults) | "[R-LIFE-5] a family crate may start a program of its own" | enforced for every crate but the app, by a planted one (`source-rules/tests/family_boundary.rs`); in the app crate held by review | new, then touched |
-| R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `source-rules/tests/structure_rules.rs`); `End` and the program that ignores TERM planned, S17 | new |
+| R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `source-rules/tests/structure_rules.rs`); `End` and the program that ignores TERM too (`acp/session/agent_process/tests.rs`, `acp/conversations/tests.rs`) | new |
 | R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | enforced for `starting` (`src-tauri/src/vault/operations/vault_activity_log_tests.rs`) and for an act's `app-closing` (`act-door/tests/door/quit.rs`) | new |
-| R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_end` again" | planned, S17 |  |
+| R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_end` again" | enforced for the act (`acp/session/agent_process/tests.rs`, `acp/conversations/tests.rs`) |  |
 
 ### Observability ([observability.md](observability.md))
 
@@ -275,7 +275,7 @@ commit.
 | R-OBS-1 | [observability.md 2](observability.md) | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "[R-OBS-1] use log_line!: free text may carry the person's data" | planned, the first service crate that writes a log line | new, then touched |
 | R-OBS-2 | [observability.md 3](observability.md) | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "[R-OBS-2] log line `lane-read-timed-out` is written per beat: lower it to debug or count it" | planned, the first service crate that writes a log line | new |
 | R-OBS-3 | [observability.md 4](observability.md) | withdrawn | withdrawn | withdrawn: stated by R-PERS-10; a log is a file that grows | none |
-| R-OBS-4 | [observability.md 5](observability.md) | suite (the page transport's, for a press) | "[R-OBS-4] this log line has no request id" | enforced for the presses of the page (`src-tauri/src/transports/page/tests/acts.rs`); a read and an offer log no id | new |
+| R-OBS-4 | [observability.md 5](observability.md) | suite (the page transport's) | "[R-OBS-4] this log line has no request id" | enforced for every ask of the page (`src-tauri/src/transports/page/tests.rs`, `page/tests/acts.rs`) | new |
 | R-OBS-5 | [observability.md 6](observability.md) | architecture test (no outbound host for counters: the outbound inventory test that exists), suite | "[R-OBS-5] counters stay on this computer: read them through diagnostics.counters" | enforced for "no export" (`outbound-inventory.contract.test.ts`); the counters and their query planned, the first slice that shows a person a count | all |
 | R-OBS-6 | [observability.md 2](observability.md) | type (no `LogValue` for text); a contract test greps the generated log-line list for a field named like text | "[R-OBS-6] this field is text: log an id Atlas made" | planned, the first service crate that writes a log line | new |
 
@@ -299,7 +299,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-STATE-1 | [crash-table.md 2](crash-table.md) | type (the supervisor can build a request id only from a `Reservation` the counters returned), suite (I15: a ledger with its failed-attempt lines removed still refuses the attempt past Q20) | "[R-STATE-1] this step has no reservation: call counters.reserve(step) and use the id it returns" | planned, S22 | new |
-| R-STATE-2 | [crash-table.md 3](crash-table.md) | suite T21: a crash after each step, then the same id is asked about, and the effect port reads at most one | that of T21 | planned, S10 | new |
+| R-STATE-2 | [crash-table.md 3](crash-table.md) | suite T21: a crash after each step, then the same id is asked about, and the effect port reads at most one | that of T21 | enforced (`src-tauri/src/act_crash_tests.rs`, `act-door/tests/door/log.rs`); a receipt a run acknowledges comes with S22 | new |
 | R-STATE-3 | [crash-table.md 3](crash-table.md) | type (`Reservation` is not rebuilt from a ledger line; only `counters.reserve` makes one, and it returns only a new id), suite (the scripted run) | "[R-STATE-3] a reserved id is asked about, never sent again: read its receipt" | planned, S22 | new |
 | R-STATE-4 | [crash-table.md 4](crash-table.md) | type (the line constructor takes the id), suite (a ledger with another id's "started" line resumes nothing) | "[R-STATE-4] this ledger line has no installation id: build it with Line::new" | planned, S22 | new |
 | R-STATE-5 | [crash-table.md 4](crash-table.md) | suite (one case per row of section 4) | "[R-STATE-5] the fold shows less than the counters: pause the run, do not continue" | planned, S22 | new |
@@ -325,7 +325,7 @@ commit.
 | R-PAGE-14 | [page-joint.md 7](page-joint.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
 | R-PAGE-15 | [page-joint.md 7](page-joint.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
 | R-PAGE-16 | [page-joint.md 9](page-joint.md) | suite | "[R-PAGE-16] two presses of one offer are one call" | enforced (`src/shared/lib/atlas-client/act.test.tsx`) | new |
-| R-PAGE-17 | [page-joint.md 9](page-joint.md) | suite | "[R-PAGE-17] `<act>`'s example offer does not render: an offer has one shape (acts.md 4)" | planned, S17 | new |
+| R-PAGE-17 | [page-joint.md 9](page-joint.md) | suite | "[R-PAGE-17] `<act>`'s example offer does not render: an offer has one shape (acts.md 4)" | planned, S17a | new |
 | R-PAGE-18 | [page-joint.md 9](page-joint.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
 | R-PAGE-19 | [page-joint.md 9](page-joint.md) | type; suite | "[R-PAGE-19] a press whose answer was lost is unknown" | enforced (`src/shared/lib/atlas-client/act.test.tsx`) | new |
 | R-PAGE-20 | [page-joint.md 9](page-joint.md) | architecture test | "[R-PAGE-20] a reload lost the open conversation: ask Rust with `agent_conversations`" | enforced (`src/features/acp-session/model/held/left-behind.test.ts`) | new |
@@ -394,10 +394,10 @@ commit.
 |---|---|---|---|---|---|
 | R-TURN-1 | [turn-engine.md 2.1](../turn-engine.md) | type (the state is private to the actor); suite: a late attachment | "[R-TURN-1] 7 from 3: only a published change may change the state" | enforced (the state is private to `turn-engine/src/actor.rs`; `turn-engine/src/conversation/tests/folding.rs`) | new |
 | R-TURN-2 | [turn-engine.md 2.1](../turn-engine.md) | suite: a planted panic in the actor (Q11) | "[R-TURN-2] a conversation outlived its task: let it go and end its agent" | enforced (`src-tauri/src/acp/conversations/tests.rs`) | new |
-| R-TURN-3 | [turn-engine.md 2.2](../turn-engine.md) | architecture test: no operation takes a raw line for an agent | "[R-TURN-3] operation `acp_send` passes a line from its caller to an agent: send an act, and let the engine compose the line" | planned, S17 | new |
+| R-TURN-3 | [turn-engine.md 2.2](../turn-engine.md) | architecture test: no operation takes a raw line for an agent | "[R-TURN-3] operation `acp_send` passes a line from its caller to an agent: send an act, and let the engine compose the line" | planned, S18 | new |
 | R-TURN-4 | [turn-engine.md 2.3](../turn-engine.md) | type (a `Mandate` has no setter but `narrow`; a proof holds the mandate it was judged under); verify refuses a `JudgedAllow` of an older revision; suite with a restart and a switch mid-turn | "[R-TURN-4] the mandate of an open turn grew: it may narrow, never widen" | enforced for a turn (`turn-judge/tests/turn_judge/turns.rs`, `turn-engine/src/actor/tests/taken_back.rs`); across a restart planned, S20 | new |
 | R-TURN-5 | [turn-engine.md 2.3](../turn-engine.md) | dependency check: what `turn-judge` depends on is a list | "[R-TURN-5] `turn-judge` depends on `machine-calls`: read the fact before the call and pass it in `JudgeFacts`" | enforced (`source-rules/tests/family_boundary.rs`) | new |
-| R-TURN-6 | [turn-engine.md 2.3](../turn-engine.md) | architecture test: only `turn-judge` reads a `Mandate`'s rules; type: only its `Allow` makes a `JudgedAllow`; S16's suite: a turn-socket `request_answer` is refused | "[R-TURN-6] `<arguments>`: a road decides for itself: ask the judge" | enforced (`turn-judge/tests/turn_judge/roads.rs`, `act-door/tests/door/proof.rs`); the turn socket's `request_answer`: S17 | new |
+| R-TURN-6 | [turn-engine.md 2.3](../turn-engine.md) | architecture test: only `turn-judge` reads a `Mandate`'s rules; type: only its `Allow` makes a `JudgedAllow`; S16's suite: a turn-socket `request_answer` is refused | "[R-TURN-6] `<arguments>`: a road decides for itself: ask the judge" | enforced (`turn-judge/tests/turn_judge/roads.rs`, `act-door/tests/door/proof.rs`); the turn socket's `request_answer`: S17a | new |
 | R-TURN-7 | [turn-engine.md 2.3](../turn-engine.md) | table test: each rule that allows on a known value, run on unknown | "[R-TURN-7] rule `vault-write` allowed with undo unknown: an unknown fact answers `AskPerson`" | enforced (`turn-judge/tests/turn_judge/rules.rs`) | new |
 | R-TURN-8 | [turn-engine.md 2.3](../turn-engine.md) | table test | "[R-TURN-8] a mandate chose a lasting allow: only the person chooses one" | enforced (`turn-judge/tests/turn_judge/rules.rs`) | new |
 | R-TURN-9 | [turn-engine.md 2.4](../turn-engine.md) | engine suite: a card stays open across a page reload and is answered once from either screen | "[R-TURN-9] a card was answered twice: the first answer stands" | enforced (`turn-engine/src/conversation/tests/questions.rs`; across a reload: `src/features/acp-session/model/held/left-behind.test.ts`) | new |
@@ -450,7 +450,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | I11 | [README.md 2](../README.md) | inventory test over every file the app process can write under app data | that of R-PERS-1 | enforced: the inventory (`source-rules/tests/app_files_inventory.rs`); that a start with empty app data gives the same facts is held by review | all |
 | I12 | [README.md 2](../README.md) | dependency check on the keeper's closure; its message list is a committed file with no domain word | "[I12] the keeper's closure includes `turn-engine`: a keeper holds handles, never rules" | planned, S20 | new |
 | I13 | [README.md 2](../README.md) | architecture test: `family_boundary.rs` | the existing check's own message (`family_boundary.rs` names the edge) | enforced (`family_boundary.rs`) | all |
-| I14 | [README.md 2](../README.md) | generated-and-compared: the authority table by caller kind, and the table of every act generated from it (T7) | that of T7 | planned, S17 | new |
+| I14 | [README.md 2](../README.md) | generated-and-compared: the authority table by caller kind, and the table of every act generated from it (T7) | that of T7 | planned, S17a | new |
 | I15 | [README.md 2](../README.md) | suite: a scripted planner asking for one attempt too many is refused, with no model; a ledger with its failed-attempt lines removed still refuses the fourth attempt | "[I15] the scripted planner's attempt past Q20 was admitted: the supervisor checks the limit from the counters" | planned, S22 | new |
 | I16 | [README.md 2](../README.md) | type: the only inbox constructor takes an overflow rule; a property test drops each single observation from each script | "[I16] a lost line counts as sent: say that it is unknown" | enforced for a conversation (`turn-engine/src/actor/tests/lost_answers.rs`); the property test waits for the first owner that folds observations | new |
 | I17 | [README.md 2](../README.md); for tests: [testing.md 5](testing.md) (R-TEST-6); the lint file: [conventions.md 5.2](conventions.md) (R-LINT-5) | lint: reading the time outside one module is refused; resolver tests own both clocks | that of R-LINT-5 (its clock-read line) | enforced for service crates by the clock lines of R-LINT-5; elsewhere held by review | new, then touched |
@@ -476,13 +476,13 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T4 | [ai-extension.md 6](../ai-extension.md) | generator test | "[T4] <the two files that share the name, or the summary's length>" | enforced (`source-rules/tests/structure_rules.rs`) | all |
 | T5 | [ai-extension.md 6](../ai-extension.md) | generated-and-compared | "[T5] <the command that rewrites the generated files>" | enforced (`operations/generated_types_tests.rs` of each domain, `atlas-contract/tests/generated_types.rs`) | all |
 | T6 | [ai-extension.md 6](../ai-extension.md) | architecture test: every type an operation reads, nested ones too | "[T6] `ListeningPortsInput` takes a field it does not know: add `deny_unknown_fields`" | enforced (`source-rules/tests/structure_rules.rs`) | all |
-| T7 | [ai-extension.md 6](../ai-extension.md) | generated-and-compared | "[T7] <the row to add, ready to paste>" | planned, S17 | all |
+| T7 | [ai-extension.md 6](../ai-extension.md) | generated-and-compared | "[T7] <the row to add, ready to paste>" | planned, S17a | all |
 | T8 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T8] `listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" | enforced (`source-rules/tests/structure_rules/operations.rs`, `feature_folders.rs`) | all |
-| T9 | [ai-extension.md 6](../ai-extension.md) | suite over each act's examples | "[T9] make it two calls: the caller must see the offer" | planned, S17 | all |
-| T10 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T10] <the slug and the file to add it to>" | planned, S17 | all |
-| T11 | [ai-extension.md 6](../ai-extension.md) | suite | "[T11] <the part and the case>" | planned, S17 | all |
+| T9 | [ai-extension.md 6](../ai-extension.md) | suite over each act's examples | "[T9] make it two calls: the caller must see the offer" | planned, S17a | all |
+| T10 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T10] <the slug and the file to add it to>" | planned, S17a | all |
+| T11 | [ai-extension.md 6](../ai-extension.md) | suite | "[T11] <the part and the case>" | enforced (`agent-programs/tests/every_program.rs`) | all |
 | T12 | [ai-extension.md 6](../ai-extension.md) | suite | "[T12] <the row and the golden>" | planned, S23 | all |
-| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] x.rs:7 names `claude`: ask the `Adapter`, and write it in the program's file of `agent-programs`" | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the rest planned, S17 | new, then touched |
+| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] x.rs:7 names `claude`: ask the `Adapter`, and write it in the program's file of `agent-programs`" | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); ratcheted for the app crate and the page, there too | new, then touched |
 | T14 | [ai-extension.md 6](../ai-extension.md) | suite (`playbook:check`) | "[T14] <the name and the nearest three real names>" | planned, S23 | all |
 | T15 | [ai-extension.md 6](../ai-extension.md) | suite | "[T15] <the extra file>" | enforced for `pnpm operation:new` (`scripts/catalogue/operation-new.test.mjs`); each later scaffold brings its own case | all |
 | T16 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T16] declare it as an operation: `pnpm operation:new`"; for one in `app_shell/`, "[T16] … is a new shell command" | enforced (`source-rules/tests/structure_rules.rs`) | all |
@@ -511,7 +511,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: a count of long files asks for splits by length; R-SIZE-1 is held by review | none |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the app's own logs of acts became one, that of the door; the two in a vault are public contracts and stay | none |
 | R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a committed list of names) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`source-rules/tests/structure_rules.rs`); a line that joins either is refused by the package check | all |
-| R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R12] lists of agent programs outside `agent-programs` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S17; from about 29 | all |
+| R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet | "[R12] [R-NAME-15] a program's name is used outside its adapter: …" | ratcheted, as a list of files and not a number (`agent-programs/tests/no_name_outside.rs`): 26 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |
 | R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the count held nothing by itself; the generated types refuse a wrong typed fake | none |

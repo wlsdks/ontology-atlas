@@ -21,6 +21,8 @@ pub(crate) mod title_bar;
 pub(crate) mod trash;
 #[cfg(target_os = "macos")]
 pub(crate) mod tray;
+#[cfg(any(target_os = "linux", test))]
+pub(crate) mod webkit_graphics;
 pub(crate) mod window;
 
 use std::path::Path;

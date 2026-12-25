@@ -20,11 +20,6 @@ use crate::acp::install::{cli, node};
 use crate::acp::isolation::{CurrentLogin, KeptSignIn, SignInWay};
 use crate::acp::launch::AcpLaunch;
 
-/// The runtimes Atlas sets up from nothing: it installs them and signs them in for the app's
-/// folder. Follows `SIGNS_IN_FOR_A_FOLDER` in `doctor.rs`, since a setup for an agent whose sign-in
-/// stays in the terminal would end on a press that cannot finish.
-pub(crate) const SETS_UP_IN_APP: &[&str] = &["claude-acp"];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum StepKind {
@@ -295,7 +290,8 @@ fn exe(name: &str) -> String {
 pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
     let unsupported = || InstallError::from(Reason::Unsupported);
     let runtime_id = inputs.runtime_id;
-    if !SETS_UP_IN_APP.contains(&runtime_id) {
+    // A setup for an agent whose sign-in stays in the terminal would end on a press that cannot finish.
+    if !agent_programs::signs_in_atlas(runtime_id) {
         return Err(unsupported());
     }
     let agent = crate::acp::registry::registry_agent(runtime_id).ok_or_else(unsupported)?;

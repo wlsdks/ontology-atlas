@@ -50,7 +50,8 @@ impl From<Standing> for ConversationStands {
 
 impl Operation for AgentConversations {
     const NAME: &'static str = "agent_conversations";
-    const SUMMARY: &'static str = "The conversations with agents that the app holds.";
+    const SUMMARY: &'static str =
+        "The conversations with agents that the app holds, but for those it is ending.";
 }
 
 impl Query for AgentConversations {
@@ -62,7 +63,8 @@ impl Query for AgentConversations {
 
 impl Answers<AgentConversations> for Conversations {
     fn answer(&self, _: AgentConversationsInput) -> Result<Vec<ConversationHeld>, Infallible> {
-        let held = self.all().into_iter().map(|held| {
+        let held = self.all().into_iter().filter(|held| !held.is_ending());
+        let held = held.map(|held| {
             let known = locked(&held.known);
             ConversationHeld {
                 conversation: held.id.clone(),

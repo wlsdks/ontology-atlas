@@ -1,4 +1,5 @@
 /** Wires the loaded vault into ACP without a user-written config. */
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { VAULT_MCP_SERVER_NAME, type McpServerLaunch } from '@/shared/config';
 import { isNotedCodeFolder, openedProjectOf, PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
 
@@ -16,14 +17,9 @@ export interface ExistingVaultMcpRegistration {
   validForCurrentVault: boolean;
 }
 
-/** The config file this runtime's CLI reads itself from the working folder; wiring there too would run our server twice. Only measured runtimes are listed: an unmeasured one could end with no tools. */
-const MEASURED_SELF_READ_SLOT: Readonly<Record<string, 'codex-config'>> = {
-  'codex-acp': 'codex-config',
-};
-
-export function vaultSelfReadSlot(runtimeId: string | null | undefined): 'codex-config' | null {
-  if (typeof runtimeId !== 'string') return null;
-  return MEASURED_SELF_READ_SLOT[runtimeId] ?? null;
+/** The config file this runtime's CLI reads itself from the working folder; wiring there too would run our server twice. Null for an unmeasured one too, which could end with no tools. */
+export function vaultSelfReadSlot(runtimeId: string | null | undefined) {
+  return AGENT_PROGRAMS.find(program => program.id === runtimeId)?.readsServersFrom ?? null;
 }
 
 /**
