@@ -1,10 +1,12 @@
 //! The reads and the fix edits that go without a card, in the cases the page's own rules had.
 
-use agent_writes::{
-    Arguments, Copies, HostedRequest, HostedVerdict, OpenedFolders, Placed, PlainCommand, ReadIn,
-    Review, ToolName, TurnRemovals, first_path,
-};
 use serde_json::{Value, json};
+use turn_judge::{
+    Allowed, Call, HostedCall, Narrowing, Placed, PlainCommand, ReadIn, Review, ToolName, Within,
+    first_path,
+};
+
+use crate::support::{allowed, mandate, placed};
 
 const FILE: &str = "/code/src/app.ts";
 const FOLDER: &str = "/code";
@@ -31,33 +33,32 @@ fn asked<'a>(tool: Option<&'a str>, kind: &'a str, placed: Placed, input: Value)
 }
 
 impl Asked<'_> {
-    fn verdict(&self) -> HostedVerdict {
+    fn verdict(&self) -> Option<Allowed> {
         self.verdict_beside(Some("atlas-vault"))
     }
 
-    fn verdict_beside(&self, atlas_server: Option<&str>) -> HostedVerdict {
-        let arguments: &Arguments = self.input.as_object().expect("arguments");
-        let request = HostedRequest {
+    fn verdict_beside(&self, atlas_server: Option<&str>) -> Option<Allowed> {
+        let arguments = self.input.as_object().expect("arguments");
+        let call = HostedCall {
             tool: self.tool,
             name_is: ToolName::Stated,
             kind: self.kind,
             review: self.review,
             path: first_path(arguments),
             listed: self.listed,
-            placed: self.placed,
             arguments,
             atlas_server,
-            organization_fits: None,
-            removals: TurnRemovals::Counted { so_far: 0 },
         };
-        let opened = OpenedFolders::new("/vault", None);
-        let by_place = request.goes_by_its_place();
-        by_place.unwrap_or_else(|| request.write_verdict(&opened, |_| Copies::EveryFile))
+        let mut mandate = mandate();
+        if self.placed == Placed::FixWorktree {
+            mandate.narrow(Narrowing::To(Within::FixWorktree));
+        }
+        allowed(&mandate, Call::Hosted(call), &placed(self.placed))
     }
 
     fn reads(&self) -> Option<ReadIn> {
-        match self.verdict() {
-            HostedVerdict::Reads { place } => Some(place),
+        match self.verdict()? {
+            Allowed::Reads { place } => Some(place),
             _ => None,
         }
     }
@@ -88,9 +89,9 @@ fn a_look_inside_the_open_folder_goes_and_anything_else_there_does_not() {
     assert_eq!(in_vault("fetch", note.clone()), None);
     let mut unknown = asked(None, "read", Placed::InVault, note.clone());
     unknown.kind = None;
-    assert_eq!(unknown.verdict(), HostedVerdict::Asks);
+    assert_eq!(unknown.verdict(), None);
     let outside = asked(None, "read", Placed::Elsewhere, note);
-    assert_eq!(outside.verdict(), HostedVerdict::Asks);
+    assert_eq!(outside.verdict(), None);
 }
 
 #[test]
@@ -190,7 +191,7 @@ fn a_plain_look_into_the_code_folder_goes() {
         Some(ReadIn::CodeFolder)
     );
     let request = asked(Some(tool), "other", Placed::CodeFolder, of_atlas);
-    assert_eq!(request.verdict_beside(None), HostedVerdict::Asks);
+    assert_eq!(request.verdict_beside(None), None);
 }
 
 #[test]
@@ -256,7 +257,7 @@ fn a_command_is_read_only_with_the_arguments_a_rule_knows() {
         Some(ReadIn::CodeFolder)
     );
     let unjudged = asked(Some("Bash"), "execute", Placed::Elsewhere, plain);
-    assert_eq!(unjudged.verdict(), HostedVerdict::Asks);
+    assert_eq!(unjudged.verdict(), None);
     for input in [
         json!({ "command": "ls /code", "run_in_background": true }),
         json!({ "command": "ls /code", "dangerouslyDisableSandbox": true }),
@@ -290,26 +291,26 @@ fn an_edit_that_lists_a_second_file_asks() {
         json!({ "file_path": NOTE }),
     );
     edit.listed = &[NOTE];
-    let goes = matches!(edit.verdict(), HostedVerdict::Applies { .. });
+    let goes = matches!(edit.verdict(), Some(Allowed::Applies { .. }));
     assert!(goes);
     edit.listed = &[NOTE, "/vault/sources/b.md"];
-    assert_eq!(edit.verdict(), HostedVerdict::Asks);
+    assert_eq!(edit.verdict(), None);
 }
 
 #[test]
 fn an_edit_in_the_fix_worktree_goes_when_the_request_names_one_file() {
     let edit = |input| asked(Some("Edit"), "edit", Placed::FixWorktree, input);
-    let goes = HostedVerdict::EditsFix {
+    let goes = Some(Allowed::EditsFix {
         target: "app.ts".to_string(),
-    };
+    });
     let mut named = edit(json!({ "file_path": FIX, "old_string": "a" }));
     named.listed = &[FIX];
     assert_eq!(named.verdict(), goes);
     named.listed = &[FIX, "/fix/repo/other.ts"];
-    assert_eq!(named.verdict(), HostedVerdict::Asks);
+    assert_eq!(named.verdict(), None);
     named.listed = &[];
     named.placed = Placed::Elsewhere;
-    assert_eq!(named.verdict(), HostedVerdict::Asks);
+    assert_eq!(named.verdict(), None);
     for input in [
         json!({ "file_path": FIX, "path": "/etc/hosts" }),
         json!({ "file_path": "/fix/../etc/hosts" }),
@@ -317,7 +318,7 @@ fn an_edit_in_the_fix_worktree_goes_when_the_request_names_one_file() {
         json!({}),
     ] {
         let told = input.to_string();
-        assert_eq!(edit(input).verdict(), HostedVerdict::Asks, "{told}");
+        assert_eq!(edit(input).verdict(), None, "{told}");
     }
     let of_a_server = asked(
         Some("mcp__files__write"),
@@ -325,5 +326,5 @@ fn an_edit_in_the_fix_worktree_goes_when_the_request_names_one_file() {
         Placed::FixWorktree,
         json!({ "path": FIX }),
     );
-    assert_eq!(of_a_server.verdict(), HostedVerdict::Asks);
+    assert_eq!(of_a_server.verdict(), None);
 }

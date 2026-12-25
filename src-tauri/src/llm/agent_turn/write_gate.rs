@@ -1,13 +1,17 @@
-//! What each tool call of a turn may do, asked of the one rule (`agent-writes`) with the facts the
+//! What each tool call of a turn may do, asked of the one rule (`turn-judge`) with the facts the
 //! app holds. The page is asked one thing, at the moment it counts: whether the person wants to be
 //! asked before every write. Its silence lets nothing pass.
 
 use std::time::Duration;
 
-use agent_writes::{Arguments, Asking, Because, ToolCall, Undo, WriteVerdict};
+use turn_judge::{
+    AgentRuns, Arguments, Asked, Asking, Because, BuiltInCall, Call, Fact, JudgeFacts, Known,
+    ListedAs, Mandate, Narrowing, Question, Request, StartedBy, TurnId, TurnStart, TurnTools, Undo,
+    Verdict, Work, judge, turns_on,
+};
 
 use super::notice::failure_code;
-use super::ordered_json::{self, Json};
+use super::ordered_json;
 use super::protocol::{AgentTurnEventBody, ToolGate, WaitsBecause};
 use super::rounds::{Gate, Tell};
 use super::tool_branches::{GateAnswer, GateQuestion};
@@ -72,41 +76,68 @@ impl<'a> WriteGate<'a> {
         self.page.wait_answer(self.questions, self.answer_within)
     }
 
+    /// Made anew for each call from the folders opened then; the setting is asked for apart.
+    fn mandate(&self) -> Mandate {
+        Mandate::new(TurnStart {
+            turn: TurnId {
+                conversation: self.conversation.to_string(),
+                // One gate serves one turn, and no proof leaves it.
+                turn: String::new(),
+            },
+            started_by: StartedBy::Person,
+            folders: self.folder_side.opened_folders(self.vault_path),
+            asking: Asking::ByTheRule,
+            work: Work::Changes,
+            tools: TurnTools::default(),
+        })
+    }
+
+    /// Narrows `mandate` when every write is asked about now. `None`: the turn was stopped.
+    fn obey_the_setting(&mut self, mandate: &mut Mandate, tell: &mut Tell<'_>) -> Option<()> {
+        if self.asking(tell)? == Asking::EveryWrite {
+            mandate.narrow(Narrowing::AskEveryWrite);
+        }
+        Some(())
+    }
+
     /// `None`: the turn was stopped.
-    fn write_verdict(&mut self, call: &ToolCall<'_>, tell: &mut Tell<'_>) -> Option<WriteVerdict> {
+    fn write_verdict(
+        &mut self,
+        mut mandate: Mandate,
+        call: BuiltInCall<'_>,
+        asked: Asked<'_>,
+        tell: &mut Tell<'_>,
+    ) -> Option<Verdict> {
         // A preview applies whatever the setting is: never.
-        let asking = if call.is_a_preview() {
-            Asking::EveryWrite
-        } else {
-            self.asking(tell)?
+        if !call.is_a_preview() {
+            self.obey_the_setting(&mut mandate, tell)?;
+        }
+        let request = Request {
+            question: Question::OfItsOwnTurn(asked),
+            call: Call::BuiltIn(call),
         };
-        let undo = self.undo.as_ref().map_or(Undo::NotReady, |_| Undo::Ready);
-        let verdict = call.write_verdict(asking, undo, |files| {
-            self.folder_side.copies_of(self.vault_path, files)
-        });
-        let Some(record) = self
-            .undo
-            .as_mut()
-            .filter(|_| verdict == WriteVerdict::Applies)
-        else {
+        let mut facts = JudgeFacts {
+            agent_runs: Known::Yes(AgentRuns::InTheVault),
+            undo: Known::Yes(self.undo.as_ref().map_or(Undo::NotReady, |_| Undo::Ready)),
+            ..JudgeFacts::UNREAD
+        };
+        if let Some(Fact::Copies(files)) = turns_on(&mandate, &request, &facts) {
+            facts.copies = Known::Yes(self.folder_side.copies_of(self.vault_path, &files));
+        }
+        let verdict = judge(Some(&mandate), &request, &facts);
+        let (Verdict::Allow(proof), Some(record)) = (&verdict, self.undo.as_mut()) else {
             return Some(verdict);
         };
         record.before_write();
         self.write = Write::Running;
         // Reading the folder takes a while, and the switch may have been turned on meanwhile.
-        match self.asking(tell)? {
-            Asking::ByTheRule => Some(WriteVerdict::Applies),
-            Asking::EveryWrite => {
-                self.landed();
-                Some(WriteVerdict::Waits(Because::AskEveryWrite))
-            }
+        self.obey_the_setting(&mut mandate, tell)?;
+        if !proof.is_stale(&mandate) {
+            return Some(verdict);
         }
+        self.landed();
+        Some(judge(Some(&mandate), &request, &facts))
     }
-}
-
-/// The arguments as the tool server reads them.
-fn arguments_of(args: &Json) -> Option<Arguments> {
-    serde_json::from_str(&ordered_json::to_text(args)).ok()
 }
 
 impl Gate for WriteGate<'_> {
@@ -129,31 +160,45 @@ impl Gate for WriteGate<'_> {
     }
 
     fn ask(&mut self, question: &GateQuestion<'_>, tell: &mut Tell<'_>) -> Option<GateAnswer> {
-        let Some(arguments) = arguments_of(question.args) else {
+        let shown = ordered_json::to_text(question.args);
+        // The arguments as the tool server reads them.
+        let Ok(arguments) = serde_json::from_str::<Arguments>(&shown) else {
             return Some(GateAnswer::refusing(question.gate));
         };
-        let opened = self.folder_side.opened_folders(self.vault_path);
-        let call = ToolCall {
+        let mandate = self.mandate();
+        let call = BuiltInCall {
             tool: question.name,
+            listed_as: match question.gate {
+                ToolGate::Read => ListedAs::Reads,
+                ToolGate::Write => ListedAs::Writes,
+            },
             arguments: &arguments,
-            opened: &opened,
+        };
+        let asked = Asked {
+            id: question.call_id,
+            shown: &shown,
         };
         if question.gate == ToolGate::Read {
+            let request = Request {
+                question: Question::OfItsOwnTurn(asked),
+                call: Call::BuiltIn(call),
+            };
+            let verdict = judge(Some(&mandate), &request, &JudgeFacts::UNREAD);
             return Some(GateAnswer::Read {
-                send: call.reads_opened_folders(),
+                send: matches!(verdict, Verdict::Allow(_)),
             });
         }
-        let may_preview = question.previews && call.may_preview();
-        let verdict = self.write_verdict(&call, tell)?;
-        if let WriteVerdict::Waits(because) = verdict {
+        let may_preview = question.previews && call.may_preview(&mandate);
+        let verdict = self.write_verdict(mandate, call, asked, tell)?;
+        if let Some(because) = waits_because(&verdict) {
             tell(AgentTurnEventBody::WriteWaits {
                 call_id: question.call_id.to_string(),
-                because: because.into(),
+                because,
                 files: call.written_files(),
             });
         }
         Some(GateAnswer::Write {
-            apply: verdict == WriteVerdict::Applies,
+            apply: matches!(verdict, Verdict::Allow(_)),
             may_preview,
         })
     }
@@ -168,13 +213,13 @@ impl Gate for WriteGate<'_> {
     }
 }
 
-impl From<Because> for WaitsBecause {
-    fn from(because: Because) -> Self {
-        match because {
-            Because::Policy => Self::Policy,
-            Because::AskEveryWrite => Self::AskEveryWrite,
-            Because::UndoNotReady => Self::UndoNotReady,
-        }
+/// What the card says of a write that does not go; `None` when it goes.
+const fn waits_because(verdict: &Verdict) -> Option<WaitsBecause> {
+    match verdict {
+        Verdict::Allow(_) => None,
+        Verdict::AskPerson(Because::AskEveryWrite) => Some(WaitsBecause::AskEveryWrite),
+        Verdict::AskPerson(Because::UndoNotReady { .. }) => Some(WaitsBecause::UndoNotReady),
+        Verdict::AskPerson(_) | Verdict::Refuse(_) => Some(WaitsBecause::Policy),
     }
 }
 

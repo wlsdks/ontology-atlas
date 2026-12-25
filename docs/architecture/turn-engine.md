@@ -121,12 +121,16 @@ and an update outside a turn is kept.
 The **judge** is one pure function:
 
 ```rust
-pub fn judge(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Verdict
-// Verdict: Allow(once) | Refuse(code) | AskPerson(card)
+pub fn judge(mandate: Option<&Mandate>, request: &Request, facts: &JudgeFacts) -> Verdict
+// Verdict: Allow(JudgedAllow) | Refuse(Refusal) | AskPerson(Because)
+pub fn turns_on(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Option<Fact>
 ```
 
-It lives in the rule crate `turn-judge` and grows from `permission_verdict.rs`, which already
-answers the file-path part in Rust. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
+**Built on 2026-12-25** as the rule crate `turn-judge`, which took in the crate `agent-writes`. Its caller
+reads a fact only once `turns_on` names it, from the same rules, so a request that is held anyway costs no
+look at the disk. Both roads of today ask it: the operation `agent_request_verdict`, whose mandate is the
+widest of its session because the page still holds the turn, its setting and its undo, and the built-in
+agent's loop, which makes a mandate for each call. No turn keeps one yet; the conversation actor will. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
 actor before the call. So every rule is a table test, and the same function answers for the
 protocol runner, the API runner and a run's task agents (invariant I8).
 

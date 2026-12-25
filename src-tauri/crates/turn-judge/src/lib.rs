@@ -1,6 +1,7 @@
-//! Whether one read or write an agent asks for in a vault goes without a card, for the built-in agent
-//! and the hosted ones. It reads no disk and fails closed: a field it cannot read, a tool or a kind it
-//! does not know, and the person is asked. [`tool_table`] has the one line of each tool.
+//! Whether what an agent asks for goes this one time, is refused or waits for the person: [`judge`],
+//! asked with the mandate of the turn and the facts its holder read. It reads nothing itself and
+//! fails closed: a field it cannot read, a tool or a kind it does not know, a fact nobody can tell,
+//! and nothing goes. [`tool_table`] has the one line of each tool.
 
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
@@ -9,19 +10,27 @@ mod built_in;
 mod facts;
 mod file_filter;
 mod hosted;
+mod judge;
+mod mandate;
 mod opened_folders;
+mod question;
 mod tool_table;
+mod verdict;
 mod written_files;
 
-pub use built_in::{Because, ToolCall, WriteVerdict};
-pub use facts::{Asking, Copies, Undo};
+pub use actor_kit::Known;
+pub use built_in::{BuiltInCall, ListedAs};
+pub use facts::{AgentRuns, CardSlot, Copies, Fact, JudgeFacts, Placed, TurnRemovals, Undo};
 pub use file_filter::{SECRET_FRAGMENTS, SECRET_WORDS};
-pub use hosted::{
-    HostedRequest, HostedVerdict, Placed, PlainCommand, REMOVALS_WITHOUT_CARD, ReadIn, Review,
-    ToolName, TurnRemovals,
+pub use hosted::{HostedCall, PlainCommand, Review, ToolName};
+pub use judge::{Call, REMOVALS_WITHOUT_CARD, Request, judge, turns_on};
+pub use mandate::{
+    Asking, Mandate, Narrowing, Revision, StartedBy, TurnId, TurnStart, TurnTools, Within, Work,
 };
 pub use opened_folders::OpenedFolders;
+pub use question::{Answers, Asked, Offered, OptionKind, Question, ShownHash};
 pub use tool_table::Arguments;
+pub use verdict::{Allowed, Because, JudgedAllow, ReadIn, Refusal, Verdict, WithUndo};
 
 use serde_json::Value;
 

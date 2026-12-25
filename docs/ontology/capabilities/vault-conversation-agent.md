@@ -15,7 +15,7 @@ dependencies: [elements/agent-tool-catalog, elements/llm-provider-adapter]
 
 Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.
 
-An in-vault Markdown write applies at once when the turn's undo copy exists and Ask before every write is off; any other write waits on one card showing the server's preview or the exact arguments (`src-tauri/crates/agent-writes/src/built_in.rs:L40-L64`).
+An in-vault Markdown write applies at once when the turn's undo copy exists and Ask before every write is off; any other write waits on one card showing the server's preview or the exact arguments (`src-tauri/crates/turn-judge/src/judge.rs:L181-L214`).
 
 A running turn goes on when the person leaves the map; leaving or unlisting the folder, clearing the key or pressing Stop ends it.
 

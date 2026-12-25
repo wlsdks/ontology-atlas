@@ -1,10 +1,12 @@
 use std::time::Duration;
 
-use agent_writes::{
-    Arguments, HostedRequest, HostedVerdict, OpenedFolders, PlainCommand, Review, ToolName,
-    TurnRemovals, first_path,
-};
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
+use turn_judge::{
+    AgentRuns, Allowed, Arguments, Asking, Because, Call, Fact, HostedCall, JudgeFacts, Known,
+    Mandate, Narrowing, OpenedFolders, PlainCommand, Question, ReadIn, Request, Review, StartedBy,
+    ToolName, TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path,
+    judge, turns_on,
+};
 
 use crate::acp::session::hosted_agents::HostedAgents;
 use crate::vault::asked_vault::{AskedVault, VaultRefused};
@@ -42,6 +44,68 @@ pub(crate) struct AgentRequestVerdictInput {
     removals: TurnRemovals,
 }
 
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum HostedVerdict {
+    Asks,
+    /// It changes nothing, so it goes whatever the setting.
+    Reads {
+        place: ReadIn,
+    },
+    /// An edit in the fix's own worktree. It goes by the setting and needs no undo of the turn:
+    /// deleting the worktree takes it back.
+    EditsFix {
+        target: String,
+    },
+    /// It would apply, and the turn has removed as many as go without a card.
+    AsksOverBudget {
+        target: String,
+        removes: String,
+    },
+    Applies {
+        /// What the conversation says was applied.
+        target: String,
+        /// The concept a confirmed removal deletes, which counts against the turn.
+        removes: Option<String>,
+    },
+}
+
+impl From<Verdict> for HostedVerdict {
+    fn from(verdict: Verdict) -> Self {
+        match verdict {
+            Verdict::Allow(proof) => match proof.into_allowed() {
+                Allowed::Reads { place } => Self::Reads { place },
+                Allowed::EditsFix { target } => Self::EditsFix { target },
+                Allowed::Applies { target, removes } => Self::Applies { target, removes },
+            },
+            Verdict::AskPerson(Because::OverBudget { target, removes }) => {
+                Self::AsksOverBudget { target, removes }
+            }
+            Verdict::AskPerson(_) | Verdict::Refuse(_) => Self::Asks,
+        }
+    }
+}
+
+/// A turn as the page knows it: it holds the turn, and lays its setting, its mode and its undo over
+/// the answer. So the mandate here is the widest one of `session`.
+fn mandate_of(session: &str, folders: OpenedFolders, agents: &HostedAgents) -> Mandate {
+    let mut mandate = Mandate::new(TurnStart {
+        turn: TurnId {
+            conversation: session.to_string(),
+            turn: String::new(),
+        },
+        started_by: StartedBy::Person,
+        folders,
+        asking: Asking::ByTheRule,
+        work: Work::Changes,
+        tools: TurnTools::default(),
+    });
+    if agents.works_on_a_fix(session) {
+        mandate.narrow(Narrowing::To(Within::FixWorktree));
+    }
+    mandate
+}
+
 impl Operation for AgentRequestVerdict {
     const NAME: &'static str = "agent_request_verdict";
     const SUMMARY: &'static str =
@@ -76,30 +140,43 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
             None => self.places(session, path),
         };
         let listed: Vec<&str> = asked.listed.as_slice().iter().map(Text::as_str).collect();
-        let request = HostedRequest {
-            tool: asked.tool.as_ref().map(Text::as_str),
-            name_is: asked.name_is,
-            kind,
-            review: asked.review,
-            path,
-            listed: &listed,
-            placed,
-            arguments: &arguments,
-            atlas_server: asked.atlas_server.as_ref().map(Text::as_str),
-            organization_fits: asked.organization_fits.as_ref().map(Text::as_str),
-            removals: asked.removals,
+        let request = Request {
+            question: Question::HeldByThePage,
+            call: Call::Hosted(HostedCall {
+                tool: asked.tool.as_ref().map(Text::as_str),
+                name_is: asked.name_is,
+                kind,
+                review: asked.review,
+                path,
+                listed: &listed,
+                arguments: &arguments,
+                atlas_server: asked.atlas_server.as_ref().map(Text::as_str),
+            }),
+        };
+        let named = asked.vault_path.as_named();
+        let mut mandate = mandate_of(session, OpenedFolders::new(named, None), self);
+        let mut facts = JudgeFacts {
+            place: Known::Yes(placed),
+            undo: Known::Yes(Undo::Ready),
+            organization_fits: Known::Yes(asked.organization_fits.as_ref().map(Text::as_str)),
+            removals: Known::Yes(asked.removals),
+            ..JudgeFacts::UNREAD
         };
         // A fix works in a folder nobody opened, so the vault is looked at for a write alone.
-        if let Some(verdict) = request.goes_by_its_place() {
-            return Ok(verdict);
+        if turns_on(&mandate, &request, &facts) == Some(Fact::AgentRuns) {
+            let vault = asked.vault_path.granted().map_err(Halt::Refused)?;
+            let project = opened_project(named);
+            mandate = mandate_of(session, OpenedFolders::new(named, project.as_deref()), self);
+            facts.agent_runs = Known::Yes(if self.runs_in(session, &vault) {
+                AgentRuns::InTheVault
+            } else {
+                AgentRuns::InAnotherFolder
+            });
         }
-        let vault = asked.vault_path.granted().map_err(Halt::Refused)?;
-        if !self.runs_in(session, &vault) {
-            return Ok(HostedVerdict::Asks);
+        if let Some(Fact::Copies(files)) = turns_on(&mandate, &request, &facts) {
+            facts.copies = Known::Yes(copies_of(named, &files));
         }
-        let named = asked.vault_path.as_named();
-        let opened = OpenedFolders::new(named, opened_project(named).as_deref());
-        Ok(request.write_verdict(&opened, |file| copies_of(named, &[file])))
+        Ok(judge(Some(&mandate), &request, &facts).into())
     }
 }
 

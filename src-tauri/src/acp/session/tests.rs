@@ -785,7 +785,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
             "bound-session",
             vault.join("inside.md").to_str()
         ),
-        agent_writes::Placed::InVault
+        turn_judge::Placed::InVault
     );
     assert_eq!(
         place_in_session(
@@ -794,7 +794,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
             "bound-session",
             outside.to_str()
         ),
-        agent_writes::Placed::Elsewhere
+        turn_judge::Placed::Elsewhere
     );
     assert_eq!(
         place_in_session(
@@ -803,7 +803,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
             "caller-invented-session",
             outside.to_str()
         ),
-        agent_writes::Placed::Elsewhere,
+        turn_judge::Placed::Elsewhere,
         "an unregistered session must not auto-allow any path"
     );
 }
@@ -811,7 +811,7 @@ fn a_path_is_placed_by_the_registered_session_root_and_nowhere_for_an_unknown_se
 #[test]
 fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
     use acp::session::fix_scope::fixture::FixFixture;
-    use agent_writes::Placed;
+    use turn_judge::Placed;
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions
@@ -843,7 +843,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
 #[test]
 fn a_session_without_a_fix_never_gets_the_fix_verdict() {
     use acp::session::fix_scope::fixture::FixFixture;
-    use agent_writes::Placed;
+    use turn_judge::Placed;
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions

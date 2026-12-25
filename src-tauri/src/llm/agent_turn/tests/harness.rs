@@ -8,9 +8,9 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use agent_writes::Asking;
 use serde_json::Value;
 use tauri::ipc::{Channel, InvokeResponseBody};
+use turn_judge::Asking;
 
 use super::super::command::{Deps, answer_gate, drive};
 use super::super::golden_tests::{

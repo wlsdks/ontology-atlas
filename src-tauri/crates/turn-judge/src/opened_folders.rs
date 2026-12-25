@@ -31,6 +31,13 @@ impl OpenedFolders {
             .chain(project.filter(|project| !project.is_empty()))
     }
 
+    /// The names `path` has below the vault as they are written; `None` when it is not below it.
+    pub(crate) fn names_below_the_vault<'a>(&self, path: &'a str) -> Option<Vec<&'a str>> {
+        let root = Some(without_end(&self.vault)).filter(|root| !root.is_empty())?;
+        let rest = below(root, path)?;
+        Some(parts(rest).filter(|name| !name.is_empty()).collect())
+    }
+
     /// Whether `path` is one of the folders themselves. A folder inside one is not: a link could
     /// lead out of it.
     pub(crate) fn is_one(&self, path: &str) -> bool {
