@@ -489,6 +489,9 @@ export function useAcpSession({
   const isSetBackRef = useRef(false);
   /** The mode a person's own choice is being set to. */
   const chosenModeRef = useRef<string | null>(null);
+  const choosingModeRef = useRef<Promise<void> | null>(null);
+  /** The person's choice of a mode while the agent has not taken it: until then the mode it is in proves nothing. */
+  const untilModeChosen = useCallback(() => (readAskBeforeEveryWrite() ? choosingModeRef.current : null), []);
   /** Nothing has been said in the conversation yet. */
   const isNewChatRef = useRef(false);
   /** The agent did not take an asking mode since the last request that reached it. */
@@ -1040,16 +1043,26 @@ export function useAcpSession({
     if (!client || !sessionId) return;
     changingModeRef.current += 1;
     chosenModeRef.current = modeId;
+    const choose = async () => {
+      try {
+        const isTaken = await client.setMode(sessionId, modeId);
+        if (clientRef.current !== client || sessionIdRef.current !== sessionId) return;
+        const now = client.modeOf(sessionId);
+        if (now !== null) setChoices((previous) => applyCurrentMode(previous, now));
+        if (isTaken && now === modeId && rememberChoices) rememberSeenMode(sessionId, modeId);
+      } finally {
+        changingModeRef.current -= 1;
+        if (chosenModeRef.current === modeId) chosenModeRef.current = null;
+      }
+    };
+    const choosing = choose();
+    choosingModeRef.current = choosing;
     try {
-      const isTaken = await client.setMode(sessionId, modeId);
-      if (clientRef.current !== client || sessionIdRef.current !== sessionId) return;
-      const now = client.modeOf(sessionId);
-      if (now !== null) setChoices((previous) => applyCurrentMode(previous, now));
-      if (isTaken && now === modeId && rememberChoices) rememberSeenMode(sessionId, modeId);
+      await choosing;
     } finally {
-      changingModeRef.current -= 1;
-      if (chosenModeRef.current === modeId) chosenModeRef.current = null;
+      if (choosingModeRef.current === choosing) choosingModeRef.current = null;
     }
+    if (clientRef.current !== client || sessionIdRef.current !== sessionId) return;
     // Asking may have been switched on while the agent changed.
     void holdAskingMode();
   }, [holdAskingMode, rememberChoices, setChoices]);
@@ -1093,12 +1106,13 @@ export function useAcpSession({
     finishTurn,
     untilAtRest,
     holdAskingMode,
+    untilModeChosen,
     isAskingNow,
     modeFailure,
     onPrompted,
     setStatusTracked,
     setApprovedOntologyWriteTracked,
-  }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, isAskingNow, keepDiagnostic, markEndedEarly, modeFailure, noteTurnUpdate, onPrompted, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, vaultRoot]);
+  }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, isAskingNow, keepDiagnostic, markEndedEarly, modeFailure, noteTurnUpdate, onPrompted, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, untilModeChosen, vaultRoot]);
   /**
    * Whether every write is to ask and the running program would not, or Rust did not say. A setting
    * switched on after an allow, and a file that another program wrote, both leave one so.

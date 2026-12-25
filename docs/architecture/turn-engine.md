@@ -350,7 +350,8 @@ A program that leaves the asking mode is set back once in a request. If it refus
 been written. Which mode asks is the adapter's knowledge, judged on its own list with its kinds: a mode
 nobody has checked, one that is not on the list and an id listed twice count as ones that may not ask.
 A program that states no modes counts as asking only where its adapter was recorded to ask, never where
-nothing is known of it.
+nothing is known of it. A request also waits for a mode that the person chose and the program has not
+taken yet, for until then the mode it last told proves nothing.
 
 **What each program keeps of an allow given for good**, measured 2026-12-25 on one Mac, once each, with the two
 pinned versions. "Asks again" is a request for the very same step:

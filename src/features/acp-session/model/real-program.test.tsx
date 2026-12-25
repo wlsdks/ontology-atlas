@@ -593,6 +593,23 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     expect(chat.current.writesWithoutCard).toBe(false);
   });
 
+  it('sends no request while a chosen mode is on its way, and leaves an unchecked one first', async () => {
+    program.openResult = openedWith('default', [MANUAL, { id: 'turbo', name: 'Turbo' }]);
+    const { chat } = await opened({ rememberChoices: true });
+    let answer: () => void = () => undefined;
+    program.onSetMode = (id, modeId) => { answer = () => { program.hear?.(movedTo(modeId)); program.hear?.(taken(id)); }; };
+    act(() => { void chat.current.chooseMode('turbo'); });
+    act(() => { writeAskBeforeEveryWrite(true); });
+    program.onSetMode = null;
+    program.sent = [];
+    await act(async () => { void chat.current.send('Go.'); });
+    await waitFor(() => expect(chat.current.status).toBe('thinking'));
+    expect(methods()).toEqual([]);
+    await act(async () => { answer(); });
+    await waitFor(() => expect(prompts()).toBe(1));
+    expect(methods()).toEqual(['session/set_mode default', 'session/prompt']);
+  });
+
   it('takes the one that may not ask of two modes the program names at once', async () => {
     program.openedIn = 'default';
     writeAskBeforeEveryWrite(true);
