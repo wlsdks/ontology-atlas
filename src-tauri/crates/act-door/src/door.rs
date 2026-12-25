@@ -10,7 +10,7 @@ use std::time::Instant;
 use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
-use crate::act_log::{ActLog, BegunBy, LineFollows, Unended};
+use crate::act_log::{ActLog, BegunBy, LineFollows, Receipt, Unended};
 use crate::{Claim, Drained, EffectOf, Failure, Offered, Performs, PerformsProven, Turn, Turns};
 use caught::{Targets, let_go};
 use changes::{Ended, OnStep, make_changes};
@@ -218,7 +218,12 @@ impl Door {
     ) -> Result<Arc<[Ended]>, Failure> {
         let pressed_at = Instant::now();
         self.forget_the_old(pressed_at);
-        let found = self.desk().take(act, id, pressed_at)?;
+        // Not under the desk's lock, which nobody holds while a disk is asked.
+        let found = self.desk().take(act, id, pressed_at);
+        let found = match found {
+            Err(DoorCode::OfferExpired) => return Err(self.receipt_of(id)?.into()),
+            found => found?,
+        };
         let answer = match found {
             Found::Begun(answer) => answer,
             Found::Begins { offer, answer } => {
@@ -231,6 +236,16 @@ impl Door {
             }
         };
         Ok(answer.wait().clone()?)
+    }
+
+    /// What is known of a request that is on the desk no more.
+    fn receipt_of(&self, id: OfferId) -> Result<DoorCode, Failure> {
+        let receipt = self.with_log(|log| Ok(log.receipt(id)))?;
+        Ok(match receipt {
+            Some(Receipt::Ended) => DoorCode::ActOnRecord,
+            Some(Receipt::CannotTell) => DoorCode::ActCutOff,
+            None => DoorCode::OfferExpired,
+        })
     }
 
     fn run(&self, id: OfferId, offer: Offer, turn: Turn, on_step: &OnStep) {

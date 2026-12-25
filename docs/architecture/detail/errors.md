@@ -160,7 +160,7 @@ pub enum Outcome<F> {
 |---|---|---|---|---|
 | `invalid` | the caller: change the input | no | never | `unknown-operation`, `invalid-input`, `request-id-reused` |
 | `not-allowed` | the person: grant something; or nobody, ever | no | never | `not-allowed` |
-| `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `tool-changed` |
+| `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `act-on-record`, `act-cut-off`, `tool-changed` |
 | `superseded` | nobody: a newer request answers instead | no | never | `superseded` |
 | `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `act-busy`, `deadline-passed`, `starting` |
 | `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record`, `cannot-lock-record`, `another-atlas`, `app-closing` |

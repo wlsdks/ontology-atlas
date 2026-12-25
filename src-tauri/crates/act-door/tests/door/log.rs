@@ -127,6 +127,44 @@ fn a_door_without_a_place_for_its_log_offers_and_carries_out_nothing() {
     assert_eq!(atlas.effects(), 0);
 }
 
+/// [R-STATE-2] The three things the next Atlas can hold of a request, each asked by its own id.
+#[test]
+fn the_next_atlas_has_a_receipt_of_every_request_in_its_log_and_does_none_again() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let [made, refused] = [(); 2].map(|()| atlas.offer(1, "add"));
+    assert_eq!(endings(atlas.pressed(&made)), ["done"]);
+    atlas.world.change_the_number();
+    assert_eq!(endings(atlas.pressed(&refused)), ["target-changed"]);
+    let unsure = atlas.offer(1, "cannot-tell");
+    assert_eq!(endings(atlas.pressed(&unsure)), ["unknown"]);
+    let cut_off = atlas.offer(1, "add");
+    {
+        let _full = FaultRun::under(&log_of(&data), 3, Fault::DiskFull);
+        assert_eq!(endings(atlas.pressed(&cut_off)), ["done"]);
+    }
+    let effects = atlas.effects();
+    let no_request = json!({ "act": "probe_act", "id": "00000000-0000-4000-8000-000000000000" });
+    drop(atlas);
+
+    let next = Atlas::over(data.path());
+    for (offer, receipt) in [
+        (&made, "act-on-record"),
+        (&refused, "act-on-record"),
+        (&unsure, "act-cut-off"),
+        (&cut_off, "act-cut-off"),
+        (&no_request, "offer-expired"),
+    ] {
+        assert_eq!(next.pressed(offer), Err(receipt), "[R-STATE-2] {offer}");
+    }
+    let line = next.door.unended().unwrap().remove(0);
+    next.door.seen(&line.id, line.n).unwrap();
+    drop(next);
+    let next = Atlas::over(data.path());
+    assert_eq!(next.pressed(&cut_off), Err("act-cut-off"), "seen, not told");
+    assert_eq!(next.effects(), effects, "nothing was done a second time");
+}
+
 #[test]
 fn a_target_the_disk_refused_is_never_begun_by_the_same_press() {
     let data = tempfile::tempdir().unwrap();

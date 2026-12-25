@@ -1,8 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use super::{BegunBy, FORMAT, Unended};
+use super::{BegunBy, FORMAT, Receipt, SEEN, UNKNOWN, Unended};
+use crate::door::OfferId;
 
 type Change<'a> = (&'a str, u64);
 
@@ -33,6 +34,23 @@ impl<'a> HeldLines<'a> {
         let ended = self.ended();
         let lines = self.0.iter().filter(|line| line.is_unended(&ended));
         lines.filter_map(HeldLine::as_unended).collect()
+    }
+
+    pub(super) fn receipts(&self) -> HashMap<OfferId, Receipt> {
+        let ended = self.ended();
+        let mut receipts = HashMap::new();
+        for line in &self.0 {
+            let Some(id) = line.change().and_then(|(id, _)| OfferId::parse(id)) else {
+                continue;
+            };
+            let ending = line.says("became").and_then(Value::as_str);
+            let is_open = line.is_unended(&ended) || matches!(ending, Some(SEEN | UNKNOWN));
+            let receipt = receipts.entry(id).or_insert(Receipt::Ended);
+            if is_open {
+                *receipt = Receipt::CannotTell;
+            }
+        }
+        receipts
     }
 
     /// The newest lines that fit in `bytes`, of which those a judge began take at most `judged`, and

@@ -299,7 +299,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-STATE-1 | [crash-table.md 2](crash-table.md) | type (the supervisor can build a request id only from a `Reservation` the counters returned), suite (I15: a ledger with its failed-attempt lines removed still refuses the attempt past Q20) | "[R-STATE-1] this step has no reservation: call counters.reserve(step) and use the id it returns" | planned, S22 | new |
-| R-STATE-2 | [crash-table.md 3](crash-table.md) | suite T21: a crash after each step, then the same id is asked about, and the effect port reads at most one | that of T21 | planned, S10 | new |
+| R-STATE-2 | [crash-table.md 3](crash-table.md) | suite T21: a crash after each step, then the same id is asked about, and the effect port reads at most one | that of T21 | enforced (`src-tauri/src/act_crash_tests.rs`, `act-door/tests/door/log.rs`); a receipt a run acknowledges comes with S22 | new |
 | R-STATE-3 | [crash-table.md 3](crash-table.md) | type (`Reservation` is not rebuilt from a ledger line; only `counters.reserve` makes one, and it returns only a new id), suite (the scripted run) | "[R-STATE-3] a reserved id is asked about, never sent again: read its receipt" | planned, S22 | new |
 | R-STATE-4 | [crash-table.md 4](crash-table.md) | type (the line constructor takes the id), suite (a ledger with another id's "started" line resumes nothing) | "[R-STATE-4] this ledger line has no installation id: build it with Line::new" | planned, S22 | new |
 | R-STATE-5 | [crash-table.md 4](crash-table.md) | suite (one case per row of section 4) | "[R-STATE-5] the fold shows less than the counters: pause the run, do not continue" | planned, S22 | new |

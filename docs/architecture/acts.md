@@ -181,6 +181,8 @@ One kind of act goes on where step 1 finds the disk full, and has one line after
   answer, so there is no id of the page's own, no hash of the input and no `request-id-reused`. An
   answer is kept for ten minutes after its press ended. An answer that was forgotten and an offer that
   ran out read the same, `offer-expired`, so its sentence never says that nothing was changed.
+  A request that an earlier Atlas was pressed for reads otherwise, by what the log says of it:
+  `act-on-record` where each change it began has its ending, `act-cut-off` where nobody can tell.
 - **A press belongs to the door, not to its caller.** It runs on a blocking thread that goes on when the
   caller goes away (C6).
 - **Claims.** A press takes all the claims of its offer or none, and gives them back however it ends, a

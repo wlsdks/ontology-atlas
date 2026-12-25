@@ -123,8 +123,7 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38 | |
-| built in part | S10 | S10: R-ERR-4, R-STATE-2 |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38 | |
 | not started | S17, S18, S39, S40, S41 | |
 | held | S20, S21, S22, S23 | |
 | refused | S07, S08 | |
@@ -1584,3 +1583,10 @@ pass the door (S10).
     before, the app's tests would have reached the person's own keychain once the store stood in another crate.
   - The size rule waits for the first crate that is over it: this one is not.
   - The owner decides on S40 from the measured times.
+- 2026-12-25: S10 is built whole.
+  - Each ask has an id that its transport's mint makes, and a failure cannot be told to a caller without it.
+  - At its start the door keeps what its log says of every request. Pressed again, one an earlier Atlas had is
+    answered `act-on-record` where every change has its ending, and `act-cut-off` where nobody can tell. It used
+    to be `offer-expired`, which reads as if nothing had begun. The page takes both as unknown, never as refused.
+  - The answer itself is not kept across a restart: the log holds the word of an ending and none of what a
+    receipt would show.
