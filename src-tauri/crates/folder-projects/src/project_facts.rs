@@ -72,8 +72,9 @@ fn read_git<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64, read: &mut Read)
     if let Some(says) = log_in(disk, git, now_ms) {
         read.worked = says.worked;
         read.signs.mark = says.mark;
+    } else {
+        read.signs.is_unread = !has_no_log(disk, git);
     }
-    read.signs.is_unread = read.signs.mark.is_none() && !has_no_log(disk, git);
     let settings = below(git, "config");
     if let Ok(ends) = disk.ends(&settings, HEAD_BYTES + TAIL_BYTES, 0) {
         read.signs.addresses = addresses_in(&ends.head);
@@ -96,14 +97,7 @@ fn has_no_log<D: Disk + ?Sized>(disk: &D, git: &str) -> bool {
     let (logs, log) = (below(git, "logs"), below(git, "logs/HEAD"));
     match disk.kind_at(&logs) {
         Ok(None) => true,
-        Ok(Some(EntryKind::Directory)) => match disk.kind_at(&log) {
-            Ok(None) => true,
-            Ok(Some(EntryKind::File)) => {
-                let ends = disk.ends(&log, HEAD_BYTES, 0);
-                ends.is_ok_and(|ends| ends.head.is_empty())
-            }
-            _ => false,
-        },
+        Ok(Some(EntryKind::Directory)) => matches!(disk.kind_at(&log), Ok(None)),
         _ => false,
     }
 }

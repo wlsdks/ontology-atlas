@@ -4,6 +4,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use folder_answers::picked_folder::MAP_PLACES;
 use folder_projects::{Desk, NotForgotten};
 
 use super::grants::{keep_chosen_project, place_of};
@@ -19,9 +20,10 @@ pub(super) fn forget(
     forget_history: impl Fn(&Path) -> io::Result<()>,
 ) -> Result<(), String> {
     let taken = desk.forget(Path::new(root_path), |leaving| {
+        let folders_of_choices = leaving.other_folders.as_deref();
         let staying = Staying {
             rows,
-            folders_of_choices: &leaving.other_folders,
+            folders_of_choices,
             chosen: &leaving.elsewhere,
         };
         let forget = |folder: &str, known| forget_folder(folder, &staying, known, &forget_history);
@@ -30,18 +32,19 @@ pub(super) fn forget(
         };
         let rows: Vec<PathBuf> = rows.iter().map(|row| place_of(Path::new(row))).collect();
         for project in projects {
-            keep_rows_in(project, &rows, &leaving.other_folders);
-            forget(&project.to_string_lossy(), Known::Chosen)?;
+            keep_rows_in(project, &rows, folders_of_choices.unwrap_or_default());
         }
-        for place in leaving
-            .former
-            .iter()
-            .filter(|place| !projects.contains(place))
-        {
+        for place in projects.iter().chain(&leaving.former) {
+            // A project is open by its map, so what Atlas keeps is under that place too.
+            let is_elsewhere = leaving.elsewhere.contains(place);
+            let maps = (!is_elsewhere).then(|| MAP_PLACES.map(|map| place.join(map)));
+            for map in maps.into_iter().flatten() {
+                forget(&map.to_string_lossy(), Known::Chosen)?;
+            }
             forget(&place.to_string_lossy(), Known::Chosen)?;
         }
         // Only its projects were granted, unless the person also opened it as one.
-        forget(root_path, Known::ByItsGrant).or_else(|why| {
+        forget(root_path, Known::ByItsChoice).or_else(|why| {
             let was_not_granted = why.starts_with(PERMISSION_NOT_FOUND);
             was_not_granted.then_some(()).ok_or(why)
         })
@@ -387,5 +390,99 @@ mod tests {
         assert!(refused.unwrap_err().starts_with(PERMISSION_NOT_FOUND));
         assert!(desk.open(&[folder.join("dev/blog")].into()).is_err());
         assert!(granted(&folder).is_empty());
+    }
+
+    #[test]
+    fn a_row_is_not_recorded_where_nobody_can_tell_whether_its_projects_were_chosen() {
+        let newer = |text: &str| text.replace("\"format\":1", "\"format\":2");
+        let damaged = |_: &str| "{".to_string();
+        let changes: [&dyn Fn(&str) -> String; 2] = [&newer, &damaged];
+        for change in changes {
+            let folder = TestFolder::canonical("chosen-projects-unknown");
+            let scope = grants_of(&folder);
+            plant(&folder, "home/dev/secret");
+            plant(&folder, "home/dev/shop");
+            picked_alone(&folder.join("home"));
+            let desk = opened(&folder);
+            open(&desk, &folder, "home/dev", &["home/dev/shop"]);
+            let record = folder.join("records/chosen-projects.json");
+            let text = std::fs::read_to_string(&record).unwrap();
+            std::fs::write(&record, change(&text)).unwrap();
+            let [home, dev, work] = ["home", "home/dev", "work"].map(|one| said(&folder.join(one)));
+            // An unrelated row first, which writes the record anew where it is damaged.
+            let _ = forget(&desk, &said(&folder.join("records")), &[], |_| Ok(()));
+            assert_eq!(forget(&desk, &home, &[dev, work], |_| Ok(())), Ok(()));
+            drop(scope);
+            let _next = launch(&folder);
+            assert!(!is_vault_granted(&folder.join("home/dev/secret")));
+        }
+    }
+
+    #[test]
+    fn what_atlas_keeps_of_a_project_s_map_goes_with_the_folder() {
+        let folder = TestFolder::canonical("chosen-projects-maps");
+        let _scope = grants_of(&folder);
+        let desk = opened(&folder);
+        for map in ["dev/shop/atlas", "dev/blog/docs/ontology"] {
+            std::fs::create_dir_all(folder.join(map)).unwrap();
+        }
+        let deleted = std::cell::RefCell::new(Vec::new());
+        let blog = said(&folder.join("dev/blog/docs/ontology"));
+        let forgotten = forget(&desk, &said(&folder.join("dev")), &[blog], |root| {
+            deleted.borrow_mut().push(root.to_path_buf());
+            Ok(())
+        });
+        assert_eq!(forgotten, Ok(()));
+        assert!(deleted.borrow().contains(&folder.join("dev/shop/atlas")));
+        assert!(!(deleted.borrow()).contains(&folder.join("dev/blog/docs/ontology")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_a_project_s_place_takes_nothing_of_the_folder_it_leads_to() {
+        let folder = TestFolder::canonical("chosen-projects-link");
+        let scope = grants_of(&folder);
+        std::fs::create_dir_all(folder.join("notes/atlas")).unwrap();
+        picked_alone(&folder.join("notes"));
+        let desk = opened(&folder);
+        std::fs::remove_dir_all(folder.join("dev/blog")).unwrap();
+        std::os::unix::fs::symlink(folder.join("notes"), folder.join("dev/blog")).unwrap();
+        let deleted = std::cell::RefCell::new(Vec::new());
+        let row = said(&folder.join("notes/atlas"));
+        let forgotten = forget(&desk, &said(&folder.join("dev")), &[row], |root| {
+            deleted.borrow_mut().push(place_of(root));
+            Ok(())
+        });
+        assert_eq!(forgotten, Ok(()));
+        let notes = folder.join("notes");
+        assert!(
+            deleted
+                .borrow()
+                .iter()
+                .all(|root| !root.starts_with(&notes))
+        );
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(is_vault_granted(&notes));
+    }
+
+    #[test]
+    fn a_picked_folder_inside_a_folder_opened_alone_takes_nothing_of_it() {
+        // The first map reads the folder's code, the second reads none.
+        for map in ["mono/atlas", "mono/notes"] {
+            let folder = TestFolder::canonical("chosen-projects-inside");
+            let scope = grants_of(&folder);
+            plant(&folder, "mono/apps/x");
+            plant(&folder, "mono/apps/y");
+            std::fs::create_dir_all(folder.join(map)).unwrap();
+            picked_alone(&folder.join("mono"));
+            let desk = opened(&folder);
+            open(&desk, &folder, "mono/apps", &["mono/apps/x"]);
+            let [row, apps] = [map, "mono/apps"].map(|name| said(&folder.join(name)));
+            assert_eq!(forget(&desk, &apps, &[row], |_| Ok(())), Ok(()));
+            drop(scope);
+            let _next = launch(&folder);
+            assert!(is_vault_granted(&folder.join("mono")), "{map}");
+        }
     }
 }

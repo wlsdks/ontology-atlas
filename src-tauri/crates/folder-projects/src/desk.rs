@@ -76,8 +76,8 @@ pub struct Leaving {
     pub former: Vec<PathBuf>,
     /// Ever opened from another picked folder, which Atlas may open still.
     pub elsewhere: Vec<PathBuf>,
-    /// The other picked folders, which are not granted themselves.
-    pub other_folders: Vec<PathBuf>,
+    /// The other picked folders, which are not granted themselves; `None` where the record cannot tell.
+    pub other_folders: Option<Vec<PathBuf>>,
 }
 
 /// Why a choice was not dropped.
@@ -410,12 +410,14 @@ impl Desk {
             let opened = folders.iter().flat_map(KeptFolder::ever_opened);
             opened.map(Path::to_path_buf).collect()
         };
+        let are_all_known = self.choices.are_all_known().map_err(not_stored)?;
         let former = this.iter().flat_map(|one| &one.projects);
         let leaving = Leaving {
             projects: (!this.is_empty()).then(|| opened(&this)),
             former: former.flat_map(|one| one.former.clone()).collect(),
             elsewhere: opened(&others),
-            other_folders: others.into_iter().map(|one| one.folder).collect(),
+            other_folders: are_all_known
+                .then(|| others.into_iter().map(|one| one.folder).collect()),
         };
         let taken = take(&leaving).map_err(NotForgotten::NotTaken);
         // Where no choice is there to try again by, what is left of a look goes in any case.

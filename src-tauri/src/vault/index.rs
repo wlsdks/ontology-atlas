@@ -820,18 +820,32 @@ pub(super) fn forget_every_grant() -> Result<(), String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Known {
     ByItsGrant,
-    /// Chosen in a picked folder, whose choice is on the list for it.
+    /// Chosen in a picked folder, or a map in such a project: the folder's row is on the list for it.
     Chosen,
+    /// The picked folder of a choice.
+    ByItsChoice,
 }
 
 /// What stays when a folder leaves the list.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct Staying<'a> {
     pub rows: &'a [String],
-    /// The picked folders whose projects were chosen, rows of which are granted nothing.
-    pub folders_of_choices: &'a [PathBuf],
+    /// The picked folders whose projects were chosen, rows of which are granted nothing; `None` where
+    /// any row may be one.
+    pub folders_of_choices: Option<&'a [PathBuf]>,
     /// Projects chosen in them. The choice grants them, and what Atlas keeps of them stays with it.
     pub chosen: &'a [PathBuf],
+}
+
+#[cfg(test)]
+impl<'a> Staying<'a> {
+    pub(super) const fn of_rows(rows: &'a [String]) -> Self {
+        Self {
+            rows,
+            folders_of_choices: Some(&[]),
+            chosen: &[],
+        }
+    }
 }
 
 impl Staying<'_> {
@@ -839,16 +853,16 @@ impl Staying<'_> {
         let rows = self.rows.iter().map(Path::new);
         let rows = rows.filter(|path| path.is_absolute()).map(|path| {
             let mut folder = super::removal::listed_folder(path);
-            if self.folders_of_choices.contains(&folder.place) {
+            let of_choices = self.folders_of_choices;
+            if of_choices.is_none_or(|folders| folders.contains(&folder.place)) {
                 folder.by = ListedBy::RowOfChoices;
             }
             folder
         });
-        let chosen = self.chosen.iter().map(|path| {
-            let mut folder = super::removal::listed_folder(path);
-            folder.by = ListedBy::Choice;
-            folder
-        });
+        let chosen = self
+            .chosen
+            .iter()
+            .map(|path| super::removal::chosen_folder(path, ListedBy::Choice));
         rows.chain(chosen).collect()
     }
 }
@@ -863,8 +877,13 @@ pub(super) fn forget_folder(
     if !named.is_absolute() {
         return Err("vault-index-forget-needs-an-absolute-path".into());
     }
-    // The list holds real paths.
-    let folder = super::removal::listed_folder(&named);
+    let folder = match known {
+        // The list holds real paths.
+        Known::ByItsGrant => super::removal::listed_folder(&named),
+        Known::Chosen => super::removal::chosen_folder(&named, ListedBy::Choice),
+        Known::ByItsChoice => super::removal::chosen_folder(&named, ListedBy::RowOfChoices),
+    };
+    let is_another_there = known != Known::ByItsGrant && super::removal::leads_elsewhere(&named);
     let root = folder.place.clone();
     let staying = staying.listed();
     let is_granted = is_granted_now(&named);
@@ -882,6 +901,14 @@ pub(super) fn forget_folder(
             staying: &staying,
         })
         .map(|_| ());
+    }
+    if is_another_there {
+        // What is there now is not what leaves, so nothing that is found by it is deleted.
+        super::grants::removal::forget(&TakenOff {
+            removed: &[folder],
+            staying: &staying,
+        })?;
+        return super::undo_store::forget_at(&root).map_err(not_deleted);
     }
     // Before the list is written, so a launch can end a removal that a crash cut short.
     let is_newly_marked = super::undo_store::mark_taken_off(&root).map_err(not_deleted)?;
@@ -985,10 +1012,7 @@ mod tests {
     }
 
     fn forget_folder(root_path: &str, staying: &[String]) -> Result<(), String> {
-        let staying = super::Staying {
-            rows: staying,
-            ..super::Staying::default()
-        };
+        let staying = super::Staying::of_rows(staying);
         super::forget_folder(root_path, &staying, super::Known::ByItsGrant, |_| Ok(()))
     }
 

@@ -1,7 +1,7 @@
 use folder_projects::Desk;
 
 #[cfg(all(test, unix))]
-pub(crate) use projects_folder_change::tests::change_scene;
+pub(crate) use projects_folder_change::tests::crash::change_scene;
 
 #[cfg(test)]
 mod generated_types_tests;

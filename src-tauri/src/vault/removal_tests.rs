@@ -108,10 +108,7 @@ fn take_off(folder: &Path, staying: &[&Path]) {
         .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect();
-    let staying = Staying {
-        rows: &rows,
-        ..Staying::default()
-    };
+    let staying = Staying::of_rows(&rows);
     forget_folder(
         &folder.to_string_lossy(),
         &staying,
@@ -534,7 +531,7 @@ fn a_removal_that_cannot_be_saved_keeps_the_code_folder_too() {
         let _launch = desk.launch();
         let refused = FaultRun::under(&desk.record("granted-vault-roots.json"), 0, Fault::Fails);
         let row = map.to_string_lossy();
-        forget_folder(&row, &Staying::default(), Known::ByItsGrant, |_| Ok(())).unwrap_err();
+        forget_folder(&row, &Staying::of_rows(&[]), Known::ByItsGrant, |_| Ok(())).unwrap_err();
         drop(refused);
     }
     let _next = desk.launch();

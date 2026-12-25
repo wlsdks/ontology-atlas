@@ -130,6 +130,12 @@ impl Choices {
         Ok(kept)
     }
 
+    /// Whether [`Self::all`] is every one there is, as this build can tell.
+    pub(crate) fn are_all_known(&self) -> io::Result<bool> {
+        let file = self.file.get();
+        file.map_or(Ok(true), |file| kept::is_every_folder_known(file))
+    }
+
     /// Whether a newer Atlas's record names `folder`, or stands where every choice is meant.
     pub(crate) fn is_held_by_newer(&self, folder: Option<&Path>) -> io::Result<bool> {
         let file = self.file.get();

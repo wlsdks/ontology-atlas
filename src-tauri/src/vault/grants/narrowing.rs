@@ -98,7 +98,8 @@ impl TakenOff<'_> {
     /// read code from; but none the person still lists.
     pub(super) fn vaults<'a>(&self, roots: impl IntoIterator<Item = &'a Path>) -> Narrowing {
         let (taken, left): (Vec<&Path>, Vec<&Path>) = roots.into_iter().partition(|root| {
-            !self.is_listed_still(root) && (self.holds_a_removed(root) || self.is_code_let_go(root))
+            !self.is_listed_still(root)
+                && (self.holds_a_removed(root) || self.is_code_of_a_row_let_go(root))
         });
         let added = self
             .staying
@@ -130,7 +131,17 @@ impl TakenOff<'_> {
     }
 
     pub(super) fn holds_a_removed(&self, root: &Path) -> bool {
-        self.leaving().any(|folder| is_within(root, &folder.place))
+        self.leaving().any(|folder| match folder.by {
+            ListedBy::Row => is_within(root, &folder.place),
+            // No root above it granted it.
+            ListedBy::RowOfChoices | ListedBy::Choice => {
+                comparable(root) == comparable(&folder.place)
+            }
+        })
+    }
+
+    fn is_code_of_a_row_let_go(&self, root: &Path) -> bool {
+        self.leaving().any(|folder| folder.by == ListedBy::Row) && self.is_code_let_go(root)
     }
 
     fn is_code_let_go(&self, root: &Path) -> bool {

@@ -258,6 +258,9 @@ impl KeptFolder {
 struct Choices {
     format: u32,
     folders: Vec<KeptFolder>,
+    /// It took the place of a damaged one, so a folder may have had a choice that is not here.
+    #[serde(default)]
+    has_lost_some: bool,
     /// As [`KeptProject`]'s.
     #[serde(flatten)]
     later: Map<String, Value>,
@@ -268,6 +271,7 @@ impl Default for Choices {
         Self {
             format: FORMAT,
             folders: Vec::new(),
+            has_lost_some: false,
             later: Map::new(),
         }
     }
@@ -303,6 +307,15 @@ pub(crate) fn kept_of(file: &Path, folder: &Path) -> Option<KeptFolder> {
 pub(crate) fn kept_folders(file: &Path) -> io::Result<Vec<KeptFolder>> {
     let choices = read(file)?.own();
     Ok(choices.map_or_else(Vec::new, |choices| choices.into_inner().folders))
+}
+
+/// Whether every folder with a choice is in [`kept_folders`].
+pub(crate) fn is_every_folder_known(file: &Path) -> io::Result<bool> {
+    Ok(match read(file)? {
+        StoredRecord::Own(choices) => !choices.has_lost_some,
+        StoredRecord::Absent => true,
+        StoredRecord::Newer | StoredRecord::Damaged(_) => false,
+    })
 }
 
 /// Whether a newer Atlas's record names `folder`, which this build then cannot take out.
@@ -381,7 +394,9 @@ fn write<E: From<StoredError>>(
     loop {
         left -= 1;
         let read = read(file).map_err(StoredError::from)?;
+        let is_damaged = matches!(read, StoredRecord::Damaged(_));
         let mut choices = read.or_first(Choices::default)?;
+        choices.has_lost_some |= is_damaged;
         change(&mut choices.folders)?;
         let text = serde_json::to_vec(&*choices).map_err(io::Error::from);
         match replace_stored(file, &mut choices, &text.map_err(StoredError::from)?) {

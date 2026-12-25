@@ -60,6 +60,31 @@ pub(super) fn listed_folder(path: &Path) -> ListedFolder {
     }
 }
 
+/// `folder`, a real place as it was kept when a choice granted it. One that a link took the place of
+/// reads no code: what is there now is another folder.
+pub(super) fn chosen_folder(folder: &Path, by: ListedBy) -> ListedFolder {
+    let code = if leads_elsewhere(folder) {
+        MapCode::Known(Vec::new())
+    } else {
+        code_of(folder)
+    };
+    ListedFolder {
+        place: folder.to_path_buf(),
+        code,
+        by,
+    }
+}
+
+/// Whether a link stands at `folder` or on the way to it, also where nothing is behind it.
+pub(super) fn leads_elsewhere(folder: &Path) -> bool {
+    let there = |above: &Path| {
+        let real = confined_files::real_path(above).ok()?;
+        Some(confined_files::is_within(&real, above) && confined_files::is_within(above, &real))
+    };
+    let is_itself = folder.ancestors().find_map(there);
+    is_itself == Some(false)
+}
+
 fn at_its_place(path: &Path) -> PathBuf {
     if may_look_at(path) {
         place_of(path)
