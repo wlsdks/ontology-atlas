@@ -314,7 +314,17 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     return told.is === 'done' ? told.value : null;
   }
 
-  async function continueTask(id: string) {
+  /** The Continue under way, by task. */
+  const continuing = new Map<string, Promise<void>>();
+
+  /** A second press while the first is under way is the same wish: asked again, Rust would refuse it, and the refusal would stay. */
+  function continueTask(id: string): Promise<void> {
+    const underWay = continuing.get(id) ?? goOnWith(id).finally(() => continuing.delete(id));
+    continuing.set(id, underWay);
+    return underWay;
+  }
+
+  async function goOnWith(id: string) {
     const task = taskOf(id);
     // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
     const isReopened = task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';

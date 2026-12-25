@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { STEPS, lost, parseKey, parseWalkStep } from "./drive.mjs";
 import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
-import { buildInTurn, bundleEnvironment, parseWalkArgs, walkConfig } from "./walk.mjs";
+import { buildInTurn, bundleEnvironment, parseWalkArgs, systemLocale, walkConfig } from "./walk.mjs";
 
 test("a step keeps every colon after its name, so a selector and a script pass whole", () => {
   assert.deepEqual(parseWalkStep("click:css=nav a:last-child"), { name: "click", argument: "css=nav a:last-child" });
@@ -74,4 +74,8 @@ test("a time of ps is read as seconds, hours and days too", () => {
 
 test("the hidden app starts with the settings macOS gives the app a person opens", { skip: process.platform !== "darwin" }, () => {
   assert.equal(bundleEnvironment(path.join(import.meta.dirname, "../../src-tauri/Info.plist")).MallocLargeCache, "0");
+});
+
+test("the app is given a language as macOS names it", () => {
+  assert.deepEqual(["ko", "en", "ja", "zh"].map(systemLocale), ["ko_KR.UTF-8", "en_US.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"]);
 });
