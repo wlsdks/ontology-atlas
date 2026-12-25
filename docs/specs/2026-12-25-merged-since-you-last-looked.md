@@ -2,9 +2,9 @@
 title: "Merged opens on what landed since you last looked"
 doc_type: spec
 status: current
-area: review
+area: git
 date: 2026-12-25
-decisions: [a77709b5]
+decisions: [a77709b5-5cc8-42c9-8307-290b46e75280]
 ---
 
 # Merged opens on what landed since you last looked
@@ -62,21 +62,21 @@ App data, a file of its own (`merged-looks/<format>/`), built as `last_place.rs`
 
 **It does not fit the present rule.** `local-first.md` allows the last *map* place in an "only" list. The mark is the same kind of thing (a bookmark that no answer rests on, lost without harm), but reading "map" as "Merged" would be a silent stretch. So: change that bullet to "each folder's last place: map, Merged; lost without harm", and add one decision record that covers the bullet and the narrowing of 3e39dfe1. The always-loaded rules stand at 19,995 of 20,000 bytes, so that file must give up as many bytes as it gains. `docs/ARCHITECTURE.md` "Four things are deliberately not shared" becomes five. The per-concept version (`2026-11-27-when-people-cannot-keep-up.md:505`) still needs a vault file: it says what a person answers for, which others rely on; this mark says only where one reader stopped.
 
-## Copy (`changeBriefing`, new unless noted)
-| Key | English | Korean |
-|---|---|---|
-| `sinceLook` (period) | Since you last looked | 마지막으로 본 뒤 |
-| `since.label` | Since {when} | {when} 이후 |
-| `tabs.mergedNew` | Merged · {count} | 머지된 변경 · {count} |
-| `since.none` | No new merges in this computer's copy of {branch}. | 이 컴퓨터에 있는 {branch} 브랜치에 새로 머지된 변경이 없어요. |
-| `since.fetched` | Last fetch {when}. Anything merged after that is not here yet. | 마지막 페치 {when}. 그 뒤에 머지된 변경은 아직 여기 없어요. |
-| `since.fetchedNow` | Last fetch just now. Anything merged after that is not here yet. | 방금 페치했어요. 그 뒤에 머지된 변경은 아직 여기 없어요. |
-| `since.neverFetched` | No fetch of {branch} is recorded, so merges on the remote may be missing here. | {branch} 브랜치를 페치한 기록이 없어요. 원격에 머지된 변경이 여기 빠져 있을 수 있어요. |
-| `since.fetchInGit` | Fetch in Git | Git 화면에서 페치 |
-| `since.first` | Next time, Merged opens on what was merged after this visit. | 다음에는 이번 방문 뒤에 머지된 변경부터 보여줘요. |
-| `since.gone` | {branch} no longer has the commit you last saw, as after a force push. This shows changes dated {day} or later. You may have seen some, and changes with older dates can be missing. | 마지막으로 본 커밋이 {branch} 브랜치에 더는 없어요. 강제 푸시 뒤에 이럴 수 있어요. {day}부터의 변경을 보여줘요. 이미 본 변경이 있을 수 있고, 날짜가 더 이른 변경은 빠질 수 있어요. |
-| `since.cut` | This copy of the repository holds only part of its history, and the commit you last saw is outside it. This shows the changes it has from {day}. To get the rest, run git fetch --unshallow. | 이 저장소 사본에는 기록이 일부만 있고, 마지막으로 본 커밋은 그 안에 없어요. {day}부터 남아 있는 변경만 보여줘요. 나머지는 git fetch --unshallow로 가져올 수 있어요. |
-| `since.earlier` / `since.later` (‹ ›) | The look before / The latest look | 그 전에 본 뒤 / 마지막으로 본 뒤 |
+## Copy (`changeBriefing`, new unless noted; the other languages are in `messages/`)
+| Key | English |
+|---|---|
+| `sinceLook` (period) | Since you last looked |
+| `since.label` | Since {when} |
+| `tabs.mergedNew` | Merged · {count} |
+| `since.none` | No new merges in this computer's copy of {branch}. |
+| `since.fetched` | Last fetch {when}. Anything merged after that is not here yet. |
+| `since.fetchedNow` | Last fetch just now. Anything merged after that is not here yet. |
+| `since.neverFetched` | No fetch of {branch} is recorded, so merges on the remote may be missing here. |
+| `since.fetchInGit` | Fetch in Git |
+| `since.first` | Next time, Merged opens on what was merged after this visit. |
+| `since.gone` | {branch} no longer has the commit you last saw, as after a force push. This shows changes dated {day} or later. You may have seen some, and changes with older dates can be missing. |
+| `since.cut` | This copy of the repository holds only part of its history, and the commit you last saw is outside it. This shows the changes it has from {day}. To get the rest, run git fetch --unshallow. |
+| `since.earlier` / `since.later` (‹ ›) | The look before / The latest look |
 
 ## For the builder
 - Rust finds the set: the kept commit is an ancestor of the tip, then first-parent changes after it, in `ChangeBriefing`'s shape so the digest, Commits & PRs and patches read it unchanged.
