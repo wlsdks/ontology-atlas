@@ -5,7 +5,7 @@ status: current
 area: ontology-model
 stores: "nothing yet; an in-memory candidate that roundtrips through Markdown"
 contract_version: 1
-enforced_by: [src-tauri/crates/meaning-transition-record/src/rules.rs, src-tauri/src/meaning_transition_archive/envelope.rs]
+enforced_by: [src-tauri/crates/meaning-transition-record/src/rules.rs, src-tauri/crates/vault-archives/src/meaning_transition_archive/envelope.rs]
 ---
 
 # Meaning transition evidence candidate
@@ -13,7 +13,7 @@ enforced_by: [src-tauri/crates/meaning-transition-record/src/rules.rs, src-tauri
 `src-tauri/crates/meaning-transition-record/src/rules.rs` prepares an immutable evidence
 candidate and roundtrips it through Markdown, for the page through `meaning_transition_prepare`,
 `meaning_transition_verify` and `meaning_transition_parse`. The app no longer writes V1; its TypeScript module went on
-2026-12-14, and the archive (`src-tauri/src/meaning_transition_archive/`) still reads one. It does not store records, read
+2026-12-14, and the archive (`src-tauri/crates/vault-archives/src/meaning_transition_archive/`) still reads one. It does not store records, read
 canonical Markdown, authenticate a person, verify Git blobs, or grant permission
 to write. The workbench/controller and durable transition work remain open.
 

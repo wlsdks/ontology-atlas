@@ -502,6 +502,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "use source_library::library::file_hashing;",
             "source_library",
         ),
+        (
+            "src/acp/conversations/undo.rs",
+            "use vault_archives::undo_commands::end_open_turns;",
+            "vault_archives",
+        ),
     ] {
         only(
             &of(place, text),

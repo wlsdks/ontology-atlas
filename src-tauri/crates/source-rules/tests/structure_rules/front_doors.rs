@@ -13,7 +13,7 @@
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` with what stands below it
 //! lends the first, the root the two modules of the second, and no other module writes their names. The
-//! root lends the two modules of `source-library` too.
+//! root lends the modules of `source-library` and `vault-archives` too.
 
 use std::collections::BTreeSet;
 
@@ -40,7 +40,7 @@ const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 3] = [
+const LENT: [(&str, Option<&str>, &str); 4] = [
     ("git_calls", Some("git"), "`crate::git`"),
     (
         "connected_code",
@@ -51,6 +51,11 @@ const LENT: [(&str, Option<&str>, &str); 3] = [
         "source_library",
         None,
         "`crate::library` or `crate::project_source`",
+    ),
+    (
+        "vault_archives",
+        None,
+        "`crate::agent_undo`, `crate::analysis_archive` or `crate::meaning_transition_archive`",
     ),
 ];
 

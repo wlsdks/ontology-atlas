@@ -86,7 +86,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
  */
 const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
   { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
-  { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
   { file: '../crates/granted-vault/src/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
 ];
 const MAIN_THREAD_DEBT_BASELINE = 3;
@@ -103,9 +103,9 @@ const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
  */
 const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = [
   { file: '../crates/source-library/src/library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
-  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
-  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
-  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_parse', because: 'parses one record text' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
+  { file: '../crates/vault-archives/src/meaning_transition_archive/record.rs', fn: 'meaning_transition_parse', because: 'parses one record text' },
   { file: 'open_vault/edit.rs', fn: 'vault_edit_text', because: 'edits the frontmatter of a text the page sent' },
   { file: 'open_vault/edit.rs', fn: 'vault_edit_moved_text', because: 'rewrites a text the page sent for its new name' },
   { file: 'open_vault/edit.rs', fn: 'vault_edit_description', because: 'edits the description of a text the page sent' },

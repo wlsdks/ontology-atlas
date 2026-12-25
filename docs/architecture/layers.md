@@ -319,7 +319,7 @@ The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it n
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 `secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
-(`agent_undo`, `connectors`, `source_text`, the archives);
+(`connectors`, `source_text`);
 `harness_improve`; `git`; `workarounds` and `vault_agent_tools`;
 `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
@@ -335,7 +335,7 @@ built. The names are working names, settled as each leaves.
 | `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
-| `vault-archives` | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
+| `vault-archives` (left) | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
 | `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
 | `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` | `workarounds` | 5,357 | `git-calls` | 18 % |
