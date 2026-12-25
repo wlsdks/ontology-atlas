@@ -164,10 +164,11 @@ mod tests {
     fn a_copy_a_program_runs_from_stays_until_it_ends() {
         let (app, artifact, old) = folder("node-older-runs");
         let program = bin_dir_of(&old.join(artifact.platform)).join(NODE_FILE);
-        std::fs::copy("/bin/sleep", &program).unwrap();
+        crate::test_program::place_program(&program);
         let mut command = std::process::Command::new(&program);
         crate::child_process::no_console::hide_console(&mut command);
-        let mut running = command.arg("60").spawn().unwrap();
+        command.args(["-c", "read -r _"]);
+        let mut running = command.stdin(std::process::Stdio::piped()).spawn().unwrap();
         let stays = delete_unused(&app);
         running.kill().unwrap();
         running.wait().unwrap();

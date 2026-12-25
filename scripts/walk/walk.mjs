@@ -143,6 +143,11 @@ export function systemLocale(lang) {
   return `${language}_${region}.UTF-8`;
 }
 
+/** The app looks on its PATH before the usual folders, where the person's own Codex may be. */
+export function programPath({ countGit, standIn }) {
+  return [countGit, standIn, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].filter(Boolean).join(":");
+}
+
 async function start({ dir, walker, lang, countGit, standIn }) {
   const folder = path.join(dir, "walkers", walker);
   const [control, home] = [path.join(folder, "control"), path.join(folder, "home")];
@@ -158,7 +163,8 @@ async function start({ dir, walker, lang, countGit, standIn }) {
     mkdirSync(programs);
     writeFileSync(path.join(programs, "git"), countedGit(path.join(control, GIT_LOG)), { mode: 0o755 });
   }
-  if (standIn) installStandIn(path.join(home, ".local/bin"));
+  const standIns = path.join(home, ".local/bin");
+  if (standIn) installStandIn(standIns);
   rmSync(path.join(control, "cmd.json"), { force: true });
   const log = openSync(path.join(control, "app.log"), "a");
   const app = spawn(path.join(dir, APP, "Contents/MacOS/ontology-atlas"), [], {
@@ -168,7 +174,7 @@ async function start({ dir, walker, lang, countGit, standIn }) {
     env: {
       ...bundleEnvironment(path.join(dir, APP, "Contents/Info.plist")),
       WALK_DIR: control, HOME: home, CFFIXED_USER_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, ".claude"), CODEX_HOME: path.join(home, ".codex"),
-      PATH: `${countGit ? `${programs}:` : ""}/usr/bin:/bin:/usr/sbin:/sbin`, LANG: systemLocale(lang), TMPDIR: process.env.TMPDIR, USER: process.env.USER,
+      PATH: programPath({ countGit: countGit && programs, standIn: standIn && standIns }), LANG: systemLocale(lang), TMPDIR: process.env.TMPDIR, USER: process.env.USER,
     },
   });
   app.unref();
