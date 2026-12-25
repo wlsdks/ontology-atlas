@@ -222,7 +222,7 @@ fn files_aside_wait_while_git_does_not_say_whether_the_merge_stands() {
     {
         let programs = planted.work.with_file_name("hung");
         fs::create_dir_all(&programs).unwrap();
-        crate::test_git::stand_in::git_that_never_finishes(&programs, "--absolute-git-dir");
+        test_git_settings::git_that_never_finishes(&programs, "--absolute-git-dir");
         let _hung =
             crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(2));
         let _ = git_held_texts(planted.vault());

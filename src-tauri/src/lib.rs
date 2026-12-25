@@ -15,8 +15,15 @@
 
 #[cfg(unix)]
 use ::confined_files::directory_handles;
+#[cfg(unix)]
+use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use atlas_contract::coded_error;
+use connected_code::{code_reader, harness_source};
+#[cfg(test)]
+use git_calls::test_git;
+use granted_vault as vault;
+use machine_calls::home;
 use model_calls::llm_audit;
 use std::io::Write;
 use std::sync::Arc;
@@ -39,10 +46,7 @@ mod app_shell;
 mod automations;
 mod blocking;
 mod child_process;
-mod code_reader;
 mod compositions;
-#[cfg(unix)]
-mod confined_files;
 mod connectors;
 mod features;
 mod git;
@@ -50,14 +54,14 @@ mod gray_area;
 mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
-mod harness_source;
-mod home;
 mod jev;
 mod library;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
 }
+#[cfg(test)]
+mod area_crates;
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;
@@ -68,12 +72,8 @@ mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
-#[cfg(any(target_os = "macos", test))]
-mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
-#[cfg(test)]
-mod test_git;
 #[cfg(all(test, unix))]
 mod test_program;
 mod transports;
@@ -81,7 +81,6 @@ mod transports;
 mod unsafe_confined;
 mod update_install;
 mod update_offer;
-mod vault;
 mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
@@ -107,7 +106,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use project_source::run_source_git;
+pub(crate) use git::run_source_git;
 use vault::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
@@ -115,6 +114,25 @@ pub(crate) use webview_verify::write_verify_line;
 use webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
     map_entry_diagnostic, starts_without_a_window,
+};
+
+// A release that has the vault's `test-hooks` would open a folder nobody granted.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
+// One that has the crate's `test-hooks` would look for the Git of a test.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!git_calls::GIT_STANDS_IN);
+
+#[cfg(target_os = "macos")]
+const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
+    open: app_shell::open_folder_in_finder,
+    select: app_shell::select_in_finder,
+};
+/// Explorer and Linux file managers open the parent with the folder selected.
+#[cfg(not(target_os = "macos"))]
+const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
+    open: app_shell::reveal_in_file_manager,
+    select: app_shell::reveal_in_file_manager,
 };
 
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
@@ -169,6 +187,12 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
+    );
+    compositions::task_asks::operations::register(
+        catalogue,
+        &compositions::task_asks::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+        ),
     );
 }
 
@@ -263,6 +287,8 @@ pub fn run() {
     raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
     secrets::refuse_a_store_in_memory();
+    vault::launch::refuse_grants_nobody_gave();
+    git_calls::refuse_the_git_of_a_test();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
@@ -450,7 +476,7 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::launch::initialize(app_data.as_deref(), |folder| {
+            vault::launch::initialize(app_data.as_deref(), FILE_BROWSER, |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
@@ -460,7 +486,10 @@ pub fn run() {
                 accounts.keep_in(&store.join("agent-accounts"));
                 #[cfg(target_os = "macos")]
                 if let Some(home) = crate::home::home_folder() {
-                    accounts.look_in(home, terminal_profiles::terminal_profile_homes);
+                    accounts.look_in(
+                        home,
+                        machine_calls::terminal_profiles::terminal_profile_homes,
+                    );
                 }
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
@@ -506,7 +535,7 @@ pub fn run() {
                             lists: work_status::every_home,
                             chosen: vault::chosen_folders,
                             worktrees_of: |folder| {
-                                let worktrees = work_status::worktree_folders(folder).into_iter();
+                                let worktrees = git::worktree_folders(folder).into_iter();
                                 worktrees.map(|(folder, _)| folder).collect()
                             },
                             when_switched: work_status::when_switched,
@@ -1327,6 +1356,8 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
+            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,};",
+            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,};",
             "letlaunched=webview_verify::launch_folders();",
             "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",

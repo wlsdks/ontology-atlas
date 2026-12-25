@@ -1,5 +1,5 @@
 //! The only code that lists, signals or measures the processes of this computer, where its programs
-//! are found, and what room its disks have.
+//! are found, what room its disks have, and where the person's home folder is.
 //!
 //! - [`processes`]: which processes run. A system that refuses, or that Atlas cannot ask, is an
 //!   error of the answer and never an empty list.
@@ -10,6 +10,9 @@
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
+//! - [`home`]: the person's home folder.
+//! - [`terminal_profiles`]: the folders below it where a terminal manager keeps a Claude profile each.
+//! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
 //! - `macos`: the kernel's records behind both.
 //!
@@ -17,7 +20,9 @@
 
 #![deny(unsafe_code)]
 
+pub mod command_output;
 pub mod disk;
+pub mod home;
 #[cfg(windows)]
 pub mod job;
 #[cfg(target_os = "linux")]
@@ -42,6 +47,7 @@ pub mod resources;
 pub mod scripted;
 #[cfg(unix)]
 pub mod signal;
+pub mod terminal_profiles;
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;

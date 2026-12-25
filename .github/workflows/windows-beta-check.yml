@@ -600,6 +600,13 @@ jobs:
       - name: Rust tests of the app and platform crates on macOS
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
+      # Above, the app's tests turn on the stand-in that grants every folder. Alone the crate is linked
+      # as in a person's app, and the variable fails the test where the stand-in is on all the same.
+      - name: A folder nobody granted is refused where nothing stands in for a grant
+        env:
+          ATLAS_NO_GRANTS_STAND_IN: "1"
+        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p granted-vault --test an_ungranted_folder
+
       # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.
       - name: Doc-tests, what no caller may do with a process
         env:
@@ -668,12 +675,13 @@ jobs:
       - name: Place a stand-in MCP sidecar for cargo
         run: install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
-      # `model-calls` is cut from the app and holds the key store, whose Linux branch these steps read.
+      # The other four are cut from the app: they hold the key store, every write of a person's file, every
+      # run of Git and the reads of connected code, whose Linux branches these steps read.
       - name: Check the app crate on Linux
-        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls --all-targets
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls --all-targets
 
       - name: Lint the app crate on Linux with clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls --all-targets -- -D warnings
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest
@@ -686,7 +694,7 @@ jobs:
       # under `cargo test`.
       - name: Run the app's Linux-only tests
         run: >-
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas -p model-calls --lib
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas -p model-calls -p granted-vault -p connected-code -p git-calls --lib
           on_a_runtime_worker keyring agent_setup:: graphics_tests:: read_folders::
 
       # Work's terminals run real shells, so every test of them runs here: what a kernel says of a

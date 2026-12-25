@@ -317,10 +317,10 @@ module that is none of the named places fails with "a new domain starts as a cra
 
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
-the modules stand so: the leaves (`home`, `blocking`, `system_calls` and their kind);
-`confined_files`, `secrets`, `agent_setup` and `app_shell`; `llm`; `vault`; what reads
-or keeps beside a vault (`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
-`code_reader` and `harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
+the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
+`secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
+(`agent_undo`, `connectors`, `source_text`, the archives);
+`harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
 `library` and `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
@@ -332,9 +332,9 @@ built. The names are working names, settled as each leaves.
 | Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
 |---|---|---|---|---|
 | `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 10,136 | foundations | 85 % |
-| `granted-vault` | `vault`, whole | 15,507 | `model-calls` | 79 % |
-| `git-calls` | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
-| `connected-code` | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
+| `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
+| `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
+| `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
 | `vault-archives` | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
 | `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
 | `source-library` | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
@@ -362,20 +362,26 @@ changes of 14 days, replayed over lines:
 
 The last two rows are what it does not buy: 108 of the 175 changes also edit a crate beside the app, and an edit loop that tests one crate
 is as long either way. It pays when the app is built, and it lets areas leave without waiting for `git`. These are lines and
-not seconds; the first crates that leave this way are measured. Known practice agrees:
+not seconds; the first crates that left this way are measured below. Known practice agrees:
 [how a large Rust workspace is laid out](../research/2026-12-25-how-a-large-rust-workspace-is-laid-out.md).
 
-*What will hold it.* A rule that comes with the thin edges (S40): the edges between area crates stand on one list that only
-shrinks. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
+*What holds it.* The edges between area crates stand on one list that only shrinks: `area_edges` in
+`src-tauri/shrinking-lists.toml` (R17), written once with the edges of the crates still to leave. Where the table has an edge
+that the list does not, the list holds. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
-kind. The walk of an open folder, the long spelling of a Windows path and the text of a hash are in
-`confined-files`, `coded_error` is in `atlas-contract`, and what hides a console window is in
-`machine-calls`. `rfc3339` becomes a foundation crate of its own when its first user leaves: five of the areas use it, it needs a
-library, and `iso-time` takes none.
+kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
+a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
+what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` becomes a
+foundation crate of its own when its first user leaves: five of the areas use it, it needs a library, and `iso-time`
+takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
+
+*What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
+does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without
+it the crate's tests stop before the first one. `family_boundary.rs` refuses an area that lacks it.
 
 *Why this order.* Nothing leaves before what it stands on: `granted-vault`; the thin edges; `git-calls` and `connected-code`; then the
 areas on them, two at a time, since each edits the same shared lists; `agent-hosting`, `gray-area` and `vault-screens`; `automations`.
@@ -416,9 +422,10 @@ A move changes paths and visibility only; an edit is another pull request. A ste
 nothing later stands on it; after that they come back last in, first out.
 
 **Would make us switch.** The pilot, `model-calls`, passed: 8 % of the app's instructions for one changed line, and 0.8 % more for a
-build from nothing. The next test is `git-calls`: if one changed line in `git/recheck.rs` and a build of the app is not
-cheaper than before it left, the shape buys only that areas leave side by side; then the order stays and no more small crates are
-made. A build from nothing more than 5 % dearer than before S38 stops the series. The figure is written here.
+build from nothing. `git-calls` was the next test: if one changed line in `git/recheck.rs` and a build of the app were not
+cheaper than before it left, the order would stay and no more small crates be made. On 2026-12-26 it passed, by little: 64.2 to
+61.4 thousand million compiler instructions (medians of three, 4.4 % less), with `granted-vault` out in the same comparison, so
+its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series; not measured since the pilot.
 
 ### 4.5 Where the three largest parts live
 
@@ -517,7 +524,7 @@ every start. *Would make us switch:* a program Atlas must start that refuses to 
 *Why the Windows vault write is checked after the open.* (a) Port the Unix walk by handle: Windows
 has no `openat`, and doing it through `NtCreateFile` relative handles is native code no other part
 needs. (b) Keep today's path check, then a separate open: a link swapped between the two is
-followed (`vault/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
+followed (`granted-vault/src/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
 handle itself. *Would make us switch:* a write that passes the final-path check but lands outside
 the granted folder, which the planted-junction test of S27 tries.
 

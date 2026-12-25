@@ -383,3 +383,16 @@ fn the_committed_typescript_bindings_match_the_rust_types() {
         "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml source_discovery`"
     );
 }
+
+#[test]
+fn a_root_nobody_granted_yields_no_candidates() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let _scope = crate::vault::EnforcedScope::granting(&[]);
+    let root = home.path().to_string_lossy().to_string();
+    let report = discover_source_candidates(root, "home".into());
+    assert!(
+        report.candidates.is_empty(),
+        "an ungranted root yields no candidates"
+    );
+    assert_eq!(report.unreadable_roots, vec!["home".to_string()]);
+}

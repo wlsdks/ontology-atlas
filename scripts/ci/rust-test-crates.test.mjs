@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { areaCrates } from '../lib/area-crates.mjs';
 import { cratesOfSet, isPortableCrate, needsInstalledDependencies, rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
 
 function crate(files) {
@@ -97,4 +98,13 @@ test('the installed crates run only in a job that installs the JavaScript depend
       assert.ok(!job.includes('--set=installed') && !job.includes('--workspace'), `${name} cannot test the installed crates`);
     }
   }
+});
+
+test('the Linux job checks, lints and tests each crate cut from the app beside it', () => {
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  const lines = workflow.split('\n').filter((line) => /\bcargo (?:check|clippy|nextest run) .*-p ontology-atlas\b/.test(line));
+  assert.equal(lines.length, 3, 'the check, the lint and the Linux-only tests of the app');
+  const areas = areaCrates(process.cwd());
+  assert.ok(areas.length > 0);
+  for (const line of lines) assert.deepEqual(areas.filter((name) => !line.includes(` -p ${name} `)), [], `name these in: ${line.trim()}`);
 });

@@ -476,7 +476,7 @@ mod with_the_watcher {
     };
     use super::PLANTED;
     use crate::app_shell::open_file_limit::soft_open_file_limit;
-    use crate::work_status::agent_sessions::worktree_folders;
+    use crate::git::worktree_folders;
 
     fn git(folder: &Path, args: &[&str]) {
         let status = Command::new("git")

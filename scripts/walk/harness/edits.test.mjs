@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { repositoryFiles } from "../../../tests/helpers/repository-files.ts";
+import { areaCrates } from "../../lib/area-crates.mjs";
 import { HARNESS_EDITS, applyPageHarness, assertPageKeepsCopies, editedText, screenReaches } from "./edits.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const read = (file) => readFileSync(path.join(ROOT, file), "utf8");
 
 function rustSources() {
-  return readdirSync(path.join(ROOT, "src-tauri/src"), { recursive: true })
-    .filter((file) => file.endsWith(".rs"))
-    .map((file) => `src-tauri/src/${file}`);
+  const folders = ["src-tauri/src", ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)];
+  return repositoryFiles(folders).filter((file) => file.endsWith(".rs"));
 }
 
 /** Where the words stand in a test's own text and nothing is opened. */

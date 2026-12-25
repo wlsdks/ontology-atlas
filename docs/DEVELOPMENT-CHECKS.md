@@ -542,7 +542,7 @@ shows each lane's last time and the range of its recent passes from it.
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
 | Whole run · lint Rust on macOS | 320 s | 138 to 311 s (2026-12-24) | `unix` and macOS-only lint findings, on `main` every four hours |
-| Whole run · test Rust on macOS | 1280 s | 945 to 1279 s (2026-12-24) | the app and the platform crates on the shipped OS, on `main` every four hours |
+| Whole run · test Rust on macOS | 1280 s | 945 to 1279 s (2026-12-24) | the app and the platform crates on the shipped OS, on `main` every four hours; then `granted-vault` alone, without the stand-in the app's tests turn on, refuses a folder nobody granted |
 | Whole run · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Whole run · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings |
 | Whole run · test Rust on Windows | 1560 s | estimated, one machine: setup 150 s, a build of 3.4 to 5.3 min and three parts of 206 to 338 s of tests (2026-12-24) | the app and the platform crates on Windows |

@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 150 enforced, 6 ratcheted, 58 planned, 17 review, 45 withdrawn
+277 rows: 150 enforced, 7 ratcheted, 58 planned, 17 review, 45 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ from its rows:
 | invariant | 12 | 0 | 3 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
 | test | 20 | 0 | 5 | 0 | 0 | 25 |
-| ratchet | 1 | 5 | 3 | 0 | 7 | 16 |
+| ratchet | 1 | 6 | 3 | 0 | 7 | 17 |
 
 ---
 
@@ -79,7 +79,7 @@ before any of this. **No rule is applied to all of it in one change.**
 | **New code is bound at once** | A new crate turns on every lint, uses the wire rules, the one fake and the one clock from its first commit. It has no exception list |
 | **Old code is bound when it moves** | A command family that moves behind the dispatcher is rewritten to the rules in the slice that moves its page callers: its inputs become typed with limits, its errors become the failure object, its types follow the wire rules, its tests use the fakes. Its **name** does not change |
 | **What does not move is listed, where a check needs the list** | An `enforced` or `ratcheted` rule that old code breaks names today's offenders on a committed list (`src-tauri/shrinking-lists.toml`, `wire-types.json`). The check fails for one that is not on it, and for a name whose code is gone. A rule with no such list holds old code by review alone: a count that nothing needs is not kept |
-| **Three lists take no new line** | `commands`, `modules` and `edges` of `shrinking-lists.toml` hold what the plan ends. A line that joins one since the merge base is refused by `pnpm architecture:check`, which says what to do instead. On the others a new line is a reviewer's decision, and `pnpm review:facts` shows it |
+| **Four lists take no new line** | `commands`, `modules`, `edges` and `area_edges` of `shrinking-lists.toml` hold what the plan ends. A line that joins one since the merge base is refused by `pnpm architecture:check`, which says what to do instead. On the others a new line is a reviewer's decision, and `pnpm review:facts` shows it |
 | **Touched means the part, not the file** | Editing line 40 of an old file does not oblige anyone to fix line 400. A `touched` rule binds the function, type or test that the change edits |
 | **An opt-out is visible** | `#[expect(…, reason = "…")]`, a committed list entry, or a migration switch. `pnpm review:facts` lists each new one in the pull request (R-CHECK-4) |
 
@@ -127,7 +127,7 @@ rulebook to the checks that exist (R-CHECK-1).
 | the count line or the table by area differs from the rows | a figure kept by hand is wrong after the first row that changes |
 | a planned row names no slice and no first event, or a slice that migration.md 2.1 calls built, refused or dropped | nobody will bring the check, and the row says somebody will |
 | a row held by review gives no reason | "nothing holds it" and "nothing can hold it" are told apart by the reason |
-| a line joined `commands`, `modules` or `edges` of `shrinking-lists.toml` since the merge base | the Rust test asks for a line and cannot tell an old one from one typed by hand (R1, T20, R11) |
+| a line joined `commands`, `modules`, `edges` or `area_edges` of `shrinking-lists.toml` since the merge base | the Rust test asks for a line and cannot tell an old one from one typed by hand (R1, T20, R11, R17) |
 | a check prints an id with no row here, or no check prints the id of an `enforced` or `ratcheted` row | the rulebook and the checks are one list |
 
 Because no row copies its rule's sentence, a row cannot drift from its owner; the first version of
@@ -144,7 +144,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-NAME-1 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns" | enforced (`source-rules/tests/family_boundary.rs`) | all |
-| R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `vault/vectors/types.rs` is named for a kind: name it for what its types describe" | enforced (`source-rules/tests/structure_rules/tree_names.rs`); offenders on `kind_names` of `shrinking-lists.toml` | all |
+| R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `granted-vault/src/vectors/types.rs` is named for a kind: name it for what its types describe" | enforced (`source-rules/tests/structure_rules/tree_names.rs`); offenders on `kind_names` of `shrinking-lists.toml` | all |
 | R-NAME-3 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-3] new `mod.rs`: write `name.rs` beside the folder" | enforced (`source-rules/tests/structure_rules/tree_names.rs`); offenders on `mod_files` of `shrinking-lists.toml` | new |
 | R-NAME-4 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-4] `get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" | enforced (`source-rules/tests/structure_rules.rs`); a moved command keeps its name, on `kept_names` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-5 | [conventions.md 1.2](conventions.md) | withdrawn | withdrawn | withdrawn: the four acts that exist are named by verbs outside its list, and none is unclear for it; what a name says is R-NAME-4 | none |
@@ -194,8 +194,8 @@ commit.
 | R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | withdrawn | withdrawn | withdrawn: no input has a number to clamp; the first that does brings it back as `Ranged` | none |
 | R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | the door's suite | "[R-VAL-4] a refusal quotes nothing of what was sent" | enforced for "never the value" (`act-door/src/catalogue/tests.rs`); `field`, `rule` and `limit` planned, the first failure whose sentence needs a value | new |
-| R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | type (`AskedVault`, `AskedRepository`); lint (`canonicalize`, a `VaultRoot` or a `VaultSidecar` opened elsewhere, family file) | "[R-VAL-5] a folder the person opened is a vault::GrantedVault or GrantedSource: ask it to `open`" | enforced for the catalogue (`src-tauri/src/vault/asked_vault.rs`, `src-tauri/clippy.toml`); older commands take a text and make a `GrantedVault` of it (`src-tauri/src/vault/granted.rs`) | new, then each moved family |
-| R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | enforced for an operation that takes a vault (`src-tauri/src/vault/asked_vault.rs`); older commands answer "not granted" until they move | new, then each moved family |
+| R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | type (`AskedVault`, `AskedRepository`); lint (`canonicalize`, a `VaultRoot` or a `VaultSidecar` opened elsewhere, family file) | "[R-VAL-5] a folder the person opened is a granted_vault::GrantedVault or GrantedSource: ask it to `open`" | enforced for the catalogue (`src-tauri/crates/granted-vault/src/asked_vault.rs`, `src-tauri/clippy.toml`); older commands take a text and make a `GrantedVault` of it (`src-tauri/crates/granted-vault/src/granted.rs`) | new, then each moved family |
+| R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | enforced for an operation that takes a vault (`src-tauri/crates/granted-vault/src/asked_vault.rs`); older commands answer "not granted" until they move | new, then each moved family |
 | R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-1] `Log` derives `Deserialize`: remove it, `#[wire(…)]` writes what its way needs" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
 | R-SER-2 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-2] a word is kebab-case": the attribute writes it, so only a change of the attribute fails (`atlas-contract/tests/wire_shapes.rs`) | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
 | R-SER-3 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-3] `untagged` on `Sent`: remove it, an enum with data is told by its `kind`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
@@ -265,7 +265,7 @@ commit.
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types` of the family lint file); type (`Start` has no defaults) | "[R-LIFE-5] a family crate may start a program of its own" | enforced for every crate but the app, by a planted one (`source-rules/tests/family_boundary.rs`); in the app crate held by review | new, then touched |
 | R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `source-rules/tests/structure_rules.rs`); `End` and the program that ignores TERM too (`acp/session/agent_process/tests.rs`, `acp/conversations/tests.rs`) | new |
-| R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | enforced for `starting` (`src-tauri/src/vault/operations/vault_activity_log_tests.rs`) and for an act's `app-closing` (`act-door/tests/door/quit.rs`) | new |
+| R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | enforced for `starting` (`src-tauri/crates/granted-vault/src/operations/vault_activity_log_tests.rs`) and for an act's `app-closing` (`act-door/tests/door/quit.rs`) | new |
 | R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_end` again" | enforced for the act (`acp/session/agent_process/tests.rs`, `acp/conversations/tests.rs`) |  |
 
 ### Observability ([observability.md](observability.md))
@@ -493,7 +493,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite: Atlas is ended at each operation on its act log, for every act the app registers | "[T21] an act without a scene: say in `SCENES` what it can change in a test" | enforced (`src-tauri/src/act_crash_tests.rs`); an end in the middle of an effect, and `settled`, come with the act that needs them | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | enforced (`source-rules/tests/app_files_inventory/newer_cases.rs`); the two files that wait for S16 are its `NO_CASE_YET` | all |
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`source-rules/tests/structure_rules/module_cycles.rs`) | all |
-| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, and for `reqwest` outside `llm` (`source-rules/tests/structure_rules/front_doors.rs`) | all |
+| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, for `reqwest` outside `llm`, and for what a crate takes of `model-calls` (`source-rules/tests/structure_rules/front_doors.rs`) | all |
 | T25 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T25] nothing in `src/` names the crate `desk-lamp`: take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" | enforced (`source-rules/tests/structure_rules/linked_crates.rs`) | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
@@ -516,3 +516,4 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |
 | R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the count held nothing by itself; the generated types refuse a wrong typed fake | none |
 | R16 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: merged into R11, which counts the same modules in the same file | withdrawn |
+| R17 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a committed list of names) | "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below" | ratcheted: `area_edges` of `src-tauri/shrinking-lists.toml` (`source-rules/tests/family_boundary.rs`); a line that joins it is refused by the package check | all |

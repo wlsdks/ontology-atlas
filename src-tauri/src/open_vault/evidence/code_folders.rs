@@ -17,8 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use folder_answers::evidence::{CodeFolders, SourceChoice};
 
-use crate::git::CodeSources;
-use crate::work_status::{common_dir, modified, worktree_folders};
+use crate::git::{CodeSources, common_dir, modified, worktree_folders};
 
 const READ_WAIT: Duration = Duration::from_millis(500);
 const READ_AGAIN_AFTER: Duration = Duration::from_secs(1);

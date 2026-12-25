@@ -22,7 +22,7 @@ test('a crate cut from the app is checked as the app is, by what its manifest sa
   assert.deepEqual(areaCrates(root), ['vault-desk']);
 
   const surface = appSource(areaCrates(root));
-  assert.ok(surface.test('src-tauri/src/vault/grants.rs'));
+  assert.ok(surface.test('src-tauri/src/open_vault/edit.rs'));
   assert.ok(surface.test('src-tauri/crates/vault-desk/src/grants.rs'));
   assert.ok(!surface.test('src-tauri/crates/name-match/src/lib.rs'));
   assert.ok(!surface.test('src-tauri/crates/vault-desk/tests/planted.rs'));

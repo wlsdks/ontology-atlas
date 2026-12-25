@@ -131,8 +131,9 @@ mod tests {
     fn every_spawn_that_can_run_on_windows_hides_its_console() {
         let app = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut found = Vec::new();
-        for sources in ["src", "crates/model-calls/src"] {
-            unhidden_spawns(&app.join(sources), &mut found);
+        unhidden_spawns(&app.join("src"), &mut found);
+        for (_, area) in crate::area_crates::area_crates() {
+            unhidden_spawns(&area.join("src"), &mut found);
         }
         assert!(
             found.is_empty(),

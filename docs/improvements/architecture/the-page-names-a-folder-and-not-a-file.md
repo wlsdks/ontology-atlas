@@ -22,7 +22,7 @@ corrects.
 
 The page now sends the name of a folder and nothing else. In Rust that name is a type whose text no
 other code can read. Its only way out is the list of permissions, which gives back a folder that may be
-opened (`src-tauri/src/vault/asked_vault.rs`). The file is chosen in Rust. Before the list is read, the
+opened (`src-tauri/crates/granted-vault/src/asked_vault.rs`). The file is chosen in Rust. Before the list is read, the
 answer is "starting".
 
 ## What it saved

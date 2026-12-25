@@ -3,7 +3,7 @@ import { call, type SharedCode } from '@/shared/lib/atlas-client/call';
 
 import { getTauriVaultRootPath } from './native-vault/tauri-vault-runtime';
 
-/** The fetches of one file of a vault, written with `RecordOf` in `src-tauri/src/vault/record_reads.rs`. */
+/** The fetches of one file of a vault, written with `RecordOf` in `src-tauri/crates/granted-vault/src/record_reads.rs`. */
 export type RecordFetch = {
   [Name in keyof VaultOperations]: 'vault-record-unreadable' extends VaultOperations[Name]['code'] ? Name : never;
 }[keyof VaultOperations];

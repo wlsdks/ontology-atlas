@@ -14,7 +14,7 @@ function read(relative: string): string {
 
 describe("folder watch bridge", () => {
   it("the watcher reports every hidden file the page reads, and Rust reads the record the page names", () => {
-    const listed = read("src-tauri/src/vault/walk.rs").match(/VAULT_AGENT_CONFIG_FILES: &\[&str\] = &\[([^\]]*)\]/);
+    const listed = read("src-tauri/crates/granted-vault/src/walk.rs").match(/VAULT_AGENT_CONFIG_FILES: &\[&str\] = &\[([^\]]*)\]/);
     const reported = [...(listed?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     const outsideSidecarFolder = Object.values(SIDECAR_PATHS).flat().filter((path) => !path.startsWith(".ontology-atlas/"));
     expect(outsideSidecarFolder.toSorted()).toEqual(reported.toSorted());

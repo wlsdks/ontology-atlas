@@ -95,7 +95,7 @@ export async function retryOnceIfChanged<Answer>(change: () => Promise<Answer>):
 /**
  * Writes one of the two records the app alone keeps in `.ontology-atlas/`, whole and unchecked: what
  * it replaces is the app's own older copy and holds no word of a person. Rust names the two
- * (`APP_RECORDS`, `src-tauri/src/vault/save_over.rs`) and refuses any other path.
+ * (`APP_RECORDS`, `src-tauri/crates/granted-vault/src/save_over.rs`) and refuses any other path.
  */
 export async function writeAppRecord(sidecar: FileSystemDirectoryHandle, name: string, text: string): Promise<void> {
   const place = nativePlaceOf(sidecar, name);

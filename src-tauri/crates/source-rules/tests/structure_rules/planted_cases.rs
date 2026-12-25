@@ -312,7 +312,12 @@ fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
         &app_crate::list_offences(&renamed, &before),
         "[R-NAME-4] no command or operation is named read_shelf_text now",
     );
+    let after = Lists {
+        area_edges: BTreeSet::from(["work-screen -> git-calls".to_string()]),
+        ..after
+    };
     let lowered = after.shared_with(&before);
+    assert_eq!(lowered.area_edges, after.area_edges);
     assert_eq!(Lists::read(&lowered.text("# head\n")), lowered);
     assert!(app_crate::list_offences(&lowered, &before).is_empty());
 }

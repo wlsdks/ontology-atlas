@@ -26,12 +26,12 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | Thing | Today | Evidence |
 |---|---|---|
 | inputs that refuse an unknown field | 36 types (20 in the app crate, 16 in the crates) of several hundred | MEASURED `deny_unknown_fields` |
-| what a command returns on a bad input | 231 of 294 commands return `Result<_, String>`; many strings are prose ("relative path must stay inside the selected vault", `vault/scope.rs:12`) | MEASURED; VERIFIED |
+| what a command returns on a bad input | 231 of 294 commands return `Result<_, String>`; many strings are prose ("relative path must stay inside the selected vault", `granted-vault/src/scope.rs:12`) | MEASURED; VERIFIED |
 | limits on inputs | about 40 named constants in about 25 files, each with its own failure code (`search-malformed`, `request-too-large`, `vectors-prefix-too-long`, `too-many-files`); the tool server uses `too_large` and `invalid_arguments` | MEASURED |
 | an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:38`, `.min`); **cut short** in two (`git/recheck.rs:39,42`, `work_status/load.rs:42`) | VERIFIED |
-| the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
-| paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`vault/granted.rs`) resolves and checks the grant, and answers with a `GrantedVault` or a `GrantedSource` | MEASURED |
-| the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`vault/grants.rs`, `is_granted`) | VERIFIED |
+| the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`granted-vault/src/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
+| paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`granted-vault/src/granted.rs`) resolves and checks the grant, and answers with a `GrantedVault` or a `GrantedSource` | MEASURED |
+| the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`granted-vault/src/grants.rs`, `is_granted`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
 | moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339.rs` (`Z` and `+00:00`) | MEASURED |
 | unions | tag names in use: `kind` 15, `ask` 4, `test` 3, `status` 2, `state` 2, `phase` and others; 31 untagged | MEASURED |
@@ -159,7 +159,7 @@ part with no-follow), and a query, which has no port, cannot touch a path at all
 `AskedVault` or of the text an older command takes, and only that opens the vault's records. The lints: `clippy.toml` refuses `canonicalize` outside
 `verbatim`, and a `VaultRoot` or a `VaultSidecar` opened outside `GrantedVault` and `GrantedSource`, and the family lint file sends every open
 to `confined-files`. The grant is asked before the disk: a relative path, or a share or a device outside
-every grant, is refused unlooked-at (`may_look_at` in `src-tauri/src/vault/scope.rs`), as asking about a
+every grant, is refused unlooked-at (`may_look_at` in `src-tauri/crates/granted-vault/src/scope.rs`), as asking about a
 share signs the person in to its host. A granted folder is kept by its real path
 (`VaultSidecar::of_real_path`, `VaultRoot::of_real_path`), so its records, a listing and a file named in
 it are refused once a link has taken its place. A file already listed is read without asking again. `RelativePath` lands with the first operation that takes one.
@@ -167,7 +167,7 @@ it are refused once a link has taken its place. A file already listed is read wi
 **R-VAL-6. Until the grants are read at start, every path is refused with `starting`.** The older
 commands answer "not granted" until then. A launch that cannot name its data folder has read them too,
 and grants nothing. *Held by.* A test that asks before `initialize`
-(`src-tauri/src/vault/asked_vault.rs`).
+(`src-tauri/crates/granted-vault/src/asked_vault.rs`).
 
 ---
 
@@ -282,7 +282,7 @@ exception needs a decision record. *Held by.* A table test over the `settings` l
 | **R-CFG-5** | A setting that changes meaning gets a **new key**. The old key is read once into the new one by a line in one `renames` table, which names the slice that deletes the line | a value read under two meanings is the fault to avoid. Rejected: a format number raised per change (with about two releases a day, M9, the number would move weekly) |
 | **R-CFG-6** | Unknown keys are kept on rewrite | a person who runs an older build after a newer one must not lose the newer one's settings |
 | **R-CFG-7** | `format` rises only when the file's frame changes. A build that meets a higher number reads nothing, uses defaults, and does not write the file | the frame should never change; this is the stated behaviour if it does |
-| **R-CFG-8** | A file that does not parse is set aside beside itself as `<name>.damaged-<time>-<pid>-<n>` and defaults apply; a damaged settings file is no consent. A set-aside copy goes after 30 days, except a grants record, which is consent evidence and is kept | today's rule for the grants files (`vault/grants.rs:224-242`), kept: nothing the person may want is deleted while it can still matter |
+| **R-CFG-8** | A file that does not parse is set aside beside itself as `<name>.damaged-<time>-<pid>-<n>` and defaults apply; a damaged settings file is no consent. A set-aside copy goes after 30 days, except a grants record, which is consent evidence and is kept | today's rule for the grants files (`granted-vault/src/grants.rs:224-242`), kept: nothing the person may want is deleted while it can still matter |
 
 *Held by.* A table test over committed old files (`fixtures/settings/*.json`): each must load to
 the stated values and write back with its unknown keys: "[R-CFG-6] `kept.someNewerKey` was lost on

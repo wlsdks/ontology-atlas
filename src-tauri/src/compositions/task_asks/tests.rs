@@ -1,0 +1,275 @@
+//! A started task whose stand-in for Claude Code runs the hook it was handed, for each request the test
+//! writes down, and notes what the hook answers.
+
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use act_door::{
+    Became, Catalogue, CatalogueBuilder, Cleared, Dispatched, Door, OfferOf, Performs, Record,
+};
+use agent_accounts::Accounts;
+use atlas_contract::Budget;
+use serde_json::{Value, json};
+use started_work::{BaseLine, OwnStatusLine, Settings, Size, StartedWork, TaskAsk};
+use terminal_host::{SignIns, Terminals};
+use uuid::Uuid;
+
+use super::operations::{
+    TaskAskAnswer, TaskAskAnswerFailure, TaskAskAnswerInput, TaskAskAnswerSeen, TaskAskAnswerTarget,
+};
+use super::reads::Reads;
+use crate::act_crash_tests::Scene;
+use crate::test_folder::TestFolder;
+use crate::transports::page::tests::MINT;
+
+const SETTINGS: Settings = Settings {
+    is_granted: |_| true,
+    environment: crate::git::environment_before_hardening,
+    base_line: |_| {
+        Some(BaseLine {
+            branch: "main".into(),
+            reference: "refs/heads/main".into(),
+        })
+    },
+    have_begun: |_, _| Vec::new(),
+    holds_conversation: |_, _, _| false,
+    own_status_line: |_, _| OwnStatusLine::None,
+};
+pub(crate) const TASK: &str = "00000000-0000-4000-8000-000000000001";
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// Its first line is that of the package for Node.js: another script would be taken for the person's own.
+const STAND_IN: &str = r#"#!/usr/bin/env node
+use strict; use JSON::PP; use IPC::Open2;
+if ("@ARGV" =~ /--version/) { print "2.1.358 (Claude Code)\n"; exit 0 }
+my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
+open(my $file, "<", $settings // die) or die;
+my $hook = decode_json(join "", <$file>)->{hooks}{PermissionRequest}[0]{hooks}[0];
+open(my $requests, "<", "$ENV{HOME}/requests") or die;
+my @asked;
+for my $request (<$requests>) {
+  my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
+  print $in $request; close $in;
+  push @asked, $out;
+}
+my $n = 0;
+for my $out (@asked) {
+  my $said = join "", <$out>;
+  open(my $answer, ">", "$ENV{HOME}/writing") or die;
+  print $answer $said; close $answer;
+  rename "$ENV{HOME}/writing", "$ENV{HOME}/" . (length $said ? "answer" : "none") . "-" . $n++;
+}
+<STDIN>;
+"#;
+
+pub(crate) struct Desk {
+    root: TestFolder,
+    host: Terminals,
+    pub(crate) reads: Reads,
+}
+
+impl Drop for Desk {
+    fn drop(&mut self) {
+        self.host.end_all();
+    }
+}
+
+pub(crate) fn until(what: &str, mut is_so: impl FnMut() -> bool) {
+    let limit = Instant::now() + PATIENCE;
+    while !is_so() {
+        assert!(Instant::now() < limit, "{what}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn git(folder: &Path, args: &[&str]) {
+    let ended = Command::new("git").args(args).current_dir(folder).status();
+    assert!(ended.unwrap().success(), "git {args:?}");
+}
+
+impl Desk {
+    /// The task's agent asks for each of `tools`, given with its input.
+    pub(crate) fn asking(tools: &[(&str, Value)]) -> Self {
+        let root = TestFolder::canonical("task-asks");
+        let home = root.join("home");
+        let kept = home.join("started-work");
+        fs::create_dir_all(&kept).unwrap();
+        fs::create_dir(home.join("bin")).unwrap();
+        fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
+        std::os::unix::fs::symlink("/usr/bin/perl", home.join("bin/node")).unwrap();
+        let claude = home.join("bin/claude");
+        fs::write(&claude, STAND_IN).unwrap();
+        fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+        let requests = tools.iter().map(|(tool, input)| {
+            let asked = json!({
+                "hook_event_name": "PermissionRequest", "cwd": root.join("task"),
+                "tool_name": tool, "tool_input": input,
+            });
+            format!("{asked}\n")
+        });
+        fs::write(home.join("requests"), requests.collect::<String>()).unwrap();
+
+        let shop = root.join("shop");
+        test_git_settings::repository(&shop, &test_git_settings::TESTER);
+        git(&shop, &["commit", "-q", "--allow-empty", "-m", "start"]);
+        git(&shop, &["branch", "-qM", "main"]);
+        let task = root.join("task");
+        let place = task.to_str().unwrap();
+        git(&shop, &["worktree", "add", "-q", "-b", "task", place]);
+        let line = json!({
+            "format": 1, "repository": shop, "worktree": task, "branch": "task",
+            "work": "task", "tool": "claude", "conversations": [TASK], "startedAt": 1,
+        });
+        fs::write(kept.join(format!("{TASK}.json")), line.to_string()).unwrap();
+        let shell = Path::new("/bin/zsh");
+        let host = Terminals::for_account("tester", &home, shell);
+        let sign_ins = SignIns::for_account("tester", &home, shell);
+        let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
+        work.keep_in(&kept);
+        let reads = Reads::of(work);
+        reads.work.list().unwrap();
+        let size = Size { cols: 80, rows: 24 };
+        let id = Uuid::parse_str(TASK).unwrap();
+        reads.work.continue_task(id, size).unwrap();
+        let desk = Self { root, host, reads };
+        until("each request", || desk.asks().len() == tools.len());
+        desk
+    }
+
+    /// The person types in the task's terminal.
+    pub(crate) fn type_in(&self, text: &str) {
+        let terminals = self.host.list().unwrap();
+        self.host.write(&terminals[0].id, text).unwrap();
+    }
+
+    pub(crate) fn asks(&self) -> Vec<TaskAsk> {
+        self.reads.work.asks()
+    }
+
+    /// The id of the request whose command is `command`.
+    pub(crate) fn id_of(&self, command: &str) -> String {
+        let asks = serde_json::to_value(self.asks()).unwrap();
+        let mut asks = asks.as_array().unwrap().iter();
+        let ask = asks.find(|ask| ask["what"]["command"] == command).unwrap();
+        ask["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Where the stand-in puts the answer to its request `n`.
+    fn answer_file(&self, n: usize) -> PathBuf {
+        self.root.join(format!("home/answer-{n}"))
+    }
+
+    /// The decision the hook of request `n` gave to Claude Code.
+    pub(crate) fn decision(&self, n: usize) -> Value {
+        let file = self.answer_file(n);
+        until("an answer", || file.exists());
+        let said: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+        said["hookSpecificOutput"]["decision"].clone()
+    }
+
+    pub(crate) fn log(&self) -> PathBuf {
+        self.root.join("app")
+    }
+
+    pub(crate) fn acts(&self) -> Catalogue {
+        let turns = act_door::Turns::shared_with_nobody();
+        let mut acts = CatalogueBuilder::with_door(Door::with_log_in(self.log(), turns));
+        acts.act::<TaskAskAnswer>(self.reads.clone());
+        acts.build().unwrap()
+    }
+}
+
+/// Asks the act, and says what it answered or the code of its refusal.
+pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static str> {
+    let pool = tokio::runtime::Builder::new_multi_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    let pending = match acts.dispatch(&MINT.caller(), "task_ask_answer", asked) {
+        Err(failure) => return Err(failure.code()),
+        Ok(Dispatched::Pending(offer)) => offer,
+        Ok(Dispatched::Acting(press)) => press.telling(Box::new(|_| {})),
+        Ok(_) => unreachable!("an act is offered and pressed"),
+    };
+    let answer = pool
+        .block_on(pending.run())
+        .map_err(|failure| failure.code())?;
+    Ok(serde_json::from_str(&answer.into_string()).unwrap())
+}
+
+pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value, &'static str> {
+    asked(
+        acts,
+        &json!({ "ask": "offer", "input": { "ask": ask, "answer": answer } }),
+    )
+}
+
+/// How the one target ended: `done`, or the code of why it did not.
+pub(crate) fn press(acts: &Catalogue, offer: &Value) -> String {
+    let told = asked(acts, &json!({ "ask": "press", "id": offer["id"] })).unwrap();
+    let ended = [&told[0]["failure"]["code"], &told[0]["kind"]];
+    ended
+        .into_iter()
+        .find_map(Value::as_str)
+        .unwrap()
+        .to_owned()
+}
+
+/// The act, which waits until Claude Code's hook has handed the answer on, so what became of it can be seen.
+struct UntilItArrived(Reads, PathBuf);
+
+impl Performs<TaskAskAnswer> for UntilItArrived {
+    type Target = TaskAskAnswerTarget;
+    type Seen = TaskAskAnswerSeen;
+
+    fn offer(&self, input: TaskAskAnswerInput, budget: &Budget) -> OfferOf<TaskAskAnswer, Self> {
+        let offered = Performs::<TaskAskAnswer>::offer(&self.0, input, budget)?;
+        Ok(act_door::Offered {
+            shown: offered.shown,
+            targets: offered.targets,
+        })
+    }
+
+    fn look(
+        &self,
+        target: &TaskAskAnswerTarget,
+    ) -> Result<TaskAskAnswerSeen, TaskAskAnswerFailure> {
+        Performs::<TaskAskAnswer>::look(&self.0, target)
+    }
+
+    fn recorded(target: &TaskAskAnswerTarget, seen: &TaskAskAnswerSeen) -> Record {
+        <Reads as Performs<TaskAskAnswer>>::recorded(target, seen)
+    }
+
+    fn perform(
+        &self,
+        cleared: Cleared<'_, TaskAskAnswerTarget, TaskAskAnswerSeen>,
+    ) -> Became<(), TaskAskAnswerFailure> {
+        let became = Performs::<TaskAskAnswer>::perform(&self.0, cleared);
+        until("the answer", || self.1.exists());
+        became
+    }
+}
+
+pub(crate) fn ask_answer_scene(door: Door) -> Scene {
+    let desk = Desk::asking(&[("Bash", json!({ "command": "one" }))]);
+    let flips = desk.answer_file(0);
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TaskAskAnswer>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" } }),
+        flips,
+        keeps: Box::new(desk),
+    }
+}

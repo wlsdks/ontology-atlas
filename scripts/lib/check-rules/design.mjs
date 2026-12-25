@@ -1,4 +1,9 @@
 /** Design gates: tokens, the design-system document, the ontology design surface, and design proof routing. */
+import { fileURLToPath } from 'node:url';
+
+import { appSource, areaCrates } from '../area-crates.mjs';
+
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
 const UI_AUDIT_PATHS = [
   /^scripts\/design\/ui-(?:audit|look)(?:\.test)?\.mjs$/,
@@ -38,7 +43,7 @@ export const rules = [
     order: 108,
     command: 'pnpm test:walk',
     reason: 'the hidden walk app is built from edits that must fit this source and close every way to the screen',
-    matches: [/^scripts\/walk\//, /^src-tauri\/src\/.*\.rs$/, /^src-tauri\/Cargo\.toml$/],
+    matches: [/^scripts\/walk\//, appSource(areaCrates(ROOT)), /^src-tauri\/Cargo\.toml$/],
   },
   {
     order: 110,

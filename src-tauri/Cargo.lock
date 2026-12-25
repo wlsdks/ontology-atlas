@@ -1100,6 +1100,7 @@ dependencies = [
  "libc",
  "log",
  "nix",
+ "notify-debouncer-full",
  "proptest",
  "regex",
  "rustix",
@@ -1110,6 +1111,27 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "connected-code"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-file-scan",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "project-source",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "vault-index",
 ]
 
 [[package]]
@@ -2452,6 +2474,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-calls"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "folder-answers",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "serde_json",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-git-settings",
+ "vault-index",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2509,6 +2556,44 @@ dependencies = [
  "glib-sys",
  "libc",
  "system-deps 9.0.1",
+]
+
+[[package]]
+name = "granted-vault"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-file-scan",
+ "agent-undo",
+ "analysis-archive-format",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "folder-answers",
+ "futures-util",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "notify-debouncer-full",
+ "open-folder",
+ "project-source",
+ "raw-source-text",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "tokio",
+ "ts-rs",
+ "turn-judge",
+ "vault-index",
+ "vault-records",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -3421,10 +3506,13 @@ dependencies = [
 name = "machine-calls"
 version = "0.1.0"
 dependencies = [
+ "dirs",
+ "futures-util",
  "libc",
  "machine-calls",
  "rustix",
  "tempfile",
+ "tokio",
  "windows-sys 0.101.0",
 ]
 
@@ -4257,6 +4345,7 @@ name = "ontology-atlas"
 version = "2.17.13"
 dependencies = [
  "act-door",
+ "actor-kit",
  "agent-accounts",
  "agent-file-scan",
  "agent-programs",
@@ -4271,6 +4360,7 @@ dependencies = [
  "build-output",
  "changed-file",
  "confined-files",
+ "connected-code",
  "control-tower",
  "dirs",
  "dunce",
@@ -4278,6 +4368,8 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "git-calls",
+ "granted-vault",
  "hardened-git",
  "icu_collator",
  "icu_normalizer",
@@ -4347,7 +4439,6 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-index",
- "vault-records",
  "vault-validation",
  "whole-characters",
  "wiki-pages",

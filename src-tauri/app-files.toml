@@ -30,7 +30,7 @@
 [[file]]
 place = "app-data"
 path = "granted-vault-roots.json"
-owner = "ontology_atlas::vault::grants"
+owner = "granted_vault::grants"
 written_by = ["Registry::persist", "removal::Registry::forget", "removal::Registry::forget_everything", "removal::Registry::put_back"]
 kind = "record"
 consent = true
@@ -40,7 +40,7 @@ newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "granted-source-roots.json"
-owner = "ontology_atlas::vault::grants"
+owner = "granted_vault::grants"
 written_by = ["Registry::persist_sources", "removal::Registry::forget_everything", "removal::Registry::forget_sources"]
 kind = "record"
 consent = true
@@ -50,7 +50,7 @@ newer_case = "a_newer_source_grants_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "last-places/1/last-places.json"
-owner = "ontology_atlas::vault::last_place"
+owner = "granted_vault::last_place"
 written_by = ["PlacesStore::note_opened", "PlacesStore::save"]
 kind = "derived"
 format = 1
@@ -88,7 +88,7 @@ newer_case = "a_newer_usage_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "merged-looks/1/merged-looks.json"
-owner = "ontology_atlas::vault::merged_looks"
+owner = "granted_vault::merged_looks"
 written_by = ["LooksStore::save", "initialize"]
 kind = "derived"
 format = 1
@@ -538,7 +538,7 @@ newer_case = "a_newer_note_vault_copies_file_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "library-collections.json"
-owner = "ontology_atlas::vault::library_collections"
+owner = "granted_vault::library_collections"
 written_by = ["write_library_collections_blocking"]
 kind = "record"
 format = "ontology-atlas/library-collections/v1"
@@ -602,7 +602,7 @@ newer_case = "a_newer_removed_document_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "connectors.json"
-owner = "ontology_atlas::vault::connectors_change"
+owner = "granted_vault::connectors_change"
 written_by = ["change_connectors"]
 kind = "record"
 format = 1

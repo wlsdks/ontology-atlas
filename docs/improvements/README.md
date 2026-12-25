@@ -174,6 +174,8 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 **The app crate is cut:**
 
 59. [The first crate left](architecture/what-asks-a-model-stands-outside-the-app-crate.md): the one that saves least, and a trap in the tests.
+60. [An open folder is read outside it](architecture/an-open-folder-is-read-outside-the-app-crate.md): the same trap again, and what only Windows showed.
+61. [Git is run outside it](architecture/git-is-run-outside-the-app-crate.md): a small gain, and a comparison that had not looked.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

@@ -14,9 +14,8 @@ use confined_files::VaultRoot;
 use hardened_git::{BlobAt, CommitId, RepoPath};
 use serde::Serialize;
 
-use super::super::briefing::valid_hash;
 use super::super::changes::{PorcelainRow, get_porcelain_status};
-use super::super::repo::read_head;
+use super::super::repo::{read_head, valid_hash};
 use super::super::repository_files::joined;
 use super::super::runner::{hardened_repository, run_git};
 use super::{NamedCommit, is_inside};

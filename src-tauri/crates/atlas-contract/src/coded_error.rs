@@ -16,6 +16,16 @@ pub fn coded(code: &str, detail: impl fmt::Display) -> String {
     }
 }
 
+/// Every Show in Finder fails as `reveal-failed`, whatever stopped it: the screen says the reveal
+/// sentence and the old text rides as the detail, which the page never shows.
+pub fn reveal_failure(error: String) -> String {
+    if error == "reveal-failed" || error.starts_with("reveal-failed:") {
+        error
+    } else {
+        coded("reveal-failed", error)
+    }
+}
+
 pub fn squeeze(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -29,6 +39,18 @@ mod tests {
         assert_eq!(
             coded("keychain-unavailable", "No such keychain"),
             "keychain-unavailable: No such keychain"
+        );
+    }
+
+    #[test]
+    fn a_reveal_failure_is_coded_once() {
+        assert_eq!(
+            reveal_failure("open exited with status 1".into()),
+            "reveal-failed: open exited with status 1"
+        );
+        assert_eq!(
+            reveal_failure("reveal-failed: gone".into()),
+            "reveal-failed: gone"
         );
     }
 

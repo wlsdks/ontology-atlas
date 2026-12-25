@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::RepositoryRead;
-use crate::work_status::fingerprint::{modified, repository_stamp};
+use crate::git::modified;
+use crate::work_status::fingerprint::repository_stamp;
 
 /// The stamp misses a branch moved from outside its worktree and a change in the person's own Git
 /// settings; both show once this has passed.

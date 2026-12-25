@@ -187,8 +187,8 @@ test('R-CHECK-1: a rule held by review says why', () => {
   assert.deepEqual(listed(rulebookRows(files()[RULEBOOK]), 'S10'), ['R-ERR-1: planned, S10', 'R-ERR-2: planned, S10', 'I1: planned, S10']);
 });
 
-const lists = ({ commands = ['old'], modules = ['git', 'vault'], edges = ['git -> vault'], shell_commands = [] } = {}) =>
-  Object.entries({ commands, shell_commands, modules, edges }).map(([list, names]) => `${list} = [\n${names.map((name) => `    "${name}",\n`).join('')}]\n`).join('\n');
+const lists = ({ commands = ['old'], modules = ['git', 'vault'], edges = ['git -> vault'], area_edges = ['git-review -> git-calls', 'work-screen -> git-calls'], shell_commands = [] } = {}) =>
+  Object.entries({ commands, shell_commands, modules, edges, area_edges }).map(([list, names]) => `${list} = [\n${names.map((name) => `    "${name}",\n`).join('')}]\n`).join('\n');
 
 test('R1, T20 and R11: a line that joins a closed list of shrinking-lists.toml is refused', () => {
   const joined = (after, checks = {}) => joinedLines(lists(), lists(after), checks);
@@ -202,11 +202,24 @@ test('R1, T20 and R11: a line that joins a closed list of shrinking-lists.toml i
   assert.deepEqual(joinedLines(null, lists({ commands: ['new_one'] }), {}), [], 'with nothing to compare with it says nothing');
 });
 
+test('R17: an edge between area crates that joins its list is refused', () => {
+  const joined = (area_edges, before = lists()) => joinedLines(before, lists({ area_edges }), {});
+  const had = ['git-review -> git-calls', 'work-screen -> git-calls'];
+  assert.deepEqual(joined(had.slice(1)), []);
+  only(joined([...had, 'work-screen -> git-review']), /^\[R17\] `work-screen -> git-review` joined `area_edges` of .*have the root pass it in/);
+  assert.deepEqual(joined(had.map((edge) => edge.replace('work-screen', 'running-work'))), [], 'a crate that left under another name');
+  only(joined([...had.map((edge) => edge.replace('work-screen', 'running-work')), 'running-work -> git-review']), /^\[R17\] `running-work -> git-review`/);
+  assert.deepEqual(joined([...had, 'work-screen -> git-review'], lists().split('\narea_edges')[0]), [], 'a base from before the list');
+  only(joined(had.slice(1), lists({ area_edges: [] })), /^\[R17\]/);
+});
+
 test('R1: a command that takes a turn of a repository joins the list', () => {
-  const file = (body) => ({ 'src-tauri/src/git/new_one.rs': `#[tauri::command]\npub async fn new_one() { ${body} }\n#[tauri::command]\nfn next() { Turns::of_the_app() }\n` });
+  const file = (body, place = 'src-tauri/src/git/new_one.rs') => ({ [place]: `#[tauri::command]\npub async fn new_one() { ${body} }\n#[tauri::command]\nfn next() { Turns::of_the_app() }\n` });
   const joined = (checks) => joinedLines(lists(), lists({ commands: ['old', 'new_one'] }), checks);
   assert.deepEqual(joined(file('run_blocking(|| Turns::of_the_app().wait([]))')), []);
   only(joined(file('')), /^\[R1\]/);
+  const cut = 'src-tauri/crates/granted-vault/src/new_one.rs';
+  assert.deepEqual(joined(file('run_blocking(|| Turns::of_the_app().wait([]))', cut)), [], 'in a crate cut from the app');
 });
 
 test('a row whose message is that of another rule is held by the check that prints that one', () => {

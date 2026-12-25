@@ -8,7 +8,7 @@ export const CONNECTORS_RELATIVE_PATH = `${VAULT_SIDECAR_DIR}/connectors.json`;
 
 /**
  * One change of the open folder's `connectors.json`, made in Rust on the version the page saw
- * (`src-tauri/src/vault/connectors_change.rs`), and the file as it is after. Throws
+ * (`src-tauri/crates/granted-vault/src/connectors_change.rs`), and the file as it is after. Throws
  * `ChangedOnDiskError` when another writer came first.
  */
 export async function changeTauriConnectors(

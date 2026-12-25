@@ -32,6 +32,8 @@ pub struct Lists {
     pub modules: BTreeSet<String>,
     /// `from -> to`.
     pub edges: BTreeSet<String>,
+    /// R17, which `family_boundary.rs` holds; here it is only kept when the file is written again.
+    pub area_edges: BTreeSet<String>,
     /// R4: `<kind of read>: <module>`, of every shipped crate.
     pub unowned_reads: BTreeSet<String>,
     /// R8: each static lock, thread start and queue without a bound of the app crate.
@@ -69,6 +71,7 @@ impl Lists {
             spelled_before_the_rules: list("spelled_before_the_rules"),
             modules: list("modules"),
             edges: list("edges"),
+            area_edges: list("area_edges"),
             unowned_reads: list("unowned_reads"),
             waits: list("waits"),
             tree: TREE
@@ -88,6 +91,7 @@ impl Lists {
             ("spelled_before_the_rules", &self.spelled_before_the_rules),
             ("modules", &self.modules),
             ("edges", &self.edges),
+            ("area_edges", &self.area_edges),
             ("unowned_reads", &self.unowned_reads),
             ("waits", &self.waits),
         ];
@@ -118,6 +122,7 @@ impl Lists {
             ),
             modules: both(&self.modules, &other.modules),
             edges: both(&self.edges, &other.edges),
+            area_edges: self.area_edges.clone(),
             unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
             waits: both(&self.waits, &other.waits),
             tree: self

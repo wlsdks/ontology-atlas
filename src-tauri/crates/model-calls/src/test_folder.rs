@@ -1,5 +1,5 @@
 //! A test's own folder in the operating system's temporary area, removed when it is dropped, also
-//! when the test panics. It reads as the `PathBuf` it holds, as the app's `test_folder.rs` does.
+//! when the test panics. It reads as the `PathBuf` it holds, as `granted-vault`'s `test_folder.rs` does.
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};

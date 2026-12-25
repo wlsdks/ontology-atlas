@@ -11,6 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
+import { isAreaManifest } from '../area-crates.mjs';
 import { CATALOGUE_CHECK_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
 import { rustReadersOf } from './rust-named-paths.mjs';
@@ -53,6 +54,30 @@ function usesModule(module) {
   return (source) => used.test(source);
 }
 
+/**
+ * What `lib.rs` calls a crate that was a module of the app: `use granted_vault as vault;`, or its modules
+ * where there were several: `use connected_code::{code_reader, harness_source};`.
+ */
+function namesInTheApp(root, folder) {
+  let appRoot;
+  try { appRoot = readFileSync(join(root, `${APP_SOURCE}lib.rs`), 'utf8'); } catch { return []; }
+  const used = new RegExp(`^use ${folder.replaceAll('-', '_')}(?: as |::)([^;]+);$`, 'm').exec(appRoot)?.[1];
+  return used?.match(/\w+/g) ?? [];
+}
+
+/**
+ * The app's modules that name a crate cut from the app, as `git` names `git_calls`: rule T24 leaves that to
+ * the module it was cut from, whose tests hold what the crate does.
+ */
+function lendersOf(root, folder) {
+  let manifest;
+  try { manifest = readFileSync(join(root, 'src-tauri/crates', folder, 'Cargo.toml'), 'utf8'); } catch { return []; }
+  if (!isAreaManifest(manifest)) return [];
+  const named = new RegExp(`\\b${folder.replaceAll('-', '_')}::`);
+  const modules = rustSources(root, APP_SOURCE.slice(0, -1)).filter(({ text }) => named.test(text)).map(({ path }) => APP_MODULE.exec(path)?.[1]);
+  return [...new Set(modules)].filter((module) => module && !ROOT_MODULES.has(module));
+}
+
 function dependentCrates(root, folder) {
   const crates = 'src-tauri/crates';
   const packages = [];
@@ -66,7 +91,7 @@ function dependentCrates(root, folder) {
 
 /**
  * The Rust tests to run here for `paths`: each crate the change is in, whole, and of the app, whose
- * 2,950 tests take minutes, the modules it is in. A changed file with macOS code also brings what
+ * 2,950 tests take minutes, the modules it is in or its crate was cut from. A changed file with macOS code also brings what
  * uses it directly: the parts of the app's modules that name its module or crate, and the crates built
  * on its crate. A part is a module inside a module: one file of `git` that names `vault` brings
  * `git::document`, not the tests of all of `git`, which take half of the app's time. A data file of a
@@ -82,9 +107,13 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
   const parts = new Set();
   const users = [];
   const crateData = [];
+  const lenders = new Map();
   for (const path of paths) {
     const module = APP_MODULE.exec(path)?.[1];
     if (module && !ROOT_MODULES.has(module)) modules.add(module);
+    const folder = CRATE_FOLDER.exec(path)?.[1];
+    if (folder && !lenders.has(folder)) lenders.set(folder, lendersOf(root, folder));
+    for (const lender of lenders.get(folder) ?? []) modules.add(lender);
     if (!path.endsWith('.rs')) {
       // A file the app reads: the modules whose Rust names it.
       if (withApp && !path.startsWith('src-tauri/')) users.push((text) => text.includes(posix.basename(path)));
@@ -94,11 +123,11 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
     let text;
     try { text = readFileSync(join(root, path), 'utf8'); } catch { continue; }
     if (!MACOS_CODE.test(text)) continue;
-    const folder = CRATE_FOLDER.exec(path)?.[1];
     if (folder) {
       for (const name of dependentCrates(root, folder)) if (name !== APP_PACKAGE) crates.add(name);
       const used = new RegExp(`\\b${folder.replaceAll('-', '_')}::`);
       users.push((source) => used.test(source));
+      users.push(...[...namesInTheApp(root, folder), ...lenders.get(folder)].map(usesModule));
     } else if (module && !ROOT_MODULES.has(module)) {
       users.push(usesModule(module));
     }

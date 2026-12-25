@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Late};
 
 use super::{Names, TrackedFiles, WORKTREES_LISTED};
+use crate::git::worktree_folders;
 use crate::work_status::activity::MAIN_ID;
 use crate::work_status::activity::stamps::checkout_stamps;
-use crate::work_status::agent_sessions::worktree_folders;
 
 /// The names Git may print for one worktree; one with more is left out.
 const NAMES_READ: usize = 100_000;

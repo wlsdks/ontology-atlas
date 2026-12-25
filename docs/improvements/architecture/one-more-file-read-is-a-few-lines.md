@@ -18,7 +18,7 @@ itself: the saved concept sets, the saved analyses, and the log of what agents w
 
 ## What we did
 
-What every such read shares is said once (`src-tauri/src/vault/record_reads.rs`). A new one gives its
+What every such read shares is said once (`src-tauri/crates/granted-vault/src/record_reads.rs`). A new one gives its
 file's name, its largest size and how to read it. The three files moved onto it. For two of them the
 reader that answers agents was already in Rust, so the page's copy went and both now ask the same one.
 

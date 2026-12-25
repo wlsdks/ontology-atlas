@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { appSource, areaCrates } from '../lib/area-crates.mjs';
 import { RUST_LINT_COMMAND } from '../lib/check-rules/desktop.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -281,8 +282,9 @@ export function namesByList(text) {
 
 /** Whether the command is the one kind that may still join: it takes a repository's turn (acts.md 4.1). */
 function takesATurn(command, checks) {
+  const ofTheApp = appSource(areaCrates(ROOT));
   return Object.entries(checks).some(([file, text]) => {
-    if (!file.startsWith('src-tauri/src/')) return false;
+    if (!ofTheApp.test(file)) return false;
     const [, body] = text.split(new RegExp(String.raw`\bfn ${command}\b`));
     return body !== undefined && body.split('#[tauri::command')[0].includes('Turns::of_the_app()');
   });
@@ -292,23 +294,30 @@ function takesATurn(command, checks) {
  * Lines that joined a list of what the app crate still holds from before the catalogue. The Rust test
  * asks for the line of whatever the code has, so a line typed by hand would satisfy it. `before` is
  * the file at the merge base, or `null` when there is none to compare with. One module gone and one
- * new is a module renamed, and its edges are read under its new name.
+ * new is a module renamed, and its edges are read under its new name; so is one area crate, which may
+ * leave the app under another name than its working one.
  */
 export function joinedLines(before, after, checks) {
   if (before === null) return [];
   const [was, now] = [namesByList(before), namesByList(after)];
   const joined = (list, had = was[list] ?? []) => (now[list] ?? []).filter((name) => !had.includes(name));
-  const gone = (was.modules ?? []).filter((name) => !(now.modules ?? []).includes(name));
-  const isRenamed = gone.length === 1 && joined('modules').length === 1;
-  const renamed = (name) => (isRenamed && name === gone[0] ? joined('modules')[0] : name);
-  const edges = (was.edges ?? []).map((edge) => edge.split(' -> ').map(renamed).join(' -> '));
+  const renamed = (had = [], has = []) => {
+    const [gone, come] = [had.filter((name) => !has.includes(name)), has.filter((name) => !had.includes(name))];
+    return gone.length === 1 && come.length === 1 ? { [gone[0]]: come[0] } : {};
+  };
+  const underNewNames = (edges = [], names) => edges.map((edge) => edge.split(' -> ').map((name) => names[name] ?? name).join(' -> '));
+  const crates = (edges = []) => [...new Set(edges.flatMap((edge) => edge.split(' -> ')))];
+  const modules = renamed(was.modules, now.modules);
+  const areas = renamed(crates(was.area_edges), crates(now.area_edges));
+  const hadAreas = /^area_edges = \[/m.test(before);
   const refused = (id, list, name, instead) => `[${id}] \`${name}\` joined \`${list}\` of ${LISTS}, which takes no new line: ${instead}`;
   return [
     ...joined('commands')
       .filter((name) => !takesATurn(name, checks))
       .map((name) => refused('R1', 'commands', name, 'declare it as an operation, `pnpm operation:new`; only a command that takes a repository\'s turn joins, which `--kind=act --changes=repository` writes')),
-    ...(isRenamed ? [] : joined('modules')).map((name) => refused('T20', 'modules', name, 'a new domain starts as a crate, `pnpm operation:new -- --domain=<new>`')),
-    ...joined('edges', edges).map((edge) => refused('R11', 'edges', edge, 'pass the value in where the root calls, or put what both modules need in a crate')),
+    ...(Object.keys(modules).length > 0 ? [] : joined('modules')).map((name) => refused('T20', 'modules', name, 'a new domain starts as a crate, `pnpm operation:new -- --domain=<new>`')),
+    ...joined('edges', underNewNames(was.edges, modules)).map((edge) => refused('R11', 'edges', edge, 'pass the value in where the root calls, or put what both modules need in a crate')),
+    ...(hadAreas ? joined('area_edges', underNewNames(was.area_edges, areas)) : []).map((edge) => refused('R17', 'area_edges', edge, 'have the root pass it in, or put what both crates need in a crate below')),
   ];
 }
 

@@ -36,6 +36,8 @@ export interface TerminalGrid {
   readonly rows: number;
   /** The row the program's cursor is on, from the top of the screen. */
   readonly cursorRow: number;
+  /** The lowest row with something on it, or the cursor's where that is lower. */
+  readonly lastRow: number;
 }
 
 /** What goes to the program for Enter alone: with Shift or Option other letters go, and a paste is wrapped. */
@@ -136,6 +138,15 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     send(text);
   });
   const resized = terminal.onResize(({ cols, rows }) => link.resize(cols, rows));
+  let toldRow = -1;
+  // Whoever stands over the terminal makes room for its last row, which a question drawn later moves.
+  const drawn = terminal.onWriteParsed(() => {
+    if (gridListeners.size === 0) return;
+    const row = lastRow();
+    if (row === toldRow) return;
+    toldRow = row;
+    gridListeners.forEach((listener) => listener());
+  });
   const stopListening = link.listen(
     (cols, rows) => {
       // Once it is drawn its own place says the size, and the program hears that one.
@@ -205,9 +216,16 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
 
   const screenOf = () => terminal.element?.querySelector<HTMLElement>('.xterm-screen') ?? null;
 
+  function lastRow(): number {
+    const { active } = terminal.buffer;
+    let row = terminal.rows - 1;
+    while (row > active.cursorY && !active.getLine(active.baseY + row)?.translateToString(true).trim()) row -= 1;
+    return row;
+  }
+
   function grid(): TerminalGrid | null {
     const height = screenOf()?.clientHeight ?? 0;
-    return height > 0 ? { rowHeight: height / terminal.rows, rows: terminal.rows, cursorRow: terminal.buffer.active.cursorY } : null;
+    return height > 0 ? { rowHeight: height / terminal.rows, rows: terminal.rows, cursorRow: terminal.buffer.active.cursorY, lastRow: lastRow() } : null;
   }
 
   function draw(): () => void {
@@ -306,7 +324,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       isClosed = true;
       stopListening();
       takeOut?.();
-      for (const part of [typed, resized, shiftEnter, ...rules]) part.dispose();
+      for (const part of [typed, resized, drawn, shiftEnter, ...rules]) part.dispose();
       statusListeners.clear();
       gridListeners.clear();
       enterListeners.clear();

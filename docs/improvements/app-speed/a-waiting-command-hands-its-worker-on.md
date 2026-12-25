@@ -22,7 +22,7 @@ cores, four are enough.
 
 Each of those commands now tells the runtime, before it waits, that its thread is about to stand
 still. The runtime then moves the other work to a spare thread. The call is one line around the
-command's body, `in_place` in `src-tauri/src/blocking.rs`. 14 commands that only work on values
+command's body, `in_place` in `src-tauri/crates/actor-kit/src/blocking.rs`. 14 commands that only work on values
 in memory stay as they were, each listed with its reason in
 `tests/contract/desktop/command-main-thread.contract.test.ts`, which refuses a new command that
 waits without the call.

@@ -310,6 +310,15 @@ mod tests {
 
     const OK_ANSWER: &str = r#"{"model":"jev-1.13.0","answers":{"claim_judgment":{"type":"choice","choice":"contradicted","confidence":0.91,"probabilities":{"supported":0.04,"contradicted":0.91,"insufficient":0.05}}}}"#;
 
+    #[test]
+    fn a_judgement_for_a_folder_nobody_granted_is_refused() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let _scope = crate::vault::EnforcedScope::granting(&[]);
+        let root = home.path().to_string_lossy().to_string();
+        let judged = jev_judge(root, "{}".into()).unwrap_err();
+        assert!(judged.contains("not-granted"), "{judged}");
+    }
+
     /// Tauri runs the status command on a runtime worker; it must answer there, never panic.
     #[test]
     fn the_jev_key_saves_reads_on_a_runtime_worker_and_clears() {

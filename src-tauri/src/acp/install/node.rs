@@ -140,7 +140,10 @@ pub(crate) fn download_url(artifact: &ManagedNodeArtifact) -> String {
 
 /// Without this comparison the feature would execute unverified downloads.
 pub(crate) fn file_sha256_matches(path: &Path, expected: &str) -> Result<bool, String> {
-    Ok(crate::library::file_hashing::hash_path(path)?.eq_ignore_ascii_case(expected))
+    let (hash, _) = std::fs::File::open(path)
+        .and_then(|mut file| ::confined_files::copy_hashing(&mut file, &mut std::io::sink()))
+        .map_err(|err| err.to_string())?;
+    Ok(hash.eq_ignore_ascii_case(expected))
 }
 
 /// A callback keeps this module free of Tauri; unknown sizes are `None` so the

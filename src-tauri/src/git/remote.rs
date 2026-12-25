@@ -3,11 +3,10 @@ use std::path::{Path, PathBuf};
 use act_door::{Turn, Turns};
 use serde::Serialize;
 
-use super::briefing::valid_hash;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
     divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
-    require_repo_root,
+    require_repo_root, valid_hash,
 };
 use super::repository_commit::running::{Doing, Part};
 use super::runner::{

@@ -22,7 +22,7 @@ const crateSource = join(repoRoot, 'src-tauri/src');
 /** Commands that must stay on the main thread, with the reason they are exceptions. */
 const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string }[] = [
   {
-    file: 'vault/location.rs',
+    file: '../crates/granted-vault/src/location.rs',
     fn: 'pick_vault_directory',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
@@ -87,7 +87,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
 const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
   { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
   { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
-  { file: 'vault/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
+  { file: '../crates/granted-vault/src/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
 ];
 const MAIN_THREAD_DEBT_BASELINE = 3;
 
@@ -112,7 +112,7 @@ const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = 
   { file: 'open_vault/edit.rs', fn: 'vault_edit_evidence_mark', because: 'marks the evidence of a text the page sent' },
   { file: 'open_vault/edit.rs', fn: 'vault_edit_patch_preview', because: 'previews a patch over a text the page sent' },
   { file: 'open_vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
-  { file: 'vault/note_texts.rs', fn: 'read_note_texts', because: 'parses texts the page sent' },
+  { file: '../crates/granted-vault/src/note_texts.rs', fn: 'read_note_texts', because: 'parses texts the page sent' },
   { file: 'open_vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads the unknowns out of texts the page sent' },
 ];
 

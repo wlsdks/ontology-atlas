@@ -22,16 +22,22 @@ function rustFiles(): { file: string; text: string }[] {
 
 describe('file bytes never cross IPC as JSON numbers', () => {
   it('no Tauri command takes or returns a serde byte buffer', () => {
-    const command = /^#\[tauri::command(?:\(async\))?\]\n(?:pub(?:\(crate\))? )?(?:async )?fn (\w+)([^{]*)\{/gm;
+    const command = /^#\[tauri::command(?:\(async\))?\]\n(?:#\[[^\n]*\]\n)*(?:pub(?:\(crate\))? )?(?:async )?fn (\w+)([^{]*)\{/gm;
     const offenders: string[] = [];
-    let commands = 0;
+    const commands = new Set<string>();
     for (const { file, text } of rustFiles()) {
       for (const [, name, signature] of text.matchAll(command)) {
-        commands += 1;
+        commands.add(name!);
         if (BYTE_BUFFER.test(signature ?? '')) offenders.push(`${file}::${name}`);
       }
     }
-    expect(commands, 'the command pattern matched nothing, so this gate proves nothing').toBeGreaterThan(50);
+    const handlers = /generate_handler!\[([\s\S]*?)\]\)/.exec(readFileSync(join(ROOT, 'src-tauri/src/lib.rs'), 'utf8'))?.[1] ?? '';
+    const registered = [...handlers.replace(/\/\/.*|#\[[^\]]*\]/g, '').matchAll(/(\w+)\s*(?:,|$)/gm)].map((match) => match[1]!);
+    expect(registered.length, 'found almost no registered command, so this gate proves nothing').toBeGreaterThan(50);
+    expect(
+      registered.filter((name) => !commands.has(name)),
+      'the command pattern does not read these: put `#[tauri::command]` below every attribute of more than one line',
+    ).toEqual([]);
     expect(offenders, WHY).toEqual([]);
   });
 

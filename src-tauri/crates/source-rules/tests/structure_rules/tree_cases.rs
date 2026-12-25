@@ -24,8 +24,8 @@ fn of_places(places: &[&str]) -> Vec<String> {
 #[test]
 fn a_file_or_folder_named_for_a_kind_is_named() {
     only(
-        &of_places(&["src/vault/vectors/types.rs"]),
-        "[R-NAME-2] `src/vault/vectors/types.rs` is named for a kind: name it for what its types \
+        &of_places(&["crates/granted-vault/src/vectors/types.rs"]),
+        "[R-NAME-2] `crates/granted-vault/src/vectors/types.rs` is named for a kind: name it for what its types \
          describe",
     );
     for place in [
@@ -41,7 +41,7 @@ fn a_file_or_folder_named_for_a_kind_is_named() {
     let right = [
         "crates/vault-edit/src/new_node.rs",
         "src/acp/install/node/older.rs",
-        "src/vault/operations/generated_types_tests.rs",
+        "crates/granted-vault/src/operations/generated_types_tests.rs",
         "src/words_in_common.rs",
     ];
     assert_eq!(of_places(&right), NONE);
@@ -364,6 +364,37 @@ fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
 }
 
 #[test]
+fn a_crate_takes_of_the_model_calls_what_its_line_names() {
+    let of = |place: &str, text: &str| front_doors::past_its_line(&[planted_file(place, text)]);
+    let (vault, review) = (
+        "crates/granted-vault/src/grants.rs",
+        "crates/git-review/src/briefing.rs",
+    );
+    let whole = "model_calls under another name or whole";
+    for (place, text, taken) in [
+        (
+            vault,
+            "fn f() { ::model_calls::secrets::read_secret(\"openai\") }",
+            "model_calls::secrets",
+        ),
+        (review, "use model_calls::secrets;", "model_calls::secrets"),
+        (
+            review,
+            "use granted_vault::model_calls::meaning;",
+            "granted_vault::model_calls::meaning",
+        ),
+        (vault, "use model_calls as calls;", whole),
+        (vault, "use model_calls::*;", whole),
+    ] {
+        only(&of(place, text), &format!("[T24] `{place}` takes `{taken}"));
+    }
+    let on_its_line = "use model_calls::meaning::{EmbedError, RunEnd};";
+    assert_eq!(of(vault, on_its_line), NONE);
+    let its_own = "use model_calls::secrets::KEYS_STAND_IN;";
+    assert_eq!(of("crates/model-calls/tests/keys.rs", its_own), NONE);
+}
+
+#[test]
 fn a_command_named_past_a_front_door_is_refused() {
     let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)]);
     for text in [
@@ -382,8 +413,11 @@ fn a_command_named_past_a_front_door_is_refused() {
         "[T24] `src/jev.rs` names `llm::commands`: only `lib.rs` does",
     );
     only(
-        &of("src/vault/operations.rs", "use crate::git::reads::Reads;"),
-        "[T24] `src/vault/operations.rs` names `git::reads`: only `lib.rs` does",
+        &of(
+            "src/open_vault/operations.rs",
+            "use crate::git::reads::Reads;",
+        ),
+        "[T24] `src/open_vault/operations.rs` names `git::reads`: only `lib.rs` does",
     );
     assert_eq!(
         of(
@@ -444,11 +478,70 @@ fn a_command_named_past_a_front_door_is_refused() {
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
     assert_eq!(of("src/acp.rs", through_the_door), NONE);
-    let of_its_own = "use crate::vault::reads::Reads;";
+    let of_its_own = "use crate::open_vault::reads::Reads;";
     assert_eq!(
-        of("src/vault/operations/vault_sent_log.rs", of_its_own),
+        of("src/open_vault/operations/folder_opened.rs", of_its_own),
         NONE
     );
+}
+
+#[test]
+fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
+    let of = |place: &str, text: &str| front_doors::past_who_lends(&[planted_file(place, text)]);
+    for (place, text, library) in [
+        ("src/jev.rs", "use git_calls::runner::run_git;", "git_calls"),
+        ("src/jev.rs", "use git_calls as calls;", "git_calls"),
+        ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
+        (
+            "src/git/recheck.rs",
+            "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
+            "connected_code",
+        ),
+    ] {
+        only(
+            &of(place, text),
+            &format!("[T24] `{place}` names `{library}`"),
+        );
+    }
+    let lent = "use git_calls::{repo, runner};";
+    for place in ["src/git.rs", "src/git/recheck.rs", "src/lib.rs"] {
+        assert_eq!(of(place, lent), NONE);
+    }
+    assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
+    assert_eq!(of("src/jev.rs", "use crate::git::run_local;"), NONE);
+    let counted = "fn f(git_calls: usize) -> usize { git_calls }";
+    assert_eq!(of("src/jev.rs", counted), NONE);
+}
+
+#[test]
+fn the_vaults_crate_is_asked_by_the_name_the_root_gives_it() {
+    let of = |place: &str, text: &str| front_doors::past_the_vault(&[planted_file(place, text)]);
+    for (place, text) in [
+        ("src/jev.rs", "use granted_vault::GrantedVault;"),
+        ("src/jev.rs", "use granted_vault as folders;"),
+        (
+            "src/jev.rs",
+            "fn f() { ::granted_vault::launch::initialize(a, b, c) }",
+        ),
+        (
+            "crates/model-calls/src/chat.rs",
+            "use granted_vault::launch::grant_launch_vault_root;",
+        ),
+        (
+            "crates/model-calls/src/chat.rs",
+            "use granted_vault::{GrantedVault, commands};",
+        ),
+    ] {
+        only(
+            &of(place, text),
+            &format!("[T24] `{place}` goes past the door of `granted_vault`"),
+        );
+    }
+    assert_eq!(of("src/lib.rs", "use granted_vault as vault;"), NONE);
+    let through_the_door = "use granted_vault::{GrantedVault, SaveOver};";
+    assert_eq!(of("crates/model-calls/src/chat.rs", through_the_door), NONE);
+    let its_own = "use granted_vault::launch::GRANTS_STAND_IN;";
+    assert_eq!(of("crates/granted-vault/tests/asks.rs", its_own), NONE);
 }
 
 #[test]

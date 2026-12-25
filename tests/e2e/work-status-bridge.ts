@@ -9,10 +9,11 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
+import type { GivenAnswer, TaskAsk, TaskAsksItem } from "../../src/shared/contract/task-asks";
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
-import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
+import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
@@ -122,6 +123,8 @@ export interface BridgeCalls {
   sent: string[];
   /** Every command the page invoked, Work status's or another stub's, while recorded. */
   invoked: Invoked[];
+  /** Each answer the page gave to a request of an agent, in order. */
+  answers: { ask: string; answer: GivenAnswer }[];
   /** Animation frames the page asked for while it was hidden. */
   hiddenFrames: number;
 }
@@ -150,6 +153,8 @@ export interface OpenOptions {
   files?: Record<string, StartedWorkFileOutput>;
   /** What each terminal's program wrote before the page listened, by terminal. */
   output?: Record<string, string>;
+  /** What the agents of `tasks` ask from the start, as the stream `task_asks` tells it; nothing by default. */
+  asks?: TaskAsk[];
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -179,6 +184,7 @@ interface InitArgs {
   changes: StartedWorkChangesOutput;
   files: Record<string, StartedWorkFileOutput>;
   output: Record<string, string>;
+  asks: TaskAsk[];
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
@@ -211,20 +217,21 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     changes: options.changes ?? noChanges(options.tasks ?? []),
     files: options.files ?? {},
     output: options.output ?? {},
+    asks: options.asks ?? [],
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, files, output, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, files, output, asks: firstAsks, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
-      commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], hiddenFrames: 0,
+      commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], hiddenFrames: 0,
     };
     const target = window as unknown as Record<string, unknown>;
     const hidden = () => document.visibilityState !== "visible";
@@ -367,6 +374,52 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         },
       },
     };
+    /** As Rust: a request goes once it is answered, and an answer that comes later finds nothing. */
+    let asks = structuredClone(firstAsks);
+    let endsAs: "done" | "failed" | "never" = "done";
+    let asksTold: { item: (item: TaskAsksItem) => void } | null = null;
+    const takeAsk = (id: string) => {
+      const waited = asks.some((ask) => ask.id === id);
+      asks = asks.filter((ask) => ask.id !== id);
+      if (waited) asksTold?.item({ kind: "went", id });
+      return waited;
+    };
+    target.__workStatusAsks = {
+      came: (ask: TaskAsk) => {
+        asks.push(ask);
+        asksTold?.item({ kind: "came", ask });
+      },
+      went: takeAsk,
+      endAs: (next: typeof endsAs) => { endsAs = next; },
+    };
+    const streams: StreamFakes = {
+      task_asks: {
+        open: (_, tell) => {
+          asksTold = tell;
+          tell.snapshot({ asks: structuredClone(asks) });
+        },
+      },
+    };
+    /** Each frame has its place, as Rust numbers them. */
+    const answerStream = (name: keyof StreamFakes, asked: { ask: string; input?: unknown; frames?: { onmessage: (frame: unknown) => void } }): unknown => {
+      if (asked.ask !== "open") return asked.ask === "acknowledge" ? true : null;
+      let at = 0;
+      const send = (kind: "snapshot" | "item", body: unknown) => asked.frames!.onmessage({ kind, at: (at += 1), body });
+      const { open } = streams[name] as { open: (input: unknown, tell: object) => unknown };
+      return open(asked.input, { snapshot: (body: unknown) => send("snapshot", body), item: (body: unknown) => send("item", body), end: () => asked.frames!.onmessage({ kind: "end" }) }) ?? null;
+    };
+    acts.task_ask_answer = {
+      offer: (given) => {
+        calls.answers.push(given);
+        return { shown: null };
+      },
+      press: () => {
+        if (endsAs === "never") return new Promise(() => {});
+        if (endsAs === "failed") return [{ kind: "not-done", failure: { code: "cannot-record", class: "outside", retry: { kind: "never" } } }] as never;
+        const { ask } = calls.answers.at(-1)!;
+        return takeAsk(ask) ? [{ kind: "done", did: null }] : [{ kind: "not-done", failure: { code: "task-ask-not-waiting", class: "changed", retry: { kind: "never" } } }];
+      },
+    };
     const answerAct = (name: keyof ActFakes, asked: { ask?: string; input?: unknown; steps?: { onmessage: (step: unknown) => void } }): unknown => {
       const fake = acts[name] as { offer: (input: unknown) => object; press: (tell: (step: unknown) => void) => unknown };
       return asked.ask === "press" ? fake.press((step) => asked.steps?.onmessage(step)) : { act: name, id: `${name}-look`, ...fake.offer(asked.input) };
@@ -464,6 +517,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
+      if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
@@ -618,6 +672,12 @@ export const setSessions = (page: Page, next: AgentSessionRow[]) =>
 /** What the reads of changes and of files answer from now on. */
 export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput> }) =>
   page.evaluate((answers) => (window as unknown as { __workStatusTold: (answers: unknown) => void }).__workStatusTold(answers), next);
+
+type AsksHook = { came: (ask: TaskAsk) => void; went: (id: string) => boolean; endAs: (next: "done" | "failed" | "never") => void };
+/** An agent asks now; the request went without an answer from the page; or how the next answers end. */
+export const askNow = (page: Page, ask: TaskAsk) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.came(each), ask);
+export const askWent = (page: Page, id: string) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.went(each), id);
+export const answersEnd = (page: Page, as: "done" | "failed" | "never") => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.endAs(each), as);
 
 export const setActivity = (page: Page, next: Activity) =>
   page.evaluate((reads) => (window as unknown as { __workStatusActivity: (reads: Activity) => void }).__workStatusActivity(reads), next);

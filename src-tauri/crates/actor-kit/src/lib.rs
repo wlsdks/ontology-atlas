@@ -1,3 +1,4 @@
+pub mod blocking;
 mod known;
 mod lane;
 mod mailbox;
