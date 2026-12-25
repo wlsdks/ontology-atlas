@@ -29,6 +29,9 @@ use rfc3339_time as rfc3339;
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
+use vault_archives::{
+    analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
+};
 
 use changed_file::Withheld;
 use git::PrivateName;
@@ -42,8 +45,6 @@ mod acp;
 mod act_crash_tests;
 mod agent_files;
 mod agent_setup;
-mod agent_undo;
-mod analysis_archive;
 mod app_shell;
 mod automations;
 mod blocking;
@@ -63,7 +64,6 @@ mod lower_hex {
 }
 #[cfg(test)]
 mod area_crates;
-mod meaning_transition_archive;
 mod open_vault;
 mod organization;
 mod secrets;

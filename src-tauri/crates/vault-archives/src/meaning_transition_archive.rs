@@ -5,11 +5,11 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-pub(crate) mod append;
+pub mod append;
 mod confined;
 mod envelope;
-pub(crate) mod read;
-pub(crate) mod record;
+pub mod read;
+pub mod record;
 
 use serde::{Deserialize, Serialize};
 #[cfg(unix)]
@@ -22,13 +22,13 @@ const ARTIFACT_LIMIT: usize = 1_000_000;
 #[cfg(not(unix))]
 const UNAVAILABLE: &str = "meaning transition archival is unavailable on this platform because stable vault identity is not implemented";
 
-use crate::vault::GrantedVault;
+use granted_vault::GrantedVault;
 const DIRECTORY: &str = ".ontology-atlas/meaning-transitions";
 const ARTIFACT_DIRECTORY: &str = ".ontology-atlas/meaning-transitions/artifacts";
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct MeaningTransitionRootIdentity {
+pub struct MeaningTransitionRootIdentity {
     canonical_path: String,
     #[cfg(unix)]
     device: u64,
@@ -37,7 +37,7 @@ pub(crate) struct MeaningTransitionRootIdentity {
 }
 
 #[tauri::command]
-pub(crate) fn observe_meaning_transition_root(
+pub fn observe_meaning_transition_root(
     root_path: String,
 ) -> Result<MeaningTransitionRootIdentity, String> {
     observed(&root_path).map(|(_, identity)| identity)
@@ -45,7 +45,7 @@ pub(crate) fn observe_meaning_transition_root(
 
 fn observed(root_path: &str) -> Result<(GrantedVault, MeaningTransitionRootIdentity), String> {
     let root = GrantedVault::named(root_path)?;
-    if let Some(reason) = crate::vault::vault_root_rejection(&root) {
+    if let Some(reason) = granted_vault::vault_root_rejection(&root) {
         return Err(format!("vault root is not eligible: {reason}"));
     }
     #[cfg(unix)]

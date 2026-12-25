@@ -1,12 +1,12 @@
 use super::RECORD_LIMIT;
-use crate::lower_hex::lower_hex;
+use confined_files::hex_digest;
 use sha2::{Digest, Sha256};
 
 /// The newest record format this build writes and reads.
 pub(super) const RECORD_SCHEMA: &str = "atlas-meaning-transition/v2";
 
 pub(super) fn digest_hex(bytes: &[u8]) -> String {
-    lower_hex(&Sha256::digest(bytes))
+    hex_digest(&Sha256::digest(bytes))
 }
 
 pub(super) fn validate_digest(value: &str) -> Result<&str, String> {
@@ -136,7 +136,7 @@ pub(super) fn validate_record_envelope(name: &str, content: &str) -> Result<(), 
     }
     let id = header_string(content, "event_id")?;
     let created_at = header_string(content, "created_at")?;
-    let parsed = crate::rfc3339::Timestamp::parse(&created_at)
+    let parsed = rfc3339_time::Timestamp::parse(&created_at)
         .ok_or_else(|| "invalid meaning transition creation time".to_string())?;
     if parsed.to_millis_text() != created_at {
         return Err("meaning transition creation time must be an exact UTC timestamp".into());

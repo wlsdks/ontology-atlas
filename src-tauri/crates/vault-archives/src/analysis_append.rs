@@ -24,7 +24,7 @@ fn validate_file_name(name: &str) -> Result<(), String> {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct AppendResult {
+pub struct AppendResult {
     pub file_name: String,
     pub created: bool,
 }
@@ -64,7 +64,7 @@ fn validate_envelope(file_name: &str, content: &str) -> Result<(), String> {
         return Err("analysis id must be a UUIDv4".into());
     }
     let created_at = header_string(content, "created_at")?;
-    let parsed = crate::rfc3339::Timestamp::parse(&created_at)
+    let parsed = rfc3339_time::Timestamp::parse(&created_at)
         .ok_or_else(|| "invalid analysis creation time".to_string())?;
     if parsed.to_millis_text() != created_at {
         return Err("analysis creation time must be an exact UTC timestamp".into());
@@ -77,13 +77,15 @@ fn validate_envelope(file_name: &str, content: &str) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) async fn append_analysis_record(
+pub async fn append_analysis_record(
     root_path: String,
     file_name: String,
     content: String,
 ) -> Result<AppendResult, String> {
-    crate::blocking::run_blocking(move || append_after_open(&root_path, file_name, &content, || {}))
-        .await
+    granted_vault::blocking::run_blocking(move || {
+        append_after_open(&root_path, file_name, &content, || {})
+    })
+    .await
 }
 
 fn append_after_open(
@@ -93,8 +95,8 @@ fn append_after_open(
     after_open: impl FnOnce(),
 ) -> Result<AppendResult, String> {
     validate_envelope(&file_name, content)?;
-    let root = crate::vault::GrantedVault::named(root_path)?;
-    if let Some(reason) = crate::vault::vault_root_rejection(&root) {
+    let root = granted_vault::GrantedVault::named(root_path)?;
+    if let Some(reason) = granted_vault::vault_root_rejection(&root) {
         return Err(format!("vault root is not eligible: {reason}"));
     }
     root.sidecar()
@@ -105,9 +107,10 @@ fn append_after_open(
     let created = {
         use std::os::unix::fs::MetadataExt;
 
-        let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
+        let root_handle = confined_files::folder_entries::open_absolute_directory_no_follow(&root)?;
         let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
-        let (parent, name) = crate::confined_files::open_entry_parent(&root_handle, &relative)?;
+        let (parent, name) =
+            confined_files::folder_entries::open_entry_parent(&root_handle, &relative)?;
         after_open();
         // The FD pins the destination. A replaced name must not be reported as
         // the file we wrote, even when the old directory is still inside the vault.
@@ -138,7 +141,7 @@ fn existing_matches(
     name: &std::ffi::CStr,
     contents: &str,
 ) -> Result<bool, String> {
-    let mut file = crate::directory_handles::open_file_at(parent, name)
+    let mut file = confined_files::directory_handles::open_file_at(parent, name)
         .map_err(|_| "existing analysis record cannot be read safely".to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file() || metadata.len() != contents.len() as u64 {
@@ -161,7 +164,7 @@ fn publish_exclusively(
     name: &std::ffi::CStr,
     contents: &str,
 ) -> Result<bool, String> {
-    use crate::directory_handles::{create_new_file_at, link_at, remove_file_at};
+    use confined_files::directory_handles::{create_new_file_at, link_at, remove_file_at};
     use std::os::unix::fs::MetadataExt;
     let temporary_name =
         std::ffi::CString::new(temporary_name()).map_err(|error| error.to_string())?;
@@ -210,7 +213,7 @@ fn publish_exclusively(
 /// The vault-open sweep removes a leftover only under a name it recognises.
 #[cfg(any(unix, test))]
 fn temporary_name() -> String {
-    ::confined_files::next_create_temporary_name()
+    confined_files::next_create_temporary_name()
 }
 
 /// Windows lacks `openat`: the record's folder is held open and checked on its handle, and the
@@ -219,7 +222,7 @@ fn temporary_name() -> String {
 /// is held, so it cannot be moved away meanwhile.
 #[cfg(windows)]
 fn publish_held(
-    folder: &::confined_files::HeldFolder,
+    folder: &confined_files::HeldFolder,
     target: &Path,
     contents: &str,
 ) -> Result<bool, String> {
@@ -229,7 +232,7 @@ fn publish_held(
     let created = folder
         .create_file_with(name, |file| file.write_all(contents.as_bytes()))
         .map_err(|error| error.to_string())?;
-    if created == ::confined_files::Created::New {
+    if created == confined_files::Created::New {
         return Ok(true);
     }
     let metadata = fs::symlink_metadata(target).map_err(|error| error.to_string())?;
@@ -258,12 +261,12 @@ mod tests {
         let leftover = root.join(ARCHIVE_DIRECTORY).join(temporary_name());
         fs::create_dir_all(leftover.parent().unwrap()).unwrap();
         fs::write(&leftover, "partial").unwrap();
-        let root = crate::verbatim::canonicalize(root).unwrap();
+        let root = confined_files::verbatim::canonicalize(root).unwrap();
         let later = std::time::SystemTime::now()
-            + crate::vault::STALE_AFTER
+            + granted_vault::STALE_AFTER
             + std::time::Duration::from_secs(1);
         let removed =
-            crate::vault::sweep_stale_temporaries(&root, later, crate::vault::STALE_AFTER);
+            granted_vault::sweep_stale_temporaries(&root, later, granted_vault::STALE_AFTER);
         assert_eq!(removed, 1);
     }
 
@@ -285,7 +288,7 @@ mod tests {
 
     #[test]
     fn a_newer_analysis_record_is_kept_as_it_is() {
-        let newer = include_str!("../tests/fixtures/format-plus-one/analysis-record.md");
+        let newer = include_str!("../../../tests/fixtures/format-plus-one/analysis-record.md");
         let (root, name, body) = fixture();
         let path = root.to_string_lossy().to_string();
         let record = root.join(ARCHIVE_DIRECTORY).join(&name);

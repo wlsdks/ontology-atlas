@@ -82,6 +82,7 @@ members = [
   "crates/connected-code",
   "crates/git-calls",
   "crates/source-library",
+  "crates/vault-archives",
   "crates/changed-file",
 ]
 
@@ -313,6 +314,8 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
+# The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
+vault-archives = { path = "crates/vault-archives" }
 # A moment as RFC 3339 text: `lib.rs` names it `rfc3339`.
 rfc3339-time = { path = "crates/rfc3339-time" }
 changed-file = { path = "crates/changed-file" }
@@ -359,8 +362,6 @@ project-meaning = { path = "crates/project-meaning" }
 answer-format = { path = "crates/answer-format" }
 # The palette's name search over the open folder (`open_vault/search.rs`).
 name-match = { path = "crates/name-match" }
-# Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
-analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
 # answers with, so the map and an agent judge a summary alike.
 vault-validation = { path = "crates/vault-validation" }
@@ -387,8 +388,6 @@ whole-characters = { path = "crates/whole-characters" }
 # What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
 # the MCP server list (`src/connectors.rs`).
 secret-text = { path = "crates/secret-text" }
-# The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
-meaning-transition-record = { path = "crates/meaning-transition-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
 # harness read may open.
 agent-file-scan = { path = "crates/agent-file-scan" }

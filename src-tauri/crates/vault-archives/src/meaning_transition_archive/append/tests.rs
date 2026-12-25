@@ -49,7 +49,7 @@ fn bundle_is_artifact_first_record_last_and_idempotent() {
 #[cfg(unix)]
 #[test]
 fn a_newer_meaning_transition_record_is_kept_as_it_is() {
-    let newer = include_str!("../../../tests/fixtures/format-plus-one/meaning-transition.md");
+    let newer = include_str!("../../../../../tests/fixtures/format-plus-one/meaning-transition.md");
     let (root, name, body, artifact) = fixture();
     let id = identity(&root);
     let path = root.to_string_lossy().into_owned();
@@ -74,7 +74,8 @@ fn a_newer_meaning_transition_record_is_kept_as_it_is() {
 #[cfg(unix)]
 #[test]
 fn a_newer_meaning_transition_artifact_is_kept_as_it_is() {
-    let newer = include_str!("../../../tests/fixtures/format-plus-one/meaning-transition.artifact");
+    let newer =
+        include_str!("../../../../../tests/fixtures/format-plus-one/meaning-transition.artifact");
     let (root, name, body, artifact) = fixture();
     let id = identity(&root);
     let path = root.to_string_lossy().into_owned();
@@ -130,7 +131,7 @@ fn a_temporary_left_after_publication_leaves_the_bundle_published_and_retryable(
         .unwrap()
         .filter(|entry| {
             let name = entry.as_ref().unwrap().file_name();
-            ::confined_files::is_atlas_temporary(&name.to_string_lossy())
+            confined_files::is_atlas_temporary(&name.to_string_lossy())
         })
         .count();
     assert_eq!(leftovers, 1);
