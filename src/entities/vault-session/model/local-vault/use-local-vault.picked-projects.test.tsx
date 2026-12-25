@@ -111,7 +111,7 @@ it.each([
   const result = hook();
   await waitFor(() => expect(mocks.opens.map(({ rootPath }) => rootPath)).toEqual([front]));
   expect(result.current.awaitingVaultChoice).toBe(false);
-  expect(result.current.recentVaults).toHaveLength(1);
+  await waitFor(() => expect(result.current.recentVaults).toHaveLength(1));
   // What is read of the replacement is written with its own record.
   expect(mocks.put).toEqual(gone.length > 0 ? [front] : []);
 });
