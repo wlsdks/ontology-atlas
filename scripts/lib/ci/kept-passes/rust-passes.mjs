@@ -98,7 +98,7 @@ export function parseRustStep(command) {
  * into the crate, since its tests do not run here.
  */
 function crateReads(crate, built, { snapshot, read, declared }) {
-  const reads = { files: new Set(), folders: new Set(), wide: [], git: false, gitHere: false, env: new Set(), installed: false };
+  const reads = { files: new Set(), folders: new Set(), wide: [], git: false, gitHere: [], env: new Set(), installed: false };
   if (crate.name === APP_PACKAGE) {
     for (const file of snapshot.paths.filter((path) => APP_CONFIGURATION.test(path))) {
       const named = climbingPaths(read(file), { file, crate: crate.dir, snapshot });
@@ -130,7 +130,7 @@ function crateReads(crate, built, { snapshot, read, declared }) {
       for (const path of folders) reads.folders.add(path);
       reads.wide.push(...climbed.unknown.map((climb) => `${file}: ${climb}`));
       const outside = folders.some((path) => !path.startsWith(`${crate.dir}/`) && path !== crate.dir);
-      if (own && !declared[file] && outside && STARTS_GIT.test(text)) reads.gitHere = true;
+      if (own && !declared[file] && outside && STARTS_GIT.test(text)) reads.gitHere.push(file);
     }
   }
   return reads;
@@ -217,7 +217,7 @@ export function rustContext(step, {
       ...[...WORKSPACE_FILES, ...manifests, ...scripts.files].map((path) => `${path}\0${snapshot.fileDigest(path)}`),
       ...WORKSPACE_FOLDERS.map((folder) => `${folder}\0${snapshot.folderDigest(folder)}`),
     ];
-    return { root, snapshot, env, graph, units, shared, declared, wide: new Map() };
+    return { root, snapshot, env, graph, units, shared, declared, wide: new Map(), commit: new Map() };
   } catch {
     return null;
   }
@@ -236,18 +236,22 @@ function crateInputs(name, context) {
   if (reads.installed) parts.push(`${INSTALLED_LOCK}\0${snapshot.fileDigest(INSTALLED_LOCK)}`);
   const wide = reads.wide.length > 0;
   if (wide) parts.push(`tree\0${snapshot.tree}`);
-  if (wide ? reads.git : reads.gitHere) parts.push(`head\0${snapshot.head}`);
+  if (wide ? reads.git : reads.gitHere.length > 0) parts.push(`head\0${snapshot.head}`);
   // The app's build and tests look at the folder the web build fills; Git ignores it.
   if (name === APP_PACKAGE) parts.push(`app folder\0${hashFolder(join(root, WORKSPACE, 'target/desktop-frontend')) ?? 'none'}`);
   return { parts, reads };
 }
 
-/** One crate's key, or null; `context.wide` gets the climbs that made its key the whole tree. */
+/**
+ * One crate's key, or null; `context.wide` gets the climbs that made its key the whole tree, and
+ * `context.commit` the files that start Git and read the repository, which put the commit in it.
+ */
 export function crateKey(name, context) {
   try {
     const hash = createHash('sha256');
     const { parts, reads } = crateInputs(name, context);
     if (reads.wide.length > 0) context.wide.set(name, reads.wide);
+    if (reads.gitHere.length > 0) context.commit.set(name, reads.gitHere);
     for (const part of [`crate\0${name}`, ...context.shared, ...parts]) hash.update(`${part}\0\n`);
     return hash.digest('hex');
   } catch {

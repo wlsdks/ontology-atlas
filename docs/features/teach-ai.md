@@ -122,6 +122,10 @@ Before the first job the panel holds one field and nothing else.
   never saved would go; the Dock's Quit ends the app without that question,
   because macOS does not tell it.
 
+A run that Claude's missing sign-in stopped says so. Its button
+opens Claude in [Agents](agents.md), where the sign-in is, and the press that
+does the cases left waits here.
+
 An answer of the agent that has the wrong shape, or names a rule that does not
 exist, shows that case with no result and says so.
 

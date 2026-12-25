@@ -34,8 +34,8 @@ describe('how many slots', () => {
 });
 
 describe('what one step may start at once', () => {
-  it('gives every runner two thirds of the cores divided by the slots, keeps a number the caller set, and leaves CI alone', () => {
-    assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '6', NEXTEST_TEST_THREADS: '6', RUST_TEST_THREADS: '6', VITEST_MAX_WORKERS: '6' });
+  it('gives every runner two thirds of the cores divided by the slots and nextest twice that, keeps a number the caller set, and leaves CI alone', () => {
+    assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '6', NEXTEST_TEST_THREADS: '12', RUST_TEST_THREADS: '6', VITEST_MAX_WORKERS: '6' });
     assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '3' }, 18).CARGO_BUILD_JOBS, '4');
     assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '40' }, 18).CARGO_BUILD_JOBS, '2');
     assert.equal(shareOfMachine({ CARGO_BUILD_JOBS: '4' }, 18).CARGO_BUILD_JOBS, undefined);

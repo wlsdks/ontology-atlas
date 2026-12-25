@@ -337,9 +337,8 @@ fn measure(files: &[(String, String)], asked: &[Judged]) -> [(usize, usize); 3] 
     counts
 }
 
-pub(super) fn repository(path: &str) -> std::path::PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    root.join(path)
+pub(super) fn repository_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
 /// The rule, held to what it was chosen on: every source about a question is found, at the price of
@@ -347,7 +346,7 @@ pub(super) fn repository(path: &str) -> std::path::PathBuf {
 #[test]
 fn every_source_about_a_question_is_found() {
     let read = |path: &str| -> Value {
-        serde_json::from_slice(&std::fs::read(repository(path)).unwrap()).unwrap()
+        serde_json::from_slice(&std::fs::read(repository_root().join(path)).unwrap()).unwrap()
     };
     let vault = read("tests/fixtures/meaning-search/vault.json");
     let sources: Vec<(String, String)> = vault["files"]
@@ -421,7 +420,8 @@ fn every_source_about_a_question_is_found() {
     ];
     for (folder, asked) in samples {
         let mut files = Vec::new();
-        for entry in std::fs::read_dir(repository(folder).join("capabilities")).unwrap() {
+        for entry in std::fs::read_dir(repository_root().join(folder).join("capabilities")).unwrap()
+        {
             let entry = entry.unwrap();
             let name = entry.file_name().to_string_lossy().into_owned();
             let text = std::fs::read_to_string(entry.path()).unwrap();

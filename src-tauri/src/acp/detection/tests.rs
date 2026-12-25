@@ -34,7 +34,7 @@ fn detects_a_runtime_that_lives_only_under_nvm() {
     let out = detect_runtimes(Some(Path::new("/home/me")), Some(&path), &probe, None, None);
 
     let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
-    assert_eq!(claude.state, "ready", "must be found outside PATH");
+    assert_eq!(claude.state, "login-unknown", "must be found outside PATH");
     assert_eq!(
         claude.cli_path.as_deref(),
         Some("/home/me/.local/bin/claude")
@@ -97,7 +97,7 @@ fn missing_cli_and_missing_node_are_different_answers() {
 #[test]
 fn installed_but_not_logged_in_is_not_ready() {
     let mut files: HashSet<PathBuf> = HashSet::new();
-    files.insert(test_bin("claude"));
+    files.insert(test_bin("codex"));
     files.insert(test_bin("npx"));
     let path_env = test_path_env();
     let dirs = empty_dirs();
@@ -110,8 +110,8 @@ fn installed_but_not_logged_in_is_not_ready() {
         login_ok: &|_, _, _, _| Some(true),
     };
     let out = detect_runtimes(None, Some(path_env.as_os_str()), &probe, None, None);
-    let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
-    assert_eq!(claude.state, "ready");
+    let codex = out.iter().find(|r| r.id == "codex-acp").unwrap();
+    assert_eq!(codex.state, "ready");
 
     let probe = FsProbe {
         is_executable: &is_exec,
@@ -120,9 +120,9 @@ fn installed_but_not_logged_in_is_not_ready() {
         login_ok: &|_, _, _, _| Some(false),
     };
     let out = detect_runtimes(None, Some(path_env.as_os_str()), &probe, None, None);
-    let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
+    let codex = out.iter().find(|r| r.id == "codex-acp").unwrap();
     assert_eq!(
-        claude.state, "login-needed",
+        codex.state, "login-needed",
         "an installed but signed-out CLI must not report ready",
     );
 
@@ -134,11 +134,30 @@ fn installed_but_not_logged_in_is_not_ready() {
         login_ok: &|_, _, _, _| None,
     };
     let out = detect_runtimes(None, Some(path_env.as_os_str()), &probe, None, None);
-    let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
+    let codex = out.iter().find(|r| r.id == "codex-acp").unwrap();
     assert_eq!(
-        claude.state, "login-unknown",
+        codex.state, "login-unknown",
         "an unanswered probe is neither signed out nor ready",
     );
+}
+
+/// The terminal's Claude is another sign-in than the chats', so its answer is never asked for, and
+/// Claude is not called ready on it.
+#[test]
+fn the_terminals_claude_is_not_asked() {
+    let files: HashSet<PathBuf> = [test_bin("claude"), test_bin("npx")].into();
+    let path_env = test_path_env();
+    let dirs = empty_dirs();
+    let (is_exec, list, read) = probe_with(&files, &dirs);
+    let probe = FsProbe {
+        is_executable: &is_exec,
+        list_dir: &list,
+        read_text: &read,
+        login_ok: &|runtime_id, _, _, _| panic!("{runtime_id} was asked as the terminal has it"),
+    };
+    let out = detect_runtimes(None, Some(path_env.as_os_str()), &probe, None, None);
+    let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
+    assert_eq!(claude.state, "login-unknown");
 }
 
 /// `login-unknown` still carries CLI and adapter paths.
@@ -331,7 +350,7 @@ fn an_installed_adapter_wins_over_npx() {
     };
     let out = detect_runtimes(None, Some(path_env.as_os_str()), &probe, None, None);
     let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
-    assert_eq!(claude.state, "ready");
+    assert_eq!(claude.state, "login-unknown");
     assert_eq!(
         claude.adapter_path,
         Some(test_bin("claude-agent-acp").to_string_lossy().to_string()),

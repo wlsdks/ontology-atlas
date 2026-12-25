@@ -336,7 +336,6 @@ fn the_program_is_named_by_its_whole_path() {
 #[test]
 fn each_verb_is_the_one_the_program_takes() {
     assert_eq!(super::FIND_ITEM, concat!("find-generic", "-password"));
-    assert_eq!(super::ADD_ITEM, concat!("add-generic", "-password"));
     assert_eq!(super::DELETE_ITEM, concat!("delete-generic", "-password"));
 }
 
@@ -377,4 +376,31 @@ fn a_second_stand_in_over_a_live_one_is_refused() {
 
     let _first = KeychainStandIn::install(&[]);
     let _second = KeychainStandIn::install(&[]);
+}
+
+/// The item is asked for and deleted by name, so a name that is off by one letter would leave the copy
+/// where it is, or reach an item of the person's.
+#[test]
+fn the_item_of_a_folder_is_the_one_claude_code_makes() {
+    assert_eq!(
+        super::sign_in_items(Path::new("/Users/stark/.claude")),
+        ["Claude Code-credentials-ce4c8c26"]
+    );
+    assert_eq!(
+        super::sign_in_items(Path::new(
+            "/Users/stark/Library/Application Support/dev.jinan.ontology-atlas/agent-config/claude-acp"
+        )),
+        ["Claude Code-credentials-85f2eaa5"]
+    );
+}
+
+/// macOS may hand out a Korean home folder's name decomposed. Claude Code names the item after the
+/// composed form, and the copy of an earlier Atlas stands under the other.
+#[test]
+fn a_decomposed_name_looks_for_the_composed_item_first() {
+    let composed = "/Users/\u{D55C}/agent-config/claude-acp";
+    let decomposed = "/Users/\u{1112}\u{1161}\u{11AB}/agent-config/claude-acp";
+    let items = super::sign_in_items(Path::new(decomposed));
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[..1], super::sign_in_items(Path::new(composed))[..]);
 }
