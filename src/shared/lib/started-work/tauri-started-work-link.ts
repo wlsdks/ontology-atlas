@@ -1,3 +1,4 @@
+import type { AskedMap } from '@/shared/contract/work-changes';
 import { call } from '@/shared/lib/atlas-client/call';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
@@ -24,5 +25,11 @@ export const startedWorkLink: StartedWorkLink = {
   end: (task) => command('started_work_end', { task }),
   rename: (task, name) => command('started_work_rename', { task, name }),
   takeOff: (task) => command('started_work_take_off', { task }),
-  changes: (repositoryPath, map) => call('started_work_changes', { repositoryPath, map }),
 };
+
+/**
+ * What each task on the list changed since its branch began, from commits and the disk together. `map` is the
+ * open folder that says what a file belongs to; null gives folders alone. Asked while Work shows, one ask after
+ * another: a worktree nothing was written in is not compared again.
+ */
+export const startedWorkChanges = (repositoryPath: string, map: AskedMap | null) => call('started_work_changes', { repositoryPath, map });
