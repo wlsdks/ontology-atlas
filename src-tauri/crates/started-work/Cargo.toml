@@ -24,6 +24,10 @@ hardened-git = { path = "../hardened-git" }
 icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The answers as the page reads them; already in the graph.
 serde = { version = "1", features = ["derive"] }
+# The line kept of a task; already in the graph.
+serde_json = "1.0.157"
+# What was typed is kept without its secrets.
+secret-text = { path = "../secret-text" }
 terminal-host = { path = "../terminal-host" }
 # A task's id is the id of its Claude Code session, which is one by its type.
 uuid = { version = "1", features = ["serde", "v4"] }
@@ -34,7 +38,6 @@ machine-calls = { path = "../machine-calls" }
 
 [dev-dependencies]
 proptest = "1"
-serde_json = "1.0.157"
 tempfile = "3"
 terminal-host = { path = "../terminal-host", features = ["test-hooks"] }
 test-git-settings = { path = "../test-git-settings" }

@@ -9,7 +9,8 @@ use crate::shown;
 
 /// The files that hold what the person allowed, all in the app data folder itself: anywhere else a
 /// sync, a cache sweep or an agent could widen or drop it.
-const CONSENT: [&str; 3] = [
+const CONSENT: [&str; 4] = [
+    "build-output-rule.json",
     "granted-source-roots.json",
     "granted-vault-roots.json",
     "harness-improve/settings.json",

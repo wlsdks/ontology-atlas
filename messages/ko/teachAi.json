@@ -11,7 +11,8 @@
     "atWork": "{job}, {of}건 중 {done}건 했어요",
     "progress": "{of}건 중 {done}건",
     "new": "새 업무",
-    "all": "업무 {count}"
+    "all": "업무 {count}",
+    "menu": "{job} 메뉴"
   },
   "first": {
     "question": "어떤 업무를 가르칠까요?",
@@ -145,8 +146,34 @@
     "press": "되돌리기",
     "done": "되돌렸어요",
     "changedSince": "그 뒤에 파일이 바뀌어서 아무것도 되돌리지 않았어요.",
-    "failed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
+    "failed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요.",
+    "renamed": "이름을 바꿨어요",
+    "removed": "업무를 삭제했어요",
+    "removedLine": "삭제한 업무",
+    "letGo": "되돌리기 닫기"
   },
   "keepFailed": "남기지 못했어요. 적은 말은 그대로 있어요. {reason}",
-  "saveFailed": "저장하지 못했어요. {reason}"
+  "saveFailed": "저장하지 못했어요. {reason}",
+  "name": {
+    "press": "이름 바꾸기",
+    "label": "업무 이름",
+    "confirm": "바꾸기",
+    "taken": "같은 이름의 업무가 이미 있어요."
+  },
+  "remove": {
+    "press": "업무 삭제",
+    "question": "“{job}” 업무를 삭제할까요?",
+    "rulesAndResults": "정한 규칙 {count}개와 결과가 함께 사라져요.",
+    "rules": "정한 규칙 {count}개가 함께 사라져요.",
+    "wordsAndResults": "적은 말과 결과가 함께 사라져요.",
+    "words": "적은 말이 함께 사라져요.",
+    "unread": "파일에서 읽지 못한 부분 {count}개도 사라져요.",
+    "atWork": "지금 하는 일도 멈춰요.",
+    "undoable": "삭제한 직후에는 되돌릴 수 있어요.",
+    "file": "{path} 파일을 지워요.",
+    "confirm": "삭제",
+    "failed": "삭제하지 못했어요. {reason}",
+    "changed": "그 사이 파일이 바뀌어서 삭제하지 않았어요. 바뀐 내용을 보고 다시 삭제해 주세요.",
+    "unsaved": "이 업무의 파일에 저장하지 않은 글이 있어서 삭제하지 않았어요. 문서에서 먼저 저장해 주세요."
+  }
 }

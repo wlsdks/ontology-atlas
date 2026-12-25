@@ -105,11 +105,30 @@ fn mark_of(id: &str, repository: &Path) -> String {
     mark
 }
 
+/// Who began a change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BegunBy {
+    /// A press. Its line says nothing of it, as every line did before there was a rule.
+    Person,
+    /// A rule the person set, with nobody there.
+    Rule,
+}
+
+impl BegunBy {
+    fn word(self) -> Option<&'static str> {
+        match self {
+            Self::Person => None,
+            Self::Rule => Some("rule"),
+        }
+    }
+}
+
 /// One change of the log: the target `n` of an offer.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Change {
     pub offer: OfferId,
     pub n: usize,
+    pub by: BegunBy,
 }
 
 /// The proof that the line of a change is on the disk. Only [`ActLog::will`] makes one.
@@ -141,6 +160,8 @@ struct Line<'a> {
 enum Says<'a> {
     Will {
         act: &'static str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        by: Option<&'static str>,
         will: &'a Words,
     },
     Became {
@@ -150,6 +171,8 @@ enum Says<'a> {
     },
     Afterwards {
         act: &'static str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        by: Option<&'static str>,
         will: &'a Words,
         became: &'a str,
         #[serde(skip_serializing_if = "Words::is_empty")]
@@ -209,7 +232,8 @@ impl ActLog {
         will: &Record,
     ) -> io::Result<LineStands> {
         let will = &will.words_of(change);
-        self.add_to(change, Says::Will { act, will }, Durable::Yes)?;
+        let by = change.by.word();
+        self.add_to(change, Says::Will { act, by, will }, Durable::Yes)?;
         Ok(LineStands(()))
     }
 
@@ -224,6 +248,7 @@ impl ActLog {
     ) -> io::Result<()> {
         let says = Says::Afterwards {
             act,
+            by: change.by.word(),
             will: &will.words_of(change),
             became,
             after: &after.words_of(change),

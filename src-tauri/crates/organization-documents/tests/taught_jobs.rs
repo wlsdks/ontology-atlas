@@ -17,9 +17,9 @@ use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
     AskedBlank, CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal,
-    KeptAnswer, LineRefusal, NotReadReason, PresentResult, RulesFile, RulesFolder, SaidWords,
-    Signature, ToKeep, cases_request, judge_answer, judge_write, keep_answer, overview, read_cases,
-    read_folder, undo_hand_write,
+    KeptAnswer, LineRefusal, NotReadReason, PresentResult, RenameRefusal, RenamedJob, RulesFile,
+    RulesFolder, SaidWords, Signature, ToKeep, cases_request, judge_answer, judge_write,
+    keep_answer, overview, read_cases, read_folder, rename_job, undo_hand_write,
 };
 use tempfile::TempDir;
 
@@ -75,6 +75,11 @@ impl Folder {
     }
 
     /// Keeps one answer, as the app does.
+    fn renamed(&self, path: &str, name: &str) -> Result<RenamedJob, RenameRefusal> {
+        let jobs = self.jobs();
+        rename_job(&jobs, jobs.document(path).unwrap(), name)
+    }
+
     fn keep(&self, job: Job<'_>, about: &str, words: &str) -> Result<KeptAnswer, KeepRefusal> {
         let answer = SaidWords {
             about,
@@ -314,6 +319,89 @@ fn a_windows_file_keeps_its_line_endings() {
     assert!(after.starts_with(&before));
     assert!(!after.replace("\r\n", "").contains('\n'));
     assert_eq!(read(&after), (vec![1, 2, 3], vec![]));
+}
+
+/// The example under `name`: only its title and its heading may differ.
+fn example_named(name: &str) -> String {
+    EXAMPLE
+        .replacen("title: Quotes\n", &format!("title: \"{name}\"\n"), 1)
+        .replacen("\n# Quotes\n", &format!("\n# {name}\n"), 1)
+}
+
+#[test]
+fn a_new_name_changes_the_title_and_its_heading_and_no_other_byte() {
+    for ending in ["\n", "\r\n"] {
+        let folder = Folder::new();
+        let before = EXAMPLE.replace('\n', ending);
+        folder.plant(PATH, &before);
+        let renamed = folder.renamed(PATH, " Group\torders ").unwrap();
+        assert_eq!(renamed.name, "Group orders");
+        assert_eq!(renamed.before, before);
+        assert_eq!(
+            renamed.after,
+            example_named("Group orders").replace('\n', ending)
+        );
+        assert_eq!(folder.text(PATH), before, "the rule writes nothing");
+    }
+    // The path as another disk spells it, and a name with every sign YAML reads as something else.
+    let folder = Folder::new();
+    let composed = "organization/rules/견적.md";
+    folder.plant(composed, EXAMPLE);
+    let decomposed = "organization/rules/\u{1100}\u{1167}\u{11ab}\u{110c}\u{1165}\u{11a8}.md";
+    let renamed = folder.renamed(decomposed, "\"3%\": #1 \\ - 견적").unwrap();
+    folder.plant(composed, &renamed.after);
+    assert_eq!(
+        folder.jobs().documents[0].file.title,
+        "\"3%\": #1 \\ - 견적"
+    );
+}
+
+#[test]
+fn a_heading_a_person_wrote_themselves_stays_under_a_new_name() {
+    let own = EXAMPLE.replace("\n# Quotes\n", "\n# How we write quotes\n");
+    let bare = EXAMPLE.replace("\n# Quotes\n", "\n");
+    for before in [own, bare] {
+        let folder = Folder::new();
+        folder.plant(PATH, &before);
+        let renamed = folder.renamed(PATH, "Orders").unwrap();
+        assert_eq!(
+            renamed.after,
+            before.replacen("title: Quotes\n", "title: \"Orders\"\n", 1)
+        );
+    }
+}
+
+#[test]
+fn a_name_that_cannot_be_the_jobs_is_refused() {
+    let folder = Folder::with_example();
+    folder.plant(
+        "organization/rules/refunds.md",
+        &example_named("Refunds of orders"),
+    );
+    let rename = |name: &str| folder.renamed(PATH, name).map(|renamed| renamed.name);
+    for name in ["", " \n ", &"a".repeat(121), "[[Tax]]"] {
+        assert_eq!(rename(name), Err(RenameRefusal::Name), "{name}");
+    }
+    assert_eq!(rename("refunds  of Orders"), Err(RenameRefusal::NameTaken));
+    // Its own name in other letters is no other job's.
+    assert_eq!(rename("QUOTES"), Ok("QUOTES".into()));
+    let same = folder.renamed(PATH, "Quotes").unwrap();
+    assert_eq!(same.before, same.after, "nothing is to be saved");
+}
+
+#[test]
+fn a_part_that_is_not_read_stands_as_it_was_under_a_new_name() {
+    let folder = Folder::new();
+    let before = format!("{EXAMPLE}\n## Delivery\n\nBy bike.\n\n# Quotes\n");
+    folder.plant(PATH, &before);
+    let renamed = folder.renamed(PATH, "Orders").unwrap();
+    assert_eq!(
+        renamed.after,
+        format!(
+            "{}\n## Delivery\n\nBy bike.\n\n# Quotes\n",
+            example_named("Orders")
+        )
+    );
 }
 
 #[test]

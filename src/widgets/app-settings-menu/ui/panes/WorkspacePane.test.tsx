@@ -172,7 +172,7 @@ describe('the Ontology folder pane', () => {
   });
 
   it('counts the automations an organization folder keeps, not the schedules of a code folder', async () => {
-    vault.manifest = { docs: [], contents: { folderKind: 'fde', shape: { map: false, wiki: false, organization: true, organizationDocuments: true }, docCount: 1, conceptCount: 0, organizationDocumentCount: 1, sourceCount: 0 } as FolderContents };
+    vault.manifest = { docs: [], contents: { folderKind: 'fde', shape: { map: false, wiki: false, organization: true, organizationDocuments: true }, docCount: 1, conceptCount: 0, organizationDocumentCount: 1, taughtJobCount: 0, sourceCount: 0 } as FolderContents };
     mount();
     expect(await screen.findByText('3 automations')).toBeInTheDocument();
   });
@@ -189,7 +189,7 @@ describe('the Ontology folder pane', () => {
       contents: {
         docCount: 65,
         conceptCount: 0,
-        organizationDocumentCount: 58,
+        organizationDocumentCount: 58, taughtJobCount: 0,
         sourceCount: 5,
         folderKind: 'fde',
         shape: { map: false, wiki: false, organization: true, organizationDocuments: true, sources: false },

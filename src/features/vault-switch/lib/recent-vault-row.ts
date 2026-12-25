@@ -9,22 +9,22 @@ export function canOpenReachability(state: RecentVaultReachability): boolean {
   return state !== 'missing';
 }
 
-/** What the last read counted. `organization` stands on an organization folder only: its own documents and its sources. */
+/** What the last read counted. `organization` stands on an organization folder only: its own documents, the jobs taught in it and its sources. */
 export interface RecentVaultCounts {
   docCount: number;
   conceptCount: number;
   countedAt: number;
-  organization?: { documents: number; sources: number };
+  organization?: { documents: number; jobs: number; sources: number };
 }
 
 /** What a folder's record counts, or null while something it would say is not counted. */
 export function countsOfFolder(record: LocalFsHandleRecord): RecentVaultCounts | null {
-  const { docCount, conceptCount, countedAt, folderKind, organizationDocumentCount: documents, sourceCount: sources } = record;
+  const { docCount, conceptCount, countedAt, folderKind, organizationDocumentCount: documents, taughtJobCount: jobs, sourceCount: sources } = record;
   if (docCount === undefined || conceptCount === undefined || countedAt === undefined) return null;
   const counted = { docCount, conceptCount, countedAt };
   if (folderKind !== 'fde') return counted;
   // A record from before an organization's own things were counted has no count to show.
-  return documents === undefined || sources === undefined ? null : { ...counted, organization: { documents, sources } };
+  return documents === undefined || jobs === undefined || sources === undefined ? null : { ...counted, organization: { documents, jobs, sources } };
 }
 
 /** Null `counts` renders "not counted yet", never `0 documents`. */

@@ -22,6 +22,7 @@ export const startedTask: StartedTask = {
   session: '9a5b6c0e-4a0b-4f0e-8d53-2f6a1f0c7e42',
   repository: '/code/shop',
   title: 'fix login',
+  name: null,
   branch: plannedStart.branch,
   folder: plannedStart.folder,
   commit: plannedStart.from.commit,
@@ -32,7 +33,7 @@ export const startedTask: StartedTask = {
   terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
   canContinue: false,
   holdsMessage: false,
-  conversationNotFound: false,
+  conversation: 'usual',
   unsent: null,
 };
 
@@ -45,6 +46,7 @@ export function scriptedStartedWork(calls: Partial<StartedWorkLink> = {}) {
     continueTask: vi.fn<StartedWorkLink['continueTask']>(async () => ({ is: 'done', value: 't2' })),
     openTerminal: vi.fn<StartedWorkLink['openTerminal']>(async () => ({ is: 'done', value: 't2' })),
     end: vi.fn<StartedWorkLink['end']>(async () => ({ is: 'done', value: { is: 'over', stillRun: 0 } })),
+    rename: vi.fn<StartedWorkLink['rename']>(async () => ({ is: 'done', value: null })),
     takeOff: vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'done', value: null })),
     ...calls,
   };
