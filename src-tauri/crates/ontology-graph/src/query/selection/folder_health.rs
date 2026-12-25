@@ -9,6 +9,7 @@ use crate::note_graph::NoteGraph;
 use crate::query::operation_defaults::CYCLES_MAX_HOPS;
 use crate::query::relation_set::RelationSet;
 use crate::query::walks::dependency_cycles::{CycleBounds, find_cycles};
+use crate::query::wanted_rows::WantedRows;
 use vault_document::VaultNote;
 
 /// States the cycle count may expand; past it the count is a floor.
@@ -46,7 +47,7 @@ pub fn folder_health<N: VaultNote>(notes: &[N]) -> FolderHealth<'_> {
         Some(&RelationSet::dependencies()),
         CycleBounds {
             max_depth: CYCLES_MAX_HOPS,
-            limit: 0,
+            wanted: WantedRows::first(0),
             search_budget: CYCLE_SEARCH_BUDGET,
             only_closing_steps: true,
         },

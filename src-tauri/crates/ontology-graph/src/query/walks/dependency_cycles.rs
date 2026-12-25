@@ -24,6 +24,7 @@ use crate::query::query_error::QueryError;
 use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::{DEPTH_MAX, QueryRequest};
 use crate::query::walks::strong_components::strong_components;
+use crate::query::wanted_rows::WantedRows;
 
 /// A loop of dependencies, rotated to start at its lowest node and closed by repeating it.
 pub struct DependencyCycle {
@@ -136,13 +137,13 @@ impl WayBack {
     }
 }
 
-struct CycleSearch<'a, G> {
+struct CycleSearch<'a, 'n, G> {
     graph: &'a G,
     /// Each node's steps that stay in its component, one per node they lead to, ordered by that
     /// node, so the steps a start may take are found by a binary search.
     successors: &'a [Vec<Step>],
     max_depth: usize,
-    limit: usize,
+    wanted: WantedRows<'n>,
     search_budget: usize,
     path: Vec<NodeId>,
     on_path: NodeMask,
@@ -155,7 +156,7 @@ struct CycleSearch<'a, G> {
     truncated: bool,
 }
 
-impl<G: GraphShape> CycleSearch<'_, G> {
+impl<G: GraphShape> CycleSearch<'_, '_, G> {
     fn expand(&mut self, start: NodeId, current: NodeId) {
         if self.expanded >= self.search_budget {
             self.truncated = true;
@@ -203,14 +204,17 @@ impl<G: GraphShape> CycleSearch<'_, G> {
 
     fn record(&mut self, closing: EdgeId) {
         self.total += 1;
-        if self.limit == 0 || self.path.len() > self.longest_kept {
+        if self.wanted.limit() == 0
+            || self.path.len() > self.longest_kept
+            || !self.wanted.is_about_any(&self.path)
+        {
             return;
         }
         let mut edges = self.edge_path.clone();
         edges.push(closing);
         self.shortest
             .push(normalized(self.graph, &self.path, &edges));
-        if self.shortest.len() == 2 * self.limit {
+        if self.shortest.len() == 2 * self.wanted.limit() {
             self.keep_shortest();
         }
     }
@@ -222,8 +226,8 @@ impl<G: GraphShape> CycleSearch<'_, G> {
                 .cmp(&right.nodes.len())
                 .then_with(|| compare_text(&left.sort_key, &right.sort_key))
         });
-        self.shortest.truncate(self.limit);
-        if self.shortest.len() == self.limit
+        self.shortest.truncate(self.wanted.limit());
+        if self.shortest.len() == self.wanted.limit()
             && let Some(last) = self.shortest.last()
         {
             self.longest_kept = last.nodes.len() - 1;
@@ -360,12 +364,12 @@ fn cyclic_steps(graph: &impl GraphShape, types: Option<&RelationSet>) -> Vec<Vec
 }
 
 /// How far a search for cycles goes.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct CycleBounds {
+#[derive(Clone, Copy)]
+pub(crate) struct CycleBounds<'n> {
     /// The longest cycle looked for, in edges.
     pub max_depth: usize,
-    /// How many cycles are kept; none is kept at 0, and all are counted.
-    pub limit: usize,
+    /// Which cycles are kept, the shortest first; all are counted.
+    pub wanted: WantedRows<'n>,
     /// How many states the search may expand.
     pub search_budget: usize,
     /// Whether a step that cannot close within `max_depth` is left out before it is expanded. It
@@ -377,11 +381,11 @@ pub(crate) struct CycleBounds {
 pub(crate) fn find_cycles(
     graph: &impl GraphShape,
     types: Option<&RelationSet>,
-    bounds: CycleBounds,
+    bounds: CycleBounds<'_>,
 ) -> CycleFacts {
     let CycleBounds {
         max_depth,
-        limit,
+        wanted,
         search_budget,
         only_closing_steps,
     } = bounds;
@@ -399,7 +403,7 @@ pub(crate) fn find_cycles(
         graph,
         successors: &successors,
         max_depth,
-        limit,
+        wanted,
         search_budget,
         path: Vec::new(),
         on_path: NodeMask::empty(graph),
@@ -445,7 +449,7 @@ pub fn cycles<'a>(
 
     let bounds = CycleBounds {
         max_depth,
-        limit,
+        wanted: WantedRows::first(limit),
         search_budget,
         only_closing_steps: false,
     };

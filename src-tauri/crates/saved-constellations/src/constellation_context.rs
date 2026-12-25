@@ -2,6 +2,7 @@
 //! node, how those nodes relate, and which declared dependencies cross its boundary. Membership is a
 //! person's scope; it establishes no relation, no accepted meaning and no complete impact.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use answer_format::collation::compare_text;
@@ -14,8 +15,8 @@ use vault_document::schema::{
     REVIEW_STATE_KEY, REVIEWED_AT_KEY, REVIEWED_BY_KEY, review_currentness,
 };
 use vault_document::{
-    BodyMode, FileReadError, LoadedDocument, describe_body_delivery, neighbor_refs,
-    relation_note_for,
+    BodyMode, FileReadError, LoadedDocument, Names, ReferenceIndex, describe_body_delivery,
+    neighbor_refs, relation_note_for,
 };
 
 use crate::collections_validation::{Collections, Folder, Item, Target};
@@ -374,49 +375,6 @@ fn resolve_member<'a>(
     }
 }
 
-fn graph_resolver<'a>(
-    graph_documents: &[&'a LoadedDocument],
-) -> impl Fn(&str) -> Option<&'a LoadedDocument> + use<'a> {
-    let exact: HashMap<&str, &LoadedDocument> = graph_documents
-        .iter()
-        .map(|document| (document.slug(), *document))
-        .collect();
-    let mut aliases: HashMap<String, Vec<&'a LoadedDocument>> = HashMap::new();
-    let mut add = |alias: &str, document: &'a LoadedDocument| {
-        if !trim(alias).is_empty() {
-            aliases.entry(alias.to_string()).or_default().push(document);
-        }
-    };
-    for document in graph_documents {
-        if let Some(declared) = document.frontmatter().text("slug") {
-            add(declared, document);
-        }
-        let tail = document
-            .slug()
-            .rsplit('/')
-            .next()
-            .unwrap_or_else(|| document.slug());
-        if tail != document.slug() {
-            add(tail, document);
-        }
-    }
-    move |reference: &str| {
-        if let Some(direct) = exact.get(reference) {
-            return Some(*direct);
-        }
-        let mut distinct: Vec<&LoadedDocument> = Vec::new();
-        for candidate in aliases.get(reference).map_or(&[][..], Vec::as_slice) {
-            if !distinct.iter().any(|held| held.slug() == candidate.slug()) {
-                distinct.push(candidate);
-            }
-        }
-        match distinct.as_slice() {
-            [only] => Some(*only),
-            _ => None,
-        }
-    }
-}
-
 fn relation_key(kind: &str, from: &str, to: &str) -> String {
     format!("{kind}\0{from}\0{to}")
 }
@@ -437,14 +395,18 @@ fn scope_relations<'a>(
         .iter()
         .filter(|document| is_graph_node(document))
         .collect();
-    let resolve = graph_resolver(&graph_documents);
+    let names = ReferenceIndex::of_names(graph_documents.iter().map(|document| Names {
+        slug: Cow::Borrowed(document.slug()),
+        declared: document.frontmatter().text("slug").map(Cow::Borrowed),
+        target: *document,
+    }));
     let mut internal: HashMap<String, Relation<'a>> = HashMap::new();
     let mut crossing: HashMap<String, CrossingRelation<'a>> = HashMap::new();
     let (mut unresolved_references, mut unresolved_dependencies) = (0, 0);
     for document in &graph_documents {
         let from_inside = resolved.contains(document.slug());
         for neighbor in neighbor_refs(document.frontmatter()) {
-            let Some(target) = resolve(&neighbor.reference) else {
+            let Some(target) = names.resolve(&neighbor.reference) else {
                 if from_inside {
                     unresolved_references += 1;
                     if neighbor.key == "dependencies" {
@@ -754,25 +716,10 @@ mod tests {
         })
     }
 
-    #[test]
-    fn members_resolve_by_uid_and_only_direct_dependencies_cross_the_boundary() {
+    fn answer_about(notes: &[(&str, String)], members: &[&str]) -> serde_json::Value {
         let folder = tempfile::tempdir().expect("vault");
-        for (name, text) in [
-            (
-                "a",
-                node(
-                    INSIDE_A,
-                    "A",
-                    "dependencies: [capabilities/b, capabilities/outside]\n",
-                ),
-            ),
-            ("b", node(INSIDE_B, "B", "")),
-            (
-                "outside",
-                node(OUTSIDE, "Outside", "dependencies: [capabilities/a]\n"),
-            ),
-        ] {
-            let file = folder.path().join(format!("capabilities/{name}.md"));
+        for (slug, text) in notes {
+            let file = folder.path().join(format!("{slug}.md"));
             std::fs::create_dir_all(file.parent().expect("a parent")).expect("folder");
             std::fs::write(file, text).expect("write");
         }
@@ -781,13 +728,15 @@ mod tests {
             &DocumentCache::new(),
         )
         .expect("vault");
+        let items: Vec<serde_json::Value> =
+            (1..).zip(members).map(|(id, uid)| item(id, uid)).collect();
         let document = json!({
             "folders": [{
                 "id": FOLDER, "name": "Checkout", "parentId": null, "order": 0,
                 "presentation": "constellation",
                 "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z",
             }],
-            "items": [item(1, INSIDE_A), item(2, INSIDE_B), item(3, GONE)],
+            "items": items,
         });
         let collections = validate(document.as_object().expect("an object")).expect("valid");
         let selection = select_constellation(&collections, FOLDER).expect("the constellation");
@@ -799,7 +748,55 @@ mod tests {
         };
         let answer = constellation_context(&selection, loaded.documents(), &request)
             .unwrap_or_else(|_| panic!("an answer"));
-        let value = serde_json::to_value(&answer).expect("json");
+        serde_json::to_value(&answer).expect("json")
+    }
+
+    /// A reference names the same node here as on the map: by part of its path, with space around
+    /// it, or by the `slug:` it declares before a last name another node shares.
+    #[test]
+    fn a_reference_names_the_node_it_names_everywhere_else() {
+        for reference in ["billing/b", "\" capabilities/billing/b \"", "invoice"] {
+            let value = answer_about(
+                &[
+                    (
+                        "capabilities/a",
+                        node(INSIDE_A, "A", &format!("dependencies: [{reference}]\n")),
+                    ),
+                    (
+                        "capabilities/billing/b",
+                        node(INSIDE_B, "B", "slug: invoice\n"),
+                    ),
+                    ("elements/invoice", node(OUTSIDE, "Outside", "")),
+                ],
+                &[INSIDE_A, INSIDE_B],
+            );
+            assert_eq!(
+                value["relations"]["rows"][0]["to"]["slug"], "capabilities/billing/b",
+                "{reference}: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn members_resolve_by_uid_and_only_direct_dependencies_cross_the_boundary() {
+        let value = answer_about(
+            &[
+                (
+                    "capabilities/a",
+                    node(
+                        INSIDE_A,
+                        "A",
+                        "dependencies: [capabilities/b, capabilities/outside]\n",
+                    ),
+                ),
+                ("capabilities/b", node(INSIDE_B, "B", "")),
+                (
+                    "capabilities/outside",
+                    node(OUTSIDE, "Outside", "dependencies: [capabilities/a]\n"),
+                ),
+            ],
+            &[INSIDE_A, INSIDE_B, GONE],
+        );
 
         assert_eq!(value["current"]["resolvedMemberTotal"], 2);
         assert_eq!(

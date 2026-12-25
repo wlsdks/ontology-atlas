@@ -27,6 +27,7 @@ mod score_rounding;
 mod selection;
 mod step;
 mod walks;
+mod wanted_rows;
 
 use serde::Serialize;
 
