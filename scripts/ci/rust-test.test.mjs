@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -53,6 +53,20 @@ describe('pnpm rust:test', () => {
     assert.equal(await running, 0, 'neither a stranger in the folder nor a folder that cannot be removed makes a run red');
     for (const other of [looksIn, reads]) assert.equal(other.exitCode ?? other.signalCode, null);
     assert.match(said, /^\[rust:test\] \S+ stays: .*\n$/);
+  });
+
+  it('takes a heavy slot of its own, and none inside a caller that holds one', { skip: process.platform === 'win32' }, (t) => {
+    const place = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-')));
+    t.after(() => rmSync(place, { recursive: true }));
+    const slots = path.join(place, 'slots');
+    writeFileSync(path.join(place, 'cargo'), '#!/bin/sh\n[ "$2" = --version ] || { echo "jobs $CARGO_BUILD_JOBS"; ls "$ATLAS_HEAVY_SLOTS_DIR" 2>/dev/null; exit 0; }\n');
+    chmodSync(path.join(place, 'cargo'), 0o755);
+    const { CI: _ci, ATLAS_HEAVY_LOCK_HELD: _held, CARGO_BUILD_JOBS: _jobs, ...clean } = process.env;
+    const env = { ...clean, PATH: `${place}:${process.env.PATH}`, ATLAS_HEAVY_SLOTS_DIR: slots };
+    const said = (extra) => spawnSync(process.execPath, ['scripts/ci/rust-test.mjs', '-p', 'x'], { env: { ...env, ...extra }, encoding: 'utf8' }).stdout;
+    if (spawnSync('sh', ['-c', 'command -v lockf']).status === 0) assert.match(said({}), /^jobs \d+\n(?:.*\n)*slot-0\.json\n/);
+    rmSync(slots, { recursive: true, force: true });
+    assert.equal(said({ ATLAS_HEAVY_LOCK_HELD: '1' }), 'jobs \n');
   });
 
   it('installs in every CI job the nextest release the repository requires', () => {

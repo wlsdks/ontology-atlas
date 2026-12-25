@@ -11,7 +11,7 @@ date: 2026-12-25
 **Question.** How can Atlas show the page under development on macOS, Linux and Windows, with nothing to install and no licence issue, and take a press on it to the code and the map?
 
 **Answer.** With the web engine Atlas already draws itself with, as a second view in its window. A press gives the file in dev builds; the place on the map is certain for few files and
-a guess for half. No browser could be started where this was written, so **smoothness, memory and typing are not measured**.
+a guess for half. Tried on a Mac the same evening: scrolling, typing, memory and opening the page hold; **the divider does not follow without a gap** ([figures](#tried-on-a-mac)).
 
 ## Findings
 
@@ -71,9 +71,28 @@ Whether the 51% are right was not read. An earlier count found the folder rule w
 
 The same script read, pressed, wrote Korean, ticked and chose in a form of React 19, Vue 3 and Svelte 5, and opened a Radix menu and chose in it; each form then sent the right values. In a simulated page, not in a real engine. A press by script is marked as untrusted by the browser, so what asks for a real hand (choosing a file, the clipboard, full screen) will not follow it.
 
+### Tried on a Mac
+
+2026-12-25, Apple M5 Pro, macOS 27.3, Tauri 2.13.1 with wry 0.58.2, a second view in one window. Other sessions worked on the same Mac; the load is named where it matters.
+
+| Pass line of slice 0 | Figure | Read | Passed |
+|---|---|---|---|
+| a long list at 60 frames a second, as Safari | 60.0, 60.1, 60.1; no gap over 25 ms. Safari 59.8, 60.1, 60.1; one gap of 52 ms while another session built | 3 times 10 s each | yes |
+| Korean in a field and an editor | 10 of 10 sentences exact. Key events made by the trial went through the system's input method; no person typed | 5 and 5 | yes |
+| an `http` page of this computer in the signed app | opens, this repository's `pnpm dev` page too. Signed ad hoc and hardened; no Developer ID was at hand | 3 addresses | yes |
+| the view follows the divider without a visible gap | a gap in 322 of 629 frames, widest 14 pt; again 237 of 616, widest 10 pt (load 4.1 both times) | 2 times 5 s | **no** |
+| a picture in under 300 ms | median 4.4 ms, longest 11.3; 28 ms as PNG | 20 | yes |
+| 90% of the memory back within 60 s | 101 MB more while open, all back within 5 s, the process gone | 3 | yes |
+| Atlas's page usable while the view hangs | answers in 1.6 ms, longest 1.7 | 20 | yes |
+| real pointer events | the file chooser opens and copying works; pointer and front app stayed | 6 | yes |
+
+- A repair for the divider (move the side that shrinks first, then wait for the drawing) was written and **not** measured: in the trial it never moved the divider.
+- Links, redirects, new windows, `file:` addresses and a frame of another site were refused, 5 of 5.
+- The input method works only while the window takes the keys; a plain title bar makes the page 32 pt shorter than the window's content.
+
 ## What stays unproven
 
-Everything that needs a Mac, a Linux desktop or Windows: scrolling, Korean typing, memory, how fast a picture is, whether the signed app may open an `http` page of this computer, real pointer events, and a page that hangs. The plan's slice 0 holds them with pass lines.
+A person's own typing, a build signed with a Developer ID, the repair of the divider, and everything on Linux and Windows.
 
 ## Sources
 
