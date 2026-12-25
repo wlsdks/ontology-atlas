@@ -153,7 +153,8 @@
       "topology": "Map",
       "searchPalette": "Search",
       "hubRail": "Hub bar",
-      "docsPalette": "Ontology documents · search"
+      "docsPalette": "Ontology documents · search",
+      "work": "Work"
     },
     "rows": {
       "walkNeighbors": "Move to a connected concept",
@@ -208,7 +209,9 @@
       "goTo_organization": "Go to Organization",
       "goTo_measures": "Go to Measures",
       "goTo_deliverables": "Go to Deliverables",
-      "switchFolder": "Open another folder"
+      "switchFolder": "Open another folder",
+      "toggleTaskList": "Collapse or expand the task list",
+      "toggleTaskResult": "Collapse or expand changed files and terminals"
     },
     "keys": {
       "drag": "Drag",

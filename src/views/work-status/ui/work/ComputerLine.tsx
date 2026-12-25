@@ -17,11 +17,12 @@ export function ComputerLine({ monitor }: { monitor: Monitor }) {
   if (held !== samples) setSamples(held);
   const vitals = vitalsOf(monitor, held);
   const shares = (['cpu', 'memory'] as const).map((id) => ({ id, share: shareOf(vitals[id]) })).filter(({ share }) => share.kind !== 'reading');
+  const both = shares.length === 2 && shares[0]!.share.kind === shares[1]!.share.kind ? shares[0]!.share.kind : null;
   return (
     <button type="button" data-testid="work-computer" title={t('bar.open')} onClick={() => go.openTab('resources')} className={FOOT_CLASS}>
       <span>{t('startWork.computer')}</span>
-      <span className="flex gap-3">
-        {shares.map(({ id, share }) => (
+      <span className="flex gap-2.25">
+        {both === 'unread' || both === 'off' ? t(`startWork.vitals.${both}`) : shares.map(({ id, share }) => (
           <span
             key={id}
             className={cn(

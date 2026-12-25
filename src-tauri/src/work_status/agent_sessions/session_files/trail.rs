@@ -78,6 +78,7 @@ pub(crate) struct Trail {
     background: BTreeMap<i64, Background>,
     next_seq: i64,
     context_tokens: Option<u64>,
+    answered_at_ms: Option<i64>,
     /// The most kept pushed out steps that began before this.
     cut_ms: Option<i64>,
     /// While a stretch passed over may still be read back: ends whose step was not seen yet.
@@ -93,6 +94,7 @@ impl Default for Trail {
             background: BTreeMap::new(),
             next_seq: 0,
             context_tokens: None,
+            answered_at_ms: None,
             cut_ms: None,
             unmatched: None,
         }
@@ -152,6 +154,9 @@ impl Trail {
     fn take_from(&mut self, record: &Record, mut seq: i64) -> i64 {
         if let Some(tokens) = record.context_tokens {
             self.context_tokens = Some(tokens);
+        }
+        if record.is_answer {
+            self.answered_at_ms = self.answered_at_ms.max(record.at_ms);
         }
         if let Some(at_ms) = record.at_ms {
             let cwd = record.cwd.as_deref().map(Path::new);
@@ -354,6 +359,7 @@ impl Trail {
                 .collect(),
             question,
             context_tokens: self.context_tokens,
+            answered_at_ms: self.answered_at_ms,
         }
     }
 }

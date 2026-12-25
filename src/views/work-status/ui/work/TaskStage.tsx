@@ -1,51 +1,31 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
-import { Plus } from 'lucide-react';
+import type { KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import type { LeftBehind, StartedTask, StartedWorkRefusal, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
-import { Button, IconButton, InlineEditable, TabBar } from '@/shared/ui';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { Button } from '@/shared/ui';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
-import type { SessionHue } from '../../model/monitor-view';
-import { agentTerminalOf, hasEnded, isLeftOut, isOpen, runsAgent, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
-import { HeadQuestion } from './HeadQuestion';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
-import { TaskMark } from './TaskMark';
 import { TaskBox } from './TaskBox';
-import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
-
-const QUIET_CLASS = 'flex-none text-[color:var(--color-text-secondary)]';
-
-/**
- * Terminals of one kind share a name, so from the second on each says which it is. Claude Code's alone does not: each
- * Continue opens one more, and the others are closed.
- */
-function useTabNames(terminals: readonly TaskTerminal[], numberOf: (terminal: string) => number): string[] {
-  const t = useTranslations('workStatus');
-  const agents = terminals.filter(({ kind }) => kind === 'claude').length;
-  return terminals.map(({ id, kind }) => {
-    const [name, number] = [kind === 'claude' ? t('tool.claudeCode') : t('startWork.terminal'), kind === 'claude' && agents === 1 ? 1 : numberOf(id)];
-    return number === 1 ? name : `${name} ${number}`;
-  });
-}
 
 export interface TaskStageProps {
   task: StartedTask;
   name: string;
-  hue: SessionHue;
   desk: WorkDesk<OpenTerminal>;
   state: DeskState;
   /** Claude Code's own list names a session in this folder, so its first question was answered. */
   isListed: boolean;
+  /** Claude Code had the time to load, and its list names no session of it yet. */
+  isUnheard: boolean;
   /** An answer was seen in the conversation its last Claude Code runs. */
   hasAnswered: boolean;
   /** Claude Code runs in its folder, and not in a terminal of Atlas. */
@@ -57,137 +37,34 @@ export interface TaskStageProps {
   onLeave: () => void;
 }
 
-/** One task: its name, its terminals as tabs, and the one that is shown. */
-export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
-  const [asking, setAsking] = useState<'end' | { close: string } | null>(null);
-  const [nameRefusal, setNameRefusal] = useState<StartedWorkRefusal | null>(null);
-  const wordsOf = useRefusalWords();
-  const isStopping = state.stopping.has(task.id);
+/** One task's agent: its terminal and nothing over it but what the screen has to say about it. */
+export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
-  const placeWords = usePlaceWords();
-  const lost = lostPlaceOf(task);
-  // The stage itself offers it then, beside the reason.
-  const takesOffBelow = lost !== null && offersTakeOff(placeWords(task, lost));
-  const agent = agentTerminalOf(task);
-  // Claude Code stands first and stays there, or a row of plain terminals would push it out of sight.
-  const terminals = agent ? [agent, ...task.terminals.filter((terminal) => terminal !== agent)] : task.terminals;
-  const names = useTabNames(terminals, desk.numberOf);
-  const shown = shownTerminalOf(task, state.shown);
-  const idPrefix = `work-${task.id}`;
-  const pressed = useRef<string | null>(null);
-  const focusShown = () => {
-    if (shown) desk.terminal(shown.id).focus();
-  };
-  const running = task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id);
-  const end = async () => {
-    if (task.phase.is === 'making' || (await desk.runsNothing(running))) return desk.endTask(task.id);
-    setAsking('end');
-  };
-  const closeTerminal = async (id: string) => {
-    if (await desk.runsNothing([id])) return desk.closeTerminal(id);
-    setAsking({ close: id });
-  };
-
   return (
-    <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
-      <header className="relative flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 bg-[color:var(--color-frame)] pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
-        <TaskMark hue={hue} />
-        <TaskName task={task} name={name} desk={desk} onRefused={setNameRefusal} />
-        {task.terminals.length > 0 ? (
-          // A press goes on into the terminal; the arrow keys only look through the tabs.
-          <div
-            // A long name gives way before Claude Code's own tab does.
-            className={cn('ml-4 flex h-full', terminals.length > 1 ? 'min-w-56' : 'flex-none')}
-            onClick={(event) => {
-              if ((event.target as Element).closest('[data-tab-close]')) return;
-              const id = pressed.current ?? shown?.id;
-              pressed.current = null;
-              if (id) desk.terminal(id).focus();
-            }}
-          >
-            <TabBar
-              ariaLabel={name}
-              placement="toolbar"
-              idPrefix={idPrefix}
-              activeKey={shown?.id ?? ''}
-              onSelect={(id) => {
-                pressed.current = id;
-                desk.showTerminal(task.id, id);
-              }}
-              items={terminals.map((terminal, index) => {
-                const { id, kind } = terminal;
-                return {
-                key: id,
-                label: names[index]!,
-                testId: 'work-tab',
-                pinned: id === agent?.id,
-                ...(kind === 'shell' || !runsAgent(terminal) ? { close: { label: t('closeTerminal'), onClose: () => void closeTerminal(id) } } : null),
-                };
-              })}
-            />
-          </div>
-        ) : null}
-        {task.phase.is === 'ready' && lost === null ? (
-          <IconButton label={t('terminal')} title={t('terminal')} data-testid="work-add-terminal" hoverInk="strong" hoverSurface="lift" onClick={() => void desk.openTerminal(task.id)}>
-            <Plus size={ICON_SIZE.lg} aria-hidden />
-          </IconButton>
-        ) : null}
-        <span className="min-w-2 flex-1" />
-        {isStopping ? (
-          <span role="status" data-testid="work-stopping" className="flex-none text-body leading-body text-[color:var(--color-text-secondary)]">{t('stopping')}</span>
-        ) : isOpen(task) ? (
-          <Button size="sm" variant="ghost" data-testid="work-end" className={QUIET_CLASS} onClick={() => void end()}>{t('end')}</Button>
-        ) : takesOffBelow ? null : (
-          <Button size="sm" variant="ghost" data-testid="work-take-off" className={QUIET_CLASS} onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button>
-        )}
-        {asking === 'end' ? (
-          <HeadQuestion testId="work-end-ask" yes={t('endNow')} onYes={() => { setAsking(null); void desk.endTask(task.id); }} onStay={() => { setAsking(null); focusShown(); }}>{t('endAsk')}</HeadQuestion>
-        ) : asking && running.includes(asking.close) ? (
-          <HeadQuestion key={asking.close} testId="work-close-ask" yes={t('closeNow')} onYes={() => { setAsking(null); void desk.closeTerminal(asking.close); }} onStay={() => { setAsking(null); focusShown(); }}>{t('closeAsk')}</HeadQuestion>
-        ) : null}
-      </header>
-      {nameRefusal ? <StageStrip testId="work-name-refused" text={nameRefusal.is === 'tooLong' ? t('nameTooLong', { max: nameRefusal.most, count: nameRefusal.count }) : wordsOf(nameRefusal)} /> : null}
+    <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]">
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
-      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} hasAnswered={hasAnswered} isElsewhere={isElsewhere} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={onLeave} />
+      <StageBody key={agentTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
     </section>
   );
 }
 
-/** The task's name, changed where it stands. An emptied one gives way to what the task was started with. */
-function TaskName({ task, name, desk, onRefused }: { task: StartedTask; name: string; desk: TaskStageProps['desk']; onRefused: (why: StartedWorkRefusal | null) => void }) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
-  return (
-    <div title={task.title || name} className="min-w-24 max-w-1/2 shrink-[2] has-[input]:w-90" onKeyDown={({ key }) => { if (key === 'Escape') onRefused(null); }}>
-      <InlineEditable
-        as="h2"
-        value={name}
-        editable={task.phase.is === 'ready'}
-        allowEmpty
-        ariaLabel={t('rename')}
-        dataTestId="work-name"
-        className="truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [&>span]:truncate"
-        onSave={async (typed) => {
-          const why = await desk.rename(task.id, typed);
-          onRefused(why);
-          if (why) throw new Error(why.is);
-        }}
-      />
-    </div>
-  );
-}
-
-function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave }: Omit<TaskStageProps, 'hue'> & { tab: string; shown: TaskTerminal | null; idPrefix: string }) {
-  const t = useTranslations('workStatus.startWork');
+  const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
-  const lost = hasEnded(task) ? lostPlaceOf(task) : null;
+  const agent = agentTerminalOf(task);
+  const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const refused = refusal === null || (lost && isAboutPlace(refusal)) ? null : wordsOf(refusal);
   if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
-  const isAnswered = isListed || (shown !== null && state.answered.has(shown.id));
+  const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
   const ended = hasEnded(task);
-  const isMissing = shown?.agent?.is === 'notFound';
+  // Claude Code asks about a folder once. Whether a task of an earlier run ever got that far is not kept, so
+  // the words wait until it is slow to go on.
+  const wasTrusted = task.terminals.some(({ id }) => state.begun.has(id));
+  const mayAskTrust = !isAnswered && !wasTrusted && (task.fromEarlierRun !== 'agentOpened' || isUnheard);
   const again = (word: string) =>
     task.canContinue && !isElsewhere ? (
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
@@ -202,12 +79,12 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const copy = isWordsLeft ? <CopyWords text={task.unsent!} /> : null;
   // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
   const hasBegun = hasAnswered || task.fromEarlierRun === null;
-  const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : shown?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
+  const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
 
   const place = lost && placeWords(task, lost);
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!.text} word={t('copyCommand')} />
     : place.next === 'chooseFolder' ? <Button size="xs" variant="primary" data-testid="work-choose-folder" className="flex-none" onClick={onChooseFolder}>{t('chooseFolder')}</Button>
-    // While a terminal of it is open, End in the head comes first.
+    // While a terminal of it is open, End comes first.
     : offersTakeOff(place) && !isOpen(task) ? <Button size="xs" variant={place.next === 'takeOff' ? 'primary' : 'outline'} data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 
   // Once the work rests a person may look for the other conversation; while the agent works it is only in the way.
@@ -215,38 +92,41 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const otherCommand = other && `claude --resume ${other.session}`;
   const otherConversation = other && otherCommand ? <StageStrip testId="work-other-conversation" text={t(other.hasBegun ? 'otherConversation' : 'otherConversationMaybe')} lines={[{ text: otherCommand }]} action={<CopyWords text={otherCommand} word={t('copyCommand')} />} /> : null;
 
-  if (!shown) {
-    const what = [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }];
+  if (!agent) {
     return (
       <>
-      {leftBefore}
-      {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
-      <RestingStage
-        text={place?.text ?? refused ?? (isElsewhere || task.fromEarlierRun === null ? endedWords : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : 'resting'))}
-        lines={place?.lines ?? words ?? what}
-        action={place ? placeAction : <span className="flex gap-2">{copy}{again(t('continue'))}</span>}
-      />
-      {otherConversation}
+        {leftBefore}
+        {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
+        <RestingStage
+          text={place?.text ?? refused ?? (isElsewhere || task.fromEarlierRun === null ? endedWords : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : 'resting'))}
+          about={place?.lines ?? words}
+          what={place ? undefined : [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}
+        >
+          {place ? placeAction : copy || (task.canContinue && !isElsewhere) ? <span className="flex gap-2">{copy}{again(t('continue'))}</span> : null}
+        </RestingStage>
+        {otherConversation}
       </>
     );
   }
   const onKeyDownCapture = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' && !isImeComposing(event)) desk.enterPressed(shown.id);
+    if (event.key === 'Enter' && !isImeComposing(event)) desk.enterPressed(agent.id);
   };
+  // Beside another Claude Code terminal of the task each says which it is.
+  const number = task.terminals.filter(({ kind }) => kind === 'claude').length > 1 ? desk.numberOf(agent.id) : 1;
   return (
     <>
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
-      {shown.isRunning && shown.agent && (shown.agent.is === 'starting' || shown.agent.is === 'running') && !isAnswered ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
+      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
       {/* Enter is only noticed on its way to the terminal, which takes it itself. */}
-      <div role="tabpanel" id={`${idPrefix}-tabpanel-${shown.id}`} data-terminal={shown.id} aria-labelledby={`${idPrefix}-tab-${shown.id}`} onKeyDownCapture={onKeyDownCapture} className="flex min-h-0 flex-1 flex-col">
-        <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${tab}`} isEndSaid={ended} onLeave={onLeave} />
+      <div data-testid="work-agent" data-terminal={agent.id} onKeyDownCapture={onKeyDownCapture} className="flex min-h-0 flex-1 flex-col">
+        <TerminalPane terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} onLeave={onLeave} />
       </div>
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isMissing ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={again(t('again'))} /> : ended && shown.kind === 'claude' ? (
+      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={again(t('again'))} /> : ended ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words} action={<>{copy}{again(t('continue'))}</>} />
       ) : null}
     </>

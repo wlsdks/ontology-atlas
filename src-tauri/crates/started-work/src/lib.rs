@@ -28,5 +28,5 @@ pub use answers::{
     TerminalKind, UnopenedAgent, WhyLost,
 };
 pub use git::{BaseLine, FindBase};
-pub use tasks::{Ask, Settings, StartedWork};
+pub use tasks::{Ask, Settings, Standing, StartedWork, TaskFolder, TaskFolders};
 pub use terminal_host::Size;

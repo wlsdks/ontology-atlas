@@ -1,0 +1,14 @@
+import { readStoredJson, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+
+const KEY = 'work-last-task';
+
+/** The task last in front, by its conversation: a restart of Atlas gives the task an id of its own, and keeps that. */
+export const keepLastTask = ({ session }: StartedTask): void => void writeStoredJson(KEY, session);
+
+export function lastTaskOf(kept: unknown, tasks: readonly StartedTask[]): StartedTask | null {
+  if (typeof kept !== 'string') return null;
+  return tasks.find(({ session, otherConversation }) => session === kept || otherConversation?.session === kept) ?? null;
+}
+
+export const readLastTask = (): unknown => readStoredJson(KEY);

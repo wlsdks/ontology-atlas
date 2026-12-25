@@ -158,7 +158,12 @@ question: PlainText | null,
 /**
  * Input, cache-read and cache-creation tokens of the newest assistant record.
  */
-contextTokens: number | null, };
+contextTokens: number | null,
+/**
+ * Milliseconds since the epoch: the newest assistant record that uses no tool, so an answer
+ * that ran nothing has a time too.
+ */
+answeredAtMs?: number, };
 
 export type AgentSubagents = { status: SubagentsStatus,
 /**
@@ -1062,6 +1067,10 @@ export type WorktreeProcess = { pid: number, tool: AgentTool,
  */
 startedAt: number | null,
 /**
+ * Its own working folder lies here. Otherwise it stands elsewhere and only ran a command here.
+ */
+standsHere: boolean,
+/**
  * The terminal program it runs in, from its ancestors' kernel names; none when none is in
  * the closed list (tmux, a launchd job, an unknown program).
  */
@@ -1099,7 +1108,7 @@ lastCommitAt: number | null, lastCommitAuthor: string | null, lock: WorktreeLock
  */
 acpAgents: Array<AcpAgent>,
 /**
- * Agent programs whose own working folder lies in this worktree and in no deeper one.
+ * Agent programs that stand in this worktree, or run a command in it, and in no deeper one.
  */
 agentProcesses: Array<WorktreeProcess>,
 /**

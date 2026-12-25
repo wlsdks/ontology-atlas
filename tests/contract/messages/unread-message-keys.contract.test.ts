@@ -44,10 +44,6 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
   ],
   'docs/specs/2026-12-24-start-work.md': [
-    'workStatus.startWork.pane.changedFiles', 'workStatus.startWork.pane.code',
-    'workStatus.startWork.pane.test', 'workStatus.startWork.pane.doc', 'workStatus.startWork.pane.folderOf', 'workStatus.startWork.pane.rest',
-    'workStatus.startWork.pane.more', 'workStatus.startWork.pane.open', 'workStatus.startWork.pane.moreDeleted', 'workStatus.startWork.pane.noText',
-    'workStatus.startWork.pane.now', 'workStatus.startWork.pane.deleted', 'workStatus.startWork.pane.none',
     'workStatus.startWork.look.name', 'workStatus.startWork.look.reach', 'workStatus.startWork.look.color',
     'workStatus.startWork.look.font', 'workStatus.startWork.look.size', 'workStatus.startWork.look.smaller', 'workStatus.startWork.look.larger',
     'workStatus.startWork.look.keep', 'workStatus.startWork.look.restore', 'workStatus.startWork.look.settings',

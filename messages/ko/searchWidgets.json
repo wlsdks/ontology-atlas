@@ -153,7 +153,8 @@
       "topology": "지도",
       "searchPalette": "검색",
       "hubRail": "허브 바",
-      "docsPalette": "온톨로지 문서 · 검색"
+      "docsPalette": "온톨로지 문서 · 검색",
+      "work": "작업"
     },
     "rows": {
       "walkNeighbors": "이어진 개념으로 이동",
@@ -208,7 +209,9 @@
       "goTo_organization": "조직으로",
       "goTo_measures": "지표로",
       "goTo_deliverables": "산출물로",
-      "switchFolder": "다른 폴더 열기"
+      "switchFolder": "다른 폴더 열기",
+      "toggleTaskList": "작업 목록 접기 또는 펼치기",
+      "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기"
     },
     "keys": {
       "drag": "드래그",

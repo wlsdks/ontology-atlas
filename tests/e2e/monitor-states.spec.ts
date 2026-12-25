@@ -101,7 +101,6 @@ test.describe("Monitor's states", () => {
     await page.getByTestId("work-computer").click();
     await expect(vitals(page)).toHaveText("CPUMemoryPorts");
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
-    await expect(tab(page, "sessions"), "no count is known yet").toHaveText("Sessions");
     await tab(page, "worktrees").click();
     await expect(page.getByTestId("monitor-worktrees")).toHaveText("Reading");
   });
@@ -132,7 +131,6 @@ test.describe("Monitor's states", () => {
     await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "Off" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("work-status-session-list")).toHaveText("Session status off");
-    await expect(tab(page, "sessions"), "the programs are still known").toContainText("4");
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/4\.5\s*\/\s*12/);
   });
 

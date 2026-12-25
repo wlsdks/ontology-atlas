@@ -38,7 +38,7 @@ pub(crate) struct Project {
 
 /// A checkout the person granted, and the repository it belongs to.
 pub(crate) struct Checkout {
-    top: PathBuf,
+    pub(crate) top: PathBuf,
     shared: PathBuf,
     is_linked: bool,
     pub(crate) git: Git,
