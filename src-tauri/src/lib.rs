@@ -113,8 +113,8 @@ use vault::VaultWatcherState;
 use webview_verify::stays_out_of_sight;
 pub(crate) use webview_verify::write_verify_line;
 use webview_verify::{
-    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
-    map_entry_diagnostic,
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
+    map_entry_diagnostic, starts_without_a_window,
 };
 
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
@@ -286,6 +286,9 @@ pub fn run() {
     llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
+    if starts_without_a_window() {
+        make_no_window(context.config_mut());
+    }
     let isolated_window_count =
         isolate_verify_webview_storage(context.config_mut(), verify_webview);
     if verify_webview {
@@ -491,6 +494,9 @@ pub fn run() {
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
+            }
+            #[cfg(target_os = "macos")]
+            if !stays_out_of_sight() || starts_without_a_window() {
                 if let Ok(data_folder) = app.path().app_data_dir() {
                     app_shell::control_tower::watch_from_now_on(
                         app.handle(),
