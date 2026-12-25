@@ -17,6 +17,7 @@
 use ::confined_files::directory_handles;
 use ::confined_files::verbatim;
 use atlas_contract::coded_error;
+use model_calls::llm_audit;
 use std::io::Write;
 use std::sync::Arc;
 use tauri::{Manager, RunEvent};
@@ -51,7 +52,6 @@ mod home;
 mod jev;
 mod library;
 mod llm;
-mod llm_audit;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
 }

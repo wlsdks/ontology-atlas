@@ -168,7 +168,7 @@ impl Transport for TakesTheLogAway {
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
         let answer = self.to.post(line, call, stop);
-        crate::llm_audit::tests::block_the_end(&self.folder);
+        crate::llm_audit::test_hooks::block_the_end(&self.folder);
         answer
     }
 }

@@ -73,7 +73,7 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("outbound.rs", "crate::llm_audit::AuditOutcome"),
     ("outbound.rs", "crate::llm_audit::AuditToolRef"),
     ("outbound.rs", "crate::secrets::read_secret"),
-    ("protocol.rs", "crate::llm::local_endpoint::LOCAL_PROVIDER"),
+    ("protocol.rs", "model_calls::provider_name::ProviderName"),
     ("server_tools.rs", "crate::coded_error::coded"),
     ("server_tools.rs", "crate::llm::folder_side::Conversation"),
     ("server_tools.rs", "crate::llm::folder_side::FolderSide"),
@@ -211,13 +211,14 @@ fn expand(chars: &[char], at: &mut usize) -> Vec<Vec<String>> {
     }
 }
 
-/// Every path a file names from `crate`, `super` or `self`, resolved to full `crate::` paths.
+/// Every path a file names from `crate`, `super` or `self`, resolved to full `crate::` paths, and
+/// every path into the crate that sends, `model_calls`.
 pub(super) fn named_paths(file: &str, source: &str) -> Vec<String> {
     let chars: Vec<char> = without_comments(source).chars().collect();
     let mut paths = Vec::new();
     let mut at = 0;
     while at < chars.len() {
-        let head = ["crate::", "super::", "self::"]
+        let head = ["crate::", "super::", "self::", "model_calls::"]
             .into_iter()
             .find(|head| starts_with(&chars, at, head));
         let after_ident = at > 0 && (is_ident(chars[at - 1]) || chars[at - 1] == ':');
@@ -231,7 +232,7 @@ pub(super) fn named_paths(file: &str, source: &str) -> Vec<String> {
             let mut resolved = module_of(file);
             let mut rest = leaf.into_iter().peekable();
             match rest.peek().map(String::as_str) {
-                Some("crate") => resolved.clear(),
+                Some("crate" | "model_calls") => resolved.clear(),
                 Some("self") => {
                     rest.next();
                 }
@@ -288,8 +289,8 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
 
 /// `logged.rs`, the one file the tree's sends go through.
 pub(super) fn logged_file() -> String {
-    let llm = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/llm");
-    std::fs::read_to_string(llm.join("logged.rs")).unwrap()
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("crates");
+    std::fs::read_to_string(crates.join("model-calls/src/logged.rs")).unwrap()
 }
 
 /// Where `logged.rs` could send without a line, or without holding the call to it.

@@ -208,7 +208,7 @@ fn new_page(slug: &str) -> Value {
 
 pub(super) fn audit_lines(folder: &Path) -> Vec<Value> {
     let log = std::fs::read_to_string(crate::llm_audit::audit_log_path(folder)).unwrap_or_default();
-    crate::llm_audit::tests::requests_in(&log)
+    crate::llm_audit::test_hooks::requests_in(&log)
 }
 
 /// Every file of the folder but the app's own records, with its text.

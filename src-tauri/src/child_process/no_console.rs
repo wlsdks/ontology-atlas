@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn a_child_of_a_tests_directory_is_a_test_file() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/model-calls/src");
         assert!(is_test_file(&root.join("llm_audit/tests/file_guards.rs")));
         assert!(is_test_file(&root.join("llm_audit/tests.rs")));
         assert!(!is_test_file(&root.join("llm_audit/log_file.rs")));
@@ -129,9 +129,11 @@ mod tests {
 
     #[test]
     fn every_spawn_that_can_run_on_windows_hides_its_console() {
-        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let app = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut found = Vec::new();
-        unhidden_spawns(&src, &mut found);
+        for sources in ["src", "crates/model-calls/src"] {
+            unhidden_spawns(&app.join(sources), &mut found);
+        }
         assert!(
             found.is_empty(),
             "call no_console::hide_console on these commands: {found:?}"

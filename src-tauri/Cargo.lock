@@ -3622,6 +3622,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-calls"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "apple-native-keyring-store",
+ "atlas-contract",
+ "candle-core",
+ "candle-nn",
+ "candle-transformers",
+ "confined-files",
+ "dirs",
+ "futures-util",
+ "iso-time",
+ "keyring-core",
+ "libc",
+ "log",
+ "machine-calls",
+ "objc2",
+ "reqwest",
+ "rustix",
+ "rustls",
+ "safetensors",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "tokenizers 1.0.0",
+ "tokio",
+ "ts-rs",
+ "url",
+ "uuid",
+ "windows-native-keyring-store",
+ "windows-sys 0.101.0",
+ "zbus-secret-service-keyring-store",
+ "zip",
+]
+
+[[package]]
 name = "monostate"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4190,15 +4229,11 @@ dependencies = [
  "agent-undo",
  "analysis-archive-format",
  "answer-format",
- "apple-native-keyring-store",
  "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
  "build-depth",
  "build-output",
- "candle-core",
- "candle-nn",
- "candle-transformers",
  "confined-files",
  "dirs",
  "dunce",
@@ -4218,6 +4253,7 @@ dependencies = [
  "map-layout",
  "map-model",
  "meaning-transition-record",
+ "model-calls",
  "name-match",
  "notify-debouncer-full",
  "objc2",
@@ -4236,8 +4272,6 @@ dependencies = [
  "reqwest",
  "rfd",
  "rustix",
- "rustls",
- "safetensors",
  "secret-text",
  "semver",
  "serde",
@@ -4276,11 +4310,9 @@ dependencies = [
  "vault-validation",
  "whole-characters",
  "wiki-pages",
- "windows-native-keyring-store",
  "windows-sys 0.101.0",
  "workaround-count",
  "worktree-conflicts",
- "zbus-secret-service-keyring-store",
  "zeroize",
  "zip",
 ]

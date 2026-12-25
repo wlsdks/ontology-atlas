@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 53] = [
+pub const LISTED: [(&str, &str); 54] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -30,6 +30,10 @@ pub const LISTED: [(&str, &str); 53] = [
     (
         "APPIMAGE",
         "the AppImage file to name in an agent's settings",
+    ),
+    (
+        "ATLAS_APP_VERSION",
+        "the app's version, which every request names, kept in the binary",
     ),
     (
         "ATLAS_BUILD_TREE",
@@ -144,7 +148,7 @@ pub const LISTED: [(&str, &str); 53] = [
         "the environment Git is started in, with untranslated answers",
     ),
     (
-        "ontology_atlas::llm::embed::builtin::fetch",
+        "model_calls::embed::builtin::fetch",
         "whether a proxy is named, to say why a download failed",
     ),
     (
