@@ -24,7 +24,7 @@ const SETTINGS: Settings = Settings {
             reference: "refs/heads/main".into(),
         })
     },
-    have_begun: |_| Vec::new(),
+    have_begun: |_, _| Vec::new(),
     holds_conversation: |_, _, _| false,
     own_status_line: |_, _| OwnStatusLine::None,
 };

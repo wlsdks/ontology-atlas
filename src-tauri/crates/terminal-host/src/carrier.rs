@@ -85,6 +85,7 @@ pub(crate) fn carry(
     before_the_end: impl Fn(),
 ) {
     let mut terminal = Some(atlas_side);
+    let exit = exit_of(&program);
     let mut program = Some(program);
     let mut buffer = vec![0; READ_AT_ONCE];
     loop {
@@ -121,7 +122,13 @@ pub(crate) fn carry(
             (None, Some(_)) => Some(LOOK_FOR_THE_EXIT),
             _ => turn.next_look,
         };
-        let Ok(happened) = wait(listener, terminal.as_deref(), &turn, next_look) else {
+        let Ok(happened) = wait(
+            listener,
+            terminal.as_deref(),
+            exit.as_ref(),
+            &turn,
+            next_look,
+        ) else {
             continue;
         };
         let Some(AtlasSide { file, .. }) = terminal.as_deref() else {
@@ -129,12 +136,34 @@ pub(crate) fn carry(
         };
         if happened.writable {
             type_into(file, carried);
+            if happened.is_over {
+                // Linux says of such a terminal that it takes the text later.
+                carried.flow().forget_input();
+            }
         }
-        if happened.readable && read_from(file, carried, &mut buffer) == Left::Closed {
+        if happened.has_exited {
+            read_the_rest(file, carried, &mut buffer, LAST_READ);
+            terminal = None;
+            carried.changed_life(Flow::has_closed);
+        } else if happened.readable && read_from(file, carried, &mut buffer) == Left::Closed {
             terminal = None;
             carried.changed_life(Flow::has_closed);
         }
     }
+}
+
+/// What is readable once `program` has ended. macOS closes a terminal with its first program. Linux keeps
+/// it for as long as anything has it open, so a server left behind would hold the ended shell's terminal;
+/// a kernel before 5.3 tells no exit this way, and there it does.
+#[cfg(target_os = "linux")]
+fn exit_of(program: &Child) -> Option<OwnedFd> {
+    let program = rustix::process::Pid::from_child(program);
+    rustix::process::pidfd_open(program, rustix::process::PidfdFlags::empty()).ok()
+}
+
+#[cfg(not(target_os = "linux"))]
+const fn exit_of(_program: &Child) -> Option<OwnedFd> {
+    None
 }
 
 fn has_exited(program: &Child) -> bool {
@@ -145,11 +174,15 @@ fn has_exited(program: &Child) -> bool {
 struct Happened {
     readable: bool,
     writable: bool,
+    /// No program has the terminal open.
+    is_over: bool,
+    has_exited: bool,
 }
 
 fn wait(
     Listener(heard): &Listener,
     terminal: Option<&AtlasSide>,
+    exit: Option<&OwnedFd>,
     turn: &Turn,
     next_look: Option<Duration>,
 ) -> io::Result<Happened> {
@@ -167,6 +200,13 @@ fn wait(
             .filter(|_| !wanted.is_empty())
             .map(|terminal| PollFd::new(&terminal.file, wanted)),
     );
+    let of_the_exit = sources.len();
+    // With a full page the end waits, as what was drawn before it does.
+    let looks_for_the_exit = terminal.is_some() && turn.reads;
+    sources.extend(
+        exit.filter(|_| looks_for_the_exit)
+            .map(|exit| PollFd::new(exit, PollFlags::IN)),
+    );
     match poll(&mut sources, limit.as_ref()) {
         Ok(_) | Err(Errno::INTR) => {}
         Err(error) => return Err(error.into()),
@@ -180,12 +220,18 @@ fn wait(
         let mut rings = [0; 256];
         while rustix::io::read(heard, &mut rings).is_ok_and(|read| read == rings.len()) {}
     }
-    let of_the_terminal = told(1);
+    let of_the_terminal = if of_the_exit > 1 {
+        told(1)
+    } else {
+        PollFlags::empty()
+    };
     let is_over = of_the_terminal.intersects(PollFlags::HUP | PollFlags::ERR);
     Ok(Happened {
         readable: turn.reads && (is_over || of_the_terminal.contains(PollFlags::IN)),
         // A terminal that is over takes nothing: the write that fails is what drops the text.
         writable: turn.has_input && (is_over || of_the_terminal.contains(PollFlags::OUT)),
+        is_over,
+        has_exited: !told(of_the_exit).is_empty(),
     })
 }
 

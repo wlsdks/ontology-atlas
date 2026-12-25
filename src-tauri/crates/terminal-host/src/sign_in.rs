@@ -8,13 +8,13 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 mod address;
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 mod asking;
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 mod line;
 
 pub use address::address_in_folder;
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub use asking::SignIns;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -86,11 +86,11 @@ pub enum SignIn {
 }
 
 /// The sign-ins of a system Atlas runs no terminal on.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(unix))]
 #[derive(Clone, Default)]
 pub struct SignIns(());
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(unix))]
 impl SignIns {
     pub fn ask(&self, _question: &Question, _patience: std::time::Duration) -> Option<Answered> {
         Some(Answered::NotSupportedHere)

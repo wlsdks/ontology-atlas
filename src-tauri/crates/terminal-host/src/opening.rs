@@ -6,6 +6,15 @@ use std::time::SystemTime;
 
 use uuid::Uuid;
 
+/// In bytes: the message is one argument of Claude Code. macOS starts no program with more than 1 MiB of
+/// arguments and environment together, the person's own exports among them. Linux takes 128 KiB for any
+/// one of them, the name of the variable the message waits in and an ending zero included.
+pub const LONGEST_FIRST_MESSAGE: usize = if cfg!(target_os = "macos") {
+    512 * 1024
+} else {
+    128 * 1024 - "ATLAS_FIRST=\0".len()
+};
+
 /// How many terminals may run at once.
 pub const MOST_TERMINALS: usize = 12;
 

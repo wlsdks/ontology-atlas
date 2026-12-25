@@ -52,9 +52,9 @@ pub struct Settings {
     pub environment: fn() -> Vec<(OsString, OsString)>,
     /// The branch Monitor compares with, out of Git reads of one repository.
     pub base_line: FindBase,
-    /// Which of these sessions are known to have begun their conversation, out of what the app has
+    /// Which of these sessions, all in one folder, are known to have begun their conversation, out of what the app has
     /// read anyway. One it does not name may have begun as well.
-    pub have_begun: fn(&[Uuid]) -> Vec<Uuid>,
+    pub have_begun: fn(&Path, &[Uuid]) -> Vec<Uuid>,
     /// Whether an account's folder holds one of these conversations of a task's folder.
     pub holds_conversation: fn(&Path, &Path, &[Uuid]) -> bool,
     /// The person's own status line of Claude Code in a task's folder, on an account's folder or the
@@ -623,17 +623,25 @@ impl StartedWork {
 
     /// A conversation that is known to have begun got its message, which is never sent again.
     fn forget_sent_messages(&self) {
-        let waiting: Vec<Uuid> = {
+        let waiting: Vec<(PathBuf, Vec<Uuid>)> = {
             let held = self.held();
             let ready = held.tasks.iter().filter(|task| task.phase == Phase::Ready);
+            let waiting = |task: &Task| {
+                let not_seen = task.conversations().filter(|one| !task.begun.contains(one));
+                (task.folder.clone(), not_seen.collect::<Vec<_>>())
+            };
             ready
-                .flat_map(|task| task.conversations().filter(|one| !task.begun.contains(one)))
+                .map(waiting)
+                .filter(|(_, conversations)| !conversations.is_empty())
                 .collect()
         };
         if waiting.is_empty() {
             return;
         }
-        let begun = (self.settings.have_begun)(&waiting);
+        let begun: Vec<Uuid> = waiting
+            .iter()
+            .flat_map(|(folder, conversations)| (self.settings.have_begun)(folder, conversations))
+            .collect();
         let mut first_seen = Vec::new();
         for task in &mut self.held().tasks {
             let seen: Vec<Uuid> = task
@@ -691,11 +699,13 @@ fn chosen_branch(
 
 fn checked_message(message: &str) -> Result<(), Refusal> {
     let count = message.chars().count();
-    if count > LONGEST_MESSAGE {
-        return Err(Refusal::TooLong {
-            most: LONGEST_MESSAGE,
-            count,
-        });
+    let is_carried = |(at, letter): &(usize, char)| {
+        at + letter.len_utf8() <= terminal_host::LONGEST_FIRST_MESSAGE
+    };
+    let carried = message.char_indices().take_while(is_carried).count();
+    let most = LONGEST_MESSAGE.min(carried);
+    if count > most {
+        return Err(Refusal::TooLong { most, count });
     }
     Ok(())
 }
@@ -916,11 +926,11 @@ impl Task {
 }
 
 #[cfg(test)]
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 mod tests;
 
 #[cfg(test)]
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(unix))]
 mod elsewhere_tests {
     use super::*;
 
@@ -930,7 +940,7 @@ mod elsewhere_tests {
             is_granted: |_| panic!("nothing is asked"),
             environment: Vec::new,
             base_line: |_| None,
-            have_begun: |_| Vec::new(),
+            have_begun: |_, _| Vec::new(),
             holds_conversation: |_, _, _| false,
             own_status_line: |_, _| panic!("no settings are read"),
         };

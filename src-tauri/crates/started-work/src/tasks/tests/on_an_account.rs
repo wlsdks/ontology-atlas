@@ -207,7 +207,7 @@ const TELLS_USAGE: &str = r#"#!/usr/bin/env node
 . "$HOME/bin/says-who"
 for one; do case $one in --sett*=*) settings=${one#*=} ;; esac; done
 until [ -e "$HOME/answer" ]; do sleep 0.01; done
-[ -z "$settings" ] || /bin/cat "$CLAUDE_CONFIG_DIR.usage" | /bin/sh -c "$(/usr/bin/plutil -extract statusLine.command raw -o - "$settings")" >> "$HOME/said/lines"
+[ -z "$settings" ] || /bin/cat "$CLAUDE_CONFIG_DIR.usage" | /bin/sh -c "$(perl -MJSON::PP -0ne 'print decode_json($_)->{statusLine}{command}' "$settings")" >> "$HOME/said/lines"
 read -r typed
 "#;
 
@@ -267,7 +267,7 @@ fn two_accounts_each_show_how_much_of_their_own_plan_is_used() {
 fn whoever_signs_in_inside_a_task_leaves_no_figure_at_the_account_it_is_listed_on() {
     let mut desk = Desk::new();
     desk.work.settings.own_status_line = |_, _| OwnStatusLine::None;
-    desk.work.settings.have_begun = <[Uuid]>::to_vec;
+    desk.work.settings.have_begun = |_, asked| asked.to_vec();
     desk.write_program("home/bin/claude", TELLS_USAGE);
     fs::write(desk.at("home/answer"), "").unwrap();
     let id = desk.account("work-account");
@@ -719,7 +719,7 @@ fn a_conversation_that_began_without_a_word_of_usage_gives_none() {
         desk.work.accounts.list(None).unwrap().accounts[0].usage
     };
     assert_eq!(usage(&desk), Usage::AfterAnswer);
-    desk.work.settings.have_begun = <[Uuid]>::to_vec;
+    desk.work.settings.have_begun = |_, asked| asked.to_vec();
     assert_eq!(usage(&desk), Usage::NotGiven);
 }
 
