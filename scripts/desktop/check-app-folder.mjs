@@ -57,7 +57,7 @@ function filesUnder(folder) {
 }
 
 /** The problems with an app folder, each a sentence naming the file; empty when it holds only what the app uses. */
-export function appFolderProblems(folder, env = process.env) {
+export function appFolderProblems(folder) {
   if (!existsSync(join(folder, 'index.html'))) return [`${folder} has no index.html: build the app first (pnpm build:app)`];
   const files = filesUnder(folder);
   const document = readFileSync(join(folder, 'index.html'), 'utf8');
