@@ -12,6 +12,7 @@ import {
   type ApprovalEntry,
 } from "../../src/shared/lib/connectors/machine-approvals-format";
 import { navigateInApp } from "./navigate-in-app";
+import { pickedFolderOpens } from "./picked-folder-opens";
 
 /**
  * **The Rounds tab's desktop bridge, stubbed** — shared by every Rounds spec.
@@ -263,6 +264,7 @@ export async function installDesktopBridge(
           : { key: MACHINE_APPROVALS_STORAGE_KEY, value: allowancesFor(options.seedRounds) },
     },
   );
+  await pickedFolderOpens(page);
   await answerSourceText(page);
   await serveProjectSource(page);
   await answerFlatLayouts(page);

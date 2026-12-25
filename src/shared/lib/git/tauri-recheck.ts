@@ -2,7 +2,7 @@ import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
 
 import { inTurn } from './repository/turn-wait';
 
-/** The desktop commands of a scheduled recheck (`src-tauri/src/git/recheck.rs`); each is `null` without the bridge. */
+/** The desktop commands of a scheduled recheck (`src-tauri/crates/git-review/src/recheck.rs`); each is `null` without the bridge. */
 
 function invoke<T>(command: string, args: Record<string, unknown>): Promise<T> | null {
   if (typeof window === 'undefined' || !isTauri()) return null;
@@ -21,7 +21,7 @@ export interface RecheckGitState {
   standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
 }
 
-/** A row of Recheck's list as the page shows it (`src-tauri/src/git/recheck/listed.rs`). */
+/** A row of Recheck's list as the page shows it (`src-tauri/crates/git-review/src/recheck/listed.rs`). */
 export interface ListedRow {
   document: string;
   /** The connected code folder its files are in; `null` for the repository around the folder. */

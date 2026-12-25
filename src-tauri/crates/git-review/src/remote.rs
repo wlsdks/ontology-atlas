@@ -1,0 +1,448 @@
+use std::path::{Path, PathBuf};
+
+use act_door::{Turn, Turns};
+use serde::Serialize;
+
+use super::classify::{classified_error_string, classify_git_error, git_error_text};
+use super::repo::{
+    divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
+    require_repo_root, valid_hash,
+};
+use super::repository_commit::running::{Doing, Part};
+use super::runner::{
+    GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
+    run_merge_half_of_pull, run_network_git,
+};
+use super::turn::{in_turn_on, with_turn};
+use atlas_contract::coded_error::coded;
+use granted_vault::GrantedVault;
+use granted_vault::blocking::run_blocking;
+
+mod already_there;
+mod in_way;
+mod merge_terms;
+#[cfg(test)]
+mod tests;
+
+#[derive(Debug, Serialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+pub enum GitPullResult {
+    /// `ok` is true.
+    Pulled {
+        ok: bool,
+        upstream: String,
+        /// Files the pull changed in the whole repository; `None` when that could not be counted.
+        changed_files: Option<usize>,
+    },
+    /// `ok` is false: nothing was pulled, because the merge would write over these files, which are
+    /// ignored or untracked and so in no commit. Names from the top of the repository, all of them;
+    /// one that ends in `/` is a folder.
+    InWay { ok: bool, in_way: Vec<String> },
+    /// `ok` is false: nothing was merged, because Git refuses to over these files, which have changes in
+    /// no commit. Names from the top of the repository, all of them.
+    Changed { ok: bool, changed: Vec<String> },
+}
+
+/// Counted from the two commits. The last line git prints is its own English, and after a pull that
+/// brings a new file it is that file's mode.
+fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize> {
+    let (before, after) = (before?, read_head(repo_root).ok().flatten()?);
+    if before == after {
+        return Some(0);
+    }
+    let out = run_git(
+        repo_root,
+        &["diff", "--name-only", "--no-ext-diff", &before, &after],
+    )
+    .ok()?;
+    out.success
+        .then(|| out.stdout.lines().filter(|line| !line.is_empty()).count())
+}
+
+/// How a pull ended.
+enum Pull {
+    Ran(GitRun),
+    /// Nothing was merged: these files stand where the merge would write.
+    InWay(Vec<String>),
+    /// Git merged nothing over these files, which the person changed.
+    Changed(Vec<String>),
+}
+
+impl Pull {
+    /// How the merge of `heads` ended.
+    fn of_merge(repo_root: &Path, heads: &[String], run: GitRun) -> Self {
+        if !run.success && refusal(&run) == OVER_CHANGES {
+            // Which they are cannot always be told; that they are there is.
+            let changed = in_way::changed_files(repo_root, heads).unwrap_or_default();
+            if !changed.is_empty() {
+                return Self::Changed(changed);
+            }
+        }
+        Self::Ran(run)
+    }
+}
+
+/// The code of a refusal over changes in no commit. It comes without Git's line, which ends before the
+/// names it announces.
+const OVER_CHANGES: &str = "local-changes";
+
+/// Why a pull that ran did not go through.
+fn refusal(run: &GitRun) -> String {
+    let said = classified_error_string(&classify_git_error(&git_error_text(run), "pull"));
+    if said.starts_with(OVER_CHANGES) {
+        OVER_CHANGES.to_string()
+    } else {
+        said
+    }
+}
+
+const PULL: [&str; 2] = ["pull", "--no-rebase"];
+
+/// What was received for a pull, and for which branch.
+pub(super) struct Received {
+    branch: Option<String>,
+    upstream: String,
+    fetched: Fetched,
+}
+
+/// A pull is two runs, so that what the merge would write is known before it starts, and so that
+/// nobody's commit waits for a slow remote. One connection serves both: the merge is of what this
+/// received, which the remote's branches here keep from being collected.
+pub(super) fn receive(turn: &Turn, vault: &GrantedVault) -> Result<Received, String> {
+    let repo_root = require_repo_root(vault)?;
+    let branch = get_current_branch(&repo_root)?;
+    let Some(upstream) = get_upstream_ref(&repo_root)? else {
+        let branch = branch.unwrap_or_else(|| "<branch>".into());
+        return Err(coded("no-upstream", format!("git push -u origin {branch}")));
+    };
+    let received = run_network_git(turn, &repo_root, &["fetch"])?;
+    if !received.success {
+        return Err(refusal(&received));
+    }
+    let fetched = Fetched::read(&repo_root)?;
+    if fetched.commits.is_empty() {
+        return Err(refusal(&nothing_fetched_to_merge(&repo_root)));
+    }
+    Ok(Received {
+        branch,
+        upstream,
+        fetched,
+    })
+}
+
+fn has_commit(repo_root: &Path) -> Result<bool, String> {
+    let head = run_git(repo_root, &["rev-parse", "--verify", "-q", "HEAD"])?;
+    Ok(head.success)
+}
+
+/// Merges what was received. It stops over a file that is in no commit, and when that cannot be
+/// known, with the received commits kept. The merge is of the very commits looked at, except beside a
+/// replaced filter: there it is of the followed branch, and one that another program fetches in
+/// between is merged without a look.
+///
+/// It never rebases: a branch with commits on both sides merges instead of failing on git's "how to
+/// reconcile" default, and Atlas never rewrites history the user already has.
+fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<Pull, String> {
+    let has_commit = has_commit(repo_root)?;
+    let is_filtered = replaces_a_filter(repo_root)?;
+    // Before the look, whose own refusals would hide why this folder is not merged at all.
+    refuse_named_program(repo_root, &PULL)?;
+    if has_commit && !is_filtered {
+        let heads = &fetched.commits;
+        let in_way = in_way::files_in_the_way(repo_root, heads)?;
+        if !in_way.is_empty() {
+            return Ok(Pull::InWay(in_way));
+        }
+        let run = fetched.merge(turn, repo_root)?;
+        return Ok(Pull::of_merge(repo_root, heads, run));
+    }
+    // From this repository's own ref: `hardened-git` knows this form, and looks at the documents it
+    // would write in their stored form before it starts. Into a branch without a commit it writes over
+    // no file, where `git merge` writes over an ignored one.
+    let args = ["rev-parse", "--symbolic-full-name", "@{upstream}"];
+    let followed = run_git(repo_root, &args)?;
+    if !followed.success {
+        return Ok(Pull::Ran(followed));
+    }
+    let followed = followed.stdout.trim().to_string();
+    if has_commit {
+        let in_way = in_way::files_in_the_way(repo_root, std::slice::from_ref(&followed))?;
+        if !in_way.is_empty() {
+            return Ok(Pull::InWay(in_way));
+        }
+    }
+    let run = run_network_git(turn, repo_root, &[PULL[0], PULL[1], ".", &followed]);
+    fetched.note_again();
+    Ok(Pull::of_merge(repo_root, &[followed], run?))
+}
+
+/// What a fetch brought for the branch to merge.
+struct Fetched {
+    commits: Vec<String>,
+    /// Git's own note of them, which a merge message is made of.
+    noted: String,
+    /// `FETCH_HEAD`, where Git keeps it.
+    note: PathBuf,
+}
+
+impl Fetched {
+    fn read(repo_root: &Path) -> Result<Self, String> {
+        let place = run_git(repo_root, &["rev-parse", "--git-path", "FETCH_HEAD"])?;
+        let note = repo_root.join(place.stdout.trim());
+        let noted = std::fs::read(&note)
+            .map_err(|error| coded("git-command-failed", format!("FETCH_HEAD: {error}")))?;
+        let noted = String::from_utf8_lossy(&noted).into_owned();
+        // `<commit> TAB <not-for-merge or nothing> TAB <what it is>`.
+        let commits = noted.lines().filter_map(|line| {
+            let mut fields = line.split('\t');
+            let commit = fields.next()?;
+            (fields.next() == Some("") && valid_hash(commit)).then(|| commit.to_string())
+        });
+        Ok(Self {
+            commits: commits.collect(),
+            noted,
+            note,
+        })
+    }
+
+    /// A pull from this repository itself writes its own note over the one of the remote, by which the
+    /// page knows when the remote was last asked.
+    fn note_again(&self) {
+        if let Err(error) = std::fs::write(&self.note, &self.noted) {
+            log::warn!("the note of the last fetch was not written again: {error}");
+        }
+    }
+
+    /// Merges these very commits, as `git pull --no-rebase` would, message included. `FETCH_HEAD`
+    /// itself is not merged: another program may have fetched since what it named was looked at.
+    fn merge(&self, turn: &Turn, repo_root: &Path) -> Result<GitRun, String> {
+        let written = GitRun::from(run_git_with_input(
+            repo_root,
+            &["fmt-merge-msg", "--no-log"],
+            self.noted.as_bytes(),
+        )?);
+        if !written.success {
+            return Ok(written);
+        }
+        let message = written.stdout;
+        let mut args = vec!["merge"];
+        // `git pull --no-rebase` reads `pull.ff` this way, `only` included.
+        let forward = run_git(
+            repo_root,
+            &["config", "--type=bool-or-str", "--get", "pull.ff"],
+        )?;
+        if forward.success {
+            let never = forward.stdout.trim() == "false";
+            args.push(if never { "--no-ff" } else { "--ff" });
+        }
+        args.extend(["-m", message.trim_end()]);
+        args.extend(self.commits.iter().map(String::as_str));
+        run_merge_half_of_pull(turn, repo_root, &args)
+    }
+}
+
+/// `git pull`'s own answer when the remote no longer has the branch this one follows.
+fn nothing_fetched_to_merge(repo_root: &Path) -> GitRun {
+    let branch = get_current_branch(repo_root)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let key = format!("branch.{branch}.merge");
+    let followed = run_git(repo_root, &["config", "--get", &key]).map(|out| out.stdout);
+    GitRun {
+        success: false,
+        stdout: String::new(),
+        stderr: format!(
+            "Your configuration specifies to merge with the ref '{}'\n\
+             from the remote, but no such ref was fetched.",
+            followed.unwrap_or_default().trim()
+        ),
+    }
+}
+
+/// Opt-in. Missing upstream, conflict and non-fast-forward return a clean `Err`.
+#[tauri::command]
+pub async fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
+    run_blocking(move || {
+        let vault = GrantedVault::named_or_code(&vault_path)?;
+        let received = with_turn(
+            &Turns::of_the_app(),
+            &vault,
+            Doing::Pull,
+            Part::Remote,
+            receive,
+        )?;
+        with_turn(
+            &Turns::of_the_app(),
+            &vault,
+            Doing::Pull,
+            Part::Work,
+            |turn, vault| merge_received(turn, vault, &received),
+        )
+    })
+    .await
+}
+
+pub(super) fn merge_received(
+    turn: &Turn,
+    vault: &GrantedVault,
+    received: &Received,
+) -> Result<GitPullResult, String> {
+    let repo_root = require_repo_root(vault)?;
+    if get_current_branch(&repo_root)? != received.branch
+        || get_upstream_ref(&repo_root)?.as_ref() != Some(&received.upstream)
+    {
+        return Err(coded("pull-branch-changed", ""));
+    }
+    let before = read_head(&repo_root)?;
+    let out = match run_merge(turn, &repo_root, &received.fetched)? {
+        Pull::Ran(out) => out,
+        Pull::InWay(in_way) => return Ok(GitPullResult::InWay { ok: false, in_way }),
+        Pull::Changed(changed) => return Ok(GitPullResult::Changed { ok: false, changed }),
+    };
+    if !out.success {
+        return Err(refusal(&out));
+    }
+    Ok(GitPullResult::Pulled {
+        ok: true,
+        upstream: received.upstream.clone(),
+        changed_files: files_changed_since(&repo_root, before),
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitFetchResult {
+    ok: bool,
+    /// Empty string with `ok:false` when absent.
+    upstream: String,
+    /// Re-measured after the fetch; the screen enables Pull/Push from it.
+    ahead: Option<usize>,
+    behind: Option<usize>,
+    summary: String,
+}
+
+/// Receives only; the working tree is untouched. Runs only when the user presses it. A commit does not
+/// wait for it: it moves the remote's branches here, each under Git's own lock.
+#[tauri::command]
+pub async fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
+    in_turn_on(Part::Remote, vault_path, Doing::Fetch, fetch).await
+}
+
+pub(super) fn fetch(turn: &Turn, vault: &GrantedVault) -> Result<GitFetchResult, String> {
+    let repo_root = require_repo_root(vault)?;
+    let Some(upstream) = get_upstream_ref(&repo_root)? else {
+        return Ok(GitFetchResult {
+            ok: false,
+            upstream: String::new(),
+            ahead: None,
+            behind: None,
+            // A code, not a sentence: `failures` holds the wording.
+            summary: "remote-no-upstream".to_string(),
+        });
+    };
+    let out = run_network_git(turn, &repo_root, &["fetch", "--prune"])?;
+    if !out.success {
+        // Keep git's reason and the next step; a failure without them cannot be fixed.
+        let info = classify_git_error(&out.stderr, "fetch");
+        return Err(classified_error_string(&info));
+    }
+    // The fetch is done, so counts that do not come are unknown.
+    let (ahead, behind) = divergence_counts(&repo_root).unwrap_or_default();
+    Ok(GitFetchResult {
+        ok: true,
+        upstream,
+        ahead,
+        behind,
+        summary: match (ahead, behind) {
+            (Some(0), Some(0)) => "remote-in-sync".to_string(),
+            (Some(_), Some(_)) => "remote-diverged".to_string(),
+            (_, _) => "remote-uncounted".to_string(),
+        },
+    })
+}
+
+/// Argument arrays already prevent shell injection; this refuses empty,
+/// whitespace-bearing and flag-like values.
+fn validate_remote_url(url: &str) -> Result<String, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err(coded("remote-url-empty", ""));
+    }
+    if trimmed.starts_with('-') {
+        return Err(coded("remote-url-leading-dash", ""));
+    }
+    if trimmed.chars().any(char::is_whitespace) {
+        return Err(coded("remote-url-has-whitespace", ""));
+    }
+    // Only scp-like, https, ssh and file paths.
+    let looks_scp = trimmed.contains('@') && trimmed.contains(':');
+    let looks_url = trimmed.starts_with("https://")
+        || trimmed.starts_with("http://")
+        || trimmed.starts_with("ssh://")
+        || trimmed.starts_with("git://");
+    // A Windows drive path is a path too, or a first send to a local backup fails there.
+    let bytes = trimmed.as_bytes();
+    let looks_drive_path = matches!(
+        bytes,
+        [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic()
+    );
+    let looks_path = trimmed.starts_with('/') || trimmed.starts_with("file://") || looks_drive_path;
+    if !(looks_scp || looks_url || looks_path) {
+        return Err(coded("remote-url-unrecognized", ""));
+    }
+    Ok(trimmed.to_string())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitSetRemoteResult {
+    ok: bool,
+    /// Always "origin".
+    remote: String,
+    url: String,
+    replaced: Option<String>,
+}
+
+/// Only addresses the user entered; nothing is guessed. No push happens here.
+#[tauri::command]
+pub async fn git_set_remote(vault_path: String, url: String) -> Result<GitSetRemoteResult, String> {
+    in_turn_on(
+        Part::Both,
+        vault_path,
+        Doing::Settings,
+        move |turn, vault| set_remote(turn, vault, &url),
+    )
+    .await
+}
+
+pub(super) fn set_remote(
+    turn: &Turn,
+    vault: &GrantedVault,
+    url: &str,
+) -> Result<GitSetRemoteResult, String> {
+    let repo_root = require_repo_root(vault)?;
+    let clean = validate_remote_url(url)?;
+
+    let existing = get_remote_url(&repo_root, "origin")?;
+    // `add` fails when origin exists.
+    let subcommand = if existing.is_some() { "set-url" } else { "add" };
+    let out = run_git_write(
+        turn,
+        &repo_root,
+        &["remote", subcommand, "origin", clean.as_str()],
+    )?;
+    if !out.success {
+        let info = classify_git_error(&git_error_text(&out), "remote");
+        return Err(classified_error_string(&info));
+    }
+
+    let replaced = existing.filter(|prev| prev != &clean);
+
+    Ok(GitSetRemoteResult {
+        ok: true,
+        remote: "origin".into(),
+        url: clean,
+        replaced,
+    })
+}

@@ -51,7 +51,6 @@ import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { FeatureSeats } from "./FeatureSeats";
 import { SessionListChoice } from "./SessionListChoice";
 import { FolderGoneNotice } from "./FolderGoneNotice";
-import { SEVERAL_PROJECTS } from "@/shared/config/several-projects";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
@@ -71,22 +70,9 @@ import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
 const NewFolderDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.NewFolderDialog })));
 const PickedCodeProjectDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.PickedCodeProjectDialog })));
-/** Without the switch nothing is ever picked for it, and its code is in no build. */
-const PickedProjectsWindow = lazy(() =>
-  import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"
-    ? import("@/views/pick-projects").then((module) => ({ default: module.PickedProjectsWindow }))
-    : Promise.resolve({ default: () => null }),
-);
-const AllProjectsCrumb = lazy(() =>
-  import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"
-    ? import("@/views/all-projects").then((module) => ({ default: module.AllProjectsCrumb }))
-    : Promise.resolve({ default: () => null }),
-);
-const OpenChoiceFollower = lazy(() =>
-  import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"
-    ? import("@/views/all-projects").then((module) => ({ default: module.OpenChoiceFollower }))
-    : Promise.resolve({ default: () => null }),
-);
+const PickedProjectsWindow = lazy(() => import("@/views/pick-projects").then((module) => ({ default: module.PickedProjectsWindow })));
+const AllProjectsCrumb = lazy(() => import("@/views/all-projects").then((module) => ({ default: module.AllProjectsCrumb })));
+const OpenChoiceFollower = lazy(() => import("@/views/all-projects").then((module) => ({ default: module.OpenChoiceFollower })));
 
 /** Stays true once `value` was: what it mounts keeps its leaving motion and its late outcome. */
 function useWasEverTrue(value: boolean): boolean {
@@ -207,7 +193,6 @@ function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => v
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
   if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
-  if (!SEVERAL_PROJECTS) return <VaultSwitchChip place={place} onNew={onNew} />;
   return (
     <>
       <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
@@ -411,7 +396,7 @@ function AppNavRailSlot() {
       {railHidden ? <TitleBarDragStrip /> : null}
       <PickedCodeProjectSeat />
       <PickedProjectsSeat />
-      {SEVERAL_PROJECTS ? <SilentSuspense><OpenChoiceFollower /></SilentSuspense> : null}
+      <SilentSuspense><OpenChoiceFollower /></SilentSuspense>
     </>
   );
 }

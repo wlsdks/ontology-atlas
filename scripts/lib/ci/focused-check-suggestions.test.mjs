@@ -564,7 +564,7 @@ describe('focused check suggestions', () => {
   it('names the Rust lint for Rust and Cargo changes, and for nothing else under src-tauri', () => {
     for (const path of [
       'src-tauri/src/lib.rs',
-      'src-tauri/src/git/briefing/tests.rs',
+      'src-tauri/src/open_vault/evidence/tests.rs',
       'src-tauri/build.rs',
       'src-tauri/app_manifest.rs',
       'src-tauri/Cargo.toml',
@@ -617,7 +617,7 @@ describe('focused check suggestions', () => {
     assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/confined-files/Cargo.toml']), [
       'pnpm rust:test -p confined-files -p vault-index',
     ]);
-    assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
+    assert.deepEqual(crateTests(['src-tauri/src/open_vault/evidence/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
     ]);
     for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {

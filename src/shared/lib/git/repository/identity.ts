@@ -1,7 +1,7 @@
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 import { inTurn } from "./turn-wait";
 
-/** Typed wrappers over `src-tauri/src/git/identity.rs`, which owns the contract. */
+/** Typed wrappers over `src-tauri/crates/git-review/src/identity.rs`, which owns the contract. */
 
 /** Why a name set here would not count: `file` is a settings file, or a variable's name. */
 export interface GitSettingsElsewhere {

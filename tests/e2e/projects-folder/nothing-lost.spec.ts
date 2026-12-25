@@ -8,8 +8,6 @@ import { inAtlas, taskOf, workRowOf } from '../work-screen-fixture';
 import { installWorkStatusBridge } from '../work-status-bridge';
 import { askedOfApp, DEV, fakeProjectsFolder, found, MIXED, several, type FakeFolder } from './projects-folder-fixture';
 
-test.skip(process.env.ATLAS_PUBLIC_SEVERAL_PROJECTS !== 'on', 'run with ATLAS_PUBLIC_SEVERAL_PROJECTS=on');
-
 /** What would end, start or change something the person has running. */
 const TOUCHES = /^(terminal_(end|write|detach)|acp_(start|stop|send|cancel|kill)|started_work_(?!list|seen)|write_|create_|remove_)/;
 

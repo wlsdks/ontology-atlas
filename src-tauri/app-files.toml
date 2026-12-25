@@ -97,6 +97,17 @@ newer_case = "a_newer_usage_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "session-list.json"
+owner = "ontology_atlas::work_status::agent_sessions::list_choice"
+written_by = ["ListChoice::write"]
+kind = "record"
+consent = true
+format = 1
+cap = "one, a yes or a no"
+newer_case = "a_newer_session_list_choice_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "merged-looks/1/merged-looks.json"
 owner = "granted_vault::merged_looks"
 written_by = ["LooksStore::save", "initialize"]
@@ -249,7 +260,7 @@ newer_case = "a_newer_saved_version_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "recheck-pending/<vault key>.json"
-owner = "ontology_atlas::git::recheck"
+owner = "git_review::recheck"
 written_by = ["Vault::write_pending", "recover_run"]
 kind = "record"
 format = 1
@@ -277,25 +288,25 @@ kind = "scratch"
 place = "app-data"
 base = "app_local_data_dir"
 path = "public-pr-copies/copies.json"
-owner = "ontology_atlas::git::briefing::prs::cache::confined"
+owner = "git_review::briefing::prs::cache::confined"
 written_by = ["Store::write_cancellable"]
 kind = "derived"
 format = 1
 format_field = "version"
 cap = "16 MiB, 400 copies"
 newer_case = "a_newer_pull_request_copies_pair_is_kept_as_it_is"
-told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
+told_apart_by = "git_review::briefing::prs::cache::confined"
 
 [[file]]
 place = "app-data"
 base = "app_local_data_dir"
 path = "public-pr-copies/lock"
-owner = "ontology_atlas::git::briefing::prs::cache::confined"
+owner = "git_review::briefing::prs::cache::confined"
 written_by = ["Store::open"]
 kind = "derived"
 format = 1
 newer_case = "a_newer_pull_request_copies_pair_is_kept_as_it_is"
-told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
+told_apart_by = "git_review::briefing::prs::cache::confined"
 
 [[file]]
 place = "app-data"
@@ -590,7 +601,7 @@ newer_case = "a_newer_meaning_transition_artifact_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "undone/<run>/<path>"
-owner = "ontology_atlas::git::recheck"
+owner = "git_review::recheck"
 written_by = ["put_back"]
 kind = "record"
 newer_case = "a_newer_recheck_copy_is_kept_as_it_is"

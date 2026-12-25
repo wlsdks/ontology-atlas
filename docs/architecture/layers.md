@@ -335,10 +335,10 @@ built. The names are working names, settled as each leaves.
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
 | `vault-archives` (left) | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
-| `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
+| `git-review` (left) | the rest of `git`, and of `llm` `source` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
 | `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` (left) | `workarounds` | 5,357 | `git-calls` | 18 % |
-| `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources stays in `src/llm/source.rs`, for `git-review` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
+| `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
 | `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
 | `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
 | `agent-hosting` (left) | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
@@ -421,7 +421,7 @@ A move changes paths and visibility only; an edit is another pull request. A ste
 nothing later stands on it; after that they come back last in, first out.
 
 **Would make us switch.** The pilot, `model-calls`, passed: 8 % of the app's instructions for one changed line, and 0.8 % more for a
-build from nothing. `git-calls` was the next test: if one changed line in `git/recheck.rs` and a build of the app were not
+build from nothing. `git-calls` was the next test: if one changed line in `git-review/src/recheck.rs` and a build of the app were not
 cheaper than before it left, the order would stay and no more small crates be made. On 2026-12-26 it passed, by little: 64.2 to
 61.4 thousand million compiler instructions (medians of three, 4.4 % less), with `granted-vault` out in the same comparison, so
 its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series; not measured since the pilot.

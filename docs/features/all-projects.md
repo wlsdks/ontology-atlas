@@ -1,16 +1,15 @@
 ---
 title: All projects
 doc_type: feature
-status: draft
+status: current
 area: projects
 routes: [/all-projects]
 ---
 
 # All projects
 
-The projects a person chose in one folder, side by side, each as its own small map. In a build that people get
-the address leads to the Map: the screen stands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS` until tasks can be
-started in each project (`docs/specs/2026-12-25-several-projects-at-once.md`).
+The projects a person chose in one folder, side by side, each as its own small map
+(`docs/specs/2026-12-25-several-projects-at-once.md`).
 
 - **Getting there**: opening two or more projects in the choosing window lands here, and "All projects" stands before
   the name of a project that is open with others, in every title bar and on the Map. A project open alone has
@@ -30,7 +29,7 @@ started in each project (`docs/specs/2026-12-25-several-projects-at-once.md`).
   project in front, Atlas asks before that conversation ends, and says which project's it is. A project whose folder is gone opens nothing.
 - **Choose projects** looks through the folder anew and shows the choosing window with what is open ticked. The
   project in front stays there, with its conversation, where it is one of the chosen.
-- **News** stands in one line under the headline, one thing at a time, and as a dot on "All projects": a project that
+- **News** stands in one line under the headline, one thing at a time, and as a dot on "All projects", amber only where a project is lost: a project that
   was moved within the folder and is open from its new place, a new one with "Open too" and "Leave out", and one
   that cannot be found, with a way to show where it is or to take it off the list. None is called lost while Atlas
   still looks for it, and taking one off touches no file.

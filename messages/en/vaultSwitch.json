@@ -20,6 +20,7 @@
   "projects": "{count, plural, one {# project} other {# projects}}",
   "organizationContents": "{documents, plural, one {# organization document} other {# organization documents}} · {sources, plural, one {# source} other {# sources}}",
   "taughtContents": "{jobs, plural, one {# taught job} other {# taught jobs}}{documents, plural, =0 {} one { · # organization document} other { · # organization documents}} · {sources, plural, one {# source} other {# sources}}",
+  "projectUnit": "{count, plural, one {project} other {projects}}",
   "organizationUnit": "{count, plural, one {document} other {documents}}",
   "jobUnit": "{count, plural, one {job} other {jobs}}",
   "conceptUnit": "{count, plural, one {concept} other {concepts}}",
