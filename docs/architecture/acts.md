@@ -565,7 +565,9 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
 
-An act a rule began, and no press, has `"by":"rule"` on its lines; a line without `by` is a person's.
+An act a rule began, and no press, has `"by":"rule"` on its lines, and one that a proof of the judge began
+(`Door::by_proof`) has `"by":"judge"`; a line without `by` is a person's. When a start cuts the log, the lines a judge
+began keep at most 192 KiB of the 768, so the many reads of an agent push out nothing a person did.
 
 The second line also holds `after`, where the act has a fact to add that there was none of before its change:
 free space, for build output.

@@ -11,7 +11,7 @@ use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
 use crate::act_log::{ActLog, BegunBy, LineFollows, Unended};
-use crate::{Claim, Drained, EffectOf, Failure, Offered, Performs, Turn, Turns};
+use crate::{Claim, Drained, EffectOf, Failure, Offered, Performs, PerformsProven, Turn, Turns};
 use caught::{Targets, let_go};
 use changes::{Ended, OnStep, make_changes};
 use desk::{Desk, Found, Offer};
@@ -57,6 +57,14 @@ impl Drop for Pressing<'_> {
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn claims_of<A: Act, P: Performs<A>>(targets: &[(P::Target, P::Seen)]) -> Arc<[Claim]> {
+    let mut claims = P::claims(targets);
+    if claims.is_empty() {
+        claims.push(Claim::act::<A>());
+    }
+    claims.into()
 }
 
 impl Default for Door {
@@ -143,6 +151,24 @@ impl Door {
         ends.map(drop).map_err(RuleHalt::Refused)
     }
 
+    /// Makes the one change that `proof` allows, with its line, which says that a judge began it. The
+    /// change is still read again after that line, so a proof that no longer holds makes none.
+    ///
+    /// Nobody asks for its answer again, so none is kept.
+    pub fn by_proof<A: Act, P: PerformsProven<A>>(
+        &self,
+        performer: &Arc<P>,
+        proof: P::Proof,
+    ) -> Result<(), Failure> {
+        let targets = Targets(vec![performer.proven(proof)]);
+        self.with_log(|_| Ok(()))?;
+        let turn = self.0.turns.wait(claims_of::<A, P>(&targets.0))?;
+        let change = (OfferId::new(), BegunBy::Proof);
+        let nobody_hears: OnStep = Box::new(|_| {});
+        make_changes::<A, P>(self, &turn, performer, change, &targets.0, &nobody_hears);
+        Ok(())
+    }
+
     fn offer_by<A: Act, P: Performs<A>>(
         &self,
         by: BegunBy,
@@ -152,15 +178,11 @@ impl Door {
     ) -> Result<(OfferId, A::Shown), Halt<A::Failure>> {
         let Offered { shown, targets } = performer.offer(input, budget)?;
         let targets = Targets(targets);
-        let mut claims = P::claims(&targets.0);
-        if claims.is_empty() {
-            claims.push(Claim::act::<A>());
-        }
         let id = OfferId::new();
         let performer = Arc::clone(performer);
         let offer = Offer {
             act: A::NAME,
-            claims: claims.into(),
+            claims: claims_of::<A, P>(&targets.0),
             made_at: Instant::now(),
             run: Box::new(move |door, turn, on_step| {
                 make_changes::<A, P>(door, turn, &performer, (id, by), &targets.0, on_step)
