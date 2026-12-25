@@ -128,7 +128,7 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
     };
     let logged_sources = read_log_sources(&log);
     let source_files = {
-        let mut paths = root.raw_source_paths();
+        let mut paths = root.raw_source_paths().paths;
         paths.sort();
         paths
     };

@@ -118,15 +118,40 @@ pub(crate) fn list_raw_source_markdown(root: &Path) -> Vec<ConfinedPath> {
 
 /// The vault-relative path (`sources/...`, `/` separators, composed) of every file under
 /// `sources/`, in UTF-16 order, by the same walk. Two files of one name are listed as often.
-pub(crate) fn list_raw_source_paths(root: &Path) -> Vec<String> {
+pub(crate) fn list_raw_source_paths(root: &Path) -> RawSourceListing {
     let mut paths: Vec<String> = Vec::new();
+    let mut is_whole = true;
     if is_real_folder_of(root, &root.join(VAULT_SOURCES_DIR)) {
-        let _ = walk_vault_sources(root, &mut |file| {
+        let walked = walk_vault_sources(root, &mut |file| {
             paths.push(composed_name(file.relative).into_owned());
         });
+        is_whole = walked.is_ok_and(|outcome| !outcome.notice().missed_a_folder());
     }
     paths.sort_by(|left, right| utf16_order(left, right));
-    paths
+    RawSourceListing { paths, is_whole }
+}
+
+/// The files met under `sources/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawSourceListing {
+    pub paths: Vec<String>,
+    is_whole: bool,
+}
+
+impl RawSourceListing {
+    /// Of a vault that may not be read.
+    pub(crate) fn unread() -> Self {
+        Self {
+            paths: Vec::new(),
+            is_whole: false,
+        }
+    }
+
+    /// Every file there; `None` when a folder could not be read or passed the walk's limits, so a
+    /// path that is not listed may be there all the same.
+    pub fn whole(self) -> Option<Vec<String>> {
+        self.is_whole.then_some(self.paths)
+    }
 }
 
 fn list_raw_source_files(root: &Path, keeps_name: impl Fn(&str) -> bool) -> Vec<PathBuf> {

@@ -250,7 +250,7 @@ mod tests {
             std::fs::create_dir(folder.path().join("sources")).expect("sources");
             std::fs::write(folder.path().join(on_disk), "minutes").expect("source");
             let root = VaultRoot::open(folder.path()).expect("root");
-            assert_eq!(root.raw_source_paths(), [forms[0]]);
+            assert_eq!(root.raw_source_paths().paths, [forms[0]]);
             for asked in forms {
                 let path = RawSourcePath::parse(asked).expect("named");
                 assert_eq!(path.as_str(), forms[0]);
