@@ -216,7 +216,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const otherConversation = other && otherCommand ? <StageStrip testId="work-other-conversation" text={t(other.hasBegun ? 'otherConversation' : 'otherConversationMaybe')} lines={[{ text: otherCommand }]} action={<CopyWords text={otherCommand} word={t('copyCommand')} />} /> : null;
 
   if (!shown) {
-    const what = [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('branch'), text: task.branch }, { label: t('folder'), text: task.folder }];
+    const what = [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }];
     return (
       <>
       {leftBefore}
