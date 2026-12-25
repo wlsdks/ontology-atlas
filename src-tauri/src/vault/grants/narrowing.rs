@@ -134,10 +134,17 @@ impl TakenOff<'_> {
         self.leaving().any(|folder| match folder.by {
             ListedBy::Row => is_within(root, &folder.place),
             // No root above it granted it.
-            ListedBy::RowOfChoices | ListedBy::Choice => {
-                comparable(root) == comparable(&folder.place)
+            ListedBy::RowOfChoices => comparable(root) == comparable(&folder.place),
+            // One at it is of a pick of its own, which a map in it may still stand for.
+            ListedBy::Choice => {
+                comparable(root) == comparable(&folder.place) && !self.has_a_row_in(root)
             }
         })
+    }
+
+    fn has_a_row_in(&self, root: &Path) -> bool {
+        (self.staying.iter())
+            .any(|folder| folder.by == ListedBy::Row && is_within(root, &folder.place))
     }
 
     fn is_code_of_a_row_let_go(&self, root: &Path) -> bool {

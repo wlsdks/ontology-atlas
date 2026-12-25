@@ -31,8 +31,10 @@ pub(super) fn forget(
             return forget(root_path, Known::ByItsGrant);
         };
         let rows: Vec<PathBuf> = rows.iter().map(|row| place_of(Path::new(row))).collect();
-        for project in projects {
-            keep_rows_in(project, &rows, folders_of_choices.unwrap_or_default());
+        if let Some(folders) = folders_of_choices {
+            for project in projects {
+                keep_rows_in(project, &rows, folders);
+            }
         }
         for place in projects.iter().chain(&leaving.former) {
             // A project is open by its map, so what Atlas keeps is under that place too.
@@ -512,5 +514,64 @@ mod tests {
             let _next = launch(&folder);
             assert!(is_vault_granted(&folder.join("mono")), "{map}");
         }
+    }
+
+    #[test]
+    fn a_picked_folder_in_a_leaving_project_is_not_recorded_where_its_choice_was_lost() {
+        let folder = TestFolder::canonical("chosen-projects-lost-inside");
+        let scope = grants_of(&folder);
+        plant(&folder, "home/a/sub/one");
+        plant(&folder, "home/a/sub/secret");
+        let desk = opened(&folder);
+        open(&desk, &folder, "home/a/sub", &["home/a/sub/one"]);
+        plant(&folder, "home/a");
+        std::fs::write(folder.join("records/chosen-projects.json"), "{").unwrap();
+        drop(scope);
+        let (scope, desk) = launch(&folder);
+        desk.begin(&folder.join("home"));
+        looked(&desk);
+        desk.add(&folder.join("home/a")).unwrap();
+        desk.open(&[folder.join("home/a")].into()).unwrap();
+        let [home, sub] = ["home", "home/a/sub"].map(|name| said(&folder.join(name)));
+        assert_eq!(forget(&desk, &home, &[sub], |_| Ok(())), Ok(()));
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(!is_vault_granted(&folder.join("home/a/sub/secret")));
+    }
+
+    #[test]
+    fn a_project_opened_alone_before_keeps_its_code_while_its_map_has_a_row() {
+        let folder = TestFolder::canonical("chosen-projects-own-code");
+        let scope = grants_of(&folder);
+        std::fs::create_dir_all(folder.join("dev/plain/atlas")).unwrap();
+        std::fs::write(folder.join("dev/plain/package.json"), "{}").unwrap();
+        picked_alone(&folder.join("dev/plain"));
+        let desk = opened(&folder);
+        open(&desk, &folder, "dev", &["dev/plain"]);
+        let [dev, map] = ["dev", "dev/plain/atlas"].map(|name| said(&folder.join(name)));
+        assert_eq!(forget(&desk, &dev, &[map], |_| Ok(())), Ok(()));
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(is_vault_granted(&folder.join("dev/plain")));
+        assert!(!is_vault_granted(&folder.join("dev")));
+    }
+
+    #[test]
+    fn a_damaged_record_is_forgotten_with_every_folder() {
+        let folder = TestFolder::canonical("chosen-projects-anew");
+        let _scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let record = folder.join("records/chosen-projects.json");
+        std::fs::write(&record, "{").unwrap();
+        open(&desk, &folder, "dev", &["dev/shop"]);
+        let is_marked = || {
+            std::fs::read_to_string(&record)
+                .unwrap()
+                .contains("\"hasLostSome\":true")
+        };
+        assert!(is_marked());
+        desk.forget_every(|| Ok(())).unwrap();
+        open(&desk, &folder, "dev", &["dev/shop"]);
+        assert!(!is_marked());
     }
 }

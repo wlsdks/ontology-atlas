@@ -366,7 +366,8 @@ pub(crate) fn change(
     folder: &Path,
     mut change: impl FnMut(Option<KeptFolder>) -> Result<KeptFolder, NotOpened>,
 ) -> Result<(), NotWritten> {
-    write(file, |folders| {
+    write(file, |choices| {
+        let folders = &mut choices.folders;
         let at = folders.iter().position(|one| one.folder == folder);
         let changed = change(at.map(|at| folders.remove(at)));
         folders.push(changed.map_err(NotWritten::Refused)?);
@@ -379,15 +380,16 @@ pub(crate) fn forget(file: &Path, folder: Option<&Path>) -> Result<(), StoredErr
     if matches!(read(file)?, StoredRecord::Absent | StoredRecord::Newer) {
         return Ok(());
     }
-    write(file, |folders| {
-        folders.retain(|one| folder.is_some_and(|folder| one.folder != folder));
+    write(file, |choices| {
+        (choices.folders).retain(|one| folder.is_some_and(|folder| one.folder != folder));
+        choices.has_lost_some &= folder.is_some();
         Ok::<_, StoredError>(())
     })
 }
 
 fn write<E: From<StoredError>>(
     file: &Path,
-    mut change: impl FnMut(&mut Vec<KeptFolder>) -> Result<(), E>,
+    mut change: impl FnMut(&mut Choices) -> Result<(), E>,
 ) -> Result<(), E> {
     const TRIES: usize = 3;
     let mut left = TRIES;
@@ -397,7 +399,7 @@ fn write<E: From<StoredError>>(
         let is_damaged = matches!(read, StoredRecord::Damaged(_));
         let mut choices = read.or_first(Choices::default)?;
         choices.has_lost_some |= is_damaged;
-        change(&mut choices.folders)?;
+        change(&mut choices)?;
         let text = serde_json::to_vec(&*choices).map_err(io::Error::from);
         match replace_stored(file, &mut choices, &text.map_err(StoredError::from)?) {
             Ok(_) => return Ok(()),

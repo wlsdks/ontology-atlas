@@ -75,14 +75,10 @@ pub(super) fn chosen_folder(folder: &Path, by: ListedBy) -> ListedFolder {
     }
 }
 
-/// Whether a link stands at `folder` or on the way to it, also where nothing is behind it.
+/// Whether a link stands at `folder`, which was a real place, or on the way to it, also where nothing
+/// is behind it.
 pub(super) fn leads_elsewhere(folder: &Path) -> bool {
-    let there = |above: &Path| {
-        let real = confined_files::real_path(above).ok()?;
-        Some(confined_files::is_within(&real, above) && confined_files::is_within(above, &real))
-    };
-    let is_itself = folder.ancestors().find_map(there);
-    is_itself == Some(false)
+    folder.ancestors().any(Path::is_symlink)
 }
 
 fn at_its_place(path: &Path) -> PathBuf {
