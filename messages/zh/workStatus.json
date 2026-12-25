@@ -576,7 +576,7 @@
       "overlap": {
         "file": "另一个任务也更改了 <file>{path}</file>",
         "files": "另一个任务也更改了其中 {count} 个文件",
-        "part": "另一个任务也更改了{part}",
+        "part": "另一个任务也更改了 {part}",
         "rest": "其他 {count} 个"
       },
       "unread": {
