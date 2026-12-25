@@ -333,7 +333,7 @@ crates and their order in `docs/architecture/layers.md` 4.4. 28 slices are built
 part; S18, S40 and S41 are not on `main`. The last to land were #5299 and #5300 (S10 whole, the switch
 of S16 off).
 
-**Built and reviewed, waiting as drafts for the next release, to land in this order:**
+**Built and reviewed, to land in this order, each as soon as it is ready:**
 
 1. **#5319**, repairs in the conversations that the app holds. Before it lands: use it by hand.
 2. **#5320**, `granted-vault` (S40). Before it lands: merge `main` (`detail/rulebook.md` conflicts),
@@ -351,7 +351,8 @@ of S16 off).
 5. **S41**, the cuts inside the largest crates, once each has left.
 6. **The switch of S16**: decided after #5319, with a signed-in agent in a throw-away repository.
 7. **S17a**, the turn socket and its tools: held until something reads them.
-8. **S18**, the old page client is deleted: needs two releases with that switch on.
+8. **S18**, the old page client is deleted: needs two releases with that switch on, so it is the one
+   slice that comes after the release.
 9. **The last look**: agents that built none of this check every part again, and the change trial is
    repeated, before the refactor is called done.
 
@@ -364,11 +365,13 @@ of S16 off).
 - The first load stands 1 to 2 KB under its limit of 920 KB: run `pnpm build:app` before a page change
   lands.
 
-No release was cut for this work. Ask the owner before cutting one.
+No release was cut for this work. The release waits for S40, S41 and the last look; the drafts do not wait
+for it.
 
 ## Revisions
 
-- 2026-12-25: section 7 rewritten after #5300, with the three drafts that wait for a release.
+- 2026-12-25: section 7 rewritten after #5300, with the three drafts that were left.
+- 2026-12-26: the owner set the order: the release comes after the whole change, and no draft waits for it.
 
 - 2026-12-24: section 7 rewritten after #5112; the older list is in this file's history.
 
