@@ -294,6 +294,8 @@ Two or three plain sentences.
 - One question per line that the sources raise and do not answer, written as a question a
   person at the organization could answer. End with who could answer, when the sources
   suggest it: (ask organization/roles/it-lead). Never write about this shape or its keys here.
+- Where sources disagree, write both claims and no question asking which is right: Atlas shows
+  both and asks the person.
 
 ## My reading
 ```
@@ -398,3 +400,5 @@ answer and forbids writing about the shape or its keys there.
   a fact is. The worked example's first reading quotes a number the source says, not "about
   two weeks". Not yet probed.
 - 2026-12-19: status set to historical. Built: crates/organization-documents/src/shape.rs reads the shape it defines.
+- 2026-12-25: no open question asks which of two disagreeing sources is right. Atlas shows both
+  answers and asks the person, and a question in the file stayed after the person had chosen.
