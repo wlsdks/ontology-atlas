@@ -8,6 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use act_door::Turn;
+use hardened_git::worktree_listing;
 use workaround_count::FixState;
 
 use super::failed;
@@ -519,12 +520,12 @@ pub(super) struct Recorded {
 }
 
 pub(super) fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
-    let out = git_ok(
-        repo_root,
-        LocalRun::Read,
-        &["worktree", "list", "--porcelain", "-z"],
-        "worktree-list",
-    )?;
+    let ask = |args: &[&str]| {
+        let run = git(repo_root, LocalRun::Read, args).map_err(Some)?;
+        if run.ok { Ok(run.stdout) } else { Err(None) }
+    };
+    let out = worktree_listing(ask, Option::is_none)
+        .map_err(|unasked| unasked.unwrap_or_else(|| failed("worktree-list")))?;
     Ok(parse_worktree_list(&out, std::path::MAIN_SEPARATOR))
 }
 

@@ -42,6 +42,7 @@ mod touch_history;
 mod without_a_start;
 mod work_at_risk;
 mod working_tree;
+mod worktree_listing;
 
 pub use argv::{as_own_run, subcommand_of, with_diff_family_guard};
 /// The pre-reads with a limit a test can lower; only a test build has them.
@@ -74,6 +75,7 @@ pub use work_at_risk::{
     repositories_inside,
 };
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
+pub use worktree_listing::worktree_listing;
 
 /// Why a hardened command could not be built or run.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

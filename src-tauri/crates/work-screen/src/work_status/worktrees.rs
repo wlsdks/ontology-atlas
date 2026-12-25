@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Halt};
+use hardened_git::worktree_listing;
 use serde::Serialize;
 
 use agents_at_work::running::HostedAgent;
@@ -227,8 +228,11 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
     .map_err(refused)?;
     let common_dir = PathBuf::from(common_dir.trim());
     let stamp = repository_stamp(&common_dir);
-    let listing =
-        git_read(&root, &["worktree", "list", "--porcelain", "-z"], budget).map_err(refused)?;
+    let listing = worktree_listing(
+        |args| git_read(&root, args, budget),
+        LocalReadFailure::is_refusal,
+    )
+    .map_err(refused)?;
     let entries = parse_porcelain(&listing);
     let pointers = entries
         .iter()

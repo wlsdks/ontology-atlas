@@ -53,7 +53,7 @@ fn wait_for_the_look(desk: &Desk) {
 
 /// `dev` with three projects, and a folder for the records.
 fn three_projects() -> (TestFolder, PathBuf, PathBuf) {
-    let folder = TestFolder::canonical("projects-folder-opened");
+    let folder = TestFolder::plain("projects-folder-opened");
     for project in ["shop", "blog", "tool"] {
         let git = folder.join("dev").join(project).join(".git");
         std::fs::create_dir_all(&git).unwrap();

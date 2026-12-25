@@ -3,7 +3,7 @@
 use std::io::ErrorKind;
 use std::path::Path;
 
-use super::plan::{FilesNow, WorktreeTarget};
+use super::plan::{FilesNow, WorktreeTarget, listed_worktrees};
 use agents_at_work::worktrees_listed::parse_porcelain;
 use git_calls::runner::lone_local_git_read;
 
@@ -52,8 +52,7 @@ pub(super) enum WorktreeNow {
 
 impl WorktreeNow {
     pub(super) fn read(root: &Path, worktree: &WorktreeTarget) -> Self {
-        let asked = ["worktree", "list", "--porcelain", "-z"];
-        let Ok(listed) = lone_local_git_read(root, &asked) else {
+        let Some(listed) = listed_worktrees(root) else {
             return Self::Unread;
         };
         let recorded = parse_porcelain(&listed)
