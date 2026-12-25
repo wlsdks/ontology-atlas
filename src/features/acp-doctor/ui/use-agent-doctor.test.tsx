@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import ko from '../../../../messages/ko.json';
@@ -109,28 +110,6 @@ describe('agent doctor screen', () => {
   });
 });
 
-describe('signing in without a scan', () => {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>
-  );
-  const pressed = async () => {
-    const { result } = renderHook(() => useAgentDoctor('claude-acp'), { wrapper });
-    let worked: string | undefined;
-    await act(async () => { worked = await result.current.signIn('console'); });
-    return worked;
-  };
-
-  it('answers whether the folder is signed in now', async () => {
-    repairAgentCheck.mockResolvedValueOnce([ok('login')]);
-    expect(await pressed()).toBe('signedIn');
-    repairAgentCheck.mockResolvedValueOnce([{ ...ok('login'), state: 'problem' }]);
-    expect(await pressed()).toBe('notFinished');
-    repairAgentCheck.mockRejectedValueOnce('repair-failed:sign-in');
-    expect(await pressed()).toBe('notFinished');
-    expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login', 'console');
-  });
-});
-
 describe.each([
   ['the program', 'cli', 'agent-doctor-install', () => installAgentCli, () => agentInstallPlan],
   ['Node.js', 'launcher', 'agent-doctor-install-node', () => installManagedNode, () => nodeInstallPlan],
@@ -157,7 +136,9 @@ describe('a sign-in started from the check', () => {
 
   it('asks how before anything opens, and passes the way on', async () => {
     diagnoseAgent.mockResolvedValue([signedOut]);
-    repairAgentCheck.mockReturnValueOnce(new Promise(() => undefined));
+    repairAgentCheck.mockResolvedValueOnce([ok('login')]);
+    const heard = vi.fn();
+    const stop = onAcpRuntimesChanged(heard);
     renderHarness();
     fireEvent.click(screen.getByTestId('agent-doctor-scan'));
     fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
@@ -165,6 +146,8 @@ describe('a sign-in started from the check', () => {
     expect(repairAgentCheck).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('sign-in-way-sso'));
     expect(repairAgentCheck).toHaveBeenCalledExactlyOnceWith('claude-acp', 'login', 'sso');
+    await waitFor(() => expect(heard, 'a chat that waits hears whose sign-in it was').toHaveBeenCalledWith('claude-acp'));
+    stop();
   });
 
   it('can be cancelled, says at once that it ends, and calls the cancel no failure', async () => {

@@ -79,12 +79,11 @@ export function ChatAgentDetail({
     onKeepSelected();
   }, [forgetCheck, onKeepSelected]);
   const setupProps = { runtimeId: runtime.id, removed, onRemoved, onRemoveCutOff, onFacts: setFacts };
-  /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
+  /* A setup or sign-in finished here: every screen asks detection again. The person opens the chat, or goes back to theirs. */
   const setUpReady = () => {
     forgetCheck();
     onRuntimesChanged();
     announceAcpRuntimesChanged(runtime.id);
-    onOpenChat(runtime.id);
   };
   const tellFound = () => announceAcpRuntimesChanged(runtime.id);
   const setsUp = SETS_UP_IN_APP.has(runtime.id);

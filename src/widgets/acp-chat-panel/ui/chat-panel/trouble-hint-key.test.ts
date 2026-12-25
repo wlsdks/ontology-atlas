@@ -6,7 +6,7 @@ import ko from '../../../../../messages/ko.json';
 import zh from '../../../../../messages/zh.json';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 
-const card = { canChooseAnotherTool: false, authTool: 'claude', signInHolder: null, signingIn: false, failedAgain: false, begun: false } as const;
+const card = { canChooseAnotherTool: false, authTool: 'claude', signInHolder: null, failedAgain: false, begun: false } as const;
 const auth = { ...card, trouble: { kind: 'auth' } };
 
 describe('troubleHintKeysOf', () => {
@@ -24,11 +24,6 @@ describe('troubleHintKeysOf', () => {
     expect(troubleTitleKeyOf(auth)).toBe('trouble.auth.titleClaude');
   });
 
-  it('names no button while its own sign-in waits, only that the chat is kept', () => {
-    expect(troubleHintKeysOf({ ...auth, signInHolder: 'atlas', signingIn: true })).toEqual(['trouble.auth.kept']);
-    expect(troubleHintKeysOf({ ...auth, signingIn: true, failedAgain: true })).toEqual(['trouble.auth.keptAgain']);
-  });
-
   it('keeps the hint of the tool that holds any other sign-in', () => {
     expect(troubleHintKeysOf({ ...auth, authTool: 'codex' })).toEqual(['trouble.auth.hintCodex']);
     expect(troubleHintKeysOf({ ...auth, authTool: 'other' })).toEqual(['trouble.auth.hintOther']);
@@ -43,11 +38,10 @@ describe('troubleHintKeysOf', () => {
   });
 
   it('names the buttons by the words on them, in every language', () => {
-    for (const { acpChat } of [en, ko, ja, zh]) {
+    for (const { acpChat, nav } of [en, ko, ja, zh]) {
       const { auth: words, retry, again } = acpChat.trouble;
       expect(words.hint).toContain(retry);
-      expect(words.hint).toContain(words.signIn);
-      expect(words.hintApp).toContain(words.signIn);
+      for (const hint of [words.hint, words.hintApp]) expect(hint).toContain(nav.settingsMenu.section.agents);
       expect(words.keptAgain).toContain(acpChat.newChat);
       expect(again).toContain(acpChat.newChat);
       expect(acpChat.trouble.exited.hint).toContain(retry);

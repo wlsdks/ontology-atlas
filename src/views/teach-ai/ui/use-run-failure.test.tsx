@@ -24,7 +24,7 @@ describe('what a run without an answer says', () => {
 
   it('asks for the first sign-in where Atlas started nothing without one', () => {
     expect(read('claude-acp', 'sign-in-needed')).toEqual({
-      sentence: messages.agentSetup.ownSignIn.ask, repair: { kind: 'signIn', runtimeId: 'claude-acp' }, raw: null,
+      sentence: messages.agentSetup.inAgents.why, repair: { kind: 'signIn', runtimeId: 'claude-acp' }, raw: null,
     });
   });
 

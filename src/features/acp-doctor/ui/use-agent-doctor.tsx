@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
@@ -6,7 +6,9 @@ import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react'
 import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
+import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
@@ -34,9 +36,6 @@ import {
 /** An id absent here has no copy, and asking for it would print the key. */
 const NEXT_STEP = new Set(['cli', 'launcher', 'login', 'gate']);
 
-/** How a browser sign-in ended. A cancel is the person's own answer, so nothing calls it a failure. */
-export type SignInEnd = 'signedIn' | 'cancelled' | 'notFinished';
-
 /** What an install pressed here rejected with, whole: the program's own words, for Details only. */
 interface InstallFailure {
   code: 'install';
@@ -49,10 +48,10 @@ export function useAgentDoctor(
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
   /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
-  { iconOnly = false, pressSignIn, onChecked }: {
+  { iconOnly = false, signsInOnAgents = false, onChecked }: {
     iconOnly?: boolean;
-    /** What a way chosen on the check does, where a card beside it follows the sign-in to its end; null leaves it to the check. */
-    pressSignIn?: RefObject<((way: SignInWay) => void) | null>;
+    /** The check only leads to Agents for a sign-in: nobody signs in inside a chat. */
+    signsInOnAgents?: boolean;
     /** What a check the person asked for found. */
     onChecked?: (checks: readonly AcpCheck[]) => void;
   } = {},
@@ -173,11 +172,11 @@ export function useAgentDoctor(
   }, [runtimeId, onChanged]);
   const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
 
-  const signIn = useCallback(async (way: SignInWay): Promise<SignInEnd> => {
+  const signIn = useCallback(async (way: SignInWay) => {
     const login = (await fix('login', way))?.find((check) => check.id === 'login');
-    if (login && login.state !== 'problem') return 'signedIn';
-    return cancelled.current ? 'cancelled' : 'notFinished';
-  }, [fix]);
+    // A chat that waits for this sign-in opens once it hears whose it was.
+    if (login && login.state !== 'problem') announceAcpRuntimesChanged(runtimeId);
+  }, [fix, runtimeId]);
 
   const forget = useCallback(() => {
     forgotten.current += 1;
@@ -468,7 +467,9 @@ export function useAgentDoctor(
                     {t(`state.${check.state}`)}
                   </span>
                 </span>
-                {check.state === 'problem' && check.fixable ? (
+                {check.id === 'login' && check.state === 'problem' && check.fixable && signsInOnAgents ? (
+                  <ConnectInAgents runtimeId={runtimeId} className={controlClass({ shape: 'chip', size: 'sm', tone: 'accent' })} />
+                ) : check.state === 'problem' && check.fixable ? (
                   <Chip
                     size="sm"
                     tone="accent"
@@ -503,7 +504,7 @@ export function useAgentDoctor(
                     {tSignIn(ending ? 'stopping' : 'stop')}
                   </Chip>
                 ) : null}
-                {check.id === 'login' && check.state === 'problem' && check.fixable ? (
+                {check.id === 'login' && check.state === 'problem' && check.fixable && !signsInOnAgents ? (
                   <span
                     data-testid="agent-doctor-next-login-sign-in"
                     className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
@@ -515,10 +516,7 @@ export function useAgentDoctor(
                   <div className="w-full basis-full pl-3.5 pt-1">
                     <SignInWays
                       disabled={busy !== null}
-                      onChoose={(way) => {
-                        if (pressSignIn?.current) pressSignIn.current(way);
-                        else void fix('login', way);
-                      }}
+                      onChoose={(way) => void signIn(way)}
                     />
                   </div>
                 ) : null}
@@ -620,15 +618,8 @@ export function useAgentDoctor(
     result,
     scan: run,
     scanning: busy === 'scan',
-    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers how it ended. */
-    signIn,
     /** Drops the last check, once what it found may no longer hold. */
     forget,
-    signingIn: busy === 'login',
-    /** Ends the sign-in that waits, wherever it was started; only a press may, never an automatic start. */
-    cancelSignIn,
-    endingSignIn: ending && busy === 'login',
-    reconnecting: busy === 'reset',
   };
 }
 

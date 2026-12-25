@@ -92,8 +92,8 @@ export function ChatAgentsTab({
               onReady={(runtimeId) => {
                 runtimes.findAgain();
                 announceAcpRuntimesChanged(runtimeId);
-                onOpenChat(runtimeId);
               }}
+              onOpenChat={onOpenChat}
             />
           ) : null}
         </div>

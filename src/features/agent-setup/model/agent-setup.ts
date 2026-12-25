@@ -126,12 +126,22 @@ export interface RemovedSetup {
   /** Why Atlas's Node.js, or an older copy of it, stayed. */
   nodeKept: { because: 'anotherAgent'; runtimeId: string } | { because: 'inUse' } | null;
   chatsEnded: boolean;
+  /** Set here, never by Rust: only the sign-in went. */
+  signedOut?: boolean;
 }
 
 export async function removeSetup(runtimeId: string): Promise<RemovedSetup> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
   return invoke<RemovedSetup>('acp_setup_remove', { runtimeId });
+}
+
+/** Ends the sign-in of Atlas's own folder and the open chats on it; programs, past chats and the terminal's sign-in stay. */
+export async function signOutOfTheApp(runtimeId: string): Promise<RemovedSetup> {
+  const invoke = nativeInvoke();
+  if (!invoke) throw new Error('unsupported');
+  await invoke<unknown>('acp_reset_connection', { runtimeId });
+  return { nodeKept: null, chatsEnded: false, signedOut: true };
 }
 
 /** Whose answer stopped a download: Node.js's own site, or the npm registry this computer uses. */

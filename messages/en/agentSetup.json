@@ -32,7 +32,7 @@
     "deleteApp": "Deleting the app leaves all of this on this computer",
     "deleteAppHow": "To delete the programs and your sign-in, open Claude in Agent setup and press “Remove…” before you delete the app. Your chats and the connector stay either way.",
     "total": "Downloads about {size}.",
-    "thenSignIn": "Then you choose how to sign in to Claude.",
+    "thenSignIn": "Then you connect Claude in Agents.",
     "terminal": "Nothing changes in your terminal.",
     "fromBoth": "Node.js comes from nodejs.org, the rest from your npm registry.",
     "fromNpm": "Downloads come from your npm registry.",
@@ -51,7 +51,7 @@
     "stop": "Stop",
     "starting": "Starting…",
     "stepSize": "Step {n} of {total}: {step} · {size}",
-    "browserNext": "When this ends, you choose how to sign in."
+    "browserNext": "Then you connect Claude in Agents."
   },
   "checking": "Looking for Claude on this computer…",
   "signIn": {
@@ -112,9 +112,7 @@
     "heldBoth": "Claude Code and sign-in Atlas set up",
     "heldNodeSignIn": "Node.js and sign-in Atlas set up",
     "heldPrograms": "Programs Atlas installed for Claude",
-    "heldSignIn": "The Claude sign-in Atlas keeps",
     "title": "Remove what Atlas set up?",
-    "titleSignIn": "Remove the sign-in Atlas keeps?",
     "bodySignIn": "Open chats end. Your next chat with Claude here asks you to sign in again.",
     "cancel": "Keep it",
     "confirm": "Remove",
@@ -139,5 +137,18 @@
     "sso": "Your organization's sign-in (SSO)",
     "console": "Anthropic Console",
     "consoleWhat": "You pay for what you use. It can end your Claude subscription sign-in on this computer."
+  },
+  "inAgents": {
+    "why": "To chat, connect Claude once in Agents.",
+    "open": "Connect in Agents"
+  },
+  "signOut": {
+    "row": "The Claude sign-in for chats",
+    "action": "Sign out…",
+    "title": "Sign out of Claude in chats?",
+    "stays": "Your past chats and your terminal's sign-in stay.",
+    "confirm": "Sign out",
+    "doing": "Signing out…",
+    "done": "Signed out. Your past chats were kept."
   }
 }

@@ -11,6 +11,7 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   listenSetupProgress,
   removeSetup,
+  signOutOfTheApp,
   runSetup,
   setupErrorOf,
   setupPlan,
@@ -64,6 +65,7 @@ export interface AgentSetupDeps {
   signIn: (runtimeId: string, way: SignInWay) => Promise<boolean>;
   stopSignIn: () => Promise<void>;
   remove: (runtimeId: string) => Promise<RemovedSetup>;
+  signOut: (runtimeId: string) => Promise<RemovedSetup>;
   /** Where the app's own folder stands, whatever the terminal's sign-in says. */
   signInState: (runtimeId: string) => Promise<SignInState>;
   listen: (runtimeId: string, onProgress: (progress: SetupProgressEvent) => void) => Promise<() => void>;
@@ -76,6 +78,7 @@ const NATIVE: AgentSetupDeps = {
   signIn: signInForTheApp,
   stopSignIn,
   remove: removeSetup,
+  signOut: signOutOfTheApp,
   signInState,
   listen: listenSetupProgress,
 };
@@ -359,18 +362,21 @@ export function useAgentSetup(
 
   const removeError = useRemoveError(runtimeId);
   useEffect(() => () => forgetRefusal(runtimeId), [runtimeId]);
-  const remove = useCallback(async () => {
+  const [signingOut, setSigningOut] = useState(false);
+  /** Takes away all that Atlas holds, or the sign-in alone. */
+  const clear = useCallback(async (what: 'remove' | 'signOut') => {
     /* A refusal is the last thing said; the plan still holds why an install failed. */
     const before: SetupPhase = phase.kind === 'failed' && plan && installs(plan) ? { kind: 'offer' } : phase;
     const signInWent = plan !== null && plan.facts.removes.signIn !== 'none';
     /* Remove ends a sign-in that waits, and that ending is not one to report. */
     const signInAttempt = attempt.current;
     attempt.current += 1;
+    setSigningOut(what === 'signOut');
     setPhase({ kind: 'removing' });
     setRemoveError(runtimeId, null);
     onRemovedRef.current?.(null);
     try {
-      const removed = await depsRef.current.remove(runtimeId);
+      const removed = await depsRef.current[what](runtimeId);
       // The lists ask again below and may draw another card in place of this one, so the page is told first.
       onRemovedRef.current?.(removed);
     } catch (raw) {
@@ -419,7 +425,10 @@ export function useAgentSetup(
     /** Cancel was pressed; the sign-in takes a moment to end. */
     endingSignIn,
     tryAgain: () => void tryAgain(),
-    remove: () => void remove(),
+    remove: () => void clear('remove'),
+    signOut: () => void clear('signOut'),
+    /** What `removing` does now is a sign-out. */
+    signingOut,
     removeError,
     waitsForKeychain: useKeychainWait(phase.kind === 'removing' && plan !== null && plan.facts.removes.signIn !== 'none'),
   };

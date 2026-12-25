@@ -76,10 +76,11 @@ and the installer come from, refuses a command that differs from its line, and r
 when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
 Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with that
 step's own size, a bar that fills while Node.js arrives and only moves while npm works, since npm
-reports no bytes, and a Stop. When it ends the card asks how to sign in: a Claude subscription, a
+reports no bytes, and a Stop. When it ends the card on this page asks how to sign in: a Claude subscription, a
 company sign-in (SSO) or Anthropic Console, none chosen, because no browser opens before the person
-said how. While the browser is open the card asks every 3 seconds whether the
-sign-in landed, and opens the chat when it did. The card can open the sign-in page again, the same way, which
+said how. Beside the map the same card ends in one button that opens Claude here, because this page
+is the only place that signs in. While the browser is open the card asks every 3 seconds whether the
+sign-in landed. Then the page says that the chat can be opened, and opens none by itself. The card can open the sign-in page again, the same way, which
 takes the place of the one that waits, or cancel the sign-in, which it says is ending until it has. A
 person who leaves during the install comes back to the step that runs, and during the sign-in
 finds the card still waiting; when that sign-in lands the page refreshes where it is. A card that finds
@@ -123,8 +124,8 @@ when Atlas's folder is, or when the sign-in is this computer's: a Console profil
 managed settings, answers in an empty folder too, so nobody is asked. Claude's page
 names which one its chats use. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
 the question, also when the app quits, because one ended halfway can sign a person out. No answer is not read as signed out,
-and Agent setup still offers the chat. A chat whose folder has no sign-in does not start: it shows the card that asks how to
-sign in, over the box, whose words are sent once when the chat opens ([agent panel](map/agent-panel.md)). An automation
+and Agent setup still offers the chat. A chat whose folder has no sign-in does not start: it says over the box
+that Claude has to be connected once here, with one button to this row, and the typed words stay ([agent panel](map/agent-panel.md)). An automation
 that runs before the sign-in ends with the reason; the next one works. On the Mac the
 sign-in is an item in the login keychain, named `Claude Code-credentials-` and a hash of the folder's path; on Windows and
 Linux it is a file in the folder.
@@ -133,9 +134,13 @@ Linux it is a file in the folder.
 folder is prepared after that, Atlas deletes that copy, and never signs it out, because it is the terminal's own. It deletes only
 the keychain item named after its own folder, or its own link to the terminal's file, and only when the person did not sign in there
 from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there. If the keychain does not let the copy go,
-no chat starts on it, and the card asks for the sign-in.
+no chat starts on it, and it asks to connect Claude here.
 
-**Remove** is one row that names what Atlas holds of this agent: programs, a sign-in,
+**Sign out** has a row of its own while Atlas holds a sign-in. After one question it deletes that sign-in from Atlas's folder and
+ends its open chats, by the same path as Reconnect; the programs, past chats and the terminal's sign-in stay. It is a deletion on this
+computer, not `claude auth logout`.
+
+**Remove** is one row that names what else Atlas holds of this agent: programs, with the sign-in,
 or a file an earlier press left. It is not offered because a keychain is silent, when
 nothing else of Atlas's is there. Its press asks once, in a dialog whose first Enter or Space
 deletes nothing; the question names only what goes, so Node.js only when it is Atlas's own. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
@@ -239,7 +244,7 @@ The latest figures per agent live in memory (`src/entities/agent-usage/`) and
 change only when an update arrives: no timer, no file, no request of Atlas's
 own. The rail tile, the composer's limit note and the mapping row read them.
 
-- **Connection check** — Re-evaluate seven steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in, which asks how first; the app then runs Claude Code's own `auth login` with that way (`--claudeai`, `--sso` or `--console`) for its folder, and the person signs in in their browser or presses Cancel sign-in. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file.
+- **Connection check** — Re-evaluate seven steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in here, which asks how first (the check in a chat leads to this page instead); the app then runs Claude Code's own `auth login` with that way (`--claudeai`, `--sso` or `--console`) for its folder, and the person signs in in their browser or presses Cancel sign-in. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file.
   CLI and Keychain probes drain stdout while the command runs, accept at most
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains

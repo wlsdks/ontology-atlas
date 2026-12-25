@@ -18,6 +18,8 @@ import { useSetupUnderWay } from './setup-under-way';
 import { forgetSheetRequest, requestSetupSheet } from './sheet-request';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 /** The app's command channel, for what the card asks Rust when nothing stands in for it. */
 const native = vi.hoisted(() => ({ invoke: null as null | ((command: string) => Promise<unknown>) }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () => native.invoke }));
@@ -61,6 +63,7 @@ function fakeComputer(first: SetupPlan) {
     signIn: vi.fn(() => new Promise<boolean>(() => undefined)),
     stopSignIn: vi.fn(async () => undefined),
     remove: vi.fn(async () => NOTHING_KEPT),
+    signOut: vi.fn(async () => ({ ...NOTHING_KEPT, signedOut: true })),
     signInState: vi.fn(async (): Promise<SignInState> => {
       state.probes += 1;
       return state.browserDone ? 'signedIn' : 'waiting';
@@ -828,11 +831,11 @@ describe('AgentSetupCard, stopped', () => {
   });
 
   it('names what goes, and asks with neither press under the first Enter', async () => {
-    const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: false, node: false, signIn: 'app' } } });
+    const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: true, node: false, signIn: 'app' } } });
     showCard(deps, LANGUAGES[0]);
     await settle();
     const row = screen.getByTestId('agent-setup-removal');
-    expect(row).toHaveTextContent(en.agentSetup.remove.heldSignIn);
+    expect(row).toHaveTextContent(en.agentSetup.remove.heldBoth);
     fireEvent.click(screen.getByTestId('agent-setup-remove'));
     const [keep, remove] = within(screen.getByTestId('agent-setup-remove-confirm')).getAllByRole('button').slice(-2);
     expect(keep).toHaveTextContent(en.agentSetup.remove.cancel);
@@ -843,7 +846,7 @@ describe('AgentSetupCard, stopped', () => {
 
   /** A person whose Node.js is their own read that Remove deletes it, and feared for it. */
   it.each(
-    (['app', 'none'] as const).flatMap((signIn) => [[true, true], [true, false], [false, true], [false, false]].flatMap(([program, node]) =>
+    (['app', 'none'] as const).flatMap((signIn) => [[true, true], [true, false], [false, true], ...(signIn === 'none' ? [[false, false]] : [])].flatMap(([program, node]) =>
       Object.entries({ en, ja, ko, zh }).map(([locale, words]) => [locale, { program: program!, node: node!, signIn }, words as typeof en] as const),
     )),
   )('in %s, names only what goes when Remove takes %j', async (locale, removes, words) => {
@@ -864,7 +867,33 @@ describe('AgentSetupCard, stopped', () => {
     expect(dialog.textContent!.includes('Node.js')).toBe(removes.node);
     const onlyFiles = !goes.program && !goes.node && !goes.signIn;
     expect(dialog.textContent!.includes(words.agentSetup.remove.moreSettings), 'said once').toBe(!onlyFiles);
-    expect(screen.getByTestId('agent-setup-removal').querySelector('p')!.textContent!.includes('Claude Code'), 'the row').toBe(goes.program && goes.signIn);
+    expect(screen.getByTestId('agent-setup-remove').parentElement!.textContent!.includes('Claude Code'), 'the row').toBe(goes.program && goes.signIn);
+  });
+
+  it('signs out of the chats alone after one question, and says so where the rows stood', async () => {
+    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app', removes: { program: false, node: false, signIn: 'app' } } });
+    const Page = () => {
+      const [removed, setRemoved] = useState<RemovedSetup | null>(null);
+      return <AgentSetupCard runtimeId="claude-acp" removeOnly removed={removed} onRemoved={setRemoved} deps={deps} />;
+    };
+    render(<IntlProvider locale="en" messages={en}><Page /></IntlProvider>);
+    await settle();
+    expect(screen.queryByTestId('agent-setup-remove'), 'nothing else is held').toBeNull();
+    fireEvent.click(screen.getByTestId('agent-setup-sign-out'));
+    expect(deps.signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('agent-setup-sign-out-confirmed'));
+    await settle();
+    expect(deps.signOut).toHaveBeenCalledExactlyOnceWith('claude-acp');
+    expect(deps.remove).not.toHaveBeenCalled();
+    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(en.agentSetup.signOut.done);
+  });
+
+  it('beside a chat ends in the way to Agents, never in the ways to sign in', async () => {
+    const { deps } = fakeComputer(signInOnly);
+    render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" signsInOnAgents deps={deps} /></IntlProvider>);
+    await settle();
+    expect(screen.getByTestId('connect-in-agents')).toHaveTextContent(en.agentSetup.inAgents.open);
+    expect(screen.queryByTestId('sign-in-ways')).toBeNull();
   });
 
   it('says that a Claude of their own still answers only once the plan was read again', async () => {

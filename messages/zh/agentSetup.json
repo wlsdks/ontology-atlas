@@ -32,7 +32,7 @@
     "deleteApp": "删除应用后，这些都会留在这台电脑上",
     "deleteAppHow": "要一并删除程序和登录，请在删除应用前，在智能体设置的 Claude 中点击“删除…”。对话和连接工具仍会保留。",
     "total": "共下载约 {size}。",
-    "thenSignIn": "完成后，你可以选择如何登录 Claude。",
+    "thenSignIn": "完成后，你可以在“智能体”中连接 Claude。",
     "terminal": "你的终端保持不变。",
     "fromBoth": "Node.js 来自 nodejs.org，其余来自你使用的 npm 软件源。",
     "fromNpm": "来自你使用的 npm 软件源。",
@@ -51,7 +51,7 @@
     "stop": "停止",
     "starting": "正在开始…",
     "stepSize": "第 {n}/{total} 步：{step} · {size}",
-    "browserNext": "完成后，你可以选择登录方式。"
+    "browserNext": "完成后，你可以在“智能体”中连接 Claude。"
   },
   "checking": "正在这台电脑上查找 Claude…",
   "signIn": {
@@ -112,9 +112,7 @@
     "heldBoth": "Atlas 准备的 Claude Code 和登录",
     "heldNodeSignIn": "Atlas 准备的 Node.js 和登录",
     "heldPrograms": "Atlas 为 Claude 安装的程序",
-    "heldSignIn": "Atlas 保存的 Claude 登录",
     "title": "要删除 Atlas 准备的内容吗？",
-    "titleSignIn": "要删除 Atlas 保存的登录吗？",
     "bodySignIn": "打开的对话会结束。下次在这里与 Claude 对话时需要重新登录。",
     "cancel": "保留",
     "confirm": "删除",
@@ -139,5 +137,18 @@
     "sso": "组织登录（SSO）",
     "console": "Anthropic Console",
     "consoleWhat": "按用量付费。可能会结束这台电脑上的 Claude 订阅登录。"
+  },
+  "inAgents": {
+    "why": "要开始对话，请先在“智能体”中连接一次 Claude。",
+    "open": "在智能体中连接"
+  },
+  "signOut": {
+    "row": "对话用的 Claude 登录",
+    "action": "退出登录…",
+    "title": "要退出对话用的 Claude 登录吗？",
+    "stays": "历史对话和终端的登录保持不变。",
+    "confirm": "退出登录",
+    "doing": "正在退出登录…",
+    "done": "已退出登录。历史对话已保留。"
   }
 }

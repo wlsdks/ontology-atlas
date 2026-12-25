@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button } from '@/shared/ui';
+import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
@@ -35,6 +36,7 @@ export function AgentSetupCard({
   onRemoveCutOff,
   onFacts,
   opensOnRequest = false,
+  signsInOnAgents = false,
   deps,
   className,
 }: {
@@ -56,6 +58,8 @@ export function AgentSetupCard({
   onFacts?: (facts: SetupPlan['facts']) => void;
   /** A press on the map for this setup opens the sheet here. */
   opensOnRequest?: boolean;
+  /** Beside a chat the card ends in the way to Agents: that is where people sign in. */
+  signsInOnAgents?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
 }) {
@@ -83,7 +87,7 @@ export function AgentSetupCard({
   /* What Remove left behind may no longer count as installed, and its reason must stay readable. */
   const removal =
     (removable || removeOnly) && !underWay && (removed || plan?.facts.atlasInstalled || setup.removeError || removing) ? (
-      <AgentRemoval plan={plan} removing={removing} waitsForKeychain={setup.waitsForKeychain} error={setup.removeError} removed={removed} onRemove={setup.remove} />
+      <AgentRemoval plan={plan} removing={removing} waitsForKeychain={setup.waitsForKeychain} error={setup.removeError} removed={removed} onRemove={setup.remove} onSignOut={setup.signOut} signingOut={setup.signingOut} />
     ) : null;
   if (removeOnly) return removal;
   if (inPlaceOfOffer && phase.kind !== 'waiting' && phase.kind !== 'installing') {
@@ -149,7 +153,12 @@ export function AgentSetupCard({
                 {t('card.account')}
               </p>
             )}
-            <Next phase={phase} setup={setup} />
+            {signsInOnAgents && (phase.kind === 'signIn' || phase.kind === 'notFinished' || phase.kind === 'waiting') ? (
+              <>
+                {phase.kind === 'waiting' ? null : <StatusLine>{t('inAgents.why')}</StatusLine>}
+                <div className="pt-1"><ConnectInAgents runtimeId={runtimeId} /></div>
+              </>
+            ) : <Next phase={phase} setup={setup} />}
           </>
         )}
         <AgentSetupSheet plan={plan} open={setup.sheetOpen} onInstall={setup.install} onCancel={setup.closeSheet} />

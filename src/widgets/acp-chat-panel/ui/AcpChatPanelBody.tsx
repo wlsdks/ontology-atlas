@@ -10,7 +10,6 @@ import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
 import { turnRunsAway } from '../model/kept-panels';
@@ -40,7 +39,7 @@ import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter
 import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
-import { OwnSignInCard } from './chat-panel/OwnSignInCard';
+import { NeedsConnecting } from './chat-panel/NeedsConnecting';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
 import { LeaveConversationQuestion } from './chat-panel/LeaveConversationQuestion';
 import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
@@ -86,7 +85,7 @@ import {
   stoppedTurnOf,
   turnClockPhaseOf,
 } from './chat-panel/turn/turn-state';
-import { useClaudeSignIn } from './chat-panel/use-claude-sign-in';
+import { useSignedInOnAgents } from './chat-panel/use-sign-in-elsewhere';
 import { useReturnedQuestion } from './chat-panel/composer/use-returned-question';
 import { useTurnClock, useTurnSilence } from './chat-panel/turn/use-turn-timing';
 import { useTurnEnd } from './chat-panel/turn/use-turn-end';
@@ -330,8 +329,7 @@ export function AcpChatPanelBody({
   /* Nothing broke: the agent was not started, because its folder has no sign-in yet. */
   const asksOwnSignIn = error !== null && authRepair.tool === 'claude' && asksForSignIn(error);
   const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
-  const pressSignInRef = useRef<((way: SignInWay) => void) | null>(null);
-  const doctor = useAgentDoctor(runtimeId, undefined, { pressSignIn: pressSignInRef });
+  const doctor = useAgentDoctor(runtimeId, undefined, { signsInOnAgents: true });
   const showDoctor = Boolean(runtimeId);
 
   const { box, arrivals, setBox, setDraft, seat, takeBack: takeWordsBack } = useMessageBox({
@@ -488,24 +486,7 @@ export function AcpChatPanelBody({
     doctor.forget();
     void retry();
   };
-  /** The words typed while the chat asked for a sign-in go out once, when it opens. */
-  const openSignedIn = () => {
-    const plan = asksOwnSignIn
-      ? planSubmit({ draft, status: sessionStatus, connecting, mustWait: true, request: seatedRequest, selected: selectedConcept })
-      : null;
-    if (plan) {
-      setDraft('');
-      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
-    }
-    tryAgain();
-  };
-  const claudeSignIn = useClaudeSignIn({
-    runtimeId,
-    needed: trouble?.kind === 'auth' && authRepair.tool === 'claude',
-    doctor,
-    pressRef: pressSignInRef,
-    retry: openSignedIn,
-  });
+  useSignedInOnAgents({ runtimeId, needed: trouble?.kind === 'auth' && authRepair.tool === 'claude', retry: tryAgain });
 
   useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
 
@@ -955,8 +936,8 @@ export function AcpChatPanelBody({
         />
       </ChatTranscriptPane>
 
-      {asksOwnSignIn && claudeSignIn ? (
-        <OwnSignInCard signIn={claudeSignIn} />
+      {asksOwnSignIn ? (
+        <NeedsConnecting runtimeId={runtimeId} />
       ) : error ? (
         <ErrorCard
           t={t}
@@ -968,11 +949,9 @@ export function AcpChatPanelBody({
           canChooseAnotherTool={canChooseAnotherTool}
           failedAgain={failedAgain}
           begun={failed?.begun === true}
-          claudeSignIn={claudeSignIn}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
-            if (claudeSignIn) claudeSignIn.tryAgain();
-            else tryAgain();
+            tryAgain();
             requestComposerFocus();
           }}
           showDoctor={showDoctor}

@@ -54,8 +54,8 @@ account. Pass: they do not go back to their old terminal for something missing.
 ## The choices
 
 **Chats sign in for themselves** (slice 1). This overturns `e0c8ea7b` and the two sign-in records of 2026-09-08. The price is
-one sign-in, on the card `ownSignIn`, before any browser opens; the typed words, past chats and the terminal's sign-in stay.
-The card offers every way the tool offers and picks none; whoever builds it checks the tool's own list. The copy is deleted,
+one sign-in, on Claude's row in Agents (`ownSignIn`), before any browser opens; the typed words, past chats and the terminal's
+sign-in stay. Nobody signs in inside a chat: it says so and leads to that row (`inAgents`). The row offers every way the tool offers and picks none; whoever builds it checks the tool's own list. The copy is deleted,
 never signed out, since it is the terminal's own. What is built on the Agent SDK may be called "Claude Agent", or "Claude" in
 a menu of agents, so the row in Agents reads "Claude" and a chat "Claude Agent". The program stays "Claude Code".
 
@@ -121,7 +121,7 @@ off (`inUse`). `signOut` is only for Atlas's folders, after one question, by the
 
 | Slice | True when it lands | Checks, all new |
 |---|---|---|
-| 1 Chats sign in for themselves | Atlas copies no Claude sign-in and ends no sign-in question halfway | From a home whose chats used a copy: the card comes first, the typed words are sent once after it, the terminal's keychain item is the same, Atlas's copy is gone |
+| 1 Chats sign in for themselves | Atlas copies no Claude sign-in and ends no sign-in question halfway | From a home whose chats used a copy: the chat leads to Agents, the typed words wait there and Send sends them after it, the terminal's keychain item is the same, Atlas's copy is gone |
 | 2 Who is signed in | Agents shows `computer`, its address or key, and the program | With a planted alias, slow shell file, key and missing program, the row says what a terminal of Work then shows. Ten openings in a minute ask once. A stand-in that answers after 8 s finishes, also when Atlas quits at 2 s |
 | 3 Accounts in use | Folders used in place; the project's account; another for one task; Work sees their sessions | Criteria 1 to 3 |
 | 4 A new sign-in | A second Claude account in Atlas's folder, sharing skills and instructions | Criterion 4. The tool's own list of ways shows whole |
@@ -200,3 +200,5 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
   Settings line on what stays on this computer (`settingsMenu.runtimes.diskNote`) also said that chats use the terminal's
   sign-in, and automations did not look again after a sign-in until Atlas restarted. A Claude never used in Atlas keeps the
   setup card, whose install now ends at the same three rows.
+- 2026-12-25: the owner saw the built card in the chat and moved signing in to Agents. The chat and the setup card beside it end
+  in one button to Claude's row, the words typed wait for the person's own Send, and that row has Sign out.
