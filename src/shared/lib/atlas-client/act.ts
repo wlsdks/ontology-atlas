@@ -23,8 +23,8 @@ export interface Step<Name extends keyof Acts> {
   became: Became<Name> | null;
 }
 
-/** What leaves open whether anything was changed: the press may have run, and its answer was lost. */
-const LEAVES_OPEN = ['bridge-broken', 'atlas-defect'] as const;
+/** What leaves open whether anything was changed: the press may have run, its answer was lost, or an earlier Atlas had it. */
+const LEAVES_OPEN = ['bridge-broken', 'atlas-defect', 'act-on-record', 'act-cut-off'] as const;
 type LeavesOpen = (typeof LEAVES_OPEN)[number];
 
 /**

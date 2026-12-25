@@ -181,6 +181,9 @@ One kind of act goes on where step 1 finds the disk full, and has one line after
   answer, so there is no id of the page's own, no hash of the input and no `request-id-reused`. An
   answer is kept for ten minutes after its press ended. An answer that was forgotten and an offer that
   ran out read the same, `offer-expired`, so its sentence never says that nothing was changed.
+  A request that an earlier Atlas was pressed for reads otherwise, by what the log says of it:
+  `act-on-record` where each target of its offer has its ending, `act-cut-off` where one was never begun or
+  nobody can tell. Pressed under another act's name it reads `offer-expired`, as an offer that stands does.
 - **A press belongs to the door, not to its caller.** It runs on a blocking thread that goes on when the
   caller goes away (C6).
 - **Claims.** A press takes all the claims of its offer or none, and gives them back however it ends, a
@@ -554,7 +557,7 @@ the tool's result. The tool server mints the request id of each forwarded call a
 by it when a reply is lost; an agent's own retry is a new call, which the act's verify answers (a
 request already answered is `already-so`). The peer is to be taken as a handle the kernel pins to
 one process, the audit token on macOS and a process descriptor on Linux, so a process id reused
-between the connect and the check cannot pass; S17 builds that. Shown on macOS with three
+between the connect and the check cannot pass; S17a builds that. Shown on macOS with three
 processes, reading the peer by its process id: the agent's own tool server is answered; a request
 naming another conversation, one that carries a `caller` field, and the same request from a program
 not under the agent are each refused ([detail/joints.md](detail/joints.md), J12).
@@ -564,9 +567,11 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 **Built by S10, slice A:** `acts.log` in app data, readable by the person only. A change has two lines:
 
 ```
-{"v":1,"at":1798100725247,"id":"fe13…","n":0,"act":"work_status_cleanup","will":{"branch":"feat/1"}}
+{"v":1,"at":1798100725247,"id":"fe13…","n":0,"act":"work_status_cleanup","of":1,"will":{"branch":"feat/1"}}
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
+
+`of` says how many targets the offer had, so that a press cut short between two of them is not read as one that ended.
 
 An act a rule began, and no press, has `"by":"rule"` on its lines, and one that a proof of the judge began
 (`Door::by_proof`) has `"by":"judge"`; a line without `by` is a person's. When a start cuts the log, the lines a judge

@@ -84,6 +84,8 @@
   "deadline-passed": "The answer did not come in time, so Atlas stopped waiting. Try again. If this folder is on a slow or disconnected drive, reconnect it first.",
   "invalid-input": "Atlas does not accept this request, so nothing was done. If you typed something long, shorten it, then try again.",
   "offer-expired": "This list is out of date. Look again.",
+  "act-on-record": "Atlas already took this request before it was last closed, and its record says how it ended. Nothing was done a second time. Look again to see how things stand now.",
+  "act-cut-off": "Atlas took this request, and closed before it could record how it ended. Nothing was done a second time. Look again to see whether the change is there.",
   "target-changed": "This changed after Atlas looked at it, so Atlas left it alone. Look again to see it as it is now.",
   "cannot-record": "Atlas could not write its record of changes, so it did not make this change. Check that the disk with Atlas's own data has room and can be written to, then try again.",
   "cannot-lock-record": "Atlas could not lock its record of changes, so it did not make this change. This happens when the folder with Atlas's own data is a network folder or a shared folder. That folder has to be on this computer's own disk: move it there, then try again.",

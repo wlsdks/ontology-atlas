@@ -96,7 +96,7 @@ impl Page {
         let replied = self.send("shelf_books", asked);
         match replied.recv_timeout(HANG_DETECTOR).expect("an answer") {
             tauri::ipc::InvokeResponse::Ok(body) => Ok(body.into()),
-            tauri::ipc::InvokeResponse::Err(refusal) => Err(refusal.0),
+            tauri::ipc::InvokeResponse::Err(refusal) => Err(super::without_its_request(refusal.0)),
         }
     }
 
