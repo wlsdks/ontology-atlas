@@ -9,6 +9,8 @@ decisions: [b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5]
 
 # Architecture refactor: where wave 1 left it, and how to run wave 2 and after
 
+**What is done and what is left today: section 7.** The rest of this file is how the work began.
+
 **In one minute.** The codebase is being moved to the accepted architecture in
 [`docs/architecture/`](../architecture/README.md), slice by slice, in the order of
 [`docs/architecture/migration.md`](../architecture/migration.md). Wave 1 holds six slices: S01, S02,
@@ -326,29 +328,50 @@ by name before trusting S27.
 
 ## 7. The remaining list, in order
 
-As of 2026-12-24, with #5112 on `main`. Built: S01 to S05, S14, S25 to S29, S31, S34, S35, and S33 for
-`git` and `llm`. S32 is dropped (`migration.md`, Revisions).
+As of 2026-12-25, midnight. The state of each slice stands in `docs/architecture/migration.md` 2.1; the
+crates and their order in `docs/architecture/layers.md` 4.4. 28 slices are built. S17 is built in
+part; S18, S40 and S41 are not on `main`. The last to land were #5299 and #5300 (S10 whole, the switch
+of S16 off).
 
-1. **S33, `vault`**: its front door is built and reviewed; one round of repairs is left.
-2. **S06, first part**: the Git status of a waiting worktree is read only when something changed. The
-   question all screens would have shared was refused: one that hangs stops every screen.
-3. **S10, the act door**, in five parts: the door and its log; the crossing to the page; Cleanup;
-   small features that write; a line in Needs you for an act that was cut off. The first three reach
-   `main` together. Seven later slices wait for it.
-4. **Then** S30, S11, S12, S13, S36 and S37, whose acts pass the door; S07 to S09; S15 to S17, S19 and
-   S24, for which real agents are recorded first. S18 needs two releases, S20 and S21 a measured
-   trigger, S22 and S23 a user.
-5. **S28d and S28e ship in the same release.**
-6. **Not seen in the installed app:** the reads that moved to Rust, S14's types against a live agent,
-   and `pnpm worktrees:clean -- --apply`.
-7. **The change trial is repeated** by an agent that built none of this, adding a small feature and
-   taking it out by `docs/architecture/small-features.md` alone; the result is a new post in
-   `docs/experiments/`.
+**Built and reviewed, to land in this order, each as soon as it is ready:**
 
-Finished slices are gathered in one integration branch and land as one pull request. No release was
-cut. Ask the owner before cutting one.
+1. **#5319**, repairs in the conversations that the app holds. Before it lands: use it by hand.
+2. **#5320**, `granted-vault` (S40). Before it lands: merge `main` (`detail/rulebook.md` conflicts),
+   compare the start time with `main`, write its record in `docs/improvements/architecture/`.
+3. **#5321**, `git-calls` and `connected-code` (S40), on top of #5320. Before it lands: use it by hand
+   (Running with two worktrees, the map with connected code, Harness with a terminal profile), measure
+   the build after one changed line in `git/recheck.rs` before and after, which is what would refute
+   the plan, and write its record.
+
+**Not begun:**
+
+4. **S40, the rest.** The root passes the hosted agents in. Then the areas, two at a time:
+   `source-library`, `workarounds`, `vault-agent`, `agent-harness`, `work-screen`, `git-review`; after
+   them `agent-hosting`, `gray-area`, `vault-screens`, `vault-archives`; last `automations`.
+5. **S41**, the cuts inside the largest crates, once each has left.
+6. **The switch of S16**: decided after #5319, with a signed-in agent in a throw-away repository.
+7. **S17a**, the turn socket and its tools: held until something reads them.
+8. **S18**, the old page client is deleted: needs two releases with that switch on, so it is the one
+   slice that comes after the release.
+9. **The last look**: agents that built none of this check every part again, and the change trial is
+   repeated, before the refactor is called done.
+
+**Known faults and gaps, not begun:**
+
+- "Connect again" stands at the top of the chat, out of sight in a long one.
+- Child processes that these start can outlive a quit in a narrow moment, as they stop only what is
+  listed then: `llm/agent_turn/command.rs`, `vault_agent_tools.rs`, `automations/map_check.rs`,
+  `acp/isolation/sign_in.rs`. The Windows updater leaves without ending agents.
+- The first load stands 1 to 2 KB under its limit of 920 KB: run `pnpm build:app` before a page change
+  lands.
+
+No release was cut for this work. The release waits for S40, S41 and the last look; the drafts do not wait
+for it.
 
 ## Revisions
+
+- 2026-12-25: section 7 rewritten after #5300, with the three drafts that were left.
+- 2026-12-26: the owner set the order: the release comes after the whole change, and no draft waits for it.
 
 - 2026-12-24: section 7 rewritten after #5112; the older list is in this file's history.
 

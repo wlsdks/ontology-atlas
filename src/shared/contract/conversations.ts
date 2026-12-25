@@ -2,7 +2,7 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface ConversationsOperations {
-  /** The conversations with agents that the app holds. */
+  /** The conversations with agents that the app holds, but for those it is ending. */
   agent_conversations: { kind: 'query'; input: AgentConversationsInput; output: Array<ConversationHeld>; code: never };
   /** The agent programs whose conversations the app holds, and not the page. */
   agent_programs_in_app: { kind: 'fetch'; input: AgentProgramsInAppInput; output: ProgramsInApp; code: never };
@@ -16,11 +16,11 @@ export interface ConversationsActs {
   /** Chooses the model or the mode of a conversation with an agent. */
   agent_choice: { kind: 'act'; input: AgentChoiceInput; shown: null; did: null; code: 'choice-conversation-gone' | 'choice-may-not-ask' | 'choice-not-open' };
   /** Ends the program of an agent and all it started. */
-  agent_end: { kind: 'act'; input: AgentEndInput; shown: null; did: null; code: 'conversation-gone' };
+  agent_end: { kind: 'act'; input: AgentEndInput; shown: null; did: null; code: 'agent-not-asked-yet' | 'conversation-gone' };
   /** Sends an agent a request, which opens a turn. */
   agent_prompt: { kind: 'act'; input: AgentPromptInput; shown: null; did: PromptSent; code: 'prompt-blank' | 'prompt-conversation-gone' | 'prompt-not-open' | 'prompt-stopped' | 'prompt-turn-open' };
   /** Starts the program of an agent and opens a conversation with it in a vault. */
-  agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-vault-not-granted' };
+  agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-too-many' | 'agent-vault-not-granted' };
   /** Answers what an agent asks before a tool call. */
   request_answer: { kind: 'act'; input: RequestAnswerInput; shown: null; did: null; code: 'request-conversation-gone' | 'request-judged-again' | 'request-not-offered' | 'request-not-open' | 'request-not-undoable' };
 }
@@ -36,7 +36,7 @@ export type AgentConversationInput = { conversation: string, };
 
 export type AgentConversationsInput = Record<symbol, never>;
 
-export type AgentEndInput = { conversation: string, keeps: EndKeeps, };
+export type AgentEndInput = { conversation: string, keeps: EndKeeps, how: EndHow, };
 
 export type AgentProgramsInAppInput = Record<symbol, never>;
 
@@ -266,6 +266,11 @@ currency: string, };
  */
 export type Count = number;
 
+/**
+ * One act with two offers: the second ends what the first left running.
+ */
+export type EndHow = "asked" | "at-once";
+
 export type EndKeeps = "nothing" | "what-was-said";
 
 /**
@@ -381,13 +386,17 @@ export type RefusedBecause = { "kind": "only-folder", folder: string, } | { "kin
 
 export type Remark = { "kind": "allowed-by-rule", subject: Subject, } | { "kind": "applied-unasked", subject: Subject, } | { "kind": "refused-by-rule", refusal: Refusal, } | { "kind": "question-withdrawn", subject: Subject, } | { "kind": "stopped-after-allow", subject: Subject, may: CallDoes, } | { "kind": "unstated-change" } | { "kind": "ended-early", how: EndedEarly, } | { "kind": "history-cut-short" } | { "kind": "not-reopened" } | { "kind": "allow-taken-back" } | { "kind": "mode-moved", from: ModeId | null, to: ModeId, into: MovedInto, } | { "kind": "mode-setting-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-set-back", from: ModeId | null, to: ModeId, } | { "kind": "mode-not-set-back", from: ModeId | null, } | { "kind": "mode-stopped", from: ModeId | null, } | { "kind": "commands-ask" } | { "kind": "holder", says: HolderRemark, };
 
-export type RememberedAsked = { "kind": "seen-mode", session: string, mode: string, } | { "kind": "ended-early", session: string, text: string, repeat: number, how: EndedHow, };
+export type RememberedAsked = { "kind": "seen-mode", session: string, mode: string, } | { "kind": "ended-early", session: string, text: string, repeat: number, how: EndedHow, hasBegun: boolean, };
 
 export type RememberedShown = { "kind": "seen-mode", session: SessionId, mode: ModeId, } | { "kind": "ended-early", session: SessionId, text: string,
 /**
  * How many requests before it had the same words.
  */
-repeat: number, how: EndedEarly, };
+repeat: number, how: EndedEarly,
+/**
+ * Whether the agent had done anything for it.
+ */
+hasBegun: boolean, };
 
 /**
  * What the agent was asked.

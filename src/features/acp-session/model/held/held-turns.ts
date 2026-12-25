@@ -44,9 +44,16 @@ interface TurnsTell {
   /** The app took the request. */
   taken: () => void;
   completed: () => void;
+  /** The app refused the request of the turn that just ended, and nobody took its words back. */
+  refused: (code: string) => void;
+  /** It refused one because no agent runs, and its words wait for the next. */
+  waitsForAgent: () => void;
   /** A line for the diagnostics. */
   say: (line: string) => void;
 }
+
+/** The app's refusal of a request whose agent rests, or is asked to end. */
+export const NO_AGENT_RUNS = 'prompt-not-open';
 
 /** What an investigation asks for that its session does not hold to any more. */
 const CONTEXT_CHANGED: ReadonlySet<string> = new Set(['context_changed', 'membership_changed']);
@@ -111,6 +118,14 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     turn.isClaimed = true;
   };
 
+  /** The last request, where it never went: no row will hold its words. */
+  const unsent = (): HeldTurn | null => {
+    if (turn || !past || past.isClaimed || past.isHeard || past.conversation !== now().held?.conversation) return null;
+    const { after, start } = past;
+    const isTold = rows().some(({ id, body }) => id > after && body.kind === 'person' && body.request.text === start.text);
+    return isTold ? null : past;
+  };
+
   const isUndoMissing = (after: number) => rows().some(({ id, body }) =>
     id > after && body.kind === 'remark' && body.remark.kind === 'holder' && body.remark.says.kind === 'undo-unavailable');
 
@@ -170,7 +185,7 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     return { observer, readOnly: turnReadOnly?.(start) === true, investigation: guard !== undefined, outlivesScreen: turnOutlivesScreen?.(start) === true };
   };
 
-  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person', take?: () => boolean): Promise<boolean> => {
+  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person', take?: () => boolean, giveBack?: () => void): Promise<boolean> => {
     const { held, isStarting, generation, wishes: { runtimeId, vaultRoot } } = now();
     const view = held?.present?.view;
     if (!held || !view?.session || isStarting || turn || !text.trim()) return false;
@@ -188,21 +203,26 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     tell.begins();
     const notSent = async () => {
       const why = await heldBack(current, guard, generation);
-      if (why !== null) return why;
+      if (why !== null) return { why, isRefused: false };
       const sent = await askAgent({
         conversation, text, shown: shownAs ?? null, author: author === 'person' ? 'person' : 'atlas',
         readsOnly: terms.readOnly || terms.investigation, isOnTheOrganization: false, wantsLargeAnswers: terms.observer !== null,
       });
-      if (sent.kind === 'refused') return sent.code ?? 'prompt-unknown';
+      if (sent.kind === 'refused') return { why: sent.code ?? 'prompt-unknown', isRefused: true };
       tell.taken();
       name(current, sent.did.turn);
       return null;
     };
-    const why = await notSent();
+    const stayed = await notSent();
     // Told meanwhile that its own request was worked on, it went, whatever the answer was.
-    if (why === null || (current.isHeard && current.isClaimed)) return true;
+    if (stayed === null || (current.isHeard && current.isClaimed)) return true;
     if (turn !== current) return false;
-    finish({ outcome: 'cancelled', stopReason: why });
+    finish({ outcome: 'cancelled', stopReason: stayed.why });
+    if (stayed.why === NO_AGENT_RUNS && giveBack) {
+      past = null;
+      tell.waitsForAgent();
+      giveBack();
+    } else if (stayed.isRefused) tell.refused(stayed.why);
     follow(false);
     tell.changed();
     return false;
@@ -215,5 +235,5 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     return true;
   };
 
-  return { current: () => turn, finish, follow, claimRequest, send, stop };
+  return { current: () => turn, unsent, finish, follow, claimRequest, send, stop };
 }

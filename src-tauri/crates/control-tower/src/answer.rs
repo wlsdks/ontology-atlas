@@ -11,7 +11,7 @@ pub struct Answer {
     pub sentence: Sentence,
     /// Every source that is not known right now, whatever the sentence says.
     pub gaps: Vec<Gap>,
-    /// A project with an agent that waits first, then by name.
+    /// A project with an agent that waits first, the longest wait on top, then by name.
     pub projects: Vec<Project>,
 }
 
@@ -99,9 +99,14 @@ pub struct Row {
     /// Names the agent among those of its kind.
     pub agent: String,
     pub title: Option<String>,
+    /// The name of the worktree or folder of its project where it runs.
+    pub place: String,
     pub doing: Doing,
-    /// When it was first seen doing this. It may have begun before Atlas looked.
-    pub since_at: Moment,
+    /// It runs in no window or terminal, so a screen that finds sessions by theirs does not show it.
+    pub is_in_background: bool,
+    /// When it was first seen doing this, late by at most the time between two looks. None where it did
+    /// so at the first look that is held, since it may have begun long before.
+    pub since_at: Option<Moment>,
     pub standing: Standing,
 }
 

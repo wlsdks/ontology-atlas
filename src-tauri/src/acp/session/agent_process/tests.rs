@@ -422,6 +422,47 @@ fn on_windows_the_program_of_an_ended_agent_can_be_deleted_at_once() {
 
 #[cfg(unix)]
 #[test]
+fn an_agent_that_does_not_listen_runs_on_until_it_is_ended_by_force() {
+    let does_not_listen = "trap '' TERM; echo $$; while :; do sleep 0.05; done";
+    let (child, key, pids) = stand_in_agent(does_not_listen, 1);
+    let watched = std::thread::spawn(move || wait_tree(child, key));
+    let asked = std::time::Instant::now();
+    assert_eq!(super::ask_tree(key), Ok(super::Tree::StillRuns));
+    assert!(asked.elapsed() >= super::ASKED_EXIT_WAIT);
+    assert!(
+        alive(pids[0]),
+        "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer \
+         `agent_end` again"
+    );
+    super::kill_tree(key).unwrap();
+    assert!(all_gone(key, &pids));
+    watched.join().unwrap().unwrap();
+}
+
+/// Longer than [`ASKED_EXIT_WAIT`] and [`OWNED_TREE_WAIT`] one after the other.
+#[cfg(unix)]
+#[test]
+fn what_an_agent_that_left_when_asked_still_runs_is_ended_by_force_only_when_somebody_says_so() {
+    for by_force in [super::kill_tree, super::terminate_tree] {
+        let leaves_one = "/bin/sh -c 'trap \"\" TERM; echo $$; while :; do sleep 0.05; done' & \
+                          trap 'exit 0' TERM; echo $$; while :; do sleep 0.05; done";
+        let (child, key, pids) = stand_in_agent(leaves_one, 2);
+        let saves = pids.iter().copied().find(|pid| *pid != key.pid()).unwrap();
+        let watched = std::thread::spawn(move || wait_tree(child, key));
+        assert_eq!(super::ask_tree(key), Ok(super::Tree::StillRuns));
+        std::thread::sleep(super::OWNED_TREE_WAIT + Duration::from_millis(500));
+        assert!(
+            alive(saves),
+            "[R-LIFE-8] what the agent left running was ended by force, and nobody had asked again"
+        );
+        by_force(key).unwrap();
+        assert!(wait_until_gone(saves, Duration::from_secs(5)));
+        watched.join().unwrap().unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn agents_that_do_not_listen_end_together_and_hold_the_app_no_longer_than_one() {
     let does_not_listen = "trap '' TERM; echo $$; while :; do sleep 0.05; done";
     let mut agents: Vec<_> = (0..4).map(|_| stand_in_agent(does_not_listen, 1)).collect();

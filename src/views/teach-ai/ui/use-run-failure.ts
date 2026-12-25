@@ -29,6 +29,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
     const raw = said.join('\n') || null;
     switch (kind) {
       case 'limit': return { sentence: t('limit.title'), repair: null, raw };
+      case 'tooMany': return { sentence: t('tooMany.title'), repair: null, raw };
       case 'network': return { sentence: t('network.title'), repair: null, raw };
       case 'launch': return { sentence: t('launch.title'), repair: { kind: 'setUp', runtimeId }, raw };
       case 'auth': return { sentence: neverSignedIn ? tSetup('inAgents.why') : t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
@@ -39,6 +40,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'install':
       case 'timeout':
       case 'exited':
+      case 'stillRuns':
       case 'unknown': return { sentence: otherwise, repair: null, raw };
     }
   }, [knownFailure, t, tSetup]);

@@ -712,12 +712,6 @@ export async function buildMoru() {
     for (const file of [`${canonical}/mascot-${state}-row-64.png`, `public/brand/mascot-${state}-row.png`]) await put(file, row);
   }
   for (const size of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) await put(join(ROOT, `icons/atlas-compass-${size}.png`), await sharp(join(ROOT, spec.compass)).resize(size, size).png().toBuffer());
-  // A monochrome compass silhouette is the system-tinted macOS menu-bar template.
-  for (const size of [16, 32]) {
-    const data = await sharp(join(ROOT, spec.compass)).resize(16, 16).ensureAlpha().raw().toBuffer();
-    for (let i = 0; i < data.length; i += 4) { const visible = data[i] > 100 && data[i + 3] > 200; data.fill(0, i, i + 3); data[i + 3] = visible ? 255 : 0; }
-    await put(`${canonical}/mascot-tray-template-${size}.png`, await raw(data, 16).resize(size, size, { kernel: 'nearest' }).png().toBuffer());
-  }
   const manifest = { name: 'Moru', version: spec.version, nativeCell: 128, palette: [...new Set([...COLORS, ...spec.authored.flatMap(c => c.accents ?? [])])].map(x => `#${x}`), clips, poses, compass: 'icons/atlas-compass-1024.png', runtime: { greeting: 'wave', waiting: 'blink', compile: 'source-read', walk: 'wave', read: 'source-read', success: 'dance' }, scope: 'Local design catalogue. Only explicitly mapped and observed runtime states play in the app; no animation grants approval or accepts meaning.' };
   await put(join(ROOT, 'moru.json'), JSON.stringify(manifest, null, 2) + '\n');
   await put(join(ROOT, 'preview-data.js'), `globalThis.moruManifest = ${JSON.stringify(manifest)};\n`);

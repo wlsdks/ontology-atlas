@@ -9,6 +9,7 @@ use machine_calls::processes::Processes;
 use tempfile::TempDir;
 
 use super::*;
+use crate::asks::{Answer, Answered, Ask, Asked, AsksChanged};
 use crate::history::HELD;
 use crate::{Agent, ClaudeStart, StatusLine, Usage};
 
@@ -21,6 +22,7 @@ struct Desk {
     /// The folder of the account of Claude Code's that a terminal is opened on.
     chosen: Option<PathBuf>,
     status_line: Option<StatusLine>,
+    asks: Option<AsksChanged>,
     terminals: Terminals,
 }
 
@@ -50,6 +52,7 @@ impl Desk {
             account,
             chosen: None,
             status_line: None,
+            asks: None,
             terminals: Terminals::default(),
         }
     }
@@ -76,6 +79,7 @@ impl Desk {
             program,
             account: self.chosen.clone(),
             status_line: self.status_line.clone(),
+            asks: self.asks.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -307,6 +311,24 @@ fn an_end_is_told_once_to_each_page_and_typing_after_it_is_refused() {
     );
     // What a person left running past their shell goes on, as in their own terminal.
     assert!(runs(left));
+    let _ = std::process::Command::new("/bin/kill")
+        .arg(left.to_string())
+        .status();
+}
+
+/// Linux keeps a terminal open for as long as anything has it open.
+#[test]
+fn a_shell_that_was_left_ends_its_terminal_whatever_goes_on_drawing_there() {
+    let desk = Desk::with("/bin/bash");
+    let (id, screen) = desk.shell();
+    desk.run(&id, "sleep 30 & disown; echo left=$!");
+    let left = told_pid(&screen, "left");
+    desk.run(&id, "echo last; exit 3");
+    screen.wait_for_the_end();
+    assert_eq!(desk.state(&id), State::Ended);
+    assert!(runs(left), "nothing held the terminal");
+    assert!(screen.text().contains("last\r\n"), "{}", screen.text());
+    assert_eq!(screen.ends(), 1);
     let _ = std::process::Command::new("/bin/kill")
         .arg(left.to_string())
         .status();
@@ -569,8 +591,8 @@ fn a_closed_terminal_s_number_names_no_program_of_the_one_that_has_it_next() {
     let (id, _) = desk.shell();
     let ours = desk.terminals.find(&id).unwrap();
     let number = ours.side.upgrade().unwrap().device;
-    // It runs on and lets go of its terminal, whose number is then free.
-    desk.run(&id, "exec sleep 60 </dev/null >/dev/null 2>&1");
+    // It runs on past the hang-up and lets go of its terminal, whose number is then free.
+    desk.run(&id, "trap '' HUP; exec sleep 60 </dev/null >/dev/null 2>&1");
     let is_closed = || ours.carried.flow().life() == Life::Closed;
     until("closed terminal", is_closed, String::new);
     let theirs = Desk::with("/bin/zsh");
@@ -653,6 +675,7 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             program,
             account: None,
             status_line: None,
+            asks: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -672,6 +695,7 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         program: Program::Shell,
         account: None,
         status_line: None,
+        asks: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -1330,7 +1354,11 @@ fn ctrl_c_in_a_slow_startup_file_is_told_from_a_line_that_ran() {
         let is_settled = || screen.ends() > 0 || !is_starting();
         until("a settled line", is_settled, || screen.text());
         thread::sleep(Duration::from_millis(300));
-        let has_run = screen.text().contains("started with");
+        let has_run = || screen.text().contains("started with");
+        // On a busy computer the program is running well before its first word.
+        let agrees = || is_starting() || has_run();
+        until("the word of a line that ran", agrees, || screen.text());
+        let has_run = has_run();
         println!("{shell}: Ctrl+C in a startup file, and the line ran: {has_run}");
         assert_eq!(is_starting(), !has_run, "{}", screen.text());
     }
@@ -1738,7 +1766,7 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     let stays = format!(
-        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"pid=$$=\\r\\n\";\nsleep 60;\n"
+        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"shell=\", getppid, \"=\\r\\npid=$$=\\r\\n\";\nsleep 60;\n"
     );
     desk.program("claude", &stays);
     desk.starts_with("trap '' HUP TERM");
@@ -1764,12 +1792,134 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     assert!(folder.exists());
     let still_run = desk.terminals.end_all();
     let is_left = folder.exists();
-    let pid = value("pid=").unwrap();
+    // Its shell first, which goes on to another one otherwise.
     std::process::Command::new("/bin/kill")
-        .args(["-9", &pid])
+        .args(["-9", &value("shell=").unwrap(), &value("pid=").unwrap()])
         .status()
         .unwrap();
     assert!(still_run.is_some_and(|count| count > 0), "it ended");
     assert!(!is_left);
     assert!(*told.lock().unwrap() > 0);
 }
+
+/// Claude Code as far as a request for leave goes: it runs the hook of the settings it was handed beside its
+/// question, and takes what is typed or the hook's answer, whichever comes first.
+const ASKS_FOR_LEAVE: &str = r#"#!/usr/bin/env node
+use strict; use JSON::PP; use IPC::Open2; use IO::Select;
+$| = 1;
+my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
+if (!defined $settings) { print "not handed over\r\n"; exit 0 }
+open(my $file, "<", $settings) or die;
+my $hook = decode_json(join "", <$file>)->{hooks}{PermissionRequest}[0]{hooks}[0];
+for my $command ("one", "two") {
+  my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
+  print $in encode_json({ hook_event_name => "PermissionRequest", tool_name => "Bash", tool_input => { command => $command } });
+  close $in;
+  print "claude=$$\r\nhook=$pid\r\nleave for $command?\r\n";
+  my $looks = IO::Select->new($out, \*STDIN);
+  my $said;
+  while (!defined $said) {
+    for my $from ($looks->can_read) {
+      sysread($from, my $bytes, 4096);
+      if ($from != $out) { $said = "typed" } elsif (length $bytes) { $said = "hook " . decode_json($bytes)->{hookSpecificOutput}{decision}{behavior} } else { print "the hook left\r\n"; $looks->remove($out) }
+    }
+  }
+  print "$command: $said\r\n";
+}
+"#;
+
+#[test]
+fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
+    let mut desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    let (told, tells) = std::sync::mpsc::channel();
+    desk.asks = Some(Arc::new(move || told.send(()).unwrap_or_default()));
+    let id = desk.open(Program::Claude(a_start()));
+    let screen = desk.watch(&id);
+    let ask = |command: &str| {
+        screen.wait_for(&format!("leave for {command}?"));
+        tells.recv_timeout(PATIENCE).unwrap();
+        let [(terminal, ask)] = &desk.terminals.asks()[..] else {
+            panic!("one ask")
+        };
+        assert_eq!(*terminal, id);
+        assert!(matches!(&ask.what, Asked::Leave { input, .. } if input["command"] == command));
+        ask.id
+    };
+    let first = ask("one");
+    // The terminal came to the front, and the person moved over the choices: it still waits here.
+    desk.terminals.write(&id, "\x1b[I").unwrap();
+    assert_eq!(desk.terminals.asks().len(), 1);
+    let answered = |ask| desk.terminals.answer(ask, &Answer::AllowOnce);
+    assert_eq!(answered(first), Answered::Sent);
+    screen.wait_for("one: hook allow");
+    tells.recv_timeout(PATIENCE).unwrap();
+    let second = ask("two");
+    desk.terminals.write(&id, "1\r").unwrap();
+    assert!(desk.terminals.asks().is_empty());
+    assert_eq!(answered(second), Answered::NotWaiting);
+    screen.wait_for("two: typed");
+}
+
+/// The hook of the only terminal of `desk`, which runs until its question is over.
+fn hook_of(desk: &Desk, screen: &Screen) -> (Uuid, u32) {
+    let shown = || screen.text();
+    until("an ask", || !desk.terminals.asks().is_empty(), shown);
+    let ask = desk.terminals.asks()[0].1.id;
+    (ask, told_pid(screen, "hook"))
+}
+
+#[test]
+fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
+    let mut desk = Desk::with("/bin/bash");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    desk.asks = Some(Arc::new(|| {}));
+    let id = desk.open(Program::Claude(a_start()));
+    let screen = desk.watch(&id);
+    let (ask, hook) = hook_of(&desk, &screen);
+    desk.terminals.end(&id).unwrap();
+    until("no hook", || !runs(hook), || screen.text());
+    until("no ask", || desk.terminals.asks().is_empty(), String::new);
+    let answered = desk.terminals.answer(ask, &Answer::AllowOnce);
+    assert_eq!(answered, Answered::NotWaiting);
+}
+
+#[test]
+fn the_question_of_a_claude_code_that_was_killed_goes_with_it() {
+    let mut desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    desk.asks = Some(Arc::new(|| {}));
+    let id = desk.open(Program::Claude(a_start()));
+    let screen = desk.watch(&id);
+    let (ask, hook) = hook_of(&desk, &screen);
+    let claude = told_pid(&screen, "claude").to_string();
+    std::process::Command::new("/bin/kill")
+        .args(["-9", &claude])
+        .status()
+        .unwrap();
+    until(
+        "no ask",
+        || desk.terminals.asks().is_empty(),
+        || screen.text(),
+    );
+    until("no hook", || !runs(hook), || screen.text());
+    let answered = desk.terminals.answer(ask, &Answer::AllowOnce);
+    assert_eq!(answered, Answered::NotWaiting);
+}
+
+#[test]
+fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
+    let desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    let screen = desk.watch(&desk.open(Program::Claude(a_start())));
+    screen.wait_for("not handed over");
+    let (id, screen) = desk.shell();
+    desk.run(&id, "echo \"[${ATLAS_SETTINGS-none}]\"");
+    screen.wait_for("[none]");
+}
+
+mod real_claude_code;

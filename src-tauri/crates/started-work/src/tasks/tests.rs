@@ -13,6 +13,7 @@ use std::process::Command;
 use std::thread;
 
 use act_door::Claim;
+#[cfg(target_os = "macos")]
 use confined_files::is_same_folder;
 use tempfile::TempDir;
 
@@ -80,7 +81,7 @@ const SETTINGS: Settings = Settings {
     is_granted: |_| true,
     environment: || std::env::vars_os().collect(),
     base_line,
-    have_begun: |_| Vec::new(),
+    have_begun: |_, _| Vec::new(),
     holds_conversation: |folder, _, conversations| {
         let mut began = conversations.iter().map(|one| format!("began-{one}"));
         began.any(|one| folder.join(one).exists())
@@ -432,7 +433,8 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
 #[test]
 fn any_message_arrives_byte_for_byte_or_nothing_is_made() {
     let desk = Desk::new();
-    let long = "가".repeat(100_000);
+    let most = 100_000.min(terminal_host::LONGEST_FIRST_MESSAGE / "가".len());
+    let long = "가".repeat(most);
     let mails = "a b\n".repeat(1_250);
     for (message, branch) in [
         ("--help", "help"),
@@ -455,8 +457,8 @@ fn any_message_arrives_byte_for_byte_or_nothing_is_made() {
 
     let before = desk.all_there_is();
     let why = Refusal::TooLong {
-        most: 100_000,
-        count: 100_001,
+        most,
+        count: most + 1,
     };
     let answer = desk.start(&format!("{long}가"));
     assert_eq!(answer, StartAnswer::Refused { why });
@@ -535,6 +537,8 @@ fn hangul_stays_one_composed_name_in_git_and_on_the_disk() {
     let names = fs::read_dir(desk.at("shop-worktrees")).unwrap();
     let names: Vec<_> = names.map(|entry| entry.unwrap().file_name()).collect();
     assert_eq!(names, ["검색-창"]);
+    // A disk of Linux holds two names there.
+    #[cfg(target_os = "macos")]
     assert!(is_same_folder(
         &desk
             .at("shop-worktrees")
@@ -864,7 +868,7 @@ fn after_a_refusal_continue_offers_the_message_and_starts_no_second_agent() {
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
     assert!(!desk.work.list().unwrap()[0].holds_message);
     // Known to have begun: even a Claude Code that forgot the session is told nothing any more.
-    desk.work.settings.have_begun = |waiting| waiting.to_vec();
+    desk.work.settings.have_begun = |_, waiting| waiting.to_vec();
     fs::remove_file(desk.at(&format!("home/said/began-{}", task.session))).unwrap();
     go_on(&desk).unwrap();
     assert_eq!(desk.row(task.id).unsent, None);
@@ -1554,7 +1558,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
 
     // The spare is asked about too.
     fs::write(&out_of_reach, "").unwrap();
-    desk.work.settings.have_begun = |waiting| waiting[1..].to_vec();
+    desk.work.settings.have_begun = |_, waiting| waiting[1..].to_vec();
     go_on(&desk);
     until(
         || desk.calls() == ["resume", "resume"],
@@ -1624,7 +1628,7 @@ fn a_no_at_every_trust_question_changes_neither_the_first_id_nor_the_offered_wor
 #[test]
 fn a_conversation_known_to_have_begun_gets_no_spare() {
     let mut desk = Desk::new();
-    desk.work.settings.have_begun = |waiting| waiting.to_vec();
+    desk.work.settings.have_begun = |_, waiting| waiting.to_vec();
     let task = desk.started("the message");
     desk.wait_for_begin(task.id);
     fs::write(desk.at(&format!("home/said/refused-{}", task.session)), "").unwrap();
@@ -1685,6 +1689,6 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
         assert!(!sent.exists());
         desk.work.end(&Turns::of_the_app(), task.id).unwrap();
         fs::remove_file(&begun_elsewhere).unwrap();
-        desk.work.settings.have_begun = |waiting| waiting.to_vec();
+        desk.work.settings.have_begun = |_, waiting| waiting.to_vec();
     }
 }

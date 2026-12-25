@@ -6,11 +6,22 @@ use std::time::SystemTime;
 
 use uuid::Uuid;
 
+use crate::asks::AsksChanged;
+
+/// In bytes: the message is one argument of Claude Code. macOS starts no program with more than 1 MiB of
+/// arguments and environment together, the person's own exports among them. Linux takes 128 KiB for any
+/// one of them, the name of the variable the message waits in and an ending zero included.
+pub const LONGEST_FIRST_MESSAGE: usize = if cfg!(target_os = "macos") {
+    512 * 1024
+} else {
+    128 * 1024 - "ATLAS_FIRST=\0".len()
+};
+
 /// How many terminals may run at once.
 pub const MOST_TERMINALS: usize = 12;
 
 /// What to start, all of it named by a Rust caller: the page names a terminal by its id only.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Opening {
     pub folder: PathBuf,
     pub size: Size,
@@ -20,6 +31,9 @@ pub struct Opening {
     pub account: Option<PathBuf>,
     /// What Claude Code is handed to say how much of the plan is used. None hands nothing over.
     pub status_line: Option<StatusLine>,
+    /// Is told when what Claude Code asks the person changed. None leaves every question to the
+    /// terminal alone.
+    pub asks: Option<AsksChanged>,
 }
 
 /// The status line Claude Code would draw in the opening's folder, on its account, without Atlas.

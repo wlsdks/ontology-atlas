@@ -100,6 +100,6 @@ impl Reads {
     }
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, unix))]
 #[path = "started_work_file_tests.rs"]
 mod tests;

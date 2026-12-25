@@ -23,8 +23,13 @@ const ANEW: &str = "anew";
 /// The line goes over to the spare conversation.
 const SPARE: &str = "next";
 
-/// The two stops, by Ctrl+Z and from outside, as a shell tells them.
-const PAUSED: [u8; 2] = [146, 145];
+/// The two stops, by Ctrl+Z and from outside, as a shell tells them: 128 and the signal, whose number
+/// is each system's own.
+pub(crate) const PAUSED: [u8; 2] = if cfg!(target_os = "macos") {
+    [146, 145]
+} else {
+    [148, 147]
+};
 
 pub(crate) struct AgentMarks {
     name: Uuid,
@@ -177,6 +182,8 @@ enum Step {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     fn drawn(name: Uuid, step: &str) -> String {
@@ -184,11 +191,19 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_is_told_by_the_numbers_of_this_system_s_two_stops() {
+        assert_eq!(
+            PAUSED.map(i32::from),
+            [128 + libc::SIGTSTP, 128 + libc::SIGSTOP]
+        );
+    }
+
+    #[test]
     fn each_step_is_told_and_leaves_the_output_wherever_it_is_cut() {
         for (step, agent) in [
             ("runs", Agent::Running),
-            ("146", Agent::Paused),
-            ("145", Agent::Paused),
+            (&PAUSED[0].to_string(), Agent::Paused),
+            (&PAUSED[1].to_string(), Agent::Paused),
             ("0", Agent::Left(0)),
             ("127", Agent::Left(127)),
         ] {
@@ -221,7 +236,7 @@ mod tests {
         assert_eq!(marks.agent(), Agent::Running);
         assert!(!marks.is_spare());
         assert_eq!(marks.take_from(drawn(name, "next").as_bytes()), b"");
-        for step in ["146", "runs", "1"] {
+        for step in [&PAUSED[0].to_string(), "runs", "1"] {
             marks.take_from(drawn(name, step).as_bytes());
             assert!(marks.began_anew() && marks.is_spare(), "{step}");
         }
@@ -242,6 +257,51 @@ mod tests {
         ] {
             assert_eq!(marks.take_from(other.as_bytes()), other.as_bytes());
             assert_eq!(marks.agent(), Agent::Starting, "{other:?}");
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, ..ProptestConfig::default() })]
+
+        #[test]
+        fn output_in_any_pieces_says_and_leaves_what_it_does_whole(
+            picks in proptest::collection::vec((0..12_usize, any::<bool>()), 0..16)
+        ) {
+            let (mut whole, mut pieces) = (AgentMarks::new(), AgentMarks::new());
+            pieces.name = whole.name;
+            pieces.opens.clone_from(&whole.opens);
+            let mark = |step| drawn(whole.name, step);
+            let parts = [
+                mark("runs"), mark("anew"), mark("next"), mark("146"), mark("3"), mark("300"),
+                "\x1b]7337;".into(), whole.name.to_string(), ";runs\x07".into(), "\x1b".into(),
+                "한\x1b[1m".into(), "\x07".into(),
+            ];
+            let mut output = Vec::new();
+            let mut chunk = Vec::new();
+            let mut left = Vec::new();
+            for (pick, ends_here) in picks {
+                output.extend(parts[pick].bytes());
+                chunk.extend(parts[pick].bytes());
+                if ends_here {
+                    let next = chunk.split_off(chunk.len() / 2);
+                    left.extend(pieces.take_from(&std::mem::replace(&mut chunk, next)));
+                }
+            }
+            left.extend(pieces.take_from(&chunk));
+            left.extend(pieces.rest());
+            whole.take_from(&output);
+            let mut unmarked = Vec::new();
+            let mut rest = output.as_slice();
+            while let Some((first, after)) = rest.split_first() {
+                rest = parts[..5].iter().find_map(|mark| rest.strip_prefix(mark.as_bytes())).unwrap_or_else(|| {
+                    unmarked.push(*first);
+                    after
+                });
+            }
+            prop_assert_eq!(left, unmarked);
+            prop_assert_eq!(pieces.agent(), whole.agent());
+            prop_assert_eq!(pieces.began_anew(), whole.began_anew());
+            prop_assert_eq!(pieces.is_spare(), whole.is_spare());
         }
     }
 }

@@ -42,8 +42,8 @@ export interface MappingSessionPort {
   work: TurnWorkReport | null;
   /** A request the person sent while the agent started, or a door's request, waits to go out first. */
   otherRequestWaiting: boolean;
-  /** Sends `text` to the agent; the transcript shows only `shown`. */
-  send: (text: string, shown: string) => Promise<unknown>;
+  /** Sends `text` to the agent; the transcript shows only `shown`. The agent may have to begin anew first: `take` is asked as the request goes out, and where it says false nothing does. */
+  send: (text: string, shown: string, take: () => boolean) => Promise<unknown>;
   newConversation: () => Promise<void>;
   /** The folder's file map the turn's baseline compares; a new value is a reload of the folder. */
   folderFiles: object | null;
@@ -218,7 +218,7 @@ export function useMappingRun({
   const driving = run !== null && run.id === drivenRunId && isMappingActive(run);
   const [wakes, setWakes] = useState(0);
   const phase = useRef<DriverPhase>('idle');
-  const ownRequest = useRef<string | null>(null);
+  const ownRequest = useRef<{ text: string } | null>(null);
   // The conversation the running request went out in, so its line can open it later.
   const requestSession = useRef<string | null>(null);
   const foreignTurn = useRef(false);
@@ -316,12 +316,13 @@ export function useMappingRun({
     endRequest(completion.outcome);
   }, [endRequest]);
 
-  /** A turn the session is no longer running cannot be stopped: its request ends here instead. */
-  const stopTurnOrEnd = useCallback((kind: TurnEnd['kind']) => {
+  /** The session has no turn to stop where the agent never took the request, or lost its turn: the request ends here. */
+  const stopTurnOrEnd = useCallback((kind: 'cancelled' | 'failed') => {
     const port = liveRef.current.session;
-    if (port.status === 'thinking') port.stopRequest();
+    if (ownRequest.current !== null) endWithoutTurn(kind === 'failed' ? { kind, usageLimit: false } : { kind });
+    else if (port.status === 'thinking') port.stopRequest();
     else endRequest(kind);
-  }, [endRequest, liveRef]);
+  }, [endRequest, endWithoutTurn, liveRef]);
 
   const stopFromStore = useCallback(() => {
     switch (phase.current) {
@@ -372,7 +373,7 @@ export function useMappingRun({
 
   const observeTurnStart = useCallback((turn: AcpTurnStart) => {
     if (phase.current === 'idle') return null;
-    if (phase.current === 'inTurn' && ownRequest.current !== null && turn.text === ownRequest.current) {
+    if (phase.current === 'inTurn' && turn.text === ownRequest.current?.text) {
       ownRequest.current = null;
       requestSession.current = turn.sessionId;
       if (folder) workRuns.noteMappingSession(folder, turn.sessionId);
@@ -417,11 +418,13 @@ export function useMappingRun({
     const current = currentRun();
     const { text, shown } = liveRef.current.request(current?.now ?? current?.start ?? null, current?.requestsSent ?? 1);
     phase.current = 'inTurn';
-    ownRequest.current = text;
+    const own = { text };
+    ownRequest.current = own;
     const begun = life.current;
-    void port.send(text, shown).finally(() => {
-      // A turn that began took it.
-      if (life.current !== begun || ownRequest.current !== text) return;
+    const isToBeSent = () => life.current === begun && ownRequest.current === own;
+    void port.send(text, shown, isToBeSent).finally(() => {
+      // A turn that began took it, or the run ended.
+      if (!isToBeSent()) return;
       ownRequest.current = null;
       endWithoutTurn({ kind: 'failed', usageLimit: false });
     });

@@ -60,7 +60,7 @@ use super::kept_allows::KeptAllows;
 #[cfg(unix)]
 use super::placement::connected_code_folder;
 use super::placement::place_in_session;
-use super::registry::{NewSession, Registered, WindowPage};
+use super::registry::{NewSession, Registered, Takes, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;
 use crate::acp;
@@ -603,6 +603,11 @@ fn an_agent_the_app_speaks_to_outlives_a_reload_of_its_page_and_not_its_window()
     };
     let held = sessions.insert_session("held".to_string(), of_the_app, tokio::io::sink());
     held.unwrap();
+    assert_eq!(
+        sessions.is_of_a_page("held"),
+        Err("session-not-found".to_string()),
+        "a page wrote to it, or ended it, past the acts"
+    );
     for (gone, ends) in [(PageGone::Reloaded, false), (PageGone::Closed, true)] {
         let ending = sessions.orphan_window("main", gone).unwrap();
         assert_eq!(sessions.end_each(ending, |_| Ok(())), Ok(()));
@@ -796,6 +801,59 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
 
     assert!(!key.is_running());
     assert!(!sessions.contains("started"));
+}
+
+#[test]
+fn an_agent_that_starts_while_the_app_quits_is_refused_and_waited_for() {
+    let sessions = AcpSessions::default();
+    let page = sessions.page_of("main");
+    let looks = sessions.begin_start("claude-acp", PathBuf::from("/vault"));
+    let runs = sessions.begin_start("claude-acp", PathBuf::from("/vault"));
+    assert_eq!(runs.may_run(), Ok(()));
+
+    assert!(sessions.drain_keys().unwrap().is_empty());
+    let session = NewSession {
+        held_by: super::registry::HeldBy::App,
+        runtime_id: "claude-acp".to_string(),
+        key: ProcessKey::fixture(91),
+        page,
+        vault_root: PathBuf::from("/vault"),
+        fix: None,
+        kept_allows: KeptAllows::None,
+    };
+    let late = sessions.insert_session("late".to_string(), session, tokio::io::sink());
+    assert_eq!(late, Err("app-quits".to_string()), "nothing would end it");
+    assert!(!sessions.contains("late"));
+    assert!(
+        !sessions.starts_are_over(Duration::ZERO),
+        "its own start still ends it"
+    );
+
+    drop(runs);
+    assert!(
+        sessions.starts_are_over(Duration::ZERO),
+        "the other runs no program"
+    );
+    assert_eq!(looks.may_run(), Err("app-quits".to_string()));
+}
+
+#[test]
+fn the_two_events_of_a_quit_wait_for_a_start_within_one_limit() {
+    let sessions = AcpSessions::default();
+    let stuck = sessions.begin_start("claude-acp", PathBuf::from("/vault"));
+    assert_eq!(stuck.may_run(), Ok(()));
+    assert!(sessions.drain_keys().unwrap().is_empty());
+
+    let limit = Duration::from_secs(20);
+    let first_event = Instant::now().checked_sub(limit).unwrap();
+    sessions.map().unwrap().takes = Takes::NoneSince(first_event);
+    let second_event = Instant::now();
+    assert!(sessions.drain_keys().unwrap().is_empty());
+    assert!(!sessions.starts_are_over(limit), "it runs still");
+    assert!(
+        second_event.elapsed() < limit,
+        "it was given its time again"
+    );
 }
 
 /// The real stdout reader records an agent's request before it hands the line to the page, so

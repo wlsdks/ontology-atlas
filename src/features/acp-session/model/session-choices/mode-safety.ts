@@ -3,8 +3,7 @@
  * local permission profiles are hidden; other unknown modes are labelled, and count as ones that may
  * not ask.
  */
-
-import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 
 export interface AcpModeChoice {
   id: string;
@@ -90,27 +89,22 @@ export function partitionModes<T extends AcpModeChoice>(
   return { offered, unverified, dropped };
 }
 
-/** The mode in which each adapter asks before every write, for Atlas to set. */
-const ASKING_MODE: Readonly<Record<string, string>> = { ...GATED_SESSION_MODE, 'claude-acp': 'default' };
+const programOf = (runtimeId: string) => AGENT_PROGRAMS.find(program => program.id === runtimeId);
 
-/** Null for an adapter whose modes were never measured. */
+/** The mode in which it asks before every write, for Atlas to set. Null for an adapter whose modes were never measured. */
 export function askingModeOf(runtimeId: string): string | null {
-  return Object.hasOwn(ASKING_MODE, runtimeId) ? (ASKING_MODE[runtimeId] ?? null) : null;
+  return programOf(runtimeId)?.askingMode ?? null;
 }
 
-/** Adapters recorded to tell a mode change before they answer the call for it, so an answer alone confirms none. */
-const TELLS_MODE_CHANGES = new Set(['claude-acp']);
-
+/** Whether the adapter was recorded to tell a mode change before it answers the call for it, so an answer alone confirms none. */
 export function tellsModeChanges(runtimeId: string): boolean {
-  return TELLS_MODE_CHANGES.has(runtimeId);
+  return programOf(runtimeId)?.tellsModeChangesFirst ?? false;
 }
 
 /**
- * Adapters recorded to ask for the next write of a turn that was running when the mode changed. Codex
- * takes the change and says so, and goes on writing unasked until the turn ends.
+ * Whether the adapter was recorded to ask for the next write of a turn that was running when the mode
+ * changed. Another may take the change, say so, and go on writing unasked until the turn ends.
  */
-const NARROWS_RUNNING_TURN = new Set(['claude-acp']);
-
 export function narrowsRunningTurn(runtimeId: string): boolean {
-  return NARROWS_RUNNING_TURN.has(runtimeId);
+  return programOf(runtimeId)?.asksInARunningTurn ?? false;
 }

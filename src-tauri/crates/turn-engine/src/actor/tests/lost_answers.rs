@@ -6,7 +6,9 @@ use super::played::{Played, answer_of, still, terms};
 use crate::ProgramEnd;
 use crate::actor::*;
 use crate::conversation::tests::{beginning, request};
-use crate::conversation::{Closing, EndBecause, Phase, Resume, Standing, Trouble, TurnOutcome};
+use crate::conversation::{
+    CallDoes, Closing, EndBecause, Phase, Remark, Resume, Standing, Trouble, TurnOutcome,
+};
 use crate::limits::{JUDGE_ANSWER, STOP_ANSWER};
 
 #[test]
@@ -118,6 +120,33 @@ fn a_lost_answer_leaves_no_card_nobody_can_answer() {
         };
         let closed = Answered::AlreadySo(Closing::ProgramEnded);
         assert_eq!(answer_of(app.handle.answer(allowed).await), Ok(closed));
+    });
+}
+
+#[test]
+fn what_was_allowed_before_a_lost_answer_may_have_been_done() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        a_card(&mut app, 7).await;
+        app.person_answers("allow", Rest::Asks).await;
+        a_card(&mut app, 8).await;
+        app.loses_lines = true;
+        app.person_answers("reject", Rest::Asks).await;
+        assert_eq!(app.ended_programs, [EndBecause::NotWritten]);
+        let ended = FromProgram::Ended(ProgramEnd::Asked);
+        app.lines.tell(ended).await.unwrap();
+        app.settle().await;
+        let may_have_been_done = app.remarks().into_iter().filter_map(|remark| match remark {
+            Remark::StoppedAfterAllow { subject, may } => Some((subject.target.as_str(), *may)),
+            _ => None,
+        });
+        let may_have_been_done: Vec<_> = may_have_been_done.collect();
+        assert_eq!(
+            may_have_been_done,
+            [("7.md", CallDoes::Writes)],
+            "once, and nothing of the refused one"
+        );
     });
 }
 

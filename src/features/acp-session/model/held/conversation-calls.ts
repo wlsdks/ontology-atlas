@@ -22,7 +22,20 @@ function endedOf<Name extends keyof Acts>(pressed: Awaited<ReturnType<typeof off
 export const askAgent = async (input: Sent<AgentPromptInput>) => endedOf(await offerAndPress('agent_prompt', input));
 export const answerRequest = async (input: Sent<RequestAnswerInput>) => endedOf(await offerAndPress('request_answer', input));
 export const chooseForAgent = async (input: Sent<AgentChoiceInput>) => endedOf(await offerAndPress('agent_choice', input));
-export const endConversation = async (conversation: string, keeps: AgentEndInput['keeps'] = 'nothing') => endedOf(await offerAndPress('agent_end', { conversation, keeps }));
+
+/** Whose act an end follows from: a press of the person, or something that happened with nobody asking for it. */
+export type EndedBy = 'person' | 'nobody';
+
+/**
+ * An agent that goes on after it was asked to end is ended at once only where a person pressed. Any
+ * other stays marked as ending: the app gives it no request, and ends it for good with the page, the
+ * window or Atlas.
+ */
+export async function endConversation(conversation: string, by: EndedBy, keeps: AgentEndInput['keeps'] = 'nothing'): Promise<Ended<null>> {
+  const end = async (how: AgentEndInput['how']) => endedOf(await offerAndPress('agent_end', { conversation, keeps, how }));
+  const asked = await end('asked');
+  return by === 'person' && asked.kind === 'refused' && asked.code === null ? end('at-once') : asked;
+}
 
 export type StartOffered = { kind: 'offered'; conversation: string; begin: () => Promise<Ended<null>> } | { kind: 'refused'; code: string };
 
@@ -45,25 +58,35 @@ interface Wanted {
   session: string | null;
 }
 
-let leftBehind: Promise<void> | null = null;
+/** What this window held before its page was loaded again, or why nobody could say. */
+export type LeftBehind = { kind: 'told'; conversation: string | null } | { kind: 'refused'; code: string };
+
+/** The one look back of this page. A look that failed is taken again by the next start. */
+let lookingBack: Promise<LeftBehind> | null = null;
 
 /**
  * The conversation that this window held before its page was loaded again, where it is the one the
  * screen wants and its program still runs. The others are ended, once: no screen would show them.
  */
-export async function takeLeftBehind(window: string, wanted: Wanted | null): Promise<string | null> {
-  if (leftBehind !== null) return leftBehind.then(() => null);
-  let taken: string | null = null;
-  leftBehind = (async () => {
-    const held = await call('agent_conversations', {});
-    if (held.kind === 'failed') return;
-    const left = held.value.filter((one) => one.window === window && !heldHere.has(one.conversation));
-    taken = left.find((one) => wanted !== null && one.stands !== 'no-program' && one.fix === null
-      && one.runtime === wanted.runtimeId && one.vaultPath === wanted.vaultRoot
-      && (wanted.session === null || one.session === wanted.session))?.conversation ?? null;
-    if (taken !== null) heldHere.add(taken);
-    await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => endConversation(conversation)));
-  })();
-  await leftBehind;
-  return taken;
+export async function takeLeftBehind(window: string, wanted: Wanted | null): Promise<LeftBehind> {
+  if (lookingBack !== null) {
+    const looked = await lookingBack;
+    return looked.kind === 'refused' ? looked : { kind: 'told', conversation: null };
+  }
+  lookingBack = lookBack(window, wanted);
+  const looked = await lookingBack;
+  if (looked.kind === 'refused') lookingBack = null;
+  return looked;
+}
+
+async function lookBack(window: string, wanted: Wanted | null): Promise<LeftBehind> {
+  const held = await call('agent_conversations', {});
+  if (held.kind === 'failed') return { kind: 'refused', code: held.failure.code };
+  const left = held.value.filter((one) => one.window === window && !heldHere.has(one.conversation));
+  const taken = left.find((one) => wanted !== null && one.stands !== 'no-program' && one.fix === null
+    && one.runtime === wanted.runtimeId && one.vaultPath === wanted.vaultRoot
+    && (wanted.session === null || one.session === wanted.session))?.conversation ?? null;
+  if (taken !== null) heldHere.add(taken);
+  await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => endConversation(conversation, 'nobody')));
+  return { kind: 'told', conversation: taken };
 }

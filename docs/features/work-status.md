@@ -10,10 +10,12 @@ routes: [/work-status]
 
 **Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
-busy, and what is not merged yet. On a Mac it is also where a person hands a task
-to Claude Code. It has been Work since 2026-12-25 on a codebase folder's rail
-(`g w`), and was Monitor, Running, Agents and Workshop before; the route and the
-code keep the name Work status, and this document calls its other tabs Monitor. A contract test
+busy, and what is not merged yet. On macOS and Linux it is also where a person
+hands a task to Claude Code.
+
+It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
+Monitor, Running, Agents and Workshop before; the route and the code keep the
+name Work status, and this document calls its other tabs Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -33,16 +35,28 @@ terminals on the right, under
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing.
-- **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel, as do their two
+- **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
+  `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1288 px one of them stands at a
   time. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
   shows the agent's own note and the length, never a part. Where nothing names
-  the request it says to answer in the terminal. A press opens its terminal, where it is
-  answered. While the hand or the keyboard is in the list no row moves or grows,
+  the request it says to answer in the terminal. A press opens its terminal.
+  While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
+- **Answer here.** What the agent asks stands over the top of its terminal, whole:
+  a command one step a line, an edit as changed lines with a line end that alone
+  changes said in words, a file's text, a plan (as its source where Markdown
+  would leave a letter out), or its questions with their options and a line for
+  an own answer. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
+  stands in the terminal and one answer counts; any key or click there takes it
+  back, and half-written words stay to be copied. Buttons take no press in the
+  first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
+  over an open changed file, it is one line. What an agent beside the main
+  conversation asks is answered in the terminal alone, and so is
+  every question on a Linux computer without `/bin/zsh`.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
 - **Changed files.** Above the terminals stand the files the task changed since
@@ -107,19 +121,25 @@ in a task's folder is that task's; one that stands elsewhere and only ran a
 command there changes neither the task's row nor its Continue. The line at the
 list's foot opens Resources, with Timeline and Worktrees beside it.
 
-On Windows and Linux Atlas starts no terminal: the page says so and keeps the
-Sessions tab below.
+On Linux the terminals are the same, with the keys of a Linux terminal: Control
+with a letter goes to the program, and Atlas's own keys have Shift beside it
+(`Ctrl+Shift+C` copies, `Ctrl+Shift+V` pastes, `Ctrl+Shift+F` finds,
+`Ctrl+Shift+;` leaves). Claude Code's list of sessions is not read there, so a
+task's row says that its agent runs, never that it works or waits; the question
+is on its terminal. A first message holds 128 KiB, about 43,000 Korean letters.
+
+On Windows Atlas starts no terminal: the page says what it reads there.
 
 ## Four tabs, one computer
 
 | Tab | Its question |
 |---|---|
-| **Sessions** (on macOS, the tasks above) | who needs me, what is each agent doing, and in which files |
+| **Sessions** (on macOS and Linux, the tasks above) | who needs me, what is each agent doing, and in which files |
 | **Timeline** | when did this computer get busy, and what ran then |
 | **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
 | **Worktrees** | what is unfinished, and what is merged and can go |
 
-On a Mac the sessions are on [Work](#tasks-handed-to-an-agent), under **Other
+On macOS and Linux the sessions are on [Work](#tasks-handed-to-an-agent), under **Other
 terminals** with their count, so the row holds the other three tabs, headed
 **Work / This computer**: a press on **Work** goes back.
 
@@ -262,7 +282,8 @@ session list, and on macOS Work reads it:
   ([the decision](../records/decisions/2026-12-19-for-you-reads-claude-sessions-37ad7ca2-e4bc-4da2-a0af-a31c35a8afaa.md)),
   while the session-list switch is on and a Claude Code process is seen: once
   in ten seconds, or a second after such a process appears or ends, one read
-  serving both and never two at once. With neither page visible, nothing runs.
+  serving both and never two at once. With neither page visible, no page asks;
+  [the menu bar](menu-bar.md) asks for itself.
   A state can therefore show up to ten seconds late.
   While the processes are not read just now nothing is asked: the answer is
   `refused`, the sessions shown stay, and the reads menu and Needs you say that
@@ -744,7 +765,7 @@ took 1.6 s on this Mac. Spec:
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |
 | Windows | opens on Worktrees, which is whole; the other tabs say `workStatus.platform.windows` |
-| Linux | agents by worktree and the field's squares; Timeline and Resources say `workStatus.platform.linux` |
+| Linux | the tasks and their terminals, and agents by worktree; Timeline and Resources say `workStatus.platform.linux` |
 
 `tests/e2e/monitor-states.spec.ts` walks them.
 

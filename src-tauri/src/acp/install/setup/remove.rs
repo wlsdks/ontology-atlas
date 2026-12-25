@@ -48,7 +48,7 @@ pub(crate) fn remove_setup(
     probe: &FsProbe<'_>,
     keychain_limit: Duration,
 ) -> Result<Option<NodeKept>, Why> {
-    if !super::SETS_UP_IN_APP.contains(&runtime_id) {
+    if !agent_programs::signs_in_atlas(runtime_id) {
         return Err(Why::Unsupported);
     }
     crate::acp::isolation::clear_app_folder(runtime_id, app_data, keychain_limit)?;

@@ -12,5 +12,6 @@ it("counts the rows a line wraps into, an empty line and a gap as one", () => {
 
 it("counts Hangul and Han as two letters wide", () => {
   expect(linesHeight([line("가".repeat(41))], 80)).toBe(2 * 22);
+  expect(linesHeight([line("a")], 80, 18)).toBe(18);
   expect(linesHeight([line("漢".repeat(40))], 80)).toBe(22);
 });

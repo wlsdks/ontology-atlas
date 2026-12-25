@@ -150,8 +150,8 @@ fn assert_the_first_line_came_afterwards(data: &Path, offer: &Value) {
     assert_eq!(
         json!(lines(data)),
         json!([
-            { "v": 1, "id": id, "n": 0, "act": act, "will": { "n": 0 }, "became": "done", "written": "afterwards" },
-            { "v": 1, "id": id, "n": 1, "act": act, "will": { "n": 1 } },
+            { "v": 1, "id": id, "n": 0, "act": act, "of": 2, "will": { "n": 0 }, "became": "done", "written": "afterwards" },
+            { "v": 1, "id": id, "n": 1, "act": act, "of": 2, "will": { "n": 1 } },
             { "v": 1, "id": id, "n": 1, "became": "done" },
         ])
     );

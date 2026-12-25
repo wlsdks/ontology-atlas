@@ -167,7 +167,7 @@ mod tests {
         );
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(unix))]
     #[test]
     fn another_system_says_that_it_runs_none() {
         let refused = Terminals::default().list().map_err(told);

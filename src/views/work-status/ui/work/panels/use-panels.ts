@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { USUAL_CELL_WIDTH } from '@/widgets/terminal';
@@ -19,7 +20,7 @@ export interface Panels {
   resultButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** Which of the two panels beside the agent stand, with Command+B and Option+Command+B. */
+/** Which of the two panels beside the agent stand, with Command+B and Option+Command+B, or Control+Shift+B and Control+Shift+Alt+B. */
 export function usePanels(hasResult: boolean): Panels {
   const [{ choice, isWide }, setState] = useState(() => ({ choice: readChoice(), isWide: isWindowWide() }));
   const open = openPanels(choice, isWide);
@@ -48,9 +49,10 @@ export function usePanels(hasResult: boolean): Panels {
     return () => window.removeEventListener('resize', resized);
   }, [crossed]);
 
+  const foldKey = isApplePlatform() ? { key: 'b', meta: true, withoutShift: true, withoutControl: true } : { key: 'b', meta: true, shift: true };
   useTypingShortcuts([
-    { combo: { key: 'b', meta: true, withoutShift: true, withoutControl: true, alt: false }, inFields: true, onFire: () => press('list') },
-    { combo: { key: 'b', meta: true, withoutShift: true, withoutControl: true, alt: true }, inFields: true, disabled: !hasResult, onFire: () => press('result') },
+    { combo: { ...foldKey, alt: false }, inFields: true, onFire: () => press('list') },
+    { combo: { ...foldKey, alt: true }, inFields: true, disabled: !hasResult, onFire: () => press('result') },
   ]);
   return { open, press, listRef, resultRef, listButtonRef, resultButtonRef };
 }

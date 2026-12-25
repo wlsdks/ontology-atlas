@@ -1,8 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use super::{BegunBy, FORMAT, Unended};
+use super::{BegunBy, FORMAT, Receipt, SEEN, UNKNOWN, Unended};
+use crate::door::OfferId;
 
 type Change<'a> = (&'a str, u64);
 
@@ -33,6 +34,42 @@ impl<'a> HeldLines<'a> {
         let ended = self.ended();
         let lines = self.0.iter().filter(|line| line.is_unended(&ended));
         lines.filter_map(HeldLine::as_unended).collect()
+    }
+
+    pub(super) fn receipts(&self) -> HashMap<OfferId, (String, Receipt)> {
+        let ended_somehow = |line: &&HeldLine<'_>| {
+            let ending = line.says("became").and_then(Value::as_str);
+            ending.is_some_and(|ending| ![SEEN, UNKNOWN].contains(&ending))
+        };
+        let mut told: HashMap<&str, HashSet<u64>> = HashMap::new();
+        for (id, n) in self
+            .0
+            .iter()
+            .filter(ended_somehow)
+            .filter_map(HeldLine::change)
+        {
+            told.entry(id).or_default().insert(n);
+        }
+        let mut receipts = HashMap::new();
+        for line in self.0.iter().filter(|line| line.says("will").is_some()) {
+            let Some((id, _)) = line.change() else {
+                continue;
+            };
+            let act = line.says("act").and_then(Value::as_str);
+            let Some((parsed, act)) = OfferId::parse(id).zip(act) else {
+                continue;
+            };
+            // A line from before the log said how many there were tells of no whole request.
+            let of = line.says("of").and_then(Value::as_u64);
+            let told = told.get(id).map(|told| told.len() as u64);
+            let receipt = if of.is_some() && of == told {
+                Receipt::Ended
+            } else {
+                Receipt::CannotTell
+            };
+            receipts.insert(parsed, (act.to_string(), receipt));
+        }
+        receipts
     }
 
     /// The newest lines that fit in `bytes`, of which those a judge began take at most `judged`, and

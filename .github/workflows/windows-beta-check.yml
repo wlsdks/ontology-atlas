@@ -45,6 +45,18 @@ on:
       # What selects a portable crate outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "messages/en/topology.json"
       - "src/shared/contract/**"
+      # Read by crates/agent-programs/tests/no_name_outside.rs.
+      - "src/features/acp-doctor/ui/use-agent-doctor.tsx"
+      - "src/features/acp-session/model/quiet-turn/quiet-session.ts"
+      - "src/features/acp-session/model/turns/told-work.ts"
+      - "src/shared/lib/agent-activity/agent-display-name.ts"
+      - "src/shared/lib/agent-chat/clearing-error.ts"
+      - "src/views/agents/model/agent-paths.ts"
+      - "src/views/agents/ui/chat/AgentsBoard.tsx"
+      - "src/views/agents/ui/chat/GuidePlate.tsx"
+      - "src/views/home/ui/map-surfaces/MapStartSurface.tsx"
+      - "src/views/teach-ai/ui/teach-parts.tsx"
+      - "src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx"
       - "src/widgets/organization-map/ui/*.map.json"
       - "templates/organization/**"
       - "tests/e2e/organization/fixture-map.json"
@@ -668,13 +680,29 @@ jobs:
 
       # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
       # worker compiles and then panics. These are the app tests whose Linux branch differs: the
-      # keyring readers, the AppImage MCP copy and the NVIDIA guard. No Secret Service runs here;
+      # keyring readers, the AppImage MCP copy, the NVIDIA guard and the folder watcher. No Secret
+      # Service runs here;
       # the readers must return an error, never panic. The bare words are substring filters, as
       # under `cargo test`.
       - name: Run the app's Linux-only tests
         run: >-
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas -p model-calls --lib
-          on_a_runtime_worker keyring agent_setup:: graphics_tests::
+          on_a_runtime_worker keyring agent_setup:: graphics_tests:: read_folders::
+
+      # Work's terminals run real shells, so every test of them runs here: what a kernel says of a
+      # terminal, a process and an argument's length differs from macOS.
+      - name: Install the shells the terminal tests open
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" install -y --no-install-recommends perl tcsh zsh
+
+      - name: Run the terminal tests on Linux
+        run: >-
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
+          -p terminal-host -p started-work -p machine-calls
 
       # The key store against a real Secret Service: GNOME Keyring's secrets component on a session
       # bus of its own (`dbus-run-session`) and libsecret's `secret-tool`, which the tests use to

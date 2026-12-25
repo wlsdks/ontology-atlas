@@ -4,7 +4,7 @@
 /**
  * What the dispatcher answers by itself, whichever operation was asked.
  */
-export type DoorCode = 'act-busy' | 'another-atlas' | 'app-closing' | 'atlas-defect' | 'cannot-lock-record' | 'cannot-record' | 'deadline-passed' | 'invalid-input' | 'offer-expired' | 'target-changed' | 'unknown-operation';
+export type DoorCode = 'act-busy' | 'act-cut-off' | 'act-on-record' | 'another-atlas' | 'app-closing' | 'atlas-defect' | 'cannot-lock-record' | 'cannot-record' | 'deadline-passed' | 'invalid-input' | 'offer-expired' | 'target-changed' | 'unknown-operation';
 
 /**
  * Who must act on a failure, and so whether the same call can succeed.

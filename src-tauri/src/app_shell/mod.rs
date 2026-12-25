@@ -6,6 +6,9 @@ pub(crate) mod act_door;
 pub(crate) mod agent_accounts;
 pub(crate) mod app_log;
 pub(crate) mod concept_code_file;
+#[cfg(target_os = "macos")]
+pub(crate) mod control_tower;
+pub(crate) mod covered_window;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
@@ -20,6 +23,8 @@ pub(crate) mod title_bar;
 pub(crate) mod trash;
 #[cfg(target_os = "macos")]
 pub(crate) mod tray;
+#[cfg(any(target_os = "linux", test))]
+pub(crate) mod webkit_graphics;
 pub(crate) mod window;
 
 use std::path::Path;

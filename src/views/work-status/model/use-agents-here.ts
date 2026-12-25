@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
-/** The command that starts each agent whose sessions Atlas reads, the first one here offered. */
-const READ_AGENTS = [['claude-acp', 'claude'], ['codex-acp', 'codex']] as const;
-
-export type AgentCommand = (typeof READ_AGENTS)[number][1];
+/** The command that starts an agent whose sessions Atlas reads, the first one here offered. */
+export type AgentCommand = (typeof AGENT_PROGRAMS)[number]['command'];
 
 export interface AgentsHere {
   /** No coding agent of any kind was found. */
@@ -22,8 +21,8 @@ const NOT_KNOWN: AgentsHere = { none: false, command: null, others: false };
 export function agentsHereOf(runtimes: readonly Pick<AcpRuntimeStatus, 'id' | 'cliPath'>[] | null): AgentsHere {
   if (runtimes === null) return NOT_KNOWN;
   const here = new Set(runtimes.filter(runtime => runtime.cliPath !== null).map(runtime => runtime.id));
-  const read = READ_AGENTS.filter(([id]) => here.has(id));
-  return { none: here.size === 0, command: read[0]?.[1] ?? null, others: here.size > read.length };
+  const read = AGENT_PROGRAMS.filter(program => here.has(program.id));
+  return { none: here.size === 0, command: read[0]?.command ?? null, others: here.size > read.length };
 }
 
 /** Which coding agents this computer holds, looked up once when `ask` says so. `null` until it answers. */

@@ -12,6 +12,9 @@ pub struct EndedRequest {
     /// How many requests before it had the same words.
     pub repeat: usize,
     pub how: EndedEarly,
+    /// Whether the agent had done anything for it, which a history may leave out: a call that was allowed
+    /// and never ended is in none.
+    pub has_begun: bool,
 }
 
 impl EndedRequest {
@@ -29,14 +32,17 @@ impl EndedRequest {
             text: (*last).clone(),
             repeat: before.iter().filter(|text| *text == last).count(),
             how,
+            has_begun: since_last_request(rows).any(|row| row.body.is_work()),
         })
     }
 }
 
 impl EndedEarly {
-    /// The line for an answer of `rows`, the ones after its request; `None` where one stands already.
+    /// The line for an answer of `rows`, the ones after its request, or of more than they show where it
+    /// `has_begun`; `None` where one stands already.
     pub(super) fn mark<'a>(
         self,
+        has_begun: bool,
         mut rows: impl Iterator<Item = &'a Row> + Clone,
     ) -> Option<Remark> {
         let last = rows.clone().last();
@@ -50,7 +56,8 @@ impl EndedEarly {
         }) {
             return None;
         }
-        let is_unanswered = self == Self::Stopped && !rows.any(|row| row.body.is_work());
+        let has_begun = has_begun || rows.any(|row| row.body.is_work());
+        let is_unanswered = self == Self::Stopped && !has_begun;
         Some(Remark::EndedEarly {
             how: if is_unanswered {
                 Self::StoppedBeforeAnswer
@@ -75,10 +82,10 @@ pub(super) fn marked(rows: Vec<Row>, ended: &[EndedRequest], ids: &mut RowIds) -
     }
     let mut repeats: HashMap<String, usize> = HashMap::new();
     let mut told: Vec<Row> = Vec::with_capacity(rows.len());
-    let mut open: Option<(EndedEarly, usize)> = None;
-    let mut close = |told: &mut Vec<Row>, open: Option<(EndedEarly, usize)>| {
-        let Some((how, from)) = open else { return };
-        if let Some(mark) = how.mark(told.iter().skip(from)) {
+    let mut open: Option<(&EndedRequest, usize)> = None;
+    let mut close = |told: &mut Vec<Row>, open: Option<(&EndedRequest, usize)>| {
+        let Some((one, from)) = open else { return };
+        if let Some(mark) = one.how.mark(one.has_begun, told.iter().skip(from)) {
             told.push(ids.row(RowBody::Remark { remark: mark }));
         }
     };
@@ -92,7 +99,7 @@ pub(super) fn marked(rows: Vec<Row>, ended: &[EndedRequest], ids: &mut RowIds) -
             let found = ended
                 .iter()
                 .find(|one| one.text == *text && one.repeat == *repeat);
-            open = found.map(|one| (one.how, told.len() + 1));
+            open = found.map(|one| (one, told.len() + 1));
             *repeat += 1;
         }
         told.push(row);

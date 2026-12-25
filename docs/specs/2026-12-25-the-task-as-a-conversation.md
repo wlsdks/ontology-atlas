@@ -127,7 +127,7 @@ Under `workStatus.conversation`. No content-designer has judged it.
 
 - **The settings file Atlas already hands over for a run** (record `15542cd2`) also names hooks for: start and end, a message sent, text shown, a tool begun and
   finished, a request for leave, a notice, a stop. No file of the person's is changed. Their own hooks run beside it, seen in the run.
-- **The hook is a line of `/bin/sh`**, not a program of its own: about 2 ms of processor time for each line of text on the test machine, against 14 ms for Python. It
+- **The hook is a line of the system's own shell**, not a program of its own: about 2 ms of processor time for each line of text on the test machine, against 14 ms for Python. It
   writes to a socket in the terminal's own folder, 0700. If nobody listens it ends at once. Only the request for leave waits.
 - **A third runner in the turn engine** ([turn engine](../architecture/turn-engine.md), section 2.2), beside the protocol and the API runner. The page draws the
   same items with the parts the chats have now. The judge gives no leave by itself here: every request goes to the person or to Claude Code's own rules.
@@ -229,3 +229,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-25: the owner decided both questions; rule changes 1 to 3 are approved and are written with the slice that needs them.
 - 2026-12-25: the owner wants no test that waits for days. Slice 0 stays one day and measures by itself; slice 4 waits for what the panel can do and not for weeks. How slice 0 is run now stands here.
 - 2026-12-25: slice 0 measured, and every line with a figure passed: slices 1 to 3 are built in order. Rule 7 now names the one question that waited, a background agent's. Part 2 counted 370 messages and answers, most of them from scripts.
+- 2026-12-25: slice 1 built. What the real Claude Code taught: "Yes" in the terminal does not end a hook that waits, so any key or click there takes the requests back, and the card says that it goes on in the terminal, since Atlas cannot see how it was answered. The hook is `/bin/zsh`, which opens a socket by itself. An allowed plan returns to asking for each edit; without that, Claude Code goes back to the mode before the plan.

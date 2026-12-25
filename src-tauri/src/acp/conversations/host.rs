@@ -16,7 +16,7 @@ use super::facts::FactsOf;
 use super::held::{Known, ProgramNow, locked, show};
 use super::operations::{AgentConversation, ConversationItem, RememberedShown, RequestAnswer};
 use super::undo::UndoOfTurns;
-use crate::acp::session::held_program::Programs;
+use crate::acp::session::held_program::{End, Programs};
 use crate::blocking::run_blocking;
 
 /// Lines that wait while the program reads an earlier one. Past it a line is lost, and the conversation
@@ -92,7 +92,7 @@ impl Host for AppHost {
         let programs = Arc::clone(&self.programs);
         // Not refused while the app closes: what it leaves the quit ends.
         drop(tauri::async_runtime::spawn_blocking(move || {
-            if let Err(error) = program.end(programs.as_ref()) {
+            if let Err(error) = program.end(programs.as_ref(), End::ForGood) {
                 log::warn!("an agent kept running: {error}");
             }
         }));

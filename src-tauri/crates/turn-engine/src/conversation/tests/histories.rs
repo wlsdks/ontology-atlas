@@ -25,6 +25,7 @@ fn ended(text: &str, repeat: usize, how: EndedEarly) -> Remembered {
             text: text.to_string(),
             repeat,
             how,
+            has_begun: false,
         }),
     }
 }
@@ -135,6 +136,28 @@ fn a_turn_that_ended_early_is_remembered_by_its_words_and_repeat() {
         _ => None,
     });
     assert_eq!(last, Some(ended("Go.", 1, EndedEarly::Stopped)));
+}
+
+#[test]
+fn a_stop_after_an_allow_never_reads_as_nothing_written() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    let ask = chat.wants_to_write(7, "one.txt");
+    chat.shows_card(ask);
+    chat.answers_card(ask, "allow");
+    chat.stops();
+    chat.ends_turn("cancelled");
+    let remembered = chat.effects.iter().filter_map(|effect| match effect {
+        Effect::Remember(remembered) => Some(remembered.clone()),
+        _ => None,
+    });
+    // The program tells the request again, and nothing of the call that never ended.
+    let mut again = loading(remembered.collect());
+    again.updates(chunk("user_message_chunk", "Go."));
+    again.opens();
+    let how = EndedEarly::Stopped;
+    let stopped = format!("remark: {:?}", Remark::EndedEarly { how });
+    assert_eq!(words(&again), ["person: Go.", &stopped]);
 }
 
 #[test]
