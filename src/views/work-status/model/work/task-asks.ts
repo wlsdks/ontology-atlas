@@ -50,8 +50,6 @@ export interface TaskAsksParts {
   send: (ask: string, answer: GivenAnswer) => Promise<Sending>;
 }
 
-export type TaskAsks = ReturnType<typeof createTaskAsks>;
-
 const without = <Value>(map: Readonly<Record<string, Value>>, key: string): Record<string, Value> => Object.fromEntries(Object.entries(map).filter(([each]) => each !== key));
 
 /** Every word a person wrote for `ask` and nobody was sent. */
