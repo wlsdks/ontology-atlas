@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -24,7 +24,12 @@ vi.mock('./desk', async () => {
   return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
 });
 
-afterEach(cleanup);
+const rowOf = (key: string) => document.querySelector<HTMLElement>(`[data-row-button="${key}"]`)!;
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 /** One chosen session, read in the folder of `task`. */
 function choosing(task: StartedTask, agent: Partial<RunningAgent> = {}): Monitor {
@@ -71,7 +76,7 @@ it('stands as it was left until the first look on coming back is done', async ()
   const board = { ...waits.board, groups: [{ key: 'needsYou' as const, agents: waits.board.groups[0]!.agents }] };
   const { unmount } = render(at({ ...waits, board, selected: null }));
   expect(rows(), 'who waits stands first').toEqual(['first', 'second']);
-  fireEvent.click(screen.getByTitle('second'));
+  fireEvent.click(rowOf('second'));
   unmount();
   const { rerender } = render(at(monitorOf({ reading: true })));
   expect(rows()).toEqual(['first', 'second']);
@@ -102,7 +107,7 @@ it.each(['failed', 'ready'] as const)('names what earlier tries left, each once,
       <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
     </IntlProvider>,
   );
-  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  fireEvent.click(rowOf('first'));
   const stage = await screen.findByTestId('work-task');
   expect(stage).toHaveTextContent('/sample/left');
   expect(stage.textContent!.split('fix-left')).toHaveLength(2);
@@ -134,11 +139,13 @@ it('says that a task of an earlier run is stopped, and calls it by the name a pe
       <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
     </IntlProvider>,
   );
-  fireEvent.click(screen.getAllByTitle('Pay page')[0]!);
+  fireEvent.click(rowOf('first'));
   const stage = await screen.findByTestId('work-task');
   expect(stage).toHaveTextContent(en.workStatus.startWork.stoppedHere);
   expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(en.workStatus.startWork.stopped);
-  fireEvent.click(within(screen.getByTestId('work-name')).getByRole('button', { name: 'Pay page' }));
+  expect(screen.getByTestId('work-name')).toHaveTextContent('Pay page');
+  fireEvent.click(screen.getByTestId('work-name'));
+  fireEvent.click(screen.getByTestId('work-rename-press'));
   const field = screen.getByRole('textbox', { name: en.workStatus.startWork.rename });
   fireEvent.change(field, { target: { value: '' } });
   fireEvent.keyDown(field, { key: 'Enter' });
@@ -172,7 +179,27 @@ it('says that no conversation began where Atlas was closed before Claude Code st
       <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
     </IntlProvider>,
   );
-  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  fireEvent.click(rowOf('first'));
   expect(await screen.findByTestId('work-stopped-here')).toHaveTextContent(en.workStatus.startWork.neverBegan);
   Object.assign(first, before);
+});
+
+it('names who waits above a folded list, and opens it with one press', async () => {
+  await workDesk.refresh();
+  const waits = choosing(first, { state: 'waitingAnswer', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', sinceMs: 0, folder: first.folder, step: null, terminal: null, push: null } as RunningAgent['ask'] });
+  const board = { ...waits.board, groups: [{ key: 'needsYou' as const, agents: waits.board.groups[0]!.agents }] };
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={{ ...waits, board, selected: null }} notice={null} chooseRepository={null} />
+    </IntlProvider>,
+  );
+  fireEvent.click(rowOf('second'));
+  expect(screen.queryByTestId('work-waiting'), 'the open list says it already').toBeNull();
+  fireEvent.click(screen.getByTestId('work-panel-list'));
+  expect(screen.queryByTestId('work-list')).toBeNull();
+  const mark = screen.getByTestId('work-waiting');
+  expect(mark).toHaveTextContent('first');
+  fireEvent.click(mark);
+  expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
+  expect(screen.queryByTestId('work-waiting')).toBeNull();
 });

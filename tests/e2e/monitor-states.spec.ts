@@ -104,7 +104,7 @@ test.describe("Work's states", () => {
 
   test("a failed read: words, one spoken line, and the figures return with the next sample", async ({ page }) => {
     const four = await openFour(page, { load: failedLoad });
-    await expect(page.getByTestId("work-computer")).toHaveText("This computerCPU not readMemory not read");
+    await expect(page.getByTestId("work-computer")).toHaveText("This computerCPU, memory not read");
     await openView(page, "worktrees");
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
     await setLoad(page, four.load);
@@ -331,12 +331,12 @@ test.describe("Work's states", () => {
     expect(await scrolls(page, "timeline-watch-list")).toBe(true);
   });
 
-  test("waiting: the longest as a card, the next as a row, and the pill beside Work alone", async ({ page }) => {
+  test("waiting: the longest first, each with its command, and the pill beside Work alone", async ({ page }) => {
     await openSamples(page, waitingSample(waitingSample(FIVE, 503, ["git", "push"], 300), 504, ["pnpm", "build"], 60));
     await expect(workRows(page).first()).toContainText("Rebuilt review screen");
     await expect(workRows(page).nth(1)).toContainText("Panel redesign");
-    await expect(workRows(page).first().getByTestId("running-ask-command")).toHaveText("git push");
-    await expect(page.getByTestId("running-ask-command")).toHaveCount(1);
+    await expect(workRows(page).first().getByTestId("work-asked-command")).toHaveText("git push");
+    await expect(workRows(page).nth(1).getByTestId("work-asked-command")).toHaveText("pnpm build");
     await expect(pill(page)).toHaveCount(0);
     for (const key of ["timeline", "resources", "worktrees"] as const) {
       await openView(page, key);
@@ -418,7 +418,7 @@ test.describe("Work's states", () => {
     await page.keyboard.press("Escape");
     await expect(pill(page)).toContainText("Rebuilt review screen", { timeout: 15_000 });
     await tab(page, "sessions").click();
-    await expect(workRows(page).first().getByTestId("running-ask-command")).toHaveText("git push");
+    await expect(workRows(page).first().getByTestId("work-asked-command")).toHaveText("git push");
   });
 
   test("Linux, a worktree left out or no file names: the field says which", async ({ page }) => {

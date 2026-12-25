@@ -10,9 +10,6 @@ export type OutsideAsk = Extract<RunningAsk, { kind: 'outside' }>;
 /** What an atlas request asks about besides a command: a path outside the folder, or a card's own target. */
 export const askTarget = (ask: AtlasAsk): string | null => ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
 
-/** Whether an outside agent's request says more than that it waits. */
-export const isQuestionKnown = (ask: RunningAsk): boolean => ask.kind === 'atlas' || Boolean(ask.question || ask.push || ask.step?.step.line.full != null || ask.waitsFor === 'approval');
-
 /**
  * The question a request asks: the conversation card's own words, a plain push with how many
  * commits go where, or an outside agent's own question. An outside agent whose question is not

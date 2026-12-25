@@ -99,7 +99,7 @@ export function StartBox({ box, nowMs, word, presses, onEdit, onPreview, onStart
       <div
         ref={card}
         aria-busy={isStarting || undefined}
-        className="rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] transition-colors focus-within:border-[color:var(--color-border-strong)] data-[file-over]:border-[color:var(--color-indigo-focus-ring)]"
+        className="rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] transition-colors data-[file-over]:border-[color:var(--color-indigo-focus-ring)]"
       >
         <Textarea
           ref={field}

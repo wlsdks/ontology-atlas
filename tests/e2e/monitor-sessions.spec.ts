@@ -69,45 +69,50 @@ const setSamples = (page: Page, nowMs: number, samples: readonly SampleSession[]
 test.describe("Work's agents", () => {
   failOnConsoleNoise();
 
-  test("moves no row for a wait that starts under the pointer, and puts it first once the pointer leaves", async ({ page }) => {
+  test("says a wait at once under the pointer while no row moves, and puts it first once the pointer leaves", async ({ page }) => {
     const nowMs = Date.now();
     const samples = FIVE.map(inAtlas);
     const world = monitorWorld(nowMs, samples);
     await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, tasks: samples.map((sample) => taskOf(nowMs, sample)), width: 1440, height: 900 });
     await expect(workRows(page)).toHaveCount(5);
-    const first = workRowOf(page, "First use, step by step");
-    await expect(first).toContainText("Working");
-    const at = await middleOf(first);
+    // Until a task stands open, the first wait to be read opens its own.
+    await expect(page.getByTestId("work-task")).toBeVisible();
+    const row = workRowOf(page, "Panel redesign");
+    await expect(row).toHaveAttribute("data-state", "working");
+    const at = await middleOf(row);
     await page.mouse.move(at.x, at.y);
     const before = await places(workRows(page));
 
-    await setSamples(page, Date.now(), waitingSample(samples, 501, ["git", "push", "-u", "origin", "fix/first-use-walk"], 4));
+    await setSamples(page, Date.now(), waitingSample(samples, 504, ["git", "push", "-u", "origin", "feat/panel-redesign"], 4));
     // A pointer that lies still holds nothing, so it keeps moving until the page has read the wait and says it aloud.
-    const spoken = page.getByRole("status").filter({ hasText: "First use, step by step needs you" });
+    const spoken = page.getByRole("status").filter({ hasText: "Panel redesign needs you" });
     let step = 0;
     await expect(async () => {
       step += 1;
       await page.mouse.move(at.x + (step % 2) * 3, at.y);
       expect(await spoken.count()).toBe(1);
     }).toPass({ intervals: [200], timeout: 15_000 });
+    await expect(row).toHaveAttribute("data-waits", "true");
+    await expect(row).toContainText("It wants to run a command");
     expect(await places(workRows(page))).toEqual(before);
 
     await pointerAway(page);
-    await expect(workRows(page).first()).toContainText("First use, step by step");
-    await expect(workRows(page).first().getByTestId("running-ask-command")).toHaveText("git push -u origin fix/first-use-walk");
+    await expect(workRows(page).first()).toContainText("Panel redesign");
+    await expect(workRows(page).first().getByTestId("work-asked-command")).toHaveText("git push -u origin feat/panel-redesign");
   });
 
   test("tells where to answer an agent started outside Atlas, and sends its program nothing", async ({ page }) => {
     await openSessions(page, waitingSample(FIVE, 505, ["git", "push", "-u", "origin", "fix/session-list-homes"], 240));
-    const card = workRows(page).first();
+    const row = workRows(page).first();
+    await expect(row.getByTestId("work-asked-command")).toHaveText("git push -u origin fix/session-list-homes");
+    const before = (await bridgeCalls(page)).invoked.length;
+    await row.getByRole("button").first().click();
+    const card = stage(page);
     await expect(card.getByTestId("running-ask-question")).toHaveText("Push 2 commits to origin?");
     await expect(card.getByTestId("running-ask-command")).toHaveText("git push -u origin fix/session-list-homes");
     await expect(card.getByTestId("running-ask-where")).toContainText("Answer in Claude Code in Ghostty");
     await expect(card.getByTestId("running-ask-where")).toContainText("fix-session-list-homes");
-    for (const button of ["allow", "deny", "open-there", "answer-there"]) await expect(page.getByTestId(`running-ask-${button}`)).toHaveCount(0);
-
-    const before = (await bridgeCalls(page)).invoked.length;
-    await card.getByRole("button").first().click();
+    for (const button of ["allow", "deny", "open-there"]) await expect(page.getByTestId(`running-ask-${button}`)).toHaveCount(0);
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
@@ -256,7 +261,8 @@ test.describe("Work's agents", () => {
     });
     for (let second = 11; second < 60; second += 1) await page.clock.runFor(1_000);
     const after = await bridgeCalls(page);
-    const reads = after.invoked.slice(before.invoked.length).map((each) => each.command).filter((command) => !/^work_status_(set_|pause_)/.test(command));
+    // Whether the disk is full is asked on every screen and in a hidden window: it is told by a system notice.
+    const reads = after.invoked.slice(before.invoked.length).map((each) => each.command).filter((command) => !/^(work_status_(set_|pause_)|build_output_rule_news$)/.test(command));
     expect(reads, "reads while hidden").toEqual([]);
     expect(after.hiddenFrames - before.hiddenFrames, "frames asked for while hidden").toBe(0);
     expect(await page.evaluate(() => (window as unknown as { __screenChanges: number }).__screenChanges), "changes to the screen once the commands are gone").toBe(0);
@@ -388,59 +394,55 @@ test.describe("an Atlas conversation's command is answered from the list", () =>
     expect(await answersTo(page, asked), "answers sent for the first request").toEqual([`allow-once-${asked}`]);
   });
 
-  test("macOS: asks among the tasks without taking the focus, and answers that request alone, once", async ({ page }) => {
+  test("macOS: asks in the list without taking the focus, and is answered beside it with its whole command, once", async ({ page }) => {
     const picture = await openWithConversation(page, "macos");
-    // Work's list is narrow: a longer command does not fit it whole, and then only its conversation answers it.
-    const command = "git push origin HEAD";
+    const command = `git push origin ${"HEAD:refs/heads/a-branch-with-a-long-name-".repeat(6)}`;
     const box = page.getByTestId("work-box-text");
     await box.focus();
     const asked = await askCommand(page, command, picture.pushFolder);
-    await runUntilDrawn(page, allow(page));
-    // The person types on as it comes.
+    const row = workRows(page).filter({ has: page.getByTestId("work-asked") });
+    await runUntilDrawn(page, row.getByText("character command"));
+    // The person types on as it comes, and the row shows no part of a command it has no room for.
     await expect(box).toBeFocused();
+    await expect(row).toContainText(`A ${command.length}-character command`);
+    await expect(allow(page)).toHaveCount(0);
+
+    await row.getByRole("button").first().click();
+    await runUntilDrawn(page, allow(page));
     const at = await middleOf(allow(page));
     await page.mouse.click(at.x, at.y);
     await runFor(page, 100);
     expect(await answersTo(page, asked), "answers to a press as the card came").toEqual([]);
 
-    const card = workRows(page).filter({ has: allow(page) });
-    await expect(card).toContainText("Push 2 commits to origin?");
-    await expect(card.getByTestId("running-ask-command")).toHaveText(command);
-    await expect(card.getByTestId("running-ask-consequence")).toContainText("3 uncommitted files");
-    await card.getByTestId("monitor-see-commits").click();
-    await expect(card).toContainText("read config homes per session");
+    await expect(stage(page).getByTestId("running-ask-command")).toHaveText(command);
+    expect(await stage(page).getByTestId("running-ask-command").evaluate((box) => [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight])).toEqual([0, 0]);
     await runFor(page, 1_000);
     await allow(page).click();
-    await expect(page.getByTestId("work-list")).toContainText("Allowed once");
     await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+    await expect(allow(page)).toHaveCount(0);
   });
 
-  test("macOS: sends nothing after the card answered first, and opens a write in its conversation", async ({ page }) => {
+  test("macOS: says what a yes does, drops a request its conversation answered, and opens a write there", async ({ page }) => {
     const picture = await openWithConversation(page, "macos");
     const asked = await askCommand(page, "git push origin HEAD", picture.pushFolder);
+    const row = workRows(page).filter({ has: page.getByTestId("work-asked-command") });
+    await runUntilDrawn(page, row);
+    await row.getByRole("button").first().click();
     await runUntilDrawn(page, deny(page));
+    await expect(stage(page).getByTestId("running-ask-consequence")).toContainText("3 uncommitted files");
+    await stage(page).getByTestId("monitor-see-commits").click();
+    await expect(stage(page)).toContainText("read config homes per session");
     await runFor(page, 600);
 
-    // The hand is on the list, which then keeps the row and what it says.
-    const at = await middleOf(deny(page));
-    await page.mouse.move(at.x, at.y);
-    // The conversation's own card answers, then Work's Deny is pressed before its row can leave.
-    await page.evaluate(() => {
-      const card = document.querySelector<HTMLElement>("[data-testid=acp-permission-allow]");
-      const here = document.querySelector<HTMLElement>("[data-testid=running-ask-deny]");
-      if (!card || !here) throw new Error(`the card's Allow found: ${String(Boolean(card))}; the row's Deny found: ${String(Boolean(here))}`);
-      card.click();
-      here.click();
-    });
-    await expect(page.getByTestId("work-list")).toContainText("Already answered in its conversation. Nothing was sent.");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-testid=acp-permission-allow]")!.click());
+    await expect(deny(page)).toHaveCount(0);
     await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
 
     // A write shows the question and Open there, and no Allow.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await pointerAway(page);
     await runFor(page, 1_500);
     await page.clock.resume();
     await askWrite(page, "wiki/architecture.md");
+    await workRows(page).filter({ hasText: "It wants to change a file" }).getByRole("button").first().click();
     const openThere = page.getByTestId("running-ask-open-there");
     await expect(openThere).toBeVisible();
     await expect(allow(page)).toHaveCount(0);

@@ -106,7 +106,7 @@ test.describe("the views beside Work", () => {
     const four = await openMonitorFour(page);
     const pill = page.getByTestId("monitor-waiting-pill");
     const row = page.getByTestId("work-row").first();
-    await expect(row.getByTestId("running-ask-command")).toHaveText("git push -u origin fix/date-format");
+    await expect(row.getByTestId("work-asked-command")).toHaveText("git push -u origin fix/date-format");
     await expect(pill, "Work shows the request itself").toHaveCount(0);
     const spoken = page.getByRole("status").filter({ hasText: "Date format" });
     await expect(spoken).toHaveCount(1);

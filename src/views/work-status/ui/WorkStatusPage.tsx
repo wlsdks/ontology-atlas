@@ -35,6 +35,7 @@ import { forgetPorts } from './resources/stop-run';
 import { SessionsTab } from './sessions/SessionsTab';
 import { useAge } from './sessions/use-age';
 import { TimelineTab } from './timeline/TimelineTab';
+import { FOOT_CLASS } from './work/work-classes';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
@@ -155,6 +156,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       isStopped={failure === 'stopped'}
       isChosenHere={chosen !== null}
       chooseButton={chooseButton}
+      chooseLine={<button type="button" data-testid="work-status-choose" onClick={choose} className={FOOT_CLASS}>{connect('chooseOther')}</button>}
     />
   );
 }
@@ -173,7 +175,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, chooseLine, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; chooseLine: ReactNode }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -188,12 +190,12 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
   const unread = unreadHere(monitor);
   if (tab === 'sessions' && monitor.platform === 'macos') {
     const notice = isStopped || heldSinceMs !== null ? (
-      <div className="px-3 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
+      <div className="px-4 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
+    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseLine : null} /></Suspense>;
   }
   return (
     <main

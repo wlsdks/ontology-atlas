@@ -5,43 +5,26 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { hasEnded, isLeftFromBefore, type AgentDoing } from '../../model/work/work-desk';
+import { hasEnded, type AgentDoing } from '../../model/work/work-desk';
+import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
-import { RunningBar } from '../sessions/StateWord';
+import { LiveStepLine } from '../sessions/StepLine';
 import { useAge } from '../sessions/use-age';
 import { useSecondsSince } from './use-seconds-since';
 import { runsElsewhere, waitsForPerson } from './work-rows';
 
-const LINE_CLASS = 'flex h-5 min-w-0 items-center gap-2 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]';
-const Square = () => <svg aria-hidden width="8" height="8" className="flex-none text-[color:var(--color-text-tertiary)]"><rect x="0.6" y="0.6" width="6.8" height="6.8" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>;
+/** Letters of the code face, 6px each, that the line has room for. */
+const COMMAND_ROOM = 32;
+/** Longer than Claude Code takes to load and Monitor to read its list, so by then it asks something. */
+const LOADS_WITHIN_MS = 12_000;
 
-const Dot = ({ className }: { className?: string }) => <span aria-hidden className={cn('size-2 flex-none rounded-full bg-current', className)} />;
-const Unseen = () => <Dot className="text-[color:var(--color-text-primary)]" />;
-
-function Said({ mark, word, sinceMs, nowMs }: { mark?: ReactNode; word: string; sinceMs: number; nowMs: number }) {
-  const { words } = useAge(sinceMs, nowMs);
-  return (
-    <>
-      {mark}
-      <span className="truncate">{word}</span>
-      <span className="flex-none text-[color:var(--color-text-tertiary)]">{words}</span>
-    </>
-  );
-}
-
-function Sentence({ mark, text, sinceMs, nowMs }: { mark?: ReactNode; text: (age: string) => string; sinceMs: number; nowMs: number }) {
-  const { words } = useAge(sinceMs, nowMs);
-  return (
-    <>
-      {mark}
-      <span className="truncate">{text(words)}</span>
-    </>
-  );
+function Sentence({ text, sinceMs, nowMs }: { text: (age: string) => string; sinceMs: number; nowMs: number }) {
+  return text(useAge(sinceMs, nowMs).words);
 }
 
 function Making({ startedAt }: { startedAt: number }) {
   const t = useTranslations('workStatus.startWork');
-  return <span className="truncate">{t('making', { seconds: useSecondsSince(startedAt) })}</span>;
+  return t('making', { seconds: useSecondsSince(startedAt) });
 }
 
 /** What the task's agent does and since when, as far as this screen saw it begin. */
@@ -50,65 +33,42 @@ export interface TaskSpell {
   sinceMs: number | null;
 }
 
-/** Longer than Claude Code takes to load and Monitor to read its list, so by then it asks something. */
-const LOADS_WITHIN_MS = 12_000;
+const Red = ({ children }: { children: ReactNode }) => <span className="text-[color:var(--workshop-act-text)]">{children}</span>;
 
-function Starting({ sinceMs, nowMs }: { sinceMs: number | null; nowMs: number }) {
-  const t = useTranslations('workStatus.startWork');
-  return <span className="truncate">{t(sinceMs !== null && nowMs - sinceMs >= LOADS_WITHIN_MS ? 'lookThere' : 'starting')}</span>;
-}
-
-/** The agent's state as Monitor reads it, with the one time that belongs to it. */
-function SessionState({ session, workingSinceMs, nowMs }: { session: ListRow; workingSinceMs: number | null; nowMs: number }) {
+/** What Monitor reads of the agent: the command it runs, or when it came to rest. */
+function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; nowMs: number }) {
   const t = useTranslations('workStatus');
-  const { agent, hue } = session;
+  const { agent } = session;
   const newest = newestStepOf(agent)?.step ?? null;
-  const bar = <RunningBar hue={hue} />;
-  const sinceMs = workingSinceMs ?? (newest !== null && newest.endedAtMs === null ? newest.startedAtMs : null);
-  const finishedAtMs = agent.line.kind === 'finished' ? agent.line.endedAtMs : null;
-  if (waitsForPerson(session)) {
-    const dot = <Dot />;
-    const askedAtMs = agent.ask!.sinceMs;
-    return (
-      <span className="flex min-w-0 items-center gap-2 text-[color:var(--color-status-warning)]">
-        {askedAtMs === null ? <>{dot}{t('group.needsYou')}</> : <Sentence mark={dot} text={(age) => `${t('group.needsYou')} ${t('age.for', { age })}`} sinceMs={askedAtMs} nowMs={nowMs} />}
-      </span>
-    );
-  }
   switch (agent.state) {
     case 'working':
-      return sinceMs === null
-        ? <>{bar}<span className="truncate">{t('group.working')}</span></>
-        : <Said mark={bar} word={t('group.working')} sinceMs={sinceMs} nowMs={nowMs} />;
+      return newest === null ? t('group.working') : <LiveStepLine step={newest} room={COMMAND_ROOM} ink="secondary" className={cn(ink, '[&_code]:font-terminal [&_code]:text-code')} />;
     case 'failed':
-      return agent.lastSignAtMs === null ? <>{t('state.failed')}</> : (
-        <span className="flex min-w-0 text-[color:var(--workshop-act-text)]"><Sentence text={(age) => t('row.failed', { age })} sinceMs={newest?.endedAtMs ?? agent.lastSignAtMs} nowMs={nowMs} /></span>
-      );
+      return <Red>{agent.lastSignAtMs === null ? t('state.failed') : <Sentence text={(age) => t('row.failed', { age })} sinceMs={newest?.endedAtMs ?? agent.lastSignAtMs} nowMs={nowMs} />}</Red>;
     case 'quiet':
       return agent.lastSignAtMs === null ? null : <Sentence text={(age) => t('row.subagent.quiet', { age })} sinceMs={agent.lastSignAtMs} nowMs={nowMs} />;
-    case 'finished':
-      return finishedAtMs === null ? <><Unseen /><span className="truncate">{t('group.finished')}</span></> : <Sentence mark={<Unseen />} text={(age) => t('row.finished', { age })} sinceMs={finishedAtMs} nowMs={nowMs} />;
     default:
-      return finishedAtMs === null ? <span className="truncate">{t('group.idle')}</span> : <Said word={t('group.idle')} sinceMs={finishedAtMs} nowMs={nowMs} />;
+      if (agent.line.kind === 'finished' && agent.line.endedAtMs !== null) return <Sentence text={(age) => t('row.finished', { age })} sinceMs={agent.line.endedAtMs} nowMs={nowMs} />;
+      return t(agent.state === 'finished' ? 'group.finished' : 'group.idle');
   }
 }
 
-/** A task's second line: what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, isStopping, endedAtMs, spell, nowMs }: { task: StartedTask; isStopping: boolean; session: ListRow | null; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
+/** A row's second line, 16px high: the question it waits with, what its agent does, or its branch while Monitor has not read the agent. */
+export function TaskState({ task, session, chosen, isStopping, endedAtMs, spell, nowMs }: { task: StartedTask | null; session: ListRow | null; chosen: boolean; isStopping: boolean; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
   const t = useTranslations('workStatus');
+  const question = useAskQuestion();
+  const ink = chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
   const said = () => {
-    if (isStopping) return <span className="truncate">{t('startWork.stopping')}</span>;
-    if (task.phase.is === 'failed') return <span className="truncate text-[color:var(--workshop-act-text)]">{t('startWork.notStarted')}</span>;
-    if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
-    if (session !== null && waitsForPerson(session)) return <SessionState session={session} workingSinceMs={null} nowMs={nowMs} />;
-    if (hasEnded(task) && !runsElsewhere(task, session)) {
-      return endedAtMs === null
-        ? <><Square /><span className="truncate">{t(isLeftFromBefore(task) ? 'startWork.stopped' : 'startWork.ended')}</span></>
-        : <Sentence mark={<Square />} text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
+    if (isStopping) return t('startWork.stopping');
+    if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
+    if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
+    if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;
+    if (task && hasEnded(task) && !runsElsewhere(task, session)) {
+      return endedAtMs === null ? t('startWork.stopped') : <Sentence text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
-    if (spell.doing === 'starts') return <Starting sinceMs={spell.sinceMs} nowMs={nowMs} />;
-    if (spell.doing === 'runs') return <span className="truncate">{t('startWork.runs')}</span>;
-    return session ? <SessionState session={session} workingSinceMs={spell.sinceMs} nowMs={nowMs} /> : <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{task.branch}</span>;
+    if (task && spell.doing === 'starts') return spell.sinceMs !== null && nowMs - spell.sinceMs >= LOADS_WITHIN_MS ? t('startWork.lookThere') : t('startWork.starting');
+    if (task && spell.doing === 'runs') return t('startWork.runs');
+    return session ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : <span className="font-terminal text-code">{task?.branch}</span>;
   };
-  return <span data-testid="work-task-state" className={LINE_CLASS}>{said()}</span>;
+  return <span data-testid="work-task-state" className={cn('block h-4 truncate text-label leading-label tabular-nums', ink)}>{said()}</span>;
 }

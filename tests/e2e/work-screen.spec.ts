@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { FIVE, monitorWorld, withSample } from "./monitor-sessions-fixture";
 import { inAtlas, stoppedTaskOf, taskOf, workRowOf, workRows } from "./work-screen-fixture";
-import { failOnConsoleNoise, openWorkStatus } from "./work-status-bridge";
+import { bridgeCalls, failOnConsoleNoise, openWorkStatus } from "./work-status-bridge";
 
 /**
  * Work in the smallest window, 1040 x 720, with the bridge stubbed: what only a drawn page can show.
@@ -36,7 +36,7 @@ async function expectSideBySide(page: Page, stage: Locator) {
 test.describe("Work at 1040 x 720", () => {
   failOnConsoleNoise();
 
-  test("a waiting task stands first with its whole question, a stopped one offers Continue, and nothing overlaps", async ({ page }) => {
+  test("a waiting task stands first with its question, a stopped one offers Continue, and nothing overlaps", async ({ page }) => {
     const nowMs = Date.now();
     const [works, asks, stopped] = withSample(FIVE.slice(0, 3).map(inAtlas), 502, { state: "waitingAnswer", question: QUESTION, subagents: [] });
     const world = monitorWorld(nowMs, [works!, asks!]);
@@ -44,13 +44,7 @@ test.describe("Work at 1040 x 720", () => {
     await expect(workRows(page)).toHaveCount(3);
 
     await page.getByTestId("work-new").click();
-    const first = workRows(page).first();
-    const question = first.getByTestId("running-ask-question");
-    await expect(question).toHaveText(QUESTION);
-    expect(await question.evaluate((words) => words.scrollHeight - words.clientHeight), "no line of the question is cut").toBeLessThanOrEqual(0);
-    const answer = first.getByTestId("running-ask-answer-there");
-    await expect(answer).toHaveText("Answer in its terminal");
-    await expectInWindow(answer, "the Answer button");
+    await expect(workRows(page).first().getByTestId("work-asked")).toHaveText(QUESTION);
     const box = page.getByTestId("work-box");
     await expectSideBySide(page, page.getByTestId("work-new-task"));
     await expectInWindow(box, "the box");
@@ -64,12 +58,51 @@ test.describe("Work at 1040 x 720", () => {
 
     await workRowOf(page, works!.name).getByRole("button").first().click();
     await expectSideBySide(page, page.getByTestId("work-task"));
-    const terminal = page.getByRole("tabpanel");
+    const terminal = page.getByTestId("work-agent");
     await expectInWindow(terminal, "the terminal");
     await expect(terminal.locator("canvas, .xterm-screen").first()).toBeVisible();
 
     await resting.getByRole("button").first().click();
     await expect(page.getByTestId("work-stopped-here")).toBeVisible();
     await expectInWindow(page.getByTestId("work-continue"), "the task's Continue");
+  });
+
+  test("one panel stands beside the agent at a time, by its button or its key", async ({ page }) => {
+    const nowMs = Date.now();
+    const works = inAtlas(FIVE[0]!);
+    const world = monitorWorld(nowMs, [works]);
+    await openWorkStatus(page, world.rows, world.activity, { ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works)] });
+    await workRows(page).first().getByRole("button").first().click();
+    await expect(page.getByTestId("work-list")).toBeVisible();
+    await expect(page.getByTestId("work-result")).toHaveCount(0);
+    await page.keyboard.press("Meta+Alt+KeyB");
+    await expect(page.getByTestId("work-result")).toBeVisible();
+    await expect(page.getByTestId("work-list")).toHaveCount(0);
+    await expectInWindow(page.getByTestId("work-result"), "the result");
+    await page.getByTestId("work-panel-result").click();
+    await expect(page.getByTestId("work-result")).toHaveCount(0);
+    expect((await boxOf(page.getByTestId("work-agent"))).left, "the agent has the whole width").toBeLessThanOrEqual(65);
+  });
+});
+
+test.describe("Work at 1440 x 900", () => {
+  failOnConsoleNoise();
+
+  test("draws the agent and a plain terminal beside it with graphics, and Control+B reaches the program", async ({ page }) => {
+    const nowMs = Date.now();
+    const works = inAtlas(FIVE[0]!);
+    const world = monitorWorld(nowMs, [works]);
+    const terminals = [{ id: "agent", kind: "claude" as const, isRunning: true, agent: { is: "running" as const } }, { id: "plain", kind: "shell" as const, isRunning: true, agent: null }];
+    await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, tasks: [taskOf(nowMs, works, { terminals })] });
+    await workRows(page).first().getByRole("button").first().click();
+    for (const place of ["work-agent", "work-terminals"]) await expect(page.getByTestId(place).locator("canvas").first()).toBeVisible();
+    const typed = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "terminal_write");
+    const before = (await typed()).length;
+    await page.keyboard.press("Control+KeyB");
+    await expect.poll(async () => (await typed()).length).toBe(before + 1);
+    await expect(page.getByTestId("work-list")).toBeVisible();
+    await page.keyboard.press("Meta+KeyB");
+    await expect(page.getByTestId("work-list")).toHaveCount(0);
+    expect((await typed()).length, "a panel's key is not typed").toBe(before + 1);
   });
 });

@@ -224,7 +224,8 @@ test.describe("Work", () => {
       await page.getByTestId("app-nav-rail-item-workStatus").click();
       const row = workRowOf(page, "Anthropic");
       await expect(row).toHaveAttribute("data-waits", "true");
-      await expect(row.getByTestId("running-ask-open-there")).toBeVisible();
+      await row.getByRole("button").first().click();
+      await expect(stage.getByTestId("running-ask-open-there")).toBeVisible();
       await expect(page.getByTestId("monitor-stop")).toHaveCount(0);
       await shot("work-card");
       await page.getByTestId("app-nav-rail-item-forYou").click();

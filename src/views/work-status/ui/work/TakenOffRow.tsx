@@ -11,7 +11,7 @@ export function TakenOffRow({ atMs, onPutBack, onGone }: { atMs: number; onPutBa
   const t = useTranslations('workStatus.startWork');
   useTimeout(onGone, { at: atMs + PUT_BACK_WITHIN_MS });
   return (
-    <li role="status" data-testid="work-taken-off" className="mx-2 mb-1.5 rounded-panel px-3 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">
+    <li role="status" data-testid="work-taken-off" className="px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">
       <p>{t('takenOff')}</p>
       <Button size="xs" variant="outline" data-testid="work-put-back" className="mt-2" onClick={onPutBack}>{t('putBack')}</Button>
     </li>

@@ -1,16 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
-import { agentTerminalOf, NEW_TASK, shownTerminalOf, stageContinues } from '../../model/work/work-desk';
+import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { ElsewhereStage } from './ElsewhereStage';
+import { useResultMarks, type TaskChanges } from './head/ResultMarks';
+import { NAME_CLASS, TaskHead } from './head/TaskHead';
+import { WaitingMark } from './head/WaitingMark';
+import { PanelButton } from './panels/PanelButton';
+import { usePanels } from './panels/use-panels';
+import { ResultPane } from './result/ResultPane';
 import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
@@ -20,12 +27,18 @@ import { agentDoingOf, inHeldOrder, runsElsewhere, waitsForPerson, workRowsOf, t
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
 
-/** Work: the tasks started here at the left, and the chosen one's terminals. */
+/** From the page's left edge, 64px right of the window's: the list's button over the list's right end, then the name. */
+const LIST_BUTTON_X = 212;
+const HEAD_X = 259;
+/** Nothing reads a task's folder yet, so nothing is said of it. */
+const CHANGES: TaskChanges | null = null;
+
+/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. */
 export default function WorkScreen({ monitor, notice, chooseRepository }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode }) {
   const t = useTranslations('workStatus.startWork');
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
-  const list = useRef<HTMLElement>(null);
+  const nameButton = useRef<HTMLButtonElement>(null);
   const { nowMs, reading, selected, go } = monitor;
 
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
@@ -38,10 +51,6 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   const root = lastLook?.root ?? monitor.root;
   useEffect(() => {
     if (!reading && state.tasks !== null) desk.keepLook({ order: work.rows.map(({ key }) => key), root: monitor.root });
-  });
-  const hueOf = (row: WorkRow) => row.session?.hue ?? (row.kind === 'task' ? desk.hueOf(row.key) : null);
-  useEffect(() => {
-    for (const row of work.rows) if (row.kind === 'task' && row.session) desk.keepHue(row.key, row.session.hue);
   });
   const doing = new Map(work.rows.flatMap((row) => (row.kind === 'task' ? [[row.key, agentDoingOf(row, state.begun, monitor)] as const] : [])));
   // Only a look of Monitor's tells it anything new: `nowMs` is its clock.
@@ -84,8 +93,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
   // What ended in the terminal the person is looking at is seen. Asked again on Monitor's clock, for the window that comes back to the front.
-  const isAgentInFront = shown?.kind === 'task' && shownTerminalOf(shown.task, state.shown)?.id === agentTerminalOf(shown.task)?.id;
-  const inView = isAgentInFront ? shown.session : null;
+  const inView = shown?.kind === 'task' ? shown.session : null;
   const unseenKey = inView?.agent.state === 'finished' ? inView.agent.seenKey : null;
   const { onSeen } = monitor.actions;
   useEffect(() => {
@@ -95,69 +103,109 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   const select = (session: ListRow | null) => {
     if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
   };
-  const open = (row: Extract<WorkRow, { kind: 'task' }>, terminal: string | null) => {
+  const open = (row: WorkRow) => {
+    if (row.kind === 'session') return select(row.session);
     followed.current = row.session?.key ?? null;
     desk.openTask(row.key);
     select(row.session);
-    if (terminal === null) return;
-    desk.showTerminal(row.key, terminal);
-    desk.terminal(terminal).focus();
+    const agent = agentTerminalOf(row.task);
+    if (agent) desk.terminal(agent.id).focus();
   };
 
+  const task = shown?.kind === 'task' ? shown.task : null;
+  const { open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null);
+  const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
+  const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
+  const marks = useResultMarks(ends, CHANGES);
+  const showsMarks = !stands.result;
+  const waiting = stands.list ? [] : work.rows.filter((row) => row.key !== chosen && waitsForPerson(row.session));
+  const longest = waiting[0];
+  // The key that leaves a terminal goes to the task's row, or to its name while the list is folded.
+  const leave = () => (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(chosen ?? '')}"]`) ?? nameButton.current)?.focus();
+
+  const columns = (
+    <>
+      <div className="absolute inset-y-0 flex items-center" style={{ left: LIST_BUTTON_X }}>
+        <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
+      </div>
+      <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: HEAD_X }}>
+        {task ? (
+          <TaskHead
+            key={task.id}
+            ref={nameButton}
+            task={task}
+            name={nameOf(shown!)}
+            isStopping={state.stopping.has(task.id)}
+            runsNothing={() => desk.runsNothing(task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id))}
+            onRename={(name) => desk.rename(task.id, name)}
+            onEnd={() => void desk.endTask(task.id)}
+            onTakeOff={() => desk.takeOff(task.id)}
+            onStay={() => {
+              const agent = agentTerminalOf(task);
+              if (agent) desk.terminal(agent.id).focus();
+            }}
+          />
+        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : null}
+        {longest && waitsForPerson(longest.session) ? <WaitingMark name={nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
+        <span className="flex-1" />
+        {task ? (
+          <PanelButton
+            ref={resultButtonRef}
+            panel="result"
+            isOpen={stands.result}
+            onPress={() => fold('result')}
+            said={showsMarks ? marks.map(({ said }) => said).join(', ') : undefined}
+            marks={showsMarks && marks.length > 0 ? <span className="motion-swap-in motion-reduce:[animation:none] flex items-center gap-3.5 whitespace-nowrap pl-2 pr-3.5 text-body leading-body">{marks.map(({ key, shown: mark }) => <span key={key} data-mark={key}>{mark}</span>)}</span> : null}
+          />
+        ) : null}
+      </div>
+    </>
+  );
+
   return (
-    <main id="main" data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
-      <PageHeaderBar frame="panes" title={t('screen')} meta={chooseRepository} />
+    <main id="main" data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+      <PageHeaderBar frame="panes" title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
-      <WorkList
-        ref={list}
-        monitor={monitor}
-        list={work}
-        chosen={chosen}
-        isNewShown={isShown && chosen === null}
-        inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}
-        continuesThere={shown?.kind === 'task' && stageContinues(shown.task, state.shown) ? shown.key : null}
-        state={state}
-        spellOf={spellOf}
-        repositoryOf={repositoryOf}
-        nameOf={nameOf}
-        hueOf={hueOf}
-        notice={notice}
-        onNew={() => {
-          setPresses(presses + 1);
-          desk.openTask(NEW_TASK);
-          select(null);
-        }}
-        onChoose={(row) => (row.kind === 'task' ? open(row, shownTerminalOf(row.task, state.shown)?.id ?? null) : select(row.session))}
-        onContinue={(task) => {
-          desk.openTask(task);
-          void desk.continueTask(task);
-        }}
-        onPutBack={desk.putBack}
-        onGone={(task) => void desk.forget(task)}
-        onAnswerThere={(row) => open(row, agentTerminalOf(row.task)?.id ?? null)}
-        onElsewhere={select}
-      />
-      {elsewhere ? (
-        <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
-      ) : shown?.kind === 'task' ? (
-        <TaskStage
-          key={shown.key}
-          task={shown.task}
-          name={nameOf(shown)}
-          hue={hueOf(shown)}
-          desk={desk}
-          state={state}
-          isListed={shown.session?.agent.isListed === true}
-          isElsewhere={runsElsewhere(shown.task, shown.session)}
-          nowMs={nowMs}
-          onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
-        />
-      ) : isShown ? (
-        // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
-        <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-canvas)] px-5">
-          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
-        </section>
-      ) : null}
+        {stands.list ? (
+          <WorkList
+            ref={listRef}
+            monitor={monitor}
+            list={work}
+            chosen={chosen}
+            isNewShown={isShown && chosen === null}
+            continuesThere={task && stageContinues(task) ? task.id : null}
+            state={state}
+            spellOf={spellOf}
+            repositoryOf={repositoryOf}
+            nameOf={nameOf}
+            notice={notice}
+            chooseRepository={chooseRepository}
+            onNew={() => {
+              setPresses(presses + 1);
+              desk.openTask(NEW_TASK);
+              select(null);
+            }}
+            onChoose={open}
+            onContinue={(id) => {
+              desk.openTask(id);
+              void desk.continueTask(id);
+            }}
+            onPutBack={desk.putBack}
+            onGone={(id) => void desk.forget(id)}
+            onElsewhere={select}
+          />
+        ) : null}
+        {elsewhere ? (
+          <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
+        ) : task && shown ? (
+          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onLeave={leave} />
+        ) : isShown ? (
+          // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
+          <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">
+            <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
+          </section>
+        ) : null}
+        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} /> : null}
       </div>
       <MonitorSpeech monitor={monitor} />
     </main>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownTerminalOf, stageContinues, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, stageContinues, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -47,14 +47,14 @@ describe('the desk', () => {
     expect([desk.numberOf('t1'), desk.numberOf('s1'), desk.numberOf('s3')]).toEqual([1, 1, 3]);
   });
 
-  it('shows and focuses a terminal the person opened, at the size of the one on show', async () => {
-    const { desk, link, listed, opened } = deskOver([startedTask]);
+  it('shows and focuses a terminal the person opened, at the size of the one in its place', async () => {
+    const { desk, link, listed, opened } = deskOver([{ ...startedTask, terminals: [claude, shell] }]);
     await desk.refresh();
     desk.openTask(startedTask.id);
-    listed.tasks = [{ ...startedTask, terminals: [claude, { ...shell, id: 't2' }] }];
+    listed.tasks = [{ ...startedTask, terminals: [claude, shell, { ...shell, id: 't2' }] }];
     await desk.openTerminal(startedTask.id);
     expect(link.openTerminal).toHaveBeenCalledWith(startedTask.id, { cols: 90, rows: 29 });
-    expect(shownTerminalOf(desk.read().tasks![0]!, desk.read().shown)?.id).toBe('t2');
+    expect(shownPlainOf(desk.read().tasks![0]!, desk.read().shown)?.id).toBe('t2');
     expect(opened.get('t2')!.focus).toHaveBeenCalledOnce();
   });
 
@@ -235,11 +235,14 @@ describe('ending and taking off', () => {
   });
 });
 
-it('leaves Continue to the stage only where that shows it: not beside a plain terminal in front', () => {
-  const [agent, shell] = [{ id: 'a', kind: 'claude', isRunning: false, agent: null }, { id: 's', kind: 'shell', isRunning: true, agent: null }] as const;
-  const ended: StartedTask = { ...startedTask, canContinue: true, terminals: [agent, shell] };
-  expect(stageContinues(ended, { [ended.id]: 'a' })).toBe(true);
-  expect(stageContinues(ended, { [ended.id]: 's' })).toBe(false);
-  expect(stageContinues({ ...ended, terminals: [] }, {})).toBe(true);
-  expect(stageContinues({ ...ended, canContinue: false }, {})).toBe(false);
+it('leaves Continue to the stage where the agent ended, whatever plain terminal stands beside it', () => {
+  const ended: StartedTask = { ...startedTask, canContinue: true, terminals: [{ ...claude, isRunning: false, agent: null }, shell] };
+  expect(stageContinues(ended)).toBe(true);
+  expect(stageContinues({ ...ended, terminals: [] })).toBe(true);
+  expect(stageContinues({ ...ended, canContinue: false })).toBe(false);
+});
+
+it('claims of a plain terminal only what is known: that it ended, never that a program runs in it', () => {
+  expect(programStateOf(shell)).toBe('unknown');
+  expect(programStateOf({ ...shell, isRunning: false })).toBe('finished');
 });

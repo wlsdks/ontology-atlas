@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -16,95 +17,100 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], onAnswerThere = vi.fn(), continuesThere: string | null = null) {
-  const monitor = monitorOf();
-  const claimFocus = vi.fn(() => true);
-  const list = (shown: WorkRow[], inFront: string | null = null) => (
+function drawList(rows: WorkRow[], continuesThere: string | null = null) {
+  const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
-        ref={null}
-        monitor={{ ...monitor, actions: { ...monitor.actions, claimFocus } }}
-        list={{ rows: shown, elsewhere: [] }}
+        ref={createRef()}
+        monitor={monitorOf()}
+        list={{ rows: shown, elsewhere }}
         chosen={null}
         isNewShown={false}
-        inFront={inFront}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', sinceMs: null })}
         repositoryOf={() => null}
         nameOf={(row) => row.key}
-        hueOf={() => null}
         notice={null}
+        chooseRepository={null}
         onNew={vi.fn()}
         onChoose={vi.fn()}
         onContinue={vi.fn()}
         onPutBack={vi.fn()}
         onGone={vi.fn()}
-        onAnswerThere={onAnswerThere}
         onElsewhere={vi.fn()}
       />
     </IntlProvider>
   );
   const { rerender } = render(list(rows));
-  return { show: (next: WorkRow[], inFront: string | null = null) => rerender(list(next, inFront)), onAnswerThere };
+  return { show: (next: WorkRow[], elsewhere?: ListRow[]) => rerender(list(next, elsewhere)) };
 }
 
-afterEach(cleanup);
+const rows = () => screen.getAllByTestId('work-row');
+const asks = (command: string | null) => waiting(1, { ...outside, step: command === null ? null : { step: { line: { words: [], full: command, description: null, scriptLines: null, kind: null } } } } as unknown as RunningAsk);
 
-it('never moves the focus to a request that arrives, though nothing else holds it', () => {
-  const { show } = drawList([taskRow(null)]);
-  show([{ kind: 'session', key: 'k2', session: waiting(2, atlas) }, taskRow(null)]);
-  expect(screen.getByTestId('running-ask-deny')).toBeVisible();
-  expect(document.body).toHaveFocus();
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
 });
 
-it('leads to the terminal Atlas holds, and only names one it does not', () => {
-  const { show, onAnswerThere } = drawList([taskRow(waiting(1, outside))]);
-  fireEvent.click(screen.getByTestId('running-ask-answer-there'));
-  expect(onAnswerThere).toHaveBeenCalledOnce();
-  show([taskRow(waiting(1, { ...outside, terminal: 'ghostty' } as RunningAsk))]);
-  expect(screen.queryByTestId('running-ask-answer-there')).toBeNull();
-  expect(screen.getByTestId('running-ask-where')).toHaveTextContent('Ghostty');
+it('writes the whole command a waiting agent asks about, and of a longer one only how long it is', () => {
+  const push = 'git push -u origin fix/session-list-config-homes';
+  const { show } = drawList([taskRow(asks(push))]);
+  expect(screen.getByTestId('work-asked-command')).toHaveTextContent(new RegExp(`^${push}$`));
+  const long = `curl ${'x'.repeat(200)}`;
+  show([taskRow(asks(long))]);
+  expect(screen.queryByTestId('work-asked-command')).toBeNull();
+  expect(screen.getByTestId('work-asked')).toHaveTextContent('205');
+  expect(screen.getByTestId('work-asked')).not.toHaveTextContent('curl');
 });
 
-it('asks nothing twice beside the terminal it is asked in, and asks in full again once that is left', () => {
-  const row = taskRow(waiting(1, outside));
-  const { show } = drawList([row]);
-  show([row], startedTask.id);
-  expect(screen.queryByText('Go on?')).toBeNull();
-  expect(screen.queryByTestId('running-ask-answer-there')).toBeNull();
-  show([row]);
-  expect(screen.getByText('Go on?')).toBeVisible();
+it('asks the question itself where no command is known, or where the last command is not what it asks about', () => {
+  const { show } = drawList([taskRow(asks(null))]);
+  expect(screen.getByTestId('work-asked')).toHaveTextContent('Go on?');
+  const asked = asks('ls');
+  show([taskRow(waiting(1, { ...asked.agent.ask, waitsFor: 'answer' } as RunningAsk))]);
+  expect(screen.getByTestId('work-asked')).toHaveTextContent('Go on?');
 });
 
-it('folds no card under a hand that is in the list', () => {
-  const row = taskRow(waiting(1, outside));
-  const { show } = drawList([row]);
-  fireEvent.pointerDown(screen.getByTestId('running-ask-answer-there'));
-  show([row], startedTask.id);
-  expect(screen.getByTestId('running-ask-answer-there')).toBeVisible();
+it('says a new state at once under the hand, while no row moves or changes its height', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(48);
+  const works = (key: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key }, session: null });
+  const asking = { ...works('b'), session: asks('ls') };
+  const { show } = drawList([works('a'), works('b')]);
+  fireEvent.pointerDown(rows()[1]!);
+  show([asking, works('a')]);
+  expect(rows().map((row) => row.dataset.glide)).toEqual(['a', 'b']);
+  expect(rows()[1]).toHaveAttribute('data-waits', 'true');
+  expect(rows()[1]!.style.height).toBe('48px');
+  expect(screen.queryByTestId('work-asked-command'), 'it grows only once the hand is gone').toBeNull();
   fireEvent.pointerLeave(screen.getByTestId('work-rows'));
-  expect(screen.queryByTestId('running-ask-answer-there')).toBeNull();
+  expect(rows().map((row) => row.dataset.glide)).toEqual(['b', 'a']);
+  expect(rows()[0]!.style.height).toBe('');
+  expect(screen.getByTestId('work-asked-command')).toHaveTextContent('ls');
 });
 
-it('says only where to answer when the question is not known', () => {
-  drawList([taskRow(waiting(1, { ...outside, question: null, waitsFor: 'answer' } as RunningAsk))]);
-  expect(screen.queryByTestId('running-ask-question')).toBeNull();
-  expect(screen.getByTestId('running-ask-answer-there')).toBeVisible();
+it('keeps an answered session in its place under the hand, saying what it does now', () => {
+  const session = waiting(2, atlas);
+  const { show } = drawList([{ kind: 'session', key: session.key, session }, taskRow(null)]);
+  fireEvent.pointerDown(rows()[0]!);
+  show([taskRow(null)], [{ ...session, ...sessionOf(2, { state: 'working' }) } as ListRow]);
+  expect(rows()[0]!.dataset.glide).toBe(session.key);
+  expect(rows()[0]).not.toHaveAttribute('data-waits');
+  fireEvent.pointerLeave(screen.getByTestId('work-rows'));
+  expect(rows()).toHaveLength(1);
 });
 
-it('marks what ended unseen and writes its name as strongly as a chosen one, unlike a resting one', () => {
+it('writes the name of what ended unseen as strongly as a chosen one, unlike a resting one', () => {
   const at = (state: RunningAgent['state']) => taskRow({ ...sessionOf(1, { state }), group: 'idle' } as ListRow);
   const name = () => screen.getByText(startedTask.id).className;
   const { show } = drawList([at('finished')]);
-  expect(screen.getByTestId('work-task-state').querySelector(':scope > .rounded-full'), 'a dot inside an inline part has no size').not.toBeNull();
   expect(name()).toContain('--color-text-primary');
   show([at('idle')]);
-  expect(screen.getByTestId('work-task-state').querySelector('.rounded-full')).toBeNull();
   expect(name()).toContain('--color-text-secondary');
 });
 
 it.each([[null, 1], [startedTask.id, 0]])('offers Continue in the row only where the stage does not (%s)', (continuesThere, times) => {
-  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, terminals: [], canContinue: true }, session: null }], vi.fn(), continuesThere);
+  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, terminals: [], canContinue: true }, session: null }], continuesThere);
   expect(screen.queryAllByTestId('work-row-continue')).toHaveLength(times);
 });

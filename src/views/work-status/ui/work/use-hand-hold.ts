@@ -10,13 +10,11 @@ export const RESTS_AFTER_MS = 2000;
  * keyboard is. After a press the pointer stays while the person types in a terminal, and a request must
  * still reach the top, so a pointer at rest holds nothing.
  */
-export function useHandHold(list: RefObject<HTMLElement | null>, report: (held: boolean) => void): boolean {
+export function useHandHold(list: RefObject<HTMLElement | null>): boolean {
   const [movedAtMs, setMovedAtMs] = useState<number | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
   const held = movedAtMs !== null || hasFocus;
   useTimeout(() => setMovedAtMs(null), movedAtMs === null ? null : { at: movedAtMs + RESTS_AFTER_MS });
-  useEffect(() => report(held), [report, held]);
-  useEffect(() => () => report(false), [report]);
   useEffect(() => {
     const element = list.current;
     if (!element) return;
