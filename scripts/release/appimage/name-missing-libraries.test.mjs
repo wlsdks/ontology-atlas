@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -28,7 +28,7 @@ function script(path, text) {
 }
 
 /** Runs an AppRun like linuxdeploy's over an app whose loader prints `loaderLines`. */
-function run(loaderLines, osRelease, dialogs = []) {
+function run(loaderLines, osRelease, dialogs = [], { env = {}, dialogExit = {} } = {}) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-appimage-"));
   folders.push(folder);
   mkdirSync(join(folder, "usr/bin"), { recursive: true });
@@ -36,15 +36,15 @@ function run(loaderLines, osRelease, dialogs = []) {
   for (const tool of TOOLS) symlinkSync(["/usr/bin", "/bin"].map((bin) => join(bin, tool)).find((path) => existsSync(path)), join(folder, "tools", tool));
   copyFileSync(HOOK, join(folder, "hook.sh"));
   writeFileSync(join(folder, "os-release"), osRelease);
-  script(join(folder, "usr/bin/ontology-atlas"), `[ -n "$LD_TRACE_LOADED_OBJECTS" ] || exit 9\ncat <<'LINES'\n${loaderLines.join("\n")}\nLINES`);
-  for (const dialog of dialogs) script(join(folder, "tools", dialog), `printf '%s\\n' "$@" > "${folder}/shown-${dialog}"`);
+  script(join(folder, "usr/bin/ontology-atlas"), `[ -n "$LD_TRACE_LOADED_OBJECTS" ] || exit 9\necho "$LD_PRELOAD" > "${folder}/preload"\ncat <<'LINES'\n${loaderLines.join("\n")}\nLINES`);
+  for (const dialog of dialogs) script(join(folder, "tools", dialog), `printf '%s\\n' "$@" > "${folder}/shown-${dialog}"\nexit ${dialogExit[dialog] ?? 0}`);
   script(join(folder, "AppRun"), `set -e\nthis_dir="$(cd "$(dirname "$0")" && pwd)"\nsource "$this_dir/hook.sh"\necho started`);
   const result = spawnSync(join(folder, "AppRun"), {
     encoding: "utf8",
-    env: { PATH: join(folder, "tools"), ATLAS_OS_RELEASE: join(folder, "os-release") },
+    env: { PATH: join(folder, "tools"), ATLAS_OS_RELEASE: join(folder, "os-release"), ATLAS_NVIDIA_DRIVER: join(folder, "no-driver"), ...env },
   });
-  const shown = (dialog) => spawnSync("cat", [join(folder, `shown-${dialog}`)], { encoding: "utf8" }).stdout;
-  return { ...result, shown };
+  const read = (name) => (existsSync(join(folder, name)) ? readFileSync(join(folder, name), "utf8") : "");
+  return { ...result, shown: (dialog) => read(`shown-${dialog}`), preload: read("preload").trim() };
 }
 
 test("starts the app without a word when the loader finds everything", () => {
@@ -83,4 +83,30 @@ test("shows somebody who opened an icon a window, in the first program the compu
   const { shown } = run([missing("libEGL.so.1")], UBUNTU, ["kdialog", "notify-send"]);
   assert.match(shown("kdialog"), /libEGL\.so\.1/);
   assert.equal(shown("notify-send"), "");
+});
+
+test("ends with the loader's code however the window was closed, and shows no second one", () => {
+  for (const zenity of [0, 1, 143]) {
+    const { status, shown } = run([missing("libEGL.so.1")], UBUNTU, ["zenity", "kdialog"], { dialogExit: { zenity } });
+    assert.equal(status, 127);
+    assert.equal(shown("kdialog"), "", `after exit ${zenity}`);
+  }
+});
+
+test("tries the next dialog when one lacks a library itself", () => {
+  const { status, shown } = run([missing("libharfbuzz.so.0")], UBUNTU, ["zenity", "kdialog"], { dialogExit: { zenity: 127 } });
+  assert.equal(status, 127);
+  assert.match(shown("kdialog"), /sudo apt install libharfbuzz0b/);
+});
+
+test("asks for libGLESv2 only where the web view opens it, and keeps what the person preloads", () => {
+  assert.equal(run([PRESENT], UBUNTU).preload, "libGLESv2.so.2");
+  assert.equal(run([PRESENT], UBUNTU, [], { env: { WEBKIT_DISABLE_DMABUF_RENDERER: "0" } }).preload, "libGLESv2.so.2");
+  assert.equal(run([PRESENT], UBUNTU, [], { env: { WEBKIT_DISABLE_DMABUF_RENDERER: "1" } }).preload, "");
+  assert.equal(run([PRESENT], UBUNTU, [], { env: { ATLAS_NVIDIA_DRIVER: "/" } }).preload, "");
+});
+
+test("does not stop the app for a preload of the person's that the loader only warns about", () => {
+  const stale = NO_GLES.replace("libGLESv2.so.2", "/opt/gone.so");
+  assert.equal(run([stale, PRESENT], UBUNTU).status, 0);
 });

@@ -792,9 +792,9 @@ jobs:
 
       # The .deb and .rpm install these with the app; the AppImage can meet a computer without them.
       - name: Require the AppImage to name a graphics library the computer lacks
-        if: matrix.format == 'AppImage'
         run: |
           set -euo pipefail
+          [[ "$FORMAT" == AppImage ]] || { echo "the $FORMAT depends on the packages that hold them"; exit 0; }
           app="$(realpath linux-upload/*.AppImage)"
           for library in libEGL.so.1 libGLESv2.so.2; do
             file="$(ldconfig -p | sed -n "s/^[[:space:]]*$library .*x86-64.* => //p" | head -n 1)"

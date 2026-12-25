@@ -968,6 +968,7 @@ const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
     ["Require the packages build-linux built", ["name", "env", "run"]],
     ["Install the package", ["name", "run"]],
     ["Launch the installed app and require the map to render", ["name", "run"]],
+    ["Require the AppImage to name a graphics library the computer lacks", ["name", "run"]],
     ["Check the installed MCP program", ["name", "env", "run"]],
   ],
   "sign-linux": [
@@ -1057,6 +1058,7 @@ function linuxBuildProblems(release: string): string[] {
 
   const repack = commentless(stepNamed(block, "Repack the AppImage to use the host's libwayland"));
   check(repack.includes("host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)") && repack.includes('rm "${appdirs[0]}/usr/lib/$library"'), "the repack does not remove the bundled libwayland client libraries");
+  check(repack.includes('install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"') && repack.includes(`[[ "$(grep -c '^source .*name-missing-libraries\\.sh"$' "$apprun")" == 1 ]]`), "the AppImage ends without a word when the computer lacks a library");
   check(repack.includes('"${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir'), "the repack does not use the pinned AppImage plugin");
   check(repack.includes('LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64"'), "the repack does not use the pinned runtime");
   check(repack.includes('[[ ! -e "$listing/squashfs-root/usr/lib/$library" ]]'), "the repacked AppImage is not checked for libwayland");
@@ -1111,6 +1113,8 @@ function linuxSmokeProblems(release: string): string[] {
   const mcp = stepNamed(block, "Check the installed MCP program");
   check(mcp.includes("MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}") && mcp.includes("sha256sum --check --strict"), "the installed MCP program is not compared with the bundle's");
   check(mcp.includes("node scripts/packaging/verify-mcp-binary.mjs"), "the installed MCP program is not started");
+  const lacking = stepNamed(block, "Require the AppImage to name a graphics library the computer lacks");
+  check(lacking.includes("for library in libEGL.so.1 libGLESv2.so.2; do") && lacking.includes('[[ "$code" == 127 ]]') && lacking.includes('grep -qx "$library" <<<"$said"'), "the smoke does not require the AppImage to name a missing library");
   return problems;
 }
 
@@ -1229,6 +1233,8 @@ describe("Linux release jobs", () => {
     ["the AppImage keeps its bundled libwayland", linuxBuildProblems, (s) => plant(s, 'rm "${appdirs[0]}/usr/lib/$library" ||', 'true ||')],
     ["the repack drops the pinned runtime", linuxBuildProblems, (s) => plant(s, 'LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \\\n', "\\\n")],
     ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],
+    ["the AppImage loses its library check", linuxBuildProblems, (s) => plant(s, 'install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"', "true")],
+    ["the smoke takes any end of the app for the message", linuxSmokeProblems, (s) => plant(s, '[[ "$code" == 127 ]]', '[[ "$code" != 0 ]]')],
     ["the AppImage Fedora cell is dropped", linuxSmokeProblems, (s) => plant(s, /          - format: AppImage\n            system: Fedora 45\n.*\n/, "")],
     ["a seeded tool check is swallowed with || true", linuxBuildProblems, (s) => plant(s, 'echo "$3  $2" | sha256sum --check --strict', 'echo "$3  $2" | sha256sum --check --strict || true')],
     ["the smoke launch step is skipped by an if", linuxSmokeProblems, (s) => plant(s, "      - name: Launch the installed app and require the map to render\n        run: |", "      - name: Launch the installed app and require the map to render\n        if: ${{ false }}\n        run: |")],

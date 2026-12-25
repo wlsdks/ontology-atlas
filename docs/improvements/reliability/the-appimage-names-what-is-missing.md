@@ -37,7 +37,8 @@ translates x64 code.
 
 ## What it can miss, and when to go back
 
-A graphics driver that is present but broken. The message is English only. On other systems it names
+A graphics driver that is present but broken. libGLESv2 is not asked for where the app runs without it
+(NVIDIA's driver, or the DMABUF renderer switched off). The message is English only. On other systems it names
 the files without a command. If it ever stops an app that would have run, remove its line from the
 build.
 
