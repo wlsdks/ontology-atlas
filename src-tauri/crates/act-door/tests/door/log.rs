@@ -143,6 +143,13 @@ fn the_next_atlas_has_a_receipt_of_every_request_in_its_log_and_does_none_again(
         let _full = FaultRun::under(&log_of(&data), 3, Fault::DiskFull);
         assert_eq!(endings(atlas.pressed(&cut_off)), ["done"]);
     }
+    let cut_short = atlas.offer(5, "add");
+    {
+        let _full = FaultRun::under(&log_of(&data), 2 * STEPS_OF_A_CHANGE + 1, Fault::DiskFull);
+        let told = endings(atlas.pressed(&cut_short));
+        assert_eq!(told[..3], ["done", "done", "cannot-record"]);
+    }
+    let of_another_act = json!({ "act": "probe_alone", "id": made["id"] });
     let effects = atlas.effects();
     let no_request = json!({ "act": "probe_act", "id": "00000000-0000-4000-8000-000000000000" });
     drop(atlas);
@@ -153,6 +160,8 @@ fn the_next_atlas_has_a_receipt_of_every_request_in_its_log_and_does_none_again(
         (&refused, "act-on-record"),
         (&unsure, "act-cut-off"),
         (&cut_off, "act-cut-off"),
+        (&cut_short, "act-cut-off"),
+        (&of_another_act, "offer-expired"),
         (&no_request, "offer-expired"),
     ] {
         assert_eq!(next.pressed(offer), Err(receipt), "[R-STATE-2] {offer}");

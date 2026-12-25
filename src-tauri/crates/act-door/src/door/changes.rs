@@ -163,7 +163,19 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
         let has_no_turn = || (!turn.is_held()).then_some(DoorCode::Busy);
         let outcome = match stopped.or_else(|| door.closing()).or_else(has_no_turn) {
             Some(code) => Outcome::last(offer, code),
-            None => make_one::<A, P>(door, turn, performer, Change { offer, n, by }, target, seen),
+            None => make_one::<A, P>(
+                door,
+                turn,
+                performer,
+                Change {
+                    offer,
+                    n,
+                    of: targets.len(),
+                    by,
+                },
+                target,
+                seen,
+            ),
         };
         stopped = outcome.stops_the_rest;
         tell(Step {

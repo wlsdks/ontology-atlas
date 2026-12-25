@@ -221,7 +221,7 @@ impl Door {
         // Not under the desk's lock, which nobody holds while a disk is asked.
         let found = self.desk().take(act, id, pressed_at);
         let found = match found {
-            Err(DoorCode::OfferExpired) => return Err(self.receipt_of(id)?.into()),
+            Err(DoorCode::OfferExpired) => return Err(self.receipt_of(act, id)?.into()),
             found => found?,
         };
         let answer = match found {
@@ -239,8 +239,8 @@ impl Door {
     }
 
     /// What is known of a request that is on the desk no more.
-    fn receipt_of(&self, id: OfferId) -> Result<DoorCode, Failure> {
-        let receipt = self.with_log(|log| Ok(log.receipt(id)))?;
+    fn receipt_of(&self, act: &str, id: OfferId) -> Result<DoorCode, Failure> {
+        let receipt = self.with_log(|log| Ok(log.receipt(act, id)))?;
         Ok(match receipt {
             Some(Receipt::Ended) => DoorCode::ActOnRecord,
             Some(Receipt::CannotTell) => DoorCode::ActCutOff,

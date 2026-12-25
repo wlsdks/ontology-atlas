@@ -182,7 +182,8 @@ One kind of act goes on where step 1 finds the disk full, and has one line after
   answer is kept for ten minutes after its press ended. An answer that was forgotten and an offer that
   ran out read the same, `offer-expired`, so its sentence never says that nothing was changed.
   A request that an earlier Atlas was pressed for reads otherwise, by what the log says of it:
-  `act-on-record` where each change it began has its ending, `act-cut-off` where nobody can tell.
+  `act-on-record` where each target of its offer has its ending, `act-cut-off` where one was never begun or
+  nobody can tell. Pressed under another act's name it reads `offer-expired`, as an offer that stands does.
 - **A press belongs to the door, not to its caller.** It runs on a blocking thread that goes on when the
   caller goes away (C6).
 - **Claims.** A press takes all the claims of its offer or none, and gives them back however it ends, a
@@ -566,9 +567,11 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 **Built by S10, slice A:** `acts.log` in app data, readable by the person only. A change has two lines:
 
 ```
-{"v":1,"at":1798100725247,"id":"fe13…","n":0,"act":"work_status_cleanup","will":{"branch":"feat/1"}}
+{"v":1,"at":1798100725247,"id":"fe13…","n":0,"act":"work_status_cleanup","of":1,"will":{"branch":"feat/1"}}
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
+
+`of` says how many targets the offer had, so that a press cut short between two of them is not read as one that ended.
 
 An act a rule began, and no press, has `"by":"rule"` on its lines, and one that a proof of the judge began
 (`Door::by_proof`) has `"by":"judge"`; a line without `by` is a person's. When a start cuts the log, the lines a judge

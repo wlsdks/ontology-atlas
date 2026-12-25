@@ -39,9 +39,9 @@ fn an_act_is_offered_pressed_and_logged_before_and_after() {
     assert_eq!(
         json!(lines),
         json!([
-            { "v": 1, "id": id, "n": 0, "act": "probe_act", "will": { "n": 0, "saw": 0 } },
+            { "v": 1, "id": id, "n": 0, "act": "probe_act", "of": 2, "will": { "n": 0, "saw": 0 } },
             { "v": 1, "id": id, "n": 0, "became": "done" },
-            { "v": 1, "id": id, "n": 1, "act": "probe_act", "will": { "n": 1, "saw": 0 } },
+            { "v": 1, "id": id, "n": 1, "act": "probe_act", "of": 2, "will": { "n": 1, "saw": 0 } },
             { "v": 1, "id": id, "n": 1, "became": "done" },
         ])
     );
