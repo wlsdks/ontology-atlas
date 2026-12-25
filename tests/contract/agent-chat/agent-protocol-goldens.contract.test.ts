@@ -372,7 +372,7 @@ describe('the goldens of the agent protocol are what the page client says and re
   });
 
   it.each([
-    ['the app\'s line reader', 'src-tauri/crates/agent-hosting/src/acp/session/bounded_line.rs', 'MAX_LINE_BYTES'],
+    ['the app\'s line reader', 'src-tauri/crates/agent-setup/src/bounded_line.rs', 'MAX_LINE_BYTES'],
     ['the Rust types', 'src-tauri/crates/agent-protocol/src/limits.rs', 'LONGEST_LINE_BYTES'],
   ])('drops a line at the length %s does', (_whose, file, name) => {
     const factors = new RegExp(`const ${name}: usize = ([\\d* ]+);`, 'u').exec(readFileSync(path.join(process.cwd(), file), 'utf8'))?.[1];

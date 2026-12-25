@@ -62,7 +62,7 @@ export function DetailsDialog({ entry, open, remove, onClose }: {
       </dl>
       {/*
         Starting a chat makes a folder for the agent and links Codex's own credential file into it
-        (`link_credentials`, `src-tauri/crates/agent-hosting/src/acp/isolation.rs`), so the screen a chat starts from says so.
+        (`link_credentials`, `src-tauri/crates/agent-setup/src/isolation.rs`), so the screen a chat starts from says so.
       */}
       {chats ? (
         <p data-testid="app-settings-runtimes-disk-note" className={cn('mt-5 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]', RULE)}>

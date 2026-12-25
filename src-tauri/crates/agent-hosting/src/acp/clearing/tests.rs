@@ -1,5 +1,6 @@
 use super::*;
-use crate::acp::install::adapter::CacheCheck;
+use agent_setup::install::adapter::CacheCheck;
+use agent_setup::isolation::NotRemoved;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -218,16 +219,17 @@ fn a_failure_keeps_its_kind() {
 #[cfg(unix)]
 #[test]
 fn a_waiting_sign_in_ends_before_the_first_deletion() {
-    use crate::acp::isolation::{TEST_ATTEMPTS, sign_in_is_running, sign_in_isolated};
-    let _one = TEST_ATTEMPTS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    use agent_setup::isolation::{SignInPress, SignInWay, sign_in_is_running};
     let base = crate::test_folder::TestFolder::new("clear-sign-in");
     let (cli, folder) = (base.join("claude"), base.join("claude-acp"));
     test_git_settings::write_stand_in(&cli, "exec /bin/sleep 30");
     std::fs::create_dir_all(&folder).unwrap();
     std::thread::scope(|scope| {
-        let attempt = scope.spawn(|| sign_in_isolated(&cli, &folder, "/bin"));
+        let attempt = scope.spawn(|| {
+            SignInPress::now(&folder)
+                .begin(&cli, SignInWay::Plan, "/bin")?
+                .wait()
+        });
         while !sign_in_is_running(&folder) {
             assert!(!attempt.is_finished(), "the sign-in never waited");
             std::thread::yield_now();
@@ -269,7 +271,7 @@ fn the_sign_in_is_held_while_it_is_deleted() {
 #[cfg(unix)]
 #[test]
 fn no_question_to_claude_runs_while_its_login_is_deleted() {
-    use crate::acp::isolation::ClaudeFolder;
+    use agent_setup::isolation::ClaudeFolder;
     let base = crate::test_folder::TestFolder::new("clear-questions");
     let (cli, folder) = (
         base.join("claude"),

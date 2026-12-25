@@ -40,7 +40,7 @@ fn a_file_or_folder_named_for_a_kind_is_named() {
     }
     let right = [
         "crates/vault-edit/src/new_node.rs",
-        "crates/agent-hosting/src/acp/install/node/older.rs",
+        "crates/agent-setup/src/install/node/older.rs",
         "crates/granted-vault/src/operations/generated_types_tests.rs",
         "src/words_in_common.rs",
     ];
@@ -357,7 +357,7 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
         ),
         (review, "use model_calls::secrets;", "model_calls::secrets"),
         (
-            "crates/agent-hosting/src/connectors.rs",
+            "crates/agent-setup/src/connectors.rs",
             "use model_calls::requests::registry;",
             "model_calls::requests::registry",
         ),
@@ -378,13 +378,15 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
 }
 
 /// A root of the app that lends as `src/lib.rs` does.
-const LENDS: &str = "use agent_hosting::{acp, connectors}; use granted_vault as vault;
+const LENDS: &str =
+    "use agent_hosting::acp; use ::agent_setup::connectors; use granted_vault as vault;
     use vault_agent::llm; use ::vault_screens::open_vault; use ::workarounds;
     use git_calls::repo::find_repo_root; use machine_calls::home; mod app_shell;";
 
 fn areas() -> BTreeSet<String> {
     let names = [
         "agent_hosting",
+        "agent_setup",
         "automations",
         "connected_code",
         "document_recheck",
@@ -399,6 +401,28 @@ fn areas() -> BTreeSet<String> {
         "workarounds",
     ];
     names.map(String::from).into()
+}
+
+#[test]
+fn what_the_root_takes_for_itself_no_other_file_names() {
+    let root = "use ::agent_setup::{isolation, launch};\nuse granted_vault as vault;";
+    let of =
+        |place: &str, text: &str| front_doors::beside_the_root(&[planted_file(place, text)], root);
+    for text in [
+        "fn f() { crate::isolation::stop_sign_in() }",
+        "use crate::launch::npx_cache;",
+        "use super::super::isolation::{self, stop_sign_in};",
+    ] {
+        assert_eq!(of("src/app_shell/tray.rs", text).len(), 1, "{text}");
+        assert_eq!(of("src/lib.rs", text), NONE);
+    }
+    for text in [
+        "fn f() { crate::vault::launch::initialize() }",
+        "mod launch; fn f() { launch::now() }",
+        "fn f() { crate::app_shell::launch::now() }",
+    ] {
+        assert_eq!(of("src/app_shell/tray.rs", text), NONE, "{text}");
+    }
 }
 
 #[test]

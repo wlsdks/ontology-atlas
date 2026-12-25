@@ -328,7 +328,7 @@ fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
 fn a_program_that_never_reads_ends_while_a_line_waits_at_its_pipe() {
     let mut program = std::process::Command::new("/bin/sleep");
     program.arg("600").stdin(Stdio::piped());
-    let (mut agent, key) = super::agent_process::start(&mut program).unwrap();
+    let (mut agent, key) = agent_setup::agent_process::start(&mut program).unwrap();
     let stdin = agent.stdin.take().expect("the agent's stdin");
     let sessions = Arc::new(AcpSessions::default());
     let vault = PathBuf::from("/vault-unread");
@@ -345,9 +345,9 @@ fn a_program_that_never_reads_ends_while_a_line_waits_at_its_pipe() {
     let begun = Instant::now();
     // As the app does: whoever watches the program collects it.
     let watcher = std::thread::spawn(move || {
-        tauri::async_runtime::block_on(super::agent_process::wait_tree(agent, key))
+        tauri::async_runtime::block_on(agent_setup::agent_process::wait_tree(agent, key))
     });
-    assert_eq!(super::agent_process::terminate_tree(key), Ok(()));
+    assert_eq!(agent_setup::agent_process::terminate_tree(key), Ok(()));
     let _ = watcher.join();
     sent.join().unwrap().unwrap_err();
     assert!(
@@ -824,7 +824,7 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
     drop(sessions.orphan_window("main", PageGone::Reloaded));
     let mut agent = Command::new("/bin/sleep");
     agent.arg("60");
-    let (child, key) = acp::session::agent_process::start(&mut agent).expect("the agent starts");
+    let (child, key) = agent_setup::agent_process::start(&mut agent).expect("the agent starts");
     let registered = sessions.insert_session(
         "started".to_string(),
         registry::NewSession {

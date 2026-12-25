@@ -2,9 +2,9 @@
 //! chain of known read-only programs whose every path stays inside the code folder or the vault
 //! and names nothing the one-file rule would ask about. Anything it cannot read for certain asks.
 
+use confined_files::composed_name;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
-use vault_document::nfc;
 
 use super::placement::{
     is_hidden_or_control, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
@@ -710,7 +710,7 @@ fn may_match(pattern: &str, name: &str) -> bool {
     }
     let as_letters = |text: &str| text.bytes().map(char::from).collect::<String>();
     matches_letters(pattern.chars(), name.chars())
-        || matches_letters(nfc(pattern).chars(), nfc(name).chars())
+        || matches_letters(composed_name(pattern).chars(), composed_name(name).chars())
         || matches_letters(as_letters(pattern).chars(), as_letters(name).chars())
 }
 

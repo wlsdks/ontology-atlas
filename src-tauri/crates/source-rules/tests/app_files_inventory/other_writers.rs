@@ -45,10 +45,10 @@ pub const PASSES_ON: [&str; 89] = [
     "confined_files::write_plan::apply_with_rollback",
     "hardened_git::index_copy::IndexCopy::to_be_written",
     "hardened_git::index_copy::OpenIndex::write_to",
-    "agent_hosting::acp::install::node::download_with_progress",
-    "agent_hosting::acp::install::setup::effects::AppEffects::download",
-    "agent_hosting::acp::isolation::keep_settings",
-    "agent_hosting::acp::isolation::link_credentials",
+    "agent_setup::install::node::download_with_progress",
+    "agent_setup::install::setup::effects::AppEffects::download",
+    "agent_setup::isolation::keep_settings",
+    "agent_setup::isolation::link_credentials",
     "vault_agent::agent_setup::stable_copy::fill_temp",
     "vault_agent::agent_setup::stable_copy::replace",
     "vault_agent::agent_setup::stable_copy::write_then_rename",
@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 89] = [
 /// chose the place of, or none.
 pub const NO_APP_FILE: [(&str, &str); 51] = [
     (
-        "agent_hosting::acp::install::node::older::a_program_runs_from",
+        "agent_setup::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
     ),
     (
@@ -127,7 +127,7 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "notes, from an agent",
     ),
     (
-        "agent_hosting::acp::isolation::current_login::ClaudeFolder::signed_in_everywhere",
+        "agent_setup::isolation::current_login::ClaudeFolder::signed_in_everywhere",
         "an empty folder, for one question and removed at once",
     ),
     (

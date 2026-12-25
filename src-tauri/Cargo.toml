@@ -103,6 +103,7 @@ members = [
   "crates/agent-harness",
   "crates/vault-agent",
   "crates/workarounds",
+  "crates/agent-setup",
   "crates/agent-hosting",
   "crates/vault-screens",
   "crates/automations",
@@ -192,7 +193,8 @@ ts-rs = "12.0.1"
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder", features = ["one-build"] }
 # Conversations whose programs a test speaks for, and no keychain. No build that ships has them
-# (`crates/agent-hosting/src/acp/isolation/keychain.rs`).
+# (`crates/agent-setup/src/isolation/keychain.rs`).
+agent-setup = { path = "crates/agent-setup", features = ["test-hooks"] }
 agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
 workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
@@ -356,7 +358,9 @@ agent-harness = { path = "crates/agent-harness" }
 vault-agent = { path = "crates/vault-agent" }
 # The count of a repository's workarounds and the worktrees their fixes are made in.
 workarounds = { path = "crates/workarounds" }
-# The agent programs Atlas hosts and the servers they are handed: `lib.rs` names its two modules.
+# Having an agent program ready, with the servers it is handed; the root alone names it.
+agent-setup = { path = "crates/agent-setup" }
+# The conversations with the agent programs Atlas hosts: `lib.rs` names its one module.
 agent-hosting = { path = "crates/agent-hosting" }
 # The open folder's answers and saves, a raw source's text and the organization folder: `lib.rs` names its
 # four modules.

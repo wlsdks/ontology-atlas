@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use turn_judge::Asking;
 
-use crate::acp::launch::codex_config::AtlasServers;
-use crate::acp::launch::settings_file::{self, Unreadable};
+use agent_setup::launch::codex_config::AtlasServers;
+use agent_setup::launch::settings_file::{self, Unreadable};
 
 /// Where Claude Code takes allows from: what a person allowed "and don't ask again for", which it writes
 /// itself, and the repository's own, which it goes by in a folder it trusts.

@@ -12,8 +12,6 @@ use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncRead, BufReader};
 use turn_engine::{Asking, FromProgram, ProgramEnd, ProgramLines};
 
-use super::agent_process::{Tree, kill_tree, terminate_tree, wait_tree};
-use super::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
 use super::fix_scope::FixAgentStart;
 use super::registry::HeldBy;
 use super::start::{self, Started};
@@ -21,8 +19,10 @@ use super::stream::{
     DEAD_SESSION_LOG_LINES, LAST_LINES_WAIT, acp_line_text, clip_for_log, log_exit,
 };
 use super::{AcpSessions, SEND_DEADLINE};
-use crate::acp::launch::codex_config::VaultServer;
-use crate::connectors::secrets::resolve_secret_refs;
+use agent_setup::agent_process::{Tree, kill_tree, terminate_tree, wait_tree};
+use agent_setup::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
+use agent_setup::connectors::secrets::resolve_secret_refs;
+use agent_setup::launch::codex_config::VaultServer;
 use command_pool::run_blocking;
 
 pub struct ProgramAsked {

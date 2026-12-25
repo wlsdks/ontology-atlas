@@ -19,6 +19,9 @@ use crate::tree_names::File;
 /// What a crate opens for the root alone.
 const BEHIND: [&str; 4] = ["commands", "launch", "operations", "reads"];
 pub const ROOT: &str = "src/lib.rs";
+/// The crates only the root names anything of. This one deletes sign-ins and reads the secrets of the
+/// connected tools: `agent-hosting` asks it for the first while it holds the conversations.
+const FOR_THE_ROOT: [&str; 1] = ["agent_setup"];
 /// The one crate that names the HTTP client.
 const NETWORK: &str = "crates/model-calls/src/";
 /// The one file of the app that names the client's builder, to hold the updater plugin to the same client.
@@ -28,7 +31,7 @@ const MODEL_CALLS: &str = "model_calls";
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it.
 const TAKEN_BY_CRATES: [(&str, &[&str]); 5] = [
-    ("agent-hosting", &["fetch", "http", "secrets"]),
+    ("agent-setup", &["fetch", "http", "secrets"]),
     (
         "git-history",
         &["chat", "fetch", "http", "llm_audit", "requests", "verify"],
@@ -96,6 +99,35 @@ pub fn offences(files: &[File], lent: &BTreeSet<String>) -> Vec<String> {
         })
     });
     past.chain(hidden).collect()
+}
+
+/// A file of the app beside the root that names what the root takes of a crate `FOR_THE_ROOT`.
+pub fn beside_the_root(files: &[File], root: &str) -> Vec<String> {
+    let root = syn::parse_file(root).expect("the root parses");
+    let own: BTreeSet<String> = app_crate::passed_on(&root.items)
+        .into_iter()
+        .filter(|(_, from)| from.starts_with("::") && FOR_THE_ROOT.contains(&&from[2..]))
+        .map(|(name, _)| name)
+        .collect();
+    files
+        .iter()
+        .filter(|file| file.place.starts_with("src/") && file.place != ROOT)
+        .flat_map(|file| {
+            let asked = file.paths.iter().filter_map(|path| {
+                let is_start = |part: &&String| matches!(part.as_str(), "crate" | "super");
+                let starts = path.iter().take_while(is_start).count();
+                path.get(starts).filter(|name| starts > 0 && own.contains(*name))
+            });
+            let asked: BTreeSet<&String> = asked.collect();
+            asked.into_iter().map(|name| {
+                format!(
+                    "[T24] `{}` names `{name}`, which `lib.rs` takes for itself: let the root hand in what \
+                     you need of it",
+                    file.place
+                )
+            })
+        })
+        .collect()
 }
 
 /// Whether `file` renames `door` or takes everything in it.

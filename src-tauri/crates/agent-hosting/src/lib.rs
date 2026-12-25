@@ -1,10 +1,9 @@
-//! The agent programs Atlas hosts and the servers they are handed. `acp` finds, installs, signs in and
-//! starts the programs, answers what they ask and holds the conversations with them; `connectors` finds
-//! the servers in the person's own agent settings and keeps their secrets.
+//! Speaking with the agent programs Atlas hosts: `acp` starts them, answers what they ask and holds the
+//! conversations with them. `agent-setup` has them ready.
 #![deny(unsafe_code)]
 #![expect(
     clippy::disallowed_types,
-    reason = "it starts the agent programs, npm and the browser of a sign-in"
+    reason = "it starts the agent programs, and reads what they say"
 )]
 #![cfg_attr(
     test,
@@ -20,4 +19,3 @@ use ::test_folder;
 use test_git_settings as _;
 
 pub mod acp;
-pub mod connectors;

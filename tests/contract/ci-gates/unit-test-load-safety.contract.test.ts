@@ -391,7 +391,7 @@ const KNOWN_UNTOLD: Readonly<Record<string, { count: number; starts: string }>> 
   "tests/contract/release/release-asset-paths.contract.test.ts": { count: 2, starts: "a temporary folder" },
   "tests/differential/support/source-snapshot.mjs": { count: 1, starts: "a case's copy in a temporary folder" },
   "tests/differential/support/vault-fixtures.mjs": { count: 1, starts: "a case's copy in a temporary folder" },
-  "tests/helpers/read-acp-rust.ts": { count: 1, starts: "src-tauri/crates/agent-hosting/src/acp" },
+  "tests/helpers/read-acp-rust.ts": { count: 1, starts: "the src folders of agent-setup and agent-hosting" },
   "tests/helpers/translation-reads.ts": { count: 1, starts: "a route folder" },
 };
 

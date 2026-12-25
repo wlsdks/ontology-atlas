@@ -1,5 +1,5 @@
 /**
- * Bridge over `src-tauri/crates/agent-hosting/src/connectors/secrets.rs`. A token only travels down: no command returns a
+ * Bridge over `src-tauri/crates/agent-setup/src/connectors/secrets.rs`. A token only travels down: no command returns a
  * stored value (a Rust source test pins it). The `session/new` line carries a reference that Rust
  * swaps for the value in `acp_send`, so the WebView never holds the token. Without Tauri every
  * wrapper returns `null`.
@@ -8,7 +8,7 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 
 /**
- * Must equal `SECRET_REF_KEY` in `src-tauri/crates/agent-hosting/src/connectors/secrets.rs` (a parity contract checks);
+ * Must equal `SECRET_REF_KEY` in `src-tauri/crates/agent-setup/src/connectors/secrets.rs` (a parity contract checks);
  * a drift would send the reference itself to the agent as the token.
  */
 export const ACP_SECRET_REF_KEY = '__atlasSecretRef';

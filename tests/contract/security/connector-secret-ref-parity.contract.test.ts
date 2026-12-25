@@ -22,7 +22,7 @@ import { ACP_SECRET_REF_KEY } from '@/shared/lib/connectors/tauri-connector-secr
  */
 
 const rust = readFileSync(
-  join(process.cwd(), 'src-tauri/crates/agent-hosting/src/connectors/secrets.rs'),
+  join(process.cwd(), 'src-tauri/crates/agent-setup/src/connectors/secrets.rs'),
   'utf-8',
 );
 

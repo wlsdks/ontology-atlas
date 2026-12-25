@@ -793,7 +793,7 @@ start at once. S32 was dropped.
 | Does | the grant goes under its search index; *Git review* and *work screen* part into about five crates. Each part states what it was `cut_from`, and by that opens no edge its area did not have (R17, [layers.md](layers.md) 4.4) |
 | Needs | the crate has left (S39, S40) |
 | Failed before | one line changed in *Git review* compiled 58,565 lines with tests |
-| Stands today | *Git review* is five crates, *work screen* seven, `granted-vault` two. The largest crate left is `agent-hosting`, which this slice did not name |
+| Stands today | *Git review* is five crates, *work screen* seven, `granted-vault` and `agent-hosting` two each |
 | Rollback | last in, first out |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -1667,3 +1667,7 @@ pass the door (S10).
   - The checks found two gaps that no test of the app would show: a release of version fields alone would have run every Rust job, and a
     crate that reads a file of the crate beside it was not tested when that file changed.
   - `agent-hosting` stands just over the size at which a crate takes no new file (layers.md 4.4). It is cut next, and the rule comes with that cut.
+- 2026-12-26: `agent-hosting`, 30,477 lines with its tests, is two crates: `agent-setup` has an agent program ready, `agent-hosting`
+  speaks with it.
+  - Remove and Reconnect stand above both, as they end conversations and then delete. The lead weighed a port that the root fills
+    and refused it: it would have had one real implementation, and a forgotten line of the root would have failed only at the press.
