@@ -205,7 +205,7 @@ test("a server on two ports is one row, and its question names both and stops on
   await expect(vite).toContainText("440024678");
   await stopButton(vite).click();
   await expect(question(page)).toContainText("Stop the server on :4400, :24678?");
-  await expect(question(page)).toContainText("Session 2 keeps working.");
+  await expect(question(page)).toContainText("The session keeps working and may start it again.");
   await setStop(page, { kind: "not-stopped", code: "server-changed" });
   await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();

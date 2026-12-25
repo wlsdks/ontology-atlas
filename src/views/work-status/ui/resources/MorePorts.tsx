@@ -6,7 +6,7 @@ export function MorePorts({ ports }: { ports: readonly number[] }) {
   if (ports.length === 0) return null;
   const all = ports.join(' ');
   return (
-    <span title={all} data-testid="monitor-more-ports" className="font-sans text-label font-normal text-[color:var(--color-text-secondary)]">
+    <span title={all} data-testid="monitor-more-ports" className="font-sans text-label font-normal">
       <span aria-hidden>{t('morePorts', { count: ports.length })}</span>
       <span className="sr-only">{all}</span>
     </span>

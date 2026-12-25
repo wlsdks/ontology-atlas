@@ -61,7 +61,7 @@ export const everyKind = (): PortRow[] => [
   ...apps(),
 ];
 
-/** Three servers of sessions, one of them on two ports, so every row is low. */
+/** Three servers of sessions, one of them on two ports. */
 export const sessionServers = (): PortRow[] => [
   sessionPort(5173, 504, 12, { script: "vite.js", folder: ["main-5"] }),
   sessionPort(5174, 504, 13, { script: "vite.js", folder: ["main-5", "web"], startedAt: minutesAgo(12) }),
