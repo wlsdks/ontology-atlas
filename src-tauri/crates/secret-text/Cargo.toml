@@ -14,5 +14,9 @@ domain = "shared"
 [lib]
 doctest = false
 
+[dev-dependencies]
+# Puts a token between random pieces of a command, a file or a patch.
+proptest = "1"
+
 [lints]
 workspace = true

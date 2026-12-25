@@ -29,6 +29,11 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+vi.mock('@tauri-apps/api/core', async (original) => ({
+  ...await original<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
+
 vi.mock('use-intl', () => {
   const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key);
   return { useLocale: () => 'en', useTranslations: () => Object.assign(t, { rich: t }) };
@@ -77,6 +82,9 @@ vi.mock('@/entities/vault-session', async (original) => {
 
 import { workRuns } from '@/features/work-run';
 
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
+import { writeRule } from '@/tests/helpers/write-rule-stand-in';
+
 import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
 
 import { keptPanels } from '../model/kept-panels';
@@ -93,12 +101,12 @@ function replyTo(method: string, result: unknown) {
 }
 
 /** Answers the newest `initialize` and `session/new` the panel sent, as an agent starting up. */
-async function agentStarts(count: number) {
+async function agentStarts(count: number, becomes: 'ready' | 'thinking' = 'ready') {
   await waitFor(() => expect(sentOf('initialize')).toHaveLength(count));
   replyTo('initialize', { protocolVersion: 1 });
   await waitFor(() => expect(sentOf('session/new')).toHaveLength(count));
   replyTo('session/new', { sessionId: `s-${count}` });
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', becomes));
 }
 
 function renderMapConversation(props: { openingRequest?: { text: string; nonce: number } } = {}) {
@@ -126,6 +134,7 @@ afterEach(() => {
   bridge.listener = null;
   vault.uncovered = null;
   vault.unreadable = false;
+  writeRule.reset();
 });
 
 describe('the map conversation maps the rest of the code from one press', () => {
@@ -164,6 +173,27 @@ describe('the map conversation maps the rest of the code from one press', () => 
     await waitFor(() => expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'stopped'));
     expect(keptPanels.read()[0]?.busy).toBe(false);
     expect(folderHolder(`library:${FOLDER}:claude-acp`, FOLDER)).toBeNull();
+  });
+
+  it('runs on while every write asks, also where its agent must begin anew first', async () => {
+    writeAskBeforeEveryWrite(true);
+    vault.uncovered = 96;
+    renderMapConversation();
+    await agentStarts(1);
+    fireEvent.click(await screen.findByTestId('mapping-run-action'));
+    await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
+    writeRule.keptAllow = 'goes-unasked';
+    await agentStarts(2);
+    await waitFor(() => expect(sentOf('initialize')).toHaveLength(3));
+    writeRule.keptAllow = 'none';
+    await agentStarts(3, 'thinking');
+    await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
+    expect(keptPanels.read()[0]?.busy).toBe(true);
+    vault.uncovered = 72;
+    replyTo('session/prompt', { stopReason: 'end_turn' });
+    await agentStarts(4, 'thinking');
+    await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(2));
+    act(() => workRuns.stopRun(`mapping:${FOLDER}`));
   });
 
   it('gives its place to a permission card, and stands again once the card is answered', async () => {

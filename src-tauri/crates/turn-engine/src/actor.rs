@@ -156,6 +156,12 @@ impl ConversationHandle {
         self.tell(|told| Command::ChooseMode(mode, told)).await
     }
 
+    /// The program keeps an allow in a file and was not told to ask about it: it ends, as where every write
+    /// is to ask and it was given one in this conversation.
+    pub async fn end_for_kept_allow(&self) -> Result<(), Gone> {
+        self.tell(Command::EndForKeptAllow).await
+    }
+
     async fn tell<T>(
         &self,
         command: impl FnOnce(oneshot::Sender<T>) -> Command,

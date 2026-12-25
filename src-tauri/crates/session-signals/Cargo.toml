@@ -1,0 +1,27 @@
+[package]
+name = "session-signals"
+version = "0.1.0"
+description = "When to ask Claude Code for its session list: as soon as a session's state changes, and hardly ever while none does"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# Where a folder behind a link really lies: two settings folders can share one.
+confined-files = { path = "../confined-files" }
+# What tells of a change without asking for one; the copy the app's own watchers link.
+notify = "9"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

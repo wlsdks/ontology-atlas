@@ -153,11 +153,13 @@ export async function prepareAcpAdapter(
  * `vaultServerAsks`: the session will be given Atlas's server with its own question before a write
  * on, so the program need not ask too. Saying so for a session that gets no such server keeps Codex
  * from opening it.
+ *
+ * `asksEveryWrite`: the setting, by which the program is told to ask about what a file lets it do.
  */
 export async function startAcpSession(
   runtimeId: string,
   cwd: string,
-  { fixId = null, vaultServerAsks = false }: { fixId?: string | null; vaultServerAsks?: boolean } = {},
+  { fixId = null, vaultServerAsks = false, asksEveryWrite = false }: { fixId?: string | null; vaultServerAsks?: boolean; asksEveryWrite?: boolean } = {},
 ): Promise<string | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
@@ -165,7 +167,7 @@ export async function startAcpSession(
   const onEvent = new Channel<AcpStreamEvent>((event) => deliver(stream, event));
   let sessionId: string;
   try {
-    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, vaultServerAsks, onEvent });
+    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, vaultServerAsks, asksEveryWrite, onEvent });
   } catch (error) {
     closeStream(stream);
     throw error;
