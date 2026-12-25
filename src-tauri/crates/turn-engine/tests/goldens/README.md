@@ -37,7 +37,7 @@ The repository holds no source for a picture in a message, so no golden has one.
 ## Real programs
 
 `programs/<program>-<version>/<case>.trace` holds only `> ` and `< ` lines, and each has its line in
-`PROGRAMS` of `wire_tests.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 and
+`PROGRAMS` of `src/protocol/goldens.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 and
 `codex-acp-2.18.0` on 2026-12-25, by a runner outside the app, in folders made for them. What the cases show is in
 `docs/architecture/turn-engine.md`, section 2.6.
 

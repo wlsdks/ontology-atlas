@@ -82,6 +82,11 @@ A new kind of agent is a new runner or, far more often, a new adapter for the pr
 ([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
 names no agent program.
 
+The protocol runner's core is `ProtocolClient` (`turn-engine/src/protocol/client.rs`): lines and answers go in,
+and lines to write and things heard come out in one ordered queue. It reads no pipe, starts no thread and is
+told the time, so a deadline or a cancel that crosses an Allow is a test of a few lines. It asks no judge:
+a question comes out, and whoever holds the client answers it.
+
 **Agent programs differ in how they ask.** One names a tool-server call `mcp__server__tool`, another
 `server: tool`; one sends a field no other sends; the argument that holds a path differs; sign-in is
 repaired differently. Today 21 files of the page's conversation code name a program for these
