@@ -188,7 +188,7 @@ fn the_line_is_there_before_git_makes_anything() {
 }
 
 #[test]
-fn a_list_of_a_newer_atlas_is_left_alone_and_a_damaged_one_is_set_aside() {
+fn a_newer_list_of_started_work_is_kept_as_it_is() {
     let mut desk = Desk::new();
     let file = desk.at("home/data/started-work.json");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -200,7 +200,13 @@ fn a_list_of_a_newer_atlas_is_left_alone_and_a_damaged_one_is_set_aside() {
     });
     desk.started("one");
     assert_eq!(desk.kept(), newer);
+}
 
+#[test]
+fn a_damaged_list_is_set_aside_and_a_new_one_begins() {
+    let mut desk = Desk::new();
+    let file = desk.at("home/data/started-work.json");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, "half a li").unwrap();
     desk.open_again();
     desk.started("two");
