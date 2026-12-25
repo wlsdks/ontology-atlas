@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
+import { tellAsking } from '@/shared/lib/agent-chat/tell-asking';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import { useIdleStop } from '../idle-stop';
 import { askingChoices, isInAskingMode } from '../session-choices/acp-session-choices';
 import { isSameTrouble } from '../trouble/acp-trouble';
 import type { StaysFor, useAcpSession, UseAcpSessionOptions } from '../use-acp-session';
-import { createHeldSession, tellAsking, type HeldSessionOptions } from './held-session';
+import { createHeldSession, type HeldSessionOptions } from './held-session';
 
 /** What a screen may ask of a conversation the app holds: the person's own chat, with no rule of the screen over its writes. */
 export type UseHeldSessionOptions = Omit<UseAcpSessionOptions, 'autoDecide' | 'onToolSettled' | 'readMoreServers' | 'fixId' | 'rememberChoices' | 'undoableTurns'>;
