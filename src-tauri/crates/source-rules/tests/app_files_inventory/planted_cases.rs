@@ -482,6 +482,7 @@ fn what_the_person_allowed_stays_in_app_data() {
         "granted-vault-roots.json",
         "harness-improve/settings.json",
         "build-output-rule.json",
+        "session-list.json",
     ]
     .map(|path| line(path, "consent = true"))
     .concat();

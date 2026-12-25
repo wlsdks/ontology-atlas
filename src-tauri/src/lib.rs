@@ -492,7 +492,7 @@ pub fn run() {
                     );
                 }
                 #[cfg(target_os = "macos")]
-                work_status::keep_list_choice_in(&store);
+                app.manage(work_status::list_choice_in(&store));
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();

@@ -2,6 +2,7 @@
 //! stands here too so that Atlas knows it with no page open.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
@@ -17,15 +18,21 @@ struct Choice {
 
 /// The file it is kept in.
 #[derive(Debug)]
-pub(crate) struct ListChoice(PathBuf);
+pub(crate) struct ListChoice {
+    file: PathBuf,
+    turn: Mutex<()>,
+}
 
 impl ListChoice {
     pub(crate) fn inside(app_data: &Path) -> Self {
-        Self(app_data.join("session-list.json"))
+        Self {
+            file: app_data.join("session-list.json"),
+            turn: Mutex::new(()),
+        }
     }
 
     fn read(&self) -> Result<StoredRecord<Choice>, StoredError> {
-        let read = read_stored(&self.0, "format", FORMAT, |bytes| {
+        let read = read_stored(&self.file, "format", FORMAT, |bytes| {
             serde_json::from_slice(bytes)
         });
         read.map_err(StoredError::from)
@@ -38,14 +45,24 @@ impl ListChoice {
         Some(choice.is_read)
     }
 
+    /// Keeps how the read stands. Of two words told at once, whoever comes last writes the one that holds.
+    pub(crate) fn follow(&self) {
+        let Ok(_turn) = self.turn.lock() else {
+            return;
+        };
+        if let Err(error) = self.keep(super::list_is_on()) {
+            log::warn!("session list: the choice to read it could not be kept: {error}");
+        }
+    }
+
     /// A "no" that cannot be written takes an earlier "yes" away, so that none outlives it.
-    pub(super) fn keep(&self, is_read: bool) -> Result<(), StoredError> {
+    fn keep(&self, is_read: bool) -> Result<(), StoredError> {
         if self.kept() == Some(is_read) {
             return Ok(());
         }
         let written = self.write(is_read);
         if written.is_err() && !is_read && self.kept() == Some(true) {
-            std::fs::remove_file(&self.0)?;
+            std::fs::remove_file(&self.file)?;
         }
         written
     }
@@ -54,7 +71,7 @@ impl ListChoice {
         let format = FORMAT;
         let mut choice = self.read()?.with(Choice { format, is_read })?;
         let text = serde_json::to_vec(&*choice).map_err(std::io::Error::from)?;
-        replace_stored(&self.0, &mut choice, &text).map(|_| ())
+        replace_stored(&self.file, &mut choice, &text).map(|_| ())
     }
 }
 
@@ -100,17 +117,17 @@ mod tests {
         let app_data = TestFolder::canonical("list-choice-newer");
         let choice = ListChoice::inside(&app_data);
         let newer = r#"{"format":2,"isRead":true}"#;
-        std::fs::write(&choice.0, newer).unwrap();
+        std::fs::write(&choice.file, newer).unwrap();
         assert_eq!(choice.kept(), None);
         assert!(choice.keep(false).is_err());
-        assert_eq!(std::fs::read_to_string(&choice.0).unwrap(), newer);
+        assert_eq!(std::fs::read_to_string(&choice.file).unwrap(), newer);
     }
 
     #[test]
     fn a_damaged_file_says_nothing_and_the_next_word_replaces_it() {
         let app_data = TestFolder::canonical("list-choice-damaged");
         let choice = ListChoice::inside(&app_data);
-        std::fs::write(&choice.0, "{").unwrap();
+        std::fs::write(&choice.file, "{").unwrap();
         assert_eq!(choice.kept(), None);
         choice.keep(false).unwrap();
         assert_eq!(choice.kept(), Some(false));

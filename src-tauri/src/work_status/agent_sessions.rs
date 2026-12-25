@@ -63,7 +63,7 @@ pub(crate) use homes::config_homes;
 #[cfg(unix)]
 pub(crate) use homes::holds_conversation;
 #[cfg(target_os = "macos")]
-use list_choice::ListChoice;
+pub(crate) use list_choice::ListChoice;
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
@@ -604,34 +604,15 @@ fn switch_is_told() -> bool {
     LIST_IS_TOLD.load(Ordering::SeqCst)
 }
 
-/// Where the choice is kept, from the start on.
+/// Takes the choice from the last run, so that the menu bar need not wait for a page to say it. The
+/// answer keeps it in `app_data` from now on.
 #[cfg(target_os = "macos")]
-static KEPT_CHOICE: Mutex<Option<ListChoice>> = Mutex::new(None);
-
-/// Takes the choice from the last run, so that the menu bar need not wait for a page to say it, and
-/// keeps it in `app_data` from now on.
-#[cfg(target_os = "macos")]
-pub(crate) fn keep_list_choice_in(app_data: &Path) {
+pub(crate) fn list_choice_in(app_data: &Path) -> ListChoice {
     let choice = ListChoice::inside(app_data);
     if let Some(on) = choice.kept() {
         set_reading(on);
     }
-    if let Ok(mut kept) = KEPT_CHOICE.lock() {
-        *kept = Some(choice);
-    }
-}
-
-/// The page said how the person has it.
-pub(super) fn told_reading(on: bool) {
-    set_reading(on);
-    #[cfg(target_os = "macos")]
-    if let Ok(kept) = KEPT_CHOICE.lock()
-        && let Some(choice) = kept.as_ref()
-        // Of two words told at once, whoever writes last writes the one that holds.
-        && let Err(error) = choice.keep(list_is_on())
-    {
-        log::warn!("session list: the choice to read it could not be kept: {error}");
-    }
+    choice
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
