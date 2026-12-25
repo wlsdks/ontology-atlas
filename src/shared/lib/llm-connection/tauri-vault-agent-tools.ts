@@ -5,7 +5,7 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * The API-key agent's tools are the bundled MCP server's, run by the app for each conversation
- * (`src-tauri/src/vault_agent_tools.rs`). The app keeps the exact arguments of every write the
+ * (`src-tauri/crates/vault-agent/src/vault_agent_tools.rs`). The app keeps the exact arguments of every write the
  * card holds, so Apply names one by its id and the app sends what it kept. A browser has no app,
  * so every function here answers null there.
  */

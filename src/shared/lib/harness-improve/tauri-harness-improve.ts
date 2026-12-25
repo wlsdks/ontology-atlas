@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 /**
- * The installed app's Harness Improve (`src-tauri/src/harness_improve/contract.rs`): every type
+ * The installed app's Harness Improve (`src-tauri/crates/agent-harness/src/harness_improve/contract.rs`): every type
  * mirrors a Rust payload field for field. The web has none: each command throws
  * `harness-bridge-unavailable`, and `subscribeHarnessImproveChanged` never fires. In the app a
  * command may also reject with Rust's error: a `HarnessImproveWriteError` from Keep and Undo, a

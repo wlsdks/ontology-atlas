@@ -6,14 +6,16 @@
 //! The network has the same kind of door: outside `model-calls`, `reqwest` lends the names of its headers
 //! and nothing that sends. And that crate has the app's own door: only `src/llm.rs` with what stands
 //! below it, `src/secrets.rs` and the root name it, so what they do not lend no other module has. A crate
-//! that left the app takes of it what `TAKEN_BY_CRATES` names, and no more.
+//! that left the app takes of it what `TAKEN_BY_CRATES` names, and no more, and so does a module of the app
+//! with a line in `TAKEN_BY_MODULES`.
 //!
 //! `vault` is the crate `granted-vault` under the name the root gives it. The root alone writes the
 //! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
 //!
 //! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` with what stands below it
 //! lends the first, the root the two modules of the second, and no other module writes their names. The
-//! root lends the modules of `source-library` and `vault-archives` too.
+//! root lends the modules of `source-library`, `vault-archives` and `agent-harness` too, `workarounds`
+//! whole, and those of `vault-agent`, whose turn of a model `src/llm.rs` lends.
 
 use std::collections::BTreeSet;
 
@@ -34,13 +36,44 @@ const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it. A crate that leaves the
 /// app adds its line, with what `src/llm.rs` lent it.
-const TAKEN_BY_CRATES: [(&str, &[&str]); 1] = [("granted-vault", &["llm_audit", "meaning"])];
+const TAKEN_BY_CRATES: [(&str, &[&str]); 2] = [
+    ("granted-vault", &["llm_audit", "meaning"]),
+    (
+        "vault-agent",
+        &[
+            "chat",
+            "cloud_model",
+            "http",
+            "llm_audit",
+            "local_endpoint",
+            "logged",
+            "provider_name",
+            "requests",
+            "secrets",
+            "verify",
+        ],
+    ),
+];
+/// What a module of the app that will leave it takes of `model-calls` by its own name, each name with all
+/// below it: a GET, how one ends, the page's ticket and the shapes of a question about sources.
+const TAKEN_BY_MODULES: [(&str, &[&str]); 1] = [(
+    "src/git/briefing/",
+    &[
+        "chat::LlmChatEcho",
+        "chat::source::SourceModelCapacity",
+        "chat::source::SourceQuestion",
+        "fetch::Get",
+        "http::Failure",
+        "http::Stop",
+        "requests::registry",
+    ],
+)];
 /// The library that keeps the opened folders, which the root lends as `vault`.
 const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 /// The other libraries cut from the app, the module that lends each to the others beside the root, and
 /// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 4] = [
+const LENT: [(&str, Option<&str>, &str); 7] = [
     ("git_calls", Some("git"), "`crate::git`"),
     (
         "connected_code",
@@ -57,6 +90,17 @@ const LENT: [(&str, Option<&str>, &str); 4] = [
         None,
         "`crate::agent_undo`, `crate::analysis_archive` or `crate::meaning_transition_archive`",
     ),
+    (
+        "agent_harness",
+        None,
+        "`crate::harness_improve`, `crate::harness_scopes` or `crate::agent_files`",
+    ),
+    (
+        "vault_agent",
+        Some("llm"),
+        "`crate::llm`, `crate::vault_agent_tools`, `crate::jev` or `crate::agent_setup`",
+    ),
+    ("workarounds", None, "`crate::workarounds`"),
 ];
 
 fn is_of(file: &File, module: &str) -> bool {
@@ -139,12 +183,30 @@ pub fn second_clients(files: &[File]) -> Vec<String> {
         .collect()
 }
 
+/// Whether `file` has a line in `TAKEN_BY_MODULES` and takes of `model-calls` only what it names.
+fn keeps_to_its_line(file: &File) -> bool {
+    let mut lines = TAKEN_BY_MODULES.iter();
+    let Some((_, taken)) = lines.find(|(place, _)| file.place.starts_with(place)) else {
+        return false;
+    };
+    let mut asked = (file.paths.iter())
+        .filter_map(|path| Some(&path[path.iter().position(|part| part == MODEL_CALLS)? + 1..]));
+    !hides(file, MODEL_CALLS)
+        && asked.all(|path| {
+            let path = path.join("::");
+            taken.iter().any(|name| {
+                path.strip_prefix(name)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+            })
+        })
+}
+
 /// A module of the app that names the crate `model-calls` itself, past what its two doors lend.
 pub fn past_the_lenders(files: &[File]) -> Vec<String> {
     let lends = |file: &File| LENDERS.into_iter().any(|lender| is_of(file, lender));
     files
         .iter()
-        .filter(|file| file.place.starts_with("src/") && !lends(file))
+        .filter(|file| file.place.starts_with("src/") && !lends(file) && !keeps_to_its_line(file))
         .filter(|file| file.paths.iter().flatten().any(|part| part == MODEL_CALLS))
         .map(|file| {
             format!(

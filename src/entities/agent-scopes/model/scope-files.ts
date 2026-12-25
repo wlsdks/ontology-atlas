@@ -28,7 +28,7 @@ function repositoryFile(...parts: string[]): Record<ScopePlatform, string> {
   };
 }
 
-/** The files `src-tauri/src/harness_scopes/paths.rs` opens, in its order. */
+/** The files `src-tauri/crates/agent-harness/src/harness_scopes/paths.rs` opens, in its order. */
 export const SCOPE_FILES: readonly ScopeFileEntry[] = Object.freeze([
   {
     id: 'claude-project',

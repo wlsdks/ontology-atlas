@@ -170,7 +170,7 @@ In tests elsewhere, review.
 
 **R-TEST-7. A test never starts a real agent program, and starts a real program at all only in
 the foundation crate that owns that program's port.** Elsewhere the port is scripted. Where a
-child process is the thing under test, it is the one stand-in program (`test_program.rs`, a shell
+child process is the thing under test, it is the one stand-in program (`test-git-settings`, a shell
 script written by the test), which moves to `machine-calls`' test support; its two copies go.
 *Why.* 81 test sites run real `git` today, so those tests need Git installed, are slow, and fail
 for reasons that are not theirs. *Held by.* The family lint file

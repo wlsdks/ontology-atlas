@@ -6,9 +6,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::thread;
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
+use act_door::{Catalogue, CatalogueBuilder, Claim, Dispatched, Door, Turns};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::Manager;
@@ -27,7 +28,9 @@ use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
 use crate::work_screen_tests::scenes::{clearing_scene, rule_scene};
 use crate::work_screen_tests::scenes::{put_back_scene, removal_scene, stop_scene};
-use crate::workarounds::fix_worktree::deletion::tests::deletion_scene;
+use crate::workarounds::fix_worktree::deletion::Fixes;
+use crate::workarounds::fix_worktree::{FixStarts, start_in};
+use crate::workarounds::operations;
 
 /// One thing an act can change, ready to be offered.
 pub(crate) struct Scene {
@@ -61,6 +64,32 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];
+
+/// A fix that has begun.
+fn deletion_scene(door: Door) -> Scene {
+    let folder = TestFolder::plain("fix-acts");
+    let (repo, fixes) = (folder.join("my repo"), folder.join("fixes"));
+    fs::create_dir(&fixes).unwrap();
+    test_git_settings::repository(&repo, &test_git_settings::TESTER);
+    fs::write(repo.join("a.ts"), "one\n").unwrap();
+    for args in [&["add", "."][..], &["commit", "-qm", "start"]] {
+        let git = Command::new("git").args(args).current_dir(&repo).output();
+        assert!(git.unwrap().status.success(), "git {args:?}");
+    }
+    let turn = Turns::shared_with_nobody()
+        .wait([Claim::repository(&repo)])
+        .unwrap();
+    let starts = Arc::<FixStarts>::default();
+    let started = start_in(&turn, &starts, &fixes, &repo, "folder:src", "focusLater").unwrap();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    operations::register(&mut catalogue, &Fixes::of_a_test(starts, fixes));
+    Scene {
+        catalogue,
+        input: json!({ "branch": started.branch }),
+        flips: started.worktree.into(),
+        keeps: Box::new(folder),
+    }
+}
 
 /// Offered on a Mac's own disk alone, so no other system has a scene to crash. Their lines name no
 /// folder of the person's.

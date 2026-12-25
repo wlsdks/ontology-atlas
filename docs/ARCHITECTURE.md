@@ -179,7 +179,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. On Windows every write of a vault or library file (a save, a new note, an imported source, an analysis record) holds its folder open (`HeldFolder`): the handle's final path must be the real path that was checked, and the file is created and renamed relative to that handle, so a junction swapped in after the check cannot carry the write out. |
-| `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`llm/folder_side.rs`, filled by `vault_agent_tools/agent_folder.rs`) |
+| `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`, filled by its `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/crates/confined-files/src/directory_handles.rs` + `src-tauri/src/system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`) holds every `unsafe` block in the app crate, and `src-tauri/crates/model-calls/src/system_calls/` every one in the crate that asks models, and `src-tauri/crates/granted-vault/src/system_calls/` every one in the crate that keeps the opened folders: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in each `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file of all three whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
 | `src-tauri/crates/vault-records/` + `src-tauri/crates/granted-vault/src/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`), `agent-activity.json` (`vault_agent_heartbeat`) and `connectors.json` (`vault_connectors`) are read so. `connectors.rs` also holds the one change of its file, which keeps every byte it is not about. The page asks for it by name with the version it was told (a hash of the bytes), and the command `vault_connectors_change` (`connectors_change.rs`) reads, compares and writes through the vault's checked save; the page never holds that file's text. |
@@ -197,7 +197,7 @@ Atlas has several instruction channels, each with a different runtime boundary:
 | Channel | Instruction owner | Delivery and scope |
 |---|---|---|
 | Vault conversation | `src/features/vault-agent/model/system-prompt.ts` (`buildSystemPrompt`) | `use-vault-agent.ts` passes the assembled text to the provider as `system`; `AgentPromptText` displays that same value. This agent reads the vault and proposes changes for review. |
-| Local wiki Compile | `src-tauri/src/llm/agent_turn/compile/model_text.rs` (`system_prompt`) | The app's Compile turn supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
+| Local wiki Compile | `src-tauri/crates/vault-agent/src/llm/agent_turn/compile/model_text.rs` (`system_prompt`) | The app's Compile turn supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
 | ACP coding agent | `src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts` (`vaultHandoffPrompt`) | `acp-client.ts` supplies `_meta.systemPrompt.append` on the Claude adapter path. This augments that agent's own instructions; it does not replace them or establish universal ACP support. |
 | External MCP client | `src-tauri/crates/mcp-server/surface/instructions.txt` | The program sends it in the MCP initialization response, as written. The receiving host controls their inclusion and placement in model context. |
 
@@ -432,12 +432,15 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
 | `tower-watch` | service | hosted-sessions | `src-tauri/crates/tower-watch` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
+| `agent-harness` | area | harness | `src-tauri/crates/agent-harness` |
 | `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
 | `git-calls` | area | repository | `src-tauri/crates/git-calls` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
 | `source-library` | area | library | `src-tauri/crates/source-library` |
 | `vault-archives` | area | record | `src-tauri/crates/vault-archives` |
+| `vault-agent` | area | conversations | `src-tauri/crates/vault-agent` |
+| `workarounds` | area | connected-source | `src-tauri/crates/workarounds` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
 | `site-data` | program | vault | `src-tauri/crates/site-data` |
@@ -665,7 +668,7 @@ Improve (`improve`, below), then one tab per step of the agent's loop
 (`docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`):
 Context (`context`: instruction files, rules, skills by directory, subagents, MCP and config files,
 ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude Code's settings that
-skip asking, resolved in `src-tauri/src/harness_scopes/skip_asking/` and drawn by
+skip asking, resolved in `src-tauri/crates/agent-harness/src/harness_scopes/skip_asking/` and drawn by
 `HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
 arrives on Improve when it is drawn and has read something (a proposal, or its last check read a
@@ -696,7 +699,7 @@ Context. The measured/null availability contract, scanner, join, and write
 authority remain unchanged; declaration counts, discovered tests, and execution evidence are not merged.
 
 `?view=improve` (Improve, `docs/specs/2026-11-27-harness-self-improvement.md`, records `a5248290`
-and `d73dd377`) is app only. `src-tauri/src/harness_improve/` owns all of it: `contract.rs` the
+and `d73dd377`) is app only. `src-tauri/crates/agent-harness/src/harness_improve/` owns all of it: `contract.rs` the
 shared types and the one `ConfigFs` door every read under a config home goes through, `analysis/`
 session files to ledger rows and findings, `runtime/` the background schedule, the store in the
 app data folder (`harness-improve/<SHA-256 of the repository's real path>/`) and the commands,
@@ -732,7 +735,7 @@ not a route; the map switches to Flat, the only view that draws it.
 | Module | Owns |
 |---|---|
 | `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
-| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `workarounds_map_folder_brief`) and the act `fix_worktree_delete` (`operations/`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes fix worktrees, its `holdings` reads all that stands only in one and refuses one that cannot be deleted safely, and its `deletion` is the act; `fix_check` the check worktree and the verdict, `fix_start` one press from the worktree to the brief, `briefs` the English first message of each conversation the lens starts |
+| `src-tauri/crates/workarounds` (area) | `commands`, the Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `workarounds_map_folder_brief`) and the act `fix_worktree_delete` (`operations/`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes fix worktrees, its `holdings` reads all that stands only in one and refuses one that cannot be deleted safely, and its `deletion` is the act; `fix_check` the check worktree and the verdict, `fix_start` one press from the worktree to the brief, `briefs` the English first message of each conversation the lens starts |
 | `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
 | `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
 | `src/widgets/workarounds-lens/` | The lens's surface: the ranked list, a place's inspector, the week strip and replay, and the fix area. It renders and makes no bridge call |
@@ -888,10 +891,10 @@ desktop-only ability. The canonical roster is the bridge table in
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the whole repository around the open folder: changes, commits, Fetch, Pull, Push and history |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
-| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
-| Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
+| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/crates/agent-harness/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
+| Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/crates/agent-harness/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts`, `src-tauri/crates/model-calls/src/secrets.rs` | Keeps API keys in the OS credential store |
-| LLM calls | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn and Compile's run in Rust, and the WebView answers its gates and applies held writes by id |
+| LLM calls | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/crates/vault-agent/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn and Compile's run in Rust, and the WebView answers its gates and applies held writes by id |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts` | Reads the person's own agent config files; adding one by hand also works |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts` | Keeps a connector token in the keychain |
@@ -1138,7 +1141,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   folder through both walkers and the derivation, so neither file kind can become a node
   by accident.
 - Local Compile has its own source read, existing-Wiki read and proposal catalogue in
-  `src-tauri/src/llm/agent_turn/compile/tools.json`, run by the app. Existing Markdown reaches
+  `src-tauri/crates/vault-agent/src/llm/agent_turn/compile/tools.json`, run by the app. Existing Markdown reaches
   the model as untrusted context, with sequential coverage and a current snapshot
   receipt required for replacement. Raw-source reads alone supply citation provenance.
   `use-local-compile.ts` rechecks consented before text and timestamp before handing the
@@ -1269,7 +1272,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   permission path still governs unexpected writes. In the installed app, a
   current claim and its cited original can reach the existing fixed Jev bridge
   only through a blocking exact-payload consent dialog. Its Keychain key and
-  audit-before-send contract remain in `src-tauri/src/jev.rs`; the answer is
+  audit-before-send contract remain in `src-tauri/crates/vault-agent/src/jev.rs`; the answer is
   advisory and grants no Wiki or ontology authority.
   A separate explicit report request reuses the ACP answer turn and shows its
   actual response as a sectioned unreviewed draft before expandable leads.

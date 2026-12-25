@@ -1,7 +1,7 @@
 #![expect(
     clippy::disallowed_types,
     reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
-              holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+              holds only the agent turn's tree, which denies it again (`crates/vault-agent/src/llm/agent_turn.rs`)"
 )]
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
@@ -18,35 +18,38 @@ use ::confined_files::directory_handles;
 #[cfg(unix)]
 use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
+use agent_harness::{agent_files, harness_improve, harness_scopes};
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source};
 #[cfg(test)]
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
-use model_calls::llm_audit;
 use rfc3339_time as rfc3339;
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
+use vault_agent::{agent_setup, jev, vault_agent_tools};
 use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
 };
 
 #[cfg(test)]
 use ::test_folder;
+use ::workarounds;
 use changed_file::Withheld;
 use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
+// The stand-in programs of the tests, under the name they had here.
+#[cfg(all(test, unix))]
+use test_git_settings as test_program;
 
 mod acp;
 #[cfg(test)]
 #[cfg(unix)]
 mod act_crash_tests;
-mod agent_files;
-mod agent_setup;
 mod app_shell;
 mod automations;
 mod blocking;
@@ -57,9 +60,6 @@ mod features;
 mod git;
 mod gray_area;
 mod harness_conflicts;
-mod harness_improve;
-mod harness_scopes;
-mod jev;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -73,19 +73,15 @@ mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
-#[cfg(all(test, unix))]
-mod test_program;
 mod transports;
 #[cfg(test)]
 mod unsafe_confined;
 mod update_install;
 mod update_offer;
-mod vault_agent_tools;
 mod webview_verify;
 #[cfg(test)]
 mod work_screen_tests;
 mod work_status;
-mod workarounds;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
@@ -763,12 +759,12 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
             harness_conflicts::harness_conflicts_read,
-            workarounds::workarounds_read,
-            workarounds::workarounds_fix_start,
-            workarounds::workarounds_fix_list,
-            workarounds::workarounds_fix_check_prepare,
-            workarounds::workarounds_fix_judge,
-            workarounds::workarounds_map_folder_brief,
+            workarounds::commands::workarounds_read,
+            workarounds::commands::workarounds_fix_start,
+            workarounds::commands::workarounds_fix_list,
+            workarounds::commands::workarounds_fix_check_prepare,
+            workarounds::commands::workarounds_fix_judge,
+            workarounds::commands::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,
@@ -1425,6 +1421,19 @@ mod startup_tests {
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
+    }
+
+    /// What the handler list names of the scan.
+    #[test]
+    fn the_harness_scan_is_registered() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+        assert!(handler.contains("agent_files::scan_agent_files"));
+        assert!(!handler.contains("harness_source::"));
     }
 
     #[test]

@@ -1445,6 +1445,7 @@ describe('security surfaces', () => {
       'src-tauri/crates/granted-vault/src/watch/read_folders.rs',
       'src-tauri/crates/confined-files/src/folder_entries.rs',
       'src-tauri/crates/confined-files/src/copy_hashing.rs',
+      'src-tauri/crates/machine-calls/src/bundled_server.rs',
       'src-tauri/crates/machine-calls/src/command_output.rs',
       'src-tauri/crates/machine-calls/src/terminal_profiles.rs',
       'src-tauri/crates/machine-calls/src/home.rs',

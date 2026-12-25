@@ -1,4 +1,4 @@
-/** The line the checking conversation ends with (`src-tauri/src/workarounds/briefs.rs`). */
+/** The line the checking conversation ends with (`src-tauri/crates/workarounds/src/briefs.rs`). */
 const CHECK_RESULT_PREFIX = 'ATLAS-CHECK-RESULT';
 
 /**

@@ -76,7 +76,7 @@ kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
 | **N5** | page timers, event listeners, `invoke` call sites | 18; 13; 270 in 69 files | `setInterval(`, `listen(`, `invoke(` or `invoke<` under `src`, outside tests |
 | **N6** | Running's page timers | 1 to 4 s (worktrees), 1 to 4 s (stamps), 2 s (file notices), 2 s (sessions), 5 s (load) | `src/views/work-status/model/use-*.ts`, `src/shared/lib/work-status/use-agent-sessions.ts:13` |
 | **N7** | conversation code in the page | 6,644 lines outside tests (audit: 6,753), 1,345 of them deciding permissions | `src/features/acp-session/model/` |
-| **N8** | conversation code in Rust | `acp/session.rs` 1,346 lines; the API runner's loop 14,878 lines with tests; the verdict 252 lines | `src-tauri/src/acp/`, `src-tauri/src/llm/agent_turn/` |
+| **N8** | conversation code in Rust | `acp/session.rs` 1,346 lines; the API runner's loop 14,878 lines with tests; the verdict 252 lines | `src-tauri/src/acp/`, `src-tauri/crates/vault-agent/src/llm/agent_turn/` |
 | **N9** | threads per conversation | 4: output, errors, input, exit | `acp/session.rs:74`, `:494`, `:602` |
 | **N10** | concurrency sites in the app crate | 132 `in_place`, 81 blocking-pool calls, 49 thread spawns outside tests, 78 static locks, 18 `try_lock`, 31 unbounded channels, 11 bounded | `grep` over `src-tauri/src` |
 | **N11** | sites that start a program, and that signal one | 50, 61 | `Command::new(`, signal and terminate calls, outside tests |
@@ -96,7 +96,7 @@ kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
 | **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work_status/agent_sessions.rs:131-139`) | |
 | **N33** | how long exit waits for work in flight today | 3 s (VERIFIED `blocking.rs:12`) | |
 | **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:33-48`, `work_status/agent_processes.rs:31-34`, `harness_scopes/paths.rs:35-38` |
-| **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:23`, `llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:16,23` |
+| **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:23`, `vault-agent/src/llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:16,23` |
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
@@ -265,7 +265,7 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 | **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
 | **T23** | the app crate's modules stand in one order | a module of the app crate reaches itself through the modules it names | "N modules of the app crate stand in a cycle, the shortest `a -> b -> a`: move what one of them borrows down to where its meaning is, or let the root pass it in" |
-| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names the `commands`, `launch`, `operations` or `reads` of a module on the list `DOORS`, unless the file is that module's own; any file, `lib.rs` too, takes such a module under another name or whole; a file outside `llm` names `reqwest` for anything but `reqwest::header`; a crate takes more of `model-calls` than its line of `TAKEN_BY_CRATES` names | "`<file>` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" |
+| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names the `commands`, `launch`, `operations` or `reads` of a module on the list `DOORS`, unless the file is that module's own; any file, `lib.rs` too, takes such a module under another name or whole; a file outside `llm` names `reqwest` for anything but `reqwest::header`; a crate takes more of `model-calls` than its line of `TAKEN_BY_CRATES` names, or a module of the app than its line of `TAKEN_BY_MODULES` | "`<file>` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" |
 | **T25** | a crate the app links is used | no file under `src-tauri/src/` names a dependency of `src-tauri/Cargo.toml`, as when a feature left | "take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" |
 
 One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:
@@ -405,7 +405,7 @@ Provisional ids; the integrator assigns final ones.
 | Id | What | Value | Source |
 |---|---|---|---|
 | vc-1 | one page call's input | 1 MiB unless the operation names its own | *proposed*; none today |
-| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault_agent_tools.rs:50` |
+| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault-agent/src/vault_agent_tools.rs:50` |
 | vc-3 | one keeper frame | the agent line's ceiling plus a header | *proposed*; only with a keeper |
 | vc-4 | a `Name` | 200 characters | today, two places |
 | vc-5 | a search text | 4,096 bytes | today |

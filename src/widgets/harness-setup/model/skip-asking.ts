@@ -8,7 +8,7 @@ import type {
 
 /**
  * The words Guardrails › Settings that skip asking draws for what Rust resolved
- * (`src-tauri/src/harness_scopes/skip_asking/`). Every rule, default and count is Rust's; this file
+ * (`src-tauri/crates/agent-harness/src/harness_scopes/skip_asking/`). Every rule, default and count is Rust's; this file
  * only picks a message for a value Rust named.
  */
 

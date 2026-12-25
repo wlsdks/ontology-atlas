@@ -601,7 +601,7 @@ pub async fn git_briefing_public_inventory(
     let transfer_deadline = deadline
         .checked_sub(Duration::from_secs(5))
         .unwrap_or(deadline);
-    let mut claimed = crate::llm::claim_request(&window, &request_id)?;
+    let mut claimed = model_calls::requests::registry().claim(window.label(), &request_id)?;
     let owner = window.label().to_string();
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();

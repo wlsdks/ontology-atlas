@@ -29,7 +29,7 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 | Three logs, three shapes | N12 |
 | Nothing says who may ask for what | no caller appears in any command's signature; app commands from the app's own page are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`); the framework refuses them only from a remote origin that no capability names (VERIFIED `tauri-2.13.1/src/webview/mod.rs:2228-2236`) |
 | Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in Cleanup until it moved to the door; N10 |
-| A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-116` |
+| A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault-agent/src/vault_agent_tools.rs:38-39`, `:80-116` |
 
 What is already right: the tool server has one path for every tool call, with checks in a fixed
 order and a write record (VERIFIED `mcp-server/src/dispatch.rs:1-7`). The dispatcher gives the app

@@ -15,13 +15,13 @@ import { installWorkStatusBridge } from "../work-status-bridge";
 /*
  * The agent panel during a recorded turn and after it, in English and Korean, dark: the pictures the
  * move of the turn to Rust is held to. Each scenario replays the events the Rust runner emits for a
- * turn the TypeScript loop recorded (`src-tauri/src/llm/agent_turn/goldens/event-streams.json`)
+ * turn the TypeScript loop recorded (`src-tauri/crates/vault-agent/src/llm/agent_turn/goldens/event-streams.json`)
  * through the faked app runtime, with one event held so the middle of the turn can be seen, and
  * asserts the rows and answers the recording holds.
  * `AGENT_PANEL_CAPTURES=<folder>` and `AGENT_PANEL_CAPTURE_LABEL=<label>` keep the pictures there.
  */
 
-const GOLDENS = path.resolve(import.meta.dirname, "../../../src-tauri/src/llm/agent_turn/goldens");
+const GOLDENS = path.resolve(import.meta.dirname, "../../../src-tauri/crates/vault-agent/src/llm/agent_turn/goldens");
 /** The folder the recorded turns bound; here it is the opened fixture vault. */
 const RECORDED_ROOT = "/Users/person/dev/oh-my-ontology";
 

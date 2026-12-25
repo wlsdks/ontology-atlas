@@ -84,6 +84,9 @@ members = [
   "crates/git-calls",
   "crates/source-library",
   "crates/vault-archives",
+  "crates/agent-harness",
+  "crates/vault-agent",
+  "crates/workarounds",
   "crates/changed-file",
 ]
 
@@ -168,6 +171,7 @@ ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder" }
+workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
 # No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
@@ -191,6 +195,7 @@ granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "type
 # Another Git in place of the computer's, and the code folders a test connects
 # (`crates/git-calls/src/stand_in.rs`).
 git-calls = { path = "crates/git-calls", features = ["test-hooks"] }
+vault-agent = { path = "crates/vault-agent", features = ["typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -320,6 +325,13 @@ source-library = { path = "crates/source-library" }
 vault-archives = { path = "crates/vault-archives" }
 # A moment as RFC 3339 text: `lib.rs` names it `rfc3339`.
 rfc3339-time = { path = "crates/rfc3339-time" }
+# The settings, files and memory notes that instruct agents: `lib.rs` names its three modules.
+agent-harness = { path = "crates/agent-harness" }
+# A model's turn with the folder's tools, the Jev check and the server Connect writes: `lib.rs` names its
+# modules and `src/llm.rs` lends the turn.
+vault-agent = { path = "crates/vault-agent" }
+# The count of a repository's workarounds and the worktrees their fixes are made in.
+workarounds = { path = "crates/workarounds" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -331,9 +343,8 @@ agent-undo = { path = "crates/agent-undo" }
 hardened-git = { path = "crates/hardened-git" }
 source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
-# Real paths for the fix worktrees that Git also reads: on Windows `fs::canonicalize` answers with a
-# `\\?\` verbatim path Git cannot use (`src/workarounds/fix_worktree/`); already linked through
-# `confined-files`, so no new crate.
+# A path as Git takes it: on Windows `fs::canonicalize` answers with a `\\?\` verbatim path Git cannot
+# use (`src/git/identity/settings.rs`); already linked through `confined-files`, so no new crate.
 dunce = "1.0"
 # The Unknowns screen's reader (`open_vault/recorded_unknowns.rs`); already linked through
 # `project-source`, so no new crate.
@@ -351,14 +362,8 @@ map-layout = { path = "crates/map-layout" }
 map-model = { path = "crates/map-model" }
 # Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
 worktree-conflicts = { path = "crates/worktree-conflicts" }
-# Workarounds in the repository's code and whether a fix removed them; pure rules over text the
-# app reads.
-workaround-count = { path = "crates/workaround-count" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
-# When a map was last finalized (`vault_agent_tools/code_reach.rs`), read by the rules the MCP
-# server writes the receipt with.
-project-meaning = { path = "crates/project-meaning" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
 # already linked through `project-source`, so no new crate.
 answer-format = { path = "crates/answer-format" }
@@ -385,21 +390,15 @@ repository-survey = { path = "crates/repository-survey" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
-# Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
+# Half an emoji in a line Claude Code wrote (`session_files/records.rs`).
 whole-characters = { path = "crates/whole-characters" }
 # What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
 # the MCP server list (`src/connectors.rs`).
 secret-text = { path = "crates/secret-text" }
-# The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
-# harness read may open.
-agent-file-scan = { path = "crates/agent-file-scan" }
-# The Compile turn's text rules (`src/llm/agent_turn/compile/`): the template check and the lengths,
-# spaces, order and dates the MCP server also answers with, and the copies of regex and the
-# normalizer those crates link (`answer-format` is linked above). No new crate.
-wiki-pages = { path = "crates/wiki-pages" }
 # The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
 # server writes with. A workspace crate whose dependencies are all linked above; no new crate.
 vault-edit = { path = "crates/vault-edit" }
+# The copies of regex and the normalizer the crates above link already.
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 url = "2"

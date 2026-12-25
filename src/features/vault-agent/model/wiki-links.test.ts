@@ -11,7 +11,7 @@ type Case = {
   result: { paragraphs: { text: string; citations: string[] }[]; droppedCitations: string[] };
 };
 const table = JSON.parse(
-  readFileSync(join(process.cwd(), 'src-tauri/src/llm/agent_turn/goldens/typescript/citations.json'), 'utf8'),
+  readFileSync(join(process.cwd(), 'src-tauri/crates/vault-agent/src/llm/agent_turn/goldens/typescript/citations.json'), 'utf8'),
 ) as { cases: Case[] };
 
 /** What the runner decided about each mark; the panel must find the same marks to draw them. */
