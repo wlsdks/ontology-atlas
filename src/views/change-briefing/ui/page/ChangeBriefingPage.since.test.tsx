@@ -3,7 +3,7 @@ import type { OperationFakes } from '@/tests/helpers/fake-operations';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Fetched, LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git';
+import type { Fetched, LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git-history';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { LOOKED_AFTER_MS } from '../../model/use-look-kept';
 

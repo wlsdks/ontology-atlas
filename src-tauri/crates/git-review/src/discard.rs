@@ -17,7 +17,7 @@ use act_door::Turn;
 use serde::Serialize;
 
 use super::repo::find_repo_root;
-use super::repository_commit::running::Doing;
+use super::running::Doing;
 use super::turn::{at_once, in_turn};
 use crate::trash::{show, system_trash};
 use atlas_contract::coded_error::coded;
@@ -30,8 +30,9 @@ mod last_commit;
 mod tests;
 mod unfinished;
 
-pub(super) use last_commit::{clear, left, unstage};
-pub(super) use unfinished::take_up_unfinished;
+pub(super) use last_commit::unstage;
+pub use last_commit::{clear, left};
+pub use unfinished::take_up_unfinished;
 
 pub(super) use case::{Asked, Instead};
 use case::{Case, Goes, Why};

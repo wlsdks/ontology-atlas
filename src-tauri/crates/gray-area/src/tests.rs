@@ -777,7 +777,7 @@ fn dates_that_cannot_be_read_are_said_to_be_unread() {
 
     fs::write(Path::new(&shop.path_text()).join(".git/config"), "[core\n").unwrap();
     assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
-    let refused = git_review::code_dates(&shop, &[]);
+    let refused = document_recheck::code_dates(&shop, &[]);
     assert!(refused.is_err_and(|why| why.starts_with("git-repo-missing: fatal: ")));
 }
 

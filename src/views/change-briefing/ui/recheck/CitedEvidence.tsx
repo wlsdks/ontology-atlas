@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { CitedCode, CitedPlace } from '@/shared/contract/git';
+import type { CitedCode, CitedPlace } from '@/shared/contract/document-recheck';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';

@@ -9,8 +9,8 @@ use super::repo::{
     get_current_branch, get_remote_url, get_upstream_ref, is_head_detached, read_head,
     require_repo_root,
 };
-use super::repository_commit::running::{Doing, Part};
 use super::runner::{GitRun, run_git, run_git_write, run_network_git};
+use super::running::{Doing, Part};
 use super::turn::in_turn_on;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;

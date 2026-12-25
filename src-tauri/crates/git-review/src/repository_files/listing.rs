@@ -7,11 +7,11 @@ use hardened_git::GitOutput;
 
 use super::super::PageIndexes;
 use super::super::classify::first_nonempty_line;
-use super::super::held_files::{HeldFiles, alike, readable};
 use super::super::runner::{run_git_with_input, run_repeated_question};
-use super::super::unseen_edits::{marked_names, unseen_among};
-use super::joined;
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::{HeldFiles, alike, readable};
+use shown_changes::scoped_reads::joined;
+use shown_changes::unseen_edits::{marked_names, unseen_among};
 
 /// What a side of a change holds under a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,9 +81,9 @@ pub(in super::super) struct Inside {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct ChangedFile {
+pub struct ChangedFile {
     /// From the top of the repository.
-    pub(in super::super) path: String,
+    pub path: String,
     /// The name it had in the last commit, when Git reads a rename.
     pub(in super::super) old_path: Option<String>,
     pub(in super::super) how: How,
@@ -133,13 +133,13 @@ impl ChangedFile {
 }
 
 #[derive(Debug)]
-pub(in super::super) struct Listing {
+pub struct Listing {
     /// The last commit, `None` before the first.
     pub(in super::super) head: Option<String>,
     /// `None` when `HEAD` is on no branch.
     pub(in super::super) branch: Option<String>,
     /// In the order Git prints them.
-    pub(in super::super) files: Vec<ChangedFile>,
+    pub files: Vec<ChangedFile>,
 }
 
 const STATUS: [&str; 8] = [
@@ -186,7 +186,7 @@ impl Listing {
     }
 
     /// [`Self::read`] where the [`marked_names`] and the unseen edits among them are read already.
-    pub(in super::super) fn read_beside(
+    pub fn read_beside(
         repo_root: &Path,
         names: &[Vec<u8>],
         unseen: &[Vec<u8>],

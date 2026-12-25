@@ -110,7 +110,7 @@ function cutToLines(patch, start, end) {
   return { patch: `@@ -${start},${kept.length - added} +${nowStart ?? now},${kept.length - removed} @@\n${kept.join("\n")}\n`, changed: removed, added: Math.max(0, added - removed) };
 }
 
-/** A stand-in for the app's `cited_code` (`src-tauri/crates/git-review/src/recheck/cited.rs`) that follows no renamed file: each cited line range at the document's last commit beside the same lines now. */
+/** A stand-in for the app's `cited_code` (`src-tauri/crates/document-recheck/src/recheck/cited.rs`) that follows no renamed file: each cited line range at the document's last commit beside the same lines now. */
 function readCitedCode(root, files, documents) {
   const patches = new Map();
   const patchSince = (commit, file) => {
@@ -152,7 +152,7 @@ const NOT_PRODUCT_CODE = /(?:^|\/)(?:tests?|docs|__tests__)\/|\.(?:test|spec)\./
 /** Works on the line of merges a look goes back over. */
 const WORKS_READ = 50;
 
-/** A stand-in for the app's `last_work` (`src-tauri/crates/git-review/src/briefing/last_work.rs`): the commits the branch adds, else the newest first-parent commit that changed a code file, by name alone. */
+/** A stand-in for the app's `last_work` (`src-tauri/crates/git-history/src/briefing/last_work.rs`): the commits the branch adds, else the newest first-parent commit that changed a code file, by name alone. */
 function readLastWork(root) {
   const left = leftDefaultAt(root);
   const works = git(root, ["log", "--first-parent", `--max-count=${WORKS_READ}`, "--format=%H"]).split("\n").filter(Boolean);

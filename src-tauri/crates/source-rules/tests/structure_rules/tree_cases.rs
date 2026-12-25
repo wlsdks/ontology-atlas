@@ -372,7 +372,7 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
     let of = |place: &str, text: &str| front_doors::past_its_line(&[planted_file(place, text)]);
     let (vault, review) = (
         "crates/granted-vault/src/grants.rs",
-        "crates/git-review/src/briefing.rs",
+        "crates/git-history/src/briefing.rs",
     );
     let whole = "model_calls under another name or whole";
     for (place, text, taken) in [
@@ -510,6 +510,22 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "src/app_shell/deep_link.rs",
             "use git_review::code_dates;",
             "git_review",
+        ),
+        (
+            "src/app_shell/deep_link.rs",
+            "use document_recheck::code_dates;",
+            "document_recheck",
+        ),
+        (
+            "src/app_shell/app_log.rs",
+            "use shown_changes::withheld::PrivateName;",
+            "shown_changes",
+        ),
+        ("src/llm.rs", "use git_history::ToolReplies;", "git_history"),
+        (
+            "src/app_shell/app_log.rs",
+            "use stopped_merge::commands::git_stopped;",
+            "stopped_merge",
         ),
         (
             "src/app_shell/app_log.rs",

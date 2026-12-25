@@ -1,6 +1,6 @@
 //! What a hook, or another program while one runs, puts into a commit beside what was chosen.
 
-use crate::test_support::Scratch;
+use shown_changes::test_support::Scratch;
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;

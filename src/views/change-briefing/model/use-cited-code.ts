@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useGitAnswer, useOpenFolderRoot, type GitQuestion } from '@/features/vault-ontology';
-import type { CitedCode } from '@/shared/contract/git';
+import type { CitedCode } from '@/shared/contract/document-recheck';
 import { call } from '@/shared/lib/atlas-client/call';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';

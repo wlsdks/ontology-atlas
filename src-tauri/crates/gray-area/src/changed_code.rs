@@ -10,11 +10,11 @@ use std::path::Path;
 use super::documents::ReadDocument;
 use super::scope::excerpt_source_path;
 use super::string;
-use git_calls::repo::find_repo_root;
-use git_calls::runner::lone_local_git_read;
-use git_review::{
+use document_recheck::{
     RecheckDiffRequest, code_dates, git_recheck_causes, git_recheck_diffs, note_dates,
 };
+use git_calls::repo::find_repo_root;
+use git_calls::runner::lone_local_git_read;
 use granted_vault::BoundSource;
 use rfc3339_time::Timestamp;
 

@@ -24,10 +24,10 @@ use crate::PageIndexes;
 use crate::remote::{git_fetch, git_pull, git_set_remote};
 use crate::repository_changes::repository_changes;
 use crate::repository_commit::git_commit_chosen;
-use crate::repository_commit::running::{Doing, Wait, Waiting, wait_around};
+use crate::running::{Doing, Wait, Waiting, wait_around};
 use crate::snapshot::git_push_only;
-use crate::test_support::Scratch;
 use actor_kit::blocking;
+use shown_changes::test_support::Scratch;
 
 /// Longer than a pull of one file here takes.
 const LONG_ENOUGH_TO_PULL: Duration = Duration::from_secs(2);

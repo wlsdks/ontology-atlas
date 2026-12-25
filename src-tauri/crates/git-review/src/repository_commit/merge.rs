@@ -11,13 +11,13 @@ use super::expected::Expected;
 use super::intended::in_the_way_of;
 use super::made::{Since, tidy};
 use super::refusal::Refusal;
-use super::running::Running;
 use super::{
     Commit, Ended, FileNamed, GitCommitAnswer, Message, Press, answer, ended_by_nul, is_locked_out,
     stopped, while_locked,
 };
 use crate::repo::{read_head, unfinished};
 use crate::runner::{GitRun, run_git, run_git_write_with_input};
+use crate::running::Running;
 
 /// Finishes the merge that stopped in the repository at `repo_root`: everything staged there, and
 /// `files` as they stand on disk. `message` is a subject and a description, and `None` the message
@@ -30,7 +30,7 @@ use crate::runner::{GitRun, run_git, run_git_write_with_input};
 ///
 /// Without a commit the merge stands as it stood, and what was in conflict in the index is again.
 /// `alsoHeld` names what a hook or another program put in, or left otherwise than it was shown.
-pub(crate) fn commit_stopped_merge(
+pub fn commit_stopped_merge(
     turn: &Turn,
     running: &Running,
     message: Option<(&str, Option<&str>)>,

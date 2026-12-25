@@ -2069,6 +2069,23 @@ fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_n
             "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
         ]
     );
+    let part = |name: &str, dependencies: &[(&str, Option<&str>)]| {
+        let atlas = json!({ "kind": "area", "domain": "shared", "cut_from": "git-review" });
+        placed_package(name, &atlas, dependencies)
+    };
+    assert_eq!(
+        offences(
+            &[
+                part("git-history", &[("shown-changes", None)]),
+                part("shown-changes", &[]),
+            ],
+            &[]
+        ),
+        [
+            "[R17] area crate git-history depends on area crate shown-changes, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
+        ],
+        "an edge between two parts of one area is listed too"
+    );
     assert_eq!(
         offences(
             &[area("automations", &[]), area("agent-harness", &[])],

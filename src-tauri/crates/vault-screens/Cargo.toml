@@ -27,7 +27,7 @@ confined-files = { path = "../confined-files" }
 # The questions the screens ask of the folder held.
 folder-answers = { path = "../folder-answers" }
 git-calls = { path = "../git-calls" }
-git-review = { path = "../git-review" }
+document-recheck = { path = "../document-recheck" }
 granted-vault = { path = "../granted-vault" }
 # The map analysis record's place and reader, the one the MCP server numbers analyses with.
 map-analysis-record = { path = "../map-analysis-record" }

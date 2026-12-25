@@ -1,11 +1,34 @@
-//! The door to the crates `git-calls` and `git-review`: what other modules may ask of Git stands here,
-//! and only this module names the two. The compiler refuses them everything else but `commands`, which the
+//! The door to the crate `git-calls` and to those that show and change a repository (`shown-changes`,
+//! `document-recheck`, `git-history`, `git-review` and `stopped-merge`): what other modules may ask of Git stands here, and only this
+//! module names them. The compiler refuses them everything else but `commands`, which the
 //! structure rules leave to `lib.rs` (T24).
 
 use git_calls::{base_line, code_sources, kept_indexes, repo, runner, worktree_places};
 
-/// What the root wires.
-pub(crate) use git_review::{commands, operations, reads};
+/// The commands of the page, which the root registers.
+pub(crate) mod commands {
+    pub(crate) use document_recheck::commands::*;
+    pub(crate) use git_history::commands::*;
+    pub(crate) use git_review::commands::*;
+    pub(crate) use stopped_merge::commands::*;
+}
+
+/// What the root wires the operations with.
+pub(crate) mod reads {
+    pub(crate) use document_recheck::reads::Reads;
+}
+
+pub(crate) mod operations {
+    use act_door::CatalogueBuilder;
+
+    use super::reads::Reads;
+
+    pub(crate) fn register(catalogue: &mut CatalogueBuilder, dates: &Reads) {
+        document_recheck::operations::register(catalogue, dates);
+        git_history::operations::register(catalogue, &git_history::reads::Reads);
+        git_review::operations::register(catalogue, &git_review::reads::Reads);
+    }
+}
 
 // Which repository is this?
 
@@ -20,14 +43,14 @@ pub(crate) use worktree_places::worktree_folders;
 // What does a question about sources need of the agent's tools?
 
 /// How the tool replies in a body about to leave are found, which the root passes in.
-pub(crate) use git_review::ToolReplies;
+pub(crate) use git_history::ToolReplies;
 
 // When did it change, and where is its code?
 
 /// Whether a commit could hold a file, for a person who names it in a note.
 pub(crate) use code_sources::can_be_committed;
 /// The dates read before. The app holds one, and the history of every open folder is read through it.
-pub(crate) use git_review::KeptDates;
+pub(crate) use document_recheck::KeptDates;
 
 // Which branch does work land on? Each function takes the caller's own way to read Git.
 
@@ -49,7 +72,7 @@ pub(crate) use runner::environment_before_hardening;
 /// Whether a file's name is that of a picture, which has no lines to show.
 pub(crate) use git_review::is_picture;
 /// What a file's name says of its text, and whether a started task's file holds a secret one's.
-pub(crate) use git_review::{PrivateName, TextOfTask};
+pub(crate) use shown_changes::withheld::{PrivateName, TextOfTask};
 
 // How many files wait to be committed?
 

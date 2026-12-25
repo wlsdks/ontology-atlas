@@ -11,9 +11,9 @@ use std::time::{Duration, UNIX_EPOCH};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::commits::{git_diff, git_history};
-use crate::incoming::git_incoming;
-use crate::status::git_status;
+use git_history::commands::git_incoming;
+use git_history::commands::git_status;
+use git_history::commands::{git_diff, git_history};
 
 /// 2026-12-20T09:00:00+09:00, when the first commit was made.
 const START: u64 = 1_797_724_800;

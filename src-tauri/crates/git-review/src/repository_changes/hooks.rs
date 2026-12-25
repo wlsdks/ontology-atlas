@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::held_files::readable;
 use crate::runner::{run_git, run_git_with_input};
 use atlas_contract::coded_error::coded;
+use shown_changes::held_files::readable;
 
 /// Those Git runs for `git commit`, in their order.
 const AT_A_COMMIT: [&str; 4] = [

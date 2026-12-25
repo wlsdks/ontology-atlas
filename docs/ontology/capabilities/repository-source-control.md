@@ -19,7 +19,7 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Changed files, their lines, and the commit history of the current branch.
 - Fetch, Pull and Push for that branch.
 - Discarding one file's change, with a way to put it back.
-- Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/git-review/src/merge_stop/finish.rs:L25-L34`).
+- Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Excludes
 - Reading the changes by concept: `capabilities/vault-git-history`.

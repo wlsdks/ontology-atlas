@@ -21,7 +21,7 @@ actor-kit = { path = "../actor-kit" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
-git-review = { path = "../git-review" }
+document-recheck = { path = "../document-recheck" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 # Whether a map's documents compile, before a check keeps one (`left_out.rs`).

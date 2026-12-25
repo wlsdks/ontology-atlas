@@ -1,4 +1,4 @@
-import type { ChangedCode, FinishedWork, LastWorkRead } from '@/shared/contract/git';
+import type { ChangedCode, FinishedWork, LastWorkRead } from '@/shared/contract/git-history';
 import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import { citedBy, hintOf, type Hint } from './cited-concepts';
 

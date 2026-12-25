@@ -1859,6 +1859,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "document-recheck"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "build-depth",
+ "confined-files",
+ "connected-code",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "regex",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shown-changes",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-document",
+ "vault-index",
+ "vault-validation",
+]
+
+[[package]]
 name = "dom_query"
 version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2707,32 +2741,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "git-review"
+name = "git-history"
 version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
  "answer-format",
  "atlas-contract",
- "build-depth",
  "confined-files",
- "connected-code",
- "dunce",
- "folder-answers",
  "futures-util",
  "git-calls",
  "granted-vault",
  "hardened-git",
- "icu_normalizer",
- "log",
  "machine-calls",
  "model-calls",
  "name-match",
- "objc2",
- "objc2-foundation",
- "ontology-graph",
  "project-source",
- "regex",
  "repository-survey",
  "reqwest",
  "rfc3339-time",
@@ -2741,17 +2765,48 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "source-scan",
+ "shown-changes",
  "tauri",
  "tempfile",
  "test-folder",
  "test-git-settings",
  "ts-rs",
- "unicode-segmentation",
+ "vault-index",
+]
+
+[[package]]
+name = "git-review"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "git-calls",
+ "git-history",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "objc2",
+ "objc2-foundation",
+ "ontology-graph",
+ "project-source",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
  "uuid",
  "vault-document",
  "vault-index",
- "vault-validation",
 ]
 
 [[package]]
@@ -2863,8 +2918,8 @@ dependencies = [
  "actor-kit",
  "atlas-contract",
  "confined-files",
+ "document-recheck",
  "git-calls",
- "git-review",
  "granted-vault",
  "libc",
  "log",
@@ -4653,11 +4708,13 @@ dependencies = [
  "connected-code",
  "control-tower",
  "dirs",
+ "document-recheck",
  "flate2",
  "folder-answers",
  "folder-projects",
  "futures-util",
  "git-calls",
+ "git-history",
  "git-review",
  "granted-vault",
  "gray-area",
@@ -4688,8 +4745,10 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "shown-changes",
  "source-library",
  "started-work",
+ "stopped-merge",
  "task-changes",
  "tauri",
  "tauri-build",
@@ -6173,6 +6232,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "shown-changes"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "icu_normalizer",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "unicode-segmentation",
+ "vault-document",
+ "vault-index",
+]
+
+[[package]]
 name = "signal-hook-registry"
 version = "1.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6427,6 +6511,35 @@ name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+
+[[package]]
+name = "stopped-merge"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "document-recheck",
+ "git-calls",
+ "git-history",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "uuid",
+ "vault-index",
+]
 
 [[package]]
 name = "streaming-iterator"
@@ -7955,9 +8068,9 @@ dependencies = [
  "base64 0.23.1",
  "command-pool",
  "confined-files",
+ "document-recheck",
  "folder-answers",
  "git-calls",
- "git-review",
  "granted-vault",
  "log",
  "machine-calls",

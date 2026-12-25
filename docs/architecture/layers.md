@@ -333,7 +333,11 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
 | `vault-archives` (left) | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
-| `git-review` (left) | the rest of `git`, and of `llm` `source` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
+| `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, the identity, and the changed files; the four rows below were in it when it left, at 29,486 lines | 10,477 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
+| `shown-changes` (cut from `git-review`) | what a change shows and what stays withheld: `changes`, `passages`, `withheld`, `held_files`, `unseen_edits` | 3,356 | `git-calls`, `connected-code` | not measured |
+| `document-recheck` (cut from `git-review`) | whether a document still says what its code does, and its dates: `recheck`, `evidence`, `kept_dates`, `summary_freshness`, `history` | 4,858 | `shown-changes`, `git-calls`, `connected-code`, `granted-vault` | not measured |
+| `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,864 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
+| `stopped-merge` (cut from `git-review`) | `merge_stop` | 5,139 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
 | `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` (left) | `workarounds` | 5,357 | `git-calls` | 18 % |
 | `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
@@ -346,8 +350,8 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,238 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
 | `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,093 | `agents-at-work`, `git-calls` | — |
 | `agent-hosting` (left) | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
-| `gray-area` (left) | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
-| `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
+| `gray-area` (left) | `gray_area` | 2,180 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
+| `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
 | `automations` (left) | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
 
 *Why side by side.* The first plan put ten of eleven crates in one line, the shape that gains least. What made the line
@@ -371,6 +375,10 @@ not seconds; the first crates that left this way are measured below. Known pract
 *What holds it.* The edges between area crates stand on one list that only shrinks: `area_edges` in
 `src-tauri/shrinking-lists.toml` (R17), written once with the edges of the crates still to leave. Where the table has an edge
 that the list does not, the list holds. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
+
+A crate cut out of an area states `cut_from = "<that area>"` in its manifest, and names the area that left the app, never another part.
+Its line may join the list where the area already had that edge, or inside the area; an edge to a third area is refused as before. The
+edges between the parts stand on the list one by one, and no two parts, nor the area and a part that stands on it, may stand on each other.
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
@@ -425,7 +433,7 @@ A move changes paths and visibility only; an edit is another pull request. A ste
 nothing later stands on it; after that they come back last in, first out.
 
 **Would make us switch.** The pilot, `model-calls`, passed: 8 % of the app's instructions for one changed line, and 0.8 % more for a
-build from nothing. `git-calls` was the next test: if one changed line in `git-review/src/recheck.rs` and a build of the app were not
+build from nothing. `git-calls` was the next test: if one changed line in `document-recheck/src/recheck.rs` and a build of the app were not
 cheaper than before it left, the order would stay and no more small crates be made. On 2026-12-26 it passed, by little: 64.2 to
 61.4 thousand million compiler instructions (medians of three, 4.4 % less), with `granted-vault` out in the same comparison, so
 its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series; not measured since the pilot.

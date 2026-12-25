@@ -11,7 +11,7 @@ import { setTextSize, SMALLEST_WINDOW } from "./page-fit";
 /**
  * Review as a person answers it: the question stands over the code it is about, Still right commits the one
  * `evidence_checked` line, the page says all is settled and points to what was merged, and Undo puts
- * the document's bytes back. Git is the stub's; the write rules are Rust's (`src-tauri/crates/git-review/src/recheck.rs`).
+ * the document's bytes back. Git is the stub's; the write rules are Rust's (`src-tauri/crates/document-recheck/src/recheck.rs`).
  */
 for (const locale of FIT_LOCALES) {
   test(`Still right settles a part with one line and Undo puts it back, in ${locale}`, async ({ page }) => {

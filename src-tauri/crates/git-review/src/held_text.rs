@@ -21,7 +21,7 @@ use serde::Serialize;
 
 use super::discard::take_up_unfinished;
 use super::repo::find_repo_root;
-use super::repository_commit::running::Doing;
+use super::running::Doing;
 use super::turn::{at_once, in_turn};
 use granted_vault::GrantedVault;
 
@@ -32,17 +32,18 @@ mod standing;
 mod tests;
 mod version;
 
-pub(super) use aside::{Aside, is_free, is_on_the_disk_of_git, move_exclusively, on_another_disk};
-pub(super) use standing::{Left, Standing};
+pub use aside::{Aside, is_free, on_another_disk};
+pub(super) use aside::{is_on_the_disk_of_git, move_exclusively};
+pub use standing::{Left, Standing};
 pub(super) use version::Version;
 
 /// All the texts held at one time, whatever the repository.
-pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
+pub const MOST_HELD: usize = 8 * 1024 * 1024;
 
 /// The act that took a text, which the list names it under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) enum Act {
+pub enum Act {
     Discard,
     /// The version of an earlier commit in the place of a document.
     Restore,
@@ -120,12 +121,12 @@ impl Store {
 }
 
 /// Whether a text of this many bytes would be held now.
-pub(super) fn has_room(bytes: usize) -> bool {
+pub fn has_room(bytes: usize) -> bool {
     store().has_room(bytes)
 }
 
 /// The texts one act is about to replace. Dropped before it is finished, it holds none of them.
-pub(super) struct Taking {
+pub struct Taking {
     act: Act,
     repo_root: PathBuf,
     files: Vec<HeldFile>,
@@ -133,7 +134,7 @@ pub(super) struct Taking {
 }
 
 impl Taking {
-    pub(super) fn begin(act: Act, repo_root: &Path) -> Self {
+    pub fn begin(act: Act, repo_root: &Path) -> Self {
         Self {
             act,
             repo_root: repo_root.to_path_buf(),
@@ -144,7 +145,7 @@ impl Taking {
 
     /// Holds what stood at `path`; `false`, and nothing is held of it, when there is no room.
     #[must_use]
-    pub(super) fn hold(&mut self, path: &str, was: Standing, is_withheld: bool) -> bool {
+    pub fn hold(&mut self, path: &str, was: Standing, is_withheld: bool) -> bool {
         let bytes = was.len();
         let mut store = store();
         if !store.has_room(bytes) {
@@ -172,7 +173,7 @@ impl Taking {
 
     /// The act is done, and `left` says what it left at each path. The number puts all the files
     /// back; `None` when it held none.
-    pub(super) fn finish(self, left: impl Fn(&str) -> Left) -> Option<u32> {
+    pub fn finish(self, left: impl Fn(&str) -> Left) -> Option<u32> {
         self.finish_at(SystemTime::now(), left)
     }
 

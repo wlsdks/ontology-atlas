@@ -13,7 +13,7 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
     production_sources(&of_the_turn.join("llm"), &mut files);
     for of_a_question in ["source_chat.rs", "source_model.rs"] {
         let file = root
-            .join("../crates/git-review/src/briefing")
+            .join("../crates/git-history/src/briefing")
             .join(of_a_question);
         files.push(fs::read_to_string(file).unwrap());
     }

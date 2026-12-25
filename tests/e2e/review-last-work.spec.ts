@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import type { FinishedWork } from "../../src/shared/contract/git";
+import type { FinishedWork } from "../../src/shared/contract/git-history";
 import { PAY, expectToFit, installMapCheckBridge, words } from "./automations-map-check-fixture";
 import { FIT_LOCALES } from "./locales";
 import { navigateInApp } from "./navigate-in-app";
