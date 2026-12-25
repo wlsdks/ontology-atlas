@@ -8,7 +8,7 @@ import type { AgentTurnEvent, AgentTurnRequest, ApplyHeldArgs } from '@/shared/l
  * (`agent_turn_gate`), and keeps what the panel sent. A recording holds the runner's steps alone, so
  * what the app says of the turn's undo and of a write that waits is added here. Stop (`llm_chat_cancel`) ends the turn
  * as the app does: a recorded stop plays out its own ending, any other stream ends `cancelled`.
- * The runner's own rules are proven in `src-tauri/src/llm/agent_turn/`.
+ * The runner's own rules are proven in `src-tauri/crates/vault-agent/src/llm/agent_turn/`.
  */
 
 export interface AgentTurnPlayerState {

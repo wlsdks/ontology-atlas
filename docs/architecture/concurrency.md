@@ -164,7 +164,7 @@ the cost shows up as hung commands, unbounded memory and state nobody owns.
 dependencies: `tokio` with `rt-multi-thread`, `sync`, `time`, `process` (VERIFIED
 `src-tauri/Cargo.toml`), so C adds no dependency; an actor is a task, a bounded channel and a
 watch. The repository already holds a rule by lint in exactly this way: `src-tauri/clippy.toml`
-refuses named types and methods outside their one allowed place, and `llm/agent_turn.rs` denies
+refuses named types and methods outside their one allowed place, and `vault-agent/src/llm/agent_turn.rs` denies
 them for its whole module.
 
 Outside evidence for the pattern and for its two sharpest rules:

@@ -66,7 +66,7 @@ checkpoint.
 A conversation with an API key or a local model needs no coding agent. Its tools
 are the bundled MCP server's, the one Claude Code and Codex run: the
 construction profile plus `get_constellation`, without delete, merge or rename.
-The app starts one server per conversation (`src-tauri/src/vault_agent_tools.rs`)
+The app starts one server per conversation (`src-tauri/crates/vault-agent/src/vault_agent_tools.rs`)
 with only the vault and the profile in its environment, refuses a tool off that
 list or a folder that is not a granted vault before a server starts, and stops
 it when the conversation names another vault, Clear starts over, or the window
@@ -121,7 +121,7 @@ editing `## Competency answers`; the system prompt still asks the model not to.
 
 #### The app runs the API-key agent's turn (2026-12-15, desktop app only)
 The panel sends the question and draws what comes back; the app's runner
-(`src-tauri/src/llm/agent_turn/`) composes every request, sends it after its
+(`src-tauri/crates/vault-agent/src/llm/agent_turn/`) composes every request, sends it after its
 audit line, runs the tools and checks the citations, and reports each step as
 an event (`src/shared/lib/llm-connection/tauri-agent-turn.ts`). Before each
 tool call the runner asks the panel, which answers by the write rule above;

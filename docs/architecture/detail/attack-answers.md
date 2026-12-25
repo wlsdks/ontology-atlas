@@ -104,7 +104,7 @@ for its value and what would measure it. Two are not free choices and say so.
 | Q18 what a keeper holds | 1 MiB of lines not yet acknowledged | *proposed; only with a keeper.* One sixteenth of the longest line an agent may send (16 MiB, `acp/session/agent_process.rs:56`), with the rule "or one whole line if larger" | S20 |
 | Q20 a run's limits | 4 task agents; 3 attempts | *proposed; the owner's to set.* A product default, not an engineering figure | S22, in the beta |
 | Q28 notes of unrecorded stops | 64 | *proposed.* A stop while the log cannot be written is rare; 64 is the inbox size, so one burst fits | S10 |
-| Q29 the checkpoint in a keeper | 4 KiB | *proposed; only with a keeper.* The size of the other small bounded names today (`MAX_NAME_BYTES`, `llm/agent_turn/command.rs:35`); it must hold ids and a revision, never content | S20 |
+| Q29 the checkpoint in a keeper | 4 KiB | *proposed; only with a keeper.* The size of the other small bounded names today (`MAX_NAME_BYTES`, `vault-agent/src/llm/agent_turn/command.rs:35`); it must hold ids and a revision, never content | S20 |
 | Q32 a claim on a target | wait 2 s, then `act-busy` | *proposed.* Long enough for one signal and one listing (2.4 ms, M1) many times over; short enough that a person sees an answer | S10 |
 | Q33 how a sleep is noticed | the wall clock 5 s ahead of the awake clock | *proposed.* Larger than any pause of a loaded machine within one round; smaller than any real sleep | S09, on the test clock; the walk on a real sleep |
 

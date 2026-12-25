@@ -58,7 +58,7 @@ await writeFile(out, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const server = await createServer({ root: repo, configFile: false, server: { middlewareMode: true, hmr: false }, resolve: { alias: { '@': path.join(repo, 'src') } } });
 
-/** One Compile turn run by the app's own code (`src-tauri/src/llm/agent_turn/compile/`) over `folder`. */
+/** One Compile turn run by the app's own code (`src-tauri/crates/vault-agent/src/llm/agent_turn/compile/`) over `folder`. */
 async function compileTurn(turn) {
   const scratch = await mkdtemp(path.join(tmpdir(), 'atlas-compile-turn-'));
   try {
@@ -66,7 +66,7 @@ async function compileTurn(turn) {
     const answer = path.join(scratch, 'report.json');
     await writeFile(request, JSON.stringify(turn));
     const name = 'llm::agent_turn::compile::evaluation_tests::one_turn_for_the_wiki_evaluation';
-    const child = spawn('cargo', ['test', '--quiet', '--manifest-path', path.join(repo, 'src-tauri/Cargo.toml'), '--lib', name, '--', '--ignored', '--exact'], {
+    const child = spawn('cargo', ['test', '--quiet', '--manifest-path', path.join(repo, 'src-tauri/Cargo.toml'), '-p', 'vault-agent', '--lib', name, '--', '--ignored', '--exact'], {
       env: { ...process.env, ATLAS_COMPILE_TURN_REQUEST: request, ATLAS_COMPILE_TURN_REPORT: answer }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
