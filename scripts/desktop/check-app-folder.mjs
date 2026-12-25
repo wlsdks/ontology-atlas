@@ -24,8 +24,6 @@ const CODE_FILE = /\.(?:html|js|css)$/;
  * a locale's overlay such as `.ko`) are not refused: the door's example reads them, fetched on its press.
  */
 const WEBSITE_ONLY_CHUNK = /^assets\/download-[\w-]+\.js$/;
-/** The Work screen, which only a test build made with `ATLAS_PUBLIC_WORK_SCREEN=on` holds, until it takes Monitor's place. */
-const TEST_BUILD_CHUNK = /^assets\/WorkScreen-[\w-]+\.(?:js|css)$/;
 /** Where the build puts what it bundles; every other top-level file or folder came from `public/`. */
 const BUNDLE_FOLDER = 'assets';
 
@@ -80,8 +78,6 @@ export function appFolderProblems(folder, env = process.env) {
       problems.push(`${file} is a file only the website serves; the app never asks for it`);
     } else if (WEBSITE_ONLY_CHUNK.test(file)) {
       problems.push(`${file} is the code of a page only the website serves; the app's route tree should not reach it`);
-    } else if (TEST_BUILD_CHUNK.test(file) && env.ATLAS_PUBLIC_WORK_SCREEN !== 'on') {
-      problems.push(`${file} is the code of a screen only a test build holds (ATLAS_PUBLIC_WORK_SCREEN=on)`);
     } else if (file === 'index.html') {
       continue;
     } else if (top === BUNDLE_FOLDER) {

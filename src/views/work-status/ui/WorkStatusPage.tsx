@@ -44,8 +44,8 @@ const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
-/** Work, in place of the Sessions tab: only a test build holds it (`vite.config.ts`), so a stable build has no such file. */
-const WorkScreen = import.meta.env.ATLAS_PUBLIC_WORK_SCREEN === 'on' ? lazy(() => import('./work/WorkScreen')) : null;
+/** The tasks and their terminals, on macOS in place of the Sessions tab. */
+const WorkScreen = lazy(() => import('./work/WorkScreen'));
 const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
 
 /** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
@@ -186,7 +186,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  if (WorkScreen && tab === 'sessions' && monitor.platform === 'macos') {
+  if (tab === 'sessions' && monitor.platform === 'macos') {
     const notice = isStopped || heldSinceMs !== null ? (
       <div className="px-3 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
@@ -250,7 +250,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
           <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
         ) : (
           <>
-            {WorkScreen && tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
+            {tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
             {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
             {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
             {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}

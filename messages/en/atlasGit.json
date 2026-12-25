@@ -192,7 +192,7 @@
     },
     "broughtIn": "brought in by a merge"
   },
-  "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Monitor",
+  "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
     "repository": "Repository",
     "ontology": "Ontology",

@@ -13,7 +13,7 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "Review",
-  "workStatus": "Monitor",
+  "workStatus": "Work",
   "folderLanding": "{folder} does not have the screen you were on, so this opened {page}.",
   "hints": {
     "teach": "Tell the AI a job in a sentence and teach it the rest",

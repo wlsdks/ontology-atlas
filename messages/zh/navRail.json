@@ -12,7 +12,7 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "审阅",
-  "workStatus": "工作状态",
+  "workStatus": "工作",
   "folderLanding": "{folder} 没有你刚才看的页面，所以打开了“{page}”。",
   "hints": {
     "teach": "用一句话说出工作，再教会 AI",

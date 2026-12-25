@@ -21,10 +21,10 @@
     "replayKeywords": "replay growth order history play"
   },
   "workshop": {
-    "openLabel": "Open Monitor",
+    "openLabel": "Open Work",
     "openCaption": "Open it here or with g w.",
     "openKeywords": "open workshop worktrees sessions rooms shortcut g w",
-    "readsGroup": "What Monitor reads",
+    "readsGroup": "What Work reads",
     "readsCaption": "Read on this computer only; nothing is saved or sent.",
     "sessions": {
       "label": "Session status",

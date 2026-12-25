@@ -13,7 +13,7 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "리뷰",
-  "workStatus": "작업 현황",
+  "workStatus": "작업",
   "folderLanding": "{folder}에는 보던 화면이 없어서 {page} 화면을 열었어요.",
   "hints": {
     "teach": "업무를 한 문장으로 말하고 AI에게 가르치는 곳",
