@@ -491,7 +491,7 @@ owner = "ontology_atlas::app_shell::closed_window"
 written_by = ["is_first_time"]
 kind = "record"
 cap = "empty: that it is there says it all"
-newer_case = "ontology_atlas::app_shell::closed_window::tests::a_newer_told_file_is_kept_as_it_is"
+newer_case = "a_newer_told_file_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
