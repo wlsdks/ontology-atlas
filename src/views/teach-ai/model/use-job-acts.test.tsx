@@ -84,7 +84,10 @@ it('removes nothing that was written since it asked, or that is typed on in the 
   const release = holdEditorText(documentDraftScope(set.folder.rootPath), PATH.replace('.md', ''));
   await act(async () => expect(await set.result.current.remove(set.id, set.result.current.lookAt(set.id))).toBe(words.remove.unsaved));
   release();
+  set.folder.update(set.id, (work) => ({ ...work, file: 'unreadable' }));
+  await act(async () => expect(await set.result.current.remove(set.id, null)).toBe(words.remove.changed));
   expect(set.disk.size).toBe(1);
+  expect(set.folder.work(set.id)).not.toBeNull();
   expect(set.result.current.last).toBeNull();
 });
 
@@ -94,7 +97,7 @@ it('writes over nothing that came since when it is undone, and offers that Undo 
   set.disk.set(PATH, 'made anew');
   await undoLast(set);
   expect(set.disk.get(PATH)).toBe('made anew');
-  expect(screen.getByText(words.undo.changedSince)).toBeTruthy();
+  expect(await screen.findByText(words.undo.changedSince)).toBeTruthy();
   expect(set.result.current.last).toBeNull();
 });
 

@@ -134,6 +134,8 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
       await folder.settled(workId);
       const standing = folder.standing(workId);
       if (!standing) return null;
+      // A merge meanwhile left a file nobody can read: it stays, and so does its job.
+      if (standing.work.file === 'unreadable') return t('remove.changed');
       let file: Removed['file'] = null;
       if (hasFile(standing.work)) {
         const path = standing.work.jobPath;
