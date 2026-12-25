@@ -35,6 +35,14 @@ const DEFERRING_CALLS: [&str; 4] = [
     "requestIdleCallback",
 ];
 
+/// A file that spells none of these has no deferral: the calls, and the folders an imported timing
+/// helper comes from.
+pub(super) const NAMES_OF_A_DEFERRAL: [&str; 6] = {
+    let [timeout, frame, microtask, idle] = DEFERRING_CALLS;
+    let [scheduling, rendering] = scope::TIMING_SEGMENTS;
+    [timeout, frame, microtask, idle, scheduling, rendering]
+};
+
 /// The raw call that waits for a frame.
 const FRAME_CALL: &str = "requestAnimationFrame";
 

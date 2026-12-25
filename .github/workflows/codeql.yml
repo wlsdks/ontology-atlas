@@ -1,0 +1,55 @@
+# CodeQL reads the workflow files and the Python helper once a day. GitHub's own setup ran the same
+# two languages for every pull request and every push to main, about 3 machine minutes a pull request.
+# It has no daily choice, and results from here are refused while it is on.
+name: CodeQL
+
+on:
+  schedule:
+    - cron: "43 18 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: codeql
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    name: Look for security weaknesses
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Writes the findings to the repository's code scanning page.
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions, python
+      - name: Analyze
+        id: scan
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      # The analysis ends green whatever it finds, and also when GitHub has not taken in its result yet:
+      # a count before that would be yesterday's. No pull request shows the findings any more.
+      - name: Refuse an open finding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.scan.outputs.sarif-id }}
+        run: |
+          for _ in $(seq 20); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/sarifs/$RESULT" --jq .processing_status)"
+            if [ "$state" != pending ]; then break; fi
+            sleep 10
+          done
+          echo "Result: $state"
+          test "$state" = complete
+          found="$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open&ref=refs/heads/main&per_page=100" --jq length)"
+          echo "Open findings: $found"
+          test "$found" = 0

@@ -565,7 +565,7 @@ mod with_the_watcher {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-ignore-check");
         std::fs::create_dir_all(&base).expect("repo folder");
-        git(&base, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&base, &[]);
         std::fs::write(base.join(".gitignore"), "logs/\n*.tmp\n").expect("gitignore");
         std::fs::write(base.join("kept.tmp"), "a").expect("tracked despite the pattern");
         git(&base, &["add", ".gitignore"]);
@@ -593,7 +593,7 @@ mod with_the_watcher {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-ignore-magic");
         std::fs::create_dir_all(&base).expect("repo folder");
-        git(&base, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&base, &[]);
         std::fs::write(base.join(".gitignore"), "/:cache/\nnew.tmp\n/logs/\n").expect("gitignore");
         let paths = [
             ":!x",
@@ -621,7 +621,7 @@ mod with_the_watcher {
         let base = base_temp.path().join("atlas-ignore-refused");
         let repo = base.join("repo");
         std::fs::create_dir_all(&repo).expect("repo folder");
-        git(&repo, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&repo, &[]);
         std::fs::write(repo.join(".gitignore"), "logs/\n").expect("gitignore");
         std::os::unix::fs::symlink(&base, repo.join("linked")).expect("a link");
         let verdict = super::super::ignore_check::ignored_paths(
@@ -644,7 +644,7 @@ mod with_the_watcher {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-ignore-hang");
         std::fs::create_dir_all(&base).expect("repo folder");
-        git(&base, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&base, &[]);
         crate::directory_handles::make_fifo(&base.join(".gitignore"));
         let verdict = super::super::ignore_check::ignored_paths(
             &base,
@@ -690,7 +690,7 @@ mod with_the_watcher {
         let listed: Vec<_> = ids.iter().map(|id| (base.join(id), id.clone())).collect();
         for (folder, _) in &listed {
             std::fs::create_dir_all(folder).expect("repo folder");
-            git(folder, &["init", "-q", "-b", "main"]);
+            test_git_settings::repository(folder, &[]);
             crate::directory_handles::make_fifo(&folder.join(".gitignore"));
         }
         set_watching(true);
@@ -742,7 +742,7 @@ mod with_the_watcher {
             .unwrap_or_else(PoisonError::into_inner);
         let folder = tempfile::tempdir().expect("a temporary folder");
         let repo = crate::verbatim::canonicalize(folder.path()).expect("canonical");
-        git(&repo, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&repo, &[]);
         let drawn = ["main".to_string()];
         let since = || {
             let read = ask(&repo, &drawn).expect("a read");
@@ -865,7 +865,8 @@ mod with_the_watcher {
         // macOS can report the setup's own writes after the watcher starts, seconds late, so the
         // setup writes only under `.git`, where no notice counts: the ignore rules go to
         // `info/exclude`, which every linked worktree reads, and the commit is empty.
-        git(&repo, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&repo, &[]);
+        std::fs::create_dir(repo.join(".git/info")).expect("info folder");
         std::fs::write(repo.join(".git/info/exclude"), "logs/\n.worktrees/\n").expect("exclude");
         git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
         for index in 0..40 {

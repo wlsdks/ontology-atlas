@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { builtProgram } from '../../../mcp/src/index.js';
 import { runJsonRpcProcess } from '../../../scripts/lib/mcp-test-rpc.mjs';
 
 /** What one `tools/call` answered: the structured answer, or the text of an error. */
@@ -47,10 +48,21 @@ function answerOf(response: RpcResponse | undefined): ServerToolAnswer {
   }
 }
 
+let hasLaunched = false;
+
 /**
- * Calls tools of the MCP server over stdio, the way an agent does, in one session over `vault`.
- * It starts `mcp/src/index.js`, the command every client config names, so the answers are the
- * installed server's whichever program that command starts.
+ * What starts the server: first `mcp/src/index.js`, the command every client config names, which
+ * refuses a program older than its sources, then the program it chose itself. The launcher holds no
+ * server logic, and its Node and its look at each source cost more than the program's whole session.
+ */
+function serverCommand(): { command: string; args: string[] } {
+  const built = hasLaunched ? builtProgram(process.cwd()) : null;
+  return built ? { command: built.program, args: [] } : { command: process.execPath, args: [join(process.cwd(), 'mcp', 'src', 'index.js')] };
+}
+
+/**
+ * Calls tools of the MCP server over stdio, the way an agent does, in one session over `vault`, so
+ * the answers are the installed server's.
  */
 export async function callServerTools(
   vault: string,
@@ -60,8 +72,7 @@ export async function callServerTools(
   // `undefined` starts the server without the variable, even when this process has it.
   const repoRoot = options.repoRoot === null ? undefined : (options.repoRoot ?? vault);
   const { responses } = await runServer({
-    command: process.execPath,
-    args: [join(process.cwd(), 'mcp', 'src', 'index.js')],
+    ...serverCommand(),
     timeoutMs: 60_000,
     cwd: options.startIn,
     env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: repoRoot },
@@ -76,6 +87,7 @@ export async function callServerTools(
       })),
     ],
   });
+  hasLaunched = true;
   return calls.map((_call, index) => answerOf(responses.find((response) => response.id === FIRST_REQUEST_ID + index)));
 }
 

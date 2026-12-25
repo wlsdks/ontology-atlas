@@ -1,3 +1,5 @@
+import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
+import { cutOffAddress } from '../model/for-you-row-address';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
@@ -58,9 +60,10 @@ const calm: ForYouSourceReads = {
   sessions: { status: 'ready', rows: [] },
   vault: { status: 'ready', rows: [] },
   harness: { status: 'ready', rows: [] },
+  cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
   ledger: null,
-  toReview: 0,
+  toReview: { kind: 'none' },
   documents: null,
 };
 
@@ -78,7 +81,7 @@ const cacheDocument: RowDocument = {
 
 const waiting: ForYouSourceReads = {
   ...calm,
-  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
+  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, card: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
   sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'answer', firstSeenMs: NOW - 60_000 }] },
   vault: {
     status: 'ready',
@@ -93,11 +96,11 @@ const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
-function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
+function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
   const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} harnessActions={options.harnessActions} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} harnessActions={options.harnessActions} />
       </ToastProvider>
     </IntlProvider>
   );
@@ -142,6 +145,17 @@ describe('For you', () => {
     cleanup();
     renderView(seen(NOW - 180_000));
     expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
+  });
+
+  it('opens the first row on Enter while the focus is on the title, where arriving leaves it', () => {
+    const onOpen = vi.fn();
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: null, path: null, state: 'answer', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
+    const title = document.createElement('h1');
+    title.dataset.pageTitle = 'true';
+    document.body.append(title);
+    fireEvent.keyDown(title, { key: 'Enter' });
+    title.remove();
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it.each(['sessions', 'harness', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
@@ -389,7 +403,7 @@ describe('For you', () => {
 
 describe('For you with nothing waiting', () => {
   const kept = (overrides: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
-    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, after: 1.8, watching: null,
+    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, beforeSessions: 12, after: 1.8, watching: null,
     verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...overrides,
   });
 
@@ -410,13 +424,23 @@ describe('For you with nothing waiting', () => {
   it('points to Review, and never says nothing is left, while Review holds something', () => {
     const { update } = renderView({ ...calm, toReview: null });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
-    update({ ...calm, toReview: 64 });
+    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, raised: 0, due: new Set(), untold: 0 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('64 things are waiting in Review');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
     update(calm);
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
     expect(screen.queryByTestId('for-you-to-review')).toBeNull();
+  });
+
+  it('never says nothing needs the person while concepts could not be compared, and leads to Review', () => {
+    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65 } });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('65 concepts could not be compared with the code');
+    expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
+    expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
+    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: 0, due: new Set(), untold: 46 } });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('13 things are waiting in Review');
+    expect(screen.getByTestId('for-you-untold')).toHaveTextContent('46 not compared with code');
   });
 
   it('says what came of each decision in a word and a sentence: judged, watched, put off', () => {
@@ -445,7 +469,7 @@ describe('For you with nothing waiting', () => {
 
 describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => {
   const keptRow = (keepId: string): HarnessImproveKeptRow => ({
-    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
+    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, beforeSessions: 0, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
   });
   const offered = (rows: HarnessImproveProposal[], keepOffered = true): ForYouSourceReads => ({
     ...calm,
@@ -603,6 +627,33 @@ describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => 
   });
 });
 
+/** The built-in agent's turn has ended when its card waits, and a card may hold several changes. */
+describe('the card of an agent whose turn has ended', () => {
+  const cardOf = (card: NonNullable<ForYouAskRow['card']>): ForYouSourceReads => ({
+    ...calm,
+    asks: [{ kind: 'ask', key: 'built-in:c1:a1', agent: 'Anthropic', action: 'edit', target: card.files.join(', ') || null, command: null, cwd: null, path: null, card, answer: 'there', request: null, since: NOW, door: { to: '/$locale/topology/' } }],
+  });
+
+  it.each<[string, NonNullable<ForYouAskRow['card']>, string, string]>([
+    ['one file', { changes: 2, files: ['a.md'], isWhole: true }, 'Anthropic wants to change a.md', 'May it change this file?'],
+    ['three files', { changes: 2, files: ['a.md', 'b.md', 'c.md'], isWhole: true }, 'Anthropic wants to change 3 files', 'May it change these 3 files?'],
+    ['a change that names no file', { changes: 2, files: ['a.md'], isWhole: false }, 'Anthropic wants to make 2 changes', 'May it make these 2 changes?'],
+  ])('names or counts everything it holds: %s', (_what, card, row, decide) => {
+    renderView(cardOf(card));
+    expect(screen.getByTestId('for-you-queue')).toHaveTextContent(row);
+    expect(stage()).toHaveTextContent(decide);
+    for (const file of card.files) expect(stage()).toHaveTextContent(file);
+    expect(within(stage()).queryAllByText('Not every change names its file. The card shows each change.')).toHaveLength(card.isWhole ? 0 : 1);
+  });
+
+  it('says what Apply and Cancel do, and promises no further work', () => {
+    renderView(cardOf({ changes: 1, files: ['a.md'], isWhole: true }));
+    expect(stage()).toHaveTextContent('Apply it');
+    expect(stage()).toHaveTextContent('Apply or cancel it on the card in the conversation');
+    expect(stage()).not.toHaveTextContent('goes on with its work');
+  });
+});
+
 /** A request is answered by one deliberate press, and that press answers only the request it was meant for. */
 describe('Allow and Deny on a request', () => {
   let now = NOW;
@@ -616,7 +667,7 @@ describe('Allow and Deny on a request', () => {
   });
 
   const ask = (key: string, over: Partial<ForYouAskRow> = {}): ForYouAskRow => ({
-    kind: 'ask', key, agent: 'Codex', action: 'execute', target: 'pnpm test', command: `pnpm test ${key}`, cwd: '/repo', path: null, answer: 'here', request: null, since: NOW - 60_000, door: { to: '/$locale/topology/' }, ...over,
+    kind: 'ask', key, agent: 'Codex', action: 'execute', target: 'pnpm test', command: `pnpm test ${key}`, cwd: '/repo', path: null, card: null, answer: 'here', request: null, since: NOW - 60_000, door: { to: '/$locale/topology/' }, ...over,
   });
   /** Opens each request in the store the page answers through, and lists what reached its conversation. */
   const opened = (...rows: ForYouAskRow[]) => {
@@ -940,6 +991,26 @@ describe('Answering a question', () => {
     expect(onOpenDocument, 'without an agent a person still answers in the file').toHaveBeenCalledTimes(1);
   });
 
+  it('sends nothing that would end a command of another conversation, names it and its screen, and offers its Stop', () => {
+    const onSend = vi.fn();
+    for (const [left, says] of [
+      [{ work: 'running', commands: ['pnpm dev'], screen: 'map' }, /^A command that the conversation on Map started is still running\. .*pnpm dev$/],
+      [{ work: 'perhaps', commands: [], screen: null }, /^Atlas cannot tell whether a command that another conversation started is still running\. /],
+    ] as const) {
+      const stop = vi.fn();
+      renderView(reads(asked), { answers: answersOf({ leftCommand: { ...left, stop }, draftOf: () => typed, onSend }) });
+      const send = within(stage()).getByTestId('for-you-record');
+      expect(send).toBeDisabled();
+      expect(send).toHaveAccessibleDescription(says);
+      expect(field()).not.toHaveAttribute('readonly');
+      enter(field(), { metaKey: true });
+      fireEvent.click(within(stage()).getByRole('button', { name: 'Stop' }));
+      expect(stop).toHaveBeenCalledOnce();
+      cleanup();
+    }
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('shows the change it will ask for, with both conditions, before anything is sent', () => {
     renderView(reads(asked), { answers: answersOf({ draftOf: () => typed }) });
     const planned = within(stage()).getByTestId('for-you-planned');
@@ -1219,11 +1290,16 @@ describe('Answering a question', () => {
   });
 
   it('says why an answer did not go, whatever the reason, and lets it go again', () => {
-    for (const refused of ['unread', 'working', 'stopped', 'noAgent'] as const) {
+    const { unread, working, stopped, noAgent } = enMessages.forYou.blocked;
+    for (const [refused, says] of [
+      ['unread', unread], ['working', working], ['stopped', stopped], ['noAgent', noAgent],
+      ['running', /^A command that another conversation started is still running\./],
+      ['perhaps', /^Atlas cannot tell whether a command that another conversation started is still running\./],
+    ] as const) {
       const onSend = vi.fn();
       renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, refusedOf: () => refused, onSend }) });
       const send = within(stage()).getByTestId('for-you-record');
-      expect(send).toHaveAccessibleDescription(enMessages.forYou.blocked[refused]);
+      expect(send).toHaveAccessibleDescription(says);
       expect(field()).toHaveValue(typed);
       fireEvent.click(send);
       expect(onSend).toHaveBeenCalledTimes(1);
@@ -1430,6 +1506,9 @@ describe('Answering a question', () => {
       expect(undoOf()).toBeDisabled();
       expect(undoOf()).toHaveAccessibleDescription(enMessages.forYou.turn.undoWaits[folder]);
     }
+    // A command of another conversation ends with nothing an undo does.
+    update(reads(asked), withTurn({ outcome: 'written', undo: 'ready' }, { leftCommand: { work: 'running', commands: [], screen: 'map', stop: vi.fn() }, onUndo }));
+    expect(undoOf()).toBeEnabled();
     // A turn that began under the press: the store took nothing back.
     update(reads(asked), over('free', { failed: 'turn-running', some: false }));
     expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(`Undo stopped: ${enMessages.agentUndo.reason.turnRunning}.`);
@@ -1477,5 +1556,95 @@ describe('Answering a question', () => {
       expect(onUndo).toHaveBeenCalledTimes(1);
       cleanup();
     }
+  });
+});
+
+describe('a change without an ending', () => {
+  const removal = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: NOW - 3 * 3_600_000, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: false, inCodeFolder: true } satisfies CutOffAct as CutOffAct;
+  const cutOff = (...rows: CutOffAct[]): ForYouSourceReads => ({ ...calm, cutOff: { status: 'ready', rows, project: { openFolder: null, codeFolder: null } } });
+  const words = enMessages.forYou.cutOff;
+
+  it('says which, about what, when and where to look, and claims nothing of how it ended', () => {
+    const [onOpen, onDismiss] = [vi.fn(), vi.fn()];
+    renderView(cutOff(removal), { onOpen, onDismiss });
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 change to check waiting · the oldest from 3 hours ago');
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Atlas closed before it recorded how removing feat/x ended');
+    expect(within(stage()).getByTestId('for-you-fact-when')).toBeInTheDocument();
+    expect(within(stage()).getByText(words.act.work_status_cleanup.look)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+    fireEvent.click(within(stage()).getByTestId('for-you-dismiss'));
+    fireEvent.keyDown(window, { key: 'n', code: 'KeyN' });
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the server by its port and leads to where it is listed', () => {
+    const onOpen = vi.fn();
+    renderView(cutOff({ ...removal, act: 'server_stop', on: ':5173' }), { onOpen });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Atlas closed before it recorded how stopping the server on :5173 ended');
+    expect(within(stage()).getByText(words.act.server_stop.look)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('tells of a clear of build output, whose line names nothing, in words of its own', () => {
+    const onOpen = vi.fn();
+    renderView(cutOff({ ...removal, act: 'build_output_clear', on: null }), { onOpen });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(words.act.build_output_clear.title);
+    expect(within(stage()).getByText(words.act.build_output_clear.look)).toBeInTheDocument();
+    expect(within(stage()).queryByTestId('for-you-fact-act')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['an act this Atlas does not know', { ...removal, act: 'retired_act' }, words.title, words.look],
+    ['an act that named nothing', { ...removal, on: null }, words.title, words.look],
+    ['a line of a newer Atlas', { ...removal, isOfANewerAtlas: true }, words.newer.title, words.newer.look],
+  ])('tells %s in general words and leads nowhere', (_what, row, title, look) => {
+    const onDismiss = vi.fn();
+    renderView(cutOff(row), { onDismiss });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(title);
+    expect(within(stage()).getByText(look)).toBeInTheDocument();
+    expect(within(stage()).getByTestId('for-you-fact-act')).toHaveTextContent(row.act);
+    expect(within(stage()).queryByTestId('for-you-action')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another folder', { ...removal, inCodeFolder: false, inOpenFolder: true }, words.elsewhere],
+    ['another folder, for a fix', { ...removal, act: 'fix_worktree_delete', inCodeFolder: true }, words.elsewhere],
+    ['a folder its line does not say', { ...removal, inCodeFolder: null, inOpenFolder: null }, words.unknown],
+    ['another folder, for an act this Atlas does not know', { ...removal, act: 'retired_act', inCodeFolder: false }, words.elsewhere],
+  ])('says so of a change in %s, and leads nowhere', (_where, row, look) => {
+    renderView(cutOff(row));
+    expect(within(stage()).getByText(look)).toBeInTheDocument();
+    expect(within(stage()).queryByTestId('for-you-action')).toBeNull();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 change to check');
+  });
+
+  it.each([
+    ['work_status_cleanup', { view: 'worktrees' }],
+    ['work_status_cleanup_put_back', { view: 'worktrees' }],
+    ['server_stop', { view: 'resources' }],
+    ['build_output_clear', { view: 'resources' }],
+    ['fix_worktree_delete', { lens: 'workarounds' }],
+  ])('leads a cut-off %s to the tab that shows it', (act, search) => {
+    expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });
+  });
+
+  it.each(['en', 'ko', 'ja', 'zh'])('names the buttons as they read there (%s)', async (locale) => {
+    const catalogue = async (name: string) => (await import(`../../../../messages/${locale}/${name}.json`)).default;
+    const { act } = (await catalogue('forYou')).cutOff;
+    const { result } = (await catalogue('topology')).workarounds;
+    expect(act.work_status_cleanup.look).toContain((await catalogue('workStatus')).cleanup.button);
+    for (const button of [result.discard, result.removeWorktree, result.deleteRest]) expect(act.fix_worktree_delete.look).toContain(button);
+  });
+
+  it('does not say that nothing waits while its log could not be read', () => {
+    renderView({ ...calm, cutOff: { status: 'failed' } });
+    expect(screen.getByText(words.notRead)).toBeInTheDocument();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
   });
 });

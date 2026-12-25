@@ -6,7 +6,8 @@
   },
   {
     "answer": {
-      "state": "back"
+      "state": "back",
+      "unstaged": false
     },
     "args": {
       "putBack": 1
@@ -24,7 +25,8 @@
   },
   {
     "answer": {
-      "state": "back"
+      "state": "back",
+      "unstaged": false
     },
     "args": {
       "putBack": 2

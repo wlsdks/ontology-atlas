@@ -19,10 +19,9 @@ There is no separate editor screen. The old Studio addresses (`/ontology/studio`
 4. Choose the **Connected concept**. You can pick only concepts that already have a file in the folder, so the relation always points at something real.
 5. Fill in **Why this relation exists**. It is required for **Depends on** and recommended for the others.
 6. Check the dashed preview line that the map draws between the two concepts. It shows the direction before anything is written.
-7. Press **Review change**. You see only what will change in the frontmatter, including the reason.
-8. Press **Confirm and write** to write the file, or **Keep editing** to go back.
+7. Press **Save relation**. Atlas writes the file at once, with the reason.
 
-To delete a relation, open it in the editor and choose **Remove this relation**. The deletion goes through the same review. If you change the target of an existing relation, the old target and its reason are replaced in one write.
+To delete a relation, open it in the editor and press **Remove**. It is also written at once. If you change the target of an existing relation, the old target and its reason are replaced in one write.
 
 The editor handles one relation at a time, so the map stays visible beside it. [Relations between concepts](/guide/relations) explains what each type means and which frontmatter key it writes.
 

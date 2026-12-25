@@ -55,7 +55,7 @@ it('opens a listed change in the full list and sends the outside card to every c
 });
 
 it('draws five concepts, then shows the rest on request', () => {
-  const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, changes: digest.reach.concepts[0].changes })), documents: [], offMap: [] };
+  const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, changes: digest.reach.concepts[0].changes })), documents: [], notLookedAt: [], offMap: [] };
   draw({ reach: many, conceptTitle: id => id, conceptDomain: () => null });
   expect(screen.getAllByRole('link', { name: /^reach.showOnMapLabel/ })).toHaveLength(5);
   fireEvent.click(screen.getByRole('button', { name: 'reach.showMore 2' }));
@@ -63,10 +63,10 @@ it('draws five concepts, then shows the rest on request', () => {
 });
 
 it('names a known kind of work in plain words and keeps the written type as a tag; an unknown type stays as written', () => {
-  render(<KindsLine kinds={{ kinds: [{ type: 'fix', count: 2 }, { type: 'design', count: 1 }], other: 1 }} counts={[2, 1, 1]} label="kinds" />);
+  render(<KindsLine kinds={{ kinds: [{ type: 'fix', count: 2 }, { type: 'spike', count: 1 }], other: 1 }} counts={[2, 1, 1]} label="kinds" />);
   const fix = screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="fix"]')!;
   expect(fix.textContent).toBe('kind.fix 22fix');
-  const design = screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="design"]')!;
-  expect(design.textContent).toBe('design1');
+  const spike = screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="spike"]')!;
+  expect(spike.textContent).toBe('spike1');
   expect(screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="other"]')!.textContent).toBe('kind.other1');
 });

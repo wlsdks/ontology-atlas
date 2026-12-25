@@ -388,6 +388,7 @@ describe("ProjectDetailPage", () => {
       states: new Map([[part.id, "stale"], [elsewhere.id, "stale"]]),
       movedPaths: new Map(),
       stalePaths: new Map([[part.id, gone("src/part.ts")], [elsewhere.id, gone("src/elsewhere.ts")]]),
+      untold: new Map(),
     };
     renderPage();
 
@@ -397,6 +398,23 @@ describe("ProjectDetailPage", () => {
     const marked = mapButtons().filter((button) => button.dataset.toReview === "true");
     expect(marked.map((button) => button.dataset.cellId)).toEqual([part.id]);
     expect(marked[0]).toHaveAccessibleName(/To review/);
+  });
+
+  it("ticks nothing off and counts no 0 while a concept of this project could not be compared", () => {
+    const [part] = BASE_NODES.filter((node) => node.kind === "element");
+    const elsewhere = ontologyNode("capability:elsewhere", "capability", ["other"], "Elsewhere");
+    mocks.insightNodes = [...BASE_NODES, elsewhere];
+    mocks.insightEdges = BASE_EDGES;
+    const measured = { availability: "measured" as const, states: new Map(), movedPaths: new Map(), stalePaths: new Map(), untold: new Map([[part.id, {}], [elsewhere.id, {}]]) };
+    mocks.evidence = measured;
+    const first = renderPage();
+    expect(screen.getByTestId("project-detail-to-check-link")).toHaveTextContent(/^1 not compared with code$/);
+    expect(screen.queryByTestId("project-detail-review-legend")).toBeNull();
+    first.unmount();
+    mocks.evidence = { ...measured, states: new Map([[part.id, "current"]]), untold: new Map([[elsewhere.id, {}]]) };
+    renderPage();
+    expect(screen.getByTestId("project-detail-to-check-empty")).toBeInTheDocument();
+    expect(screen.getByTestId("project-detail-review-legend")).toHaveTextContent(/^To review0$/);
   });
 
   it("writes its day on every changed row, and dates the project by the newest of them", () => {

@@ -102,7 +102,7 @@ describe('leftForIntegration', () => {
       'pnpm rust:test -p vault-document',
       'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm mcp:build-binary && cargo clippy --workspace && cargo fmt --all --check',
-      'cargo test -p confined-files --test family_boundary',
+      'cargo test -p source-rules --test family_boundary',
     ]) assert.equal(leftForIntegration(command), false, command);
   });
 

@@ -58,7 +58,7 @@ describe('a request of an organization screen', () => {
   it('is given back beside one typed in its conversation', () => {
     const screen = pressed();
     keptPanels.seat(KEY, { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false });
-    keptPanels.typedReporter(KEY)({ text: 'Tidy the notes', lead: 'Tidy the notes', seatedDetail: null, runtimeId: 'claude', vaultRoot: '/acme' });
+    keptPanels.typedReporter(KEY)({ text: 'Tidy the notes', lead: 'Tidy the notes', request: null, runtimeId: 'claude', vaultRoot: '/acme' });
     screen.unmount();
     expect(said.show.mock.calls.map(([, , , said]) => said.description)).toEqual(['Read 2 sources', 'Tidy the notes']);
   });

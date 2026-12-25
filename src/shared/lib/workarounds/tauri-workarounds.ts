@@ -1,7 +1,16 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
+import type { WorkaroundsActs, WorkaroundsOperations } from '@/shared/contract/workarounds';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { inTurn } from '@/shared/lib/git/repository/turn-wait';
+
+declare module '@/shared/lib/atlas-client/call' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
+  interface Acts extends WorkaroundsActs {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
+  interface Operations extends WorkaroundsOperations {}
+}
 
 /**
  * The installed app's workarounds lens (`src-tauri/src/workarounds.rs`, types in
@@ -48,10 +57,10 @@ export interface WorkaroundPlace {
   /** 1-5 for the five places with most workarounds. */
   rank: 1 | 2 | 3 | 4 | 5 | null;
   /**
-   * Most first; `example` is the shape's first line. `fixBranch` is the branch a fix of the shape
+   * Most first; `example` is the shape's first line, `rule` the one every `lintOff` line turns off. `fixBranch` is the branch a fix of the shape
    * here starts on, named by Rust's fix start rule before any `-2` a taken name adds.
    */
-  shapes: { shape: WorkaroundShape; count: number; example: WorkaroundFinding; fixBranch: string }[];
+  shapes: { shape: WorkaroundShape; count: number; rule?: string; example: WorkaroundFinding; fixBranch: string }[];
   /** Most first. */
   files: { file: string; count: number }[];
 }
@@ -99,15 +108,15 @@ export interface FixStarted {
   brief: string;
 }
 
-/** `merged`: the branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout. */
+/** `starting`: this Atlas is writing its files. `merged`: the branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout. */
 export interface FixRecord {
   fixId: string;
   branch: string;
   worktree: string;
   placeId: PlaceId;
   shape: WorkaroundShape;
-  state: 'open' | 'merged' | 'worktreeGone';
-  /** Null until judged in this run of the app. */
+  state: 'starting' | 'open' | 'merged' | 'worktreeGone' | 'startStopped';
+  /** Null unless judged in this run of the app. */
   verdict: FixVerdict | null;
 }
 
@@ -134,10 +143,10 @@ export type FixVerdict =
   | { kind: 'checkPassesOld'; check: string }
   | { kind: 'checkFailsNew'; check: string }
   | { kind: 'newWorkaround'; count: number; first: WorkaroundFinding }
-  | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'notCommitted' | 'notCommittedFiltered' | 'notCommittedNoIdentity' }
+  | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'busy' | 'notCommitted' | 'notCommittedFiltered' | 'notCommittedNoIdentity' }
   | { kind: 'worktreeGone' };
 
-/** Rejections carry the Rust code (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
+/** Rejections carry the Rust code (`already-running`, `nothing-to-fix`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('workarounds-bridge-unavailable');
   try {
@@ -158,7 +167,7 @@ export function readWorkarounds(
 }
 
 export function startWorkaroundFix(vaultRoot: string, placeId: PlaceId, shape: WorkaroundShape): Promise<FixStarted> {
-  return call('workarounds_fix_start', { vaultRoot, placeId, shape });
+  return inTurn(vaultRoot, 'fix', () => call('workarounds_fix_start', { vaultRoot, placeId, shape }));
 }
 
 export function listWorkaroundFixes(vaultRoot: string): Promise<FixRecord[]> {
@@ -172,16 +181,6 @@ export function prepareWorkaroundFixCheck(fixId: string): Promise<CheckPrepared>
 /** `checkLine` is the checking conversation's `ATLAS-CHECK-RESULT` line, null when it gave none. */
 export function judgeWorkaroundFix(fixId: string, checkLine: string | null): Promise<FixVerdict> {
   return call('workarounds_fix_judge', { fixId, checkLine });
-}
-
-/** Deletes the fix's worktree and branch. */
-export function discardWorkaroundFix(fixId: string): Promise<void> {
-  return call('workarounds_fix_discard', { fixId });
-}
-
-/** Deletes the worktree of a fix whose branch is merged. */
-export function removeWorkaroundFixWorktree(fixId: string): Promise<void> {
-  return call('workarounds_fix_remove', { fixId });
 }
 
 /** The first message of a conversation that writes concepts for `folder`. */

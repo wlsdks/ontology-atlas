@@ -5,6 +5,7 @@ import { usePressingLimit } from '@/entities/agent-usage';
 import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Chip, IconButton, Select } from '@/shared/ui';
 import type { SelectGroup, SelectOption } from '@/shared/ui/fields/select';
 import { CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
@@ -115,12 +116,15 @@ interface ComposerFooterProps {
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
-  footerStatus: FooterStatus;
+  /** Null while a card above says what the chat waits for: another conversation, or a sign-in. */
+  footerStatus: FooterStatus | null;
   downloading: boolean;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
   hasHistory: boolean;
   historyOpen: boolean;
+  /** Another conversation holds the folder, so what is sent waits for it. */
+  folderHeld: boolean;
   onToggleHistory: () => void;
   sessionButtonStandDown: string | undefined;
   onNewChat: () => void;
@@ -149,6 +153,7 @@ export function ComposerFooter({
   turnElapsedLabel,
   hasHistory,
   historyOpen,
+  folderHeld,
   onToggleHistory,
   sessionButtonStandDown,
   onNewChat,
@@ -213,21 +218,23 @@ export function ComposerFooter({
         data-testid="acp-chat-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
-        <span
-          data-acp-status-badge={footerStatus}
-          className={cn(
-            'flex min-w-0 items-center gap-1 text-label leading-label',
-            busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
-          )}
-        >
-          <span data-testid="acp-status-words" className="min-w-0 truncate">
-            {/* Only the state is announced; the time beside it ticks every second. */}
-            <span aria-live="polite">
-              {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+        {footerStatus ? (
+          <span
+            data-acp-status-badge={footerStatus}
+            className={cn(
+              'flex min-w-0 items-center gap-1 text-label leading-label',
+              busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
+            )}
+          >
+            <span data-testid="acp-status-words" className="min-w-0 truncate">
+              {/* Only the state is announced; the time beside it ticks every second. */}
+              <span aria-live="polite">
+                {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+              </span>
+              {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
             </span>
-            {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
           </span>
-        </span>
+        ) : null}
         <TooltipProvider delayDuration={200}>
           {hasHistory ? (
             <Tooltip content={t('history')} withProvider={false} side="top">
@@ -237,7 +244,7 @@ export function ComposerFooter({
                 label={t('history')}
                 data-testid="acp-chat-history"
                 aria-expanded={historyOpen}
-                onClick={onToggleHistory}
+                onClick={firstPress(onToggleHistory)}
               >
                 <History size={ICON_SIZE.md} aria-hidden />
               </IconButton>
@@ -254,7 +261,7 @@ export function ComposerFooter({
               label={t('newChat')}
               data-testid="acp-chat-new"
               disabled={displayStatus === 'starting'}
-              onClick={onNewChat}
+              onClick={firstPress(onNewChat)}
             >
               <SquarePen size={ICON_SIZE.md} aria-hidden />
             </IconButton>
@@ -274,7 +281,7 @@ export function ComposerFooter({
         ) : null}
 
         <Tooltip
-          content={displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
+          content={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
           side="top"
         >
           <button
@@ -282,7 +289,8 @@ export function ComposerFooter({
             aria-label={t('send')}
             data-testid="acp-chat-send"
             disabled={sendDisabled}
-            onClick={onSend}
+            // Words set aside for the request just sent stand in the box by the second press.
+            onClick={firstPress(onSend)}
             className={CHAT_SEND_BUTTON_CLASS}
           >
             <ArrowUp size={ICON_SIZE.md} aria-hidden />

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import type { HeldRequest, SeatedDetail, SessionState } from '../chat-panel-props';
+import { giveBack, type MessageBox } from '@/shared/lib/agent-chat/message-box';
+import type { HeldRequest, SessionState } from '../chat-panel-props';
 import { heldRequestStillMeant } from './outgoing-request';
 
 /**
@@ -13,8 +14,7 @@ export function useHeldRequest({
   vaultRoot,
   status,
   connectStopped,
-  setDraft,
-  setSeatedDetail,
+  setBox,
   sendAsPerson,
   setNextStepsDismissed,
   onTypedRequestChange,
@@ -26,8 +26,7 @@ export function useHeldRequest({
   vaultRoot: string | null;
   status: SessionState['status'];
   connectStopped: boolean;
-  setDraft: Dispatch<SetStateAction<string>>;
-  setSeatedDetail: Dispatch<SetStateAction<SeatedDetail | null>>;
+  setBox: (next: (box: MessageBox) => MessageBox) => void;
   sendAsPerson: (text: string) => void;
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
@@ -39,9 +38,8 @@ export function useHeldRequest({
   const kept = onTypedRequestSettled !== undefined;
   const [heldRequest, setHeldRequest] = useState<HeldRequest | null>(null);
   const returnHeldToComposer = useCallback((held: HeldRequest) => {
-    setDraft((current) => (current.trim() ? `${held.lead}\n\n${current}` : held.lead));
-    setSeatedDetail((current) => current ?? held.seatedDetail);
-  }, [setDraft, setSeatedDetail]);
+    setBox((box) => giveBack(box, held.lead, held.request));
+  }, [setBox]);
   if (heldRequest && !heldRequestStillMeant(heldRequest, { runtimeId, vaultRoot, connectStopped, status })) {
     setHeldRequest(null);
     if (!kept) returnHeldToComposer(heldRequest);

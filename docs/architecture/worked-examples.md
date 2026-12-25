@@ -8,20 +8,25 @@ date: 2026-12-22
 
 # Worked examples: three paths from today's code to the target
 
-**In one minute.** Three ordinary paths are walked twice: as the code runs them today, and as the
-target runs them. Each step of the target names the rule that holds it, by its id in
+**In one minute.** Three ordinary paths are walked twice: as the code ran them before the
+first slice, and as the target runs them. Each step of the target names the rule that holds it, by its id in
 [detail/rulebook.md](detail/rulebook.md), so a reader can check that the rules are enough to build
 the path and that no step needs a rule the rulebook lacks. The three are a read the person waits
 for (Running's agent list), an answer the person gives (an agent asks permission), and a write an
-outside program makes (the tool server changes a note). Today's steps are VERIFIED at `4584c9ce63`
+outside program makes (the tool server changes a note). The steps before are VERIFIED at `4584c9ce63`
 (`main` with the deps-and-idioms branch merged, the base of [migration.md](migration.md)). Words:
 [glossary.md](glossary.md).
+
+**What runs today** is between the two: the reads are fetches and the lanes for processes and load exist, a
+reload ends an agent that waits for an answer (S02) but the card is still the page's (S16, S17), and the page
+parses the vault's notes nowhere (S28). A step that names a rule withdrawn with S07 or S08 is the plan for the
+day that slice is reopened.
 
 ---
 
 ## 1. Running asks for the agents of a repository
 
-### Today
+### At the base, 2026-12-21
 
 1. The Running screen mounts the hook with the person's switches
    (`src/views/work-status/ui/WorkStatusPage.tsx:129-135`).
@@ -57,17 +62,16 @@ a timer asks whether or not anything changed, and "could not read" looks like "n
 | 9 | The screen draws the closed headline in the person's language; an unknown value is drawn with its reason, never as zero | R-PAGE-9, R-PAGE-11, R-ERR-12 |
 | 10 | On Windows the owner answers `Unknown(NoSource)`, and Running says once that it does not read running programs there | R-STATE-6 |
 
-**What leaves the code.** The 2 s timer and `readSerial` (S08), the status rules of
-`running-board.ts` (S09), the lists' own pace (S08: the lane paces itself), the empty-list fallback
-(S26). **Slices.** S04 declares the read as a fetch over today's reader; S05 makes the owner; S06
-adds the lease; S08 turns it into a query with its signal; S09 the resolver; S26 the Windows
-answer.
+**What leaves the code.** The 2 s timer, `readSerial` and the status rules of `running-board.ts` (S08), and
+the empty-list fallback (S26, done). **Slices.** S04 declared the read as a fetch, S05 made the process lane,
+S09 keeps the last word of each source, S26 gave Windows its answer. Steps 1, 3 and 6 to 9 wait with S08,
+which is refused until a number reopens it.
 
 ---
 
 ## 2. An agent asks permission for a tool call
 
-### Today
+### At the base, 2026-12-21
 
 1. Rust reads the agent's output line by line and passes each line to the page unread
    (`src-tauri/src/acp/session.rs:467-472,595-617`).
@@ -103,7 +107,7 @@ one window does.
 | 10 | The result is drawn from the conversation's fact, not from the button | R-PAGE-18 |
 
 **What leaves the code.** The page's protocol client and its permission rules
-(`src/features/acp-session/model/`, S18; ratchet R6 to 0); `acp_send(line)` (S17). The rules of
+(`src/features/acp-session/model/`, S18; R6 to 0); `acp_send(line)` (S17). The rules of
 `permission_verdict.rs` become rows of the judge's table tests (S16). **Slices.** S10 (the door),
 S14 (wire types), S15 and S16 (the engine and the judge), S17 (agent acts), S18 (deletion).
 
@@ -111,7 +115,7 @@ S14 (wire types), S15 and S16 (the engine and the judge), S17 (agent acts), S18 
 
 ## 3. An outside agent changes a note through the tool server
 
-### Today
+### At the base, 2026-12-21
 
 1. The tool server dispatches `patch_concept` and refuses a retired tool or a read-only session
    before reading arguments (`src-tauri/crates/mcp-server/src/dispatch.rs:173-182,212-236`).
@@ -156,4 +160,4 @@ Every target step above names a row of the rulebook or a section that owns it. T
 text that did not exist before the walks, and it is now written: that I2 and I6 bind the app process
 and the tool server keeps its own write contract ([layers.md](layers.md) 7), and that a source with no
 implementation on a system answers `Unknown(NoSource)` (R-STATE-6). No step needed a rule the
-rulebook does not hold.
+rulebook did not hold on the day of the walk; those withdrawn since say with which slice.

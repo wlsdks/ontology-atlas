@@ -1,15 +1,17 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import type { Acts, Operations } from "../../src/shared/lib/atlas-client/call";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { CALM, everyKind, LOADED, longestNames, openResources, outsidePort, sessionServers, sessionPort, TWELVE_LOADED, withLoad } from "./monitor-resources-fixture";
 import { TWELVE } from "./monitor-sessions-fixture";
-import { bridgeCalls, failOnConsoleNoise, setHidden, setLoad, setStop } from "./work-status-bridge";
+import { buildOutputAnswers } from "../helpers/build-output-answers";
+import { bridgeCalls, failOnConsoleNoise, row, setBuildOutput, setHidden, setLoad, setRows, setStop } from "./work-status-bridge";
 
 /**
  * Monitor's Resources tab with the bridge stubbed: the two bars, the ports and the programs, and the
  * one act of the page that ends something. Its rules are unit tests beside the code; here they meet
- * the real page, its five-second samples and a browser's own focus.
+ * the real page, its five-second samples and a browser's own focus. The disk's block stands above the ports.
  */
 
 failOnConsoleNoise();
@@ -21,10 +23,11 @@ const question = (page: Page) => page.getByTestId("monitor-stop-question");
 const outcome = (row: Locator) => row.getByTestId("monitor-stop-outcome");
 // measurement window: a press answers nothing for half a second, and the page shows no sign of its end.
 const guardOver = (page: Page) => page.waitForTimeout(600);
+const DISK = buildOutputAnswers();
 /** A sample every five seconds, and a slow machine. */
 const NEXT_SAMPLE = { timeout: 15_000 };
 
-const stops = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_stop_server").map(({ args }) => (JSON.parse(args) as { offerId: number }).offerId);
+const stops = async (page: Page) => (await bridgeCalls(page)).stopsAsked;
 
 /** Every port row's place, by port. */
 const places = (page: Page) =>
@@ -43,7 +46,7 @@ function expectOnlyRoomMade(before: Place[], now: Place[], open: number) {
   expect(now).toEqual(before.map((row, index) => (index < at ? row : index === at ? { ...row, height: row.height + grown } : { ...row, y: row.y + grown })));
 }
 
-async function sayYes(page: Page, number: number, answer: ServerStop | null) {
+async function sayYes(page: Page, number: number, answer: ServerStop) {
   await setStop(page, answer);
   await stopButton(port(page, number)).click();
   await guardOver(page);
@@ -68,7 +71,7 @@ test("the question names its port, focuses Cancel, moves no row above and sends 
   await expect(question(page)).toHaveCount(0);
   await expect(stopButton(port(page, 3000))).toBeFocused();
 
-  await sayYes(page, 3000, { status: "stopped", memoryBytes: 0.4 * 1024 ** 3 });
+  await sayYes(page, 3000, { kind: "stopped", memoryBytes: 0.4 * 1024 ** 3 });
   await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
   await expect(outcome(port(page, 3000))).toContainText("0.4 GB");
   await expect(port(page, 5173)).toBeFocused();
@@ -96,14 +99,14 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
-for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }, { status: "endedUnchecked" }, { status: "sentUnchecked" }] satisfies ServerStop[]) {
-  test(`a stop answered "${answer.status}" says so in its row`, async ({ page }) => {
+for (const answer of [{ kind: "stopped", memoryBytes: null }, { kind: "still-running", ports: [3000] }, { kind: "port-closed", memoryBytes: null }, { kind: "port-held", ports: [3000] }, { kind: "again", ports: [3000] }, { kind: "not-stopped", code: "server-changed" }, { kind: "ended-unchecked" }, { kind: "unknown" }] satisfies ServerStop[]) {
+  test(`a stop answered "${answer.kind}" says so in its row`, async ({ page }) => {
     await openResources(page, CALM);
     const before = await places(page);
     await sayYes(page, 3000, answer);
-    await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.status);
+    await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.kind);
     await expect(outcome(port(page, 3000))).not.toContainText("GB");
-    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "endedUnchecked"].includes(answer.status) ? 0 : 1);
+    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "port-closed", "port-held", "ended-unchecked"].includes(answer.kind) ? 0 : 1);
     await expect(stopButton(port(page, 5173))).toBeEnabled();
     expect(await places(page)).toEqual(before);
   });
@@ -111,11 +114,11 @@ for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "still
 
 test("a stop that was not taken up asks again, and a second yes is a new decision", async ({ page }) => {
   await openResources(page, CALM);
-  await sayYes(page, 3000, null);
-  await expect(question(page)).toContainText("Nothing was stopped on :3000.");
+  await sayYes(page, 3000, { kind: "not-stopped", code: "processes-unread" });
+  await expect(question(page)).toContainText("Nothing was stopped on :3000.Atlas could not read which programs are running, so it changed nothing.");
   await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
   expect(await stops(page)).toEqual([11]);
-  await setStop(page, { status: "stopped", memoryBytes: null });
+  await setStop(page, { kind: "stopped", memoryBytes: null });
   await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();
   await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
@@ -129,9 +132,9 @@ test("a question keeps the offer it was drawn from while the list changes under 
   await setLoad(page, withLoad(CALM, { ports: [sessionPort(1420, 502, 20), sessionPort(3000, 502, 21), sessionPort(5173, 504, 12)] }));
   await expect(page.getByTestId("monitor-vitals")).toContainText(":1420", NEXT_SAMPLE);
   expect(await places(page)).toEqual(before);
-  await setStop(page, { status: "changed" });
+  await setStop(page, { kind: "not-stopped", code: "server-changed" });
   await page.getByTestId("monitor-stop-confirm").click();
-  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "changed");
+  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "not-stopped");
   expect(await stops(page)).toEqual([11]);
   await expect(port(page, 1420)).toBeVisible();
 });
@@ -156,8 +159,8 @@ test("a program outside sessions has no Stop, and two programs on one port have 
 });
 
 for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const) {
-  test(`every kind of server says what, where, whose and how long at ${width}, and the list ends on the page`, async ({ page }) => {
-    await openResources(page, withLoad(CALM, { ports: everyKind() }), { width, height });
+  test(`every kind of server says what, where, whose and how long at ${width}, and the list ends on the page where it has room`, async ({ page }) => {
+    await openResources(page, withLoad(CALM, { ports: everyKind() }), { width, height, buildOutput: DISK.somethingToClear });
     for (const [number, ...words] of [
       [5173, "vite.js", "main-5", "running 41 min"],
       [3000, "vite.js", "storefront", width === 1040 ? "Outside this repository" : "Agent outside this repository", "running 1 h 8 min"],
@@ -168,7 +171,8 @@ for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const)
     ] as const) for (const word of words) await expect(port(page, number)).toContainText(word);
     await expect(page.getByTestId("monitor-stop-server")).toHaveCount(1);
     await expect(port(page, 5173).getByTestId("monitor-stop-server")).toHaveCount(1);
-    await expect.poll(() => tab(page).evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+    // Under the bars and the disk, these six servers are taller than a window of 900 px, and the page scrolls.
+    if (height >= 1000) await expect.poll(() => tab(page).evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   });
 
   for (const locale of ["en", "ko", "ja", "zh"] as const) {
@@ -201,7 +205,7 @@ test("a server on two ports is one row, and its question names both and stops on
   await stopButton(vite).click();
   await expect(question(page)).toContainText("Stop the server on :4400, :24678?");
   await expect(question(page)).toContainText("Session 2 keeps working.");
-  await setStop(page, { status: "changed" });
+  await setStop(page, { kind: "not-stopped", code: "server-changed" });
   await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();
   await expect(outcome(vite)).toContainText("Nothing was stopped.");
@@ -252,3 +256,129 @@ for (const width of [1040, 1440]) {
     expect(await tab(page).evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   });
 }
+
+const disk = (page: Page) => page.getByTestId("monitor-disk");
+const diskLine = (page: Page) => page.getByTestId("monitor-disk-line");
+const diskAct = (page: Page) => page.getByTestId("monitor-disk-act");
+/** What the page sent under the name of an operation, in order. */
+const sentTo = async (page: Page, operation: keyof Operations | keyof Acts) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === operation).map(({ args }) => JSON.parse(args) as unknown);
+const diskAsks = async (page: Page) => (await sentTo(page, "build_output_read")).length;
+
+for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, "ko"], [1040, "ja"], [1040, "zh"]] as const) {
+  test(`every state of the disk keeps the ports in place and its words on their line at ${width} in ${locale}`, async ({ page }) => {
+    await openResources(page, CALM, { width, height: 900, locale, buildOutput: DISK.somethingToClear });
+    const { onAnotherSystem: _system, noOutput, ...offered } = DISK;
+    const place = async () => (await page.getByTestId("monitor-ports").boundingBox())!.y;
+    const stands = await place();
+    const show = async (answer: (typeof DISK)[keyof typeof DISK], line: string) => {
+      await setBuildOutput(page, answer);
+      await page.getByTestId("monitor-tab-worktrees").click();
+      await page.getByTestId("monitor-tab-resources").click();
+      await expect(disk(page)).toHaveAttribute("data-line", line);
+    };
+    const lines = {
+      measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
+      endedWithMore: "resultShort", endedWithNothingMore: "result", freeSpaceDidNotGrow: "noGain", failed: "failed", nothingToClear: "nothing",
+    } satisfies Record<keyof typeof offered, string>;
+    const cut = () => disk(page).evaluate((block) => {
+      const room = block.getBoundingClientRect();
+      const act = block.querySelector("button")?.getBoundingClientRect();
+      const line = block.querySelector('[data-testid="monitor-disk-line"]')!.getBoundingClientRect();
+      const note = block.querySelector('[data-testid="monitor-disk-note"]');
+      const words = document.createRange();
+      if (note) words.selectNodeContents(note);
+      return [line.right > (act ? act.left - 16 : room.right) + 0.5 && "line", note && words.getBoundingClientRect().right > room.right + 0.5 && "note", act && Math.abs(act.right - room.right) > 0.5 && "button"].filter(Boolean);
+    });
+    for (const [state, line] of Object.entries(lines) as [keyof typeof lines, string][]) {
+      await show(offered[state], line);
+      expect({ state, y: await place(), height: (await disk(page).boundingBox())!.height, cut: await cut() }).toEqual({ state, y: stands, height: 129, cut: [] });
+    }
+    await show(noOutput, "none");
+    await expect(page.getByTestId("monitor-disk-note")).toHaveCount(0);
+    expect(await place()).toBe(stands - 20);
+  });
+}
+
+test("a clear pressed twice is one, goes on while another tab is open, and its result is told once", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
+  await expect(diskLine(page)).toHaveText("About 80 GB of build output to clear");
+  await guardOver(page);
+  await diskAct(page).dblclick();
+  await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
+  await page.getByTestId("monitor-tab-worktrees").click();
+  await page.getByTestId("monitor-tab-resources").click();
+  await expect(diskLine(page)).toHaveText("Clearing build output");
+  await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
+  await expect(disk(page).getByRole("status")).toHaveText("");
+
+  // The minutes grow while the file's other tests run.
+  const told = /^\d+ min ago · Cleared build output, 78 GB more free$/;
+  await setBuildOutput(page, DISK.endedAndMeasuring);
+  await expect(diskLine(page)).toHaveText(told);
+  await expect(disk(page).getByRole("status")).toHaveText(told);
+  await setBuildOutput(page, DISK.endedWithMore);
+  await expect(diskAct(page)).toHaveText(/^Clear 45 GB more/);
+  await expect(disk(page).getByRole("status")).toHaveText(told);
+  expect(await sentTo(page, "build_output_clear")).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), step: "incremental" } }, { ask: "press", id: "build_output_clear-look", steps: expect.anything() }]);
+  expect(await sentTo(page, "build_output_stop")).toEqual([]);
+
+  // Opened again later, the line stands and nothing is said anew.
+  await page.getByTestId("monitor-tab-worktrees").click();
+  await page.getByTestId("monitor-tab-resources").click();
+  await expect(disk(page)).toHaveAttribute("data-line", "resultShort");
+  await expect(disk(page).getByRole("status")).toHaveText("");
+});
+
+test("the keyboard alone clears and stops, and is never lost", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
+  await expect(diskAct(page)).toBeVisible();
+  await guardOver(page);
+  await page.getByTestId("monitor-tab-resources").focus();
+  await expect.poll(async () => {
+    await page.keyboard.press("Tab");
+    return diskAct(page).evaluate((button) => button === document.activeElement);
+  }).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
+  await expect(diskAct(page)).toBeFocused();
+  await guardOver(page);
+  await page.keyboard.press("Enter");
+  await expect(diskAct(page)).toHaveAttribute("aria-busy", "true");
+  await expect(diskAct(page)).toBeFocused();
+
+  await setBuildOutput(page, DISK.awaitingSpace);
+  await expect(diskAct(page)).toHaveCount(0);
+  await expect(disk(page).getByRole("heading")).toBeFocused();
+  await setBuildOutput(page, DISK.endedWithMore);
+  await expect(diskAct(page)).toHaveAttribute("data-act", "clearMore");
+  await page.keyboard.press("Tab");
+  await expect(diskAct(page)).toBeFocused();
+});
+
+test("a hidden page does not ask for the disk, and asks again once it is shown", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.measuring });
+  await expect.poll(() => diskAsks(page)).toBeGreaterThan(1);
+  await setHidden(page, true);
+  // measurement window: a page that still asked each second would ask twice in it.
+  await page.waitForTimeout(500);
+  const before = await diskAsks(page);
+  await page.waitForTimeout(2200); // measurement window: as above
+  expect(await diskAsks(page)).toBe(before);
+  await setHidden(page, false);
+  await expect.poll(() => diskAsks(page)).toBeGreaterThan(before);
+});
+
+test("with nothing left to clear, the button opens the cleanup of merged worktrees", async ({ page }) => {
+  await openResources(page, CALM, { buildOutput: DISK.nothingToClear });
+  await expect(page.getByTestId("monitor-disk-note")).toHaveText("All in use or just used. Your code and finished apps stay.");
+  await setRows(page, [row("feat/one", { mainCheckout: true }), row("feat/two", { standing: "merged", ahead: 0 })]);
+  await expect(diskAct(page)).toHaveText("Clean up 1 merged", NEXT_SAMPLE);
+  await guardOver(page);
+  await diskAct(page).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("where clearing is not offered there is no block", async ({ page }) => {
+  await openResources(page, CALM);
+  await expect(disk(page)).toHaveCount(0);
+});

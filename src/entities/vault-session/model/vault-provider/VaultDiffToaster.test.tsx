@@ -482,6 +482,15 @@ describe('VaultDiffToaster', () => {
       expect(toastMocks.show).toHaveBeenLastCalledWith(say('editedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS, { offer: 'document:capabilities/pay', waits: true });
     });
 
+    it('knows the document on screen by its Korean name, however the disk spells it', () => {
+      const quotes = (mtime: number) => ({ slug: '견적서'.normalize('NFD'), mtime, title: '견적서' });
+      const leave = showDocument('견적서'.normalize('NFC'));
+      const read = follow([seed, quotes(5)]);
+      read([seed, quotes(9)]);
+      leave();
+      expect(toastMocks.show).not.toHaveBeenCalled();
+    });
+
     it('says a file renamed outside has a new name, not that a document was added', () => {
       const uid = { uid: 'u1', kind: 'capability' };
       const read = follow([seed, { ...pay(5), frontmatter: uid }]);

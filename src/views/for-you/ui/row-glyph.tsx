@@ -3,7 +3,7 @@ import { StateMark } from '@/shared/ui/marks/state-mark';
 
 import type { ForYouRow } from '../model/for-you-row';
 
-const ICON = { ask: 'agents', session: 'agents', question: 'unknowns', harness: 'harness' } as const;
+const ICON = { ask: 'agents', session: 'agents', question: 'unknowns', harness: 'harness', cutOff: 'workshop' } as const;
 
 /** The mark a row carries in the queue and on the stage; what a person decides wears the diamond Unverified gives the same meaning. */
 export function RowGlyph({ kind }: { kind: ForYouRow['kind'] }) {

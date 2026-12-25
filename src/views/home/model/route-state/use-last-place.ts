@@ -11,6 +11,7 @@ import {
   noteLastPlaceCamera,
   subscribeLastPlace,
 } from "@/shared/lib/navigation/last-place-store";
+import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
 
 /**
@@ -40,6 +41,12 @@ export function useLastPlaceWrites(root: string | null, search: HomeSearch): voi
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
+}
+
+/** Keeps what the map's address shows for this run, which every door to the map leads back to (`useMapAddress`). */
+export function useMapLeftAt(folder: object | null, search: HomeSearch): void {
+  const { leaveAt } = useMapReadingContext(folder);
+  useEffect(() => leaveAt(placeOfSearch(search)), [leaveAt, search]);
 }
 
 export type FreeCameraMove = (view: MapCameraView, camera: LastPlaceCameras[MapCameraView] | null, settled: boolean) => void;

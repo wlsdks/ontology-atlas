@@ -1,3 +1,5 @@
+import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
+import type { ChatWaitCard } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -22,6 +24,8 @@ export interface ForYouAskRow {
   command: string | null;
   /** The folder the agent says a command runs in, whether or not it reads whole; `null` when it does not say. */
   cwd: string | null;
+  /** What the card holds when its turn has already ended, so that a press writes it; `null` for any other ask. */
+  card: ChatWaitCard | null;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */
   path: string | null;
   /**
@@ -90,7 +94,13 @@ export interface ForYouHarnessRow {
   proposal: HarnessImproveProposal;
 }
 
-export type ForYouRow = ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow;
+/** A change of Atlas whose ending it has no record of, as it closed on the way. */
+export interface ForYouCutOffRow {
+  kind: 'cutOff';
+  cutOff: CutOffAct;
+}
+
+export type ForYouRow = ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow | ForYouCutOffRow;
 
 /** Every copy of a question in one document answers to this; never its line, which an agent writing elsewhere in the document moves while the person types. */
 export const questionKey = (question: { slug: string; statement: string }): string => `question:${question.slug}:${question.statement}`;
@@ -112,6 +122,8 @@ export function forYouRowKey(row: ForYouRow): string {
       return `${questionKey(row)}${row.copy ? `#${row.copy}` : ''}`;
     case 'harness':
       return `harness:${row.proposal.kind}`;
+    case 'cutOff':
+      return `cutOff:${row.cutOff.id}:${row.cutOff.n}`;
   }
 }
 
@@ -124,6 +136,8 @@ export function forYouWaitingSince(row: ForYouRow): number | null {
       return row.firstSeenMs;
     case 'harness':
       return Number.isFinite(row.proposal.triggerAtMs) && row.proposal.triggerAtMs > 0 ? row.proposal.triggerAtMs : null;
+    case 'cutOff':
+      return row.cutOff.atMs > 0 ? row.cutOff.atMs : null;
     default:
       return null;
   }
@@ -135,11 +149,14 @@ export interface ForYouSources {
   kept: readonly ForYouKeptRow[];
   questions: readonly ForYouQuestionRow[];
   proposals: readonly HarnessImproveProposal[];
+  cutOff: readonly CutOffAct[];
 }
 
 export interface ForYouGroups {
   /** Agents stopped mid-turn, the longest wait first. */
   stopped: ForYouRow[];
+  /** Changes of Atlas with no recorded ending, the newest first. */
+  cutOff: ForYouRow[];
   /** Questions by concept. */
   questions: ForYouRow[];
   /** Documents kept for the person's own decision, by concept. */
@@ -149,7 +166,7 @@ export interface ForYouGroups {
 }
 
 /** The groups in the order the queue draws them, which is also the order J and K walk. */
-export const FOR_YOU_GROUP_ORDER = ['stopped', 'questions', 'kept', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
+export const FOR_YOU_GROUP_ORDER = ['stopped', 'cutOff', 'questions', 'kept', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
 
 const bySince = (a: { since: number }, b: { since: number }) => a.since - b.since;
 
@@ -172,13 +189,15 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);
   const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
-  return { stopped, questions, kept, harness };
+  const cutOff = sources.cutOff.map((one): ForYouCutOffRow => ({ kind: 'cutOff', cutOff: one })).sort((a, b) => b.cutOff.atMs - a.cutOff.atMs);
+  return { stopped, cutOff, questions, kept, harness };
 }
 
 /** How many rows wait, of each kind, and how long the oldest decision with a known start has waited. */
 export interface ForYouHead {
   count: number;
   stopped: number;
+  cutOff: number;
   questions: number;
   kept: number;
   harness: number;
@@ -189,11 +208,12 @@ export interface ForYouHead {
 /** `isAnswered` names the questions the person has dealt with, whose rows stay and wait for nothing. */
 export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: ForYouRow) => boolean = () => false): ForYouHead {
   const groups = { ...all, questions: all.questions.filter((row) => !isAnswered(row)) };
-  const decisions = [...groups.questions, ...groups.kept, ...groups.harness];
+  const decisions = [...groups.cutOff, ...groups.questions, ...groups.kept, ...groups.harness];
   const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
   return {
     count: groups.stopped.length + decisions.length,
     stopped: groups.stopped.length,
+    cutOff: groups.cutOff.length,
     questions: groups.questions.length,
     kept: groups.kept.length,
     harness: groups.harness.length,

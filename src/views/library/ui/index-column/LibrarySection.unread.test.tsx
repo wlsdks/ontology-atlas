@@ -12,10 +12,10 @@ import { LibrarySection } from './LibrarySection';
 /** The wiki's search over the real index hook: what the sentence under the field claims when the text was not searched. */
 
 const index = vi.hoisted(() => ({ search: vi.fn(), status: vi.fn() }));
+vi.mock('@/shared/lib/preferences/vault-index-preference', () => ({ vaultIndexPreference: { use: () => 'on' } }));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
   onVaultIndexUpdated: async () => () => undefined,
   searchVaultIndex: index.search,
-  vaultIndexPreference: { use: () => 'on' },
   vaultIndexStatus: index.status,
 }));
 const client = vi.hoisted(() => ({ search: vi.fn() }));

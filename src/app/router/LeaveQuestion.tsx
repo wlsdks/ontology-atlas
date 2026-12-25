@@ -3,8 +3,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
-import { answerQuit, followQuitAsks, tellWordsHeld } from '@/shared/lib/desktop-shell/tauri-quit';
+import { answerQuit, followQuitAsks, tellQuitAsks } from './tauri-quit';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
+import { nothingRunning, runningThings, subscribeRunning } from '@/shared/lib/navigation/running-things';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import {
@@ -12,12 +13,13 @@ import {
   askedClose,
   askedEnding,
   dropUnsavedText,
+  endingAsks,
   endingLosesWords,
-  endKeepingWords,
+  endAsking,
   hasUnsavedText,
   moveDropsUnsavedText,
   resumeUnsavedText,
-  subscribeEndingLosesWords,
+  subscribeEndingAsks,
   subscribeUnsavedText,
   type MoveEnd,
 } from '@/shared/lib/navigation/unsaved-text';
@@ -52,26 +54,34 @@ function useLastWrittenIn() {
     const note = ({ target }: Event) => {
       if (target instanceof HTMLElement && target.matches(TEXT_FIELD)) field.current = target;
     };
+    // A terminal sends its keys on without an `input` event.
+    const noteKey = (event: KeyboardEvent) => {
+      if (event.key.length === 1 && !event.metaKey && !event.ctrlKey) note(event);
+    };
     document.addEventListener('input', note, true);
-    return () => document.removeEventListener('input', note, true);
+    document.addEventListener('keydown', noteKey, true);
+    return () => {
+      document.removeEventListener('input', note, true);
+      document.removeEventListener('keydown', noteKey, true);
+    };
   }, []);
   return field;
 }
 
-/** Rust holds a quit back only while it knows words are held, and asks here before it lets them go. */
+/** Rust holds a quit back only while it knows there is something to ask about, and asks here first. */
 function useQuitAsks() {
   useEffect(() => {
-    const tell = () => void tellWordsHeld(endingLosesWords);
+    const tell = () => void tellQuitAsks(endingAsks);
     tell();
-    return subscribeEndingLosesWords(tell);
+    return subscribeEndingAsks(tell);
   }, []);
-  useEffect(() => followQuitAsks(() => endKeepingWords('quit', () => answerQuit('quit'), () => answerQuit('stay'))), []);
+  useEffect(() => followQuitAsks(() => endAsking('quit', () => answerQuit('quit'), () => answerQuit('stay'))), []);
 }
 
 /**
  * Asks before any move of the router that would drop unsaved text (a press in the app, Back, or a link
  * from outside it), before a dialog that holds such text closes (`closeKeepingUnsavedText`), and before the
- * app quits or restarts while any typed words are held (`endKeepingWords`). One question stands above every
+ * app quits or restarts while typed words are held or something runs in it (`endAsking`). One question stands above every
  * screen, and a second one while it is open takes the first one's place.
  */
 export function LeaveQuestion() {
@@ -115,6 +125,9 @@ export function LeaveQuestion() {
   // Held while the dialog leaves, so its words do not change on the way out.
   const asked = useHeldValue(open ? (ending ?? 'leave') : null) ?? 'leave';
   const withDrafts = useHeldValue(open ? (hasStoredDrafts() ? 'some' : 'none') : null) === 'some';
+  const running = useSyncExternalStore(subscribeRunning, runningThings, nothingRunning);
+  const stops = useHeldValue(ending ? running : null) ?? nothingRunning();
+  const losesWords = useHeldValue(open ? (!ending || endingLosesWords() ? 'some' : 'none') : null) !== 'none';
   const words = (withDrafts ? WORDS_WITH_DRAFTS : WORDS)[asked];
   useEffect(() => {
     if (ending === 'quit') answerQuit('shown');
@@ -123,11 +136,16 @@ export function LeaveQuestion() {
   return (
     <Dialog open={open} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="sm" testId="leave-question">
       <h2 id={TITLE_ID} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(words.title)}</h2>
-      <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t(words.body)}</p>
+      <div className="mt-3 grid gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+        {stops.terminals > 0 ? <p>{t('terminals', { count: stops.terminals })}</p> : null}
+        {stops.chats > 0 ? <p>{t('chats', { count: stops.chats })}</p> : null}
+        {stops.terminals > 0 ? <p>{t('staysOnDisk')}</p> : null}
+        {losesWords ? <p>{t(words.body)}</p> : null}
+      </div>
       {/* The answer that loses nothing stands first, so the keyboard starts on it. */}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={stay}>{t(words.stay)}</Button>
-        <Button variant="danger" data-confirm-step onClick={leave}>{t(words.leave)}</Button>
+        <Button variant="danger" data-confirm-step onClick={leave}>{t(losesWords ? words.leave : asked === 'restart' ? 'restart' : 'quit')}</Button>
       </div>
     </Dialog>
   );

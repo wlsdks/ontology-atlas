@@ -6,7 +6,7 @@
  */
 import { spawnSync } from "node:child_process";
 
-import { RELEASE_CI_WORKFLOWS, judgeWorkflowRuns, nextStepFor as nextCiStepFor } from "../../desktop/check-release-ci-runs.mjs";
+import { RELEASE_CI_WORKFLOWS, inputFlags, judgeWorkflowRuns, nextStepFor as nextCiStepFor } from "../../desktop/check-release-ci-runs.mjs";
 import { WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
 import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "../check-release-full-checks.mjs";
 import { listRunJobs, listWorkflowRuns } from "../release-run-gate.mjs";
@@ -20,13 +20,13 @@ function gh(args) {
 }
 
 /** Dispatches `file` on `ref` and says so; true when GitHub accepted it. */
-export function startRun({ repo, ref, prefix, file, then }) {
-  const started = gh(["workflow", "run", file, "--repo", repo, "--ref", ref]);
+export function startRun({ repo, ref, prefix, file, then, inputs = [] }) {
+  const started = gh(["workflow", "run", file, "--repo", repo, "--ref", ref, ...inputs.flatMap((input) => ["-f", input])]);
   console.log(
     started.ok
       ? `[${prefix}] started ${file} on ${ref}; ${then}`
       : `[${prefix}] could not start ${file} on ${ref}: ${started.output}\n` +
-          `[${prefix}] start it yourself: gh workflow run ${file} --repo ${repo} --ref ${ref}`,
+          `[${prefix}] start it yourself: gh workflow run ${file} --repo ${repo} --ref ${ref}${inputFlags(inputs)}`,
   );
   return started.ok;
 }
@@ -51,7 +51,7 @@ function listRuns({ repo, sha, tree }, workflow) {
 }
 
 /**
- * The CI runs the release job `require-green-ci` reads: pushing to `main` starts neither a full-set
+ * The CI runs the release job `require-green-ci` reads: main's own checks are neither a full-set
  * Checks run nor a whole Windows check, and the job refuses a commit without them. A second dispatch on
  * one ref would cancel a run still going, so a running one is left alone.
  */
@@ -59,21 +59,22 @@ export function startMissingGateRuns(target) {
   const { repo, ref, prefix } = target;
   const gates = [
     { file: "checks.yml", judge: (runs) => judgeFullChecksRuns({ runs }), nextStep: nextFullChecksStepFor },
-    ...RELEASE_CI_WORKFLOWS.filter((workflow) => workflow.events.has("workflow_dispatch")).map((workflow) => ({
+    ...RELEASE_CI_WORKFLOWS.map((workflow) => ({
       file: workflow.file,
+      inputs: workflow.inputs,
       judge: (runs) => judgeWorkflowRuns({ runs, workflow, jobsOf: (id) => listRunJobs({ repo, id, fail: refuse }) }),
       nextStep: (input) => nextCiStepFor({ ...input, workflow }),
     })),
   ];
-  for (const { file, judge, nextStep } of gates) {
+  for (const { file, inputs, judge, nextStep } of gates) {
     const verdict = orNull(() => judge(listRuns(target, file)));
     if (!verdict) {
-      console.log(`[${prefix}] could not read ${file} runs on ${ref}; if it has none, start one: gh workflow run ${file} --repo ${repo} --ref ${ref}`);
+      console.log(`[${prefix}] could not read ${file} runs on ${ref}; if it has none, start one: gh workflow run ${file} --repo ${repo} --ref ${ref}${inputFlags(inputs)}`);
       continue;
     }
     if (verdict.state === "red") console.log(`[${prefix}] ${verdict.message} ${nextStep({ verdict, repo, ref })}`);
     else if (verdict.state !== "absent") console.log(`[${prefix}] not starting ${file} on ${ref}: ${verdict.message}`);
-    else startRun({ ...target, file, then: "the release waits for it" });
+    else startRun({ ...target, file, inputs, then: "the release waits for it" });
   }
 }
 

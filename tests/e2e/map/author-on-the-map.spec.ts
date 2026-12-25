@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { installDesktopRailRuntime, readDesktopFile, writeDesktopFile } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime, readDesktopFile, removeDesktopFile, writeDesktopFile } from '../desktop-rail-arrival-harness';
 import type {} from '../atlas-map-probe';
 import { waitForAnimationsDone, waitForMapStill } from '../settle';
 import { activeTestId } from './map-canvas-interaction-harness';
@@ -202,11 +202,11 @@ test('full detail shows a long concept\'s code and relations without a scroll, a
   await detail.getByTestId('node-explanation-edit-button').click();
   const save = detail.getByTestId('node-explanation-save');
   await expect(save).toBeDisabled();
-  await page.keyboard.type('First. ');
+  await page.keyboard.type(' Last.');
   await expect(save).toBeEnabled();
   await expect(save).toBeInViewport({ ratio: 1 });
   await save.click();
-  await expect.poll(() => readDesktopFile(page, 'elements/pay-api.md'), { timeout: 15_000 }).toContain('First. Paragraph 1');
+  await expect.poll(() => readDesktopFile(page, 'elements/pay-api.md'), { timeout: 15_000 }).toContain('halfway through. Last.');
   await expect.poll(() => activeTestId(page)).toBe('node-explanation-edit-button');
 });
 
@@ -238,6 +238,50 @@ test('half-written words in full detail stay as the draft Documents keeps, and o
   await expect(detail.getByTestId('node-explanation-waiting')).toBeHidden();
   await expect(detail.getByTestId('node-explanation-rendered')).not.toContainText('Half a thought.');
   expect(await readDesktopFile(page, 'elements/pay-api.md')).not.toContain('Half a thought.');
+});
+
+test('words over a document deleted outside are told at once that it is gone, and can be copied', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openFolder(page, SHOP);
+  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
+  await select(page, 'Pay API');
+  await page.getByTestId('map-detail-panel-open-full-detail').click();
+  const detail = page.getByTestId('full-detail');
+  await waitForAnimationsDone(detail);
+  await detail.getByTestId('node-explanation-edit-button').click();
+  await page.keyboard.type('Half a thought. ');
+  await expect(detail.getByTestId('node-explanation-save')).toBeEnabled();
+  await removeDesktopFile(page, 'elements/pay-api.md');
+  await expect(detail.getByTestId('node-explanation-gone')).toBeInViewport({ ratio: 1, timeout: 15_000 });
+  await expect(detail.getByTestId('node-explanation-copy')).toBeInViewport({ ratio: 1 });
+  await expect(detail.getByTestId('node-explanation-save')).toHaveCount(0);
+  await expect(detail.getByTestId('node-explanation-input')).toHaveValue(/fails halfway through\.Half a thought\. $/);
+});
+
+test('the card\'s one paragraph opens with the caret after it, and says and copies like full detail once its document is gone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void Object.assign(window, { __copied: text }) } });
+  });
+  await openFolder(page, SHOP);
+  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
+  await select(page, 'Orders');
+  await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
+  await page.getByTestId('map-detail-panel-action-describe').click();
+  const words = page.getByTestId('map-detail-panel-describe');
+  const before = await words.inputValue();
+  await page.keyboard.type(' First words');
+  // The window goes and comes back: the caret stays where the person left it.
+  await words.evaluate((field) => { field.blur(); field.focus(); });
+  await page.keyboard.type(' and later ones');
+  await expect(words).toHaveValue(`${before} First words and later ones`);
+
+  await removeDesktopFile(page, 'domains/orders.md');
+  await expect(page.getByTestId('map-detail-panel-describe-gone')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('map-detail-panel-describe-save')).toHaveCount(0);
+  await page.getByTestId('map-detail-panel-describe-copy').click();
+  await expect(page.getByTestId('map-detail-panel-describe-copy')).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toBe(`${before} First words and later ones`);
 });
 
 test('a change made outside says so and opens; the person\'s own save does not', async ({ page }) => {

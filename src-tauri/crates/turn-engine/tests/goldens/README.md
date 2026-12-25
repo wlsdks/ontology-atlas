@@ -1,6 +1,7 @@
 # Goldens of the agent protocol
 
-Each `.trace` is one conversation of the page's protocol client, line by line:
+Each `.trace` here is one conversation of the page's protocol client, line by line; those of real
+programs are in `programs/`:
 
 | Mark | The line is |
 |---|---|
@@ -18,7 +19,7 @@ ATLAS_WRITE_GOLDENS=1 pnpm exec vitest run tests/contract/agent-chat/agent-proto
 
 ## Where the agent's lines come from
 
-No line here was captured from a running agent program; the repository holds no such capture.
+Only the lines in `programs/` came from a running agent program.
 
 - `turn-*`: the stand-in agent of the Library's tests (`tests/helpers/library-bridge.ts`).
 - `claude-history`: `tests/fixtures/acp-session-load.ts`, printed by the Claude adapter's own replay
@@ -31,9 +32,18 @@ No line here was captured from a running agent program; the repository holds no 
   those of `permission-request.test.ts`; their options are made up, as the repository holds none.
 - The others: scripts in the recording test.
 
-The repository holds no source for a picture in a message or a `config_option_update`, so no golden
-has one.
+The repository holds no source for a picture in a message, so no golden has one.
 
-A capture of a real program goes in `programs/<program>-<version>.trace`, with only `> ` and `< `
-lines and with home folders, names and keys taken out, and gets its line in the list of
-`wire_tests.rs`.
+## Real programs
+
+`programs/<program>-<version>/<case>.trace` holds only `> ` and `< ` lines, and each has its line in
+`PROGRAMS` of `wire_tests.rs`. `claude-agent-acp-0.119.2` was recorded on 2026-12-24 by a runner
+outside the app, in folders made for it. What the cases show is in
+`docs/architecture/turn-engine.md`, section 2.6.
+
+They are edited: account, quota and command-list lines, costs, usage limits, all models but two and
+the filler that filled a pipe are left out, texts over 700 characters are cut and marked `[cut]`, and
+ids, paths and dates are invented. `cancel-glued-to-a-broken-line` holds a line broken on purpose.
+
+A new capture leaves out `auth/status_update`, `_auth/status_update` and `quota/status_update`, which
+carry the account, and home folders, names and keys. This repository is public.

@@ -73,7 +73,7 @@ test('drops a templated argument value instead of writing the placeholder down',
 
 test('takes the publisher own isSecret rather than guessing from the name', () => {
   /*
-   * `looksLikeSecretKey()` reads a name and misses `OPENAPI_MCP_HEADERS`, which carries a bearer
+   * A rule that reads names misses `OPENAPI_MCP_HEADERS`, which carries a bearer
    * token; the registry's `isSecret` is the publisher's own flag (`connector-record.ts`).
    */
   assert.deepEqual(

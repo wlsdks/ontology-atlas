@@ -3,6 +3,7 @@ import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
+import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { AtlasGitPanel, type AtlasGitPanelProps } from "./AtlasGitPanel";
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
@@ -41,6 +42,7 @@ afterEach(() => {
   tauriApiMock.invoke.mockReset();
   tauriEventMock.handlers = [];
   tauriEventMock.listen.mockClear();
+  clearArrivalMemory();
 });
 
 const inKorean = (ui: React.ReactElement) => (
@@ -138,16 +140,25 @@ function installDesktopGit({
   /** The whole document at a point in time; `null` means unreadable whole, so the reader draws hunks. */
   documentDiff = null as unknown,
   restore = (args: Record<string, unknown>) => ({
+    state: "done",
     restored: true,
+    uncommitted: true,
     path: args.relativePath,
     source: args.source,
     previousStatus: "modified",
+    putBack: null,
+    trashed: false,
+    stillStaged: false,
   }),
+  putBack = null,
+  held = [],
 }: {
   status?: unknown;
   diff?: unknown;
   history?: unknown;
   restore?: unknown;
+  putBack?: unknown;
+  held?: unknown;
   documentDiff?: unknown;
 } = {}) {
   tauriApiMock.runtimeAvailable = true;
@@ -161,6 +172,8 @@ function installDesktopGit({
         : history;
     if (command === "git_restore_file")
       return typeof restore === "function" ? restore(args ?? {}) : restore;
+    if (command === "git_put_back") return typeof putBack === "function" ? putBack(args ?? {}) : putBack;
+    if (command === "git_held_texts") return held;
     if (command === "git_document_diff")
       return typeof documentDiff === "function" ? documentDiff(args ?? {}) : documentDiff;
     throw new Error(`unexpected command: ${command}`);
@@ -588,6 +601,18 @@ describe("AtlasGitPanel step rows name concepts", () => {
     },
   ];
 
+  it("says beside a changed document that its code could not be compared, with the way to Review", async () => {
+    installDesktopGit({ diff: { ...DIFF_WITH_CHANGES, count: 1, files: [{ ...DIFF_WITH_CHANGES.files[0], status: "modified" }], diff: "diff --git a/docs/capabilities/foo.md b/docs/capabilities/foo.md\n+new line\n" } });
+    const id = GRAPH.nodes[0].id;
+    const view = renderPanel(<Panel vaultPath="/repo/vault" graph={GRAPH} codeStates={new Map([[id, "untold"]])} />);
+    const tag = await screen.findByTestId("atlas-git-untold-tag");
+    expect(tag).toHaveTextContent("코드와 비교 못 함");
+    expect(tag).toHaveAttribute("href", "/changes/");
+    view.rerender(inKorean(<Panel vaultPath="/repo/vault" graph={GRAPH} codeStates={new Map([[id, "stale"]])} />));
+    expect(screen.getByTestId("atlas-git-stale-tag")).toBeInTheDocument();
+    expect(screen.queryByTestId("atlas-git-untold-tag")).toBeNull();
+  });
+
   it("leads a step row with concept names, not the commit title", async () => {
     installDesktopGit({ history: HISTORY_WITH_FILES });
     renderPanel(<Panel vaultPath="/repo/vault" graph={GRAPH} />);
@@ -953,6 +978,58 @@ describe("AtlasGitPanel follows the folder while open", () => {
     expect(tauriApiMock.invoke.mock.calls.filter(([c]) => writes.includes(c))).toHaveLength(0);
   });
 
+  it("reads the open document again when its text changed, and not when the list only read the same", async () => {
+    const patch = (text: string) =>
+      ["diff --git a/docs/elements/bar.md b/docs/elements/bar.md", "--- a/docs/elements/bar.md", "+++ b/docs/elements/bar.md", "@@ -1 +1,2 @@", " kept", `+${text}`, ""].join("\n");
+    const disk = { text: "first text", readAt: 1, isListDiffSent: true };
+    const later: { answer: (() => void) | null } = { answer: null };
+    installDesktopGit({
+      diff: () => ({
+        ...DIFF_WITH_CHANGES,
+        files: [{ ...DIFF_WITH_CHANGES.files[1], readAt: disk.readAt }],
+        diff: disk.isListDiffSent ? patch(disk.text) : "",
+        tooLarge: !disk.isListDiffSent,
+      }),
+      documentDiff: () => {
+        const answer = { diff: patch(disk.text), tooLarge: false };
+        if (disk.text !== "third text") return answer;
+        return new Promise((resolve) => (later.answer = () => resolve(answer)));
+      },
+    });
+    renderPanel(<Panel vaultPath="/repo/vault" />);
+    const pane = await screen.findByTestId("atlas-git-diff-pre");
+    await waitFor(() => expect(pane).toHaveTextContent("first text"));
+    const reads = (command: string) => tauriApiMock.invoke.mock.calls.filter(([name]) => name === command).length;
+    const listReadsAgain = async () => {
+      const before = reads("git_diff");
+      act(() => tauriEventMock.handlers.forEach((handler) => handler({ payload: null })));
+      await waitFor(() => expect(reads("git_diff")).toBeGreaterThan(before));
+      await act(async () => {});
+    };
+
+    await listReadsAgain();
+    expect(reads("git_document_diff"), "nothing changed").toBe(1);
+
+    // Same time of the file, another text: only the list's own diff tells.
+    disk.text = "second text";
+    await listReadsAgain();
+    await waitFor(() => expect(pane).toHaveTextContent("second text"));
+    expect(pane).not.toHaveTextContent("first text");
+    expect(reads("git_document_diff")).toBe(2);
+
+    // The list's diff is too long to send: only the file's time tells. The lines stand until the answer.
+    disk.isListDiffSent = false;
+    await listReadsAgain();
+    disk.readAt = 2;
+    disk.text = "third text";
+    await listReadsAgain();
+    await waitFor(() => expect(later.answer).not.toBeNull());
+    expect(pane).toHaveTextContent("second text");
+    await act(async () => later.answer!());
+    expect(pane).toHaveTextContent("third text");
+    expect(screen.getByTestId("atlas-git-diff-pre"), "the same pane, so its scroll place stays").toBe(pane);
+  });
+
   it("follows a change notice received during a write once the write ends", async () => {
     // The write's own re-read misses a save made while it ran, so the deferred notice must follow.
     let finishRestore = (_: unknown) => {};
@@ -985,7 +1062,7 @@ describe("AtlasGitPanel follows the folder while open", () => {
     expect(statusCalls(), "status must not be read during a write").toBe(before);
 
     await act(async () => {
-      finishRestore({ restored: true, path: "docs/elements/bar.md", source: null, previousStatus: "modified" });
+      finishRestore({ state: "done", putBack: null, trashed: false, stillStaged: false, restored: true, path: "docs/elements/bar.md", source: null, previousStatus: "modified" });
       await pending;
     });
     // The write's own re-read is one; the deferred notice is the second.
@@ -1015,7 +1092,7 @@ describe("AtlasGitPanel single-document revert", () => {
     fireEvent.click(await screen.findByTestId("atlas-git-discard"));
     const step = await screen.findByTestId("atlas-git-discard-step");
     expect(step).toHaveTextContent("1줄 추가");
-    expect(step).toHaveTextContent("되찾을 수 없어요");
+    expect(step).toHaveTextContent("Atlas를 닫을 때까지 되찾을 수 있어요");
     expect(step).toHaveTextContent("커밋 안 한 변경 1개");
     expect(restoreCalls()).toHaveLength(0);
 
@@ -1031,9 +1108,9 @@ describe("AtlasGitPanel single-document revert", () => {
   });
 
   it.each([
-    ["gone from the disk", null, "마지막 커밋 내용으로 돌아와요", "되찾을 수 없어요"],
+    ["gone from the disk", null, "마지막 커밋 내용으로 돌아와요", "되찾을 수 있어요"],
     // `git rm --cached` drops the document from the index and leaves the edited file.
-    ["still on the disk", 1_790_000_000_002, "되찾을 수 없어요", "4줄 삭제"],
+    ["still on the disk", 1_790_000_000_002, "되찾을 수 있어요", "4줄 삭제"],
   ])("says what a discard loses for a deleted document %s", async (_, readAt, said, unsaid) => {
     installDesktopGit({
       diff: {
@@ -1096,7 +1173,7 @@ describe("AtlasGitPanel single-document revert", () => {
   it("says that a document already has the version's text, and keeps the commit open", async () => {
     installDesktopGit({
       diff: { count: 0, files: [], diff: "" },
-      restore: (args: Record<string, unknown>) => ({ restored: false, path: args.relativePath, source: args.source, previousStatus: null }),
+      restore: (args: Record<string, unknown>) => ({ state: "done", putBack: null, trashed: false, stillStaged: false, restored: false, path: args.relativePath, source: args.source, previousStatus: null }),
     });
     renderPanel(<Panel vaultPath="/repo/vault" />);
     fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
@@ -1110,7 +1187,7 @@ describe("AtlasGitPanel single-document revert", () => {
 
   it("does not call a restore an uncommitted change when it gave the last committed text", async () => {
     installDesktopGit({
-      restore: (args: Record<string, unknown>) => ({ restored: true, uncommitted: false, path: args.relativePath, source: args.source, previousStatus: "modified" }),
+      restore: (args: Record<string, unknown>) => ({ state: "done", putBack: null, trashed: false, stillStaged: false, restored: true, uncommitted: false, path: args.relativePath, source: args.source, previousStatus: "modified" }),
     });
     renderPanel(<Panel vaultPath="/repo/vault" />);
     fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
@@ -1134,9 +1211,9 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(step).toHaveTextContent("docs/capabilities/foo.md");
     expect(step).toHaveTextContent("커밋하지는 않아요");
     // The document is uncommitted and the diff carries no lines for it, as past the diff ceiling:
-    // the loss is still said, and Discard cannot bring it back.
+    // the loss is still said, and until when it can be put back.
     expect(step).toHaveTextContent("커밋하지 않은 변경이 있는데, 그것도 같이 사라져요");
-    expect(step).toHaveTextContent("버리기를 눌러도 돌아오지 않아요");
+    expect(step).toHaveTextContent("Atlas를 닫을 때까지 되찾을 수 있어요");
     expect(step).not.toHaveTextContent("마음이 바뀌면 버리기로");
     expect(restoreCalls()).toHaveLength(0);
 
@@ -1157,6 +1234,84 @@ describe("AtlasGitPanel single-document revert", () => {
       ).toHaveTextContent("foo"),
     );
     expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/capabilities/foo.md");
+  });
+
+  const DONE = { state: "done", restored: true, uncommitted: true, source: "abc1234def5678", previousStatus: "modified", trashed: false, stillStaged: false };
+  const pressRestore = async () => {
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    fireEvent.click(await screen.findByTestId("atlas-git-lens-files"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore"));
+    const confirm = await screen.findByTestId("atlas-git-restore-confirm");
+    act(() => confirm.focus());
+    fireEvent.click(confirm);
+  };
+  const putBackCalls = () => tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_put_back");
+
+  it("offers Put back after a restore, still after leaving and returning, and gives the kept text back", async () => {
+    installDesktopGit({
+      restore: (args: Record<string, unknown>) => ({ ...DONE, path: args.relativePath, putBack: 7 }),
+      putBack: { state: "back", unstaged: false },
+      held: [{ act: "discard", takenAt: 1, putBack: 7, files: [] }],
+    });
+    const first = renderPanel(<Panel vaultPath="/repo/kept" />);
+    await pressRestore();
+    expect(await screen.findByTestId("atlas-git-put-back")).toHaveTextContent("되찾기");
+    expect(screen.getByTestId("atlas-git-restore-notice")).toHaveTextContent("Atlas를 닫을 때까지 되찾을 수 있어요");
+    first.unmount();
+    renderPanel(<Panel vaultPath="/repo/kept" />);
+    await waitFor(() => expect(tauriApiMock.invoke).toHaveBeenCalledWith("git_held_texts", { vaultPath: "/repo/kept" }));
+    fireEvent.click(await screen.findByTestId("atlas-git-put-back"));
+    await waitFor(() => expect(putBackCalls()).toEqual([["git_put_back", { vaultPath: "/repo/kept", putBack: 7 }]]));
+    await waitFor(() => expect(screen.getByTestId("atlas-git-restore-notice")).toHaveTextContent("foo.md 파일을 되찾았어요"));
+    expect(screen.queryByTestId("atlas-git-put-back")).toBeNull();
+  });
+
+  it("says that a staged text stays staged when Git was busy, and that Put back does not stage it again", async () => {
+    installDesktopGit({
+      restore: (args: Record<string, unknown>) => ({ ...DONE, path: args.relativePath, putBack: 9, stillStaged: true }),
+      putBack: { state: "back", unstaged: true },
+      held: [{ act: "restore", takenAt: 1, putBack: 9, files: [] }],
+    });
+    renderPanel(<Panel vaultPath="/repo/staged" />);
+    await pressRestore();
+    const notice = () => screen.getByTestId("atlas-git-restore-notice");
+    expect(await screen.findByTestId("atlas-git-put-back")).toBeInTheDocument();
+    expect(notice()).toHaveTextContent("아직 스테이징된 것으로 보일 수 있어요: foo.md");
+    fireEvent.click(screen.getByTestId("atlas-git-put-back"));
+    await waitFor(() => expect(notice()).toHaveTextContent("스테이징은 풀려 있어요"));
+  });
+
+  it("offers no Put back on return for a text that came back somewhere else", async () => {
+    installDesktopGit({ restore: (args: Record<string, unknown>) => ({ ...DONE, path: args.relativePath, putBack: 8 }), held: [] });
+    const first = renderPanel(<Panel vaultPath="/repo/elsewhere" />);
+    await pressRestore();
+    await screen.findByTestId("atlas-git-put-back");
+    first.unmount();
+    renderPanel(<Panel vaultPath="/repo/elsewhere" />);
+    await screen.findByTestId("atlas-git-workbench");
+    await waitFor(() => expect(screen.queryByTestId("atlas-git-put-back")).toBeNull());
+  });
+
+  it("says that a text cannot be kept before anything is replaced, and restores only on a second yes", async () => {
+    installDesktopGit({
+      restore: (args: Record<string, unknown>) =>
+        typeof args.over === "object" && args.over !== null && "unheld" in args.over
+          ? { ...DONE, path: args.relativePath, putBack: null }
+          : { state: "noRoom", goes: "lost" },
+    });
+    renderPanel(<Panel vaultPath="/repo/full" />);
+    await pressRestore();
+    expect(await screen.findByTestId("atlas-git-unheld")).toHaveTextContent("Atlas에 보관할 자리가 없어요");
+    expect(screen.getByTestId("atlas-git-restore-step")).not.toHaveTextContent("되찾을 수 있어요");
+    await waitFor(() => expect(screen.getByTestId("atlas-git-restore-cancel")).toHaveFocus());
+    expect(screen.queryByTestId("atlas-git-restore-notice")).toBeNull();
+    fireEvent.click(screen.getByTestId("atlas-git-restore-confirm"));
+    expect(await screen.findByTestId("atlas-git-restore-notice")).toHaveTextContent("되돌렸어요");
+    expect(restoreCalls().map(([, args]) => args?.over)).toEqual([
+      { readAt: 1_790_000_000_001 },
+      { unheld: { readAt: 1_790_000_000_001, goes: "lost" } },
+    ]);
+    expect(screen.queryByTestId("atlas-git-put-back")).toBeNull();
   });
 
   it("leaves a document that changed after the page read it, says so and reads it again", async () => {

@@ -119,6 +119,15 @@ export const ATLAS_GLYPHS = {
     strokes: [{ d: hexagon(10, 10, 7.25) }, { d: circle(10, 10, 2.5) }],
     points: [],
   },
+  teach: {
+    metaphor: "a page with one blank left to fill",
+    strokes: [
+      { d: roundedRect(3.75, 2.75, 12.5, 14.5, 2.5) },
+      { d: "M7 6.25h6M7 14.25h3.5" },
+      { d: roundedRect(7, 8.75, 6, 3, 1.25) },
+    ],
+    points: [],
+  },
   today: {
     metaphor: "a calendar page with today as its point",
     strokes: [

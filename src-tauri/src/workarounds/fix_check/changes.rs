@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use act_door::Turn;
 use workaround_count::WorkaroundFinding;
 use workaround_count::classify::is_counted_file;
 
@@ -113,6 +114,7 @@ pub(super) fn recount(
 /// path through a link, pinned to the base's own records (`ground::Pinned`). The app's Git reads
 /// every path literally (`--literal-pathspecs`).
 pub(super) fn fill_base(
+    turn: &Turn,
     repo_root: &Path,
     base: &Path,
     tip: &str,
@@ -123,6 +125,6 @@ pub(super) fn fill_base(
     }
     let mut args = vec!["checkout", tip, "--"];
     args.extend(files.iter().map(String::as_str));
-    super::ground::Pinned::at(repo_root, base)?.git(LocalRun::Write, &args)?;
+    super::ground::Pinned::at(repo_root, base)?.git(LocalRun::Write(turn), &args)?;
     Ok(())
 }

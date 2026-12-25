@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 
 import { holdsKeptWords, holdWords, subscribeKeptWords } from './kept-words';
+import { countRunningAgain, runsSomething, subscribeRunning } from './running-things';
 
 /**
  * Which forms on screen hold text nothing else keeps. One question above every screen
@@ -13,6 +14,8 @@ interface UnsavedText {
   replacedBy: readonly string[];
   /** Shows the form again when it is out of sight; called once the person chose to stay with its text. */
   resume?: () => void;
+  /** Drops the copy of this text that outlives the app; null when none was kept. */
+  letGo: () => (() => void) | null;
 }
 
 const held = new Set<UnsavedText>();
@@ -34,7 +37,9 @@ export function hasUnsavedText(): boolean {
 
 /** The person chose to leave it: the move they chose, and what it redirects to, asks nothing more. */
 export function dropUnsavedText(): void {
+  const dropped = [...held];
   changed(() => held.clear());
+  for (const { letGo } of dropped) letGo()?.();
 }
 
 /** The person stayed with the text a move would have dropped: a form out of sight comes back. */
@@ -44,11 +49,16 @@ export function resumeUnsavedText(): void {
 
 /** Whether ending the app loses words: unsaved text on screen, or words kept only until the app ends. */
 export function endingLosesWords(): boolean {
-  return held.size > 0 || holdsKeptWords();
+  return [...held].some(({ letGo }) => letGo() === null) || holdsKeptWords();
 }
 
-export function subscribeEndingLosesWords(listener: () => void): () => void {
-  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener)];
+/** Whether the app may not end without a question: words would go, or something that runs in it would stop. */
+export function endingAsks(): boolean {
+  return endingLosesWords() || runsSomething();
+}
+
+export function subscribeEndingAsks(listener: () => void): () => void {
+  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener), subscribeRunning(listener)];
   return () => stops.forEach((stop) => stop());
 }
 
@@ -62,17 +72,6 @@ export function useTypedWords(typed: boolean): void {
     holdWords(key, typed);
     return () => holdWords(key, false);
   }, [key, typed]);
-}
-
-/**
- * `useTypedWords` for a chat field, where the app also seats sentences of its own: the draft counts once
- * the person has typed in it, until it is empty again. Call the returned function on every keystroke.
- */
-export function useTypedDraft(draft: string, restored = false): () => void {
-  const [typed, setTyped] = useState(restored);
-  if (typed && draft === '') setTyped(false);
-  useTypedWords(typed && draft.trim() !== '');
-  return useCallback(() => setTyped(true), []);
 }
 
 /** The two ways the app ends from inside it: for good, or to start again on a new version. */
@@ -109,10 +108,11 @@ export function closeKeepingUnsavedText(close: () => void, stay?: () => void): v
   ask({ close, stay, ending: null });
 }
 
-/** Ends the app: at once with no words to lose, else once the person answers the same question. */
-export function endKeepingWords(ending: AppEnding, end: () => void, stay?: () => void): void {
-  if (endingLosesWords()) ask({ close: end, stay, ending });
-  else end();
+/** Ends the app: at once with nothing to lose or stop, else once the person answers the same question. */
+export function endAsking(ending: AppEnding, end: () => void, stay?: () => void): void {
+  const decide = () => (endingAsks() ? ask({ close: end, stay, ending }) : end());
+  if (runsSomething()) void countRunningAgain().then(decide);
+  else decide();
 }
 
 /** Whether the person lets go of unsaved text for something that replaces every screen, such as another folder. */
@@ -152,14 +152,15 @@ const NO_KEYS: readonly string[] = [];
 /**
  * Says while `unsaved` that this form holds text a move would drop. Returns a function for the form to
  * call once its text is written, so the move that follows a save is not asked about. `replacedBy` must
- * be a constant outside the component, and `resume` is for a form that can hold text while closed.
+ * be a constant outside the component. `resume` is for a form that can hold text while closed, and
+ * `letGo` for one whose text is stored: the app may end without a question, and leaving drops the copy.
  */
-export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] = NO_KEYS, resume?: () => void): () => void {
+export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] = NO_KEYS, { resume, letGo }: { resume?: () => void; letGo?: () => void } = {}): () => void {
   const entry = useRef<UnsavedText | null>(null);
-  const resumeNow = useRef(resume);
+  const now = useRef({ resume, letGo });
   useEffect(() => {
-    resumeNow.current = resume;
-  }, [resume]);
+    now.current = { resume, letGo };
+  }, [letGo, resume]);
   const release = useCallback(() => {
     const mine = entry.current;
     entry.current = null;
@@ -167,7 +168,7 @@ export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] =
   }, []);
   useEffect(() => {
     if (!unsaved) return undefined;
-    const mine: UnsavedText = { replacedBy, resume: () => resumeNow.current?.() };
+    const mine: UnsavedText = { replacedBy, resume: () => now.current.resume?.(), letGo: () => now.current.letGo ?? null };
     entry.current = mine;
     changed(() => held.add(mine));
     return release;

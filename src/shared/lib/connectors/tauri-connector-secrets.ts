@@ -46,13 +46,17 @@ export async function connectorSecretStatus(
   return invoke<ConnectorSecretStatus>('connector_secret_status', { secretRef });
 }
 
-/** Delete one. Absence counts as success; a delete that failed throws, and must be shown. */
+/**
+ * Delete one, with `only` as long as it is that token: another one stays and is told as `stored`.
+ * Absence counts as success; a delete that failed throws, and must be shown.
+ */
 export async function connectorSecretDelete(
   secretRef: string,
+  only?: string,
 ): Promise<ConnectorSecretStatus | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  const status = await invoke<ConnectorSecretStatus>('connector_secret_delete', { secretRef });
+  const status = await invoke<ConnectorSecretStatus>('connector_secret_delete', { secretRef, ...(only === undefined ? {} : { only }) });
   notifyConnectorSecretChange(secretRef);
   return status;
 }

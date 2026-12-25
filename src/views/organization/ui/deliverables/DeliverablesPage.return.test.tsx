@@ -15,6 +15,10 @@ const documents = new Map(['2026-11-25-weekly', '2026-11-22-field-note', '2026-1
 
 const agent = { runtime: null, runtimes: [], route: 'unavailable', open: false, openingRequest: null, setOpen: () => undefined, start: () => undefined, withdraw: () => undefined };
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<typeof import('@/entities/vault-session')>()),
   useDataSourceMode: () => 'local',
@@ -75,4 +79,19 @@ it('says beside the greyed Ask to fix the form what it waits for', () => {
   const ask = screen.getAllByTestId('deliverable-fix-shape')[0];
   expect(ask).toHaveProperty('disabled', true);
   expect(document.getElementById(ask.getAttribute('aria-describedby')!)?.textContent).toBe('Connect a coding agent');
+});
+
+it('marks the line that holds the copy back even when nothing is cited on it, and the copy button goes there', () => {
+  const path = 'deliverables/2026-11-25-weekly.md';
+  const weekly = structuredClone(documents.get(path)) as { sections: { lines: Record<string, unknown>[] }[] };
+  for (const section of weekly.sections) section.lines = [];
+  weekly.sections[0].lines = [{ text: 'Share the sample report.', mark: null, cites: [], numbersNotFound: [], carriesSpeakerWords: true }];
+  read.current = { rootPath: '/work/customer', items, documents: new Map([...documents, [path, weekly]]) };
+  visit();
+  fireEvent.click(screen.getAllByTestId('deliverable-row').find((one) => one.dataset.path === path)!);
+  const line = screen.getByTestId('deliverable-line-plain');
+  expect(line.dataset.flagged).toBe('true');
+  expect(line.textContent).toContain(en.organization.deliverables.speakerWords);
+  fireEvent.click(screen.getByTestId('deliverable-copy'));
+  expect(document.activeElement).toBe(line);
 });

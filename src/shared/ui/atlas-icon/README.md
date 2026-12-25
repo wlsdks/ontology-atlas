@@ -26,7 +26,7 @@ traced, copied or adapted from another icon set.
 | `atlas-icon.tsx` | `AtlasIcon`: renders one glyph by `name` at `size`, with an optional `title` |
 
 Which destination shows which glyph lives with the destinations, in
-`src/shared/config/destination-icon.ts`. The grid, pen and fill rules are
+`src/shared/config/destinations.ts`. The grid, pen and fill rules are
 checked by `tests/contract/brand/atlas-icon-grid.contract.test.ts`.
 
 ## Using it elsewhere

@@ -4,7 +4,7 @@
  * command. Pure data so typos are unit-testable.
  */
 
-export type GitHostPlatform = 'macos' | 'windows' | 'linux';
+import type { HostPlatform } from '@/shared/lib/desktop-shell/host-platform';
 
 interface GitInstallOption {
   /** The command to paste; `null` means this option is a link only. */
@@ -16,7 +16,7 @@ interface GitInstallOption {
 }
 
 export interface GitInstallGuide {
-  platform: GitHostPlatform;
+  platform: HostPlatform;
   /** The path that needs no additional tooling. */
   primary: GitInstallOption;
   /** For people already using another tool, or environments without the primary. */
@@ -25,7 +25,7 @@ export interface GitInstallGuide {
 
 export const GIT_DOWNLOAD_URL = 'https://git-scm.com/downloads';
 
-export function gitInstallGuide(platform: GitHostPlatform): GitInstallGuide {
+export function gitInstallGuide(platform: HostPlatform): GitInstallGuide {
   if (platform === 'windows') {
     return {
       platform,
@@ -56,19 +56,4 @@ export function gitInstallGuide(platform: GitHostPlatform): GitInstallGuide {
       { command: null, labelKey: 'install.download', href: GIT_DOWNLOAD_URL },
     ],
   };
-}
-
-/**
- * Picks the host platform from what the browser or WebView reports. Pure, so
- * tests pass strings; reading `navigator` is the caller's job.
- *
- * Unrecognised input falls back to `linux`: it is the one guide a user can still
- * correct for themselves if the package manager is wrong, and all three carry the
- * download link anyway.
- */
-export function gitHostPlatformFrom(uaOrPlatform: string): GitHostPlatform {
-  const value = uaOrPlatform.toLowerCase();
-  if (/mac|iphone|ipad|ipod|darwin/.test(value)) return 'macos';
-  if (/win/.test(value)) return 'windows';
-  return 'linux';
 }

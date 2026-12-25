@@ -161,7 +161,7 @@ export function VaultDiffToaster() {
     // A file that came back answers whatever a notice last said of it.
     for (const slug of externalAdded) toast.dismiss(documentNotice(slug));
     const arrived = externalAdded.map((slug) => docBySlug.get(slug)!);
-    const renamed = new Set(before.flatMap((doc) => (left.has(doc.slug) ? movedDocument(doc, arrived)?.slug ?? [] : [])));
+    const renamed = new Set(before.flatMap((doc) => (left.has(doc.slug) ? movedDocument(doc, arrived, before)?.slug ?? [] : [])));
     for (const slug of externalAdded) add(toNode(slug), renamed.has(slug) ? 'renamed' : 'added');
     for (const slug of externalModified) add(toNode(slug), 'edited');
     if (fresh.length === 0 && removed === 0) return;

@@ -374,6 +374,24 @@ describe("a flat map where only the comets move", () => {
     unmount();
   });
 
+  it("draws the last of the grace at thirty frames a second, and at once when something moves", () => {
+    pipeline.gate.mockImplementation(() => ({ ...stillFrame, awake: false }));
+    const state = configuration(canvas);
+    const { unmount } = renderHook(() => useTopologyFrameLoop(state));
+    const drawn = () => pipeline.presentation.mock.calls.length;
+    state.recovery.lastActiveMsRef.current = 1000;
+    runUntil(1000, 1384);
+    const moving = drawn();
+    expect(moving).toBe(25);
+    runUntil(1416, 1960);
+    expect(drawn() - moving).toBeLessThanOrEqual(18);
+    const ebbing = drawn();
+    state.recovery.lastActiveMsRef.current = 1970;
+    runUntil(1976, 2040);
+    expect(drawn() - ebbing).toBe(5);
+    unmount();
+  });
+
   it("asks for no frame after the last light lands when nothing else moves", () => {
     pipeline.gate.mockImplementation(() => ({ ...readyFrame, awake: true, sceneStill: false, lightOnly: true }));
     const { unmount } = renderHook(() => useTopologyFrameLoop(configuration(canvas)));

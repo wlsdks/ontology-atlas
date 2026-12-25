@@ -4,24 +4,33 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
 import { useAcpRuntimeController } from './use-acp-runtime-controller';
 
-const claude = vi.hoisted(() => ({ state: 'ready' as string }));
+const claude = vi.hoisted(() => ({ state: 'ready' as string, chattedBefore: false }));
+const codex = vi.hoisted(() => ({ state: 'cli-missing' as string }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
   detectAcpRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AcpRuntimeStatus>[]> => [{
     id: 'claude-acp', label: 'Claude', icon: null, brandInk: null, verified: true, isolated: true,
+    chattedBefore: claude.chattedBefore,
     state: (options?.probeLogin ? claude.state : 'login-unknown') as AcpRuntimeStatus['state'],
+  }, {
+    id: 'codex-acp', label: 'Codex', icon: null, brandInk: null, verified: true, isolated: true,
+    state: codex.state as AcpRuntimeStatus['state'],
   }],
 }));
 
 beforeEach(() => {
   claude.state = 'ready';
+  claude.chattedBefore = false;
+  codex.state = 'cli-missing';
+  act(() => keptPanels.reset());
 });
 
-async function openMap() {
-  const map = renderHook(() => useAcpRuntimeController(() => undefined, '/vault'));
+async function openMap(folder = '/vault') {
+  const map = renderHook(() => useAcpRuntimeController(() => undefined, folder));
   await act(async () => undefined);
   return map.result;
 }
@@ -53,4 +62,26 @@ it('keeps a chat through one silent check, and lets it go when the sign-in is go
   claude.state = 'login-needed';
   await tell(null);
   expect(map.current.acpRuntime).toBeNull();
+});
+
+it('opens the chat of a signed-out agent used before, where the card asks for the sign-in', async () => {
+  claude.state = 'login-needed';
+  claude.chattedBefore = true;
+  const map = await openMap();
+  expect(map.current.acpRuntime?.id).toBe('claude-acp');
+});
+
+it('opens the chat its own folder keeps, not the first one another folder keeps', async () => {
+  codex.state = 'ready';
+  const keep = (folder: string, runtimeId: string, waits: boolean) => {
+    const key = `map:${folder}:${runtimeId}`;
+    keptPanels.seat(key, { runtimeId, vaultRoot: folder, runtimeLabel: runtimeId, resumeLatest: false });
+    keptPanels.agentReporter(key)(true);
+    if (waits) keptPanels.busyReporter(key)(true, false, false, () => undefined, true);
+    keptPanels.leave(key);
+  };
+  keep('/a', 'codex-acp', false);
+  keep('/b', 'claude-acp', true);
+  expect((await openMap('/b')).current.acpRuntime?.id).toBe('claude-acp');
+  expect((await openMap('/a')).current.acpRuntime?.id).toBe('codex-acp');
 });

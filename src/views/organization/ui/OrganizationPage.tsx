@@ -332,7 +332,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const detailScroll = useKeptScroll(rootPath && selectedDocument && `${rootPath}:organization:detail:${selectedDocument.slug}`);
 
   const agent = useOrganizationAgent(rootPath);
-  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const owner = `organization:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
@@ -537,7 +537,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const copyAsk = async () => {
     if (!overview) return;
-    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) });
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }), saidDifferently: t('meeting.betweenThem'), answerLabel });
     if (await copyText(text)) toast.show(t('copied'), 'info');
   };
 
@@ -709,7 +709,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             <>
               {addButton('organization-add-sources')}
               {hasRows ? <AddByHandLink rootPath={rootPath} kind="unit" size="sm" testId="organization-add-by-hand" labelClassName={HEADER_LABEL} /> : null}
-              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" title={t('copyAsk')} disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()}>
+              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" title={t('copyAsk')} disabled={!counts || (counts.notKnown === 0 && !overview?.accountsDiffer.length)} onClick={() => void copyAsk()}>
                 <Copy size={ICON_SIZE.sm} aria-hidden />
                 <span className={HEADER_LABEL}>{t('copyAsk')}</span>
               </Button> : null}

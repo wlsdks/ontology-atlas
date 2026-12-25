@@ -13,8 +13,7 @@ folders, two lists hold one line each for it, and nothing else names it but the 
 `src/features/agent-attention/` is one of them; copy its shape.
 
 A part of one screen with none of these is an ordinary folder that its screen imports, and needs nothing
-from this page. A new screen, or a change to a file, a program, a repository or another computer, is not a
-small feature: [layers.md](layers.md), section 5, says where those go.
+from this page. A new screen is not a small feature: [layers.md](layers.md), section 5, says where it goes.
 
 Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust module.
 
@@ -50,7 +49,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    - **Drawn on one screen**, it has no `shell`: export the part from `src/features/desk-lamp/index.ts`, and one
      file of `src/views/` or `src/widgets/` draws `<FeaturePart id="deskLamp"><DeskLamp /></FeaturePart>`
      (`@/shared/ui/features/feature-part`).
-2. `messages/<locale>/deskLamp.json` holds its words, one file for each folder of `messages/`:
+2. `src/features/desk-lamp/messages/<locale>/deskLamp.json` holds its words, for `en`, `ko`, `ja` and `zh`:
    `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`. Korean is polite
    and never formal (the `-haeyo` ending), and Japanese uses full-width punctuation.
 3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
@@ -70,6 +69,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    | `query` | an answer from memory | at once, on the thread of the window |
    | `cue` | a small effect on the person's own screen that keeps nothing, as a notification | the same |
    | `fetch` | an answer that waits on a disk or a program | off that thread, within its deadline |
+   | `act` | a change; [Add an act](#add-an-act) says which of three it is | off that thread, once a person pressed it |
 
    The first one also makes `src-tauri/src/features/desk_lamp.rs` and adds `desk_lamp;` to
    `src-tauri/src/features.rs`. What an operation needs of the app, `Needs::of(app)` takes from the
@@ -83,23 +83,81 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    `@/shared/lib/atlas-client/call` is typed from then on. Ask only when `nativeInvoke()` of
    `@/shared/lib/desktop-shell/native-invoke` is not `null`: on the website nobody answers.
    A test of the page answers the call with `invokeOf` from `tests/helpers/fake-operations.ts`.
+   **What it reads of the open folder** it takes as an `AskedVault` in its input, which the page fills with the
+   folder's path, and reads by the names below it. Nothing else of the folder reaches a feature, and no path:
+
+   ```rust
+   #[wire(input)]
+   pub(super) struct LampNotesInput {
+       vault_path: AskedVault,
+   }
+   // In `fetch`, with `type Failure = VaultRefused`:
+   let files = input.vault_path.files().map_err(Halt::Refused)?;
+   for note in files.notes().map_err(Halt::Refused)? {
+       let text = files.read_text(&note).map_err(Halt::Refused)?;
+   }
+   ```
+
+   `notes()` names every Markdown file and `names(folder)` what stands in one folder; `read_text` and
+   `open_file` read one. A hidden file, or one named like a credential, is not there. An act claims a file with
+   `vault_path.claim(name)` and takes it away with `remove_file`, while it still holds what was shown. A test
+   of the feature grants a `TestFolder` with `EnforcedScope::granting`.
 7. A failure code of its own has its sentence in every `messages/<locale>/deskLamp.json`, under
-   `failures.<code>`. An operation that reads a person's files outside the open folder has its section in
+   `failures.<code>`; one of the app's own, as every code of `VaultRefused`, has the app's. An operation that reads a disk outside the open folder is named in
+   `REACHES_ELSEWHERE` of the same file as `MAY_USE`, below, and has its section in
    `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
 
+**Where it can stand** is what `Feature` in `src/shared/lib/features/feature.ts` names, and one screen. A row in
+Needs you, a tab or a layer of the map has no place there yet, because no feature on the list asked for one: the
+first that does adds it to `Feature` as `shell` and `settings` were added, and the next pays one line.
+
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
-short list `MAY_USE` in `src-tauri/crates/act-door/tests/structure_rules/feature_folders.rs`; a module of the app
+short list `MAY_USE` in `src-tauri/crates/source-rules/tests/structure_rules/feature_folders.rs`; a module of the app
 that only reads joins that list with what it is for. It uses no other feature. What two of them need moves down
 to `src/shared/` first, as `src/shared/lib/agent-chat/chat-waits.ts` did.
 
-**What it changes.** Its own stored choices, and nothing else. Only the file of a `fetch`, and modules below it,
-may read a disk or run a program, and it changes neither; what a program changes, no check sees. A feature that writes a file, or asks the app to,
-does it with an act; the first act comes with S10 of [migration.md](migration.md), and until then such a
-feature waits.
+**What it changes.** Its own stored choices, and what an act of its own changes. The file of a `fetch`, and
+modules below it, may read the open folder or run a program and change neither. The file of an act, and modules below
+it, may change both, but not where it only reads: `offer`, `look`, `recorded` and `claims`. No check sees what
+a program changes, so run none in those four that writes.
 
 What a part throws stays inside it: the app and the other features stand, and Settings says which rows it
 could not show. What `feature.ts` throws while it loads is not caught, because the list is read before the
 first screen; every test of the list loads it, so such a feature does not land.
+
+## Add an act
+
+Better than all below is a change that keeps what it takes, since a person can undo it. For what is left, ask
+the scaffold, which asks back what becomes of what is changed:
+
+```sh
+pnpm operation:new -- --domain=desk-lamp --feature --kind=act --name=lamp_reset --summary='<one sentence>'
+```
+
+| It changes | `--changes=` | What is written |
+|---|---|---|
+| what nothing keeps: a folder, a process, a message sent | `no-way-back` | an act: `offer` shows exactly what goes, the press looks again, and the log holds a line before the change |
+| a repository, where Git or the change itself keeps what was there | `repository` | a command that holds the repository's turn. It belongs to the module that owns the repository's part, as `--domain=git` without `--feature`, and stays there when the feature leaves |
+| a file of the person's own in the open folder | `file` | a checked save, in `model/`: `write` replaces the text that was shown, or throws `ChangedOnDiskError` |
+
+For an act:
+
+1. `Seen` holds every fact the choice rests on. `look` reads each of them again from the world. The door calls
+   it at the press and changes nothing once one differs.
+2. `claims` says what no other change may touch meanwhile, as `Claim::repository`. Whatever `perform` calls to
+   change something takes `&Turn`, so it cannot be called without one. A slow part that nobody else can reach
+   any more may let the turn go (`Cleared::out_of_turn`).
+3. Answer `Became::Unknown` when nobody can say how it ended, and `NotDone` only when nothing was changed or
+   the code says what was.
+4. Write the first test: offer, change what the offer read, press, and find it as it was.
+5. On the page, `offer('lamp_reset', …)` and `press(…)` of `@/shared/lib/atlas-client/act`. Show what the offer
+   answers before the button that presses it. A test answers both with `invokeOf`.
+6. If Atlas stops on the way, Needs you says so after the next start, by the act's name. A sentence of its own
+   is `cutOff.act.<name>` in `messages/<locale>/forYou.json`, a `title` and a `look`; an act that deletes a
+   folder has one. Without it the general sentence is said.
+
+An act leaves as any operation does: its two files and its line in `operations.rs`, then the page that asked
+it. A line it left in the log is still told, in the general sentence.
 
 ## Take one out
 
@@ -131,5 +189,5 @@ Before the pull request, `pnpm checks:changed -- --run --slice` picks what else 
 | its keys start with `atlas.feature.<id>.`, or it takes a former key off the disk | `scope-registry.contract.test.ts` |
 | its words are in every language and in its manner, its rows name only its own words | `pnpm messages:check`, `pnpm test:contracts`, the type check |
 | each failure code has its sentence | `coded-failure-sentences.contract.test.ts` |
-| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads a disk only in a fetch and changes no file | `pnpm catalogue:check` |
+| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads the open folder only through its grant, in a fetch or an act, and changes a file only where an act performs | `pnpm catalogue:check` |
 | no code and no crate is left that nothing uses | `pnpm knip`, `pnpm catalogue:check` |

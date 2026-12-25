@@ -33,6 +33,7 @@ export interface OntologyMapDetailPanelLabels {
   summaryFreshnessPrefix?: string;
   summaryFreshnessLag?: string;
   summaryHistoryUnavailable?: string;
+  summaryHistoryCut?: string;
   /** Project-only source receipt copy, preformatted by the caller. */
   sourceHeading?: string;
   sourceRecord?: string;
@@ -86,7 +87,8 @@ export interface OntologyMapDetailPanelProps {
    * no fix, as the body is a human judgement.
    */
   summaryStaleness?: { behindByDays: number } | null;
-  summaryHistoryUnavailable?: boolean;
+  /** Why the description could not be compared: its history was not `unread`, or is `cut` short, which Review explains. */
+  untoldSummary?: "unread" | "cut" | null;
   /** The document changed inside the recent window, so its changed label is the header's time fact. */
   powered: boolean;
   /** Single source of every relation count this panel draws, so counts and drawn rows cannot diverge. */
@@ -133,6 +135,8 @@ export interface OntologyMapDetailPanelProps {
   onRename?: (name: string) => Promise<void>;
   /** Saves the one-paragraph description in place. */
   onSaveDescription?: (text: string) => Promise<void>;
+  /** The document's file left the folder while something was typed here: nothing can be saved, so the field offers its words to copy. */
+  documentLost?: boolean;
   /** Other documents name this concept and it has none of its own; saving a description makes one. */
   undocumented?: boolean;
   /** Its document is in the folder but does not read as a concept: the panel opens it instead of offering to make one. */

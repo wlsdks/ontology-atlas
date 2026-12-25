@@ -102,7 +102,7 @@ describe('useAgentSetup', () => {
     await settle();
     expect(result.current.phase.kind).toBe('signIn');
 
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
     expect(result.current.phase.kind).toBe('waiting');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SIGN_IN_POLL_MS * 3);
@@ -117,8 +117,8 @@ describe('useAgentSetup', () => {
     expect(result.current.phase.kind).toBe('ready');
   });
 
-  /** Acceptance 2: from nothing, Install is the last Atlas press; the browser sign-in starts by itself. */
-  it('goes from Install straight to the browser sign-in the sheet listed', async () => {
+  /** No browser opens before the person said how they sign in, also after an install. */
+  it('goes from Install to the ways to sign in, and opens a browser only for the one chosen', async () => {
     const { deps } = fakeComputer(fromNothing);
     const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
     await settle();
@@ -129,8 +129,23 @@ describe('useAgentSetup', () => {
     await settle();
     await settle();
     expect(deps.run).toHaveBeenCalledWith('claude-acp', fromNothing.steps.flatMap((step) => step.commands));
-    expect(deps.signIn).toHaveBeenCalledTimes(1);
+    expect(result.current.phase.kind).toBe('signIn');
+    expect(deps.signIn).not.toHaveBeenCalled();
+    act(() => result.current.signIn('sso'));
+    expect(deps.signIn).toHaveBeenCalledExactlyOnceWith('claude-acp', 'sso');
     expect(result.current.phase.kind).toBe('waiting');
+    act(() => result.current.signInAgain());
+    expect(deps.signIn).toHaveBeenLastCalledWith('claude-acp', 'sso');
+  });
+
+  it('asks how again for a page some other card opened', async () => {
+    const { deps } = fakeComputer({ ...signInOnly, signingIn: true });
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+    await settle();
+    expect(result.current.phase).toEqual({ kind: 'waiting', attempt: 'found' });
+    act(() => result.current.signInAgain());
+    expect(result.current.phase.kind).toBe('signIn');
+    expect(deps.signIn).not.toHaveBeenCalled();
   });
 
   it('says what failed, and Try again runs the same plan without a second sheet', async () => {
@@ -175,7 +190,7 @@ describe('useAgentSetup', () => {
       return setup;
     });
     await settle();
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
     act(() => result.current.remove());
     await settle();
     await settle();
@@ -189,8 +204,8 @@ describe('useAgentSetup', () => {
     const onReady = vi.fn();
     const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, deps }));
     await settle();
-    act(() => result.current.signIn());
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
+    act(() => result.current.signIn('plan'));
     expect(deps.signIn).toHaveBeenCalledTimes(2);
     state.browserDone = true;
     await act(async () => {
@@ -204,7 +219,7 @@ describe('useAgentSetup', () => {
     const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
     await settle();
     for (const round of [1, 2]) {
-      act(() => result.current.signIn());
+      act(() => result.current.signIn('plan'));
       expect(result.current.phase.kind).toBe('waiting');
       act(() => result.current.cancelSignIn());
       await settle();
@@ -224,15 +239,14 @@ describe('useAgentSetup', () => {
       </IntlProvider>,
     );
     await settle();
-    fireEvent.click(screen.getByTestId('agent-setup-action'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     fireEvent.click(screen.getByTestId('agent-setup-cancel-sign-in'));
     expect(screen.getByTestId('agent-setup-cancel-sign-in')).toHaveTextContent(en.agentSetup.signIn.stopping);
     expect(screen.getByTestId('agent-setup-cancel-sign-in')).toBeDisabled();
     expect(screen.getByTestId('agent-setup-action')).toBeDisabled();
     ended();
     await settle();
-    expect(screen.getByTestId('agent-setup-action')).toBeEnabled();
-    expect(screen.getByTestId('agent-setup-action')).toHaveTextContent(en.agentSetup.signIn.action);
+    expect(screen.getByTestId('sign-in-way-plan')).toBeEnabled();
   });
 
   describe('an install found running', () => {
@@ -295,7 +309,7 @@ describe('useAgentSetup', () => {
 
     const signing = renderHook(() => useAgentSetup('claude-gone', { deps: { ...deps, plan: async () => signInOnly } }));
     await settle();
-    act(() => signing.result.current.signIn());
+    act(() => signing.result.current.signIn('plan'));
     signing.unmount();
     expect(map.result.current).toBe('signingIn');
     signedIn(true);
@@ -314,8 +328,8 @@ describe('useAgentSetup', () => {
     const map = renderHook(() => useSetupUnderWay('claude-gone'));
     const { result } = renderHook(() => useAgentSetup('claude-gone', { deps }));
     await settle();
-    act(() => result.current.signIn());
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
+    act(() => result.current.signIn('plan'));
     endFirst();
     await settle();
     expect(map.result.current).toBe('signingIn');
@@ -423,7 +437,7 @@ describe('useAgentSetup', () => {
     const onReady = vi.fn();
     const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, deps }));
     await settle();
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
     await settle();
     expect(result.current.phase.kind).toBe('ready');
     expect(onReady).toHaveBeenCalledTimes(1);
@@ -432,9 +446,9 @@ describe('useAgentSetup', () => {
   it('reads the sign-in\'s own check, where no answer is not signed out', async () => {
     const asked = vi.fn(async (): Promise<unknown> => [{ id: 'login', state: 'unknown' }]);
     native.invoke = asked;
-    await expect(signInForTheApp('claude-acp')).resolves.toBe(true);
+    await expect(signInForTheApp('claude-acp', 'plan')).resolves.toBe(true);
     asked.mockResolvedValueOnce([{ id: 'login', state: 'problem' }]);
-    await expect(signInForTheApp('claude-acp')).resolves.toBe(false);
+    await expect(signInForTheApp('claude-acp', 'plan')).resolves.toBe(false);
     native.invoke = null;
   });
 
@@ -446,7 +460,7 @@ describe('useAgentSetup', () => {
       await settle();
       if (started === 'pressed') {
         vi.mocked(deps.signIn).mockRejectedValueOnce(new Error('repair-failed:sign-in'));
-        act(() => result.current.signIn());
+        act(() => result.current.signIn('plan'));
       }
       await act(async () => {
         await vi.advanceTimersByTimeAsync(SIGN_IN_POLL_MS + 1);
@@ -492,7 +506,7 @@ describe('useAgentSetup', () => {
     const stop = onAcpRuntimesChanged(changed);
     const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, deps }));
     await settle();
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
     act(() => result.current.remove());
     await settle();
     expect(result.current.phase.kind).toBe('waiting');
@@ -518,7 +532,7 @@ describe('useAgentSetup', () => {
     const onReady = vi.fn();
     const { result, unmount } = renderHook(() => useAgentSetup('claude-acp', { onReady }));
     await settle();
-    act(() => result.current.signIn());
+    act(() => result.current.signIn('plan'));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SIGN_IN_POLL_MS + 1);
     });
@@ -538,7 +552,7 @@ describe('useAgentSetup', () => {
     act(() => result.current.install());
     await settle();
     await settle();
-    expect(result.current.phase.kind).toBe('waiting');
+    expect(result.current.phase.kind).toBe('signIn');
     expect(changed).toHaveBeenCalledTimes(1);
     act(() => result.current.remove());
     await settle();
@@ -814,7 +828,7 @@ describe('AgentSetupCard, stopped', () => {
   });
 
   it('names what goes, and asks with neither press under the first Enter', async () => {
-    const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: false, node: false, signIn: 'copied' } } });
+    const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: false, node: false, signIn: 'app' } } });
     showCard(deps, LANGUAGES[0]);
     await settle();
     const row = screen.getByTestId('agent-setup-removal');
@@ -874,9 +888,9 @@ describe('AgentSetupCard, stopped', () => {
 
   /** Two silent minutes would look like a hang while a password dialog stands behind the window. */
   it.each([
-    ['MacIntel', 'copied', true],
+    ['MacIntel', 'app', true],
     ['MacIntel', 'none', false],
-    ['Win32', 'copied', false],
+    ['Win32', 'app', false],
   ] as const)('on %s with sign-in %s, says a long Remove may wait for the keychain: %s', async (platform, signIn, said) => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
     const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: true, node: true, signIn } } });
@@ -896,21 +910,21 @@ describe('AgentSetupCard, stopped', () => {
     const { deps } = fakeComputer(signInOnly);
     showCard(deps, LANGUAGES[0]);
     await settle();
-    fireEvent.click(screen.getByTestId('agent-setup-action'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     expect(screen.queryByTestId('agent-setup-account')).toBeNull();
     fireEvent.click(screen.getByTestId('agent-setup-cancel-sign-in'));
     await settle();
     expect(deps.stopSignIn).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('agent-setup-action')).toHaveTextContent(en.agentSetup.signIn.action);
+    expect(screen.getByTestId('sign-in-way-plan')).toBeEnabled();
   });
 
-  /** A copied sign-in, or a program whose connector is missing: something to remove, whatever is left to set up. */
+  /** A sign-in, or a program whose connector is missing: something to remove, whatever is left to set up. */
   it.each<[string, SetupPlan['steps']]>([
     ['nothing left', []],
     ['only the connector left', [{ kind: 'connector', version: null, size: null, commands: [] }]],
     ['everything left', fromNothing.steps],
   ])('offers Remove on both cards with %s to set up, and asks before it removes anything', async (_, steps) => {
-    const plan: SetupPlan = { ...signInOnly, steps, facts: { ...signInOnly.facts, signIn: 'terminal' } };
+    const plan: SetupPlan = { ...signInOnly, steps, facts: { ...signInOnly.facts, signIn: 'app' } };
     for (const card of ['removable', 'removeOnly'] as const) {
       const { deps } = fakeComputer(plan);
       const shown = render(
@@ -941,9 +955,9 @@ describe('AgentSetupCard, stopped', () => {
   });
 });
 
-/** Atlas signs in with a Claude plan only, and signing in is a transfer like the downloads. */
-it.each(Object.entries({ en, ja, ko, zh }))('promises no Console sign-in and names where signing in goes, in %s', (_, words) => {
-  expect(JSON.stringify([words.agentSetup, words.mapStart])).not.toContain('Console');
+/** Every way the tool offers is named before anything is installed, and signing in is a transfer like the downloads. */
+it.each(Object.entries({ en, ja, ko, zh }))('says a Console sign-in works too and names where signing in goes, in %s', (_, words) => {
+  expect(words.agentSetup.card.account).toContain('Console');
   expect(words.agentSetup.sheet.signInGoes).toContain('Anthropic');
 });
 

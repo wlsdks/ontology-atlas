@@ -4,12 +4,13 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { OperationFakes } from "../helpers/fake-operations";
+import type { CleanupPlan } from "../../src/shared/contract/work-status";
+import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
@@ -37,7 +38,7 @@ export const REPO_ROOT = "/Users/probe/repo";
 const SAMPLE_NOW_MS = 1_766_400_000_000;
 
 /** One full answer of a Monitor read, the same file Rust and TypeScript compare with, its times moved to `nowMs`. */
-function sampleAnswer<T>(name: "step-trail" | "field" | "field-names" | "field-lights" | "load-ports" | "stop-server", nowMs = Date.now()): T {
+function sampleAnswer<T>(name: "step-trail" | "field" | "field-names" | "field-lights" | "load-ports", nowMs = Date.now()): T {
   const file = path.join(process.cwd(), "src-tauri/src/work_status/contract_samples", `${name}.json`);
   return JSON.parse(readFileSync(file, "utf8"), (key, value: unknown) =>
     typeof value === "number" && /(?:At|Since)Ms$/.test(key) ? value - SAMPLE_NOW_MS + nowMs : value) as T;
@@ -51,7 +52,7 @@ export interface MonitorAnswers {
   namesOfDot: Record<number, string[]>;
   fieldNames: string[];
   lights: FieldLightsRead | null;
-  stop: ServerStop | null;
+  stop: ServerStop;
 }
 
 const monitorAnswers = (): MonitorAnswers => ({
@@ -60,7 +61,7 @@ const monitorAnswers = (): MonitorAnswers => ({
   namesOfDot: {},
   fieldNames: sampleAnswer("field-names"),
   lights: sampleAnswer("field-lights"),
-  stop: sampleAnswer("stop-server"),
+  stop: { kind: "stopped", memoryBytes: 512 * 1024 ** 2 },
 });
 
 export type Row = WorktreeRow;
@@ -103,6 +104,8 @@ export interface Invoked {
 export interface BridgeCalls {
   asks: number;
   forgets: number;
+  /** The pid of each server a stop was asked for, in order. */
+  stopsAsked: number[];
   pulseAsks: number;
   pulsePauses: number;
   loadSamples: number;
@@ -133,6 +136,8 @@ export interface OpenOptions {
   readStatus?: SnapshotStatus;
   /** What `work_status_read` says of the agent-process read; known by default. */
   agentProcessesRead?: { kind: "known" } | { kind: "unknown"; why: "no-source" | "refused" };
+  /** What `build_output_read` answers first, one of `buildOutputAnswers`; as another system than macOS by default. */
+  buildOutput?: BuildOutputRead;
   /** What the session list says from the first read. */
   sessions?: AgentSessionRow[];
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
@@ -154,6 +159,7 @@ interface InitArgs {
   pulse: FilePulseRead | null;
   load: LoadAnswer | null;
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
+  buildOutput: BuildOutputRead;
   sessions: AgentSessionRow[];
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
@@ -174,18 +180,19 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     pulse: options.pulse !== undefined ? options.pulse : { worktrees: {} },
     load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
+    buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
     sessions: options.sessions ?? [],
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
-    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load };
+    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
     const calls = {
-      asks: 0, forgets: 0, pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
+      asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
       commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], hiddenFrames: 0,
     };
@@ -203,6 +210,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     target.__workStatusActivity = (next: Activity) => { state.activity = next; state.activityVersion += 1; };
     target.__workStatusPulse = (next: FilePulseRead | null) => { state.pulse = next; };
     target.__workStatusLoad = (next: LoadAnswer | null) => { state.load = next; };
+    target.__workStatusBuildOutput = (next: BuildOutputRead) => { state.buildOutput = next; };
     target.__workStatusMonitor = (next: Partial<MonitorAnswers>) => { Object.assign(monitor, next); };
     // What each Claude Code session says of itself, as the session-list read returns it.
     let sessions = firstSessions;
@@ -251,19 +259,19 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     const cleanupItem = (branch: string, index: number, worktree = true) => ({
-      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, lastCommitAt: 1_766_200_000 + index,
+      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, place: worktree ? `.claude/worktrees/${branch.replace("/", "-")}` : null, lastCommitAt: new Date((1_766_200_000 + index) * 1_000).toISOString(),
     });
-    const cleanupPlan = () => ({
-      planId: "plan-look",
+    const cleanupPlan = (): CleanupPlan => ({
       baseBranch: "main",
-      fetch: { state: "fetched", at: Date.now() - 4_000 },
+      fetch: "fetched",
+      fetchedAt: new Date(Date.now() - 4_000).toISOString(),
       remove: Array.from({ length: 11 }, (_, index) => cleanupItem(`feat/workarounds-lens-${String.fromCharCode(97 + index)}`, index, index !== 10)),
       kept: [
-        { ...cleanupItem("refactor/timers-4", 20), reason: { kind: "inOther", branch: "integration/workarounds-lens" } },
-        { ...cleanupItem("docs/workarounds-lens-d", 21), reason: { kind: "inOther", branch: "integration/workarounds-lens" } },
-        { ...cleanupItem("integration/workarounds-lens", 22), reason: { kind: "uncommitted" } },
-        { ...cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "notInBase" } },
-        { ...cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
+        { item: cleanupItem("refactor/timers-4", 20), reason: { kind: "in-other", branch: "integration/workarounds-lens" } },
+        { item: cleanupItem("docs/workarounds-lens-d", 21), reason: { kind: "in-other", branch: "integration/workarounds-lens" } },
+        { item: cleanupItem("integration/workarounds-lens", 22), reason: { kind: "uncommitted" } },
+        { item: cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "not-in-base" } },
+        { item: cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
     const nothingToSay: Omit<WorktreeActivity, "stamp" | "readAtMs"> = { commits: [], uncommitted: 0, latestFile: null, onBase: false, files: [], removedFiles: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
@@ -272,8 +280,62 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>
       since === held.serial ? { ...held, whole: false, ...nothing } : since == null ? { ...held, whole: true } : held;
 
+    /** The clear goes on, or is stopped, until the spec says how it ended. */
+    let pressedStep: BuildOutputStep = "incremental";
+    const clearing = (phase: "clearing" | "stopping", step?: BuildOutputStep) => {
+      if (state.buildOutput.kind !== "offered") return;
+      const pressed = step ?? state.buildOutput.clearing?.step;
+      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
+    };
+
+    const acts: ActFakes = {
+      work_status_cleanup: {
+        offer: () => ({ shown: cleanupPlan() }),
+        // Three removed, the fourth removing, and the run holds there for a look.
+        press: (tell) => {
+          const became = { kind: "done", did: { left: "nothing", freeBeforeBytes: null, freeAfterBytes: null } } as const;
+          const steps = [0, 1, 2].flatMap((n) => [{ n, became: null }, { n, became }]);
+          [...steps, { n: 3, became: null }].forEach((step, index) => setTimeout(() => tell(step), 20 * (index + 1)));
+          return new Promise(() => {});
+        },
+      },
+      build_output_clear: {
+        offer: ({ step }) => {
+          pressedStep = step;
+          return { shown: null };
+        },
+        press: () => {
+          clearing("clearing", pressedStep);
+          return [{ kind: "done", did: { freeBytes: null, extent: "whole" } }];
+        },
+      },
+      server_stop: {
+        offer: ({ pid }) => {
+          calls.stopsAsked.push(pid);
+          return { shown: null };
+        },
+        press: () => {
+          const { stop } = monitor;
+          if (stop.kind === "unknown") return [{ kind: "unknown" }];
+          if (stop.kind !== "not-stopped") return [{ kind: "done", did: structuredClone(stop) }];
+          return [{ kind: "not-done", failure: { code: stop.code as "server-changed", class: "changed", retry: { kind: "never" } } }];
+        },
+      },
+    };
+    const answerAct = (name: keyof ActFakes, asked: { ask?: string; input?: unknown; steps?: { onmessage: (step: unknown) => void } }): unknown => {
+      const fake = acts[name] as { offer: (input: unknown) => object; press: (tell: (step: unknown) => void) => unknown };
+      return asked.ask === "press" ? fake.press((step) => asked.steps?.onmessage(step)) : { act: name, id: `${name}-look`, ...fake.offer(asked.input) };
+    };
+
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      build_output_read: () => structuredClone(state.buildOutput),
+      build_output_stop: () => {
+        clearing("stopping");
+        return null;
+      },
+      // No change was cut off by a stop of the app.
+      acts_cut_off: () => [],
       work_status_fingerprint: () => {
         if (held?.when()) {
           state.rows = held.rows;
@@ -331,8 +393,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-      if (!command.startsWith("work_status_") && command !== "pick_source_directory") return undefined;
+      if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
+      if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
       if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
       if (command === "pick_source_directory") return answer(root);
       if (command === "work_status_set_agent_sessions_read") {
@@ -359,19 +422,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         calls.loadOn = Boolean(args.on);
         return answer(null);
       }
-      if (command === "work_status_cleanup_run") {
-        // Three removed, the fourth removing, and the run holds there for a look.
-        // The page's channel handler is called directly: the look's runtime owns the callbacks.
-        const channel = (args as { onEvent?: { onmessage?: (message: unknown) => void } }).onEvent;
-        const keys = cleanupPlan().remove;
-        const steps = keys.slice(0, 3).flatMap(item => [{ event: "removing", key: item.key }, { event: "removed", key: item.key, sha: item.sha }]);
-        steps.push({ event: "removing", key: keys[3]!.key });
-        steps.forEach((message, index) => setTimeout(() => channel?.onmessage?.(message), 20 * (index + 1)));
-        return answer(null);
-      }
-      if (command === "work_status_stop_server") return answer(structuredClone(monitor.stop));
-      if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
-      if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
     const record = (command: string, args: Args = {}) => {
@@ -491,6 +541,10 @@ export const setPulse = (page: Page, next: FilePulseRead | null) =>
 export const setLoad = (page: Page, next: LoadAnswer | null) =>
   page.evaluate((load) => (window as unknown as { __workStatusLoad: (load: unknown) => void }).__workStatusLoad(load), next);
 
+/** What `build_output_read` answers from now on, one of `buildOutputAnswers`. */
+export const setBuildOutput = (page: Page, next: BuildOutputRead) =>
+  page.evaluate((answer) => (window as unknown as { __workStatusBuildOutput: (answer: BuildOutputRead) => void }).__workStatusBuildOutput(answer), next);
+
 const setMonitor = (page: Page, next: Partial<MonitorAnswers>) =>
   page.evaluate((answers) => (window as unknown as { __workStatusMonitor: (answers: Partial<MonitorAnswers>) => void }).__workStatusMonitor(answers), next);
 
@@ -504,7 +558,7 @@ export const setField = (page: Page, field: FieldRead | null, namesOfDot: Record
 export const setLights = (page: Page, lights: FieldLightsRead | null) => setMonitor(page, { lights });
 
 /** What every stop answers from now on; `null`: not now, nothing was sent. */
-export const setStop = (page: Page, stop: ServerStop | null) => setMonitor(page, { stop });
+export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
 
 /** Hides or shows the page as macOS hides and shows the app's window. */
 export const setHidden = (page: Page, on: boolean) =>

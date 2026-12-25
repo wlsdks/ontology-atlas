@@ -15,9 +15,8 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
-  'act-door: with_door': 'an act of a test passes a door of its own; the app passes one when its first act is listed (S10, slice B)',
-  'act-door: with_log_in': 'the door of a test keeps its log in a folder of the test; the app names its own folder in slice B of S10',
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
+  'build-output: gigabytes': 'the amount to keep free, which the tests of the rule set; the app sets it once the rule has its timer (docs/specs/2026-12-25-build-output.md, pull request 6)',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
   'confined-files: check_modified_time': 'the rule of a changed time, which the planted writes hold to its millisecond',
   'confined-files: create_text_exclusive': 'the one call that makes a sidecar file, which the family boundary keeps out of read tools',
@@ -29,7 +28,9 @@ const FOR_TESTS: Record<string, string> = {
   'machine-calls: end_after_the_list': 'a process that ends between the listing and a read of it, in the scripted source other crates test with',
   'machine-calls: hold_the_computer': 'a read of the computer that hangs, in the scripted source other crates test with',
   'machine-calls: before_each_listing': 'a computer that changes from one listing to the next, for the tests of a stop',
+  'machine-calls: starts_a_session': 'a process that leads a session of its own, in the scripted source other crates test with',
   'machine-calls: panic_once': 'a listing that panics, in the scripted source other crates test with',
+  'machine-calls: runs_on': 'which terminal a scripted process runs on, for the tests of a terminal\'s end',
   'map-layout: decode_reply': 'the page decodes a reply in TypeScript; Rust tests read their own answer back with it',
   'map-layout: title_bounds': 'the unit layout tests measure overlaps with the box the layout keeps clear',
   'map-layout: write_settings': 'the page writes a request in TypeScript; Rust tests write theirs with it',
@@ -46,7 +47,7 @@ const FOR_TESTS: Record<string, string> = {
   'turn-engine: SessionRows': 'the answer to session/list, held to the goldens until the protocol runner reads it (S16)',
   'turn-engine: TurnEnded': 'the answer to session/prompt, held to the goldens until the protocol runner reads it (S16)',
   'turn-engine: takes_system_prompt': 'what an agent says of itself, held to the goldens until the protocol runner reads it (S16)',
-  'test-git-settings: TESTER': 'who commits in the plain repository that a test makes; the crate is only ever a dev-dependency',
+  'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

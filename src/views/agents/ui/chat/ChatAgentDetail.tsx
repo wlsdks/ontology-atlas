@@ -209,7 +209,7 @@ export function ChatAgentDetail({
             </h3>
             <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-primary)]">
               <PathMark state={mcpLane.state} />
-              <McpLaneLabel lane={mcpLane} agentName={entry.label} />
+              <McpLaneLabel lane={mcpLane} agentName={entry.client?.name ?? entry.label} />
             </p>
             <p className="break-keep text-body leading-prose text-[color:var(--color-text-tertiary)]">{t('chat.mcpBody')}</p>
             <div className="pt-1">
@@ -370,7 +370,7 @@ function StepTrack({ steps, signIn }: { steps: readonly ChatStep[]; signIn: Sign
   const noteOf = (step: ChatStep) => {
     if (step.note === null) return null;
     if (step.note === 'found') return tBoard('line.found');
-    if (step.note === 'signedIn') return t(signIn === 'terminal' ? 'signedInCopied' : signIn === 'computer' ? 'signedInComputer' : 'signedIn');
+    if (step.note === 'signedIn') return t(signIn === 'computer' ? 'signedInComputer' : 'signedIn');
     return tBoard(`chat.${step.note}`);
   };
   return (

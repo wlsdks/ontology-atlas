@@ -229,10 +229,6 @@
           "title": "Budget"
         },
         {
-          "slug": "organization/decisions/refund-limit",
-          "title": "Refund limit"
-        },
-        {
           "slug": "organization/decisions/vendor",
           "title": "Vendor choice"
         },
@@ -248,13 +244,6 @@
           "answer": "Finance lead",
           "to": "organization/roles/finance-lead",
           "step": "thin"
-        },
-        {
-          "slug": "organization/decisions/refund-limit",
-          "says": "decided_by",
-          "answer": "Finance lead",
-          "to": "organization/roles/finance-lead",
-          "step": "differ"
         },
         {
           "slug": "organization/decisions/vendor",

@@ -8,10 +8,22 @@ import { toast } from 'sonner';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
+import { useMessageBox } from '@/shared/lib/agent-chat/use-message-box';
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
-vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null }));
+/** The built-in chat by its box alone, which is the dock's own. */
+vi.mock('@/widgets/vault-agent-panel', () => ({
+  VaultAgentPanel: function BuiltInBox({ open, vaultPath, draftStore, prefillRequest }: { open: boolean; vaultPath: string } & Parameters<typeof useMessageBox>[0]) {
+    const { box, setDraft } = useMessageBox({ draftStore, prefillRequest, shownAt: open ? vaultPath : null });
+    return open ? <textarea data-testid="built-in-box" value={box.draft} onChange={(event) => setDraft(event.target.value)} /> : null;
+  },
+}));
 
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
@@ -26,19 +38,23 @@ const TOOLS = [{ id: 'claude-acp', label: 'Claude' }, { id: 'codex-acp', label: 
 
 let ask: (request: Request) => void;
 let hideDock: (hidden: boolean | 'working') => void;
+let openBuiltIn: (open: boolean) => void;
 /** Words the app puts in the composer: from an address (`askPrefill`) or from a button on the map (`vaultAgentPrefill`). */
 type Prepared = { askPrefill?: { text: string; nonce: number }; vaultAgentPrefill?: { text: string; nonce: number } };
 let prepare: (words: Prepared) => void;
-function MapScreen({ folder, investigates }: { folder: string; investigates: boolean }) {
+function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; investigates: boolean; opensBuiltIn: boolean }) {
   // `working`: closed while its agent still works, so its panel stays mounted behind the closed frame.
-  const [hidden, setHidden] = useState<boolean | 'working'>(false);
+  const [hidden, setHidden] = useState<boolean | 'working'>(opensBuiltIn);
   const [request, setRequest] = useState<Request>(null);
   const [prepared, setPrepared] = useState<Prepared>({});
   const [tool, setTool] = useState(TOOLS[0]!);
+  const [isBuiltInOpen, setBuiltInOpen] = useState(opensBuiltIn);
   // eslint-disable-next-line react-hooks/globals -- the test presses from outside React
   ask = setRequest;
   // eslint-disable-next-line react-hooks/globals -- as above
   hideDock = setHidden;
+  // eslint-disable-next-line react-hooks/globals -- as above
+  openBuiltIn = (open) => { setBuiltInOpen(open); setHidden(open ? 'working' : false); };
   // eslint-disable-next-line react-hooks/globals -- as above
   prepare = setPrepared;
   const noop = () => {};
@@ -56,7 +72,7 @@ function MapScreen({ folder, investigates }: { folder: string; investigates: boo
     homeWorkbenchController: { acpDockFrameOpen: !hidden, acpChatOpen: !hidden },
     topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
     topologyAgentOrchestration: {
-      keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: prepared.askPrefill ?? null, runtimeChatOpen: !hidden, businessFlowRequest: null,
+      keyChatOpen: isBuiltInOpen, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: prepared.askPrefill ?? null, runtimeChatOpen: !hidden, businessFlowRequest: null,
       conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
       codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
     },
@@ -69,12 +85,12 @@ const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
-const App = ({ folder, investigates = false }: { folder: string | null; investigates?: boolean }) => (
+const App = ({ folder, investigates = false, opensBuiltIn = false }: { folder: string | null; investigates?: boolean; opensBuiltIn?: boolean }) => (
   <ToastProvider>
     <TooltipProvider>
       <FixedLocalVault vault={vault}>
         <AcpChatPanelKeeper />
-        {folder ? <MapScreen folder={folder} investigates={investigates} /> : null}
+        {folder ? <MapScreen folder={folder} investigates={investigates} opensBuiltIn={opensBuiltIn} /> : null}
       </FixedLocalVault>
     </TooltipProvider>
   </ToastProvider>
@@ -87,16 +103,25 @@ async function openMap(investigates = false) {
   await waitFor(() => expect(bridge.sent.some(({ method }) => method === 'initialize')).toBe(true));
   return view;
 }
+async function answerStart() {
+  replyTo('initialize', { protocolVersion: 1 });
+  await waitFor(() => expect(bridge.sent.some(({ method }) => method === 'session/list')).toBe(true));
+  replyTo('session/list', { sessions: [] });
+  await waitFor(() => expect(bridge.sent.some(({ method }) => method === 'session/new')).toBe(true));
+  replyTo('session/new', { sessionId: 's-1' });
+  await waitFor(() => expect(bridge.sent.some(({ method }) => method === 'session/prompt')).toBe(true));
+}
 async function type(text: string) {
   fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: text } });
   fireEvent.click(screen.getByTestId('acp-chat-send'));
   await screen.findByTestId('acp-starting-held');
 }
 
-afterEach(() => {
+afterEach(async () => {
   toast.dismiss();
-  resetPanelHarness();
+  await resetPanelHarness();
   keptPanels.reset();
+  forgetChatDraft('map:/vault');
 });
 
 it('gives back a pressed request and a typed one when the person leaves the map', async () => {
@@ -291,4 +316,33 @@ it('gives the map its width back when the dock closes over an agent that still w
   await act(async () => hideDock('working'));
   expect(screen.getByTestId('acp-chat-panel')).toBeInTheDocument();
   expect(frame()).toBe('0px');
+});
+
+it('leaves the box alone while the built-in chat is open over a turn that still runs, and reads it again after', async () => {
+  await openMap();
+  const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+  await act(async () => prepare({ vaultAgentPrefill: { text: 'Check the cart.', nonce: 1 } }));
+  expect(box()).toHaveValue('Check the cart.');
+  await act(async () => openBuiltIn(true));
+  const builtIn = screen.getByTestId('built-in-box');
+  expect(builtIn).toHaveValue('Check the cart.');
+  fireEvent.change(builtIn, { target: { value: '' } });
+  fireEvent.change(builtIn, { target: { value: 'Which parts of checkout' } });
+  await act(async () => openBuiltIn(false));
+  expect(box()).toHaveValue('Which parts of checkout');
+  await act(async () => openBuiltIn(true));
+  expect(screen.getByTestId('built-in-box')).toHaveValue('Which parts of checkout');
+});
+
+it('reads the box again when a conversation comes back to a map whose built-in chat was typed in', async () => {
+  const view = await openMap();
+  const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+  await press('Survey the whole codebase.', 5);
+  await answerStart();
+  await act(async () => prepare({ vaultAgentPrefill: { text: 'Check the cart.', nonce: 2 } }));
+  view.rerender(<App folder={null} />);
+  view.rerender(<App folder="/vault" opensBuiltIn />);
+  fireEvent.change(await screen.findByTestId('built-in-box'), { target: { value: 'Which parts of checkout' } });
+  await act(async () => openBuiltIn(false));
+  expect(box()).toHaveValue('Which parts of checkout');
 });

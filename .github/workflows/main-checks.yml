@@ -1,0 +1,74 @@
+# Starts main's checks at most once an hour, for every merge since the last start: `Checks`, the Linux
+# part of `Rust Checks`, the website, the dependency audit and the ACP registry each take the one
+# `check-main` event and keep a run and a verdict of their own.
+#
+# `pnpm pr:land` asks for a start after a merge when none was made for an hour. The schedule is for the
+# merges no landing came after, since GitHub starts one hours late or not at all. A commit that already
+# has a run, red or green, starts nothing, and a landing starts nothing within an hour of the last start;
+# one start runs at a time, so of two landings at once the second finds the first one's.
+#
+# By hand, for a repair, a release or a doubt: `gh workflow run main-checks.yml -f now=true`. It waits
+# out no hour and starts a commit again whose run ended, but never beside a run still going: every
+# landing a red main holds may ask for it.
+name: Check main
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      now:
+        description: Start within the hour too, and again for a commit whose run has ended
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One asked for now waits in a group of its own, so a landing never replaces it.
+concurrency:
+  group: check-main-${{ inputs.now && 'now' || 'due' }}
+  cancel-in-progress: false
+
+jobs:
+  start:
+    name: Start main's checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # GitHub asks `contents: write` for a repository event. The job checks nothing out and runs no
+    # action, so nothing but the script below ever holds the token.
+    permissions:
+      actions: read
+      contents: write
+    timeout-minutes: 3
+    steps:
+      - name: Start them unless main's head has a run or one started within the hour
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          NOW: ${{ inputs.now }}
+        run: |
+          # The newest start that was not cancelled: its id, its commit whether it is under an hour old and whether it is still going.
+          newest() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs?event=repository_dispatch&per_page=20" \
+              --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] // empty | "\(.id) \(.head_sha) \(now - (.created_at | fromdateiso8601) < 3600) \(.conclusion == null)"'
+          }
+          last="$(newest)"
+          read -r id commit recent going <<< "$last" || true
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$commit" = "$head" ] && { [ "$NOW" != "true" ] || [ "$going" = "true" ]; }; then
+            echo "nothing to start: $head has run $id"
+            exit 0
+          fi
+          if [ "$NOW" != "true" ] && [ "$EVENT_NAME" != "schedule" ] && [ "$recent" = "true" ]; then
+            echo "nothing to start: run $id started within the hour"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=check-main
+          # Ends once GitHub lists the new run, so the start that waits behind this one finds it.
+          for _ in $(seq 20); do
+            last="$(newest)" || last="$id"
+            if [ "${last%% *}" != "$id" ]; then exit 0; fi
+            sleep 3
+          done
+          echo "::warning::GitHub took the event and listed no Checks run within a minute"

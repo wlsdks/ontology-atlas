@@ -87,10 +87,4 @@ In the desktop app, when the ontology folder is inside a Git repository, Atlas c
 
 These marks are not scores. They tell you where to read the code before you trust the text.
 
-## Review results
-
-**More actions** › **Ontology review** opens a panel with three sections: **Role & connections**, **Review results** and **Conversation**. In the desktop app with a connected agent, **Ask AI to review** asks the agent to question the meaning of the concepts in scope. Its questions are saved under `.ontology-atlas/analyses` in your ontology folder and listed under **Review results**.
-
-**Have it fixed** hands a question to the agent; any file change it proposes still waits for your approval. **Keep for later** and **Dismiss** record your decision. As the panel says: "These are the AI's guesses. You decide whether they hold."
-
 Next, [The ontology folder](/guide/vault-structure) shows the files behind every mark, and [Relations between concepts](/guide/relations) explains each line type.

@@ -25,6 +25,7 @@ type Environment = Vec<(OsString, OsString)>;
 fn run_in(cwd: &Path, args: &[&str], environment: Environment) -> Result<GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.network = args.first() == Some(&"pull");
     invocation.environment = Some(environment);
     run_git(invocation)
@@ -313,9 +314,14 @@ fn a_file_that_changes_after_the_check_is_stopped_by_git_itself() {
     let repo = repository(&base, &ENCRYPTS);
     write(&repo, "open.md", "open two\n");
     let args = ["commit", "-m", "x", "--", "plan.secret", "open.md"];
-    let mut command =
-        hardened_git::hardened_command(&repo, &args, false, Some(isolated_environment()))
-            .expect("nothing filtered has changed yet");
+    let mut command = hardened_git::hardened_command(
+        &repo,
+        &args,
+        support::in_a_turn(),
+        false,
+        Some(isolated_environment()),
+    )
+    .expect("nothing filtered has changed yet");
     write(&repo, "plan.secret", "edited\n");
     let head = plain_git(&repo, &["rev-parse", "HEAD"]);
     let output = command.output().expect("git starts");
@@ -344,9 +350,14 @@ fn a_run_stopped_at_a_filtered_file_is_answered_as_one_that_did_not_start() {
             plain_git(&repo, &["config", "filter.shift.process", value]);
         }
         let args = ["add", "--", "plan.secret"];
-        let mut command =
-            hardened_git::hardened_command(&repo, &args, false, Some(isolated_environment()))
-                .expect("nothing filtered has changed yet");
+        let mut command = hardened_git::hardened_command(
+            &repo,
+            &args,
+            support::in_a_turn(),
+            false,
+            Some(isolated_environment()),
+        )
+        .expect("nothing filtered has changed yet");
         write(&repo, "plan.secret", "edited\n");
         let output = command.output().expect("git starts");
         let answer = checked_output(&command, output);
@@ -443,9 +454,14 @@ fn a_late_edit_below_a_folder_with_a_decomposed_name_is_stopped_too() {
     for pressed in [DECOMPOSED, secret.as_str()] {
         write(&repo, &open, &format!("before {pressed}\n"));
         let args = ["commit", "-m", "x", "--", pressed, open.as_str()];
-        let mut command =
-            hardened_git::hardened_command(&repo, &args, false, Some(isolated_environment()))
-                .expect("nothing filtered has changed yet");
+        let mut command = hardened_git::hardened_command(
+            &repo,
+            &args,
+            support::in_a_turn(),
+            false,
+            Some(isolated_environment()),
+        )
+        .expect("nothing filtered has changed yet");
         write(&repo, &secret, "edited\n");
         let head = plain_git(&repo, &["rev-parse", "HEAD"]);
         let output = command.output().expect("git starts");

@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use crate::process_key::{ProcessKey, StartTime};
 use crate::processes::{ProcessRecord, Unlisted};
+use crate::signal;
 
 pub(crate) fn own_uid() -> u32 {
     rustix::process::getuid().as_raw()
@@ -47,6 +48,10 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     let path: Vec<libc::c_char> = info.pvi_cdir.vip_path.iter().flatten().copied().collect();
     let path = bytes_of(&path);
     (!path.is_empty()).then(|| PathBuf::from(OsString::from_vec(path)))
+}
+
+pub(crate) fn leads_session(pid: u32) -> bool {
+    signal::pid(pid).is_ok_and(|pid| rustix::process::getsid(Some(pid)) == Ok(pid))
 }
 
 fn raw(pid: u32) -> Option<libc::pid_t> {
@@ -115,6 +120,31 @@ pub(crate) fn login_parent(pid: u32) -> Option<u32> {
     let record = short_record(pid)?;
     (record.pbsi_ruid == own_uid() && text_of(&record.pbsi_comm) == "login")
         .then_some(record.pbsi_ppid)
+}
+
+/// The processes the kernel lists for the terminal `device`.
+pub(crate) fn on_terminal(device: u32) -> Vec<u32> {
+    /// `PROC_TTY_ONLY` in `<sys/proc_info.h>`, which `libc` does not name.
+    const OF_A_TERMINAL: u32 = 3;
+    let mut room = 64;
+    loop {
+        let mut pids = vec![0 as libc::pid_t; room];
+        let Ok(bytes) = libc::c_int::try_from(room * size_of::<libc::pid_t>()) else {
+            return Vec::new();
+        };
+        // SAFETY: the buffer holds `bytes` bytes of pids, the size the call is told.
+        let written =
+            unsafe { libc::proc_listpids(OF_A_TERMINAL, device, pids.as_mut_ptr().cast(), bytes) };
+        let count = usize::try_from(written).unwrap_or(0) / size_of::<libc::pid_t>();
+        if count < room {
+            pids.truncate(count);
+            return pids
+                .into_iter()
+                .filter_map(|pid| u32::try_from(pid).ok())
+                .collect();
+        }
+        room *= 2;
+    }
 }
 
 /// The executable's path as the kernel stores it.

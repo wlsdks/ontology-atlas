@@ -36,7 +36,12 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   },
 }));
 
+const stale = vi.hoisted(() => ({ notes: new Map<string, object>(), isRead: true }));
+vi.mock('./use-stale-notes', () => ({ useStaleNotes: (isNeeded: boolean) => (isNeeded ? stale : { notes: null, isRead: false }) }));
 vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look }));
+
+const turn = vi.hoisted(() => ({ wait: null as unknown }));
+vi.mock('@/shared/lib/git/repository/turn-wait', () => ({ useTurnWait: () => turn.wait }));
 
 const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: disk.read }));
@@ -78,6 +83,23 @@ describe('useRecheckBoard', () => {
     const { result } = renderHook(() => useRecheckBoard(recheck, reviews, true));
     await waitFor(() => expect(result.current.readingCauses).toBe(false));
     expect(result.current.causesUnread).toBe(true);
+  });
+
+  it('gives a row every commit since its last check and each file that changed, the one it is told by first', async () => {
+    git.causes.mockResolvedValue([]);
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed, [{ subject: 'feat: one' }, { subject: 'fix: two' }]));
+    const file = (path: string, earlierNames: string[] = []) => ({ path, earlierNames, commit: SHA });
+    stale.notes = new Map([['capabilities/parser', { slug: 'capabilities/parser', source: null, comparedFrom: 'e'.repeat(40), moved: [file('src/a.rs'), file('src/older.rs', ['src/old.rs'])] }]]);
+    const { result } = renderHook(() => useRecheckBoard(recheck, reviews, true));
+    const [row] = recheck.groups[0]!.rows;
+    await waitFor(() => expect(result.current.changesOf(row!)?.areCommitsRead).toBe(true));
+    const told = result.current.triage.first.groups[0]!.rows[0]!;
+    const changes = result.current.changesOf(told)!;
+    expect(changes.commits?.map(({ subject }) => subject)).toEqual(['feat: one', 'fix: two']);
+    expect(changes.files.map(({ path }) => path)).toEqual(['src/older.rs', 'src/a.rs']);
+    expect(changes.comparedFrom).toBe('e'.repeat(40));
+    expect(result.current.changesOf({ ...told, pathGone: true })).toBeNull();
+    stale.notes = new Map();
   });
 
   it('knows before a press that the default branch is checked out, and sees it switched at the next look', async () => {
@@ -507,6 +529,22 @@ describe('what a mark covers', () => {
     act(() => result.current.undo(first));
     await waitFor(() => expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['b']]));
     expect(result.current.triage.total).toBe(1);
+  });
+
+  it('says on the pressed row what goes first, and then why nothing was asked of Git', async () => {
+    const list = partsAt({ a: ONE });
+    const { result, rerender } = board(list);
+    await steadied(result);
+    let refuse: (reason: string) => void = () => {};
+    git.commit.mockImplementation(() => new Promise((_, reject) => { refuse = reject; }));
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    turn.wait = { waiting: ['recheck'], behind: 'commit' };
+    rerender({ list });
+    expect(result.current.notices).toEqual({ 'row:a': { kind: 'waits', behind: 'commit' } });
+    turn.wait = null;
+    await act(async () => refuse('act-busy'));
+    await waitFor(() => expect(result.current.notices).toEqual({ 'row:a': { kind: 'not-begun', code: 'act-busy' } }));
   });
 
   it('keeps a press, and says why, when Git can make no commit for its Undo', async () => {

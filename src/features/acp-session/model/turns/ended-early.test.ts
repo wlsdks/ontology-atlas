@@ -29,6 +29,12 @@ describe('an answer that ended early keeps its mark', () => {
     expect(shape(withEndedEarlyMarks('unanswered', events))).toEqual(['user:Wait', 'turn-stopped-before-answer']);
   });
 
+  it('does not say that nothing was written once a write was allowed', () => {
+    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'applied-without-review' }];
+    noteEndedEarly('allowed', events, 'u1', 'stopped');
+    expect(shape(withEndedEarlyMarks('allowed', events)).at(-1)).toBe('turn-stopped');
+  });
+
   it('marks nothing in another conversation', () => {
     const events = [user('u1', 'Fix it'), agent('a1', 'I will st')];
     noteEndedEarly('one', events, 'u1', 'stopped');

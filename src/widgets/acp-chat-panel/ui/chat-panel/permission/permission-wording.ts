@@ -1,24 +1,38 @@
-import type { permissionLocality } from '@/features/acp-session';
+import type { PermissionShape, permissionLocality } from '@/features/acp-session';
 
 import type { Answer } from './use-permission-answer';
 
 type Locality = ReturnType<typeof permissionLocality>;
+type Intent = PermissionShape['intent'];
+
+const PROJECT_TITLE = {
+  read: 'insideProjectTitle',
+  edit: 'changeInsideProjectTitle',
+  delete: 'changeInsideProjectTitle',
+  execute: 'commandTitle',
+  unknown: 'reachInsideProjectTitle',
+} as const satisfies Record<Intent, string>;
 
 /** Which title the card states about the request: an ontology write, a server consent, a file write, or a command. */
 export function permissionTitleKey({
   ontologyWrite,
   serverConsent,
   locality,
+  intent,
   statedOnly = false,
   command = false,
+  unstatedFiles = false,
 }: {
   ontologyWrite: boolean;
   serverConsent: boolean;
   locality: Locality;
+  intent: Intent;
   /** The paths are the agent's own list, not the one the policy judged: the title reports, it does not assert. */
   statedOnly?: boolean;
   /** The request runs a command and names no file: where it reaches is in the command, not in a path. */
   command?: boolean;
+  /** The request changes files and names none of them. */
+  unstatedFiles?: boolean;
 }) {
   return ontologyWrite
     ? 'ontologyWriteTitle'
@@ -27,8 +41,8 @@ export function permissionTitleKey({
       : locality === 'inside-folder'
         ? statedOnly ? 'statedInsideFolderTitle' : 'insideFolderTitle'
         : locality === 'inside-project'
-          ? 'insideProjectTitle'
-          : command ? 'commandTitle' : 'title';
+          ? PROJECT_TITLE[intent]
+          : command ? 'commandTitle' : unstatedFiles ? 'unstatedFilesTitle' : 'title';
 }
 
 /**
@@ -42,6 +56,7 @@ export function permissionBodyKey({
   serverConsent,
   locality,
   command = false,
+  unstatedFiles = false,
 }: {
   ontologyWrite: boolean;
   executionBlocked: boolean | undefined;
@@ -49,6 +64,8 @@ export function permissionBodyKey({
   serverConsent: boolean;
   locality: Locality;
   command?: boolean;
+  /** The request changes files and names none of them. */
+  unstatedFiles?: boolean;
 }) {
   return ontologyWrite
     ? executionBlocked
@@ -62,7 +79,7 @@ export function permissionBodyKey({
         ? 'insideFolderBody'
         : locality === 'inside-project'
           ? 'insideProjectBody'
-          : command ? 'commandBody' : 'body';
+          : command ? 'commandBody' : unstatedFiles ? 'unstatedFilesBody' : 'body';
 }
 
 /** What the receipt says after an answer; `null` while nothing is answered. */

@@ -1,8 +1,8 @@
-import type { Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { PendingPermission, permissionScope } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { FeedbackGlyph } from '@/shared/motion/status-glyphs/FeedbackGlyph';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -26,7 +26,6 @@ export function PermissionDecisions({
   answer,
   answeredText,
   legendId,
-  rejectButtonRef,
   allowDisabled,
   allowOnce,
   rejectOnce,
@@ -44,7 +43,6 @@ export function PermissionDecisions({
   answer: ReturnType<typeof usePermissionAnswer>;
   answeredText: string;
   legendId: string;
-  rejectButtonRef: Ref<HTMLButtonElement>;
   allowDisabled: boolean;
   allowOnce: PermissionOption | undefined;
   rejectOnce: PermissionOption | undefined;
@@ -94,7 +92,7 @@ export function PermissionDecisions({
               size="sm"
               data-testid="task-review-correct"
               aria-describedby={`${legendId}-correct`}
-              onClick={() => answerWith('correct', onRequestCorrection)}
+              onClick={firstPress(() => answerWith('correct', onRequestCorrection))}
             >
               {t('taskReview.correct')}
             </Button>
@@ -105,7 +103,7 @@ export function PermissionDecisions({
               size="sm"
               data-testid="task-review-defer"
               aria-describedby={`${legendId}-defer`}
-              onClick={onDefer}
+              onClick={firstPress(onDefer)}
             >
               {t('taskReview.defer')}
             </Button>
@@ -122,12 +120,10 @@ export function PermissionDecisions({
           className={cn('col-start-1 row-start-1 grid grid-cols-2 gap-2', settled && 'map-overlay-out')}
         >
           <Button
-            ref={rejectButtonRef}
             variant="outline"
             className="w-full"
             data-testid="acp-permission-reject"
-            data-waits-for-person=""
-            onClick={() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null))}
+            onClick={firstPress(() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null)))}
           >
             {t('reject')}
           </Button>
@@ -137,7 +133,7 @@ export function PermissionDecisions({
             data-testid="acp-permission-allow"
             aria-describedby={taskBound ? `${legendId}-allow` : undefined}
             disabled={allowDisabled}
-            onClick={() => answerWith('allow', () => resolve(allowOnce?.optionId ?? null))}
+            onClick={firstPress(() => answerWith('allow', () => resolve(allowOnce?.optionId ?? null)))}
           >
             {t('allowOnce')}
           </Button>
@@ -149,7 +145,7 @@ export function PermissionDecisions({
           type="button"
           data-testid="acp-permission-allow-rest"
           disabled={allowDisabled}
-          onClick={() => answerWith('allow', allowRestOfTurn)}
+          onClick={firstPress(() => answerWith('allow', allowRestOfTurn))}
           className={controlClass({
             shape: 'card',
             size: 'sm',
@@ -168,7 +164,7 @@ export function PermissionDecisions({
             type="button"
             data-testid="acp-permission-allow-always"
             disabled={allowAlwaysDisabled}
-            onClick={() => answerWith('always', () => resolve(allowAlways.optionId))}
+            onClick={firstPress(() => answerWith('always', () => resolve(allowAlways.optionId)))}
             className={controlClass({
               shape: 'card',
               size: 'sm',

@@ -80,7 +80,8 @@ export function dogfoodVault(): { files: Record<string, string>; changes: Record
     changes[docKey] = { exists: true, isDir: false, lastChangedAt: DOC_CHANGED_AT };
     const paths = new Set<string>();
     if (doc.path) paths.add(doc.path);
-    for (const e of doc.elements) {
+    // The code of an element speaks for a concept only when the concept names none itself.
+    else for (const e of doc.elements) {
       const p = pathBySlug.get(e);
       if (p) paths.add(p);
     }

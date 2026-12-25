@@ -19,7 +19,7 @@ describe('troubleHintKeysOf', () => {
   it('tells a Claude sign-in by whose it is, and always that the chat is kept', () => {
     expect(troubleHintKeysOf(auth)).toEqual(['trouble.auth.hint', 'trouble.auth.kept']);
     expect(troubleHintKeysOf({ ...auth, signInHolder: 'atlas' })).toEqual(['trouble.auth.hintApp', 'trouble.auth.kept']);
-    expect(troubleHintKeysOf({ ...auth, signInHolder: 'terminal', failedAgain: true })).toEqual(['trouble.auth.hintTerminal', 'trouble.auth.keptAgain']);
+    expect(troubleHintKeysOf({ ...auth, signInHolder: 'atlas', failedAgain: true })).toEqual(['trouble.auth.hintApp', 'trouble.auth.keptAgain']);
     expect(troubleHintKeysOf({ ...auth, signInHolder: 'computer' })).toEqual(['trouble.auth.hint', 'trouble.auth.kept']);
     expect(troubleTitleKeyOf(auth)).toBe('trouble.auth.titleClaude');
   });
@@ -45,14 +45,18 @@ describe('troubleHintKeysOf', () => {
   it('names the buttons by the words on them, in every language', () => {
     for (const { acpChat } of [en, ko, ja, zh]) {
       const { auth: words, retry, again } = acpChat.trouble;
-      for (const hint of [words.hint, words.hintTerminal]) {
-        expect(hint).toContain(retry);
-        expect(hint).toContain(words.signIn);
-      }
+      expect(words.hint).toContain(retry);
+      expect(words.hint).toContain(words.signIn);
       expect(words.hintApp).toContain(words.signIn);
       expect(words.keptAgain).toContain(acpChat.newChat);
       expect(again).toContain(acpChat.newChat);
       expect(acpChat.trouble.exited.hint).toContain(retry);
+    }
+  });
+
+  it('lets a mode trouble name its own way out, however often it came back', () => {
+    for (const kind of ['mode', 'modeInNewChat']) {
+      expect(troubleHintKeysOf({ ...card, trouble: { kind }, failedAgain: true })).toEqual([`trouble.${kind}.hint`]);
     }
   });
 });

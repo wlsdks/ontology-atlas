@@ -120,7 +120,7 @@ jobs:
         run: git checkout --quiet --detach "$RELEASE_SHA"
 
       # A stale ACP registry snapshot must not ship. Upstream turns it red without a commit, so
-      # it gates releases, not pull requests; `acp-registry.yml` runs it on every push to main and `pr:land`
+      # it gates releases, not pull requests; `acp-registry.yml` runs it with main's checks and `pr:land`
       # warns while that run is red. It blocks only on the runtimes Rust's `ISOLATION` table
       # runs. A compatibility-pinned runtime changes only after the installed permission matrix
       # passes. **When blocked**: follow the diagnostic; refresh drift with `pnpm acp:registry`.
@@ -130,8 +130,8 @@ jobs:
   # The code's tests ran before the tag: `Checks`, the native Rust tests in a whole run of `Rust Checks`.
   # The release reads those verdicts instead of running them again. A manual run counts on this
   # commit or on another commit with the same Git tree, such as the version branch before its merge.
-  # A push to main tests only what its change affects,
-  # so the release also needs a full-set Checks run (nightly, or a dispatch with no `compare_to`).
+  # A run of main's own checks tests only what changed, so the release needs a full-set Checks run
+  # (a dispatch with no `compare_to`).
   # `stage-macos` needs this job, so a red or absent verdict still stops the draft release.
   # **When blocked**: follow the printed dispatch command, wait for that run, then rerun this job.
   require-green-ci:
@@ -157,7 +157,7 @@ jobs:
             scripts/desktop
             scripts/desktop-release
 
-      - name: Require green Checks and whole Rust Checks runs on the release commit
+      - name: Require a green whole Rust Checks run on the release commit
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}

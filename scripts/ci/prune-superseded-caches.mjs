@@ -21,9 +21,10 @@ export const MAIN_REF = "refs/heads/main";
 /**
  * A Rust cache key: `v0-rust-<name>-<environment hash8>-<lockfile hash8>`. The family, the first
  * capture, is rust-cache's own restore key, which holds the environment hash: only a newer row of
- * the same environment can serve the job. Every other key shape is never touched.
+ * the same environment can serve the job. Our own crates (`compiled-crates-<system>-<commit>`) are the
+ * same: a pull request takes the newest. Every other key shape is never touched.
  */
-export const RUST_CACHE_KEY = /^(v0-rust-.+-[0-9a-f]{8})-[0-9a-f]{8}$/;
+export const RUST_CACHE_KEY = /^(v0-rust-.+-[0-9a-f]{8}(?=-[0-9a-f]{8}$)|compiled-crates-.+(?=-[0-9a-f]{40}$))-[0-9a-f]+$/;
 
 /**
  * The rows on `main` whose Rust family holds a newer row on `main`, each id once. In each family the

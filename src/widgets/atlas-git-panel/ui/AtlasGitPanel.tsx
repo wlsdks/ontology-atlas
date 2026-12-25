@@ -9,6 +9,7 @@ import {
 } from "@/entities/knowledge-graph";
 import type { RemoteAction } from "../lib/remote-state";
 import { buildConceptEgo, matchNodeId } from "../model/build-concept-ego";
+import type { ConceptCodeState } from "../model/use-concept-code-states";
 import { useFollowVaultChanges } from "../model/use-follow-vault-changes";
 import { useGitRestore } from "../model/use-git-restore";
 import { useGitWorkspace } from "../model/use-git-workspace";
@@ -36,8 +37,8 @@ export interface AtlasGitPanelProps {
    * `useOntologyInsight`, so tests of this widget need no provider.
    */
   graph?: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
-  /** Concepts whose code changed after their document, from the map's evidence walk. */
-  staleIds?: ReadonlySet<string>;
+  /** Concepts not known to match their code, from the map's evidence walk. */
+  codeStates?: ReadonlyMap<string, ConceptCodeState>;
   /** Fetch, Pull or Push while it runs from the page's bar: documents wait, one write at a time. */
   remoteBusy?: RemoteAction | null;
   /** When the followed branch was last fetched; `null` or absent when that is not known. */
@@ -51,12 +52,12 @@ export interface AtlasGitPanelProps {
   className?: string;
 }
 
-const NO_STALE: ReadonlySet<string> = new Set();
+const NO_STATES: ReadonlyMap<string, ConceptCodeState> = new Map();
 
 export function AtlasGitPanel({
   vaultPath,
   graph = null,
-  staleIds = NO_STALE,
+  codeStates = NO_STATES,
   remoteBusy = null,
   lastFetchMs = null,
   standing = "",
@@ -195,14 +196,12 @@ export function AtlasGitPanel({
     hasRemoteOnly: remoteState === "tracking" && (status?.behind ?? 0) > 0,
   });
 
-  const { restoreBusy, restoreNotice, restoreError, restoreDocument } = useGitRestore({
+  const { restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument } = useGitRestore({
     vaultPath,
-    t,
     refresh: async () => {
       await refresh();
       onWritten?.();
     },
-    failureLookup,
     setSelectionChoice,
     setSelectedPath,
     setJumpHash,
@@ -222,14 +221,6 @@ export function AtlasGitPanel({
     if (remoteBusy === "pull") showPull();
   }, [remoteBusy]);
 
-  const lastFetch = useMemo(() => {
-    if (lastFetchMs === null) return null;
-    try {
-      return t("bar.lastFetch", { when: format.relativeTime(new Date(lastFetchMs), Math.max(historyNowMs, lastFetchMs)) });
-    } catch {
-      return null;
-    }
-  }, [lastFetchMs, format, historyNowMs, t]);
   const stage = loadState === "error" ? "error" : status?.initialized ? "workbench" : "loading";
 
   return (
@@ -285,15 +276,16 @@ export function AtlasGitPanel({
             }
           }}
           restoreBusy={restoreBusy}
-          restoreNotice={restoreNotice}
-          restoreError={restoreError}
+          restoreSaid={restoreSaid}
+          unheld={unheld}
+          onPutBack={() => void putBackDocument()}
           selectedPath={selectedPath}
           setSelectedPath={setSelectedPath}
           remoteState={remoteState}
           remoteBusy={remoteBusy}
-          lastFetch={lastFetch}
+          lastFetchMs={lastFetchMs}
           concepts={conceptsByHash}
-          staleIds={staleIds}
+          codeStates={codeStates}
           egoFor={egoFor}
           kindLabel={kindLabel}
           focusedConceptId={focusedConceptId}

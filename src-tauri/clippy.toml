@@ -27,7 +27,7 @@ disallowed-types = [
 # vault session's folder, the edit check, a saved digest) takes `crate::verbatim::canonicalize`.
 #
 # A process is listed and signalled by `machine-calls` alone. `allow-invalid`: libc and rustix have
-# the item on one system only. `act-door/tests/structure_rules/machine_reads.rs` holds the same for
+# the item on one system only. `source-rules/tests/structure_rules/machine_reads.rs` holds the same for
 # code of the systems this file is not read on.
 disallowed-methods = [
   { path = "ontology_atlas_lib::llm::http::send", reason = "a body goes with its line through llm::logged::send_logged, or its sender writes the line itself and says so here" },

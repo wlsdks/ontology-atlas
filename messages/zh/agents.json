@@ -317,7 +317,6 @@
     "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。",
     "showNotHere": "显示 {count} 个暂时无法对话的智能体",
     "hideNotHere": "收起暂时无法对话的智能体",
-    "signedInCopied": "使用终端的登录",
     "signedInComputer": "使用这台电脑的登录"
   },
   "mcp": {

@@ -5,6 +5,7 @@ import { beganDeleting, clearingErrorOf, isRefusal } from '@/shared/lib/agent-ch
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
+import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import {
@@ -60,7 +61,7 @@ export interface AgentSetupDeps {
   plan: (runtimeId: string) => Promise<SetupPlan | null>;
   run: (runtimeId: string, shown: readonly string[]) => Promise<void>;
   stop: (runtimeId: string) => Promise<void>;
-  signIn: (runtimeId: string) => Promise<boolean>;
+  signIn: (runtimeId: string, way: SignInWay) => Promise<boolean>;
   stopSignIn: () => Promise<void>;
   remove: (runtimeId: string) => Promise<RemovedSetup>;
   /** Where the app's own folder stands, whatever the terminal's sign-in says. */
@@ -117,8 +118,9 @@ function phaseOf({ plan, error }: PlanRead): SetupPhase {
 
 /**
  * The setup card's state and presses. Rust builds the plan and runs it; this hook only follows
- * it. Install goes straight on to the browser sign-in the sheet listed, and while the browser is
- * open the card asks again every `SIGN_IN_POLL_MS`, so a finished sign-in moves on with no press.
+ * it. After an install the card asks how to sign in, since no browser opens before the person chose;
+ * while the browser is open it asks again every `SIGN_IN_POLL_MS`, so a finished sign-in moves on
+ * with no press.
  * `onReady` runs once, when a setup or sign-in started here ends ready. `onFound` runs when the card only
  * finds the agent ready, on opening, on Try again, or once a sign-in started elsewhere lands: the screens
  * beside it may still say otherwise, and the person is doing something else, so nothing opens.
@@ -144,6 +146,8 @@ export function useAgentSetup(
   const heard = useRef<SetupProgress | null>(null);
   /** Try again was pressed and has not started its install yet; Stop takes it back. */
   const startingAgain = useRef(false);
+  /** How this card last signed in, for opening the same page again; null for a sign-in it only found. */
+  const lastWay = useRef<SignInWay | null>(null);
   const [endingSignIn, setEndingSignIn] = useState(false);
   const onReadyRef = useLatestRef(onReady);
   const onFoundRef = useLatestRef(onFound);
@@ -174,7 +178,8 @@ export function useAgentSetup(
     }
   }, [runtimeId, depsRef]);
 
-  const startSignIn = useCallback(() => {
+  const startSignIn = useCallback((way: SignInWay) => {
+    lastWay.current = way;
     attempt.current += 1;
     const mine = attempt.current;
     setRemoveError(runtimeId, null);
@@ -190,7 +195,7 @@ export function useAgentSetup(
       // Another window's press took this one's place.
       else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
     };
-    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId)).then(over, () => over(false));
+    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId, way)).then(over, () => over(false));
   }, [runtimeId, becomeReady, depsRef, onRemovedRef]);
 
   /** Follows an install to its end, whether this press started it or joined one in flight. */
@@ -221,15 +226,14 @@ export function useAgentSetup(
       }
       const read = await refresh();
       const next = read.plan;
-      if (read.error || (next && installs(next))) setPhase(phaseOf(read));
-      else if (next && next.steps.length > 0) {
+      if (read.error || (next && next.steps.length > 0)) {
+        setPhase(phaseOf(read));
         // Installed but not signed in: the lists on screen still say it has to be installed.
-        announceAcpRuntimesChanged();
-        startSignIn();
+        if (next && !installs(next)) announceAcpRuntimesChanged();
       }
       else becomeReady();
     },
-    [runtimeId, refresh, stand, startSignIn, becomeReady, depsRef],
+    [runtimeId, refresh, stand, becomeReady, depsRef],
   );
 
   /* Listens before it asks, so no step can pass between the answer and the first event heard. */
@@ -403,6 +407,14 @@ export function useAgentSetup(
       void depsRef.current.stop(runtimeId);
     }, [runtimeId, depsRef]),
     signIn: startSignIn,
+    /** Opens the same page again, or asks how to sign in when this card did not start the one that waits. */
+    signInAgain: useCallback(() => {
+      if (lastWay.current) startSignIn(lastWay.current);
+      else {
+        attempt.current += 1;
+        setPhase({ kind: 'signIn' });
+      }
+    }, [startSignIn]),
     cancelSignIn,
     /** Cancel was pressed; the sign-in takes a moment to end. */
     endingSignIn,

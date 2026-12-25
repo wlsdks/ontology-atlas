@@ -13,7 +13,7 @@ import { useAgentDoctor } from './use-agent-doctor';
 /** What the doctor shows before a download, and an install event that must outlive an older held one. */
 
 const diagnoseAgent = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
-const repairAgentCheck = vi.fn<(runtimeId: string, checkId: string) => Promise<AcpCheck[]>>();
+const repairAgentCheck = vi.fn<(runtimeId: string, checkId: string, way?: string) => Promise<AcpCheck[]>>();
 const resetAgentConnection = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
 const agentInstallPlan = vi.fn<(runtimeId: string) => Promise<string | null>>();
 const installAgentCli = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
@@ -28,7 +28,7 @@ vi.mock('../model/acp-doctor', async () => {
   return {
     ...actual,
     diagnoseAgent: (runtimeId: string) => diagnoseAgent(runtimeId),
-    repairAgentCheck: (runtimeId: string, checkId: string) => repairAgentCheck(runtimeId, checkId),
+    repairAgentCheck: (...asked: [string, string, string?]) => repairAgentCheck(...asked),
     resetAgentConnection: (runtimeId: string) => resetAgentConnection(runtimeId),
     agentInstallPlan: (runtimeId: string) => agentInstallPlan(runtimeId),
     installAgentCli: (runtimeId: string) => installAgentCli(runtimeId),
@@ -116,7 +116,7 @@ describe('signing in without a scan', () => {
   const pressed = async () => {
     const { result } = renderHook(() => useAgentDoctor('claude-acp'), { wrapper });
     let worked: string | undefined;
-    await act(async () => { worked = await result.current.signIn(); });
+    await act(async () => { worked = await result.current.signIn('console'); });
     return worked;
   };
 
@@ -127,7 +127,7 @@ describe('signing in without a scan', () => {
     expect(await pressed()).toBe('notFinished');
     repairAgentCheck.mockRejectedValueOnce('repair-failed:sign-in');
     expect(await pressed()).toBe('notFinished');
-    expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login');
+    expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login', 'console');
   });
 });
 
@@ -155,15 +155,16 @@ describe.each([
 describe('a sign-in started from the check', () => {
   const signedOut: AcpCheck = { ...ok('login'), state: 'problem', fixable: true };
 
-  it.each([
-    ['terminal-none', 'signInHintNobody'],
-    [null, 'signInHint'],
-    ['some later reason', 'signInHint'],
-  ] as const)('talks of the terminal\'s sign-in only where there may be one (%s)', async (detail, key) => {
-    diagnoseAgent.mockResolvedValue([{ ...signedOut, detail }]);
+  it('asks how before anything opens, and passes the way on', async () => {
+    diagnoseAgent.mockResolvedValue([signedOut]);
+    repairAgentCheck.mockReturnValueOnce(new Promise(() => undefined));
     renderHarness();
     fireEvent.click(screen.getByTestId('agent-doctor-scan'));
-    expect(await screen.findByTestId('agent-doctor-next-login-sign-in')).toHaveTextContent(ko.acpChat.doctor[key]);
+    fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    expect(screen.getByTestId('agent-doctor-next-login-sign-in')).toHaveTextContent(ko.acpChat.doctor.signInHint);
+    expect(repairAgentCheck).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('sign-in-way-sso'));
+    expect(repairAgentCheck).toHaveBeenCalledExactlyOnceWith('claude-acp', 'login', 'sso');
   });
 
   it('can be cancelled, says at once that it ends, and calls the cancel no failure', async () => {
@@ -174,6 +175,7 @@ describe('a sign-in started from the check', () => {
     renderHarness();
     fireEvent.click(screen.getByTestId('agent-doctor-scan'));
     fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     const cancel = await screen.findByTestId('agent-doctor-cancel-sign-in');
     expect(cancel).toHaveTextContent(ko.agentSetup.signIn.stop);
     fireEvent.click(cancel);
@@ -189,6 +191,7 @@ describe('a sign-in started from the check', () => {
 
     repairAgentCheck.mockRejectedValueOnce(new Error('repair-failed:sign-in'));
     fireEvent.click(screen.getByTestId('agent-doctor-fix-login'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     expect(await screen.findByTestId('agent-doctor-failure')).toBeVisible();
   });
 
@@ -199,6 +202,7 @@ describe('a sign-in started from the check', () => {
     renderHarness();
     fireEvent.click(screen.getByTestId('agent-doctor-scan'));
     fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     await act(async () => fireEvent.click(screen.getByTestId('agent-doctor-cancel-sign-in')));
     expect(screen.getByTestId('agent-doctor-cancel-sign-in')).toBeEnabled();
   });

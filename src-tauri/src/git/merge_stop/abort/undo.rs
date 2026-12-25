@@ -5,6 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use act_door::Turn;
+
 use super::Plan;
 use crate::git::discard::clear;
 use crate::git::held_files::HeldFiles;
@@ -18,6 +20,7 @@ use crate::git::merge_stop::way_back::{SetAside, clear_folders};
 /// Answers the names of those that differ from before all the same. `is_own` tells the names that
 /// the press had set aside, and gives back itself.
 pub(super) fn take_back(
+    turn: &Turn,
     repo_root: &Path,
     stopped: &Stopped,
     plan: &Plan,
@@ -37,7 +40,7 @@ pub(super) fn take_back(
     for path in committed.keys().filter(|path| is_brought(path)) {
         let is_deleted = !index.entries.contains_key(path) && !index.unmerged.contains_key(path);
         if is_deleted && stopped.stands(&held, path) {
-            clear(repo_root, "HEAD", path);
+            clear(turn, repo_root, "HEAD", path);
             clear_folders(repo_root, path);
             if stopped.stands(&held, path) {
                 not_back.insert(path.clone());
@@ -56,7 +59,7 @@ pub(super) fn take_back(
         .map(|path| (path.as_str(), Left::read(repo_root, path)));
     let seen: BTreeMap<&str, Left> = seen.collect();
     let others = unlike_the_last_commit(repo_root)?;
-    let mut aside = SetAside::of(Act::Abort);
+    let mut aside = SetAside::of(turn, Act::Abort);
     let mut missing = Vec::new();
     for (path, seen) in &seen {
         let is_gone = *seen == Left::Nothing;
@@ -65,7 +68,7 @@ pub(super) fn take_back(
         }
     }
     if !missing.is_empty()
-        && let Err(error) = write_staged(repo_root, &missing)
+        && let Err(error) = write_staged(turn, repo_root, &missing)
     {
         log::warn!("git: files of a merge are not back: {error}");
     }

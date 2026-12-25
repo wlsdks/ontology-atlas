@@ -164,6 +164,14 @@ fn a_shallow_clone_dates_what_its_history_holds() {
     );
     assert!(history.facts.documents["late.md"].last_changed_at.is_some());
     assert_eq!(history.facts.documents["pay.md"].last_changed_at, None);
+    assert!(history.facts.code[0].is_cut_short);
+    let whole = read(
+        &KeptDates::default(),
+        &scratch.work.join("docs"),
+        &["pay.md"],
+        &[],
+    );
+    assert!(!whole.facts.code[0].is_cut_short);
 }
 
 #[test]

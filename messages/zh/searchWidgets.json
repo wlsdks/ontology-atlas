@@ -78,6 +78,8 @@
     },
     "emptyDocumentsOnly": "此文件夹中有 {count} 篇文档，但还没有可搜索的概念。",
     "openDocuments": "打开文档",
+    "emptyCustomerFolder": "这里只能按名称查找页面。笔记和文档里的文字请在 Wiki 中搜索。",
+    "openWiki": "打开 Wiki",
     "screens": {
       "heading": "页面",
       "names": {
@@ -86,6 +88,7 @@
         "workarounds": "临时补丁"
       },
       "words": {
+        "teach": "工作|规则|报价|回复",
         "today": "本周|到期",
         "organizationMap": "图谱",
         "flow": "流程|步骤",
@@ -198,6 +201,7 @@
       "goTo_changes": "前往审阅",
       "goTo_workStatus": "前往工作状态页面",
       "goTo_forYou": "前往等你决定",
+      "goTo_teach": "前往教 AI 做事",
       "goTo_today": "前往今天",
       "goTo_organizationMap": "前往地图",
       "goTo_flow": "前往流程",

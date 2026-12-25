@@ -126,6 +126,34 @@ fn the_brief_names_the_commit_and_whether_the_tree_changed_and_judges_the_import
 }
 
 #[test]
+fn a_file_in_a_language_no_scan_reads_leaves_the_verdict_unknown_and_is_named() {
+    let scene = tempfile::tempdir().expect("temp dir");
+    let repository = real_path(scene.path());
+    git(&repository, &["init", "-q", "-b", "main"]);
+    write(&repository, "docs/ontology/architecture/layers.md", PROFILE);
+    let import = |name: &str| format!("import {{ it }} from '{name}';\nexport const x = it;\n");
+    write(&repository, "src/ui/a.ts", &import("../domain/b"));
+    write(&repository, "src/domain/b.ts", &import("../data/c"));
+    write(&repository, "src/data/c.ts", "export const it = 1;\n");
+    git(&repository, &["add", "-A"]);
+    git(&repository, &["commit", "-q", "-m", "seed"]);
+    let whole = brief(&repository);
+    assert_eq!(whole["conformance"]["status"], "conforms");
+    assert_eq!(
+        whole["conformance"]["unknown"]["coverageGaps"],
+        serde_json::json!([])
+    );
+
+    write(&repository, "src/data/View.vue", "<script></script>\n");
+    let conformance = &brief(&repository)["conformance"];
+    assert_eq!(conformance["status"], "unknown");
+    let gaps = &conformance["unknown"]["coverageGaps"];
+    assert_eq!(gaps.as_array().map(Vec::len), Some(1), "{gaps}");
+    let said = gaps[0].as_str().expect("a sentence");
+    assert!(said.contains("Vue 1"), "{said}");
+}
+
+#[test]
 fn a_vault_without_a_profile_is_named_before_a_root_that_is_not_a_folder() {
     let scene = tempfile::tempdir().expect("temp dir");
     let repository = real_path(scene.path());

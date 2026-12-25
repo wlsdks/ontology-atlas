@@ -1,4 +1,5 @@
 import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
+import { SELECTED_CONCEPT } from '@/shared/lib/agent-request/selected-concept';
 
 /**
  * A turn the app composed opens on the readable sentence; the full text stays one press away.
@@ -15,6 +16,7 @@ export interface RequestParts {
  * stands before it.
  */
 const APP_BLOCK_MARKERS = [
+  SELECTED_CONCEPT,
   'Scope:',
   'Continue analysis ',
   'Selected relation:',

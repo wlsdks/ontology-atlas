@@ -5,7 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createAcpClient, type AcpTransport } from '@/features/acp-session/model/acp-client';
 import { toPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
-import { standingApproval } from '@/features/acp-session/model/permissions/standing-approval';
+import { askPermission } from '@/features/acp-session/model/permissions/ask-permission';
+import { edit, session } from '@/tests/helpers/permission-ask-session';
+
+vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => true }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
 
 /**
  * **The app answers with the one option that ends when the tool call ends.**
@@ -261,26 +268,24 @@ describe('permission options — the app picks the one that ends with this call'
 });
 
 describe('auto-approve — the same one option, and never one the array lacks', () => {
-  const context = { enabled: true, vaultRoot: '/vault', vaultMcpServerName: 'atlas-vault' };
-  const vaultEdit = (options: Option[], toolKind = 'edit') =>
-    ({ ...toPermissionRequest({ toolCall: { toolCallId: 'call-3', kind: toolKind, title: 'Edit',
-      rawInput: { file_path: '/vault/capabilities/refund.md' } }, options }), pathVerdict: 'allow-inside-vault' as const });
-
-  it.each(CASES)('$tool — answers a vault edit with the allow_once id', ({ options, expected }) => {
-    expect(standingApproval(vaultEdit(options), context)?.optionId).toBe(expected);
+  const vaultEdit = (options: Option[]) => ({
+    ...edit('/vault/capabilities/refund.md'),
+    ...toPermissionRequest({ toolCall: { toolCallId: 'call-3', kind: 'edit', title: 'Edit',
+      rawInput: { file_path: '/vault/capabilities/refund.md' } }, options }),
+    pathVerdict: 'allow-inside-vault' as const,
   });
 
-  it.each(CASES)('$tool — shows the card when the array holds no allow_once', ({ options }) => {
-    const withoutOnce = options.filter((option) => option.kind !== 'allow_once');
-    expect(standingApproval(vaultEdit(withoutOnce), context)).toBeNull();
+  it.each(CASES)('$tool — answers a vault edit with the allow_once id', async ({ options, expected }) => {
+    const { value, pending } = session('/vault', null);
+    expect(await askPermission(vaultEdit(options), value)).toBe(expected);
+    expect(pending).toEqual([]);
   });
 
-  it.each(CASES.filter((entry) => entry.tool.startsWith('ExitPlanMode')))(
-    '$tool — never answers the plan exit, whose kind is switch_mode',
-    ({ options }) => {
-      expect(standingApproval(vaultEdit(options, 'switch_mode'), context)).toBeNull();
-    },
-  );
+  it.each(CASES)('$tool — shows the card when the array holds no allow_once', async ({ options }) => {
+    const { value, pending } = session('/vault', null);
+    void askPermission(vaultEdit(options.filter((option) => option.kind !== 'allow_once')), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+  });
 });
 
 /**

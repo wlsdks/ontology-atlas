@@ -7,8 +7,12 @@ export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/ch
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";
+export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
+export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
+export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
-export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
+export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-session";
+export { isWorkRow } from "./model/conversation/acp-events";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
 export { titleWithoutRequest, withRequestLine } from "./model/conversation/request-line";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";
@@ -18,7 +22,7 @@ export { ANALYSIS_FINDINGS_INSTRUCTION, analysisGraphFromInsight, requestsAnalys
 export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis-capture/analysis-capture';
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
 export { TURN_SILENCE_LIMIT_MS, turnLiveness } from "./model/turn-liveness";
-export { readAcpTrouble } from "./model/trouble/acp-trouble";
+export { asksForSignIn, readAcpTrouble } from "./model/trouble/acp-trouble";
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
 export { matchSlashCommands, slashQuery } from "./model/session-choices/slash-commands";
@@ -49,14 +53,16 @@ export { permissionLocality } from "./model/permissions/permission-locality";
 export {
   chatWaitKeyOf,
   permissionShapeOf,
+  type PermissionShape,
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
+export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
+export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { foldedSegment, PATH_SEPARATOR, segmentsBelow } from "./model/permissions/path-below";
 export { pathsNamedBy } from "./model/permissions/permission-request";
-export { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from "./model/permissions/standing-approval";
 export {
   canonicalToolTitle,
   commandRowWords,

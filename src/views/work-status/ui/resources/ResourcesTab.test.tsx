@@ -15,7 +15,7 @@ const GB = 1024 ** 3;
 const SAMPLE: LoadRead = {
   status: 'read', sessions: {}, outsidePrograms: null,
   mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null, loadAverage1: null },
-  ports: [{ ports: [8080], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Server', script: null, processes: 1, folder: ['sample-folder'], startedAt: null, memoryBytes: null, stop: null }],
+  ports: [{ ports: [8080], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Server', script: null, processes: 1, folder: ['sample-folder'], startedAt: null, memoryBytes: null, stopPid: null }],
 };
 const tab = (load: Partial<WorktreeLoadState>, more: Partial<Monitor> = {}) => (
   <IntlProvider locale="en" messages={en}>
@@ -37,7 +37,7 @@ it('keeps the last good ports through a failed read, and drops them with every o
 
 it('says figures no later sample came for were not read again, and offers no stop on their ports', () => {
   const session = sessionOf(1);
-  const ports = SAMPLE.ports!.map(port => ({ ...port, holder: { kind: 'session' as const, pid: session.agent.pid! }, stop: { id: 11 } }));
+  const ports = SAMPLE.ports!.map(port => ({ ...port, holder: { kind: 'session' as const, pid: session.agent.pid! }, stopPid: 11, startedAt: 1_766_397_540 }));
   const sample: LoadRead = { ...SAMPLE, ports };
   const at = (nowMs: number) => tab({ status: 'read', sample }, { nowMs, visible: true, sessions: [session] });
   const { rerender } = render(at(1_000_000));
@@ -46,4 +46,17 @@ it('says figures no later sample came for were not read again, and offers no sto
   rerender(at(1_000_000 + 60_000));
   expect(screen.getByText(en.workStatus.tower.failed)).toBeTruthy();
   expect(screen.getByTestId('monitor-stop-server')).toBeDisabled();
+});
+
+it('names each agent of another folder with what it runs, offers nothing on it, and drops it with every other name', () => {
+  const load = { memoryBytes: 6 * GB, cpuCores: 4, groups: [{ tool: 'agent' as const, count: 1, memoryBytes: GB, cpuCores: 0 }, { tool: 'rust' as const, count: 3, memoryBytes: 5 * GB, cpuCores: 4 }] };
+  const agents = [{ tool: 'codex' as const, folder: ['shop', 'web'], load }, { tool: 'claudeCode' as const, folder: [], load }];
+  const sample: LoadRead = { ...SAMPLE, outsidePrograms: { programs: [], rest: null, agents } };
+  const { rerender } = render(tab({ status: 'read', sample }));
+  const rows = screen.getAllByTestId('monitor-programs-elsewhere');
+  expect(rows[0]).toHaveTextContent(/^shop\/web.*Codex, /);
+  expect(rows[1]).toHaveTextContent(new RegExp(`^${en.workStatus.resources.unnamedFolder}.*Claude Code, `));
+  expect(rows[0]!.querySelector('button')).toBeNull();
+  rerender(tab({ status: 'failed', sample: null, namesGone: true }));
+  expect(screen.queryByTestId('monitor-programs-elsewhere')).toBeNull();
 });

@@ -241,13 +241,22 @@ export function jobCondition(value: unknown): { events: EventRule; condition: st
   return { events, condition: rest.length > 0 ? rest.join(' && ') : null };
 }
 
+const CHECKING_WORDS = new Set(['lint', 'linter', 'test', 'tests', 'check', 'checks', 'audit', 'scan', 'analyze', 'codeql']);
+const HANDLING_WORDS = new Set(['setup', 'install', 'upload', 'download', 'cache', 'publish', 'report', 'reporter', 'results', 'comment']);
+
+/** Whether a published action's name says it checks code (`golangci/golangci-lint-action`), not that it prepares or reports. */
+function isCheckingAction(target: string): boolean {
+  const words = target.replace(/@.*$/, '').toLowerCase().split(/[^a-z0-9]+/);
+  return words.some((word) => CHECKING_WORDS.has(word)) && !words.some((word) => HANDLING_WORDS.has(word));
+}
+
 function jobCommands(job: Record<string, unknown>, reader: CommandReader): CommandFact[] {
   if (typeof job.uses === 'string') return [reader.uses(job.uses)];
   if (!Array.isArray(job.steps)) return [];
   return job.steps.flatMap((step) => {
     if (!isRecord(step)) return [];
     if (typeof step.run === 'string') return reader.commands(step.run);
-    if (typeof step.uses === 'string' && step.uses.startsWith('./')) return [reader.uses(step.uses)];
+    if (typeof step.uses === 'string' && (step.uses.startsWith('./') || isCheckingAction(step.uses))) return [reader.uses(step.uses)];
     return [];
   });
 }

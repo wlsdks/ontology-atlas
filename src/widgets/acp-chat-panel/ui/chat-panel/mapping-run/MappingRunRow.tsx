@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import type { LimitInForce } from '@/entities/agent-usage';
 import { isMappingActive, mappedShare, mappingFraction, RollingCount, type MappingFigures, type MappingRun } from '@/features/work-run';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { estimateRequests, remainingMinutes } from '@/shared/lib/vault-document/mapping-estimate';
 import { MOTION, MOTION_EASE } from '@/shared/motion';
@@ -221,7 +222,8 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
       data-testid="mapping-run-action"
       data-mapping-action={action}
       disabled={disabled}
-      onClick={press}
+      // Stop, Continue and Close take one another's place here.
+      onClick={press && firstPress(press)}
       className="shrink-0"
     >
       {actionWord}

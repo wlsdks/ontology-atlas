@@ -1,5 +1,5 @@
-//! The only code that lists, signals or measures the processes of this computer, and where its
-//! programs are found.
+//! The only code that lists, signals or measures the processes of this computer, where its programs
+//! are found, and what room its disks have.
 //!
 //! - [`processes`]: which processes run. A system that refuses, or that Atlas cannot ask, is an
 //!   error of the answer and never an empty list.
@@ -9,12 +9,14 @@
 //! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
+//! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
 //! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
 
 #![deny(unsafe_code)]
 
+pub mod disk;
 #[cfg(windows)]
 pub mod job;
 #[cfg(target_os = "linux")]

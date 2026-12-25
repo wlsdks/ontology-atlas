@@ -1,6 +1,6 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import { BaseSequencer } from 'vitest/node';
+import { BaseSequencer, parseCLI } from 'vitest/node';
 
 import { readDurations } from './vitest-weights.mjs';
 
@@ -55,7 +55,23 @@ export function startingLoads(entries, given = process.env.ATLAS_SHARD_LOADS) {
   return loads.map((load) => load * share);
 }
 
+/**
+ * Loaded by address, not imported: Vitest runs every test when a file its configuration imports
+ * changes, and what a run by hand may leave out changes no test's verdict.
+ */
+const loadKeptFiles = () => import(new URL('./vitest-kept-files.mjs', import.meta.url).href);
+
 export class DurationShardSequencer extends BaseSequencer {
+  /** Vitest runs what this returns, so a file left out here is not run. */
+  async sort(files) {
+    if (process.env.CI) return super.sort(files);
+    const { keptFilesOf } = await loadKeptFiles();
+    const kept = keptFilesOf(this.ctx, parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true }));
+    if (!kept) return super.sort(files);
+    this.ctx.onClose(() => kept.record(this.ctx.state.getTestModules()));
+    return super.sort(kept.leaveOut(files));
+  }
+
   async shard(files) {
     const { index, count } = this.ctx.config.shard;
     const root = this.ctx.config.root;
@@ -91,5 +107,22 @@ export class VitestTimingsReporter {
     } catch {
       // A timing line is evidence for the next rebalance, never part of the test result.
     }
+  }
+}
+
+/** Writes the files that failed, and how many errors stood outside a test, to `VITEST_FAILED_FILE`: for `failed-once.mjs`. */
+export class VitestFailedFilesReporter {
+  constructor(file = process.env.VITEST_FAILED_FILE) {
+    this.file = file;
+  }
+
+  onInit(vitest) {
+    this.root = vitest.config.root;
+  }
+
+  onTestRunEnd(testModules, unhandledErrors, reason) {
+    const files = testModules.filter((testModule) => !testModule.ok())
+      .map((testModule) => ({ project: testModule.project.name, file: relative(this.root, testModule.moduleId).replaceAll('\\', '/') }));
+    writeFileSync(this.file, JSON.stringify({ files, otherErrors: unhandledErrors.length + (reason === 'interrupted' ? 1 : 0) }));
   }
 }

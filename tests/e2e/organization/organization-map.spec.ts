@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault, writeDesktopFile } from "../desktop-rail-arrival-harness";
 import { clippedText, setTextSize, SMALLEST_WINDOW } from "../page-fit";
 import { FIXTURE_MAP_GRAPH, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
 import { AGENT_RUNTIME } from "./organization-screen-harness";
@@ -461,4 +461,35 @@ test("Flow names each lane whole in the smallest window with larger text", async
   await page.goto("/en/flow/");
   await expect(page.getByTestId("flow-row").first()).toBeVisible({ timeout: 30_000 });
   expect((await clippedText(page)).filter((line) => line.includes("[flow-row]"))).toEqual([]);
+});
+
+test("a description being written stays to be copied when its document leaves the folder", async ({ page }) => {
+  const words = "Every refund waits for a second look.";
+  await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+  await mountDesktopVault(page);
+  await page.goto("/en/organization-map/");
+  const refund = page.getByTestId("organization-map-document").filter({ hasText: /^Refund approval,/ });
+  await expect(refund).toHaveCount(1, { timeout: 30_000 });
+  await refund.focus();
+  await page.keyboard.press("Enter");
+  const field = page.getByTestId("organization-map-panel-description");
+  await field.click();
+  await field.fill(words);
+  await page.evaluate(() => {
+    const graph = (window as unknown as { __organization: { mapGraph: { nodes: { title: string }[] } } }).__organization.mapGraph;
+    graph.nodes = graph.nodes.filter((node) => node.title !== "Refund approval");
+  });
+  await writeDesktopFile(page, "sources/later.md", "# Later\n");
+  await expect(refund).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("inline-gone")).toBeVisible();
+  await expect(field).toHaveValue(words);
+
+  const panel = page.getByTestId("organization-map-panel");
+  await expect(panel.getByRole("button", { name: "Draw relation" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(field).toHaveValue(words);
+  await page.getByRole("button", { name: "Discard my text" }).click();
+  await expect(panel).toHaveCount(0);
 });

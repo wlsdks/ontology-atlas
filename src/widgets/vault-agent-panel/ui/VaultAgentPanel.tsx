@@ -11,13 +11,14 @@ import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
+import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { mapsCode } from '@/shared/lib/vault-folder/project-vault-dir';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useMessageBox, type DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
@@ -27,13 +28,11 @@ import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { conceptNamesOf } from '../model/concept-names';
-import { conversationResourceKey } from '../model/conversation-resource';
 import { directConnection } from '../model/direct-connection';
 import { agentPanelStage, canSendDraft } from '../model/panel-stage';
 import { useComposerGrowth } from '../model/use-composer-growth';
 import { useBuildUnfinished } from '../model/build-unfinished';
 import { useConnectedCode } from '../model/use-connected-code';
-import { useConnectionConsent } from '../model/use-connection-consent';
 import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
@@ -49,7 +48,7 @@ import { AgentMetaDisclosure, type AgentMetaBranch } from './composer/AgentMetaD
  * width and parts, an identity block naming who answers and where what it reads goes, then the
  * conversation. It animates width only inside `<main>`'s flex row, so the map's shrink and the
  * panel's entry share one start and one curve. Closing cuts any call in flight, unless the panel is
- * only put away for another surface.
+ * only put away for another surface; leaving the page cuts nothing (`conversation-store.ts`).
  */
 export function VaultAgentPanel({
   open,
@@ -70,7 +69,7 @@ export function VaultAgentPanel({
   resizeHandle = null,
   takesFocusOnOpen = true,
   putAway = false,
-  onWaitingDraft,
+  draftStore,
 }: {
   open: boolean;
   onClose: () => void;
@@ -102,17 +101,16 @@ export function VaultAgentPanel({
   takesFocusOnOpen?: boolean;
   /** Closed only to make room for another surface; the answer being written keeps running. */
   putAway?: boolean;
-  /** What is written while nobody can answer, for the conversation that opens once an agent is ready. */
-  onWaitingDraft?: (text: string) => void;
+  /** The dock's unsent words, shared with the coding agent's panel: whichever of the two is open holds them. */
+  draftStore: DraftStore;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tWorkbench = useTranslations('analysisWorkbench');
   const tChat = useTranslations('acpChat');
   const tKinds = useTranslations('kinds');
   const navigate = useNavigate({ from: '/$locale' });
-  const [draft, setDraft] = useArrivalMemory(vaultPath && `${vaultPath}:direct-chat-draft`, '');
-  // A sentence the app seated is not the person's; what they typed ends with the app, also once this panel is left.
-  const [, setTyped] = useArrivalMemory(vaultPath && `${vaultPath}:direct-chat-typed`, false, (typed) => typed);
+  const { box, arrivals, setDraft, seat: seatRequest, takeBack } = useMessageBox({ draftStore, prefillRequest, shownAt: open ? vaultPath ?? '' : null });
+  const { draft } = box;
   const [moreOpen, setMoreOpen] = useState(false);
   // The two side branches open one at a time and collapse through `useHeldValue`.
   const [meta, setMeta] = useState<AgentMetaBranch | null>(null);
@@ -140,10 +138,6 @@ export function VaultAgentPanel({
 
   // A restored path without its manifest is not ready to send: the audit log would land in a hidden folder.
   const readableVaultPath = manifest ? vaultPath : null;
-  // Consent names a folder and a destination; another folder or connection asks again.
-  const consentKey = provider ? conversationResourceKey({ vaultPath: readableVaultPath, provider, localEndpoint }) : null;
-  const { accepted: scopeAccepted, accept: acceptScope } = useConnectionConsent(consentKey);
-
   const agent = useVaultAgent({
     provider,
     localEndpoint,
@@ -178,11 +172,18 @@ export function VaultAgentPanel({
   // The bridge lives in the installed app; a browser has no Build from code to offer.
   const canBuildFromCode = Boolean(readableVaultPath && provider && nativeInvoke());
 
-  const { stop } = agent;
+  const { stop, leaveOpen, scopeAccepted } = agent;
   const putAwayRef = useLatestRef(putAway);
+  // Only the person's own close ends the turn: a page that comes back draws its panel shut first.
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!open && !putAwayRef.current) stop();
-  }, [open, stop, putAwayRef]);
+    if (open) leaveOpen(true);
+    else if (wasOpenRef.current && !putAwayRef.current) {
+      stop();
+      leaveOpen(false);
+    }
+    wasOpenRef.current = open;
+  }, [open, stop, leaveOpen, putAwayRef]);
 
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);
   useEffect(() => {
@@ -200,7 +201,7 @@ export function VaultAgentPanel({
   const appliedTally = agent.sessionSummary.concepts + agent.sessionSummary.relations;
   useRecentChanges({ open, vaultPath: readableVaultPath, appliedTally, setRecentChanges });
 
-  const prefill = useDraftSeating({ inputRef, draft, setDraft, prefillRequest });
+  const prefill = useDraftSeating({ inputRef, seat: seatRequest, arrivals });
 
   const { composerHidesTop, setComposerHidesTop } = useComposerGrowth({
     inputRef,
@@ -217,14 +218,7 @@ export function VaultAgentPanel({
   const applying = agent.approval?.status === 'applying';
   const stage = agentPanelStage({ vaultPath: readableVaultPath, provider, scopeAccepted });
   const waitsForAnswerer = stage.kind === 'no-key';
-  const toldWaitingRef = useRef(false);
-  useEffect(() => {
-    // An empty box says nothing until it has said something, or opening it would erase a kept draft.
-    if (!waitsForAnswerer || (draft === '' && !toldWaitingRef.current)) return;
-    toldWaitingRef.current = true;
-    onWaitingDraft?.(draft);
-  }, [draft, onWaitingDraft, waitsForAnswerer]);
-  const canSend = canSendDraft({ stage, running: agent.running, applying, draft });
+  const canSend = canSendDraft({ stage, running: agent.running, applying, folderBusy: agent.folderBusy !== null, draft });
 
   // Computed locally, with the To-do queue's judgement; no model is called.
   const firstWordsChips = useMemo(
@@ -272,7 +266,6 @@ export function VaultAgentPanel({
     const text = draft.trim();
     // The bubble sits down in the frame Send was pressed; the network is not waited on.
     setDraft('');
-    setTyped(false);
     transcriptFollow.follow();
     void agent.send(text);
   }
@@ -395,9 +388,7 @@ export function VaultAgentPanel({
                 focusInputWhenSettledRef.current = true;
               }}
               answererSelect={answererSelect}
-              onAcceptScope={() => {
-                if (consentKey) acceptScope(consentKey);
-              }}
+              onAcceptScope={agent.acceptScope}
               onOpenFolder={onOpenFolder}
               onClose={onClose}
             />
@@ -408,10 +399,18 @@ export function VaultAgentPanel({
               inputRef={inputRef}
               mirrorRef={mirrorRef}
               draft={draft}
-              onDraftChange={(text) => {
-                setDraft(text);
-                setTyped(text.trim() !== '');
-              }}
+              onDraftChange={setDraft}
+              aside={(
+                <WordsAside
+                  words={box.aside}
+                  label={tChat('wordsAside.label')}
+                  addLabel={tChat('wordsAside.add')}
+                  onAdd={() => {
+                    takeBack();
+                    inputRef.current?.focus();
+                  }}
+                />
+              )}
               hidesTop={composerHidesTop}
               onHidesTopChange={setComposerHidesTop}
               subject={subjectTitle}

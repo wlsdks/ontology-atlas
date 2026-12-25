@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 import {
   searchVectors,
   warmVectors,

@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::Observed;
-use super::attribute::{ToolGroup, deepest_worktree, group_for};
+use super::attribute::{ToolGroup, group_for};
 use super::folders::{FILE_NAME_MAX, FolderNames};
 use super::holder::{Holder, agent_of};
 use super::programs::shown_name;
@@ -31,15 +31,6 @@ pub(crate) enum PortHolder {
     /// Part of macOS itself.
     Macos,
     Outside,
-}
-
-/// Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
-/// keep their id from sample to sample; anything else about the process stays in Rust.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ServerStopOffer {
-    pub(crate) id: u64,
 }
 
 /// Processes that share a row started no further apart than this.
@@ -68,8 +59,8 @@ pub(crate) struct PortRow {
     pub(crate) started_at: Option<i64>,
     /// Its processes' own memory; none when not read of each.
     pub(crate) memory_bytes: Option<u64>,
-    /// None: no Stop for this one.
-    pub(crate) stop: Option<ServerStopOffer>,
+    /// The process a stop names, with the start and the ports of this row; none: no Stop for it.
+    pub(crate) stop_pid: Option<u32>,
 }
 
 /// Whether process `pid`, listening on exactly `ports` under session `session_pid`, may be stopped.
@@ -154,11 +145,7 @@ impl Server<'_, '_> {
             Holder::Outside => PortHolder::Outside,
             Holder::Unsent => {
                 let agents_folder = self.unsent_agent.and_then(|agent| load.folder(agent));
-                // Without a worktree to hold it against, no folder is known to lie outside.
-                let is_outside = !names.worktrees.is_empty()
-                    && agents_folder
-                        .is_some_and(|folder| deepest_worktree(folder, names.worktrees).is_none());
-                if is_outside {
+                if agents_folder.is_some_and(|folder| names.is_outside(folder)) {
                     PortHolder::OutsideAgent
                 } else {
                     PortHolder::Agent
@@ -166,6 +153,20 @@ impl Server<'_, '_> {
             }
         }
     }
+}
+
+/// Whether ending `server` frees its ports, when `sharing` are the others of its holder that listen on
+/// one: only what runs below it may. O(sharing × ancestor chain).
+pub(in crate::work_status) fn frees_its_ports<'a>(
+    server: &ProcessFacts,
+    mut sharing: impl Iterator<Item = &'a ProcessFacts>,
+    by_pid: &HashMap<u32, &ProcessFacts>,
+) -> bool {
+    sharing.all(|other| {
+        self_and_ancestors(other, by_pid)
+            .skip(1)
+            .any(|above| above.pid == server.pid)
+    })
 }
 
 /// Every server but the agent programs themselves. A port a process shares with one above it, under
@@ -181,7 +182,7 @@ pub(super) fn servers<'a, 'b>(
     }
     let listeners: Vec<(&Observed<'_>, BTreeSet<u16>)> = observed
         .iter()
-        .filter(|process| !is_agents_own(process, by_pid, acp_pids))
+        .filter(|process| !is_agents_own(process.fact, by_pid, acp_pids))
         .filter_map(|process| {
             let ports: BTreeSet<u16> = process.load.ports.iter().flatten().copied().collect();
             (!ports.is_empty()).then_some((process, ports))
@@ -210,7 +211,8 @@ pub(super) fn servers<'a, 'b>(
                     .any(|(other, theirs)| theirs.contains(port) && is_above(other, process))
             })
             .collect();
-        let is_alone_on_its_ports = sharers.iter().all(|(other, _)| is_above(process, other));
+        let sharing = sharers.iter().map(|(other, _)| other.fact);
+        let is_alone_on_its_ports = frees_its_ports(process.fact, sharing, by_pid);
         (!own.is_empty()).then(|| Server {
             process,
             ports: own,
@@ -245,12 +247,12 @@ fn by_row<'s, 'a, 'b>(
     rows
 }
 
-/// The rows by their lowest port. `offer` is asked only about a session's server that is alone on
+/// The rows by their lowest port. `may_stop` is asked only about a session's server that is alone on
 /// its ports. O(servers² × folder depth).
 pub(super) fn port_rows(
     servers: &[Server<'_, '_>],
     facts: &ServerFacts<'_>,
-    mut offer: impl FnMut(StopQuestion<'_>) -> Option<ServerStopOffer>,
+    may_stop: impl Fn(&StopQuestion<'_>) -> bool,
 ) -> Vec<PortRow> {
     let names = facts.names;
     let mut rows: Vec<(Option<&Path>, PortRow)> = by_row(servers, facts)
@@ -260,16 +262,16 @@ pub(super) fn port_rows(
             let process = server.process;
             let folder = server.folder(facts.load);
             let holder = server.holder(facts);
-            let stop = match holder {
-                PortHolder::Session { pid } if server.is_alone_on_its_ports => {
-                    offer(StopQuestion {
-                        session_pid: pid,
-                        pid: process.fact.pid,
-                        ports: &server.ports,
-                    })
-                }
+            let stop_pid = match holder {
+                PortHolder::Session { pid } if server.is_alone_on_its_ports => Some(StopQuestion {
+                    session_pid: pid,
+                    pid: process.fact.pid,
+                    ports: &server.ports,
+                }),
                 _ => None,
-            };
+            }
+            .filter(&may_stop)
+            .map(|question| question.pid);
             let kind = server.kind();
             let ports: BTreeSet<u16> = sharers
                 .iter()
@@ -292,7 +294,7 @@ pub(super) fn port_rows(
                     .iter()
                     .map(|server| server.process.load.memory_bytes)
                     .sum(),
-                stop,
+                stop_pid,
             };
             Some((folder, row))
         })
@@ -341,11 +343,11 @@ fn reads_as(
 }
 
 /// The agent program or the Atlas conversation's adapter itself, not what it runs.
-fn is_agents_own(
-    process: &Observed<'_>,
+pub(in crate::work_status) fn is_agents_own(
+    process: &ProcessFacts,
     by_pid: &HashMap<u32, &ProcessFacts>,
     acp_pids: &[u32],
 ) -> bool {
-    group_for(&process.fact.name, process.fact.tool) == ToolGroup::Agent
-        || agent_of(process.fact, by_pid, acp_pids) == Some(process.fact.pid)
+    group_for(&process.name, process.tool) == ToolGroup::Agent
+        || agent_of(process, by_pid, acp_pids) == Some(process.pid)
 }

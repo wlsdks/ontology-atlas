@@ -2,7 +2,6 @@ import type {
   FixRecord,
   FixVerdict,
   PlaceId,
-  WorkaroundPlace,
   WorkaroundReport,
   WorkaroundShape,
   WorkaroundWeek,
@@ -29,6 +28,10 @@ export interface FixRunView {
   reason?: string;
   /** Atlas's judgment (`result`). */
   verdict?: FixVerdict;
+  /** Sent back, it could not be: Atlas has no task to give a new conversation (`result`). */
+  isTaskLost?: boolean;
+  /** Its conversation can be opened: this app session holds one. */
+  hasConversation?: boolean;
 }
 
 /** The number of places the list and the map number. */
@@ -40,7 +43,8 @@ export interface LensRow {
   conceptId: string | null;
   folder: string;
   count: number;
-  rank: number;
+  /** Its number among the first five; null for a place after them. */
+  rank: number | null;
   /** Growth over eight weeks; null when the place did not grow or the history is shorter. */
   growth: number | null;
 }
@@ -49,18 +53,16 @@ export function placeOfId(id: PlaceId): { conceptId: string | null; folder: stri
   return id.startsWith('concept:') ? { conceptId: id.slice('concept:'.length), folder: '' } : { conceptId: null, folder: id.slice('folder:'.length) };
 }
 
-/** Today's ranked places, in Rust's order. */
+/** Every place counted today, the ranked first, in Rust's order. */
 export function rowsNow(report: WorkaroundReport): LensRow[] {
-  return report.places
-    .filter((place): place is WorkaroundPlace & { rank: NonNullable<WorkaroundPlace['rank']> } => place.rank !== null)
-    .map((place) => ({
-      id: place.id,
-      conceptId: place.conceptId,
-      folder: place.folder,
-      count: place.count,
-      rank: place.rank,
-      growth: place.countEightWeeksAgo !== null && place.count > place.countEightWeeksAgo ? place.count - place.countEightWeeksAgo : null,
-    }));
+  return report.places.map((place) => ({
+    id: place.id,
+    conceptId: place.conceptId,
+    folder: place.folder,
+    count: place.count,
+    rank: place.rank,
+    growth: place.countEightWeeksAgo !== null && place.count > place.countEightWeeksAgo ? place.count - place.countEightWeeksAgo : null,
+  }));
 }
 
 /**
@@ -81,10 +83,9 @@ export function rowsOfWeek(report: WorkaroundReport, week: WorkaroundWeek): Lens
   return (Object.entries(week.byPlace) as [PlaceId, number][])
     .filter(([, count]) => count > 0)
     .sort(byRank)
-    .slice(0, RANKED)
     .map(([id, count], index) => {
       const place = placeOfId(id);
-      return { id, ...place, folder: place.folder || folderOf.get(id) || '', count, rank: index + 1, growth: null };
+      return { id, ...place, folder: place.folder || folderOf.get(id) || '', count, rank: index < RANKED ? index + 1 : null, growth: null };
     });
 }
 
@@ -147,17 +148,43 @@ export type FixState =
 
 export function fixStateOf(placeId: PlaceId, fixes: readonly FixRecord[], runs: readonly FixRunView[]): FixState {
   const run = runs.find((candidate) => candidate.placeId === placeId) ?? null;
-  const fix = fixes.find((candidate) => candidate.placeId === placeId) ?? null;
+  const ofThePlace = fixes.filter((candidate) => candidate.placeId === placeId);
+  const ofState = (wanted: FixRecord['state']) => ofThePlace.find(({ state }) => state === wanted);
+  // One that stopped or lost its worktree never hides a fix that is under way or merged.
+  const fix = ofState('starting') ?? ofState('open') ?? ofState('merged') ?? ofThePlace[0] ?? null;
   if (run) return { kind: 'run', run, fix: fix && fix.branch === run.branch ? fix : null };
   if (fix) return { kind: 'record', fix };
   return { kind: 'none' };
 }
 
-/** The verdict a fix shows: the run's while it is held in memory, else the one Rust listed. */
+const NOT_HELD: FixVerdict = { kind: 'notRun', reason: 'restarted' };
+
+/**
+ * The verdict a fix shows: the run's while it is held in memory, else the one Rust listed. Without
+ * either nobody is at work on it, whatever Git still holds of it.
+ */
 export function verdictOf(state: FixState): FixVerdict | null {
   if (state.kind === 'run') return state.run.phase === 'result' ? (state.run.verdict ?? state.fix?.verdict ?? null) : null;
-  if (state.kind === 'record') return state.fix.verdict;
+  if (state.kind === 'record') return state.fix.verdict ?? (state.fix.state === 'open' ? NOT_HELD : null);
   return null;
+}
+
+/** What the list says of a place's fix in a word or two; the inspector says it in full. */
+export type FixMark = 'working' | 'checking' | 'waitingMerge' | 'merged' | 'notCounted' | 'notCountedYet' | 'stopped' | 'notStarted' | 'worktreeGone';
+
+const MARK_OF_PHASE = { working: 'working', checking: 'checking', stopped: 'stopped', startFailed: 'notStarted' } as const;
+
+export function fixMarkOf(state: FixState): FixMark | null {
+  if (state.kind === 'none') return null;
+  if (state.kind === 'run' && state.run.phase !== 'result') return MARK_OF_PHASE[state.run.phase];
+  if (state.fix?.state === 'merged') return 'merged';
+  const verdict = verdictOf(state);
+  if (state.fix?.state === 'worktreeGone' || verdict?.kind === 'worktreeGone') return 'worktreeGone';
+  if (state.fix?.state === 'startStopped') return 'notStarted';
+  // Atlas is starting it: nobody has judged anything yet.
+  if (verdict === null) return 'working';
+  if (verdict.kind === 'fixed') return 'waitingMerge';
+  return verdict.kind === 'notRun' ? 'notCountedYet' : 'notCounted';
 }
 
 /** The workarounds counted fixed and still waiting to merge, for this week's cell. */

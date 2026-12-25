@@ -6,7 +6,7 @@ import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-requ
 import { foldedSegment, PATH_SEPARATOR, segmentsBelow } from './path-below';
 
 /** The folder whose documents the crate judges; a vault of any kind may hold it. */
-export const ORGANIZATION_FOLDER = 'organization';
+const ORGANIZATION_FOLDER = 'organization';
 
 /** The folder of the documents drafted from it; the crate judges a file directly inside it. */
 export const DELIVERABLES_FOLDER = 'deliverables';

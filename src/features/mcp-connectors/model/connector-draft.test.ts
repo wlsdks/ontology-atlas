@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deserializeConnectorState, INSTALL_LINK_ORIGIN, serializeConnectorState } from '@/shared/lib/connectors/connector-record';
+import { INSTALL_LINK_ORIGIN } from '@/shared/lib/connectors/connector-record';
 import type { DiscoveredConnector } from '@/shared/lib/connectors/tauri-connectors';
 
 import {
@@ -55,7 +55,7 @@ describe('buildDraftRecord', () => {
       variables: [
         { name: 'PLAIN', value: 'visible', secret: false },
         { name: 'CHOSEN', value: 'hidden-1', secret: true },
-        { name: 'NOTION_TOKEN', value: 'hidden-2', secret: false },
+        { name: 'NOTION_TOKEN', value: 'hidden-2', secret: true },
         { name: '  ', value: 'orphan', secret: false },
       ],
     });
@@ -75,7 +75,6 @@ describe('a draft a link filled in', () => {
     expect(prefill.fromLink).toBe(true);
     const { connector } = draftForWrite(buildDraftRecord({ ...prefill, name: 'renamed', args: 'other' }), prefill.variables, 'real');
     expect(connector.origin).toBe(INSTALL_LINK_ORIGIN);
-    expect(deserializeConnectorState(serializeConnectorState({ connectors: [connector] })).connectors[0].origin).toBe(INSTALL_LINK_ORIGIN);
   });
 
   it('is not claimed for a server typed by hand', () => {
@@ -93,11 +92,12 @@ describe('recordFromDiscovered', () => {
     command: 'npx',
     args: ['-y', 'notion-mcp'],
     url: null,
+    secretKeys: ['NOTION_TOKEN'],
     envKeys: ['NOTION_TOKEN', 'REGION'],
     headerKeys: [],
   };
 
-  it('gives a credential-shaped name a keychain reference and never a value', () => {
+  it('gives what Rust calls a secret a keychain reference and never a value', () => {
     const record = recordFromDiscovered(found, 'abc');
     expect(record.env).toEqual([
       { name: 'NOTION_TOKEN', secretRef: 'connector:abc:NOTION_TOKEN' },
@@ -148,7 +148,7 @@ describe('draftForWrite', () => {
 });
 
 describe('prefillFromRecord', () => {
-  it('never carries a value into the form and marks references and credential names secret', () => {
+  it('never carries a value into the form and marks what points at the keychain secret', () => {
     const prefill = prefillFromRecord({
       id: 'x',
       name: 'n',
@@ -158,14 +158,12 @@ describe('prefillFromRecord', () => {
       env: [],
       headers: [
         { name: 'X-Ref', secretRef: 'connector:x:X-Ref' },
-        { name: 'Authorization', value: 'Bearer abc' },
         { name: 'X-Team', value: 'a' },
       ],
       enabled: false,
     });
     expect(prefill.variables).toEqual([
       { name: 'X-Ref', value: '', secret: true },
-      { name: 'Authorization', value: '', secret: true },
       { name: 'X-Team', value: '', secret: false },
     ]);
   });

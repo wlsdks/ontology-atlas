@@ -223,10 +223,8 @@ export interface MeetingPerson {
   promised: MeetingPromise[];
   owed: MeetingPromise[];
   saidAbout: MeetingSaidAbout[];
-  /** Newest first, five utterances at most. */
+  /** Newest first. */
   lastWord: MeetingWord[];
-  /** The utterances after the first five. */
-  lastWordMore: number;
 }
 
 export interface MeetingBrief {

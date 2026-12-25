@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import {

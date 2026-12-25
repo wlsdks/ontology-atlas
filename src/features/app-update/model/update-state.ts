@@ -1,4 +1,4 @@
-import { gitHostPlatformFrom } from '@/shared/lib/git/git-install-guide';
+import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
 
 /** Pure, so the rules of when to speak up are testable. The user did not ask, so it is easy to dismiss and the dismissal is remembered. */
@@ -108,12 +108,12 @@ export function isAutomaticCheckDue({ now, lastSuccessAt, lastAttemptAt, consecu
 
 /** The update feed serves macOS and Linux builds; on Windows every automatic request would be refused. */
 export function feedServesPlatform(platformOrUserAgent: string): boolean {
-  return gitHostPlatformFrom(platformOrUserAgent) !== 'windows';
+  return hostPlatformFrom(platformOrUserAgent) !== 'windows';
 }
 
 /** Whether this is a Linux build, the only one whose install target Rust is asked for. */
 export function isLinuxPlatform(platformOrUserAgent: string): boolean {
-  return gitHostPlatformFrom(platformOrUserAgent) === 'linux';
+  return hostPlatformFrom(platformOrUserAgent) === 'linux';
 }
 
 /**

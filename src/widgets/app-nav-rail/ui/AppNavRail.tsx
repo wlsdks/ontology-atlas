@@ -8,8 +8,16 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
-import { DESTINATION_ADDRESS, RAIL_ORDER, railGroupStarts } from "@/shared/config/destinations";
-import { DESTINATION_ICON } from "@/shared/config/destination-icon";
+import {
+  DESTINATION_ADDRESS,
+  DESTINATION_ICON,
+  RAIL_ORDER,
+  destinationHint,
+  destinationName,
+  railGroupStarts,
+  type BadgedDestinationId,
+  type RailDestinationId,
+} from "@/shared/config/destinations";
 import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { cn } from "@/shared/lib/cn";
 import { useSlidingIndicator } from "@/shared/motion/use-sliding-indicator";
@@ -20,7 +28,7 @@ import {
   withRouteFocus,
   rememberRouteFocusIntent,
 } from "@/shared/ui/routing/route-focus-manager";
-import { resolveActiveNavRailItem, type AppNavRailItemId } from "../lib/resolve-active-item";
+import { resolveActiveNavRailItem } from "../lib/resolve-active-item";
 import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 
 /** The runtime never changes after load, so subscribing is a formality — a no-op. */
@@ -34,11 +42,6 @@ import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-addre
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
-
-/** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
-const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "architecture", "library", "forYou", "workStatus", "changes", "git", "agents",
-]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
 const RAIL_HINT_DELAY_MS = 500;
@@ -62,7 +65,7 @@ export interface AppNavRailProps {
    * a count once they finished and nobody has read them.
    */
   workRuns?: readonly RailWorkRun[];
-  visibleDestinations?: ReadonlySet<AppNavRailItemId> | null;
+  visibleDestinations?: ReadonlySet<RailDestinationId> | null;
   className?: string;
 }
 
@@ -78,17 +81,14 @@ export type RailWorkRun =
    * `fraction` (0–1) where the run counts against a known total; without it the arc turns.
    * `percent` is the whole percent the run's own card states, so the rail's name says the same.
    */
-  | { destination: AppNavRailItemId; state: "running"; fraction?: number; percent?: number }
-  | { destination: AppNavRailItemId; state: "waiting"; finished: number }
-  | { destination: AppNavRailItemId; state: "finished"; count: number };
+  | { destination: RailDestinationId; state: "running"; fraction?: number; percent?: number }
+  | { destination: RailDestinationId; state: "waiting"; finished: number }
+  | { destination: RailDestinationId; state: "finished"; count: number };
 
-interface RailDestination {
-  id: AppNavRailItemId;
-  address: AppAddress;
-  label: string;
-  badgeCount?: number;
+interface RailBadge {
+  count: number;
   /** Read out after the label in place of the bare digit, for a count whose meaning the digit does not say. */
-  badgeLabel?: string;
+  spoken?: string;
 }
 
 function rememberRailRouteFocus(
@@ -143,7 +143,7 @@ export function AppNavRail({
   const mapEntryPending = useMapNavigationPending() !== null;
   // The mark moves at the press, while the pane still fades: the route changes only once it has.
   const crossfadeTarget = useCrossfadeTarget();
-  const shownActiveId: AppNavRailItemId | null = mapEntryPending
+  const shownActiveId: RailDestinationId | null = mapEntryPending
     ? "map"
     : crossfadeTarget === null ? activeId : resolveActiveNavRailItem(stripLocalePrefix(crossfadeTarget.split(/[?#]/, 1)[0]!));
 
@@ -152,48 +152,17 @@ export function AppNavRail({
     "surface-y",
   );
 
-  // Addresses come from `shared/config/destinations` so keyboard navigation and the shortcut sheet
-  // share them; the order is `RAIL_ORDER`.
-  const byId: Partial<Record<AppNavRailItemId, RailDestination>> = {
-    // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
-    today: { id: "today", address: DESTINATION_ADDRESS.today, label: t("today") },
-    organizationMap: { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map") },
-    flow: { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow") },
-    organization: { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },
-    measures: { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
-    deliverables: { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
-    map: { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
-    changes: { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
-    library: { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
-    automations: { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
-    agents: {
-      id: "agents",
-      address: DESTINATION_ADDRESS.agents,
-      label: t("agents"),
-      badgeCount: agentsNoticeCount,
-    },
-    architecture: {
-      id: "architecture",
-      // Harness decides where it lands: the tab left open, or its arrival rule.
-      address: DESTINATION_ADDRESS.architecture,
-      label: t("architecture"),
-    },
-    git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
-    forYou: {
-      id: "forYou",
-      address: DESTINATION_ADDRESS.forYou,
-      label: t("forYou"),
-      badgeCount: waitingCount,
-      badgeLabel: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined,
-    },
-    workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
+  // What each counting tile counts; a destination declared with a badge and missing here does not compile.
+  const badges: Record<BadgedDestinationId, RailBadge> = {
+    agents: { count: agentsNoticeCount },
+    git: { count: gitDirtyCount },
+    forYou: { count: waitingCount, spoken: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined },
   };
-  const destinations = RAIL_ORDER.flatMap((id) => {
-    const destination = byId[id];
-    return destination && (!visibleDestinations || visibleDestinations.has(id)) ? [destination] : [];
-  });
+  const badgeOf: Partial<Record<RailDestinationId, RailBadge>> = badges;
+  const contextAddressOf: Partial<Record<RailDestinationId, AppAddress>> = { map: contextAddresses?.map, library: contextAddresses?.docs };
+  const destinations = RAIL_ORDER.filter((id) => !visibleDestinations || visibleDestinations.has(id));
   // A gap opens where the group changes, never before the first tile.
-  const groupStarts = railGroupStarts(destinations.map(({ id }) => id));
+  const groupStarts = railGroupStarts(destinations);
 
   return (
     <aside
@@ -239,11 +208,13 @@ export function AppNavRail({
             className="motion-indicator z-0 rounded-card bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
             style={indicatorStyle ?? { opacity: 0 }}
           />
-          {destinations.map(({ id, address, label, badgeCount: ownBadge, badgeLabel }, index) => {
+          {destinations.map((id, index) => {
+            const address = contextAddressOf[id] ?? DESTINATION_ADDRESS[id];
+            const label = t(destinationName(id));
             const isActive = activeId === id;
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
-            const badgeCount = run?.state === "finished" ? run.count : ownBadge;
-            const badgeSpoken = run ? undefined : badgeLabel;
+            const badgeCount = run?.state === "finished" ? run.count : badgeOf[id]?.count;
+            const badgeSpoken = run ? undefined : badgeOf[id]?.spoken;
             const runName = run?.state === "running"
               ? run.fraction === undefined
                 ? tWork("railRunning", { destination: label })
@@ -257,7 +228,8 @@ export function AppNavRail({
                   : undefined;
             const isShownActive = shownActiveId === id;
             const surfacePath = screenPathOf(address);
-            const hint = RAIL_HINT_IDS.has(id) ? t(`hints.${id}`) : null;
+            const hintKey = destinationHint(id);
+            const hint = hintKey && t(hintKey);
             const link = (
                 <Link
                   {...withRouteFocus(address)}
@@ -342,7 +314,7 @@ export function AppNavRail({
                     className={cn(
                       // Leading named explicitly: an arbitrary-length size does not bring its ramp
                       // leading.
-                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-[color,font-weight] duration-[var(--motion-base)] ease-[var(--motion-ease)]",
+                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
                         ? "font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
                         : "text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)]",
@@ -399,7 +371,7 @@ export function AppNavRail({
  * quarter arc turns. A run waiting on a person holds the arc where it is and goes on from there
  * once answered.
  */
-function RunRing({ id, fraction, still = false }: { id: AppNavRailItemId; fraction?: number; still?: boolean }) {
+function RunRing({ id, fraction, still = false }: { id: RailDestinationId; fraction?: number; still?: boolean }) {
   const counted = fraction !== undefined;
   const place = "pointer-events-none absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 overflow-visible";
   const held = still && "[animation-play-state:paused]";

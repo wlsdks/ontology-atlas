@@ -14,6 +14,8 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /** The file as the page writes it. Rust reads it back (`src-tauri/crates/vault-records/src/heartbeat.rs`), and the MCP server the agent's name and the press. */
 interface WrittenHeartbeat {
+  /** The turn is this app's own, so none of it goes on once the app has closed. */
+  byAtlas: true;
   agent: string;
   state: AcpTurnActivity["state"];
   focus: { summary: string | null; ontologySlug: string | null; files: string[] };
@@ -49,6 +51,7 @@ export function buildAcpTurnHeartbeat({
 }): WrittenHeartbeat {
   return {
     ...(mapAnalysisId ? { mapAnalysis: { id: mapAnalysisId, until: new Date(at.getTime() + PRESS_ANALYSIS_HOLD_MS).toISOString() } } : {}),
+    byAtlas: true,
     agent,
     state: activity.state,
     focus: {

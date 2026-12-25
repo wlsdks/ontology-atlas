@@ -1,12 +1,14 @@
 //! Taking a file out of its place and putting one in, so that what is replaced is exactly what was
-//! looked at: a rename takes the file whole, whatever was written to it until then, and nothing is
-//! ever written over a file that appeared in the meantime.
+//! looked at: a rename takes the file whole, whatever was written to it until then, and what Atlas
+//! puts in is never written over a file that appeared in the meantime. Git is not so careful where
+//! it still writes itself: a link that Discard brings back, a chosen side and an abort.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use act_door::Turn;
 use confined_files::next_unguessable_temporary_name;
 
 use super::{Act, Left, Standing};
@@ -41,6 +43,12 @@ const IN_USE: &str = "in-use";
 /// Atlas knows where it was.
 const FILES: &str = "file";
 
+/// What the act put in the file's place, as [`Left::Something`] tells it. It is on the disk before
+/// the act writes, so nothing else that a later run of Atlas finds there is taken for it.
+const WRITTEN: &str = "written";
+/// No telling is longer.
+const LONGEST_TELLING: u64 = 256;
+
 /// A file out of its place, in the Git folder of its worktree: a rename, so a Git folder on another
 /// disk is an error and nothing changed. Dropped before the act is over, it goes back. Should Atlas
 /// end first, [`Aside::unfinished`] finds it whole.
@@ -58,7 +66,12 @@ pub(in super::super) struct Aside {
 
 impl Aside {
     /// Takes the file at `path` out of its place for `act`.
-    pub(in super::super) fn take(repo_root: &Path, path: &str, act: Act) -> io::Result<Self> {
+    pub(in super::super) fn take(
+        _turn: &Turn,
+        repo_root: &Path,
+        path: &str,
+        act: Act,
+    ) -> io::Result<Self> {
         let id = uuid::Uuid::new_v4().simple();
         let folder = found::git_dir(repo_root)?.join(format!("{FOLDER}{}-{id}", act.mark()));
         fs::create_dir(&folder)?;
@@ -134,6 +147,33 @@ impl Aside {
         self.act
     }
 
+    pub(super) fn note_written(&self, written: &Left) -> io::Result<()> {
+        let Left::Something(told) = written else {
+            return Ok(());
+        };
+        let mut note = fs::File::create_new(self.folder.join(WRITTEN))?;
+        note.write_all(told.as_bytes())?;
+        note.sync_all()?;
+        #[cfg(unix)]
+        fs::File::open(&self.folder)?.sync_all()?;
+        Ok(())
+    }
+
+    /// What Atlas noted that it was about to write; [`Left::Unknown`] where Git wrote it, or an
+    /// Atlas that kept no note.
+    pub(in super::super) fn written(&self) -> Left {
+        let place = self.folder.join(WRITTEN);
+        let is_file = fs::symlink_metadata(&place).is_ok_and(|found| found.is_file());
+        let told = is_file.then(|| {
+            let mut told = String::new();
+            let note = fs::File::open(&place)?;
+            note.take(LONGEST_TELLING).read_to_string(&mut told)?;
+            io::Result::Ok(told)
+        });
+        told.and_then(Result::ok)
+            .map_or(Left::Unknown, Left::Something)
+    }
+
     pub(in super::super) fn taken_at(&self) -> SystemTime {
         let about = self.in_use.as_ref().and_then(|file| file.metadata().ok());
         let written = about.and_then(|about| about.modified().ok());
@@ -196,6 +236,30 @@ pub(in super::super) fn on_another_disk(error: &io::Error) -> Option<String> {
     (error.kind() == io::ErrorKind::CrossesDevices).then(|| coded("git-other-disk", ""))
 }
 
+/// Whether the files of the repository lie on the disk of its Git folder, where [`Aside::take`] can
+/// move them.
+pub(in super::super) fn is_on_the_disk_of_git(repo_root: &Path) -> bool {
+    let Ok(git_dir) = found::git_dir(repo_root) else {
+        return true;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let disk = |folder: &Path| fs::metadata(folder).map(|about| about.dev()).ok();
+        disk(&git_dir) == disk(repo_root)
+    }
+    #[cfg(not(unix))]
+    {
+        let disk = |folder: &Path| {
+            let real = crate::verbatim::canonicalize(folder).ok()?;
+            real.components()
+                .next()
+                .map(|part| part.as_os_str().to_owned())
+        };
+        disk(&git_dir) == disk(repo_root)
+    }
+}
+
 fn lock_folder(folder: &Path, repo_root: &Path) -> io::Result<fs::File> {
     let mut in_use = fs::File::create_new(folder.join(IN_USE))?;
     in_use.write_all(&bytes_of(repo_root.as_os_str()))?;
@@ -240,6 +304,42 @@ impl Ready {
             }
         }
         Ok(Some(ready))
+    }
+
+    /// Holds `bytes`, with the permissions that a new file gets here, as Git gives them.
+    pub(super) fn with_text(place: &Path, bytes: &[u8], can_run: bool) -> io::Result<Self> {
+        let name = place.file_name().unwrap_or_default().to_string_lossy();
+        let ready = Self {
+            file: place.with_file_name(next_unguessable_temporary_name(&name)),
+            is_placed: false,
+        };
+        if let Some(folder) = place.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let mut options = fs::File::options();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, if can_run { 0o777 } else { 0o666 });
+        #[cfg(not(unix))]
+        let _ = can_run;
+        let mut file = options.open(&ready.file)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        Ok(ready)
+    }
+
+    /// What it will be in its place.
+    pub(super) fn left(&self, repo_root: &Path) -> Left {
+        let path = self.file.strip_prefix(repo_root).ok();
+        path.and_then(Path::to_str)
+            .map_or(Left::Unknown, |path| Left::read(repo_root, path))
+    }
+
+    /// Over the file that stands there, in one step.
+    pub(super) fn replace(mut self, place: &Path) -> io::Result<()> {
+        fs::rename(&self.file, place)?;
+        self.is_placed = true;
+        Ok(())
     }
 
     pub(super) fn place(mut self, place: &Path) -> io::Result<()> {

@@ -5,10 +5,8 @@
 use std::path::Path;
 use std::process::Command;
 #[cfg(target_os = "macos")]
-use std::{
-    process::Stdio,
-    time::{Duration, Instant},
-};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use machine_calls::process_key::ProcessKey;
@@ -27,7 +25,6 @@ use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
 use crate::work_status::running::Running;
-use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;
 use crate::work_status::{
     agents_for_git, work_status_set_agent_sessions_read, work_status_set_file_pulse,
@@ -247,6 +244,96 @@ fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
     assert_eq!(computer.listings(), 1, "the second ask shared the table");
 }
 
+/// The trees Claude Code and Codex make under Atlas, as `ps` shows them: a command leads a session
+/// of its own right under the agent program, and an MCP server's own helper does so under that server.
+#[test]
+fn an_agent_left_something_running_only_while_a_command_it_started_runs() {
+    let work = Path::new("/work");
+    let claude = |command: bool| {
+        let mut tree = vec![
+            process(77, 30, "node", work),
+            process(78, 77, "claude", work),
+            process(81, 78, "node", work),
+            process(82, 81, "node", work),
+            process(83, 78, "caffeinate", work),
+        ];
+        if command {
+            tree.extend([process(79, 78, "zsh", work), process(80, 79, "node", work)]);
+        }
+        let computer = ScriptedProcesses::running(PERSON, tree);
+        for leader in [79, 82] {
+            computer.starts_a_session(leader);
+        }
+        computer
+    };
+    let codex = {
+        let tree = vec![
+            process(77, 30, "node", work),
+            process(78, 77, "codex", work),
+            process(79, 78, "python3", work),
+        ];
+        let computer = ScriptedProcesses::running(PERSON, tree);
+        computer.starts_a_session(79);
+        computer
+    };
+    let left = |computer: ScriptedProcesses, agent_pid: u32| {
+        let reads = Reads::open_on(computer);
+        let sessions = reads.app.state::<AcpSessions>();
+        sessions
+            .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
+            .expect("registers");
+        let input = json!({ "agentPid": agent_pid });
+        reads.answer("work_status_left_running", &input)
+    };
+    assert_eq!(left(claude(true), 77), json!(true));
+    assert_eq!(left(codex, 77), json!(true));
+    assert_eq!(
+        left(claude(false), 77),
+        json!(false),
+        "its MCP servers are no command"
+    );
+    assert_eq!(
+        left(claude(true), 78),
+        json!(false),
+        "no conversation here has this pid"
+    );
+    let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
+    assert_eq!(left(refusing, 77), Value::Null);
+}
+
+/// The page holds the agent's end for this answer, while the next agent may already work in the folder.
+#[test]
+fn a_computer_that_hangs_holds_the_end_of_an_agent_for_about_a_second() {
+    let work = Path::new("/work");
+    let computer = ScriptedProcesses::running(PERSON, vec![process(77, 30, "node", work)]);
+    let (ends, held) = std::sync::mpsc::channel::<()>();
+    computer.before_each_listing(move |_, _| {
+        let _ended = held.recv();
+    });
+    let reads = Reads::open_on(computer);
+    let sessions = reads.app.state::<AcpSessions>();
+    sessions
+        .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
+        .expect("registers");
+    let asked_at = Instant::now();
+    let asked = reads.catalogue.dispatch(
+        &MINT.caller(),
+        "work_status_left_running",
+        &json!({ "agentPid": 77 }),
+    );
+    let Ok(Dispatched::Pending(fetch)) = asked else {
+        panic!("it is a fetch");
+    };
+    let answer = reads.pool.block_on(fetch.run());
+    let waited = asked_at.elapsed();
+    drop(ends);
+    assert!(answer.is_err(), "nothing was read, so nothing is told");
+    assert!(
+        waited < Duration::from_millis(1_800),
+        "it waited {waited:?}"
+    );
+}
+
 /// The three operations of one beat, one after another: asks that overlap would share one listing
 /// with nothing kept between them. The two before the last read a few small files, far under the
 /// second a table is shared for.
@@ -352,10 +439,6 @@ fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
         if cfg!(target_os = "macos") {
             let load = ask("work_status_load", json!({}));
             assert!(load.is_null(), "load, switch {choice}");
-            assert!(
-                offers_of(reads.app.handle()).lock().is_empty(),
-                "[R-FACT-7] a folder is held for a read whose switch is {choice}"
-            );
         }
         assert_eq!(
             computer.listings(),
@@ -625,40 +708,6 @@ fn two_asks_for_load_at_once_are_both_answered_from_one_reading() {
         assert_eq!(answer["sessions"]["40"]["memoryBytes"], 7);
     }
     assert_eq!(computer.reads().computers, 1);
-}
-
-/// Off drops every offer: a stop pressed after it names nothing.
-#[cfg(target_os = "macos")]
-#[test]
-fn switching_load_off_drops_the_stops_it_offered() {
-    let folder = repository();
-    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
-    let computer = ScriptedProcesses::running(
-        501,
-        vec![
-            process(40, 1, "codex", &root),
-            process(41, 40, "zsh", &root),
-            process(42, 41, "node", &root),
-        ],
-    );
-    let what = ScriptedUse {
-        ports: Some(vec![5173]),
-        ..ScriptedUse::default()
-    };
-    computer.uses(42, what);
-    let reads = Reads::open_on(computer);
-    let shown = json!({ "sessionPids": [40] });
-    let ask = || reads.about(folder.path(), "work_status_load", &shown);
-    let offered = ask()["ports"][0]["stop"]["id"].as_u64().expect("a stop");
-    let offers = offers_of(reads.app.handle());
-    let is_held = || offers.lock().find(&root, offered, Instant::now()).is_some();
-    assert!(is_held());
-    reads.switch_load(true);
-    assert!(is_held(), "on again dropped a stop the page still shows");
-    reads.switch_load(false);
-    assert!(!is_held(), "[R-FACT-7] a stop outlived the switch");
-    reads.switch_load(true);
-    assert!(ask()["ports"][0]["stop"]["id"].as_u64() > Some(offered));
 }
 
 /// A stand-in session: this test binary copied under the name `claude`, so the kernel names it as

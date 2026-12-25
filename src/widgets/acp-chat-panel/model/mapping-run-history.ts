@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { titleWithoutRequest, type useAcpSession } from '@/features/acp-session';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** One past conversation as the agent's `session/list` names it. */
 type AcpSessionSummary = ReturnType<typeof useAcpSession>['sessions'][number];
@@ -147,6 +148,10 @@ function loadOpenings() {
   ]).then((catalogues) => {
     openings = catalogues.flatMap((catalogue) => runRequestOpenings(catalogue.default.suggest.mapArea));
     listeners.forEach((listener) => listener());
+  }).catch((error: unknown) => {
+    // The list reads without them, and the next time it opens asks again.
+    loading = null;
+    reportWebviewError('unhandledrejection', error);
   });
 }
 

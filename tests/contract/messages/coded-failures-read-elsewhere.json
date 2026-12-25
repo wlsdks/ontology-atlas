@@ -99,15 +99,6 @@
     ],
     "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
   },
-  "repository-unreadable": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src/entities/workarounds/model/use-workarounds-report.ts"
-      }
-    ],
-    "why": "Nothing was pressed: the Workarounds lens stops offering its count."
-  },
   "request-invalid": {
     "reader": "screen",
     "read": [
@@ -161,20 +152,6 @@
     ],
     "why": "The host mints it only for a JSON-RPC error the server raises before any handler runs (a malformed line, an unknown method, params that are not a call), and the held id was spent before the send: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
   },
-  "organization-file-changed": {
-    "reader": "screen",
-    "read": [
-      {
-        "file": "src/views/organization/ui/OrganizationPage.tsx",
-        "sentence": "organization.errors.fileChanged"
-      },
-      {
-        "file": "src/views/organization-map/model/hand-refusal.ts",
-        "sentence": "organization.map.hand.refusal.fileChanged"
-      }
-    ],
-    "why": "The folder moved under the write, so nothing was written: the page reads the folder again and asks again (OrganizationPage), and a hand write retries once before it says the folder changed."
-  },
   "organization-not-utf8": {
     "reader": "screen",
     "read": [
@@ -185,9 +162,13 @@
       {
         "file": "src/views/organization-map/model/hand-refusal.ts",
         "sentence": "organization.map.hand.refusal.general"
+      },
+      {
+        "file": "src/views/teach-ai/model/use-keep-rules.ts",
+        "sentence": "failures.organization-job-not-readable"
       }
     ],
-    "why": "The file is refused before any byte is written: the ruling screen names the reason, and a hand write says nothing was written."
+    "why": "The file is refused before any byte is written: the ruling screen names the reason, a hand write says nothing was written, and a taught job's file reads as any other that cannot be read."
   },
   "organization-not-a-document": {
     "reader": "screen",
@@ -398,5 +379,24 @@
       }
     ],
     "why": "The saved folder permissions could not be read, so the question cannot say what goes; the removal reads them again and says its own failure."
+  },
+  "cited-code-unreadable": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/change-briefing/ui/recheck/CitedEvidence.tsx",
+        "sentence": "changeBriefing.review.evidence.unread"
+      }
+    ],
+    "why": "Review asks its question all the same: the description and both answers stand, and only the line that counts the cited code says that Git could not read it."
+  },
+  "build-output-*": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/work_status/build_output.rs"
+      }
+    ],
+    "why": "One folder that stays or fails ends no press. Rust makes one ending of all of them, which build_output_read tells the page; the page draws that ending and none of these codes."
   }
 }

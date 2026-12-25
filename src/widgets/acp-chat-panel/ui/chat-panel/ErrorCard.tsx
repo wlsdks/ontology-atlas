@@ -8,10 +8,11 @@ import type { AuthRepair, readAcpTrouble } from '@/features/acp-session';
 import type { useAgentDoctor } from '@/features/acp-doctor';
 import { Chip } from '@/shared/ui';
 import { CHAT_ERROR_ACTIONS_CLASS, CHAT_ERROR_RAW_CLASS, ChatErrorCard, ChatErrorDetails } from '@/shared/ui/agent-dock/chat-error-card';
+import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { RETRY_CHIP_CLASS } from './chat-panel-class-names';
+import { RETRY_CHIP_CLASS } from '@/shared/ui/agent-dock/retry-chip-class';
 import type { ChatT } from './chat-panel-props';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 import { useSignInHolder, type ClaudeSignIn } from './use-claude-sign-in';
@@ -52,6 +53,7 @@ export function ErrorCard({
 }: ErrorCardProps) {
   const [pointerOnCard, setPointerOnCard] = useState(false);
   const [focusOnCard, setFocusOnCard] = useState(false);
+  const [choosingWay, setChoosingWay] = useState(false);
   const signInHolder = useSignInHolder(runtimeId, claudeSignIn !== null, pointerOnCard || focusOnCard);
   const signingIn = claudeSignIn?.running === true;
   const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, authTool: authRepair.tool, signInHolder, signingIn, failedAgain, begun });
@@ -75,8 +77,8 @@ export function ErrorCard({
       size="lg"
       tone="accent"
       data-testid="acp-chat-error-sign-in"
-      disabled={retryDisabled || claudeSignIn.running || doctor.scanning}
-      onClick={claudeSignIn.press}
+      disabled={retryDisabled || claudeSignIn.running || doctor.scanning || choosingWay}
+      onClick={() => setChoosingWay(true)}
       className={RETRY_CHIP_CLASS}
     >
       <LogIn size={ICON_SIZE.md} aria-hidden />
@@ -117,6 +119,15 @@ export function ErrorCard({
 
           {showDoctor && !signingIn ? doctor.scanButton : null}
         </div>
+        {claudeSignIn && choosingWay && !signingIn ? (
+          <SignInWays
+            disabled={retryDisabled || doctor.scanning}
+            onChoose={(way) => {
+              setChoosingWay(false);
+              claudeSignIn.press(way);
+            }}
+          />
+        ) : null}
         {showDoctor && !signingIn && doctor.resetNote ? (
           <p data-testid="agent-doctor-reset-note" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
             {doctor.resetNote}
@@ -153,7 +164,7 @@ export function ErrorCard({
   );
 }
 
-function CancelSignIn({ ending, onCancel }: { ending: boolean; onCancel: () => void }) {
+export function CancelSignIn({ ending, onCancel }: { ending: boolean; onCancel: () => void }) {
   const t = useTranslations('agentSetup.signIn');
   return (
     <Chip
@@ -172,7 +183,7 @@ function CancelSignIn({ ending, onCancel }: { ending: boolean; onCancel: () => v
   );
 }
 
-function SignInWaiting() {
+export function SignInWaiting() {
   const t = useTranslations('agentSetup.signIn');
   return (
     <p role="status" data-testid="acp-chat-sign-in-waiting" className="text-label leading-prose text-[color:var(--color-text-secondary)]">

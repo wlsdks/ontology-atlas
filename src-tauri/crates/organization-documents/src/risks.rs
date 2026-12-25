@@ -425,9 +425,10 @@ impl<'r, 'a> RiskReading<'r, 'a> {
         risks
     }
 
-    /// Each seat, in the folder's order, that decides [`ONE_SEAT_DECISIONS`] or more decisions
+    /// Each seat, in the folder's order, that alone decides [`ONE_SEAT_DECISIONS`] or more decisions
     /// or is the only grant of access to a system some work uses. Only roles are seats; a unit
-    /// deciding many things is not one person's desk. No next move is computed.
+    /// deciding many things is not one person's desk. All it alone holds is named, since that is what
+    /// stops with it. No next move is computed.
     fn one_seat(&self) -> Vec<Risk> {
         let reading = self.reading;
         let mut decides: BTreeMap<usize, Vec<&'a str>> = BTreeMap::new();
@@ -449,8 +450,9 @@ impl<'r, 'a> RiskReading<'r, 'a> {
             };
             match read.judgement.kind {
                 Some(DocumentType::Decision) => {
-                    for seat in seats(DECIDED_BY) {
-                        decides.entry(seat).or_default().push(read.slug.as_str());
+                    let deciding = reading.standing_answers(at, DECIDED_BY);
+                    if let ([_], [seat]) = (deciding.as_slice(), seats(DECIDED_BY).as_slice()) {
+                        decides.entry(*seat).or_default().push(read.slug.as_str());
                     }
                 }
                 Some(DocumentType::System) if used.contains(read.slug.as_str()) => {
@@ -473,13 +475,9 @@ impl<'r, 'a> RiskReading<'r, 'a> {
                 continue;
             };
             let seat = seat.slug.as_str();
-            let decisions = decides
-                .get(&seat_at)
-                .filter(|decisions| decisions.len() >= ONE_SEAT_DECISIONS)
-                .cloned()
-                .unwrap_or_default();
+            let decisions = decides.get(&seat_at).cloned().unwrap_or_default();
             let systems = only_grant.get(&seat_at).cloned().unwrap_or_default();
-            if decisions.is_empty() && systems.is_empty() {
+            if decisions.len() < ONE_SEAT_DECISIONS && systems.is_empty() {
                 continue;
             }
             let naming_seat = |slug: &str, says: &str| -> Vec<RiskReason> {

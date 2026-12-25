@@ -135,7 +135,7 @@ export function ImproveKeptDetail({
       <FactsStrip
         testId="harness-improve-before-after"
         facts={[
-          { key: 'before', value: figure(row.before), label: t('kept.beforeAvg') },
+          { key: 'before', value: figure(row.before), label: t('kept.beforeAvg', { count: row.beforeSessions }) },
           {
             key: 'after',
             value: row.verdict === null ? DASH : figure(row.after),

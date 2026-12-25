@@ -1,27 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { signInHolder, type SignInHolder, type useAgentDoctor } from '@/features/acp-doctor';
+import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 export interface ClaudeSignIn {
-  press: () => void;
+  press: (way: SignInWay) => void;
   running: boolean;
   cancel: () => void;
   /** The cancel was pressed and the sign-in has not ended yet. */
   ending: boolean;
   failed: boolean;
-  /** Ends a sign-in that waits, here or on another screen, and starts the chat on the sign-in there is: while one waits no chat can use the terminal's. */
+  /** Ends a sign-in that waits, here or on another screen, and starts the chat on the sign-in there is. */
   tryAgain: () => void;
   startingAgain: boolean;
 }
 
 /** Signs in to Claude from the error card, then tries again by itself while the card still asks for a sign-in. */
-export function useClaudeSignIn({ needed, doctor, pressRef, retry }: {
+export function useClaudeSignIn({ runtimeId, needed, doctor, pressRef, retry }: {
+  runtimeId: string;
   needed: boolean;
   doctor: Pick<ReturnType<typeof useAgentDoctor>, 'signIn' | 'signingIn' | 'cancelSignIn' | 'endingSignIn' | 'scanning' | 'reconnecting'>;
   /** Where the connection check on the card finds this press, so its Sign in goes on by itself too. */
-  pressRef: RefObject<(() => void) | null>;
+  pressRef: RefObject<((way: SignInWay) => void) | null>;
   retry: () => void;
 }): ClaudeSignIn | null {
   const [failed, setFailed] = useState(false);
@@ -30,16 +33,19 @@ export function useClaudeSignIn({ needed, doctor, pressRef, retry }: {
   const latest = useRef(0);
   const [startingAgain, setStartingAgain] = useState(false);
   const { signIn, cancelSignIn } = doctor;
-  const press = useCallback(() => {
+  const press = useCallback((way: SignInWay) => {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    void signIn().then((end) => {
-      if (mine !== latest.current || !live.current.needed) return;
-      if (end === 'signedIn') live.current.retry();
-      else setFailed(end === 'notFinished');
+    void signIn(way).then((end) => {
+      // Every screen that waits for this sign-in hears it, this one included.
+      if (end === 'signedIn') announceAcpRuntimesChanged(runtimeId);
+      else if (mine === latest.current && live.current.needed) setFailed(end === 'notFinished');
     });
-  }, [live, signIn]);
+  }, [live, runtimeId, signIn]);
+  useEffect(() => (needed ? onAcpRuntimesChanged((signedIn) => {
+    if (signedIn === runtimeId) live.current.retry();
+  }) : undefined), [live, needed, runtimeId]);
   const tryAgain = useCallback(() => {
     latest.current += 1;
     setFailed(false);

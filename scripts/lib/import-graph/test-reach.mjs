@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
 
 import { siteDataBuildInputs } from '../../packaging/build-site-data.mjs';
+import { ANY_NAMESPACE, namespacesRead } from './message-readers.mjs';
 
 const PERF_TEST = /^(?:app|src)\/.+\.perf\.test\.tsx?$/;
 const UNIT_TEST = /^(?:app|src)\/.+\.(?:test|spec)\.tsx?$/;
@@ -19,7 +20,8 @@ const IMPORT_TEMPLATE = /\b(?:import|require)\s*\(\s*`((?:\.{1,2}\/|@\/)[^`\s$]*
 const TEMPLATE_TARGET = /\.(?:[cm]?[jt]sx?|json)$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
 const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|[A-Za-z_$][\w$]*|[^\s]/g;
-const MESSAGE_PART = /^messages\/[^/]+\/[^/]+\.json$/;
+/** One namespace of one locale: in `messages/`, or in the folder of the feature that keeps its own words. */
+export const MESSAGE_PART = /^(?:src\/features\/[^/]+\/)?messages\/([^/]+)\/([^/]+)\.json$/;
 const STARTS_PROCESS = /\bchild_process\b/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const READS_DISK = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)['"](?:node:)?fs(?:\/promises)?['"]/;
@@ -29,6 +31,11 @@ const NAMED_PATH = /(['"`])(?![./]*(?:\1|\$))([\w.@()[\]-]+(?:\/[\w.@()[\]-]+)*)
 const GLOBBED_FOLDER = /\bimport\.meta\.glob(?:<[^(]*>)?\(\s*['"]\/([^'"*]+)\/[^'"]*\*/g;
 /** Every reader of the `site-data` program asks it through this module, which computes what the program is built from. */
 export const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
+/** What names a file as an input of the program alone: the module above, and the one that makes the program's digest. */
+const PROGRAM_NAMERS = Object.freeze([SITE_DATA_MODULE, 'scripts/lib/packaging/program-inputs.mjs']);
+
+/** Without a comparison a path may have changed in any way, so it starts every test it can concern. */
+const NOTHING_KNOWN = Object.freeze({ editedParts: [], sameProgram: [] });
 
 /**
  * Which unit and performance tests a change reaches: through their runtime imports, and for unit
@@ -109,15 +116,49 @@ export function createTestReach(root = process.cwd()) {
     for (const file of siteDataBuildInputs(root)) addEdge(namedBy, relative(root, file).split(sep).join('/'), SITE_DATA_MODULE);
   }
 
+  let readers;
+  /** The modules that read each message namespace. O(source bytes), once, when a changed part asks. */
+  const readersOf = (namespace) => {
+    if (!readers) {
+      readers = new Map();
+      for (const [from, text] of sources) for (const each of namespacesRead(text)) addEdge(readers, each, from);
+    }
+    return [...(readers.get(namespace) ?? []), ...(readers.get(ANY_NAMESPACE) ?? [])];
+  };
+
+  const showing = new Map();
+  /** The unit tests that hold a locale's catalogue and reach a module reading `namespace` of it. */
+  function testsShowing(locale, namespace) {
+    const key = `${locale}/${namespace}`;
+    if (!showing.has(key)) {
+      const composed = `messages/${locale}.json`;
+      const reading = new Set(reachable(readersOf(namespace), graph));
+      showing.set(key, reachable([composed, ...(namedBy.get(composed) ?? [])], graph).filter((path) => UNIT_TEST.test(path) && reading.has(path)));
+    }
+    return showing.get(key);
+  }
+
+  /** The modules naming `path` or a folder above it, but the `site-data` program's when `path` leaves that program as it was. */
+  function namers(path, { sameProgram = [] }) {
+    const places = path.split('/').map((_, depth, parts) => parts.slice(0, depth + 1).join('/'));
+    const found = places.flatMap((place) => [...(namedBy.get(place) ?? [])]);
+    return sameProgram.includes(path) ? found.filter((from) => !PROGRAM_NAMERS.includes(from)) : found;
+  }
+
   /**
    * What a unit test reads of `paths` without importing them, so Vitest cannot see it: the modules
-   * naming a changed path or a folder above it, and the catalogue a message part is composed into.
-   * Beside the changed files they are the sources of a `vitest related` run.
+   * naming a changed path or a folder above it, and what holds the catalogue a message part is
+   * composed into. That is the catalogue, so every test importing it, or for a part whose words alone
+   * changed the tests that read its namespace. Beside the changed files they are the sources of a
+   * `vitest related` run, so the plan and the run choose the same tests.
    */
-  function unseenSources(paths) {
-    const places = paths.flatMap((path) => path.split('/').map((_, depth, parts) => parts.slice(0, depth + 1).join('/')));
-    const composed = paths.filter((path) => MESSAGE_PART.test(path)).map((path) => `${posix.dirname(path)}.json`);
-    return [...new Set([...places.flatMap((place) => [...(namedBy.get(place) ?? [])]), ...composed])].sort();
+  function unseenSources(paths, known = NOTHING_KNOWN) {
+    const composed = paths.flatMap((path) => {
+      const [, locale, namespace] = MESSAGE_PART.exec(path) ?? [];
+      if (!locale) return [];
+      return known.editedParts?.includes(path) ? testsShowing(locale, namespace) : [`messages/${locale}.json`];
+    });
+    return [...new Set([...paths.flatMap((path) => namers(path, known)), ...composed])].sort();
   }
 
   /**
@@ -125,11 +166,11 @@ export function createTestReach(root = process.cwd()) {
    * disk (deleted, or a catalogue built at install) is reached through the imports that would
    * resolve to it. A measurement judges time, not what a file says, so only its imports count.
    */
-  function testsReaching(paths) {
+  function testsReaching(paths, known = NOTHING_KNOWN) {
     const of = (reached, pattern) => reached.filter((path) => pattern.test(path));
     const imported = reachable(paths, graph);
     return {
-      unit: of(reachable([...paths, ...unseenSources(paths)], graph), UNIT_TEST).filter((path) => !PERF_TEST.test(path)),
+      unit: of(reachable([...paths, ...unseenSources(paths, known)], graph), UNIT_TEST).filter((path) => !PERF_TEST.test(path)),
       perf: of(imported, PERF_TEST),
     };
   }
@@ -141,19 +182,44 @@ export function createTestReach(root = process.cwd()) {
    * the nearest are 1 in the median, 13 at the 90th percentile and 90 at most (2026-12-24).
    * O(edges of the files within that distance) per path.
    */
-  function nearestTests(paths) {
+  function nearestTests(paths, known = NOTHING_KNOWN) {
     const nearest = new Set();
-    for (const path of paths) for (const test of nearestTo(path)) nearest.add(test);
+    for (const path of paths) for (const test of nearestTo(path, known)) nearest.add(test);
     return [...nearest].sort();
   }
 
-  function nearestTo(path) {
+  /**
+   * How many imports each unit test is from the nearest of `paths`, with `sources`, which no import of theirs
+   * shows, one step away. An index file only passes names on, so it is no step. O(files + edges).
+   */
+  function testSteps(paths, sources = []) {
+    const steps = new Map(paths.map((path) => [path, 0]));
+    let step = [...steps.keys()];
+    let next = sources.filter((path) => !steps.has(path));
+    for (const path of next) steps.set(path, 1);
+    for (let far = 0; step.length + next.length > 0; far += 1) {
+      for (let at = 0; at < step.length; at += 1) {
+        for (const from of importersOf(step[at], graph)) {
+          const passes = INDEX_FILE.test(from);
+          if (steps.has(from) && !(passes && steps.get(from) > far)) continue;
+          steps.set(from, passes ? far : far + 1);
+          (passes ? step : next).push(from);
+        }
+      }
+      step = next;
+      next = [];
+    }
+    return new Map([...steps].filter(([path]) => UNIT_TEST.test(path) && !PERF_TEST.test(path)));
+  }
+
+  function nearestTo(path, { sameProgram = [] }) {
     const seen = new Set([path]);
     for (let step = [path]; step.length > 0;) {
       const tests = [];
       const next = [];
       for (let at = 0; at < step.length; at += 1) {
-        for (const from of [...importersOf(step[at], graph), ...(namedBy.get(step[at]) ?? [])]) {
+        const naming = [...(namedBy.get(step[at]) ?? [])].filter((from) => !(sameProgram.includes(step[at]) && PROGRAM_NAMERS.includes(from)));
+        for (const from of [...importersOf(step[at], graph), ...naming]) {
           if (seen.has(from)) continue;
           seen.add(from);
           if (UNIT_TEST.test(from)) { if (!PERF_TEST.test(from)) tests.push(from); }
@@ -166,7 +232,14 @@ export function createTestReach(root = process.cwd()) {
     return [];
   }
 
-  return { nearestTests, testsReaching, unseenSources };
+  /** The same questions about one change, with what comparing it with its base told (`knownAgainst`). */
+  const forChange = (known = NOTHING_KNOWN) => ({
+    nearestTests: (paths) => nearestTests(paths, known),
+    testsReaching: (paths) => testsReaching(paths, known),
+    unseenSources: (paths) => unseenSources(paths, known),
+  });
+
+  return { ...forChange(), forChange, testSteps };
 }
 
 /** The modules that import `path`, or would if it were on disk. */

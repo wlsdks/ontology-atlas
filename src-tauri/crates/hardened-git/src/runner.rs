@@ -11,6 +11,7 @@ use crate::HardeningError;
 use crate::argv::{hardened_git_argv, is_persons_commit};
 use crate::environment::{git_env, show_nesting};
 use crate::program::git_program;
+use crate::purpose::{Index, Purpose};
 use crate::repository::READ_TIMEOUT;
 use crate::stopped_by_filter::checked_output;
 use crate::without_a_start::{Known, known};
@@ -54,6 +55,7 @@ pub struct GitInvocation<'a> {
     pub cwd: &'a Path,
     /// The subcommand and its arguments, without a leading `-C`.
     pub args: &'a [String],
+    pub purpose: Purpose,
     /// A run that must reach a remote: it keeps transports, and the verbs `fetch`, `pull`, `push`,
     /// `clone` and `ls-remote` get the `ext::` guard whether or not this is set. Without it a
     /// network verb runs with every transport refused, so it fails instead of fetching.
@@ -85,12 +87,13 @@ pub struct GitInvocation<'a> {
 }
 
 impl<'a> GitInvocation<'a> {
-    /// A read with the usual 4 MiB bound per stream, the timeout of a read and no standard
+    /// A question with the usual 4 MiB bound per stream, the timeout of a read and no standard
     /// input.
     pub fn new(cwd: &'a Path, args: &'a [String]) -> Self {
         Self {
             cwd,
             args,
+            purpose: Purpose::Ask,
             network: false,
             max_output: 4 * 1024 * 1024,
             timeout: READ_TIMEOUT,
@@ -167,9 +170,32 @@ pub(crate) fn hide_console(command: &mut Command) {
 /// What one output stream gave so far, and whether it passed its limit.
 type Collected = Arc<Mutex<(Vec<u8>, bool)>>;
 
+/// Told what a run prints on either stream, as it comes and in place of an answer that holds it.
+pub type Heard = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
+/// Where the output of a run goes.
+#[derive(Clone)]
+pub(crate) enum Printed {
+    /// Into the answer, at most this many bytes of a stream.
+    UpTo(usize),
+    To(Heard),
+}
+
+/// Reads to the end of `stream`, so the child never blocks on a full pipe.
+fn read_whole(mut stream: impl Read, printed: &Printed, collected: &Collected) {
+    match printed {
+        Printed::UpTo(limit) => read_bounded(stream, *limit, collected),
+        Printed::To(heard) => {
+            let mut chunk = [0u8; 16 * 1024];
+            while let Ok(count @ 1..) = stream.read(&mut chunk) {
+                heard(chunk.get(..count).unwrap_or(&[]));
+            }
+        }
+    }
+}
+
 /// Reads to the end of `stream` into `collected`, keeping at most `limit` bytes. Past the limit
-/// the rest is read and dropped, so the child never blocks on a full pipe, and the flag says it
-/// happened.
+/// the rest is read and dropped, and the flag says it happened.
 fn read_bounded(mut stream: impl Read, limit: usize, collected: &Collected) {
     let mut chunk = [0u8; 16 * 1024];
     loop {
@@ -197,12 +223,12 @@ struct StreamReader {
 }
 
 impl StreamReader {
-    fn start(stream: impl Read + Send + 'static, limit: usize) -> Self {
+    fn start(stream: impl Read + Send + 'static, printed: Printed) -> Self {
         let collected = Collected::default();
         let (sender, ended) = mpsc::channel();
         let target = Arc::clone(&collected);
         std::thread::spawn(move || {
-            read_bounded(stream, limit, &target);
+            read_whole(stream, &printed, &target);
             drop(sender);
         });
         Self { collected, ended }
@@ -255,11 +281,32 @@ fn prepare_tree(
 /// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
 /// environment of [`git_env`], with nothing inherited past them and no console window. `args` is
 /// the subcommand and its arguments; `environment` is the one to start from (`None` is this
-/// process's). Only a person's `commit` runs their hooks, and only it and a `network` run keep
-/// transports. The caller adds standard streams, a process group or a deadline; an extra
-/// environment setting it adds can only narrow what `git` does (`LC_ALL`,
-/// `GIT_NO_REPLACE_OBJECTS`).
+/// process's). Of its runs only a person's `commit` runs their hooks, and only it and a `network`
+/// run keep transports; [`add_persons_worktree`](crate::add_persons_worktree) does not come through
+/// here. The caller adds standard streams, a process group or a deadline; an extra environment
+/// setting it adds can only narrow what `git` does (`LC_ALL`, `GIT_NO_REPLACE_OBJECTS`).
 pub fn hardened_command<S: AsRef<str>>(
+    cwd: &Path,
+    args: &[S],
+    purpose: Purpose,
+    network: bool,
+    environment: Option<Vec<(OsString, OsString)>>,
+) -> Result<Command, HardeningError> {
+    purpose.check(args, Index::OfTheRepository)?;
+    command_of(cwd, args, network, environment)
+}
+
+/// Whether [`hardened_command`] would refuse `args` over the repository's own files and settings,
+/// whoever's turn it is. It starts none of it.
+pub fn check_run<S: AsRef<str>>(
+    cwd: &Path,
+    args: &[S],
+    environment: Option<Vec<(OsString, OsString)>>,
+) -> Result<(), HardeningError> {
+    command_of(cwd, args, false, environment).map(drop)
+}
+
+fn command_of<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
     network: bool,
@@ -286,6 +333,11 @@ pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunErr
     if invocation.stop.is_some_and(|stop| stop()) {
         return Err(GitRunError::Stopped);
     }
+    let index = match invocation.index_file {
+        Some(_) => Index::OfTheCaller,
+        None => Index::OfTheRepository,
+    };
+    invocation.purpose.check(invocation.args, index)?;
     let environment = invocation
         .environment
         .take()
@@ -308,8 +360,7 @@ fn start_git(
     environment: Vec<(OsString, OsString)>,
     deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
-    let stopped = || invocation.stop.is_some_and(|stop| stop());
-    let mut command = hardened_command(
+    let mut command = command_of(
         invocation.cwd,
         invocation.args,
         invocation.network,
@@ -318,6 +369,18 @@ fn start_git(
     if let Some(index_file) = invocation.index_file {
         command.env("GIT_INDEX_FILE", index_file);
     }
+    let printed = Printed::UpTo(invocation.max_output);
+    watch_over(command, invocation, &printed, deadline)
+}
+
+/// Starts `command` and sees it to its end within the bounds of `invocation`.
+pub(crate) fn watch_over(
+    mut command: Command,
+    invocation: &GitInvocation<'_>,
+    printed: &Printed,
+    deadline: Option<Instant>,
+) -> Result<GitOutput, GitRunError> {
+    let stopped = || invocation.stop.is_some_and(|stop| stop());
     command
         .stdin(if invocation.stdin.is_some() {
             Stdio::piped()
@@ -345,15 +408,14 @@ fn start_git(
             let _ = pipe.write_all(&bytes);
         });
     }
-    let limit = invocation.max_output;
     let stdout_reader = child
         .stdout
         .take()
-        .map(|pipe| StreamReader::start(pipe, limit));
+        .map(|pipe| StreamReader::start(pipe, printed.clone()));
     let stderr_reader = child
         .stderr
         .take()
-        .map(|pipe| StreamReader::start(pipe, limit));
+        .map(|pipe| StreamReader::start(pipe, printed.clone()));
 
     let mut ending = Ending::new();
     let mut has_printed_all = stdout_reader.is_none();
@@ -415,7 +477,7 @@ mod tests {
     #[test]
     fn a_spawn_hook_that_refuses_ends_the_run_with_the_spawn_error() {
         let cwd = std::env::temp_dir();
-        let args = ["version".to_string()];
+        let args = ["--version".to_string()];
         let seen = std::cell::Cell::new(None);
         let refuse = |git: &Child| {
             seen.set(Some(git.id()));

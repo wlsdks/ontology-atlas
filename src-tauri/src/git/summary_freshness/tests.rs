@@ -224,7 +224,7 @@ fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable
     );
 
     let unborn = TestFolder::canonical("summary-freshness-unborn");
-    git(&unborn, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&unborn, &[]);
     std::fs::create_dir_all(unborn.join("domains")).unwrap();
     std::fs::write(
         unborn.join("domains/shop.md"),
@@ -235,6 +235,34 @@ fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable
     assert!(answer.checked);
     assert!(answer.verdicts.is_empty());
     assert_eq!(answer.unavailable, ["domains/shop"]);
+}
+
+/// A shallow clone that ends at a commit already holding the note says neither when its description
+/// was written nor when its list changed: the note is named, not left out as if it were fresh.
+#[test]
+fn a_summary_older_than_a_shallow_clone_is_named_as_not_told() {
+    let slug = "domains/shop";
+    let whole = TestFolder::canonical("summary-freshness-whole");
+    test_git_settings::repository(&whole, &test_git_settings::TESTER);
+    std::fs::create_dir_all(whole.join("domains")).unwrap();
+    for (day, children) in [(1, vec!["a"]), (5, vec!["a", "b"])] {
+        std::fs::write(
+            whole.join("domains/shop.md"),
+            note(slug, "domain", "text", &children),
+        )
+        .unwrap();
+        git(&whole, day, &["add", "--", "domains/shop.md"]);
+        git(&whole, day, &["commit", "-q", "-m", "shop"]);
+    }
+    let told = asked(&whole, slug);
+    assert_eq!((told.verdicts.len(), told.cut_short.len()), (1, 0));
+
+    let clone = TestFolder::canonical("summary-freshness-shallow");
+    let address = format!("file://{}", whole.to_string_lossy());
+    git(&clone, 6, &["clone", "-q", "--depth", "1", &address, "."]);
+    let untold = asked(&clone, slug);
+    assert!(untold.checked && untold.verdicts.is_empty() && untold.unavailable.is_empty());
+    assert_eq!(untold.cut_short, [slug]);
 }
 
 /// A vault folder Git cannot name (here a line break in its name) is not checked: the history

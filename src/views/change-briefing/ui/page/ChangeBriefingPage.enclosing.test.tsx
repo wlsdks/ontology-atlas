@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
  * folder: the bound read finds no binding and the page reads the Git work tree the folder lives in.
  * The native side decides that work tree (`src-tauri/src/git/enclosing.rs`).
  */
-const PROJECT = '/Users/probe/storefront';
+/** Where `site-data serve` holds the repository around the folder. */
+const PROJECT = '/repository';
 const VAULT = `${PROJECT}/atlas`;
 
 type Enclosing = { root: string | null; untrackedProject: string | null };
@@ -50,8 +51,8 @@ describe('Changes page on a folder inside a project', () => {
     const runtime = await open({ root: PROJECT, untrackedProject: null });
     const digest = await screen.findByTestId('change-digest');
     expect(screen.queryByTestId('briefing-stage')).toBeNull();
-    expect(screen.getByRole('button', { name: /Change repository$/ })).toHaveTextContent('storefront');
-    await waitFor(() => expect(within(digest).getAllByRole('link', { name: 'Checkout' })[0]).toBeVisible());
+    expect(screen.getByRole('button', { name: /Change repository$/ })).toHaveTextContent('repository');
+    await waitFor(() => expect(within(digest).getAllByRole('link', { name: 'Checkout service' })[0]).toBeVisible());
     expect(runtime.calls.filter(call => call.command === 'git_enclosing_repository').map(call => call.args)).toEqual([{ vaultPath: VAULT, projectSlug: 'storefront' }]);
     expect(runtime.calls.some(call => call.command === 'git_source_briefing' && call.args.sourcePath === PROJECT)).toBe(true);
     expect(runtime.calls.filter(call => call.command === 'pick_source_directory')).toEqual([]);
@@ -74,14 +75,14 @@ describe('Changes page on a folder inside a project', () => {
     const runtime = await open({ root: null, untrackedProject: PROJECT });
     const stage = await screen.findByTestId('briefing-stage');
     await waitFor(() => expect(stage).toHaveAttribute('data-briefing-state', 'untracked-project'));
-    const start = within(stage).getByRole('button', { name: 'Start Git in storefront' });
+    const start = within(stage).getByRole('button', { name: 'Start Git in repository' });
     fireEvent.focus(window);
     expect(runtime.calls.filter(call => call.command === 'git_init_project')).toEqual([]);
     press(start);
     await waitFor(() => expect(screen.getByTestId('briefing-status')).toHaveTextContent('No commits yet'));
     const waiting = screen.getByTestId('briefing-status');
     expect(within(waiting).getByRole('button')).toHaveTextContent('Refresh');
-    expect(screen.getByRole('button', { name: /Change repository$/ })).toHaveTextContent('storefront');
+    expect(screen.getByRole('button', { name: /Change repository$/ })).toHaveTextContent('repository');
     runtime.unborn = false;
     press(within(waiting).getByRole('button', { name: 'Refresh' }));
     await screen.findByTestId('change-digest');

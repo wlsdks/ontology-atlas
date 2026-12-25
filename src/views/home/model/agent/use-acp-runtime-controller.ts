@@ -1,7 +1,7 @@
 import { isGuardedRuntime, type InvestigationSendGuard } from "@/features/acp-session";
-import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
-import { keptAwayRuntimeId, useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
+import { useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { GrayAreaBasis } from "../gray-area/asked-questions";
@@ -45,12 +45,12 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     let answering: ReadonlySet<string> = new Set();
     /** A sign-in check that gave no answer hides neither an agent already here nor one a press asked for. */
     const answers = (runtime: AcpRuntimeStatus, signedIn: string | null) =>
-      runtime.state === "ready" ||
+      opensAsChat(runtime) ||
       (runtime.state === "login-unknown" &&
         (answering.has(runtime.id) || runtime.id === signedIn || runtime.id === requestedAcpRuntimeRef.current));
     const apply = (list: AcpRuntimeStatus[] | null, signedIn: string | null) => {
       if (cancelled) return;
-      const usable = (list ?? [])
+      const usable = signedInFirst(list ?? [])
         .filter((runtime) =>
           answers(runtime, signedIn) &&
           runtime.verified &&
@@ -65,7 +65,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
       answering = new Set(usable.map((runtime) => runtime.id));
       setAcpRuntimes(usable);
       setAcpRuntimeId((current) => {
-        const preferred = requestedAcpRuntimeRef.current ?? current ?? keptAwayRuntimeId();
+        const preferred = requestedAcpRuntimeRef.current ?? current;
         return preferred && usable.some((runtime) => runtime.id === preferred)
           ? preferred
           : (usable[0]?.id ?? null);

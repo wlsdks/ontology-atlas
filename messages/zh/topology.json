@@ -295,7 +295,7 @@
     "editRelation": "在地图上修正此关系",
     "close": "关闭",
     "openDoc": "打开",
-    "noReason": "这条关系还没有记录理由。可以在本体审阅中让智能体补上。"
+    "noReason": "这条关系还没有记录理由。"
   },
   "edgeSentence": {
     "contains": "{from} 包含 {to}。",
@@ -410,10 +410,22 @@
     "back": "回到地图",
     "offMapShare": "{total, number} 处中有 {offMap, number} 处位于没有任何概念负责的文件夹。",
     "howTitle": "临时补丁如何统计",
-    "howBody": "统计：把焦点或状态的设置推迟一帧或一个 tick、等待布局、等待另一个 store、跨多帧重试、把错误吞成 null 或空值、没有注释的空 catch，以及关闭的 lint 规则。即使为某一行关闭了 lint 规则，这一行也只计一次。不统计：动画循环、有名字的延迟，以及共享计时工具的内部；调用共享工具的地方，按它稍后做的事来计。文件属于代码位于同一文件夹的概念。Atlas 只读取这台电脑上的文件和 Git 历史，不发送任何内容。",
+    "howBody": "在 TypeScript 和 JavaScript 中统计：把焦点或状态的设置推迟一帧或一个 tick、等待布局、等待另一个 store、跨多帧重试、把错误吞成 null 或空值、没有注释的空 catch，以及关闭的 lint 规则。即使为某一行关闭了 lint 规则，这一行也只计一次。不统计：动画循环、有名字的延迟，以及共享计时工具的内部；调用共享工具的地方，按它稍后做的事来计。程序生成的文件和测试文件也不统计。文件属于拥有该文件夹的概念；在 hooks、lib 这类只按种类归放文件的文件夹里，只有概念直接指明的文件才属于它。Atlas 只读取这台电脑上的文件和 Git 历史，不发送任何内容。",
     "listTitle": "临时补丁最多的地方",
     "listTitleEqual": "有临时补丁的地方",
     "rowGrowth": "8 周内 +{count, number}",
+    "morePlaces": "{count, plural, other {另外 # 处}}",
+    "rowFix": {
+      "working": "正在修复",
+      "checking": "正在确认修复",
+      "waitingMerge": "已修复，尚未合并",
+      "merged": "修复已合并",
+      "notCounted": "修复不计入",
+      "notCountedYet": "修复暂不计入",
+      "stopped": "修复中途停止",
+      "notStarted": "修复未能开始",
+      "worktreeGone": "修复的工作树已不存在"
+    },
     "offMapRow": "不在地图上：{folder}",
     "offMapHint": "没有概念负责这个文件夹，所以没有地方写明这段代码不该做什么。",
     "putOnMap": "把这个文件夹放上地图",
@@ -427,7 +439,8 @@
       "retryFrames": "跨多帧重试",
       "swallowed": "吞掉错误",
       "emptyCatch": "空的 catch",
-      "lintOff": "关闭的 lint 规则：{rule}"
+      "lintOff": "关闭的 lint 规则",
+      "lintRuleOff": "关闭的 lint 规则：{rule}"
     },
     "shapeCount": "{count, plural, other {# 处}}",
     "files": "文件",
@@ -453,10 +466,22 @@
       "merged": "已合并：本周减少 {count, number} 处",
       "seeChange": "查看改动",
       "discard": "放弃这次修复",
-      "discardConfirm": "删除工作树 {path} 和分支 {branch}?代理在那里做的改动将会丢失。你当前的检出不受影响。",
-      "discardYes": "删除工作树和分支",
-      "removeWorktree": "清理工作树",
-      "removeConfirm": "删除工作树 {path}?它的分支已经合并。Atlas 从修复中略去的文件也会一并删除。",
+      "confirm": {
+        "whole": "删除工作树 {path} 和分支 {branch}？你当前的检出不受影响。",
+        "half-deleted": "Atlas 开始删除这个工作树，但中途停止了。删除 {path} 的剩余部分和分支 {branch}？",
+        "branch-only": "工作树已不在 {path}。删除分支 {branch}？如果是你移动了工作树，Atlas 不会动它。",
+        "half-started": "Atlas 在开始这次修复时中途停止了，所以没有智能体处理过它。删除 {path} 和分支 {branch}？",
+        "left-over": "工作树已不存在，但它的文件夹里又有了文件。删除 {path} 和分支 {branch}？"
+      },
+      "confirmYes": {
+        "whole": "删除工作树和分支",
+        "half-deleted": "删除剩余部分和分支",
+        "branch-only": "删除分支",
+        "half-started": "删除工作树和分支",
+        "left-over": "删除文件和分支"
+      },
+      "removeWorktree": "删除工作树和分支",
+      "deleteRest": "删除剩余部分",
       "nothingRemoved": "不计入：改动没有去掉任何一处计入的临时补丁。",
       "noCheck": "不计入：这次改动没有添加检查，临时补丁可能再次出现。",
       "checkPassesOld": "不计入：{check} 在旧代码上也能通过，所以抓不到这个临时补丁。",
@@ -464,19 +489,52 @@
       "newWorkaround": "不计入：改动新增了 {count, plural, other {# 处}}临时补丁，第一处是 {file} 中的“{shape}”。",
       "notRun": "暂不计入。{reason}",
       "notRunReason": {
-        "restarted": "这次修复之后 Atlas 关闭过，检查结果只在 Atlas 打开期间保留。",
+        "restarted": "智能体的进度和检查结果只在 Atlas 打开期间保留，现在没有这次修复的记录。",
         "noReport": "检查对话结束时没有说明检查是否在旧代码上失败、在新代码上通过。",
         "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。",
         "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。",
         "notCommittedFiltered": "Atlas 没有提交这个修复：改动的文件中有需要先经过一个程序（例如用于加密）的文件，而 Atlas 提交时会跳过这一步。请在自己的终端中用 Git 提交。",
-        "notCommittedNoIdentity": "Atlas 没有提交这个修复：Git 中没有提交使用的姓名和邮箱，Atlas 不会自行编造。请在终端中用 git config user.name 和 git config user.email 设置，然后重新检查。"
+        "notCommittedNoIdentity": "Atlas 没有提交这个修复：Git 中没有提交使用的姓名和邮箱，Atlas 不会自行编造。请在终端中用 git config user.name 和 git config user.email 设置，然后重新检查。",
+        "busy": "Atlas 仍在这个仓库中进行另一项更改。请等它结束后重新检查。"
       },
       "checkAgain": "重新检查",
       "sendBack": "按这个原因再次交给 {agent}",
+      "taskLost": "无法为 {agent} 重新写出任务，所以什么也没有发送。请放弃这次修复，再重新交给代理修复根本原因。",
       "stopped": "代理在完成前停止了。它的改动保留在 {branch} 中。",
-      "startFailed": "{agent} 没有启动：{reason}。新的工作树中没有改动，已将其删除。",
+      "startFailed": "Atlas 未能为这次修复创建工作树，因此 {agent} 没有启动。",
+      "nothingToFix": "当前检出的提交中没有这些临时补丁，因此 {agent} 没有启动。Atlas 统计的是现在的文件，所以它们可能只在你尚未提交的更改里。请先提交。",
       "openAgents": "打开智能体设置",
-      "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。如果分支 {branch} 还在，会保留它。"
+      "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。分支 {branch} 会一直保留，直到你删除它。",
+      "startStopped": "Atlas 在开始这次修复时中途停止了，所以没有智能体处理过它。分支 {branch} 和已写入的文件会一直保留，直到你删除它们。",
+      "agentExited": "{agent} 在接到任务之前就结束了。",
+      "looking": "正在查看会丢失什么…",
+      "deleting": "Atlas 正在删除工作树和分支。",
+      "emptyDeleted": "新的工作树中没有改动，已将其删除。",
+      "worktreeStays": "工作树 {path} 已保留：其中有别处没有的工作。",
+      "branchKept": "工作树已不存在。Atlas 未能删除分支 {branch}，所以它还在。",
+      "notDeleted": "工作树没有被删除。",
+      "changedSince": "询问之后内容有变化，所以什么都没有删除。现在的状态如下。",
+      "deletionUnknown": "Atlas 无法确认是否已全部删除。请在终端中运行 git worktree list 和 git branch，查看 {branch} 是否还在。",
+      "nothingLost": "不会丢失任何内容：没有只在这个分支上的提交，也没有未提交的文件。",
+      "lost": "会丢失的内容",
+      "lossMore": "另有 {count, number} 项",
+      "noWayBack": "此操作无法撤销。",
+      "alreadyDeleted": "{count, plural, other {# 个文件已从工作树中删除，Git 中仍有保存。}}",
+      "loss": {
+        "commits": "{count, plural, other {# 个只在这个分支上的提交将会丢失。}}",
+        "uncommitted": "{count, plural, other {# 个未提交的文件将会丢失。}}",
+        "leftOut": "{count, plural, other {Atlas 从修复中略去的 # 个文件将会丢失。}}",
+        "ignored": "{count, plural, other {Git 忽略的 # 个文件或文件夹将会丢失。}}",
+        "checked": "{count, plural, other {检查这次修复时改动的 # 个文件将会丢失。}}",
+        "unnamedCommits": "{count, plural, other {在这里创建、现已不在任何分支上的 # 个提交将会丢失。}}"
+      },
+      "lossNames": {
+        "commits": "提交",
+        "uncommitted": "未提交的文件",
+        "leftOut": "从修复中略去的文件",
+        "ignored": "Git 忽略的内容",
+        "checked": "检查时改动的文件"
+      }
     },
     "empty": {
       "none": "{files, plural, other {# 个文件}}中没有临时补丁。动画循环和有名字的延迟不统计。",
@@ -499,7 +557,8 @@
     "calmHeadline": "{count, plural, =0 {已全部清除} other {还剩 # 处}}，{date} 时有 {peak, number} 处",
     "calmWatch": "新增的会在它出现的那一周显示在这里。",
     "shapeGone": "本次修复去掉 {count, number} 处",
-    "showRunningFix": "查看进行中的修复"
+    "showRunningFix": "查看进行中的修复",
+    "openConversation": "打开对话"
   },
   "agentWork": {
     "reading": "正在读取",

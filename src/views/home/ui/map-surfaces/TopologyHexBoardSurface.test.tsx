@@ -2,18 +2,21 @@ import type { ComponentProps, ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
+import type { ToReviewCounts } from "@/features/vault-ontology";
+import type { HexBoardLabels } from "@/widgets/ontology-map";
 import messages from "../../../../../messages/en.json";
 
 const board = vi.hoisted(() => ({ unplaced: 0, selectedUnplaced: null as string | null }));
-const tiles = vi.hoisted(() => ({ evidence: null as ReadonlyMap<string, string> | null, projectMeta: null as ((id: string) => string | null) | null, measured: false, due: null as { total: number; due: ReadonlySet<string> } | null }));
+const tiles = vi.hoisted(() => ({ evidence: null as ReadonlyMap<string, string> | null, projectMeta: null as ((id: string) => string | null) | null, domainStale: null as HexBoardLabels["domainStale"] | null, measured: false, due: null as ToReviewCounts | null }));
 
 vi.mock("@/widgets/ontology-map", () => ({
-  OntologyHexBoardMap: ({ legend, labels, evidence, evidenceMeasured }: { labels: { projectMeta: (id: string) => string | null }; legend: (state: object) => ReactNode; evidence: ReadonlyMap<string, string>; evidenceMeasured: boolean }) => {
-    Object.assign(tiles, { evidence, measured: evidenceMeasured, projectMeta: labels.projectMeta });
+  OntologyHexBoardMap: ({ legend, labels, evidence, evidenceMeasured }: { labels: Pick<HexBoardLabels, "projectMeta" | "domainStale">; legend: (state: object) => ReactNode; evidence: ReadonlyMap<string, string>; evidenceMeasured: boolean }) => {
+    Object.assign(tiles, { evidence, measured: evidenceMeasured, projectMeta: labels.projectMeta, domainStale: labels.domainStale });
     return legend({ focused: false, relief: false, dependentsMax: 0, tally: { matches: 0, changed: 0, unchecked: 0 }, checkFirst: null, ...board });
   },
 }));
-vi.mock("@/features/vault-ontology", () => ({
+vi.mock("@/features/vault-ontology", async () => ({
+  dueOf: (await import("@/features/vault-ontology/model/to-review-counts")).dueOf,
   useMapEvidenceStates: () => ({ availability: "app-only", states: new Map(), movedPaths: new Map() }),
   useRecheckedConcepts: () => new Set(),
   useToReviewCounts: () => tiles.due,
@@ -52,7 +55,7 @@ describe("the Hex key", () => {
 
 describe("the Hex tiles", () => {
   it("mark a concept the toolbar counts as to review though its code was not compared, and nothing else", () => {
-    tiles.due = { total: 1, due: new Set(["refund"]) };
+    tiles.due = { kind: "due", total: 1, changed: 0, raised: 1, due: new Set(["refund"]), untold: 0 };
     const { unmount } = render(
       <IntlProvider locale="en" messages={messages}>
         <TopologyHexBoardSurface {...surface} />
@@ -62,6 +65,21 @@ describe("the Hex tiles", () => {
     tiles.due = null;
     expect([...tiles.evidence!]).toEqual([["refund", "stale"]]);
     expect(tiles.measured).toBe(true);
+  });
+});
+
+describe("the line under a domain's name", () => {
+  it("claims nothing is to review only where every capability was compared", () => {
+    const { unmount } = render(
+      <IntlProvider locale="en" messages={messages}>
+        <TopologyHexBoardSurface {...surface} />
+      </IntlProvider>,
+    );
+    unmount();
+    expect(tiles.domainStale!(null)).toBeNull();
+    expect(tiles.domainStale!({ stale: 0, unchecked: 0 })).toBe("no caps to review");
+    expect(tiles.domainStale!({ stale: 0, unchecked: 3 })).toBe("3 not compared with code");
+    expect(tiles.domainStale!({ stale: 2, unchecked: 3 })).toBe("2 caps to review");
   });
 });
 

@@ -19,12 +19,13 @@ pub(crate) mod worker;
 use super::EmbedError;
 use super::audit;
 use disk::{
-    file_len, free_space, remove_folder_if_present, remove_if_present, sha256_file, store_error,
-    sweep_dir, sync_dir, sync_file, write_synced,
+    file_len, remove_folder_if_present, remove_if_present, sha256_file, store_error, sweep_dir,
+    sync_dir, sync_file, write_synced,
 };
 use download::Downloader;
 use fetch::Fetch;
 use infer::Encoder;
+use machine_calls::disk::free_space;
 use pins::{MODEL_NAME, PinnedFile};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;

@@ -238,7 +238,7 @@ describe('ACP client: permission policy', () => {
 
     expect(commandVerdict).toHaveBeenCalledWith('ls -la /code', null);
     expect(verdict).not.toHaveBeenCalled();
-    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-code-folder' }));
+    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-code-folder' }), expect.any(AbortSignal));
   });
 
   it('allows in-vault **reads** on behalf of the app (asking every time would make conversation impossible)', async () => {
@@ -266,7 +266,7 @@ describe('ACP client: permission policy', () => {
 
     t.emit(permissionRequest('/vault/.claude/settings.json', 9, 'edit'));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 9)).toBeTruthy());
-    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-vault-hidden' }));
+    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-vault-hidden' }), expect.any(AbortSignal));
   });
 
   it('allows a read by our server on behalf of the app when it carries a vault-relative path; `read_source` is called as `sources/…`', async () => {
@@ -323,13 +323,13 @@ describe('ACP client: permission policy', () => {
       name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', kind: 'other', rawInput: { slug: 'capabilities/auth' },
     }));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toBeTruthy());
-    expect(askUser).toHaveBeenLastCalledWith(expect.objectContaining({ reviewKind: 'ontology-write' }));
+    expect(askUser).toHaveBeenLastCalledWith(expect.objectContaining({ reviewKind: 'ontology-write' }), expect.any(AbortSignal));
 
     t.emit(claudeRequest(8, {
       name: 'Bash', title: 'mcp__atlas-vault__list_concepts', kind: 'execute', rawInput: { command: 'mcp__atlas-vault__list_concepts' },
     }));
     await vi.waitFor(() => expect(outcomeOf(t.sent, 8)).toBeTruthy());
-    expect(askUser).toHaveBeenLastCalledWith(expect.objectContaining({ toolName: 'Bash', reviewKind: 'permission' }));
+    expect(askUser).toHaveBeenLastCalledWith(expect.objectContaining({ toolName: 'Bash', reviewKind: 'permission' }), expect.any(AbortSignal));
   });
 
   const ATLAS_READ = 'mcp__atlas-vault__list_concepts';
@@ -636,6 +636,20 @@ describe('ACP client: Codex MCP approval correlation', () => {
     expect(outcomeOf(t.sent, 81)).toEqual({ outcome: 'cancelled' });
     expect(askUser).not.toHaveBeenCalled();
     expect(notices).toContain('permission-context-missing:mcp-tool-approval');
+  });
+
+  it.each(['onProtocolNotice', 'onUnstatedChangeRefused'] as const)('answers the refusal even when %s fails', (failing) => {
+    const t = fakeTransport();
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    createAcpClient(t.transport, {
+      vaultMcpServerName: 'atlas-vault',
+      verdict: alwaysAsk,
+      askUser: async () => 'allow',
+      [failing]: () => { throw new Error('no screen'); },
+    });
+    try { t.emit(mcpApprovalRequest()); } catch { /* the answer is what counts */ }
+    expect(outcomeOf(t.sent, 81)).toEqual({ outcome: 'cancelled' });
+    warned.mockRestore();
   });
 
   it('leaves another correctly linked MCP server as a plain explicit card', async () => {

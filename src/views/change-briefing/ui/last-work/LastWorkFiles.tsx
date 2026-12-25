@@ -1,11 +1,12 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { ChangedLines as LineCounts, FinishedWork } from '@/shared/contract/git';
+import type { FinishedWork } from '@/shared/contract/git';
 import { cn } from '@/shared/lib/cn';
 import { pathName } from '@/shared/lib/path-name';
 import { RowButton } from '@/shared/ui';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import type { WorkFile, WorkFiles, WorkReading } from '../../model/last-work';
+import { LineCounts } from '../code-lines/LineCounts';
 import { ChangedLines } from './ChangedLines';
 
 const UNCITED_SHOWN = 5;
@@ -22,7 +23,7 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
   const t = useTranslations('changeBriefing.lastWork');
   const uncited = reading.showsAllUncited ? files.uncited : files.uncited.slice(0, UNCITED_SHOWN);
   const undrawn = files.uncited.length - uncited.length;
-  const rowsOf = (rows: readonly WorkFile[]) => rows.map((file) => <WorkFileRow key={file.path} work={work} file={file} nameOf={nameOf}
+  const rowsOf = (rows: readonly WorkFile[]) => rows.map((file) => <FileRow key={file.path} work={work} file={file} nameOf={nameOf}
     isChosen={reading.chosen === file.path} isOpen={reading.open.includes(file.path)} onPress={() => onPress(file.path)} />);
   return <div className="min-w-0 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">
     {files.cited.length > 0 ? <FileGroup title={t('citedHeader')} count={files.cited.length} testId="last-work-cited">{rowsOf(files.cited)}</FileGroup> : null}
@@ -32,6 +33,7 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
         <RowButton size="sm" hoverInk="strong" hoverSurface="lift" data-testid="last-work-more" className="min-h-9 px-3 text-label" onClick={onShowAll}>{t('moreFiles', { count: undrawn })}</RowButton>
       </li> : null}
     </FileGroup> : null}
+    {files.notLookedAt.length > 0 ? <FileGroup title={t('notLookedAtHeader')} note={t('notLookedAtNote')} count={files.notLookedAt.length} testId="last-work-not-looked-at">{rowsOf(files.notLookedAt)}</FileGroup> : null}
     {work.filesLeftOut > 0 ? <p data-testid="last-work-left-out" className={cn(DIVIDED, 'px-3 py-2.5 text-label text-[color:var(--color-text-tertiary)]')}>{t('leftOut', { count: work.filesLeftOut })}</p> : null}
   </div>;
 }
@@ -48,9 +50,8 @@ function FileGroup({ title, note, count, testId, children }: { title: string; no
   </section>;
 }
 
-/** One changed file, whose lines open in place under it. */
-export function WorkFileRow({ work, file, nameOf, isChosen = false, isOpen, onPress }: {
-  work: FinishedWork; file: WorkFile; nameOf: (concept: string) => string; isChosen?: boolean; isOpen: boolean; onPress: () => void;
+function FileRow({ work, file, nameOf, isChosen, isOpen, onPress }: {
+  work: FinishedWork; file: WorkFile; nameOf: (concept: string) => string; isChosen: boolean; isOpen: boolean; onPress: () => void;
 }) {
   const t = useTranslations('changeBriefing.lastWork');
   const linesId = useId();
@@ -68,21 +69,10 @@ export function WorkFileRow({ work, file, nameOf, isChosen = false, isOpen, onPr
           <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{name}</span>
         </>}
       </span>
-      <Counts lines={file.lines} />
+      <LineCounts lines={file.lines} />
     </RowButton>
     <RowDisclosure open={isOpen} id={linesId} className="border-t border-[color:var(--color-border-soft)]">
       <ChangedLines work={work} path={file.path} />
     </RowDisclosure>
   </li>;
-}
-
-function Counts({ lines }: { lines: LineCounts | null }) {
-  const t = useTranslations('changeBriefing.lastWork');
-  if (lines === null) return null;
-  return <>
-    <span aria-hidden className="grid flex-none grid-cols-[2.75rem_2.75rem] text-right font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">
-      <span>+{lines.added}</span><span>-{lines.removed}</span>
-    </span>
-    <span className="sr-only">{t('lineCounts', { added: lines.added, removed: lines.removed })}</span>
-  </>;
 }

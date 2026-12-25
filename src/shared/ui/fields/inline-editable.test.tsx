@@ -154,10 +154,10 @@ describe('InlineEditable: a paragraph', () => {
     return container.querySelector('textarea') as HTMLTextAreaElement;
   };
 
-  it('opens on the whole value, not on what view mode draws, with the caret at its start', async () => {
+  it('opens on the whole value, not on what view mode draws, with the caret after it', async () => {
     const field = openParagraph(() => {});
     expect(field.value).toBe('One. Two.');
-    await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([0, 0]));
+    await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([9, 9]));
   });
 
   it('Enter commits; Shift+Enter does not', async () => {

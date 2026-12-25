@@ -24,7 +24,7 @@
   "undo": "照合の結果は会話から元に戻せます。",
   "transfer": "コーディングエージェントは、これらの行と読んだコードをプロバイダに送ります。Atlasはその通信を記録しません。",
   "reading": "照合中{done}/{total}",
-  "stop": "中止",
+  "stop": "停止",
   "lastTurnParts": "解決{gone}行、質問に{asked}行、実行が必要{run}行、そのまま{same}行",
   "copyQuestions": "{count}件をチェックリストとしてコピー",
   "copied": "{count}件をクリップボードにコピーしました",

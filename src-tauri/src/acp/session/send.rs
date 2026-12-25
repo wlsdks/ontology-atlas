@@ -57,7 +57,7 @@ impl AcpSessions {
     /// answers `write-timeout` once `deadline` passes, whether the line waited or was being written.
     /// A prompt in it is in flight from before it is queued; an answer in it closes the agent's
     /// request once written.
-    pub(super) async fn send_line(
+    pub(crate) async fn send_line(
         &self,
         session_id: &str,
         line: String,

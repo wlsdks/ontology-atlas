@@ -7,7 +7,7 @@ import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
 import { useFolderAnswers } from './sent-answers';
-import { useAskRows } from './use-for-you-sources';
+import { useAskRows, useCutOffActs } from './use-for-you-sources';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** The questions a count read at `readAt` still holds though the person has answered them: one on its way, or one written after the read. */
@@ -19,6 +19,7 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
 
 /**
  * The rail's count before Harness adds its proposals: the Atlas asks open in this folder's docks,
+ * the changes of Atlas with no recorded ending,
  * and the documents' rows from the counts-only read (no row text crosses the bridge), less the
  * questions whose answer is being written. The read runs in an effect, after the first paint, and
  * again only when `folderStamp` (the folder's fingerprint) changes, one of the folder's Unverified
@@ -28,6 +29,8 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
  */
 export function useForYouCount(rootPath: string | null, folderStamp: unknown): number {
   const asks = useAskRows(rootPath).length;
+  const acts = useCutOffActs();
+  const cutOff = rootPath && acts.status === 'ready' ? acts.rows.length : 0;
   const folder = useVaultSessionIdentityScope();
   const snapshot = useWorkRunSnapshot();
   const { turns, stamp } = useFolderAnswers(rootPath);
@@ -58,5 +61,5 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
       current = false;
     };
   }, [rootPath, folderStamp, turnEnds, stamp, answering]);
-  return asks + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
+  return asks + cutOff + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
 }

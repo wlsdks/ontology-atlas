@@ -210,6 +210,12 @@ describe('one change opened where it is listed', () => {
 });
 
 describe('where on the map the changes landed', () => {
+  it('names no change off the map that has a file not looked for', () => {
+    const [cited, unread, outside] = [change('fix: cited', { paths: ['src/a.ts', 'other/a.ts'] }), change('fix: unread', { paths: ['other/a.ts'] }), change('fix: outside', { paths: ['tools/a.ts'] })];
+    const { reach } = buildChangeDigest([cited, unread, outside], new Map([['src/a.ts', ['map']]]), new Set(), path => path !== 'other/a.ts');
+    expect([reach.notLookedAt, reach.offMap].map(list => list.map(entry => entry.commit))).toEqual([[unread], [outside]]);
+  });
+
   it('counts the changes that touched each recorded concept, most first, and those that touched none', () => {
     const one = change('fix(map): one', { paths: ['src/map/a.ts'] });
     const two = change('fix(map): two', { paths: ['src/map/a.ts', 'src/library/b.ts'] });

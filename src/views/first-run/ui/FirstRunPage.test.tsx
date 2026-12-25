@@ -426,7 +426,7 @@ describe('FirstRunPage', () => {
 
     await waitFor(() => {
       expect(mocks.vault.openRecent).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'customer-organization' }),
+        expect.objectContaining({ name: 'my-work' }),
         { starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } } },
       );
     });
@@ -438,7 +438,7 @@ describe('FirstRunPage', () => {
 
     chooseKind('organization');
     const name = screen.getByTestId('new-folder-name');
-    expect(name).toHaveValue('customer-organization');
+    expect(name).toHaveValue('my-work');
     fireEvent.change(name, { target: { value: '.hidden' } });
     expect(screen.getByTestId('new-folder-create')).toBeDisabled();
     fireEvent.change(name, { target: { value: 'claims engagement' } });

@@ -1,17 +1,13 @@
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
-import { turnScreen, useActiveTurn, useTurnDoor, type TurnRun, type TurnScreen } from '@/features/work-run';
+import { turnScreen, useActiveTurn, useTurnDoor, type TurnScreen } from '@/features/work-run';
 
 import type { useOrganizationAgent } from '../model/organization-turn/use-organization-agent';
+import { turnDoing } from '../model/turn-doing';
 import { ConversationDoor } from './ConversationDoor';
 
 const SCREENS = ['organization', 'measures', 'flow', 'deliverables'] as const satisfies readonly TurnScreen[];
 
 const sharesConversation = (screen: TurnScreen) => (SCREENS as readonly TurnScreen[]).includes(screen);
-
-function doing({ phase, line }: TurnRun) {
-  if (phase === 'asking') return 'blocked';
-  return line.kind === 'writingFile' ? 'editing' : 'planning';
-}
 
 /**
  * Opens the folder's one conversation from any of its screens and sends nothing; there is none where
@@ -38,7 +34,7 @@ export function OrganizationConversationDoor({ screen, agent, onClose }: {
     <ConversationDoor
       testId="organization-open-conversation"
       agentLabel={runtime.label}
-      doing={turn && doing(turn)}
+      doing={turn && turnDoing(turn)}
       open={agent.open}
       onToggle={press}
     />

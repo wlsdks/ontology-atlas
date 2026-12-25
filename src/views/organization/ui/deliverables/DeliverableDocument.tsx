@@ -124,9 +124,14 @@ export function DeliverableDocument({
               if (!line.mark && line.cites.length === 0) {
                 return (
                   <li key={lineIndex} className="min-w-0">
-                    <div data-testid="deliverable-line-plain" data-line={key} className="grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 px-2 py-1.5">
-                      <span aria-hidden />
-                      <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{line.text}</span>
+                    <div tabIndex={flagged ? -1 : undefined} data-testid="deliverable-line-plain" data-line={key} data-flagged={flagged || undefined} className="grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 px-2 py-1.5">
+                      <span aria-hidden className="flex h-[var(--leading-body)] items-center justify-center pt-0.5">
+                        {flagged ? <span className="size-1.5 flex-none rounded-full bg-[color:var(--color-organization-past-due)]" /> : null}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block break-words text-body leading-body text-[color:var(--color-text-primary)]">{line.text}</span>
+                        {flagged ? <FlagLines line={line} forCustomer={deliverable.forCustomer} /> : null}
+                      </span>
                     </div>
                   </li>
                 );

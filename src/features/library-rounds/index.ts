@@ -2,7 +2,7 @@ export { judgeRoundScope, scopeNoteEffect } from './model/round-scope';
 export type { ScopeRequest } from './model/round-scope';
 export { buildServiceRoundBrief } from './model/service-round-brief';
 export { buildOntologyRoundBrief } from './model/ontology-round-brief';
-export type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue, ServiceList } from './model/rounds-runner-value';
+export type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from './model/rounds-runner-value';
 export { citedSourcePaths } from './model/cited-source-paths';
 export { passLedgerFacts } from './model/pass-ledger-facts';
 export { createLandings, createPassPages, pageIdentity, settlePassPages, undoneReasonKey } from './model/pass-pages';

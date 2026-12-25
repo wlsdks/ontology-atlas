@@ -568,8 +568,8 @@ To check an installer alone, dispatch that workflow on your branch.
 `.github/workflows/windows-beta-check.yml` is the early warning: every four
 hours it tests and lints all Rust on Windows and macOS, and the app on Linux, on
 `main`. No pull request starts those jobs; `gh workflow run
-windows-beta-check.yml --ref <branch>` runs them on a branch. It builds no
-installer.
+windows-beta-check.yml --ref <branch> -f systems=windows` runs those of one
+system on a branch. It builds no installer.
 
 `.github/workflows/windows-signing-check.yml` is a manual run on `main` that
 proves the SignPath setup: it builds the installer, has SignPath sign it under

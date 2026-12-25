@@ -1,16 +1,23 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 
 import en from '../../../../messages/en.json';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
-import { keptPanels } from '../model/kept-panels';
+import { heldProps, keptPanels } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 import { KeptPanelSeat } from './KeptPanelSeat';
+
+let onShow = true;
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => onShow;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 
 /** The app as it holds kept panels: the keeper beside the screen that seats one. */
 function App({ children }: { children?: ReactNode }) {
@@ -27,8 +34,10 @@ function App({ children }: { children?: ReactNode }) {
 const props: AcpChatPanelProps = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false };
 const keys = () => keptPanels.read().map((panel) => panel.key);
 
-afterEach(() => keptPanels.reset());
-
+afterEach(() => {
+  onShow = true;
+  keptPanels.reset();
+});
 
 describe('KeptPanelSeat', () => {
   it('drops a panel at rest in the commit that leaves its screen, with no timer to wait for', () => {
@@ -36,6 +45,49 @@ describe('KeptPanelSeat', () => {
     expect(keys()).toEqual(['map:a']);
     view.rerender(<App />);
     expect(keys()).toEqual([]);
+  });
+
+  it("gives a screen its half sentence back, also under another tool of the same dock, and no other dock", async () => {
+    const box = () => screen.findByRole('textbox');
+    const dock = (keepKey: string, runtimeId = 'claude') => (
+      <App><KeptPanelSeat key={keepKey} keepKey={keepKey} props={{ ...props, runtimeId, sessionEnabled: false }} /></App>
+    );
+    const view = render(dock('library:/a:claude'));
+    fireEvent.change(await box(), { target: { value: 'Which pages still' } });
+    view.rerender(<App />);
+    expect(keys()).toEqual([]);
+    view.rerender(dock('project:/a:claude'));
+    expect(await box()).toHaveValue('');
+    view.rerender(dock('library:/a:codex', 'codex'));
+    expect(await box()).toHaveValue('Which pages still');
+    fireEvent.change(await box(), { target: { value: '' } });
+  });
+
+  it('lets a turn that only reads end before its panel gives way to another conversation of the folder', () => {
+    const session = () => heldProps('map:a', keptPanels.read()[0]!.props).sessionEnabled;
+    render(<App><KeptPanelSeat keepKey="map:a" props={props} /></App>);
+    act(() => {
+      keptPanels.busyReporter('map:a')(true, true);
+      folderHolds.tell('built-in', [{ key: 'built-in:/a', folder: '/a', waiting: false, stop: () => {}, yields: false }]);
+    });
+    expect(session()).not.toBe(false);
+    act(() => keptPanels.busyReporter('map:a')(false));
+    expect(session()).toBe(false);
+    act(() => folderHolds.tell('built-in', []));
+    expect(session()).not.toBe(false);
+  });
+
+  it.each([
+    ['keeps', 'while its screen was being left', false, ['map:a']],
+    ['drops', 'on its screen, before the person left', true, []],
+  ] as const)('%s a conversation whose turn ended %s', (_what, _when, shownAtEnd, kept) => {
+    const view = render(<App><KeptPanelSeat keepKey="map:a" props={props} /></App>);
+    act(() => keptPanels.busyReporter('map:a')(true));
+    onShow = shownAtEnd;
+    act(() => keptPanels.busyReporter('map:a')(false));
+    onShow = false;
+    view.rerender(<App />);
+    expect(keys()).toEqual(kept);
   });
 
   it('hands the same panel to a seat of the same key that replaces it in one commit, under StrictMode too', () => {

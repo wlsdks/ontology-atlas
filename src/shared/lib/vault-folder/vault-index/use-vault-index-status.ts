@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import {
-  onVaultIndexUpdated,
-  vaultIndexPreference,
-  vaultIndexStatus,
-  type VaultIndexStatus,
-} from './tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
+import { onVaultIndexUpdated, vaultIndexStatus, type VaultIndexStatus } from './tauri-vault-index';
 
 /** One read of the index's status: an unread or refused one is never an empty index. */
 export type IndexStatusRead = { kind: 'reading' } | { kind: 'failed' } | { kind: 'read'; status: VaultIndexStatus };

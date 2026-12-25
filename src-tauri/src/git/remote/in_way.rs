@@ -14,7 +14,7 @@ use crate::git::classify::{classified_error_string, classify_git_error, git_erro
 use crate::git::held_files::{HeldFiles, bytes_of, readable};
 use crate::git::remote::already_there::{Met, already_there};
 use crate::git::remote::merge_terms::{MergeTerms, not_foreseeable};
-use crate::git::runner::{run_git, run_git_with_input, run_network_git_bytes};
+use crate::git::runner::{NetworkQuestion, ask_with_network, run_git, run_git_with_input};
 use crate::git::unseen_edits::unseen_edits;
 
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
@@ -174,7 +174,6 @@ type Changes = BTreeMap<Vec<u8>, Change>;
 /// rename lands as a new name.
 fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
     let mut args = vec![
-        "diff",
         "--raw",
         "--no-abbrev",
         "-z",
@@ -183,7 +182,7 @@ fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
     ];
     args.extend(between);
     args.push("--");
-    let out = run_network_git_bytes(repo_root, &args)?;
+    let out = ask_with_network(repo_root, NetworkQuestion::Diff, &args)?;
     if !out.success() {
         return Err(refusal(out));
     }
@@ -216,7 +215,7 @@ fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
 /// so a file the person's own would merge counts as written and in conflict.
 fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, String> {
     terms.known()?;
-    let mut merge = vec!["merge-tree", "--write-tree", "--no-messages", "-z"];
+    let mut merge = vec!["--write-tree", "--no-messages", "-z"];
     for option in &terms.options {
         merge.extend(["-X", option]);
     }
@@ -224,7 +223,7 @@ fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, S
         merge.push("--allow-unrelated-histories");
     }
     merge.extend(["HEAD", head]);
-    let out = run_network_git_bytes(repo_root, &merge)?;
+    let out = ask_with_network(repo_root, NetworkQuestion::MergeTree, &merge)?;
     match out.code {
         // 1 is a merge with conflicts, which has a tree too.
         Some(0 | 1) => {
@@ -256,16 +255,8 @@ fn merged_by_name(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Ch
     }
     let theirs = format!("HEAD...{head}");
     for side in [&theirs, &format!("{head}...HEAD")] {
-        let renames = [
-            "diff",
-            "--name-only",
-            "--diff-filter=R",
-            "-M",
-            "-l7000",
-            side,
-            "--",
-        ];
-        let out = run_network_git_bytes(repo_root, &renames)?;
+        let renames = ["--name-only", "--diff-filter=R", "-M", "-l7000", side, "--"];
+        let out = ask_with_network(repo_root, NetworkQuestion::Diff, &renames)?;
         if !out.success() {
             return Err(refusal(out));
         }

@@ -60,6 +60,15 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
     if (row.agent.state === 'finished' && row.agent.seenKey) actions.onSeen(row.agent.seenKey);
     go.select(selected?.key === row.key ? null : row.key);
   };
+  const stopOf = (row: ListRow) => {
+    const stop = actions.stops.get(row.agent.key);
+    if (!stop) return null;
+    // The hand is on the row, and the row must not stand there as running after its Stop.
+    return () => {
+      release();
+      stop();
+    };
+  };
   const seeCommits = (row: ListRow) => {
     setCommitsAsked(before => ({ session: row.key, times: before.times + 1 }));
     if (openKey !== row.key) go.select(row.key);
@@ -75,6 +84,7 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
         held={held}
         scrolled={scrolled}
         activity={activityOf(row)}
+        worktreePath={monitor.worktrees.find(worktree => worktree.id === row.agent.worktreeId)?.path ?? null}
         trail={trail}
         pointing={pointing}
         map={monitor.map}
@@ -145,6 +155,7 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
                       actions={actions}
                       onSelect={() => select(row)}
                       onSeeCommits={() => seeCommits(row)}
+                      onStop={stopOf(row)}
                     >
                       {open || row.key === leaving ? opened(row) : null}
                     </SessionRow>

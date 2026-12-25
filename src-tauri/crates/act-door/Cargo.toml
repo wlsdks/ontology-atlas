@@ -19,6 +19,8 @@ actor-kit = { path = "../actor-kit" }
 atlas-contract = { path = "../atlas-contract" }
 # The act log's file and its lock.
 confined-files = { path = "../confined-files" }
+# A `Turn` is what a Git command that changes a repository asks for.
+hardened-git = { path = "../hardened-git" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2"
@@ -37,17 +39,6 @@ confined-files = { path = "../confined-files", features = ["test-hooks"] }
 tempfile = "3"
 # A runtime for the tests to run a fetch on; the one `actor-kit` already brings.
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "time"] }
-# Parses the shipped Rust for `tests/app_files_inventory.rs` and `tests/structure_rules.rs`: modules,
-# `cfg` and the function around a call. Tauri's macros already bring this version; MIT OR Apache-2.0. The app
-# ships without it.
-syn = { version = "2.0.119", features = ["full", "visit"] }
-# Reads `app-files.toml` and the workspace's manifests in the same test. Tauri already brings this
-# version; MIT OR Apache-2.0. A test dependency only.
-toml = "1.2.3"
-# Read a module as its tokens in `tests/structure_rules.rs`, so a path in a macro or an attribute
-# counts too. `syn` already brings both; MIT OR Apache-2.0. Test dependencies only.
-proc-macro2 = "1"
-quote = "1"
 
 [lints]
 workspace = true

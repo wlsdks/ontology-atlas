@@ -5,9 +5,10 @@ import type { FolderRole } from '@/shared/lib/organization/folder-roles';
 import type { OrganizationDocumentRef, TodayPromise } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Select } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { ROW, RowItem, RowList } from '@/shared/ui/controls/row-list';
+import { SectionHeading } from '@/shared/ui/layout/section-heading';
 
 import { dayLine, partiesOf } from '../model/today-layout';
-import { ROW, RowItem, RowList, SectionHeading } from './today-parts';
 import type { TodayWords } from './today-words';
 
 /** A promise's mark: a small square, outlined in the past-due hue when it is late, with the ground under it so no line runs through it. */

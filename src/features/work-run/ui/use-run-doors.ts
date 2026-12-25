@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import { useMapAddress } from '@/entities/vault-session';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
@@ -44,11 +45,12 @@ const ASK_AGAIN_MS = 200;
  */
 export function useMapConversationDoor() {
   const navigate = useNavigate({ from: '/$locale' });
+  const mapAddress = useMapAddress();
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   return () => {
     if (requestAgentChat(null, null)) return;
     if (!isMapCanvasRoute(pathname)) {
-      beginMapNavigation(() => void navigate(DESTINATION_ADDRESS.map), pathname + window.location.search);
+      beginMapNavigation(() => void navigate(mapAddress), pathname + window.location.search);
     }
     const until = Date.now() + MAP_CONVERSATION_WAIT_MS;
     const timer = window.setInterval(() => {

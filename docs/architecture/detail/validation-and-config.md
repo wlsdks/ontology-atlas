@@ -21,7 +21,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 
 ---
 
-## 1. Today, measured
+## 1. Before the refactor, measured on 2026-12-21
 
 | Thing | Today | Evidence |
 |---|---|---|
@@ -124,16 +124,18 @@ decode enforces it, the generated JSON Schema states it to an agent, and the gen
 names it. `Name`'s rule is the tool server's `require_non_blank` (`dispatch.rs:360-392`), moved
 into a type.
 *Held by.* The type: `#[wire(input)]` bounds each field by `WireInput`, which a bare `String`, `Vec` or
-`u64` does not have, so the input does not compile. `Text<N>` came with `gray_area_change`; `Name`, `List`
-and `Ranged` land with the first input that takes one.
+`u64` does not have, so the input does not compile. `Text<N>` came with `gray_area_change` and
+`List<T, N>` with `cited_code`; `Name` and `Ranged` land with the first input that takes one.
 
-**R-VAL-3. Withdrawn: no input has a number to clamp yet. The first bounded text of S10 brings the rule
-back as a type, whose decode refuses what is over its limit.**
+**R-VAL-3. Withdrawn: no input has a number to clamp. The first that does brings the rule back as `Ranged`,
+whose decode refuses what is outside its bounds.**
 
 **R-VAL-4. A bad input is one failure: `invalid-input`, with `field` (a JSON pointer), `rule` and
 `limit`. It never carries the value.** The value may be a secret or megabytes long, and an agent
 already has it. One code lets the page and an agent handle every bad input with one branch; the
-fifteen codes of today become one. *Held by.* The type: `InvalidInput` has no field for a value.
+fifteen codes of today become one. Today it carries none of the
+three either: `field`, `rule` and `limit` come with the first failure whose sentence needs a value. *Held by.*
+The door's suite: what is told of a bad input is its code, its class and its retry.
 
 ### 2.4 Paths
 

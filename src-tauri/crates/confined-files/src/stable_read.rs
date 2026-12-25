@@ -44,6 +44,12 @@ impl FileStamp {
         }
     }
 
+    /// The stamp of whatever stands at `path` on the disk: a folder or a link has one of its own, and
+    /// no link is followed.
+    pub fn of_name(path: &Path) -> io::Result<Self> {
+        plain_file::facts_of_name(path).map(Self::of)
+    }
+
     /// The stamp of a file held in memory (`memory_folder.rs`): settled at its own time, and a new
     /// identity for each write, as a file written anew on disk gets.
     pub(crate) fn held(size: u64, modified_ns: i128, identity: (u64, u64)) -> Self {
@@ -57,6 +63,22 @@ impl FileStamp {
 
     pub fn size(self) -> u64 {
         self.size
+    }
+
+    /// Which file this is, whatever it holds: the same for each of its names, and for no other file
+    /// while it stands.
+    pub fn identity(self) -> (u64, u64) {
+        self.identity
+    }
+
+    /// This version without the time at which its names or rights last changed: deleting one name
+    /// of a file moves that time for every other.
+    #[must_use]
+    pub fn of_its_content(self) -> Self {
+        Self {
+            changed_ns: 0,
+            ..self
+        }
     }
 
     /// The modification time of this version, as Node reports `mtimeMs`.

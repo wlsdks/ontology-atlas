@@ -3,7 +3,7 @@ import type { MapEvidence } from "@/features/vault-ontology";
 import { markedCounts, markedEvidence } from "./marked-evidence";
 
 const evidence = (availability: MapEvidence["availability"], states: [string, "current" | "stale"][]) =>
-  ({ availability, states: new Map(states), movedPaths: new Map(), stalePaths: new Map(), unreached: [] }) as MapEvidence;
+  ({ availability, states: new Map(states), movedPaths: new Map(), stalePaths: new Map(), unreached: [], untold: new Map() }) as MapEvidence;
 const nodes = [
   { id: "pay", kind: "capability" }, { id: "refund", kind: "capability" }, { id: "gift", kind: "capability" }, { id: "card", kind: "element" },
 ];

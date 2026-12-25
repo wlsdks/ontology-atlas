@@ -6,6 +6,7 @@ const index = vi.hoisted(() => ({
   status: vi.fn(),
   listener: null as null | ((update: VaultIndexUpdate) => void),
 }));
+vi.mock('@/shared/lib/preferences/vault-index-preference', () => ({ vaultIndexPreference: { use: () => 'on' } }));
 vi.mock('./tauri-vault-index', () => ({
   onVaultIndexUpdated: (listener: (update: VaultIndexUpdate) => void) => {
     index.listener = listener;
@@ -14,7 +15,6 @@ vi.mock('./tauri-vault-index', () => ({
     });
   },
   searchVaultIndex: index.search,
-  vaultIndexPreference: { use: () => 'on' },
   vaultIndexStatus: index.status,
 }));
 

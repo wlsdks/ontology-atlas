@@ -245,14 +245,18 @@ export function OntologyHexBoardMap({
   const domainMeta = useMemo(() => {
     const m = new Map<string, { meta: string; stale: string | null }>();
     if (!layout) return m;
+    const uncheckedByDomain = new Map<string, number>();
+    for (const { id, domainId } of layout.capabilities) {
+      if (domainId && tileTrust(evidence.get(id), evidenceMeasured) === "unchecked") uncheckedByDomain.set(domainId, (uncheckedByDomain.get(domainId) ?? 0) + 1);
+    }
     for (const region of layout.regions) {
       m.set(region.domainId, {
         meta: labels.domainMeta({ capabilities: region.capabilityCount, elements: region.elementCount }),
-        stale: labels.domainStale(staleByDomain ? (staleByDomain.get(region.domainId) ?? 0) : null),
+        stale: labels.domainStale(staleByDomain ? { stale: staleByDomain.get(region.domainId) ?? 0, unchecked: uncheckedByDomain.get(region.domainId) ?? 0 } : null),
       });
     }
     return m;
-  }, [layout, labels, staleByDomain]);
+  }, [layout, labels, staleByDomain, evidence, evidenceMeasured]);
 
   const plateFacts = useMemo(() => {
     const m = new Map<string, { capabilities: string; toReview: string | null }>();

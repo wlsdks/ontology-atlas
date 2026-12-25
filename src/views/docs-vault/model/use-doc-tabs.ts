@@ -16,7 +16,7 @@ export function useDocTabs({
   src: ReturnType<typeof useDocsVaultFolder>;
 }) {
   const { writeAddress } = address;
-  const { vaultSlugs, scopedDocSlugs, listsSettled, normalizedQuerySlug, selectedSlug, docsBySlug } = vault;
+  const { vaultSlugs, scopedDocSlugs, listsSettled, normalizedQuerySlug, selectedSlug, selectedDoc, selectedIsGone, docsBySlug } = vault;
   const { recentKey, stored } = src;
   const locale = useLocale();
   const {
@@ -33,12 +33,17 @@ export function useDocTabs({
     stored,
   });
   // The name in the language read now; the stored one was written in the language of its last visit.
+  // The kept set holds only what is in the folder; a gone document open for its words stands last.
+  const goneDoc = selectedIsGone ? selectedDoc : null;
   const openDocTabs = useMemo(
-    () => storedTabs.map((tab) => {
-      const doc = docsBySlug.get(tab.slug);
-      return doc ? { ...tab, title: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) } : tab;
-    }),
-    [storedTabs, docsBySlug, locale],
+    () => [
+      ...storedTabs.map((tab) => {
+        const doc = docsBySlug.get(tab.slug);
+        return doc ? { ...tab, title: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) } : tab;
+      }),
+      ...(goneDoc && !storedTabs.some((tab) => tab.slug === goneDoc.slug) ? [{ slug: goneDoc.slug, title: goneDoc.title, lastActivatedAt: 0 }] : []),
+    ],
+    [storedTabs, docsBySlug, goneDoc, locale],
   );
   // Which tabs belong to this reader is known only once the lists are.
   const openDocTabsHydrated = tabsRead && listsSettled;

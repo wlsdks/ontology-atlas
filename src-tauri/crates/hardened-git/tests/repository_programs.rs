@@ -19,6 +19,7 @@ fn try_hardened(
 ) -> Result<GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.network = matches!(args.first(), Some(&("fetch" | "pull" | "push")));
     invocation.environment = Some(environment);
     run_git(invocation)
@@ -518,6 +519,7 @@ mod planted_programs {
             let command = hardened_git::hardened_command(
                 &repo,
                 &["commit", "-m", "x", "--", "beside.md"],
+                support::in_a_turn(),
                 false,
                 Some(environment.clone()),
             )

@@ -37,6 +37,8 @@ export interface ProjectToCheckInput {
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured walk passes stale paths; any other availability passes an empty map. */
   stalePaths: ReadonlyMap<string, StaleEvidenceInput>;
+  /** Concepts whose cited code could not be compared. */
+  untold: ReadonlyMap<string, unknown>;
   /** Slugs of the documents that do not say what their concept is. */
   undefinedSlugs: ReadonlySet<string>;
   domainNameById: ReadonlyMap<string, string>;
@@ -51,6 +53,8 @@ export interface ProjectToCheck {
   conceptRows: ToCheckRow[];
   /** The project's concepts Review lists, of every kind: the marks, the legend and the count read this one set. */
   reviewIds: ReadonlySet<string>;
+  /** How many of the project's concepts could not be compared, so that `reviewIds` may be short of them. */
+  untold: number;
   /** How many concepts Review lists in the whole folder, this project's among them. */
   folderReviewCount: number;
 }
@@ -130,6 +134,7 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
     conceptCount: conceptRows.length,
     conceptRows,
     reviewIds: new Set(rows.filter((row) => REVIEW_REASONS.has(row.reason)).map((row) => row.nodeId)),
+    untold: concepts.filter((node) => input.untold.has(node.id)).length,
     folderReviewCount: countToReview(input.nodes, input.reviewRows, input.stalePaths),
   };
 }

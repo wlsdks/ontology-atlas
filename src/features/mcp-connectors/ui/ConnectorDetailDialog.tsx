@@ -5,31 +5,28 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { CloseButton, Dialog, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
+import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import { INSTALL_LINK_ORIGIN, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { connectorDestination, markSubject, whatRuns } from '../model/connector-summary';
-import type { KeychainAnswer } from '../model/use-connector-secret-presence';
-import { VariableFields } from './VariableFields';
+import { ServerFields, type ServerFieldsProps } from './ServerFields';
+import { WholeText } from './WholeText';
 
 /** A blocking `Dialog` because it holds credential fields and only it owns focus trap, Escape and restoration (`.claude/rules/design.md`). */
 export function ConnectorDetailDialog({
   connector,
   on,
-  keychain,
   onClose,
-  onUpsert,
   onRemove,
   testIdPrefix,
+  ...fields
 }: {
   connector: ConnectorRecord | null;
   on: boolean;
-  keychain: ReadonlyMap<string, KeychainAnswer>;
   onClose: () => void;
-  onUpsert: (connector: ConnectorRecord) => void;
   /** The whole record, not an id: what must be forgotten is written on it. */
   onRemove: (connector: ConnectorRecord) => void;
-  testIdPrefix: string;
-}) {
+} & ServerFieldsProps) {
   const t = useTranslations('connectors');
   return (
     <Dialog
@@ -39,7 +36,8 @@ export function ConnectorDetailDialog({
       labelledBy={`${testIdPrefix}-detail-title`}
       testId={`${testIdPrefix}-item-dialog`}
       /* Focus lands on the container, not in a keychain password field nobody chose to fill. */
-      initialFocus="container"
+      initialFocus={fields.askedFor ? 'none' : 'container'}
+      className="max-h-[min(80vh,var(--dialog-max-h))] overflow-y-auto"
     >
       {connector ? (
         <>
@@ -51,9 +49,9 @@ export function ConnectorDetailDialog({
               />
               <h2
                 id={`${testIdPrefix}-detail-title`}
-                className="min-w-0 truncate text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+                className="wrap-anywhere min-w-0 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
               >
-                {connector.name}
+                {markHidden(connector.name)}
               </h2>
               <span
                 data-testid={`${testIdPrefix}-detail-state`}
@@ -80,9 +78,7 @@ export function ConnectorDetailDialog({
             <p className="text-label leading-label text-[color:var(--color-text-quaternary)]">
               {t('whatRunsLabel')}
             </p>
-            <code className="mt-1 block break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
-              {whatRuns(connector)}
-            </code>
+            <WholeText text={whatRuns(connector)} className="mt-1 block text-[color:var(--color-text-primary)]" />
             <p className="mt-2 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
               {connector.transport === 'http'
                 ? t('rowTransfer', { destination: connectorDestination(connector) })
@@ -98,12 +94,7 @@ export function ConnectorDetailDialog({
             ) : null}
           </div>
 
-          <VariableFields
-            connector={connector}
-            keychain={keychain}
-            onUpsert={onUpsert}
-            testIdPrefix={testIdPrefix}
-          />
+          <ServerFields connector={connector} testIdPrefix={testIdPrefix} {...fields} />
 
           <p
             data-testid={`${testIdPrefix}-runtime`}

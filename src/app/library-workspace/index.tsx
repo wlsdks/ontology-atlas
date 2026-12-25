@@ -6,6 +6,7 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import { countWikiPages } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import {
   firstLibraryIndexSegment,
   useLibraryIndexSegment,
@@ -20,6 +21,7 @@ import styles from './library-workspace.module.css';
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('library');
   const navigate = useNavigate({ from: '/$locale' });
+  const replaceSearch = useReplaceSearch<LibrarySearch>();
   const vault = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
   const wikiCount = useMemo(() => countWikiPages(vault.manifest?.docs ?? []), [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
@@ -51,12 +53,10 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
 
   const goTo = useCallback<LibraryGoTo>(({ place, opened }, { replace }) => {
     writeLibraryIndexSegment(place);
-    return navigate({
-      to: '/$locale/library/',
-      search: (previous) => ({ ...previous, tab: place, ...searchOfOpened(opened) }),
-      hash: true, resetScroll: false, replace,
-    });
-  }, [navigate]);
+    const searchWith = <Search extends object>(previous: Search) => ({ ...previous, tab: place, ...searchOfOpened(opened) });
+    if (replace) return replaceSearch(searchWith);
+    return navigate({ to: '/$locale/library/', search: searchWith, hash: true, resetScroll: false });
+  }, [navigate, replaceSearch]);
 
   return (
     <div data-testid="library-workspace" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">

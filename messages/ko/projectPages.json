@@ -134,7 +134,7 @@
     "returnToProjectDetail": "프로젝트 상세로",
     "returnToProjectsList": "프로젝트 목록으로",
     "returnToMap": "지도로",
-    "deleteToast": "프로젝트 삭제",
+    "deleteToast": "프로젝트를 삭제했어요",
     "savedToast": "\"{name}\" 저장 완료",
     "vaultConflict": "이 프로젝트 파일이 밖에서 (다른 편집기나 에이전트가) 먼저 바뀌어서 저장하지 않았어요. 적은 내용은 그대로 있고, 다시 저장하면 이 내용으로 바꿔요.",
     "demoModeSaveFailed": "데모 모드에서는 저장할 수 없어요. 먼저 폴더를 열어 주세요.",

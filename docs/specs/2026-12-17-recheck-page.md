@@ -175,3 +175,30 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
 - 2026-12-23: A second review: the page asks again instead of keeping an answer. A settled part stays
   away while the readings leave it out, or Git says the branch holds its mark; a part listed
   at a commit the branch does not hold is not marked; a press that has to ask Git first marks nothing.
+- 2026-12-24: Later (5) is built, in the list and not in the pane. On an open source repository the
+  page told one commit's title for a concept that 21 commits had changed, and no line of code, so
+  nothing on it could answer the question it asks. The lines need the list's width; the pane keeps
+  what the document says beside them, which is the comparison a person makes. The press waits for
+  the lines, and a row nobody chose offers none in the first tier. Known limits: the preview starts
+  at the first change of the file, not at the lines the document cites, and the pane shows only the
+  definition, not the rule in the document's body.
+- 2026-12-24: The list and its side pane give way to one question at a time. The owner looked at the
+  built list and could not tell what it was for: it named what had changed and left the claim, the code
+  and the question to be put together by the reader. Three directions were drawn on real data and shown
+  to eight fresh readers; all eight understood each, so that test did not choose. The one chosen
+  leads with the question and puts the cited lines then and now under it, because that is
+  the only comparison the answer needs. The tiers become heaps by how much of the cited code changed;
+  only the tidied heap keeps a bulk press. The last work leaves this tab for the top of Merged. This
+  replaces the content model above and criteria 1, 2 and 6's group titles; criteria 3, 4, 5 and 7 stand.
+  Known limits: a function moved to another file by hand is shown as gone from its old one, and a
+  document that cites no line shows every change of its files.
+- 2026-12-24: A designer who had not drawn the built screen tried to refuse it on real captures. Kept from
+  that: the cited lines that stayed the same can be read, the commit that removed a file is named, a person
+  who cannot tell goes on without an answer, and File gone is asked after the small changes, since its
+  question stays listed until the document is corrected. Not kept: listing the files the removing commit
+  added (13 to 236 of them on the open source map, so noise), and longer heap names that state the share of
+  lines (the sentence beside the question already counts them).
+- 2026-12-25: `main` had opened the changed lines commit by commit under a row of the list this screen
+  replaces (07149929a4). That block, its read `evidence_changes` and the list went together: the cited
+  lines then and now answer the question in one look, where commits had to be added up. Its other
+  changes stand: an answer says whether it commits, and a document with uncommitted edits says so.

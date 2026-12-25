@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { bridge, replyTo, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
@@ -7,6 +7,11 @@ import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel/ui/AcpChatPanelKeep
 
 import { askedQuestions } from './asked-questions';
 import { useGrayAreaAsk } from './use-gray-area-ask';
+
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 
 const REQUEST = { text: 'question', nonce: 5, scopeKey: 'k', investigation: { runtimeId: 'claude-acp', revalidate: async () => true } };
 const MANUAL = { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Manual', _meta: { kind: 'standard' } }] };

@@ -20,6 +20,8 @@ import {
   controlClass,
   useToast,
 } from "@/shared/ui";
+import { useSaysGone } from "@/shared/ui/fields/gone-file";
+import { useKeptWhileEdited } from "@/shared/lib/navigation/use-kept-while-edited";
 import { cn } from "@/shared/lib/cn";
 import {
   projectEditAddress,
@@ -42,7 +44,8 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
 import { projectOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { useChatWidth } from "@/widgets/acp-chat-panel";
+import type { AcpTurnActivity } from "@/features/acp-session";
+import { ConversationDoor, useChatWidth } from "@/widgets/acp-chat-panel";
 import { useProjectAgent } from "../lib/use-project-agent";
 import { ProjectAgentDock } from "./ProjectAgentDock";
 import { useFolderAnswer, useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ontology";
@@ -90,6 +93,7 @@ interface Props {
 function ProjectDetailShell({
   children,
   projectCount,
+  door = null,
   dock = null,
   dockOpen = false,
   fillsHeight = false,
@@ -97,6 +101,8 @@ function ProjectDetailShell({
   children: ReactNode;
   /** Unknown while loading or on a state screen, where the top bar holds no link. */
   projectCount?: number;
+  /** The button of the conversation docked beside the page. */
+  door?: ReactNode;
   dock?: ReactNode;
   dockOpen?: boolean;
   fillsHeight?: boolean;
@@ -108,7 +114,7 @@ function ProjectDetailShell({
       {/* Below `lg` the main reserves the tab bar; from `lg` the frame carries the breath, as `PAGE_FRAME` does. */}
       <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-0")}>
         {/* The page's one h1 is the project's name below, so the bar's title is a label. */}
-        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} />
+        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} door={door} />
         <motion.div
           // A stage brings its own entrance; rising here too would move it twice.
           initial={fillsHeight ? false : { opacity: 0, y: 10 }}
@@ -218,7 +224,14 @@ export function ProjectDetailPage({
     [projectsQuery.projects, slug],
   );
   const sourceSettled = projectsQuery.loaded || projectsQuery.error !== null;
-  const project: FolderProject | null = resolved ? (resolved.next ?? (sourceSettled ? null : initialProject)) : initialProject;
+  const inFolder: FolderProject | null = resolved ? (resolved.next ?? (sourceSettled ? null : initialProject)) : initialProject;
+  const [holdsInPlace, setHoldsInPlace] = useState(false);
+  const vaultDocs = useVaultDocs();
+  const read = useMemo(() => inFolder && { project: inFolder, note: noteOfProject(inFolder, vaultDocs) }, [inFolder, vaultDocs]);
+  const { shown, isGone } = useKeptWhileEdited(read, slug, holdsInPlace);
+  const project = shown?.project ?? null;
+  const projectDoc = shown?.note;
+  const saysGone = useSaysGone(isGone);
   const related: Project[] = resolved ? resolved.related : initialRelated;
 
   const locale = useLocale();
@@ -249,8 +262,8 @@ export function ProjectDetailPage({
     (projectsQuery.loaded || projectsQuery.error !== null) &&
     !projectsQuery.projects.some((listed) => listed.slug === slug);
   useEffect(() => {
-    if (projectMissing) void navigate({ ...projectsDoorAddress, replace: true });
-  }, [projectMissing, projectsDoorAddress, navigate]);
+    if (projectMissing && !isGone) void navigate({ ...projectsDoorAddress, replace: true });
+  }, [projectMissing, isGone, projectsDoorAddress, navigate]);
 
   const { insight } = useOntologyInsight();
   const insightNodes = insight?.nodes ?? [];
@@ -258,7 +271,8 @@ export function ProjectDetailPage({
   const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
-  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true));
+  const [turnActivity, setTurnActivity] = useState<AcpTurnActivity | null>(null);
+  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const insightNodeList = insight?.nodes;
   const agentKnownSlugs = useMemo(
@@ -266,7 +280,6 @@ export function ProjectDetailPage({
     [insightNodeList],
   );
 
-  const vaultDocs = useVaultDocs();
   const projectSlug = project?.slug ?? null;
   const askHoldings = useCallback(
     async (at: OpenVaultIdentity) =>
@@ -297,12 +310,11 @@ export function ProjectDetailPage({
 
   // After the guards, so the Git walk and the review reads run only for a found project.
   function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps, docDates }: ProjectNowFacts) {
-    const projectDoc = noteOfProject(project, vaultDocs);
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
-    // When the walk could compare none of this project's concepts, the project has no paths.
-    const compared = insightNodes.some((node) => evidence.states.has(node.id) && isProjectConcept(node, project.slug));
+    // When none of this project's concepts could be compared nor left untold, the project has no paths.
+    const compared = insightNodes.some((node) => (evidence.states.has(node.id) || evidence.untold.has(node.id)) && isProjectConcept(node, project.slug));
     const evidenceAvailability = evidence.availability === "measured" && !compared ? "no-paths" : evidence.availability;
     const evidenceMeasured = evidenceAvailability === "measured";
     const domainNameById = new Map<string, string>();
@@ -315,6 +327,7 @@ export function ProjectDetailPage({
       projectSlug: project.slug,
       reviewRows: review.rows,
       stalePaths: evidenceMeasured ? evidence.stalePaths : NO_STALE_PATHS,
+      untold: evidence.untold,
       undefinedSlugs: conceptGaps.definition,
       domainNameById,
       locale,
@@ -389,6 +402,17 @@ export function ProjectDetailPage({
     return (
       <ProjectDetailShell
         projectCount={projectsQuery.projects.length}
+        door={
+          agent.route === "agent" && agent.runtime && nativeVaultRootPath ? (
+            <ConversationDoor
+              testId="project-open-conversation"
+              agentLabel={agent.runtime.label}
+              doing={turnActivity?.state ?? null}
+              open={agent.open}
+              onToggle={() => agent.setOpen(!agent.open)}
+            />
+          ) : null
+        }
         dockOpen={agent.route === "agent" && Boolean(agent.runtime && nativeVaultRootPath) && agent.open}
         dock={
           agent.route === "agent" && agent.runtime && nativeVaultRootPath ? (
@@ -404,6 +428,7 @@ export function ProjectDetailPage({
               openingRequest={agent.openingRequest}
               knownSlugs={agentKnownSlugs}
               onClose={() => agent.setOpen(false)}
+              onTurnActivityChange={setTurnActivity}
               chatWidth={chatWidth}
             />
           ) : null
@@ -416,12 +441,15 @@ export function ProjectDetailPage({
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
+          isGone={saysGone}
+          onHoldsWords={setHoldsInPlace}
           readOnly={canManageProject ? null : <OpenVaultCta testId="project-detail-open-vault" />}
           actions={
             <ProjectActions
               project={project}
               displayName={displayName ?? null}
               canManage={canManageProject}
+              isGone={saysGone}
               fullEditAddress={projectEditAddress(project.slug, { returnTo: projectReturnTo })}
               projectReturnTo={projectReturnTo}
               documentAddress={documentAddress}
@@ -446,7 +474,7 @@ export function ProjectDetailPage({
           counts={holdings}
           updated={updated && t("heroUpdatedAt", { date: updated })}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
-          toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
+          toReview={toCheck.reviewIds.size > 0 || (evidenceMeasured && toCheck.untold === 0) ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           reviewCount={toCheck.reviewIds.size}
           showMarks={!noDomains}
         />

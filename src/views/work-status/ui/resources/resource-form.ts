@@ -13,7 +13,7 @@ export interface ResourceForm {
   outsideRow: number;
   /** Kinds of program named in a session's row. */
   kinds: number;
-  /** Programs named outside sessions. */
+  /** Programs named outside sessions, and agents named in other folders. */
   outsidePrograms: number;
 }
 
@@ -23,5 +23,16 @@ export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
   w: { bar: 168, ports: 736, portRow: 72, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
 };
 
+/** The ground of a bar, where nothing is used. */
+export const EMPTY_GROUND = 'linear-gradient(var(--color-overlay-2), var(--color-overlay-2)), var(--color-elevated)';
+
 const BYTES_PER_GB = 1024 ** 3;
+/** Of memory, which macOS counts in powers of two. */
 export const gigabytes = (bytes: number): number => bytes / BYTES_PER_GB;
+
+/** `null` below 0.1 GB, which one decimal cannot tell. */
+export const memoryText = (bytes: number | null): string | null => (bytes === null || gigabytes(bytes) < 0.1 ? null : `${gigabytes(bytes).toFixed(1)} GB`);
+
+const BYTES_PER_DISK_GB = 1_000_000_000;
+/** Of a disk, which macOS counts in powers of ten, as Rust's rules for clearing do. */
+export const diskGigabytes = (bytes: number): number => bytes / BYTES_PER_DISK_GB;

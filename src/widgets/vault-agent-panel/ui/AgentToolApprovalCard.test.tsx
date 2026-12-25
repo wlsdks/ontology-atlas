@@ -17,7 +17,7 @@ const LABELS: AgentToolApprovalLabels = {
   applying: 'applying',
   cancel: 'cancel',
   applied: 'applied',
-  cancelled: 'cancelled',
+  cancelled: { person: 'cancelled', answerer: 'another agent chosen', permission: 'connection gone', stopped: 'stopped elsewhere' },
   failed: (count) => `${count} failed`,
   unconfirmed: (count) => `${count} unconfirmed`,
   rowNotWritten: 'not written',
@@ -40,14 +40,21 @@ function approval(overrides: Partial<AgentToolApproval> = {}): AgentToolApproval
     status: 'pending',
     reason: 'policy',
     calls: [
-      { id: 'c1', name: 'connect_project_source', args: { confirm: true }, shown: PREVIEW, shownKind: 'preview' },
-      { id: 'c2', name: 'patch_concept', args: { slug: 'x' }, shown: '{\n  "slug": "x"\n}', shownKind: 'arguments' },
+      { id: 'c1', name: 'connect_project_source', args: { confirm: true }, shown: PREVIEW, shownKind: 'preview', files: null },
+      { id: 'c2', name: 'patch_concept', args: { slug: 'x' }, shown: '{\n  "slug": "x"\n}', shownKind: 'arguments', files: ['x.md'] },
     ],
     ...overrides,
   };
 }
 
 describe('AgentToolApprovalCard', () => {
+  it.each([
+    [undefined, 'cancelled'], ['answerer', 'another agent chosen'], ['permission', 'connection gone'], ['stopped', 'stopped elsewhere'],
+  ] as const)('says why a card is gone (%s)', (wentBecause, said) => {
+    render(<Card state={approval({ status: 'cancelled', wentBecause })} />);
+    expect(screen.getByTestId('agent-tool-approval-settled')).toHaveTextContent(said);
+  });
+
   it('shows each call\'s text exactly as the server or the model gave it, and why it waits', () => {
     render(<Card state={approval()} />);
     const shown = screen.getAllByTestId('agent-tool-approval-shown');
@@ -58,6 +65,14 @@ describe('AgentToolApprovalCard', () => {
       expect.stringContaining('arguments'),
     ]);
     expect(screen.getByTestId('agent-tool-approval-reason')).toHaveTextContent('policy');
+  });
+
+  it('does not answer the second press of the double click that answered the card before it', () => {
+    const onApply = vi.fn();
+    const next = approval();
+    render(<AgentToolApprovalCard approval={next} outcome={outcomeOf(next)} labels={LABELS} onApply={onApply} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('agent-tool-approval-apply'), { detail: 2 });
+    expect(onApply).not.toHaveBeenCalled();
   });
 
   it('applies or cancels on the person\'s press only, and once settled shows the outcome instead of the wait', () => {
@@ -93,7 +108,7 @@ describe('AgentToolApprovalCard', () => {
   });
 
   it('says which writes were not written and which are unconfirmed, with no code or detail on any line', () => {
-    const calls = ['h1', 'h2', 'h3', 'h4'].map((id) => ({ id, name: 'patch_concept', args: {}, shown: '{}', shownKind: 'arguments' as const }));
+    const calls = ['h1', 'h2', 'h3', 'h4'].map((id) => ({ id, name: 'patch_concept', args: {}, shown: '{}', shownKind: 'arguments' as const, files: null }));
     const rejected = ['held-write-unknown', 'tools-refused: {"code":-32602,"message":"refused"}', 'tools-timed-out: tools/call', 'tools-ended: the server ended'];
     render(<Card state={approval({ status: 'failed', calls, failures: calls.map(({ id }, at) => ({ id, text: rejected[at]!, from: 'app' as const })) })} />);
 

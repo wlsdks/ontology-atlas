@@ -10,6 +10,9 @@ export type OutsideAsk = Extract<RunningAsk, { kind: 'outside' }>;
 /** What an atlas request asks about besides a command: a path outside the folder, or a card's own target. */
 export const askTarget = (ask: AtlasAsk): string | null => ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
 
+/** Whether an outside agent's request says more than that it waits. */
+export const isQuestionKnown = (ask: RunningAsk): boolean => ask.kind === 'atlas' || Boolean(ask.question || ask.push || ask.step?.step.line.full != null || ask.waitsFor === 'approval');
+
 /**
  * The question a request asks: the conversation card's own words, a plain push with how many
  * commits go where, or an outside agent's own question. An outside agent whose question is not
@@ -30,6 +33,9 @@ export function useAskQuestion(): (ask: RunningAsk) => string {
     if (question.kind === 'push') return t('ask.push', { count: question.count, remote: question.remote });
     if (question.kind === 'command') return card('commandTitle');
     if (question.kind === 'outsideAccess') return card('title');
+    const held = question.card;
+    if (held && !held.isWhole) return t('ask.changes', { count: held.changes });
+    if (held && held.files.length > 1) return t('ask.files', { count: held.files.length });
     if (question.action === 'execute') return card('commandTitle');
     if (question.action === 'read') return card('title');
     if (question.action === 'edit' || question.action === 'delete') return card('consentTitle');

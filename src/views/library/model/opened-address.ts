@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type SetStateAction } from "react";
 
+import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import type { LibrarySearch } from "@/shared/lib/navigation/screen-searches";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
@@ -70,10 +71,16 @@ export function useOpenedInAddress({ rootPath, search, place, isRead, holds, goT
   const open = useCallback<OpenInLibrary>((next, inPlace) => {
     const before = latest.current;
     const opened = typeof next === "function" ? next(before) : next;
-    latest.current = opened;
-    keep(opened);
     const isOtherPlace = inPlace !== undefined && inPlace !== now.current.place;
-    if (isOtherPlace || keyOf(opened) !== keyOf(before)) goNow(opened, false, inPlace);
+    const leaves = isOtherPlace || keyOf(opened) !== keyOf(before);
+    const show = () => {
+      latest.current = opened;
+      keep(opened);
+      if (leaves) goNow(opened, false, inPlace);
+    };
+    // What is open changes before the address does, so a page that holds the only copy of someone's words is asked about here.
+    if (leaves) closeKeepingUnsavedText(show);
+    else show();
   }, [goNow, keep]);
 
   /** The thing a step named, until the folder says whether it is still there. */

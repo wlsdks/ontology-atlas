@@ -1,0 +1,132 @@
+//! The one place that knows the terminal host.
+
+use std::path::Path;
+
+use terminal_host::{
+    ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal, Size,
+    State, Terminals,
+};
+use uuid::Uuid;
+
+use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, UnopenedAgent};
+
+/// What Claude Code leaves with where it refuses to start.
+const REFUSED: u8 = 1;
+
+/// What Claude Code is started for.
+#[derive(Clone, Copy)]
+pub(crate) enum Conversation {
+    First,
+    Continue,
+    /// The task's own conversation, and where Claude Code refuses it the one under this id.
+    OrSpare(Uuid),
+}
+
+/// Every terminal of the app, the person's other ones too; `None` where Atlas runs none.
+pub(crate) fn all(host: &Terminals) -> Option<Vec<TaskTerminal>> {
+    Some(host.list().ok()?.into_iter().map(shown).collect())
+}
+
+pub(crate) fn is_full(terminals: &[TaskTerminal]) -> bool {
+    terminals.iter().filter(|one| one.is_running).count() >= MOST_TERMINALS
+}
+
+fn shown(listed: Listed) -> TaskTerminal {
+    TaskTerminal {
+        id: listed.id,
+        kind: match listed.kind {
+            Kind::Shell => TerminalKind::Shell,
+            Kind::Claude => TerminalKind::Claude,
+        },
+        is_running: listed.state == State::Running,
+        began_anew: listed.began_anew,
+        is_spare: listed.is_spare,
+        agent: listed.agent.map(|agent| match agent {
+            terminal_host::Agent::Starting => Agent::Starting,
+            terminal_host::Agent::Running => Agent::Running,
+            terminal_host::Agent::Paused => Agent::Paused,
+            terminal_host::Agent::Left(127) => Agent::NotFound,
+            terminal_host::Agent::Left(status) => Agent::Ended { status },
+        }),
+    }
+}
+
+/// Whether a second Claude Code would meet this one.
+pub(crate) fn holds_agent(terminal: &TaskTerminal) -> bool {
+    terminal.is_running
+        && matches!(
+            terminal.agent,
+            Some(Agent::Starting | Agent::Running | Agent::Paused)
+        )
+}
+
+/// Whether no Claude Code was started here: the shell never came to it, or knows none. How one that
+/// was started left proves nothing: 1 is a No to "Trust this folder?", a broken settings file, and
+/// whatever the person's own `claude` makes of it.
+pub(crate) fn started_none(terminal: &TaskTerminal) -> bool {
+    match terminal.agent {
+        Some(Agent::NotFound) => true,
+        Some(Agent::Starting) => !terminal.is_running,
+        _ => false,
+    }
+}
+
+/// Claude Code neither went on with the conversation nor began it, which may be because it exists.
+pub(crate) fn is_stuck(terminal: &TaskTerminal) -> bool {
+    terminal.began_anew && terminal.agent == Some(Agent::Ended { status: REFUSED })
+}
+
+pub(crate) fn open_agent(
+    host: &Terminals,
+    folder: &Path,
+    size: Size,
+    session: Uuid,
+    message: String,
+    conversation: Conversation,
+) -> Result<String, UnopenedAgent> {
+    let start = match conversation {
+        Conversation::First => ClaudeStart::First { session, message },
+        Conversation::Continue => ClaudeStart::Continue { session, message },
+        Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
+    };
+    open(host, folder, size, Program::Claude(start))
+}
+
+pub(crate) fn open_shell(
+    host: &Terminals,
+    folder: &Path,
+    size: Size,
+) -> Result<String, UnopenedAgent> {
+    open(host, folder, size, Program::Shell)
+}
+
+fn open(
+    host: &Terminals,
+    folder: &Path,
+    size: Size,
+    program: Program,
+) -> Result<String, UnopenedAgent> {
+    let opening = Opening {
+        folder: folder.to_path_buf(),
+        size,
+        program,
+    };
+    host.open(opening).map_err(|refusal| match refusal {
+        HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {
+            most: MOST_TERMINALS,
+        },
+        refusal => UnopenedAgent::NoTerminal {
+            reason: refusal.to_string(),
+        },
+    })
+}
+
+impl From<UnopenedAgent> for Refusal {
+    fn from(why: UnopenedAgent) -> Self {
+        match why {
+            UnopenedAgent::TooManyTerminals { most } => Self::TooManyTerminals { most },
+            UnopenedAgent::NoTerminal { reason } => Self::NoTerminal { reason },
+            UnopenedAgent::Ended => Self::Ended,
+        }
+    }
+}

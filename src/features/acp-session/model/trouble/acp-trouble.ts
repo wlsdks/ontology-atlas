@@ -1,9 +1,15 @@
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'unknown';
+type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
+
+/** The error of an agent that did not take the mode Atlas needs; the mode follows. */
+export const MODE_FAILED = 'gate-mode-failed:';
+
+/** The same in a chat nothing was said in yet, while every write must ask: only the setting is left to change. */
+export const NEW_CHAT_MODE_FAILED = 'new-chat-mode-failed:';
 
 export interface AcpTrouble {
   kind: AcpTroubleKind;
@@ -13,7 +19,8 @@ export interface AcpTrouble {
 // The tool's own plan limit, not the app: retrying cannot work until the hour in the message.
 const LIMIT = /rate[_ ]?limit|session limit|usage limit|quota|too many requests|429/i;
 // Wording differs per adapter (claude `authentication_failed`, others `Authentication required`).
-const AUTH = /authentication[_ ]?(failed|required)|oauth|not logged ?in|unauthorized|401/i;
+// `sign-in-needed` is Atlas's own answer: it did not start a chat that has no sign-in.
+const AUTH = /sign-in-needed|authentication[_ ]?(failed|required)|oauth|not logged ?in|unauthorized|401/i;
 /**
  * An interrupted first download leaves a half-built npx cache. Matches an `_npx/<hex>` path
  * or npm's "could not read package.json". The app self-heals it
@@ -32,6 +39,10 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
   // authentication). Install precedes launch: for the same ENOENT their next steps differ.
   const kind: AcpTroubleKind = detail === AGENT_EXITED
     ? 'exited'
+    : detail.startsWith(MODE_FAILED)
+    ? 'mode'
+    : detail.startsWith(NEW_CHAT_MODE_FAILED)
+    ? 'modeInNewChat'
     : LIMIT.test(detail)
     ? 'limit'
     : AUTH.test(detail)
@@ -46,6 +57,11 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
             ? 'network'
             : 'unknown';
   return { kind, detail };
+}
+
+/** Atlas did not start the agent, because its folder is not signed in: nothing broke, and the screen asks for the sign-in. */
+export function asksForSignIn(raw: string): boolean {
+  return /^(?:isolation-failed:)?sign-in-needed\b/.test(raw.trim());
 }
 
 /** Whether a retry met the trouble it was meant to end; two unknown ones are the same only in the same words. */

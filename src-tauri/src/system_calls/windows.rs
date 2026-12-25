@@ -1,7 +1,7 @@
 //! Win32 calls with no safe wrapper in the standard library or in a crate this app links:
 //! a handle's link count and volume, its final path, a one-byte lock far past the
-//! data, the calling thread's background mode and the free space of a
-//! volume. Each function is safe to call; the `unsafe` stays inside it.
+//! data and the calling thread's background mode. Each function is safe to call; the `unsafe`
+//! stays inside it.
 
 use std::fs::File;
 use std::io;
@@ -104,25 +104,4 @@ pub(crate) fn lower_current_thread_priority() -> bool {
     // SAFETY: the pseudo-handle names the calling thread and needs no closing; the priority is
     // a documented constant.
     unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) != 0 }
-}
-
-/// Bytes the current user may still write on the volume holding `path`.
-pub(crate) fn free_disk_space(path: &std::path::Path) -> io::Result<u64> {
-    use std::os::windows::ffi::OsStrExt;
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    let mut available = 0u64;
-    // SAFETY: `wide` is NUL-terminated and `available` outlives the call; the two totals the
-    // call may also fill are null, which it accepts.
-    let ok = unsafe {
-        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
-            wide.as_ptr(),
-            &raw mut available,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        )
-    };
-    if ok == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(available)
 }

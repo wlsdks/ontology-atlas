@@ -1,0 +1,169 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import type { JobAnswer, JobEntry } from "../../../src/shared/contract/organization";
+import type { JobAnswerToKeep } from "../../../src/shared/lib/organization/taught-jobs";
+import { fakeOperations } from "../fake-operations";
+import { seedFirstRunSeen } from "../first-run-seed";
+import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
+import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
+
+/**
+ * One person's way through Teach the AI: a job taught in a sentence and an answer, another folder
+ * opened in the middle of a run, the return, a run that fails, and the press that goes on. The agent
+ * is the stand-in of the other organization specs; what Rust does with a job's file is below.
+ */
+const SHOP = "/Users/probe/Ontology Atlas/launch";
+const OTHER = "/Users/probe/Ontology Atlas/bakery";
+const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
+
+type Kept = { rootPath: string; keep: JobAnswerToKeep; today: string };
+
+/** Rust's side of a taught job, for two folders. The harness serves one, so the other has the same files under its own path. */
+async function standInForJobs(page: Page) {
+  const jobs: Record<string, Record<string, { name: string; rules: JobEntry[] }>> = { [SHOP]: {}, [OTHER]: {} };
+  const asked: string[][] = [];
+  await page.exposeFunction("__keepJobAnswer", ({ rootPath, keep: { job, decidedBy, typedBy }, today }: Kept) => {
+    if (job.kind !== "new" || !job.answer) throw new Error("this journey keeps one first answer");
+    const rule = { decidedBy, typedBy, day: today, replaces: null };
+    const jobPath = `organization/rules/${job.name}.md`;
+    jobs[rootPath]![jobPath] = {
+      name: job.name,
+      rules: [{ ...rule, number: 1, about: job.name, question: null, words: job.sentence, isJobSentence: true }, { ...rule, ...job.answer, number: 2, isJobSentence: false }],
+    };
+    return { jobPath, name: job.name, number: 2, receipt: { created: [{ path: jobPath, sha256: "" }], changed: [] } };
+  });
+  await page.addInitScript(({ shop, other }) => {
+    type Invoke = (command: string, args?: unknown) => Promise<unknown>;
+    const held = window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke }; __keepJobAnswer: (args: unknown) => Promise<unknown>; __pick: string };
+    held.__pick = shop;
+    const inner = held.__TAURI_INTERNALS__.invoke.bind(held.__TAURI_INTERNALS__);
+    const named = (value: unknown): unknown => {
+      if (typeof value === "string") return value.replace(other, shop);
+      if (Array.isArray(value)) return value.map(named);
+      return value && Object.getPrototypeOf(value) === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, named(one)])) : value;
+    };
+    held.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
+      if (command === "pick_vault_directory") return held.__pick;
+      if (command === "organization_keep_job_answer") return held.__keepJobAnswer(args);
+      return inner(command, named(args));
+    };
+  }, { shop: SHOP, other: OTHER });
+  await fakeOperations(page, {
+    organization_jobs: ({ vaultPath }) => ({ jobs: Object.entries(jobs[vaultPath]!).map(([jobPath, { name }]) => ({ jobPath, name, lastDay: null })), notRead: [] }),
+    organization_job: ({ vaultPath, jobPath }) => ({ jobPath, ...jobs[vaultPath]![jobPath]!, notRead: [] }),
+    organization_job_request: ({ ask }) => {
+      if (ask.kind === "first") return { prompt: "a job", run: "run", cases: [], rest: "" };
+      const cases = ask.cases.kind === "again" ? ask.cases.cases : ask.cases.text.split("\n\n").map((text, at) => ({ number: at + 1, text }));
+      asked.push(cases.map(({ text }) => text));
+      return { prompt: "cases", run: "run", cases: cases.map(({ number, text }) => ({ number, text, note: null })), rest: "" };
+    },
+    organization_job_answer: ({ lines }) => {
+      const answers = lines.map((line) => JSON.parse(line) as Partial<JobAnswer>);
+      return {
+        job: answers.find(({ job }) => job)?.job ?? null,
+        cases: answers.flatMap(({ cases }) => cases ?? []),
+        questions: answers.flatMap(({ questions }) => questions ?? []),
+        refusedLines: [],
+        rules: [1, 2],
+      };
+    },
+  });
+  return { jobs, asked };
+}
+
+const requests = (page: Page, harness: LibraryWorkHarness) => expect.poll(async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/prompt").length);
+const say = (page: Page, harness: LibraryWorkHarness, answers: Partial<JobAnswer>[], endTurn = true) =>
+  harness.stream(page, answers.map((one) => `${JSON.stringify(one)}\n`), { perSecond: 60, endTurn });
+const done = (number: number, text: string, asks: string[] = []): Partial<JobAnswer> =>
+  ({ cases: [{ number, madeUp: `Case ${number}`, text, blanks: asks.map((name) => ({ name, end: "decide" })), used: [], doubt: null }] });
+
+async function openFolder(page: Page, root: string) {
+  await page.evaluate((root) => { (window as unknown as { __pick: string }).__pick = root; }, root);
+  await page.getByTestId("vault-switch-chip").first().click();
+  await page.getByTestId("vault-switch-pick-other").click();
+  await expect(page.getByTestId("vault-switch-chip").first()).toContainText(root.split("/").at(-1)!);
+}
+
+test("a job is taught, waits while another folder is open, and goes on after a run that failed", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"] });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
+  const { jobs, asked } = await standInForJobs(page);
+  await page.goto("/en/?guides=off");
+  await page.getByTestId("first-run-open").click();
+  await page.waitForURL(/\/en\/teach\//);
+
+  const teach = page.getByTestId("teach");
+  const rows = page.getByTestId("teach-row");
+  const ask = page.getByTestId("teach-ask");
+  await test.step("a sentence brings four made-up cases and a question", async () => {
+    await page.getByRole("textbox", { name: "Which job should it learn?" }).fill("Write quotes. 200 cards are $15.");
+    await page.getByTestId("teach-begin").click();
+    await requests(page, harness).toBe(1);
+    await say(page, harness, [
+      { job: { name: "Quotes", stop: null, needs: null } },
+      { questions: [{ about: "Discount", question: "How much do regulars get off?", cases: [], disagree: [] }] },
+      done(1, "200 cards: $15"), done(2, "Discount: [[Discount]]", ["Discount"]), done(3, "200 cards: $15"), done(4, "200 cards: $15"),
+    ]);
+    await expect(rows).toHaveCount(4);
+    await expect(page.getByTestId("teach-stop")).toHaveCount(0);
+  });
+
+  await test.step("an employee answers for the owner, and the file names both", async () => {
+    await rows.nth(1).getByRole("button").click();
+    await ask.getByRole("textbox", { name: "How much do regulars get off?" }).fill("10%");
+    await ask.getByRole("textbox", { name: "Your name or role" }).fill("Manager");
+    await ask.getByRole("button", { name: "Someone else decided this" }).click();
+    await ask.getByRole("textbox", { name: "Who decided?" }).fill("Owner");
+    await page.getByTestId("teach-keep").click();
+    await requests(page, harness).toBe(2);
+    await say(page, harness, [done(2, "Discount: 10%")]);
+    await expect(page.getByTestId("teach-letter")).toContainText("Discount: 10%");
+    await expect(page.getByTestId("teach-stop")).toHaveCount(0);
+    expect(jobs[SHOP]!["organization/rules/Quotes.md"]!.rules).toMatchObject([
+      { words: "Write quotes. 200 cards are $15." }, { about: "Discount", words: "10%", decidedBy: "Owner", typedBy: "Manager" },
+    ]);
+  });
+
+  await test.step("another folder stops the run and has none of it", async () => {
+    await page.getByTestId("teach-field").getByRole("textbox").fill("A first request\n\nA second request");
+    await page.getByTestId("teach-split").getByRole("radio").last().click();
+    await page.getByTestId("teach-run").click();
+    await requests(page, harness).toBe(3);
+    await say(page, harness, [done(5, "The first answer")], false);
+    await expect(page.locator('[data-testid="teach-row"][data-state="done"]')).toHaveCount(1);
+    await page.getByTestId("teach-paste").click();
+    await page.getByTestId("teach-field").getByRole("textbox").fill("Half a request");
+    await openFolder(page, OTHER);
+    await expect(teach).toHaveAttribute("data-teach-state", "first");
+    await expect(page.getByRole("tab", { name: "Quotes" })).toHaveCount(0);
+  });
+
+  await test.step("the return shows the work as it was left", async () => {
+    await openFolder(page, SHOP);
+    await expect(teach).toHaveAttribute("data-teach-state", "job");
+    await expect(page.getByTestId("teach-field").getByRole("textbox")).toHaveValue("Half a request");
+    await expect(rows.nth(0)).toHaveAttribute("data-state", "done");
+    await expect(rows.nth(1)).toHaveAttribute("data-state", "left");
+    await expect(page.getByTestId("teach-stop")).toHaveCount(0);
+    await requests(page, harness).toBe(3);
+  });
+
+  await test.step("a run that failed says so, and going on does what is left alone", async () => {
+    await page.getByTestId("teach-go-on").click();
+    await requests(page, harness).toBe(4);
+    await harness.refuse(page, "Internal error");
+    await expect(page.getByTestId("teach-run-failed")).toBeVisible();
+    await expect(rows.nth(0)).toHaveAttribute("data-state", "done");
+    await page.getByTestId("teach-go-on").click();
+    await requests(page, harness).toBe(5);
+    await say(page, harness, [done(6, "The second answer")]);
+    await expect(rows.nth(1)).toHaveAttribute("data-state", "done");
+    await expect(page.getByTestId("teach-run-failed")).toHaveCount(0);
+    expect(asked.slice(-2)).toEqual([["A second request"], ["A second request"]]);
+  });
+});

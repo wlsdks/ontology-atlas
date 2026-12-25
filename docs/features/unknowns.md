@@ -142,6 +142,10 @@ rows, and prose in the section that is not a list item is not read.
 Every turn runs in the conversation docked beside the page, through the
 person's own coding agent; the line under the strip says what leaves the
 computer before the press. The conversation's own list offers the undo.
+**Conversation**, at the title bar's end while an agent can talk, opens that
+conversation again and sends nothing; it is the Wiki's own button
+(`ConversationDoor`), with a dot in its icon's place while a turn runs behind a
+shut dock.
 
 - **Check only this line**, in the detail of a Not checked yet line, sends that
   line alone, and is there only while a turn can start.

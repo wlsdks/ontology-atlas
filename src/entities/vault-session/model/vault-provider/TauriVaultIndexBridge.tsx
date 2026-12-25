@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { syncVaultIndex, vaultIndexPreference } from "@/shared/lib/vault-folder/vault-index/tauri-vault-index";
+import { vaultIndexPreference } from "@/shared/lib/preferences/vault-index-preference";
+import { syncVaultIndex } from "@/shared/lib/vault-folder/vault-index/tauri-vault-index";
 import { vectorStatus } from "@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
 import { vaultVectorSource } from "@/shared/lib/vault-folder/vault-vectors/vault-vector-source";
 import { useLocalVaultState } from "./local-vault-context";

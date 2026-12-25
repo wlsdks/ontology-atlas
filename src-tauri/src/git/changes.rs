@@ -142,7 +142,9 @@ pub(super) fn classify_change(row: &PorcelainRow) -> &'static str {
     if row.index == 'R' {
         return "renamed";
     }
-    if (row.index == '?' && row.worktree == '?') || row.index == 'A' {
+    // `git add -N` names a new file in the index without its text.
+    let is_only_named = row.index == ' ' && row.worktree == 'A';
+    if (row.index == '?' && row.worktree == '?') || row.index == 'A' || is_only_named {
         return "added";
     }
     "modified"

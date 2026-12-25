@@ -22,8 +22,13 @@ export function useQuerySlugVerdict({
    */
   const appTouchedSlugsRef = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
+    if (!normalizedQuerySlug || docsBySlug.size === 0 || selectedMovedTo !== null) return;
     // A document still shown with words typed in it says itself that its file is gone, and may yet be followed.
-    if (!normalizedQuerySlug || docsBySlug.size === 0 || selectedMovedTo !== null || selectedIsGone) return;
+    if (selectedIsGone) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the verdict outlives the address it was read from
+      setMissingQuerySlug(null);
+      return;
+    }
     const touched = appTouchedSlugsRef.current;
     if (touched.size > 0 && !touched.has(normalizedQuerySlug)) {
       appTouchedSlugsRef.current = new Set();
@@ -31,7 +36,6 @@ export function useQuerySlugVerdict({
       return;
     }
     if (docsBySlug.has(normalizedQuerySlug)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the verdict outlives the address it was read from
       setMissingQuerySlug((previousValue) => (previousValue === normalizedQuerySlug ? null : previousValue));
       return;
     }

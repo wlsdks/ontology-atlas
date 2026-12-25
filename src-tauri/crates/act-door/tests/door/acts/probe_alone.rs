@@ -75,7 +75,7 @@ impl Performs<ProbeAlone> for World {
             return Became::NotDone(ProbeAloneFailure::ProbeRefused);
         }
         self.wait_at_the_gate();
-        self.add();
+        self.add(cleared.turn());
         Became::Done(())
     }
 }

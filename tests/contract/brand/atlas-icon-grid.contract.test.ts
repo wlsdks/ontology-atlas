@@ -2,8 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { DESTINATION_IDS, type DestinationId } from '../../../src/shared/config/destinations';
-import { DESTINATION_ICON } from '../../../src/shared/config/destination-icon';
+import { DESTINATION_ICON, DESTINATION_IDS, type DestinationId } from '../../../src/shared/config/destinations';
 import { ATLAS_GLYPHS, type AtlasIconName } from '../../../src/shared/ui/atlas-icon/atlas-glyphs';
 import { AtlasIcon } from '../../../src/shared/ui/atlas-icon/atlas-icon';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';

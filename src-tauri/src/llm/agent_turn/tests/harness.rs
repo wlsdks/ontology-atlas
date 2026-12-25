@@ -8,6 +8,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use agent_writes::Asking;
 use serde_json::Value;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
@@ -17,7 +18,7 @@ use super::super::golden_tests::{
 };
 use super::super::ordered_json::{self, Json};
 use super::super::outbound::Keys;
-use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
+use super::super::protocol::{AgentTurnRequest, ProviderName};
 use super::super::scope::counted_chars;
 use crate::llm::folder_side::InstalledFolderSide;
 use crate::llm::http::{self, Answer, Call, Failure, Place, Route, Stop};
@@ -98,6 +99,7 @@ pub(super) fn local_deps() -> Deps {
         transport: Arc::new(Network),
         keys: Arc::new(NoKey),
         folder_side: fake_folder_side(),
+        answer_within: HANG,
     }
 }
 
@@ -106,22 +108,15 @@ pub(super) fn vendor_deps(provider: SocketAddr) -> Deps {
         transport: Arc::new(ToLoopback(provider)),
         keys: Arc::new(PlantedKey),
         folder_side: fake_folder_side(),
+        answer_within: HANG,
     }
 }
 
-/// How the test panel answers a gated `toolCall` event; `None` leaves it waiting.
-pub(super) type Answerer = Arc<dyn Fn(&Value) -> Option<GateAnswer> + Send + Sync>;
+/// How the test panel answers whether Ask before every write is on; `None` leaves the turn waiting.
+pub(super) type Answerer = Arc<dyn Fn(&Value) -> Option<Asking> + Send + Sync>;
 
-pub(super) fn send_every_read_and_hold_every_write() -> Answerer {
-    Arc::new(|event: &Value| {
-        Some(match event["gate"].as_str() {
-            Some("read") => GateAnswer::Read { send: true },
-            _ => GateAnswer::Write {
-                apply: false,
-                may_preview: true,
-            },
-        })
-    })
+pub(super) fn ask_before_every_write() -> Answerer {
+    Arc::new(|_: &Value| Some(Asking::EveryWrite))
 }
 
 pub(super) fn never_answer() -> Answerer {
@@ -139,6 +134,9 @@ pub(super) struct Run {
 }
 
 pub(super) fn start(window: &str, turn: AgentTurnRequest, deps: Deps, answer: Answerer) -> Run {
+    crate::vault::initialize_undo_store(
+        std::env::temp_dir().join(format!("atlas-agent-turn-undo-{}", std::process::id())),
+    );
     let request_id = requests::registry()
         .prepare(window, Instant::now())
         .unwrap();
@@ -157,12 +155,11 @@ pub(super) fn start(window: &str, turn: AgentTurnRequest, deps: Deps, answer: An
             bytes.lock().unwrap().extend_from_slice(&raw);
             let event: Value = serde_json::from_slice(&raw).unwrap();
             events.lock().unwrap().push(event.clone());
-            if event["kind"] == "toolCall"
-                && !event["gate"].is_null()
-                && let Some(reply) = answer(&event)
+            if event["kind"] == "settingAsked"
+                && let Some(asking) = answer(&event)
             {
-                let call_id = event["callId"].as_str().unwrap();
-                assert!(answer_gate(&window, &request_id, call_id, reply));
+                let question = u32::try_from(event["question"].as_u64().unwrap()).unwrap();
+                assert!(answer_gate(&window, &request_id, question, asking));
             }
             Ok(())
         }

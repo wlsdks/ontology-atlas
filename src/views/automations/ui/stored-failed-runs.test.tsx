@@ -69,6 +69,19 @@ describe.each(LANGUAGES)('a failed run the ledger kept, read in %s', (locale, me
     render(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={passes} locale={locale} /></IntlProvider>);
     await expectFolded(screen.getByTestId('round-ledger-pass-run'), messages.library.rounds.ledger.failedError, raw, messages.acpChat.trouble.details);
   });
+
+  it('says Atlas closed before a run finished, in both histories', async () => {
+    const { run, passes } = await readLine({ ...FAILED, kind: 'consistency', agentTurns: 1, note: 'cut-short' });
+    render(
+      <IntlProvider locale={locale} messages={messages}>
+        <AutomationRunHistory entries={[run]} named />
+        <RoundsLedger entries={passes} locale={locale} />
+      </IntlProvider>,
+    );
+    for (const history of ['automations-history', 'round-ledger-pass-run']) {
+      expect(screen.getByTestId(history)).toHaveTextContent(messages.automations.runCutShort);
+    }
+  });
 });
 
 it('offers no Details for a refused commit that kept no text', async () => {

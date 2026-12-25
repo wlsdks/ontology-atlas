@@ -47,6 +47,8 @@ stays in this file.
 │ ├─ /library                wiki: sources + pages       │
 │ ├─ /unknowns               compatibility → /changes    │
 │ │                          ?view=unverified            │
+│ ├─ /teach                  teach the AI a job, then    │
+│ │                          have it done                │
 │ ├─ /today                  what might break, what is   │
 │ │                          owed, what arrived          │
 │ ├─ /organization-map       an organization folder's    │
@@ -179,7 +181,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`llm/folder_side.rs`, filled by `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
-| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`) and `agent-activity.json` (`vault_agent_heartbeat`) are read so. |
+| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`), `agent-activity.json` (`vault_agent_heartbeat`) and `connectors.json` (`vault_connectors`) are read so. `connectors.rs` also holds the one change of its file, which keeps every byte it is not about. The page asks for it by name with the version it was told (a hash of the bytes), and the command `vault_connectors_change` (`connectors_change.rs`) reads, compares and writes through the vault's checked save; the page never holds that file's text. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -294,16 +296,16 @@ Every workspace crate states its kind and its domain in its manifest, under
   depends only on other foundation crates.
 - **rule**: pure rules over what foundation hands it, with no state between
   calls; it carries the family's lint file. It depends on foundation crates, and
-  on another rule crate only along the eleven edges `RULE_EDGES` lists, a list
-  that only shrinks.
+  on another rule crate only along the edges `RULE_EDGES` lists; a new one
+  needs its line there and its reason in the pull request.
 - **service**: state that lives while the app runs, and the topics that announce
   it. It depends on foundation and rule crates and never on another service
-  crate; services meet through a fact, a composition or a port. None exists yet.
+  crate; services meet through a fact, a composition or a port. The first are `machine-facts` and `turn-engine`.
 - **program**: the app (`ontology-atlas`) and the tool server (`mcp-server`)
   compose the rest; no program depends on another.
 
-A domain is one of the architecture's thirteen (`vault`, `library`,
-`connected-source`, `repository`, `hosted-sessions`, `machine`,
+A domain is one of the architecture's fourteen (`vault`, `library`,
+`organization`, `connected-source`, `repository`, `hosted-sessions`, `machine`,
 `conversations`, `standing-work`, `agent-setup`, `harness`,
 `consent-and-settings`, `record`, `shell`) or `shared`, for a crate that serves
 every domain and owns none of their facts.
@@ -356,12 +358,12 @@ A type that crosses is written with `#[wire(input)]` or `#[wire(output)]`
 compile for a shape the page could misread; the types of Running that crossed
 before it stand on a list that only shrinks.
 
-`src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
+`src-tauri/crates/source-rules/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
 for every edge its kinds forbid, and writes the register below, which a hand
 edit fails.
 
-<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary`; change a manifest or a route, never these lines -->
+<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary`; change a manifest or a route, never these lines -->
 
 Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 
@@ -376,15 +378,21 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
+| `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
+| `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
+| `started-work` | foundation | hosted-sessions | `src-tauri/crates/started-work` |
+| `terminal-host` | foundation | hosted-sessions | `src-tauri/crates/terminal-host` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
 | `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
+| `agent-writes` | rule | conversations | `src-tauri/crates/agent-writes` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
+| `build-output` | rule | machine | `src-tauri/crates/build-output` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
 | `folder-answers` | rule | vault | `src-tauri/crates/folder-answers` |
 | `folder-views` | rule | vault | `src-tauri/crates/folder-views` |
@@ -448,6 +456,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
+| `/teach` | `_app` | yes | `src/app/routes/$locale/_app/teach.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
@@ -549,6 +558,11 @@ open folder's job into the long-work store (`src/features/work-run/`) as a
 `meaning` run beside the checks it holds, so
 `work-run` never imports `vault-vectors` and the card and rail ring redraw at
 most four times a second.
+
+Beside it, `workaround-weeks/1/<hash>.json` keeps how many workarounds each file
+of a folder's past weeks held: paths and counts, no text. It goes with the
+folder's row, or two weeks after it was last written. Another build of the app,
+or a damaged file, counts the weeks again.
 
 ### Agent undo store (installed app)
 
@@ -698,11 +712,11 @@ not a route; the map switches to Flat, the only view that draws it.
 | Module | Owns |
 |---|---|
 | `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
-| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `_discard`, `_remove`, `workarounds_map_folder_brief`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes and deletes fix worktrees, `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
+| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `workarounds_map_folder_brief`) and the act `fix_worktree_delete` (`operations/`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes fix worktrees, its `holdings` reads all that stands only in one and refuses one that cannot be deleted safely, and its `deletion` is the act; `fix_check` the check worktree and the verdict, `fix_start` one press from the worktree to the brief, `briefs` the English first message of each conversation the lens starts |
 | `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
 | `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
 | `src/widgets/workarounds-lens/` | The lens's surface: the ranked list, a place's inspector, the week strip and replay, and the fix area. It renders and makes no bridge call |
-| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict, send back and discard |
+| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict and send back; and the deletion: the question with what is lost, the press, and how it ended |
 | `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
 
 Counting runs no agent and sends nothing. A fix lives in Git and in the app's
@@ -711,7 +725,11 @@ data folder only: the fix's own folder
 Atlas writes in, holds a worktree `fix-<id>` made from the checked-out commit
 on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and on when taken),
 which carries `branch.<branch>.atlas-fix-place`, `atlas-fix-shape` and
-`atlas-fix-base` in the repository's `.git/config`; and each check makes a
+`atlas-fix-base` in the repository's `.git/config`. `atlas-fix-starting` stands
+beside them until every file is written, so a start that Atlas stopped in is
+listed as `startStopped`: nothing checks or commits it, and the page offers to
+delete it. What one left before it had a branch, settings and empty folders, is
+cleared when fixes are next listed or started. Each check makes a
 new worktree `check-<id>` beside it, detached at the base commit. Every place
 is a name never used before, made empty by Atlas, so a job a conversation
 left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is
@@ -721,12 +739,17 @@ committed as a link) and leaving agent and tool settings out, with every `git`
 on a worktree pinned to its verified records, then reads the fix only from
 that commit. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
-its verdict, which lives only in memory, reads as not run. Discard and Remove
-once merged (refused while the worktree holds anything not committed) end the
-fix's conversations, delete these folders without following a link, with
-Git's records of them, then the branch (`git branch -D`, `-d`), and nothing
-else; a
-worktree moved or deleted by hand is `worktree-gone` and nothing is deleted.
+its verdict, which lives only in memory, reads as not run. A press on Discard,
+or on Delete once merged, names what is lost and then ends the fix's
+conversations, reads everything once more, and renames these folders to
+`deleting-<name>` beside them, so whoever still knew them by name saves nothing
+more there. A folder that comes back under the old name stays, with the branch,
+and the next question names what is in it. It deletes what it had read, without following a link and while
+others may change the repository, then Git's records of the folders, and last
+the branch. A file saved meanwhile stays, with the branch. After a stop on the
+way the fix is `worktree-gone`: the next question finds the `deleting-` folder,
+says so, and deletes the rest. For a worktree moved or deleted by hand only the
+branch is offered.
 `.claude/rules/local-first.md` promise 3 lists this store; decision
 b7cc25f9 records it.
 
@@ -1046,14 +1069,14 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 
 | Module | Owns |
 |---|---|
-| `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
+| `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `sign_in`, `sign_in_question`, `current_login`, `copied_sign_in`, `keychain`, `login_lock`, `removal`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config, Claude's own sign-in and Codex's link to its login file, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
 | `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/crates/machine-calls/src/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`machine-calls/src/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpAgents`), and a request shows on the card of the session whose pid it carries |
 | `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
-| `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight outlives the screen that asked for it |
+| `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight, and an agent whose command still runs (`work_status_left_running`), outlives the screen that asked for it |
 | `src/views/agents/` | The one ACP surface a user can reach today: the Agents board, each agent's chat and MCP lanes drawn from one pure state table (`model/agent-paths.ts`) |
 
 Three properties are structural rather than incidental. The registry is a
@@ -1468,13 +1491,19 @@ in a test browser that installs the faked app runtime). The bundled
                            Unverified tab (docs/specs/2026-12-19-nav-names-ade.md); other
                            parameters, `line` among them, travel with it, and `g q` opens the
                            same tab
+/teach                     where a person teaches the AI a job in an organization folder and has
+                           it done (docs/specs/2026-12-24-teach-the-ai-a-job.md). Only an
+                           organization folder shows it, first on its rail, and the app's `/`
+                           opens it there until a typed document exists; in any other folder
+                           the app moves to that folder's map
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a
                            few questions to ask and of whom, drafts waiting and sources not
                            yet read, and one field that keeps a typed sentence as a note,
                            all read from `organization_today`. Only an organization folder
-                           shows it, first on its rail, and the app's `/` opens it there; in
+                           shows it, after Teach the AI, and the app's `/` opens it there once
+                           a typed document exists; in
                            any other folder the address lands where an unknown one does
 /organization-map          an organization folder's documents as a graph to touch
                            (docs/specs/2026-12-04-organization-map.md): `organization_map`
@@ -1493,7 +1522,7 @@ in a test browser that installs the faked app runtime). The bundled
                            the address lands where an unknown one does
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
-                           Only an organization folder shows it, first on its rail; today it
+                           Only an organization folder shows it, after Flow on its rail; today it
                            shows the lede and how many documents of each type the folder
                            holds, a stage that opens Sources when it holds none, or the
                            open-a-folder stage with no folder open
@@ -1606,7 +1635,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs you (`/for-you`), Monitor (`/work-status`), Review and Git, then
-after another gap Agents (`/agents`, agent setup) (`RAIL_ORDER`, `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
+after another gap Agents (`/agents`, agent setup) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
@@ -1623,9 +1652,11 @@ files under `sources/` before any page is written, and no concept shows Wiki, Au
 Agents and Git, and the app's `/` opens the Wiki. A folder opened with nothing in it keeps the
 rail it opened with until the next opening (`useSteadyFolderShape`), so no tile leaves while
 someone adds documents. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`), Flow,
-Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Today, Map, Organization, Measures and Deliverables, and the app's
-`/` opens `/today` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
+`organization/` and no concept is an organization folder: its rail is Teach the AI (`/teach`), Today (`/today`), Map (`/organization-map`), Flow,
+Organization, Measures, Deliverables, Git, Agents and Automations, and the app's `/` opens `/today`. While no
+document carries one of the seven types, the rail is Teach the AI, Organization, Git and Agents, `/` opens `/teach`,
+and the tiles left out keep their addresses and `G` keys; the first typed document brings them at once. A folder change that leaves the person on a screen the new
+rail does not draw opens that folder's first screen with a notice (`src/app/providers/FolderScreen.tsx`). Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

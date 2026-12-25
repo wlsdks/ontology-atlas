@@ -4,6 +4,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { eachNode } from '../../helpers/parsed-source';
 import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
@@ -41,9 +42,20 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'agents.accounts.add.same', 'workStatus.taskAccount.label', 'workStatus.taskAccount.pick',
     'workStatus.taskAccount.once', 'workStatus.taskAccount.keep', 'workStatus.taskAccount.signedOut',
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne', 'workStatus.taskAccount.gone',
-    'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage', 'agentSetup.ownSignIn.ask',
-    'agentSetup.ownSignIn.why', 'agentSetup.ownSignIn.plan', 'agentSetup.ownSignIn.sso',
-    'agentSetup.ownSignIn.console', 'agentSetup.ownSignIn.consoleWhat',
+    'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
+  ],
+  'docs/specs/2026-12-24-start-work.md': [
+    'workStatus.startWork.pane.changedFiles', 'workStatus.startWork.pane.code',
+    'workStatus.startWork.pane.test', 'workStatus.startWork.pane.doc', 'workStatus.startWork.pane.folderOf', 'workStatus.startWork.pane.rest',
+    'workStatus.startWork.pane.more', 'workStatus.startWork.pane.open', 'workStatus.startWork.pane.moreDeleted', 'workStatus.startWork.pane.noText',
+    'workStatus.startWork.pane.now', 'workStatus.startWork.pane.deleted', 'workStatus.startWork.pane.none',
+    'workStatus.startWork.look.name', 'workStatus.startWork.look.reach', 'workStatus.startWork.look.color',
+    'workStatus.startWork.look.font', 'workStatus.startWork.look.size', 'workStatus.startWork.look.smaller', 'workStatus.startWork.look.larger',
+    'workStatus.startWork.look.keep', 'workStatus.startWork.look.restore', 'workStatus.startWork.look.settings',
+    'workStatus.startWork.look.openInWork', 'workStatus.startWork.look.keywords', 'workStatus.startWork.look.copy',
+    'workStatus.startWork.look.paste', 'workStatus.startWork.look.find', 'workStatus.startWork.look.theme.graphite',
+    'workStatus.startWork.look.theme.fog', 'workStatus.startWork.look.theme.nightsea', 'workStatus.startWork.look.theme.pine',
+    'workStatus.startWork.look.theme.plum',
   ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
@@ -93,16 +105,13 @@ const letters = (text: string) => text.replaceAll(GAP, '').replace(/[^A-Za-z]/g,
 function translatorsOf(source: ts.SourceFile): Map<string, Set<string>> {
   const bound = new Map<string, Set<string>>();
   const otherwise = new Set<string>();
-  const visit = (node: ts.Node) => {
-    if ((ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
-      const call = node.initializer;
-      const namespace = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'useTranslations' ? call.arguments[0] : undefined;
-      if (namespace && ts.isStringLiteralLike(namespace)) bound.set(node.name.text, (bound.get(node.name.text) ?? new Set()).add(namespace.text));
-      else otherwise.add(node.name.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+  eachNode(source, new Map([ts.SyntaxKind.VariableDeclaration, ts.SyntaxKind.Parameter, ts.SyntaxKind.BindingElement].map((kind) => [kind, (node: ts.VariableDeclaration | ts.ParameterDeclaration | ts.BindingElement) => {
+    if (!ts.isIdentifier(node.name)) return;
+    const call = node.initializer;
+    const namespace = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'useTranslations' ? call.arguments[0] : undefined;
+    if (namespace && ts.isStringLiteralLike(namespace)) bound.set(node.name.text, (bound.get(node.name.text) ?? new Set()).add(namespace.text));
+    else otherwise.add(node.name.text);
+  }])));
   for (const name of otherwise) bound.delete(name);
   return bound;
 }
@@ -125,44 +134,52 @@ function readWords(file: string, text: string, words: Words): void {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const namespaces = new Set<string>();
   const here: string[] = [];
-  const translators = translatorsOf(source);
+  // A file that names no `useTranslations` binds no translator.
+  const translators = text.includes('useTranslations') ? translatorsOf(source) : new Map<string, Set<string>>();
   const placed = new Set<ts.Node>();
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && node.arguments[0]) {
-      const method = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : null;
-      const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.expression : node.expression;
-      const askedOf = ts.isIdentifier(callee) ? translators.get(callee.text) : undefined;
-      if (askedOf) {
-        for (const key of choicesOf(node.arguments[0])) {
-          placed.add(key);
-          const into = ts.isTemplateExpression(key) ? words.asked.composed : method === 'raw' ? words.asked.raw : words.asked.whole;
-          const text = ts.isTemplateExpression(key) ? templateOf(key) : key.text;
-          if (text !== null) for (const namespace of askedOf) into.add(`${namespace}.${text}`);
-        }
+  /** What the first argument of a call names, by who is asked. */
+  const readCall = (node: ts.CallExpression, first: ts.Expression) => {
+    const called = node.expression;
+    const method = ts.isPropertyAccessExpression(called) ? called.name.text : null;
+    const callee = ts.isPropertyAccessExpression(called) ? called.expression : called;
+    const askedOf = ts.isIdentifier(callee) ? translators.get(callee.text) : undefined;
+    if (askedOf) {
+      for (const key of choicesOf(first)) {
+        placed.add(key);
+        const into = ts.isTemplateExpression(key) ? words.asked.composed : method === 'raw' ? words.asked.raw : words.asked.whole;
+        const text = ts.isTemplateExpression(key) ? templateOf(key) : key.text;
+        if (text !== null) for (const namespace of askedOf) into.add(`${namespace}.${text}`);
       }
     }
-    if (ts.isStringLiteralLike(node)) {
-      words.literals.add(node.text);
-      if (!placed.has(node)) words.loose.add(node.text);
+    if (!ts.isStringLiteralLike(first)) return;
+    if (method === 'raw') {
+      if (!placed.has(first)) words.raw.add(first.text);
     }
-    else if (ts.isTemplateExpression(node)) {
+    else if (ts.isIdentifier(called) && called.text === 'useTranslations') namespaces.add(first.text);
+    // The preview plates ask under a scope of the namespace their host hands in.
+    else if (ts.isIdentifier(called) && called.text === 'usePreviewCopy') words.literals.add(`previewStage.${first.text}`);
+  };
+  const readString = (node: ts.StringLiteralLike) => {
+    words.literals.add(node.text);
+    if (!placed.has(node)) words.loose.add(node.text);
+  };
+  const readProperty = ({ name }: ts.PropertyAssignment | ts.PropertySignature) => {
+    if (ts.isIdentifier(name)) words.members.add(name.text);
+  };
+  eachNode(source, new Map<ts.SyntaxKind, (node: never) => void>([
+    [ts.SyntaxKind.CallExpression, (node: ts.CallExpression) => {
+      if (node.arguments[0]) readCall(node, node.arguments[0]);
+    }],
+    [ts.SyntaxKind.StringLiteral, readString],
+    [ts.SyntaxKind.NoSubstitutionTemplateLiteral, readString],
+    [ts.SyntaxKind.TemplateExpression, (node: ts.TemplateExpression) => {
       const template = templateOf(node);
       if (template !== null) (placed.has(node) ? words.parts : here).push(template);
-    }
-    else if ((ts.isPropertyAssignment(node) || ts.isPropertySignature(node)) && ts.isIdentifier(node.name)) words.members.add(node.name.text);
-    else if (ts.isPropertyAccessExpression(node)) words.members.add(node.name.text);
-    else if (ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
-      const [{ text: first }] = node.arguments as unknown as [ts.StringLiteralLike];
-      if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'raw') {
-        if (!placed.has(node.arguments[0])) words.raw.add(first);
-      }
-      else if (ts.isIdentifier(node.expression) && node.expression.text === 'useTranslations') namespaces.add(first);
-      // The preview plates ask under a scope of the namespace their host hands in.
-      else if (ts.isIdentifier(node.expression) && node.expression.text === 'usePreviewCopy') words.literals.add(`previewStage.${first}`);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+    }],
+    [ts.SyntaxKind.PropertyAssignment, readProperty],
+    [ts.SyntaxKind.PropertySignature, readProperty],
+    [ts.SyntaxKind.PropertyAccessExpression, (node: ts.PropertyAccessExpression) => words.members.add(node.name.text)],
+  ]));
   for (const template of here) {
     // An address, a class list or an identity joined by a constant, whose gaps stand side by side.
     if (/[\s/<>=:#]/.test(template) || template.includes(GAP + GAP)) continue;
@@ -170,6 +187,12 @@ function readWords(file: string, text: string, words: Words): void {
     for (const namespace of namespaces) known.add(namespace);
     words.composed.set(template, known);
   }
+}
+
+/** Adds the codes of one Rust source: each literal, and what `coded(&format!("prefix-{}", …))` composes one from. O(text). */
+function readRustCodes(text: string, words: Words): void {
+  for (const [, code] of text.matchAll(/"([\w.-]+)"/g)) { words.literals.add(code!); words.loose.add(code!); }
+  for (const [, prefix] of text.matchAll(/\bcoded\(\s*&format!\(\s*"([\w.-]+)\{\}"/g)) words.composed.set(prefix! + GAP, new Set());
 }
 
 /** The keys of `catalog` nothing in `words` reads. O(keys x composed strings). */
@@ -199,9 +222,10 @@ function unreadKeys(catalog: Record<string, unknown>, words: Words): string[] {
       const splits = full.map((_, index) => [full.slice(0, index).join('.'), full.slice(index).join('.')] as const)
         .filter(([namespace]) => namespace === '' || literals.has(namespace));
       const whole = full.join('.');
-      const read = asked.whole.has(whole) || [...asked.raw].some((subtree) => whole.startsWith(`${subtree}.`)) ||
+      // The sets first: a few hundred patterns are tried only for a key that stands in none of them.
+      const read = asked.whole.has(whole) || splits.some(([, key]) => loose.has(key)) || [...asked.raw].some((subtree) => whole.startsWith(`${subtree}.`)) ||
+        splits.some(([, key]) => [...raw].some((subtree) => key.startsWith(`${subtree}.`))) ||
         askedComposed.some((matches) => matches.exec(whole)?.slice(1).every(fills)) || splits.some(([namespace, key]) =>
-        loose.has(key) || [...raw].some((subtree) => key.startsWith(`${subtree}.`)) ||
         composed.some(({ matches, worded, namespaces }) =>
           (worded || namespaces.has(namespace)) && (matches.exec(key)?.slice(1).every(fills) ?? false)));
       if (!read) unread.push(whole);
@@ -221,7 +245,7 @@ describe('a message no code asks for', () => {
     for (const file of sources) readWords(file, readFileSync(file, 'utf8'), words);
     // A code Rust answers with fills a gap too.
     for (const file of filesUnder('src-tauri', /\.rs$/)) {
-      for (const [, code] of readFileSync(file, 'utf8').matchAll(/"([\w.-]+)"/g)) { words.literals.add(code!); words.loose.add(code!); }
+      readRustCodes(readFileSync(file, 'utf8'), words);
     }
     expect(sources.length, 'the scan read no source files').toBeGreaterThan(1000);
     expect(words.composed.size + words.asked.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
@@ -252,6 +276,11 @@ describe('a message no code asks for', () => {
     for (const asked of ["s(`title.${kind}`); const kind = 'open';", "s.raw('title');"]) expect(unread(`${elsewhere} ${asked}`, { title: { open: 'a' } }), asked).toEqual(['desk.title.open']);
     // An identity joined from parts is no key, whatever stands between them.
     for (const id of ['`title\\u0000${label}`', '`title${SEP}${label}`']) expect(unread(`const names = ['desk', 'Label', ${id}];`, { titleLabel: 'a' }), id).toEqual(['desk.titleLabel']);
+    // A code Rust composes reads the keys its own words finish, and no other.
+    const words = emptyWords();
+    readWords('probe.tsx', "useTranslations('failures');", words);
+    readRustCodes('coded(\n&format!("job-{}", refusal.code()), ""); "no-name"', words);
+    expect(unreadKeys({ failures: { 'job-no-name': 'a', 'job-gone': 'b' } }, words)).toEqual(['failures.job-gone']);
     // A translator handed in, or a key from a table, may be of any namespace.
     for (const asked of ["function row(t) { return t('title'); }", "function row(s) { return s('title'); }", "const KEY = { open: 'title' };"]) expect(unread(`${elsewhere} ${asked}`, LONE), asked).toEqual([]);
   });

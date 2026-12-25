@@ -1,5 +1,5 @@
 // What preparing and downloading do to files on disk: how a failure is reported,
-// hashing, syncing, writing, removing, sizes and free space.
+// hashing, syncing, writing, removing and sizes.
 
 use super::super::EmbedError;
 use crate::lower_hex::lower_hex;
@@ -17,18 +17,6 @@ const HASH_CHUNK: usize = 1024 * 1024;
 )]
 pub(super) fn store_error(error: std::io::Error) -> EmbedError {
     EmbedError::Store(crate::coded_error::squeeze(&error.to_string()))
-}
-
-/// Bytes the current user may still write on the volume holding `path`.
-#[cfg(unix)]
-pub(super) fn free_space(path: &Path) -> std::io::Result<u64> {
-    let stat = rustix::fs::statvfs(path)?;
-    Ok(stat.f_bavail.saturating_mul(stat.f_frsize))
-}
-
-#[cfg(windows)]
-pub(super) fn free_space(path: &Path) -> std::io::Result<u64> {
-    crate::system_calls::windows::free_disk_space(path)
 }
 
 pub(super) fn file_len(path: &Path) -> u64 {

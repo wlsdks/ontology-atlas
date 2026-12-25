@@ -30,7 +30,7 @@ one file each, with its figures and its limits. The order of the work and its ta
 Each technique in use has its own file in [`docs/improvements/checks/`](../improvements/README.md):
 the problem it answers here, what it saved, what it was compared with, what it can miss and where
 the idea comes from. Those that shorten a release stand in `release/` beside it.
-[The list](../improvements/INDEX.md) gives one line for each. Add a new one there, with its licence
+`pnpm improvements:index` prints one line for each. Add a new one there, with its licence
 in the table below.
 
 ## What we tried on 23 and 24 December 2026

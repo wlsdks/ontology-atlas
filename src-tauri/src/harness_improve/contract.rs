@@ -124,6 +124,8 @@ fn is_link_refusal(_error: &io::Error) -> bool {
 #[serde(rename_all = "camelCase")]
 pub enum WriteError {
     ChangedSince,
+    /// Claude Code has kept no memory for this repository yet, so no folder holds a note.
+    NoMemoryFolder,
     WriteFailed,
     UndoChanged,
     NoteEdited,
@@ -426,6 +428,9 @@ pub struct KeptRow {
     pub file: String,
     /// The starting point's mean; `None` with no session before the Keep.
     pub before: Option<f64>,
+    /// The sessions that mean is of.
+    #[serde(default)]
+    pub before_sessions: usize,
     pub after: Option<f64>,
     /// After-sessions so far while watching, of `WATCH_SESSIONS`; `None` once judged.
     pub watching: Option<usize>,

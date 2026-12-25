@@ -38,16 +38,6 @@ export type RunHistory =
 /** Whether a guarded coding agent can take a turn. `unknown`: the check failed or could not tell; only `none` says there is none. */
 export type AgentReadiness = 'checking' | 'unknown' | 'none' | 'ready';
 
-/** `here`: `on` would attach on this computer, `waiting` is on in the folder and not allowed here, `off` is off in the folder. */
-export interface ServiceRow {
-  id: string;
-  name: string;
-  here: 'on' | 'waiting' | 'off';
-}
-
-/** The folder's connected services, once their list was read. */
-export type ServiceList = { status: 'reading' } | { status: 'unread' } | { status: 'read'; rows: readonly ServiceRow[] };
-
 export interface RoundsRunnerValue {
   /** Native folder only. `no-vault` in the browser and before a folder is open. */
   storeStatus: RoundsStoreStatus;
@@ -58,8 +48,6 @@ export interface RoundsRunnerValue {
   /** Without a `ready` agent a redraft or a service pass cannot run. */
   agent: AgentReadiness;
   agentLabel: string | null;
-  /** The sheet offers only the services a pass can reach, and says why it offers none. */
-  services: ServiceList;
   /** Whether the open folder sits in a Git repository, which a recheck needs; `null` until known. */
   inRepository: boolean | null;
   /** Bumps on every ledger or state write, so a screen can re-read without a folder watcher. */

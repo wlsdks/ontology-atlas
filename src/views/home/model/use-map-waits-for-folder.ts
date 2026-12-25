@@ -6,8 +6,8 @@ import { cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pend
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 
 /**
- * True while the map view must not draw: a folder with no map is on its way to the Library or the
- * Organization screen (`landingForVaultShape`),
+ * True while the map view must not draw: a folder with no map is on its way to the Library or
+ * an organization folder's first screen (`landingForVaultShape`),
  * or a folder arriving in parts has brought no concept yet, so the map would be empty. Shapes are read
  * per render, unmemoized, because memo dependencies kept a switched-away folder alive (`vault-switch-release`).
  */

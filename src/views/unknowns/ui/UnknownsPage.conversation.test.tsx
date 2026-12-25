@@ -15,8 +15,8 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 const disk = vi.hoisted(() => ({ rows: [] as unknown[] }));
 /** Makes the body of the panel on screen throw as it renders. */
 const body = vi.hoisted(() => ({ crash: () => {} }));
-vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanel', async (original) => {
-  const real = await original<typeof import('@/widgets/acp-chat-panel/ui/AcpChatPanel')>();
+vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanelBody', async (original) => {
+  const real = await original<typeof import('@/widgets/acp-chat-panel/ui/AcpChatPanelBody')>();
   const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
     const [broken, setBroken] = useState(false);
     useEffect(() => {
@@ -27,12 +27,16 @@ vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanel', async (original) => {
   };
   return { ...real, AcpChatPanelBody };
 });
-vi.mock('@tauri-apps/api/core', async (original) => ({
-  ...(await original<typeof import('@tauri-apps/api/core')>()),
-  invoke: async (command: string) =>
-    command === 'recorded_unknowns' ? { rows: disk.rows, documentsRead: 2, documentsUnreadable: 0 } : null,
-  isTauri: () => true,
-}));
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const { invokeOf } = await import('@/tests/helpers/fake-operations');
+  const { HOLDS } = await import('@/tests/helpers/write-rule-stand-in');
+  return {
+    ...(await original<typeof import('@tauri-apps/api/core')>()),
+    invoke: invokeOf({ vault_agent_write: HOLDS }, (command) =>
+      command === 'recorded_unknowns' ? { rows: disk.rows, documentsRead: 2, documentsUnreadable: 0 } : null),
+    isTauri: () => true,
+  };
+});
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-document-answers', () => ({
   readDocumentAnswers: async (_root: string, slug: string) => ({
     questions: (disk.rows as RecordedUnknown[]).filter((row) => row.slug === slug).map(({ line, statement }) => ({ line, statement })),
@@ -152,7 +156,7 @@ beforeEach(() => {
     row('capabilities/rounding', 7, UNREAD, 'unread'),
   ];
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   toast.dismiss();
   answerTurns.reset();
@@ -160,7 +164,7 @@ afterEach(() => {
   keptPanels.reset();
   chatWaits.reset();
   workRuns.reset();
-  resetPanelHarness();
+  await resetPanelHarness();
 });
 
 it('carries a Needs you turn from connecting to its result, and sends it once', async () => {

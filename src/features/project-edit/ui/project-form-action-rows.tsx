@@ -1,3 +1,4 @@
+import { CopyWords } from "@/shared/ui/fields/gone-file";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
@@ -80,6 +81,7 @@ export function EditSaveBand({
   writeDisabled,
   hasClash,
   isAside,
+  goneWords,
   onCancel,
   onChooseBehavior,
 }: {
@@ -91,6 +93,8 @@ export function EditSaveBand({
   hasClash: boolean;
   /** Words put aside would go with the form, so it stays. */
   isAside: boolean;
+  /** What can be copied once the document is gone, where Save stood; null while it is there. */
+  goneWords: string | null;
   onCancel: () => void;
   onChooseBehavior: (behavior: SubmitBehavior) => void;
 }) {
@@ -115,6 +119,8 @@ export function EditSaveBand({
         >
           {t("actions.cancel")}
         </Button>
+        {goneWords === null ? (
+        <>
         <Button
           data-testid="project-save-return-top"
           type="submit"
@@ -142,6 +148,8 @@ export function EditSaveBand({
         >
           {saveLabel}
         </Button>
+        </>
+        ) : <CopyWords text={goneWords} testId="project-form-copy" />}
       </div>
     </div>
   );

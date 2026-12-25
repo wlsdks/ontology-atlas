@@ -177,7 +177,7 @@ export function DeliverablesPage() {
   };
 
   const agent = useOrganizationAgent(rootPath);
-  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.deliverables, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.deliverables, () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const owner = `deliverables:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
@@ -340,7 +340,7 @@ export function DeliverablesPage() {
     if (first.at === 'line') {
       const address = { section: first.section, line: first.line };
       setPressed({ path: deliverable.path, address });
-      place = document.querySelector<HTMLElement>(`[data-testid="deliverable-line"][data-line="${lineKey(address)}"]`);
+      place = document.querySelector<HTMLElement>(`:is([data-testid="deliverable-line"], [data-testid="deliverable-line-plain"])[data-line="${lineKey(address)}"]`);
     } else {
       place = document.getElementById(first.at === 'title' ? 'deliverable-title' : `deliverable-section-${first.section}`);
     }

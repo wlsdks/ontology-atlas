@@ -6,20 +6,38 @@ import { useReviewRows } from "./use-review-rows";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
-export interface ToReviewCounts {
-  /** Distinct concepts (or documents without one) due: a concept raised and stale counts once. */
-  total: number;
-  changed: number;
-  raised: number;
-  /** Each of them by concept id, or `doc:<slug>` for a document without a concept: what the map marks. */
-  due: ReadonlySet<string>;
+/**
+ * What waits for review, never as a bare zero: with nothing due, a screen reads either that every
+ * concept with cited code was told, or how many could not be. `MapEvidence.availability` says
+ * whether code was compared at all.
+ */
+export type ToReviewCounts =
+  | {
+      kind: "due";
+      /** Distinct concepts (or documents without one) due: a concept raised and stale counts once. */
+      total: number;
+      changed: number;
+      raised: number;
+      /** Each of them by concept id, or `doc:<slug>` for a document without a concept: what the map marks. */
+      due: ReadonlySet<string>;
+      /** Concepts whose code could not be compared, so that `total` may be short of them. */
+      untold: number;
+    }
+  | { kind: "untold"; untold: number }
+  | { kind: "none" };
+
+const NONE_DUE: ReadonlySet<string> = new Set();
+
+/** The concepts a screen marks as due; none while the queue reads. */
+export function dueOf(counts: ToReviewCounts | null): ReadonlySet<string> {
+  return counts?.kind === "due" ? counts.due : NONE_DUE;
 }
 
 /** The counts Changes groups by, from the same review queue and Git walk, O(nodes + rows). */
 export function toReviewCounts(
   nodes: readonly Pick<KnowledgeGraphNode, "id" | "evidenceIds" | "hasOwnDocument">[],
   reviewRows: readonly ReviewQueueRow[],
-  stalePaths: ReadonlyMap<string, unknown>,
+  { stalePaths, untold: { size: untold } }: { stalePaths: ReadonlyMap<string, unknown>; untold: ReadonlyMap<string, unknown> },
 ): ToReviewCounts {
   const nodeIdBySlug = new Map<string, string>();
   for (const node of nodes) {
@@ -34,14 +52,16 @@ export function toReviewCounts(
     if (row.reason === "changed-since-review") changed += 1;
     due.add(nodeIdBySlug.get(row.slug) ?? `doc:${row.slug}`);
   }
-  return { total: due.size, changed, raised, due };
+  if (due.size > 0) return { kind: "due", total: due.size, changed, raised, due, untold };
+  return untold > 0 ? { kind: "untold", untold } : { kind: "none" };
 }
 
 /** What the map, its legends and Documents count as to review, one figure for the whole folder; null while the review queue reads. */
 export function useToReviewCounts(nodes: readonly KnowledgeGraphNode[] | null | undefined, evidence: MapEvidence): ToReviewCounts | null {
   const review = useReviewRows();
+  const { stalePaths, untold } = evidence;
   return useMemo(
-    () => (review.reading ? null : toReviewCounts(nodes ?? NO_NODES, review.rows, evidence.stalePaths)),
-    [nodes, review, evidence.stalePaths],
+    () => (review.reading ? null : toReviewCounts(nodes ?? NO_NODES, review.rows, { stalePaths, untold })),
+    [nodes, review, stalePaths, untold],
   );
 }

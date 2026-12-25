@@ -99,6 +99,9 @@ export function foldTurnEvent(turn: AgentTurn, event: AgentTurnEvent, notices: V
       const sentence = notices[ERROR_NOTICE[event.code]];
       return withEvent({ kind: 'notice', code: event.code, text: event.detail ? `${sentence} (${event.detail})` : sentence }, 'failed');
     }
+    case 'undoOpened':
+    case 'settingAsked':
+    case 'writeWaits':
     case 'writeHeld':
       return turn;
   }

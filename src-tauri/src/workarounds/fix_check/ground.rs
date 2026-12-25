@@ -5,10 +5,11 @@
 
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use hardened_git::GitOutput;
 
 use super::super::fix_worktree::{
-    FixStarts, located, new_check_place, pinned_args, remove_check_worktrees,
+    FixStarts, located, new_check_place, pinned_args, pinned_to, remove_check_worktrees,
 };
 use super::staging;
 use crate::git::LocalRun;
@@ -28,7 +29,7 @@ fn failed(reason: &str) -> String {
     format!("worktree-failed:{reason}")
 }
 
-pub(super) fn run(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
+pub(super) fn run(cwd: &Path, kind: LocalRun<'_>, args: &[&str]) -> Result<GitOutput, String> {
     crate::git::run_local(cwd, kind, args).map_err(|reason| failed(&reason))
 }
 
@@ -43,8 +44,14 @@ fn printed(output: GitOutput) -> Result<Vec<u8>, String> {
 }
 
 /// `git` in `cwd`, its output on success.
-pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
+pub(super) fn git(cwd: &Path, kind: LocalRun<'_>, args: &[&str]) -> Result<Vec<u8>, String> {
     printed(run(cwd, kind, args)?)
+}
+
+/// What `git` in `cwd` printed of what it read from `input`; it changes nothing.
+pub(super) fn run_with(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    let output = crate::git::run_local_with_input(cwd, LocalRun::Read, args, input);
+    printed(output.map_err(|reason| failed(&reason))?)
 }
 
 /// The fix `fix_id` names, as the fix list reads it from Git, with the commit it was made from.
@@ -84,8 +91,12 @@ fn not_committed(why: &str, path: &str) -> String {
 /// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
-pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
+pub(super) fn commit(turn: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
+    // Without an index Git takes every file that is not there for one the fix deleted.
+    if !pinned.has_index()? {
+        return Err(not_committed("no-index", ""));
+    }
     let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
     if !paths.is_empty() && !pinned.has_identity()? {
         return Err(not_committed("no-identity", ""));
@@ -118,21 +129,21 @@ pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
         let (mode, id) = match entry {
             staging::Entry::File { bytes, executable } => (
                 if executable { "100755" } else { "100644" },
-                pinned.store(&bytes)?,
+                pinned.store(turn, &bytes)?,
             ),
-            staging::Entry::Link { target } => ("120000", pinned.store(&target)?),
+            staging::Entry::Link { target } => ("120000", pinned.store(turn, &target)?),
             staging::Entry::Gone => ("0", pinned.null_id()?),
         };
         index_info.extend_from_slice(format!("{mode} {id}\t{path}").as_bytes());
         index_info.push(0);
     }
     if !index_info.is_empty() {
-        pinned.write_from(&["update-index", "-z", "--index-info"], &index_info)?;
+        pinned.write_from(turn, &["update-index", "-z", "--index-info"], &index_info)?;
     }
     if !pinned.run(&["diff", "--cached", "--quiet"])?.success() {
         let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
         pinned.git(
-            LocalRun::Write,
+            LocalRun::Write(turn),
             &["commit", "--quiet", "--no-verify", "--message", &message],
         )?;
     }
@@ -141,24 +152,13 @@ pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
 
 /// Every changed path of a worktree, untracked ones each named, renames as a deletion and an
 /// addition.
-const STATUS: [&str; 5] = [
+pub(super) const STATUS: [&str; 5] = [
     "status",
     "--porcelain=v1",
     "-z",
     "--untracked-files=all",
     "--no-renames",
 ];
-
-/// Whether the fix worktree holds a change its commit would carry and has not: what the commit
-/// leaves out (`staging::changed_paths`) does not count.
-pub(crate) fn holds_work(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
-    let pinned = Pinned::at(repo_root, worktree)?;
-    Ok(
-        !staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?)
-            .0
-            .is_empty(),
-    )
-}
 
 /// `git` on one worktree, pinned to its verified records (`pinned_args`) and run from the
 /// checked-out folder, never from inside the worktree.
@@ -175,6 +175,18 @@ impl<'a> Pinned<'a> {
         })
     }
 
+    /// On `worktree` by `record`, the repository's own of it.
+    pub(super) fn to_record(
+        repo_root: &'a Path,
+        record: &Path,
+        worktree: &Path,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            repo_root,
+            options: pinned_to(record, worktree)?,
+        })
+    }
+
     fn args<'b>(&'b self, args: &[&'b str]) -> Vec<&'b str> {
         let mut all: Vec<&str> = self.options.iter().map(String::as_str).collect();
         all.extend_from_slice(args);
@@ -185,16 +197,26 @@ impl<'a> Pinned<'a> {
         run(self.repo_root, LocalRun::Read, &self.args(args))
     }
 
-    pub(super) fn git(&self, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
+    pub(super) fn git(&self, kind: LocalRun<'_>, args: &[&str]) -> Result<Vec<u8>, String> {
         git(self.repo_root, kind, &self.args(args))
     }
 
+    pub(super) fn read_from(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+        run_with(self.repo_root, &self.args(args), input)
+    }
+
     /// A change `git` reads from `input`, its output on success.
-    fn write_from(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    fn write_from(&self, turn: &Turn, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
         let args = self.args(args);
         let output =
-            crate::git::run_local_with_input(self.repo_root, LocalRun::Write, &args, input);
+            crate::git::run_local_with_input(self.repo_root, LocalRun::Write(turn), &args, input);
         printed(output.map_err(|reason| failed(&reason))?)
+    }
+
+    fn has_index(&self) -> Result<bool, String> {
+        let asked = ["rev-parse", "--path-format=absolute", "--git-path", "index"];
+        let index = self.git(LocalRun::Read, &asked)?;
+        Ok(Path::new(String::from_utf8_lossy(&index).trim()).is_file())
     }
 
     fn has_identity(&self) -> Result<bool, String> {
@@ -209,8 +231,12 @@ impl<'a> Pinned<'a> {
     }
 
     /// Writes `bytes` into the repository's objects as they are, no filter applied; answers the id.
-    fn store(&self, bytes: &[u8]) -> Result<String, String> {
-        let out = self.write_from(&["hash-object", "-w", "--no-filters", "--stdin"], bytes)?;
+    fn store(&self, turn: &Turn, bytes: &[u8]) -> Result<String, String> {
+        let out = self.write_from(
+            turn,
+            &["hash-object", "-w", "--no-filters", "--stdin"],
+            bytes,
+        )?;
         Ok(String::from_utf8_lossy(&out).trim().to_string())
     }
 
@@ -241,13 +267,13 @@ pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
 /// place in the fix's folder (`new_check_place`), and its path. The last check's worktrees go
 /// first, and their places are never used again: a job a check conversation left running can
 /// still write where that conversation could.
-pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
-    remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
+pub(super) fn ready_base(turn: &Turn, fix: &FixGround) -> Result<PathBuf, String> {
+    remove_check_worktrees(turn, &fix.repo_root, &fix.worktree)?;
     let base = new_check_place(&fix.worktree)?;
     let path = base.to_string_lossy();
     git(
         &fix.repo_root,
-        LocalRun::Write,
+        LocalRun::Write(turn),
         &[
             "worktree",
             "add",
@@ -264,6 +290,6 @@ pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
 }
 
 /// Removes the check worktrees once judged; a new check makes another.
-pub(super) fn drop_base(fix: &FixGround) {
-    let _ = remove_check_worktrees(&fix.repo_root, &fix.worktree);
+pub(super) fn drop_base(turn: &Turn, fix: &FixGround) {
+    let _ = remove_check_worktrees(turn, &fix.repo_root, &fix.worktree);
 }

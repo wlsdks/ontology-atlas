@@ -22,7 +22,7 @@ function read(path: string): string {
 function linksCredentials(source: string): boolean {
   // Look at the **call site**, not the declaration — a declaration nobody calls does
   // nothing to disk.
-  return /link_credentials\(&source, &link\)/.test(source);
+  return /link_credentials\(&source, &/.test(source);
 }
 
 describe('a screen that links to credentials says so', () => {

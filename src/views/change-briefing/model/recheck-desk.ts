@@ -1,9 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
-import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
+import type { TurnWait } from '@/shared/lib/git/repository/turn-wait';
+import type { ChangeSince, ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
-import type { SavedMeanwhile, SettledPress } from './recheck-settle';
+import type { NotBegun, SavedMeanwhile, SettledPress } from './recheck-settle';
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
 export interface PressPlace {
@@ -28,7 +29,7 @@ export interface ScopedPress extends SettledPress, SavedMeanwhile {
 /** What the last press or Undo from a row or group could not do. */
 export type BoardNotice =
   | { kind: 'edited'; keys: string[]; unread: string[] }
-  /** Told on the row itself: its document holds an edit Git has not committed, or takes no mark. `name` is for a group that does not draw the row. */
+  /** Its document holds an edit Git has not committed, or takes no mark. */
   | { kind: 'uncommitted' | 'unmarkable'; name: string }
   /** Told on the row itself, which may stand under another change by then. */
   | { kind: 'code-moved'; name: string }
@@ -36,6 +37,9 @@ export type BoardNotice =
   | { kind: 'read-now'; name: string }
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
+  | NotBegun
+  /** The press or Undo runs, and another change of Atlas goes first. */
+  | { kind: 'waits'; behind: TurnWait['behind'] }
   | { kind: 'refused'; detail: string }
   | { kind: 'failed'; detail: string }
   | { kind: 'undo-held'; reason: 'branch' | 'git'; detail: string }
@@ -59,8 +63,8 @@ export interface DeskState {
 
 export interface StandingRow extends ChangesBehind {
   part: ListedPart;
-  /** Every commit that touched its code since the document was last checked, newest first; empty when Git could not say. */
-  commits: readonly string[];
+  /** Every change behind the part, newest first; `null` when Git could not say. */
+  commits: readonly ChangeSince[] | null;
 }
 
 export interface RecheckDesk {

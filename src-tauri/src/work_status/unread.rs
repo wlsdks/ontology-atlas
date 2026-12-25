@@ -18,7 +18,7 @@ pub(crate) enum Unread {
 }
 
 impl Unread {
-    #[cfg(any(not(windows), test))]
+    #[cfg(test)]
     pub(super) fn code(self) -> &'static str {
         match self {
             Self::Ungranted => "ungranted",

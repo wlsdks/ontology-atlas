@@ -17,6 +17,7 @@ import {
 } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 
+import { siteDataInputsDigest } from '../../packaging/build-site-data.mjs';
 import { isGeneratorStep, parseStep } from './check-steps.mjs';
 
 /** Room for some twenty whole browser and Rust runs beside the unit and static passes. */
@@ -36,7 +37,7 @@ const ROOT_FILES = [
 const ROOT_FILE_PATTERN = /^tsconfig(?:\.[a-z]+)?\.json$/;
 /** Vitest's configuration, setup and global setup: they shape every unit test, whatever it imports. */
 const VITEST_CONFIG = 'vitest.config.ts';
-const VITEST_ROOTS = [VITEST_CONFIG, 'vite.config.ts', 'vitest.setup.ts', 'scripts/ci/vitest-isolation.mjs', 'index.html'];
+const VITEST_ROOTS = [VITEST_CONFIG, 'vite.config.ts', 'vitest.setup.ts', 'scripts/ci/vitest-isolation.mjs', 'scripts/ci/vitest-page-environment.mjs', 'index.html'];
 /** Setup files the configuration names as text, which no import shows. */
 const SETUP_LIST = /\b(?:setupFiles|globalSetup)\s*:\s*\[([^\]]*)\]/g;
 /** The root global setup composes the message catalogs from these parts before any test runs. */
@@ -62,6 +63,19 @@ const NODE_TEST = /^(?:scripts|mcp|cli|\.agents)\/.+\.test\.mjs$/;
  * dynamic imports. Its closure no longer bounds what the test reads.
  */
 const ESCAPE = /\bnode:(?:fs|child_process|worker_threads|net|http|https|dns|os)\b|from\s+['"](?:fs|fs\/promises|child_process|os)['"]|\bimport\.meta\.(?:glob|url|dirname|filename)\b|\b__dirname\b|\b__filename\b|\bprocess\.(?:cwd|env|argv)\b|\bimport\(\s*[^'"\s)]|\brequire\(/;
+/**
+ * What starts the `site-data` program, or reads what it is built from: the program's own inputs are
+ * then the test's too. `spawn-with-input.mjs` starts whatever its caller names, so a caller outside
+ * this list is one that escapes.
+ */
+const PROGRAM_MODULES = new Set([
+  'scripts/design/look/layout-program.mjs', 'scripts/design/look/source-text-program.mjs',
+  'scripts/lib/packaging/program-inputs.mjs', 'scripts/lib/spawn-with-input.mjs', 'scripts/packaging/build-site-data.mjs',
+]);
+const STARTS_ANY_PROGRAM = /\bspawn-with-input\b/;
+/** Test helpers that read one folder of the checkout, held to it by the paths they spell. */
+const FOLDER_READERS = new Map([['tests/helpers/map-motion/product-css.ts', 'app/styles']]);
+const CHECKOUT_PATH = /\bprocess\.cwd\(\)(?:,\s*"([^"]+)")?/g;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bvi\.(?:mock|doMock|importActual|importMock)\(\s*|\bexport\s*\*\s*from\s*)(['"])([^'"\s]+)\1|^\s*import\s*(['"])([^'"\s]+)\3/gm;
@@ -171,6 +185,18 @@ function remember(map, key, make) {
   return map.get(key);
 }
 
+function readsOnly(folder, source) {
+  const paths = [...source.matchAll(CHECKOUT_PATH)].map(([, path]) => path);
+  return paths.length > 0 && paths.every((path) => path === folder) && !/\bnode:(?!fs"|path")/.test(source);
+}
+
+function escapesImports(from, source) {
+  if (PROGRAM_MODULES.has(from)) return false;
+  const folder = FOLDER_READERS.get(from);
+  if (folder && readsOnly(folder, source)) return false;
+  return ESCAPE.test(source) || STARTS_ANY_PROGRAM.test(source);
+}
+
 /** `{ escapes, targets }` of one module; `targets` is null when an import does not resolve. */
 function readModule(root, from, aliases) {
   const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, ' ');
@@ -178,10 +204,10 @@ function readModule(root, from, aliases) {
   for (const match of source.matchAll(SPECIFIER)) {
     const { bare, target } = resolveSpecifier(root, from, match[2] ?? match[4], aliases);
     if (bare) continue;
-    if (!target) return { escapes: ESCAPE.test(source), targets: null };
+    if (!target) return { escapes: escapesImports(from, source), targets: null };
     targets.push(target);
   }
-  return { escapes: ESCAPE.test(source), targets };
+  return { escapes: escapesImports(from, source), targets };
 }
 
 /**
@@ -257,7 +283,11 @@ export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(
     if (unit) {
       const own = boundedClosure(step.files, { root, look });
       const shape = own.bounded ? vitestShape(root, look) : null;
-      if (shape) return { cache: true, scope: 'files', files: [...new Set([...own.files, ...shape])].sort() };
+      if (shape) {
+        const folders = own.files.flatMap((file) => (FOLDER_READERS.has(file) ? listDirectory(root, FOLDER_READERS.get(file)) : []));
+        const files = [...new Set([...own.files, ...shape, ...folders])].sort();
+        return { cache: true, scope: 'files', files, ...(own.files.some((file) => PROGRAM_MODULES.has(file)) && { program: true }) };
+      }
     }
     return { cache: true, scope: 'tree' };
   }
@@ -328,6 +358,7 @@ export function stepKey(command, inputs, {
     hash.update(`tree\0${tree}\0generated\0${generated ?? generatedFingerprint(root)}\0`);
   } else {
     for (const path of inputs.files) hash.update(`${path}\0${digestOf(path)}\0`);
+    if (inputs.program) hash.update(`site-data\0${look.program ??= siteDataInputsDigest(root)}\0`);
   }
   return hash.digest('hex');
 }

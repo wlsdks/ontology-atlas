@@ -375,6 +375,8 @@
     "filterAll": "全{count, number}件を表示",
     "overview": "概要",
     "rowNoPage": "ページなし",
+    "rowCitedOnly": "引用のみ",
+    "rowUnsure": "確認不可",
     "rowJustAdded": "追加したばかり",
     "addMenu": "資料を追加",
     "renamed": "{name}は、同じ名前の資料がすでにあるため{new}として追加しました。前からある資料はそのままです。",
@@ -657,6 +659,7 @@
       "current": "今の内容と同じです",
       "partial": "最初の部分だけを読んで書きました",
       "behind": "その後で資料が変わりました",
+      "unhashed": "資料が変わったか確認できません",
       "unchecked": "まだ確認していません"
     },
     "passage": {

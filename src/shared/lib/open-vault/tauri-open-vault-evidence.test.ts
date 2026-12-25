@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
+import type { FileReason } from './evidence-protocol';
 import { conceptsOfFilesInOpenVault } from './tauri-open-vault-evidence';
 
 const api = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -11,6 +12,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 }));
 
 const capability = (path: string) => `---\nkind: capability\ntitle: T\npath: ${path}\n---\n`;
+const touches = (name: string, reason: FileReason) => ({ kind: 'touches', marks: [{ concept: `capability:${name}`, note: `capabilities/${name}`, reason }] });
 const AT = { openId: 1, revision: 1 };
 
 let folder: HeldVaultThroughRust;
@@ -21,15 +23,15 @@ beforeEach(async () => {
   api.invoke.mockImplementation((command: string, args: unknown) => folder.invoke(command, args));
 });
 
-it('says which concept holds each file of a tool call, in one question', async () => {
+it('says which concepts each file of a tool call touches and why, in one question', async () => {
   const paths = ['/repository/src/features/pay/pay.ts', 'src/features/pay/form.ts', '../src/features/pay/pay.ts', '/elsewhere/pay.ts', 'capabilities/ship.md'];
   await expect(conceptsOfFilesInOpenVault(AT, 0, paths, null)).resolves.toEqual([
-    { concept: 'capability:pay', fit: 'exact' },
-    { concept: 'capability:pay', fit: 'near' },
-    null,
-    null,
-    { concept: 'capability:ship', fit: 'exact' },
+    touches('pay', { kind: 'path' }),
+    touches('pay', { kind: 'near', folder: 'src/features/pay' }),
+    { kind: 'not-looked-at', why: 'no-path' },
+    { kind: 'not-looked-at', why: 'outside-code' },
+    touches('ship', { kind: 'document' }),
   ]);
-  await expect(conceptsOfFilesInOpenVault(AT, 0, ['../pay/pay.ts'], '/repository/src/features/cart')).resolves.toEqual([{ concept: 'capability:pay', fit: 'exact' }]);
+  await expect(conceptsOfFilesInOpenVault(AT, 0, ['../pay/pay.ts'], '/repository/src/features/cart')).resolves.toEqual([touches('pay', { kind: 'path' })]);
   expect(api.invoke).toHaveBeenCalledTimes(2);
 });
